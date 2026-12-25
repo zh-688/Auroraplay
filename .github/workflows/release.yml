@@ -160,6 +160,7 @@ jobs:
               --dist "$GITHUB_WORKSPACE/dist" --apk "$host_dir/$host_asset"
           fi
       - name: Restore obfuscating toolchain
+        if: false  # fork: no obfuscating toolchain, guard built by CMake unobfuscated
         env:
           TOOLCHAIN_TAG: toolchain-llvm14-pluto
         run: |
@@ -189,7 +190,7 @@ jobs:
             echo "本次没有混淆工具链，按未混淆方式构建" >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Cache obfuscated guard
-        if: env.KOREPLAY_OLLVM_DIR != ''
+        if: false  # fork: no obfuscating toolchain, guard built by CMake unobfuscated
         uses: actions/cache@v4
         with:
           path: build/ollvm-cache
@@ -198,14 +199,14 @@ jobs:
             guard-
 
       - name: Install obfuscation toolchain dependencies
-        if: env.KOREPLAY_OLLVM_DIR != ''
+        if: false  # fork: no obfuscating toolchain, guard built by CMake unobfuscated
         run: |
           # 混淆工具链的 clang 依赖 libz3，链接用 llvm-lld
           sudo apt-get update -qq
           sudo apt-get install -y -qq z3 libz3-4 lld
           ldconfig -p | grep -c libz3
       - name: Compile obfuscated guard
-        if: env.KOREPLAY_OLLVM_DIR != ''
+        if: false  # fork: no obfuscating toolchain, guard built by CMake unobfuscated
         env:
           GUARD_ABIS: ${{ inputs.guard_abis || 'arm64-v8a,armeabi-v7a' }}
         run: |
