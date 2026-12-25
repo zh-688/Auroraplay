@@ -19,7 +19,7 @@ on:
       guard_abis:
         description: '本次编译混淆 guard 的 ABI（逗号分隔：arm64-v8a / armeabi-v7a）'
         type: string
-        default: 'arm64-v8a,armeabi-v7a'
+        default: 'arm64-v8a'
 
 permissions:
   contents: read
@@ -208,7 +208,7 @@ jobs:
       - name: Compile obfuscated guard
         if: false  # fork: no obfuscating toolchain, guard built by CMake unobfuscated
         env:
-          GUARD_ABIS: ${{ inputs.guard_abis || 'arm64-v8a,armeabi-v7a' }}
+          GUARD_ABIS: ${{ inputs.guard_abis || 'arm64-v8a' }}
         run: |
           set -x
           export KOREPLAY_REPO_ROOT="$GITHUB_WORKSPACE"
@@ -216,9 +216,9 @@ jobs:
           chmod +x gradlew
           ./gradlew :app-mobile:tasks --quiet --console=plain -PmobileOllvmPrebuilt=1 2>&1 | tail -n 20 || true
           ls -l app-mobile/build/generated/mobileguard || true
-          bash tools/ci/build-guard-ollvm.sh "${GUARD_ABIS:-arm64-v8a,armeabi-v7a}"
+          bash tools/ci/build-guard-ollvm.sh "${GUARD_ABIS:-arm64-v8a}"
           echo "KOREPLAY_OLLVM_PREBUILT=1" >> "$GITHUB_ENV"
-          echo "KOREPLAY_OLLVM_ABIS=${GUARD_ABIS:-arm64-v8a,armeabi-v7a}" >> "$GITHUB_ENV"
+          echo "KOREPLAY_OLLVM_ABIS=${GUARD_ABIS:-arm64-v8a}" >> "$GITHUB_ENV"
 
       - name: Build, compare, version and publish changed packages
         id: publish
