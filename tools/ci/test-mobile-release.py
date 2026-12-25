@@ -100,6 +100,15 @@ class MobileReleaseVersionTests(unittest.TestCase):
         self.assertEqual(result["versions"]["extensions"]["zhuiju"]["versions"]["arm64-v8a"], "1.0.1")
         self.assertEqual(result["versions"]["plugins"], current["plugins"])
 
+    def test_old_dual_abi_baseline_armeabi_entries_are_ignored(self):
+        baseline = copy.deepcopy(self.baseline)
+        for identity in self.current["plugins"]:
+            baseline["plugins"][f"{identity}/armeabi-v7a"] = {"fingerprint": f"{identity}-armeabi-v7a", "version": "1.0.0"}
+        result = mobile_release.calculate_plan(self.current, baseline, "host-a", self.plugins, "host.apk")
+        self.assertEqual(result["changedPlugins"], [])
+        self.assertFalse(mobile_release.supported_key("ui/armeabi-v7a"))
+        self.assertTrue(mobile_release.supported_key("ui/arm64-v8a"))
+
     def test_removed_builtin_plugin_still_requires_migration(self):
         candidate = {key: item for key, item in self.plugins.items() if not key.startswith("ijk/")}
         with self.assertRaises(ValueError):

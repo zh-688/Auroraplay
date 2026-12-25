@@ -12,6 +12,13 @@ from pathlib import Path
 ABIS = ("arm64-v8a",)
 
 
+def supported_key(key):
+    """Old dual-ABI baselines still list armeabi-v7a plugins; they are no
+    longer built, downloaded, or reused, so every reuse/compatibility path
+    must skip them instead of looking for their published packages."""
+    return key.rsplit("/", 1)[-1] in ABIS
+
+
 def load_tool(name):
     import importlib.util
     spec = importlib.util.spec_from_file_location(name.replace("-", "_"), Path(__file__).with_name(name + ".py"))
@@ -150,7 +157,7 @@ def calculate_plan(current, baseline, host_fp, plugins, apk_name, reused_plugins
                 component_versions(versions, identity)[abi] = bump(component_versions(current, identity)[abi])
             changed_plugins.append(key)
     if baseline:
-        builtin = lambda keys: {key for key in keys if key.split("/")[0] in current["plugins"]}
+        builtin = lambda keys: {key for key in keys if supported_key(key) and key.split("/")[0] in current["plugins"]}
         if builtin(plugins) != builtin(baseline["plugins"]):
             raise ValueError("Plugin inventory changed; add/remove components through an explicit migration")
     return {
@@ -206,12 +213,12 @@ def reuse_context(root, stage, published, baseline, current, protection, plugins
             prior_inputs = inputs.fingerprint_plugins(root, baseline["sourceCommit"])
         else:
             raise ValueError("Published baseline has no source commit; restore it from its release tag")
-    eligible = {key for key in plugins if key in source_inputs and source_inputs[key] == prior_inputs.get(key)}
+    eligible = {key for key in plugins if supported_key(key) and key in source_inputs and source_inputs[key] == prior_inputs.get(key)}
     if baseline:
         # Check the real packages users will keep for every unchanged component,
         # including their guard binding and dependencies on reused players.
         eligible.update(key for key, item in plugins.items()
-                        if baseline["plugins"].get(key, {}).get("fingerprint") == item["fingerprint"])
+                        if supported_key(key) and baseline["plugins"].get(key, {}).get("fingerprint") == item["fingerprint"])
     verifier = load_tool("verify-protection")
     for path in load_tool("restore-release-baseline").supported_ui(root, dist, published):
         ui = verifier.verify_plugin_package(path, protection["signerSha256"])
@@ -221,7 +228,7 @@ def reuse_context(root, stage, published, baseline, current, protection, plugins
     old = {}
     # Compatibility on upgrade is separate from publishing a new UI. Test the
     # previous signed UI even if its replacement has new features or changelog data.
-    prior_ui = {key for key in (baseline or {}).get("plugins", {}) if key.startswith("ui/")}
+    prior_ui = {key for key in (baseline or {}).get("plugins", {}) if key.startswith("ui/") and supported_key(key)}
     for key in sorted(eligible | prior_ui):
         identity, abi = key.split("/")
         version = component_versions(current, identity)[abi]
@@ -246,7 +253,8 @@ def reuse_context(root, stage, published, baseline, current, protection, plugins
             check_installed_ui(verifier, manifest, protection)
     reused, decisions = load_tool("plugin-reuse").select_plugins(protection, candidates, old, eligible, verifier)
     for key in source_inputs.keys() & plugins.keys():
-        decisions.setdefault(key, "initial-release" if not baseline else "plugin-inputs-changed")
+        if supported_key(key):
+            decisions.setdefault(key, "initial-release" if not baseline else "plugin-inputs-changed")
     source_commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     return {"sourceFingerprintScheme": inputs.INPUT_SCHEME, "sourceInputs": source_inputs,
             "sourceCommit": source_commit, "reusedPlugins": reused, "pluginDecisions": decisions,
@@ -351,7 +359,7 @@ def publish(args):
                 raise ValueError(f"Baseline APK differs from the recorded release: {name}")
             hosts.append(old_apk)
             packages.extend(published / plugin_filename(*key.split("/"), entry["version"])
-                            for key, entry in previous["plugins"].items())
+                            for key, entry in previous["plugins"].items() if supported_key(key))
         packages.extend(load_tool("restore-release-baseline").supported_ui(root, dist, published))
         market_report = market.make_report(hosts, packages)
 
@@ -393,6 +401,8 @@ def publish(args):
         "plugins": {key: {"fingerprint": item["fingerprint"], "version": component_versions(versions, key.split("/")[0])[key.split("/")[1]]} for key, item in plugins.items()},
     }
     for key in plan_data.get("reusedPlugins", []):
+        if not supported_key(key):
+            continue
         # Never replace a released fingerprint with bytes we did not publish.
         state["plugins"][key] = dict(previous["plugins"][key])
     if "sourceInputs" in plan_data:
