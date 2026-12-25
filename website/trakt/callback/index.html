@@ -45,7 +45,7 @@
       // state 前缀 kd. = debug 包，其余是正式包
       var debug = state.indexOf('kd.') === 0;
       var scheme = debug ? 'koreplay-debug' : 'koreplay';
-      var pkg = debug ? 'com.koreplay.mobile.debug' : 'com.koreplay.mobile';
+      var pkg = debug ? 'com.zh.auroraplay.debug' : 'com.zh.auroraplay';
       var target = scheme + '://trakt/callback?' + query;
       var android = /Android/i.test(navigator.userAgent);
       var link = android ? 'intent://trakt/callback?' + query + '#Intent;scheme=' + scheme + ';package=' + pkg + ';end' : target;

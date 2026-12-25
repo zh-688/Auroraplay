@@ -267,7 +267,7 @@ flowchart TD
 | `…/security/OAuthCallbackLinks.kt` | `HOST`、`PATH` 改为回调地址的域名与路径，否则回调会被安全校验拒绝 |
 | `app-mobile/src/main/AndroidManifest.xml` | `OAuthCallbackActivity` 中 `autoVerify` App Link 的 `android:host` 与 `android:path` |
 | `app-mobile/build.gradle` | `applicationId` 与 `manifestPlaceholders.deepLinkScheme`（正式版 `koreplay`、Debug 版 `koreplay-debug`），避免与官方版同时安装时争抢回调 |
-| `website/trakt/callback/index.html` | 跳回应用使用的 scheme 与包名（`koreplay`、`koreplay-debug`、`com.koreplay.mobile`、`com.koreplay.mobile.debug`） |
+| `website/trakt/callback/index.html` | 跳回应用使用的 scheme 与包名（`koreplay`、`koreplay-debug`、`com.zh.auroraplay`、`com.zh.auroraplay.debug`） |
 | `website-domain/.well-known/assetlinks.json` | `package_name` 与你的签名证书 SHA-256 指纹；该文件必须位于回调域名根路径的 `/.well-known/` 下 |
 | [部署官网](.github/workflows/deploy-site.yml)、[正式发布](.github/workflows/release.yml)、[同步市场](.github/workflows/sync-public-market.yml) | 将工作流中的 `PUBLIC_SITE_REPOSITORY` 和 App Links 发布目标改为自己的仓库，或使用自己的托管方式 |
 | [OAuthCallbackLinksTest.kt](app-mobile/src/test/java/com/github/tvbox/osc/mobile/security/OAuthCallbackLinksTest.kt) | 测试中的回调地址 |

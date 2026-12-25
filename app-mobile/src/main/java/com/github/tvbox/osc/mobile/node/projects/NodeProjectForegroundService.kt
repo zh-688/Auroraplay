@@ -58,6 +58,6 @@ class NodeProjectForegroundService : Service() {
     private companion object {
         const val CHANNEL = "node_project_tasks"
         const val NOTIFICATION = 44121
-        const val STOP = "com.koreplay.nodeprojects.STOP_ALL"
+        const val STOP = "com.zh.auroraplay.nodeprojects.STOP_ALL"
     }
 }

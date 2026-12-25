@@ -1622,15 +1622,15 @@ child: switch args.item.rating { "": SizedBoxShrink(), default: Rating(value: ar
 
 ### 15.4 调试包强制主题
 
-Debug 包（包名 `com.koreplay.mobile.debug`）支持用文件强制指定首页主题，方便逐套截图比对：
+Debug 包（包名 `com.zh.auroraplay.debug`）支持用文件强制指定首页主题，方便逐套截图比对：
 
 ```powershell
 # 主题 id 或显示名
-adb shell "echo 百变Emby-多风格分区 > /sdcard/Android/data/com.koreplay.mobile.debug/files/rfw_theme_override.txt"
+adb shell "echo 百变Emby-多风格分区 > /sdcard/Android/data/com.zh.auroraplay.debug/files/rfw_theme_override.txt"
 # 写 - 表示强制使用壳子默认首页
-adb shell "echo - > /sdcard/Android/data/com.koreplay.mobile.debug/files/rfw_theme_override.txt"
+adb shell "echo - > /sdcard/Android/data/com.zh.auroraplay.debug/files/rfw_theme_override.txt"
 # 删掉文件恢复规则
-adb shell rm /sdcard/Android/data/com.koreplay.mobile.debug/files/rfw_theme_override.txt
+adb shell rm /sdcard/Android/data/com.zh.auroraplay.debug/files/rfw_theme_override.txt
 ```
 
 强制指定时忽略总开关和全部规则。正式包不读取这个文件。
