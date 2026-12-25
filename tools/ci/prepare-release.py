@@ -13,7 +13,7 @@ _spec.loader.exec_module(verification)
 
 
 FLAVOR = "universal"
-ABIS = ["arm64-v8a", "armeabi-v7a"]
+ABIS = ["arm64-v8a"]
 PLUGINS = {"ui", "java", "python", "quickjs", "node", "media3", "ijk"}
 
 
@@ -83,7 +83,7 @@ def main():
     require(report.get("file") == filename and report.get("flavor") == FLAVOR, "APK report does not describe the universal host")
     require(report.get("application_id") == "com.zh.auroraplay", "Unexpected Android application ID")
     require(report.get("commit") == commit, "APK report commit does not match GITHUB_SHA")
-    require(report.get("abis") == ABIS, f"Universal APK must support both ARM ABIs: {ABIS}")
+    require(report.get("abis") == ABIS, f"Universal APK must support exactly these ABIs: {ABIS}")
     expected_plugin_paths = sorted(path.relative_to(dist / "plugins").as_posix() for path in plugin_paths)
     require(report.get("plugin_packages") == expected_plugin_paths, "APK report plugin list does not match packaged plugins")
 
@@ -116,7 +116,7 @@ def main():
 
     notes = [
         f"Android 手机端版本 `{version_name}`（versionCode `{version_code}`）。\n\n",
-        f"本次只提供一个本体安装包，兼容 ARM32 和 ARM64：`{filename}`。\n\n",
+        f"本次只提供一个本体安装包，仅兼容 ARM64：`{filename}`。\n\n",
         "运行环境和播放器按需从独立插件目录下载并导入：\n\n",
         "| 插件 | 发布文件 |\n",
         "| --- | --- |\n",
@@ -130,7 +130,7 @@ def main():
         "`SHA256SUMS` 包含本体、插件、校验报告、源码归档及许可证文件的 SHA-256 校验值。\n",
     ])
     Path("release-notes.md").write_text("".join(notes), encoding="utf-8")
-    print(f"Verified one universal ARM32/ARM64 host APK and {len(plugin_paths)} standalone plugins for {tag}")
+    print(f"Verified one universal ARM64 host APK and {len(plugin_paths)} standalone plugins for {tag}")
 
 
 if __name__ == "__main__":

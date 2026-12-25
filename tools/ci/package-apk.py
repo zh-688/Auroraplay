@@ -16,7 +16,7 @@ _protection_spec.loader.exec_module(_protection_module)
 
 
 FLAVOR_ABIS = {
-    "universal": {"armeabi-v7a", "arm64-v8a"},
+    "universal": {"arm64-v8a"},
     "java32": {"armeabi-v7a"},
     "java64": {"arm64-v8a"},
     "python32": {"armeabi-v7a"},

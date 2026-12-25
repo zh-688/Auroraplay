@@ -96,13 +96,12 @@ class BaselineSelectionTests(unittest.TestCase):
 class PublishedInventoryTests(unittest.TestCase):
     def test_exact_versions_are_found_across_incremental_release_history(self):
         packages = baseline.required_packages(state())
-        first, second = list(packages.values())
+        first = next(iter(packages.values()))
         arm64 = asset(first["name"], identity=10)
-        arm32 = asset(second["name"], identity=11)
         releases = [release("v1.6.0-build.6", [asset(baseline.STATE_ASSET)], day=26),
-                    release("v1.6.0-build.5", [arm64], day=25), release("v1.6.0-build.2", [arm32], day=22)]
+                    release("v1.6.0-build.5", [arm64], day=25)]
         found = baseline.find_packages(releases, packages)
-        self.assertEqual({item["id"] for item in found.values()}, {10, 11})
+        self.assertEqual({item["id"] for item in found.values()}, {10})
         self.assertEqual({item["version"] for item in packages.values()}, {"1.0.2"})
 
     def test_missing_exact_version_is_not_replaced_by_a_newer_package(self):
@@ -132,12 +131,12 @@ class PublishedInventoryTests(unittest.TestCase):
         copies = [{**item, "id": item["id"] + 10, "digest": None} for item in originals]
         found = baseline.find_packages([release("v1.6.0-build.2", copies, day=2),
                                         release("v1.6.0-build.1", originals)], packages)
-        self.assertEqual({item["id"] for item in found.values()}, {1, 2})
+        self.assertEqual({item["id"] for item in found.values()}, {1})
         for item in originals:
             item.pop("digest")
         found = baseline.find_packages([release("v1.6.0-build.2", copies, day=2),
                                         release("v1.6.0-build.1", originals)], packages)
-        self.assertEqual({item["id"] for item in found.values()}, {11, 12})
+        self.assertEqual({item["id"] for item in found.values()}, {11})
 
     def test_missing_state_inventory_and_version_disagreement_fail(self):
         invalid = state()
@@ -156,7 +155,7 @@ class PublishedInventoryTests(unittest.TestCase):
         value["baseline"]["plugins"].update({f"demo/{abi}": {"version": "1.2.3", "fingerprint": "d" * 64}
                                                for abi in baseline.ABIS})
         packages = baseline.required_packages(value)
-        self.assertEqual(packages["demo/armeabi-v7a"]["name"], "demo-armeabi-v7a-v1.2.3.koreplugin")
+        self.assertEqual(packages["demo/arm64-v8a"]["name"], "demo-arm64-v8a-v1.2.3.koreplugin")
 
     def test_invalid_recorded_source_commit_is_rejected(self):
         value = state()
@@ -179,7 +178,7 @@ class PublishedInventoryTests(unittest.TestCase):
         self.assertEqual(normalized["baseline"]["hostVersion"], "1.0.9")
         self.assertNotIn("sourceCommit", normalized["baseline"])
         self.assertEqual(normalized["baseline"]["plugins"]["ijk/arm64-v8a"]["version"], "1.0.2")
-        self.assertEqual(len(baseline.required_packages(normalized)), 2)
+        self.assertEqual(len(baseline.required_packages(normalized)), 1)
 
     def test_bare_legacy_state_uses_published_versions_with_historical_api_seed(self):
         value = state()
@@ -188,7 +187,7 @@ class PublishedInventoryTests(unittest.TestCase):
         seed["plugins"]["ijk"]["versions"] = {abi: "1.0.0" for abi in baseline.ABIS}
         normalized = baseline.normalize_state(value["baseline"], seed)
         self.assertEqual(normalized["versions"], value["versions"])
-        self.assertEqual(len(baseline.required_packages(normalized)), 2)
+        self.assertEqual(len(baseline.required_packages(normalized)), 1)
 
     def test_zip_with_different_component_or_version_is_rejected(self):
         expected = next(iter(baseline.required_packages(state()).values()))

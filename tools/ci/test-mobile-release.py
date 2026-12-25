@@ -41,9 +41,7 @@ class MobileReleaseVersionTests(unittest.TestCase):
         candidate["python/arm64-v8a"]["fingerprint"] = "changed"
         result = mobile_release.calculate_plan(self.current, self.baseline, "host-a", candidate, "host.apk")
         self.assertEqual(result["changedPlugins"], ["python/arm64-v8a"])
-        self.assertEqual(result["versions"]["plugins"]["python"]["versions"], {
-            "arm64-v8a": "1.0.1", "armeabi-v7a": "1.0.0"
-        })
+        self.assertEqual(result["versions"]["plugins"]["python"]["versions"], {"arm64-v8a": "1.0.1"})
         self.assertFalse(result["hostChanged"])
 
     def test_host_change_does_not_bump_plugins(self):

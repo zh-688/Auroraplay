@@ -120,8 +120,8 @@ class PluginInputsTests(unittest.TestCase):
         self.write("player/src/main/jniLibs/arm64-v8a/libijkffmpeg.so", b"new native payload")
         self.assertEqual(self.changed(before), {"ijk/arm64-v8a"})
         before = self.fingerprints()
-        self.write("third_party/media3/libraries/decoder_ffmpeg/src/main/jniLibs/armeabi-v7a/libavcodec.so", b"new ffmpeg payload")
-        self.assertEqual(self.changed(before), {"media3/armeabi-v7a"})
+        self.write("third_party/media3/libraries/decoder_ffmpeg/src/main/jniLibs/arm64-v8a/libavcodec.so", b"new ffmpeg payload")
+        self.assertEqual(self.changed(before), {"media3/arm64-v8a"})
 
     def test_unrelated_native_library_is_excluded(self):
         before = self.fingerprints()

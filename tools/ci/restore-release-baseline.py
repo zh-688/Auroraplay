@@ -20,7 +20,7 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 
-ABIS = ("arm64-v8a", "armeabi-v7a")
+ABIS = ("arm64-v8a",)
 STATE_ASSET = "mobile-release-state.json"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -287,7 +287,7 @@ def required_packages(payload):
         for identity, info in sorted(entries.items()):
             require(isinstance(identity, str) and IDENTITY.fullmatch(identity) and isinstance(info, dict)
                     and isinstance(info.get("versions"), dict), "Invalid baseline plugin declaration")
-            require(set(info["versions"]) == set(ABIS), f"Incomplete ABI versions for {identity}")
+            require(set(ABIS) <= set(info["versions"]), f"Incomplete ABI versions for {identity}")
             if section == "plugins":
                 require(type(info.get("api")) is int and info["api"] > 0, f"Invalid plugin API for {identity}")
             else:
@@ -308,7 +308,7 @@ def required_packages(payload):
                         f"Invalid baseline fingerprint for {key}")
                 packages[key] = {"identity": identity, "abi": abi, "version": version,
                                  "name": f"{identity}-{abi}-v{version}.koreplugin"}
-    require(set(packages) == set(baseline["plugins"]), "Baseline plugin inventory disagrees with versions")
+    require(set(packages) <= set(baseline["plugins"]), "Baseline plugin inventory disagrees with versions")
     return packages
 
 
@@ -366,8 +366,9 @@ def supported_ui(root, dist, published, client=None):
     """Keep the supported UI originals even when the versioning baseline moves."""
     policy = json.loads((root / "tools/plugin-api/supported-ui.json").read_text(encoding="utf-8"))
     version, pins = policy["version"], policy["sha256"]
-    require(VERSION.fullmatch(version) and set(pins) == set(ABIS) and all(SHA256.fullmatch(v) for v in pins.values()),
+    require(VERSION.fullmatch(version) and set(ABIS) <= set(pins) and all(SHA256.fullmatch(pins[abi]) for abi in ABIS),
             "Invalid supported UI policy")
+    pins = {abi: pins[abi] for abi in ABIS}
     cache = dist / "supported-ui"
     cache.mkdir(parents=True, exist_ok=True)
     # A fork's first release has no published history, so the pinned upstream

@@ -29,9 +29,7 @@ class PublicDownloadCatalogTests(unittest.TestCase):
         self.assertEqual(packages, [
             ("host", "all", "1.0.0", "Koreplay-mobile-universal-v1.0.0.apk", "host"),
             ("python", "arm64-v8a", "1.2.0", "python-arm64-v8a-v1.2.0.koreplugin", "plugin"),
-            ("python", "armeabi-v7a", "1.1.0", "python-armeabi-v7a-v1.1.0.koreplugin", "plugin"),
             ("zhuiju", "arm64-v8a", "1.0.0", "zhuiju-arm64-v8a-v1.0.0.koreplugin", "extension"),
-            ("zhuiju", "armeabi-v7a", "1.0.0", "zhuiju-armeabi-v7a-v1.0.0.koreplugin", "extension"),
         ])
 
     def test_extension_metadata_is_discovered_from_package_and_validated(self):
@@ -87,12 +85,12 @@ class PublicDownloadCatalogTests(unittest.TestCase):
             ) as download:
                 catalog = prepare_site.assemble("owner/repo", "v-new", root / "site")
                 extensions = [pkg for pkg in catalog["packages"] if pkg["id"] == "calendarx"]
-                self.assertEqual(len(extensions), 2)
+                self.assertEqual(len(extensions), 1)
                 self.assertTrue(all(pkg["name"] == "日历扩展" for pkg in extensions))
                 self.assertTrue(all(pkg["kind"] == "extension" for pkg in extensions))
                 self.assertEqual(catalog["distribution"], "restricted")
                 self.assertTrue(all("url" not in pkg and "releaseTag" not in pkg for pkg in catalog["packages"]))
-                self.assertEqual(download.call_count, 3)
+                self.assertEqual(download.call_count, 2)
                 saved = json.loads((root / "site/data/latest.json").read_text(encoding="utf-8"))
                 self.assertEqual(saved, catalog)
                 releases[1]["assets"][1]["digest"] = "sha256:" + "0" * 64

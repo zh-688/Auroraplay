@@ -22,7 +22,7 @@ import subprocess
 
 
 INPUT_SCHEME = "player-inputs-v1"
-ABIS = ("arm64-v8a", "armeabi-v7a")
+ABIS = ("arm64-v8a",)
 PLAYERS = ("media3", "ijk")
 SOURCE = re.compile(r"(?:^|/)src/(?:main|media3|universal|release)/(?:java|kotlin)/.*\.(?:java|kt)$")
 PACKAGE = re.compile(r"\bpackage\s+([\w.]+)")

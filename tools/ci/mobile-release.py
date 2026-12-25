@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 
-ABIS = ("arm64-v8a", "armeabi-v7a")
+ABIS = ("arm64-v8a",)
 
 
 def load_tool(name):

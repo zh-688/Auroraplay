@@ -10,7 +10,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 
-ABIS = ("arm64-v8a", "armeabi-v7a")
+ABIS = ("arm64-v8a",)
 def run_gh(*args):
     return subprocess.check_output(["gh", *args], text=True, encoding="utf-8")
 
