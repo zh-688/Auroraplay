@@ -430,6 +430,40 @@ class RestoreIntegrationTests(unittest.TestCase):
             result = baseline.restore(client, root, root / "dist", root / "published")
         self.assertEqual(result["requires_content_digests"], "true")
 
+    def test_supported_ui_missing_release_is_skipped_on_fresh_baseline(self):
+        # A fork with no release history has no pinned upstream UI release:
+        # the tag lookup 404s and must skip, not fail the first release.
+        client = Mock()
+        client.repository = "owner/fork"
+        client.get.side_effect = ValueError("GitHub API request failed: GitHub HTTP 404")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            policy = root / "tools/plugin-api/supported-ui.json"
+            policy.parent.mkdir(parents=True)
+            policy.write_text(json.dumps({"release": "v1.6.0-build.13", "version": "1.0.12",
+                                          "sha256": {abi: "a" * 64 for abi in baseline.ABIS}}), encoding="utf-8")
+            dist, published = root / "dist", root / "published"
+            published.mkdir()
+            self.assertEqual(baseline.supported_ui(root, dist, published, client), [])
+            self.assertTrue((dist / "supported-ui/.unavailable").is_file())
+            # Later client-less calls in the same run skip via the marker.
+            self.assertEqual(baseline.supported_ui(root, dist, published), [])
+
+    def test_supported_ui_other_api_errors_still_fail(self):
+        client = Mock()
+        client.repository = "owner/fork"
+        client.get.side_effect = ValueError("GitHub API request failed: GitHub HTTP 500")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            policy = root / "tools/plugin-api/supported-ui.json"
+            policy.parent.mkdir(parents=True)
+            policy.write_text(json.dumps({"release": "v1.6.0-build.13", "version": "1.0.12",
+                                          "sha256": {abi: "a" * 64 for abi in baseline.ABIS}}), encoding="utf-8")
+            published = root / "published"
+            published.mkdir()
+            with self.assertRaisesRegex(ValueError, "HTTP 500"):
+                baseline.supported_ui(root, root / "dist", published, client)
+
     def test_missing_package_does_not_restore_state_or_initialize(self):
         client, _, _ = self.fixture()
         client.releases.return_value[1]["assets"].pop()

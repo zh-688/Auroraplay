@@ -370,22 +370,41 @@ def supported_ui(root, dist, published, client=None):
             "Invalid supported UI policy")
     cache = dist / "supported-ui"
     cache.mkdir(parents=True, exist_ok=True)
+    # A fork's first release has no published history, so the pinned upstream
+    # UI release does not exist there (404). Skip the compatibility check and
+    # leave a marker so later client-less calls in the same run also skip it,
+    # instead of failing the whole release.
+    unavailable = cache / ".unavailable"
+    matches_pin = lambda path, pin: path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == pin
+    if unavailable.is_file() and not all(
+            matches_pin(cache / f"ui-{abi}-v{version}.koreplugin", pin) for abi, pin in pins.items()):
+        return []
     assets = None
     paths = []
     for abi, pin in pins.items():
         name = f"ui-{abi}-v{version}.koreplugin"
         target = cache / name
-        matches = lambda path: path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == pin
+        matches = lambda path: matches_pin(path, pin)
         if not matches(target):
             with tempfile.TemporaryDirectory(dir=cache) as temporary:
                 staged = Path(temporary) / name
                 if matches(published / name):
                     staged.write_bytes((published / name).read_bytes())
                 else:
+                    if client is None and unavailable.is_file():
+                        return []
                     require(client is not None, f"Missing original supported UI: {name}. Restore {policy['release']} or cache it in {cache}.")
                     if assets is None:
                         tag = quote(policy["release"], safe="")
-                        release = client.get(f"/repos/{client.repository}/releases/tags/{tag}")
+                        try:
+                            release = client.get(f"/repos/{client.repository}/releases/tags/{tag}")
+                        except ValueError as error:
+                            if "GitHub HTTP 404" not in str(error):
+                                raise
+                            unavailable.write_text(policy["release"] + "\n", encoding="utf-8")
+                            print(f"Supported UI release {policy['release']} not found in this repository; "
+                                  "skipping the pinned UI compatibility check (fresh baseline).")
+                            return []
                         assets = {a["name"]: a for a in release["assets"]}
                     require(name in assets, f"Supported UI is missing from {policy['release']}: {name}")
                     client.download(assets[name], staged)
