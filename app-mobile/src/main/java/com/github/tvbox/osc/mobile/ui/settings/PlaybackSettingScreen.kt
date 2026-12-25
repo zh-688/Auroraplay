@@ -336,7 +336,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 onCheckedChange = nextPreload::set,
             )
             if (nextPreload.value) {
-                val exoPrecacheReady = engine.value != 1 && media3Installed
+                val exoPrecacheReady = media3Installed
                 SettingsSwitchRow(
                     title = "下一集预缓存",
                     subtitle = if (exoPrecacheReady) {

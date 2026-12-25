@@ -2529,5 +2529,3 @@ private fun AmbientBackground(url: String) {
     }
 }
 
-/** 详情页内嵌选集的富集卡：剧照 + 第X集标题 + 简介 */
-@Composable

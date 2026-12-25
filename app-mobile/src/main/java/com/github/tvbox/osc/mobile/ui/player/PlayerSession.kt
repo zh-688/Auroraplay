@@ -158,7 +158,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
     var scale by mutableIntStateOf(Hawk.get<Int>(HawkConfig.PLAY_SCALE, 0))
         private set
     val engine: Int = 2
-        private set
     /** 当前地址的解析器名，空 = 直连 */
     var parseFrom by mutableStateOf("")
         private set

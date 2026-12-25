@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Info
@@ -108,10 +107,6 @@ internal fun AboutDialog(
             "本应用不提供影视内容或影视源。请合法使用内容，谨慎添加第三方接口与扩展，保护账号和隐私。软件按现状提供，详细说明见「免责声明」及协议全文。",
             icon = Icons.Rounded.VerifiedUser,
             tags = listOf("使用提醒"),
-        )
-        SettingsFormHint(
-            icon = Icons.Rounded.CloudSync,
-            tags = listOf("第三方服务"),
         )
         Text(
             "© 2026 劈卡",
