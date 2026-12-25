@@ -274,6 +274,8 @@ public class ApiConfig {
         });
     }
 
+    private static final int LOAD_JAR_MAX_RETRY = 1;
+
     public void loadJar(boolean useCache, String spider, LoadConfigCallback callback) {
         loadJar(useCache, spider, callback, 0);
     }
