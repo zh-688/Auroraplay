@@ -55,14 +55,102 @@ def pythonRequirements = file('requirements-lock.txt')
 def pyWheelDir = file(project.findProperty('pyWheelDir') ?: "${rootProject.projectDir}/build/pywheels")
 
 // jsonpath 只有源码包，Chaquopy 的 pip 不能现编，必须先打成本地 wheel。
-// CI 预先打好传入 pyWheelDir；本地没有时构建自动补打，免得手动跑一遍。
-tasks.register('buildJsonpathWheel', Exec) {
-    onlyIf {
-        !(pyWheelDir.listFiles()?.any { it.name.startsWith('jsonpath-') && it.name.endsWith('.whl') })
+// 以前用 pip wheel 现打，要联网装构建工具（setuptools/wheel），网络/pip 出问题
+// 就失败且只报 exit 1。jsonpath 本身是单文件纯 Python 模块，源码已原样入库
+// （tools/jsonpath/，MIT），这里直接本地打包 wheel：不走 pip、不联网、
+// 不依赖 setuptools。CI 预先打好传入 pyWheelDir 时跳过。
+def jsonpathVersion = '0.82.2'
+def jsonpathSource = file('tools/jsonpath/jsonpath.py')
+def jsonpathWheel = new File(pyWheelDir, "jsonpath-${jsonpathVersion}-py3-none-any.whl")
+def validJsonpathWheel = { File f ->
+    if (!f.isFile() || f.length() == 0) {
+        return false
     }
-    doFirst { pyWheelDir.mkdirs() }
-    commandLine buildPythonExe, '-m', 'pip', 'wheel', '--no-deps', '--no-cache-dir',
-            '--wheel-dir', pyWheelDir.absolutePath, 'jsonpath==0.82.2'
+    try {
+        def zip = new java.util.zip.ZipFile(f)
+        try {
+            return zip.getEntry('jsonpath.py') != null &&
+                    zip.getEntry("jsonpath-${jsonpathVersion}.dist-info/METADATA") != null
+        } finally {
+            zip.close()
+        }
+    } catch (Exception ignored) {
+        return false
+    }
+}
+tasks.register('buildJsonpathWheel') {
+    inputs.file(jsonpathSource)
+    outputs.file(jsonpathWheel)
+    onlyIf {
+        !(pyWheelDir.listFiles()?.any {
+            it.name.startsWith('jsonpath-') && it.name.endsWith('.whl') && validJsonpathWheel(it)
+        })
+    }
+    doLast {
+        try {
+            if (!jsonpathSource.isFile()) {
+                throw new org.gradle.api.GradleException(
+                        "jsonpath 源码缺失：${jsonpathSource.absolutePath} 不存在，请重新 pull 完整仓库")
+            }
+            pyWheelDir.mkdirs()
+            // 删掉残缺/旧版 wheel，避免 pip --find-links 捡到坏包
+            pyWheelDir.listFiles()?.findAll {
+                it.name.startsWith('jsonpath-') && it.name.endsWith('.whl')
+            }?.each { it.delete() }
+            def distInfo = "jsonpath-${jsonpathVersion}.dist-info"
+            def entries = [:]
+            entries['jsonpath.py'] = jsonpathSource.bytes
+            entries["${distInfo}/METADATA"] = """Metadata-Version: 2.1
+Name: jsonpath
+Version: ${jsonpathVersion}
+Summary: An XPath for JSON
+Home-page: http://www.ultimate.com/phil/python/#jsonpath
+Author: Phil Budne
+Author-email: phil@ultimate.com
+License: MIT
+""".getBytes('UTF-8')
+            entries["${distInfo}/WHEEL"] = """Wheel-Version: 1.0
+Generator: auroraplay-build
+Root-Is-Purelib: true
+Tag: py3-none-any
+""".getBytes('UTF-8')
+            def record = new StringBuilder()
+            entries.each { name, bytes ->
+                def digest = java.security.MessageDigest.getInstance('SHA-256').digest(bytes)
+                def hash = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
+                record.append("${name},sha256=${hash},${bytes.length}\n")
+            }
+            record.append("${distInfo}/RECORD,,\n")
+            entries["${distInfo}/RECORD"] = record.toString().getBytes('UTF-8')
+            def tmpWheel = new File(pyWheelDir, jsonpathWheel.name + '.tmp')
+            new java.util.zip.ZipOutputStream(new FileOutputStream(tmpWheel)).withCloseable { zip ->
+                entries.each { name, bytes ->
+                    def entry = new java.util.zip.ZipEntry(name)
+                    entry.time = 0
+                    zip.putNextEntry(entry)
+                    zip.write(bytes)
+                    zip.closeEntry()
+                }
+            }
+            if (!tmpWheel.renameTo(jsonpathWheel)) {
+                tmpWheel.delete()
+                throw new org.gradle.api.GradleException(
+                        "jsonpath wheel 写出失败：${jsonpathWheel.absolutePath}（目录是否可写/被占用）")
+            }
+            if (!validJsonpathWheel(jsonpathWheel)) {
+                throw new org.gradle.api.GradleException(
+                        "jsonpath wheel 打包后校验失败：${jsonpathWheel.absolutePath}")
+            }
+            logger.lifecycle("jsonpath wheel 已本地打包：${jsonpathWheel.absolutePath}")
+        } catch (org.gradle.api.GradleException e) {
+            throw e
+        } catch (Exception e) {
+            def sw = new StringWriter()
+            e.printStackTrace(new PrintWriter(sw))
+            throw new org.gradle.api.GradleException(
+                    "buildJsonpathWheel 失败（源码 ${jsonpathSource.absolutePath}，输出 ${jsonpathWheel.absolutePath}）：\n${sw}", e)
+        }
+    }
 }
 
 // Chaquopy's bytecode tasks don't track these environment variables themselves.
