@@ -1,7 +1,6 @@
 package com.github.tvbox.osc.mobile.plugins
 
 import com.github.tvbox.osc.mobile.MainActivity
-import com.github.tvbox.osc.mobile.security.ReleaseIntegrity
 
 /** The Activity owns Android registration; business UI is mounted through this boundary. */
 interface MobileUiPlugin {
@@ -15,14 +14,8 @@ interface MobileUiPlugin {
 object MobileUiPlugins {
     @Volatile private var loaded: MobileUiPlugin? = null
 
+    /** 内嵌版：界面实现就在包内，直接实例化，不走反射/插件加载。 */
     @Synchronized
-    fun load(): MobileUiPlugin? {
-        loaded?.let { ReleaseIntegrity.requireCapability("ui"); return it }
-        if (!com.github.tvbox.osc.mobile.bootstrap.CapabilityBootstrap.hasCapability("ui")) return null
-        val entry = ReleaseIntegrity.uiEntry()
-        val instance = Class.forName(entry, true, MobileUiPlugins::class.java.classLoader)
-            .getDeclaredConstructor().newInstance() as MobileUiPlugin
-        loaded = instance
-        return instance
-    }
+    fun load(): MobileUiPlugin =
+        loaded ?: BuiltinMobileUiPlugin().also { loaded = it }
 }

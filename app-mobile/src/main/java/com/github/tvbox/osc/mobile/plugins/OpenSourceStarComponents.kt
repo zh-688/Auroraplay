@@ -325,7 +325,7 @@ internal fun OpenSourceStarStartupDialog(
                         modifier = Modifier.padding(end = 4.dp),
                     )
 
-                    // Action buttons matching PluginUiKit
+                    // Action buttons
                     if (landscape) {
                         Row(
                             Modifier.fillMaxWidth().padding(end = 4.dp),

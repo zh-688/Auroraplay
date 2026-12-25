@@ -804,7 +804,6 @@ fun MobileRoot() {
 
                             Tab.Settings -> SettingsScreen(
                                 onLocalBackup = { navForward = true; page = Page.LocalBackup },
-                                onPluginManager = { (activity as? com.github.tvbox.osc.mobile.MainActivity)?.openPluginManager() },
                                 onCacheCleared = {
                                     // 爬虫包清掉后按新接口重新拉一遍，不然首页还是旧数据
                                     activity?.let { homeVm.load(it, force = true) }

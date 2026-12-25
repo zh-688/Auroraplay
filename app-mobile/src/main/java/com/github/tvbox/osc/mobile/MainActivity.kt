@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
-import android.provider.OpenableColumns
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -16,13 +15,9 @@ import android.widget.Toast
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import com.github.tvbox.osc.mobile.bootstrap.StartupFailure
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import java.io.File
 import androidx.activity.ComponentActivity
@@ -30,27 +25,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.compose.setContent
-import androidx.activity.viewModels
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Composable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.github.tvbox.osc.mobile.plugins.manager.PluginManagerScreen
-import com.github.tvbox.osc.mobile.plugins.manager.PluginManagerViewModel
-import com.github.tvbox.osc.mobile.plugins.manager.files.FileBrowserScreen
-import com.github.tvbox.osc.mobile.plugins.manager.files.FileBrowserViewModel
-import com.github.tvbox.osc.mobile.plugins.manager.files.BrowserFile
-import com.github.tvbox.osc.mobile.ui.theme.KoreplayTheme
-import com.github.tvbox.osc.mobile.ui.theme.ThemeState
-import com.github.tvbox.osc.mobile.ui.theme.isDark
 import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.base.MediaInfoProvider
 import com.github.tvbox.osc.mobile.plugins.MobileUiPlugin
@@ -60,8 +34,6 @@ import com.github.tvbox.osc.util.AppManager
 import com.google.gson.JsonObject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * spider 的弹幕自动匹配（wexautodanmu）通过本地代理的 /media 接口反向查询
@@ -73,23 +45,6 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
 
     private var uiPlugin: MobileUiPlugin? = null
     private var registeredWithAppManager = false
-    private val pluginManager by viewModels<PluginManagerViewModel>()
-    private val fileBrowser by viewModels<FileBrowserViewModel>()
-    private var showingHostManager = false
-    /**
-     * When the main UI plugin is mounted, the host manager is shown as a Compose
-     * overlay so opening it does not replace MobileRoot and lose its navigation
-     * state.
-     */
-    private val _pluginManagerVisible = MutableStateFlow(false)
-    internal val pluginManagerVisible = _pluginManagerVisible.asStateFlow()
-    internal val pluginManagerState get() = pluginManager.state
-    private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) fileBrowser.chooseTree(uri)
-    }
-    private val pluginPicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) confirmPluginInstall(uris)
-    }
 
     private val saveReport = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         val failure = ReleaseIntegrity.startupFailure
@@ -130,11 +85,11 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
         fun action(title: String, click: () -> Unit) = Button(this).apply { text = title; setOnClickListener { click() }; column.addView(this) }
         label(failure.message, 21f)
         label("失败阶段：${failure.stage}\n${failure.error.javaClass.simpleName}：${failure.reason.take(600)}", 16f)
-        label("请把诊断报告发给开发者，里面包含设备、插件版本和完整异常堆栈。", 14f)
+        label("请把诊断报告发给开发者，里面包含设备和完整异常堆栈。", 14f)
         action("分享诊断报告") { exportStartupReport(failure, null) }
         action("保存报告到文件") { saveReport.launch(failure.filename) }
-        action("清除旧插件并重启") {
-            android.app.AlertDialog.Builder(this).setMessage("将清除所有已安装的插件，建议先保存诊断报告。")
+        action("清除旧插件数据并重启") {
+            android.app.AlertDialog.Builder(this).setMessage("内嵌版不再使用外置插件，将清除旧版留下的插件数据，建议先保存诊断报告。")
                 .setNegativeButton("取消", null).setPositiveButton("清除并重启") { _, _ ->
                     File(noBackupFilesDir, "capabilities/plugin-v2").listFiles()?.forEach { it.deleteRecursively() }
                     File(noBackupFilesDir, "plugins").listFiles()?.filter { it.name.endsWith(".koreplugin") || it.name.endsWith(".token") }?.forEach { it.delete() }
@@ -182,7 +137,7 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
             ReleaseIntegrity.rejectUi(error)
             return
         }
-        val factor = plugin?.fontScale() ?: ThemeState.config.value.fontScale.factor.also { ThemeState.appliedFontFactor = it }
+        val factor = plugin.fontScale()
         if (factor != 1f) {
             applyOverrideConfiguration(
                 Configuration().apply { fontScale = newBase.resources.configuration.fontScale * factor },
@@ -204,10 +159,6 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
         if (com.github.tvbox.osc.mobile.BuildConfig.DEBUG && intent?.getBooleanExtra("debug_skip_star_startup", false) == true) {
             com.github.tvbox.osc.mobile.plugins.OpenSourceStarRepository.dismissStartupForSession()
         }
-        if (!com.github.tvbox.osc.mobile.bootstrap.CapabilityBootstrap.hasCapability("ui")) {
-            if (savedInstanceState?.getBoolean("host-manager") == true) showPluginManager() else showFileBrowser()
-            return
-        }
         publishExternalScriptIntent(intent)
         // Compose installs its own callbacks after this one. This callback is the
         // fallback for a back press at the root screen, where finishing is valid.
@@ -219,22 +170,16 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
         // /media 等本地代理回调靠 AppManager.currentActivity() 找到宿主 Activity
         AppManager.getInstance().addActivity(this)
         registeredWithAppManager = true
-        // 界面插件加载或挂载失败只退到插件管理页，不让宿主界面跟着崩
-        uiPlugin = runCatching { MobileUiPlugins.load()?.also { it.mount(this) } }
-            .onFailure { android.util.Log.e("MainActivity", "ui plugin unavailable", it) }
+        // 内嵌界面挂载失败走启动诊断页，不静默黑屏
+        uiPlugin = runCatching { MobileUiPlugins.load().also { it.mount(this) } }
+            .onFailure {
+                android.util.Log.e("MainActivity", "ui mount failed", it)
+                ReleaseIntegrity.rejectUi(it)
+                ReleaseIntegrity.startupFailure?.let(::showStartupFailure)
+            }
             .getOrNull()
-        if (savedInstanceState?.getBoolean("host-manager") == true) {
-            showPluginManager()
-        } else if (uiPlugin == null) {
-            showFileBrowser()
-        }
         // 冷启动时被回调链接拉起（授权期间 App 被系统回收），扩展加载完再分发
         if (savedInstanceState == null) dispatchDeepLink(intent)
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean("host-manager", showingHostManager)
-        super.onSaveInstanceState(outState)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -257,165 +202,6 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
         if (!handled) android.util.Log.w("MainActivity", "no handler for deep link host=${uri.host}")
         return true
     }
-
-    private fun showPluginManager() {
-        showingHostManager = true
-        pluginManager.refresh()
-        if (uiPlugin != null) {
-            _pluginManagerVisible.value = true
-            return
-        }
-        setContent {
-            val config by ThemeState.config.collectAsStateWithLifecycle()
-            val dark = config.isDark()
-            LaunchedEffect(dark) {
-                val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
-                    else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-            }
-            KoreplayTheme(config) {
-                PluginToolsContent()
-            }
-        }
-    }
-
-    private fun showFileBrowser() {
-        showingHostManager = false
-        setContent {
-            val state by fileBrowser.state.collectAsStateWithLifecycle()
-            val config by ThemeState.config.collectAsStateWithLifecycle()
-            val dark = config.isDark()
-            LaunchedEffect(dark) {
-                val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
-                    else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-            }
-            KoreplayTheme(config) {
-                val starState = com.github.tvbox.osc.mobile.plugins.rememberOpenSourceStarState()
-                com.github.tvbox.osc.mobile.plugins.OpenSourceStarStartupDialog(
-                    state = starState,
-                    onStar = {
-                        com.github.tvbox.osc.mobile.plugins.OpenSourceStarRepository.dismissStartupForSession()
-                        com.github.tvbox.osc.mobile.plugins.openOpenSourceStarRepo(this@MainActivity)
-                    },
-                    onDismissOnce = { com.github.tvbox.osc.mobile.plugins.OpenSourceStarRepository.dismissStartupForSession() },
-                    onNeverRemind = { com.github.tvbox.osc.mobile.plugins.OpenSourceStarRepository.dismissStartupForever(this@MainActivity) },
-                )
-                Column(Modifier.fillMaxSize(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                Box(Modifier.weight(1f)) {
-                FileBrowserScreen(
-                    state = state,
-                    onChooseFolder = { folderPicker.launch(null) },
-                    onUp = { fileBrowser.up() },
-                    onJump = fileBrowser::jumpTo,
-                    onRefresh = fileBrowser::refresh,
-                    onOpen = { file -> if (file.directory) fileBrowser.enter(file) else openLocalFile(file) },
-                    onCreateFolder = fileBrowser::createFolder,
-                    onDismissMessage = { fileBrowser.report(null) },
-                    onOpenExtensions = ::openPluginManager,
-                    onExit = ::finishFromUserBack,
-                )
-                }
-                }
-            }
-        }
-    }
-
-    private fun openLocalFile(file: BrowserFile) {
-        if (file.name.endsWith(".koreplugin", ignoreCase = true)) {
-            confirmPluginInstall(listOf(file.uri))
-            return
-        }
-        try {
-            val view = Intent(Intent.ACTION_VIEW).setDataAndType(file.uri, file.mime)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            // Exclude this host's script/plugin import filters from ordinary file opening.
-            @Suppress("DEPRECATION")
-            val targets = packageManager.queryIntentActivities(view, 0)
-                .filter { it.activityInfo.packageName != packageName }
-                .map { info -> Intent(view).setClassName(info.activityInfo.packageName, info.activityInfo.name) }
-            if (targets.isEmpty()) fileBrowser.report("没有找到可打开此类文件的应用")
-            else startActivity(Intent.createChooser(targets.first(), "打开文件").apply {
-                putExtra(Intent.EXTRA_INITIAL_INTENTS, targets.drop(1).toTypedArray())
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            })
-        } catch (error: Exception) {
-            fileBrowser.report("无法打开文件，请检查文件访问权限")
-        }
-    }
-
-    internal fun openPluginManager() {
-        showPluginManager()
-    }
-
-
-    /** New UI plugins render a dismissible notice in their home. Older UI plugins use the host fallback. */
-    @androidx.annotation.Keep
-
-
-
-    /** Owned by the host so local plugin management also works before a UI plugin is installed. */
-    @Composable
-    internal fun PluginToolsContent() {
-        val manager by pluginManager.state.collectAsStateWithLifecycle()
-        PluginManagerScreen(
-            state = manager, canReturn = true, onBack = ::closePluginManager,
-            onChooseFile = ::choosePluginFiles, onDownload = ::downloadPlugin,
-            onCancel = ::cancelPluginDownload, onRemove = ::removePlugin,
-            onDismissMessage = ::dismissPluginMessage, onClose = ::closePluginManagerProcess,
-        )
-    }
-
-    internal fun closePluginManager() {
-        if (uiPlugin != null) {
-            showingHostManager = false
-            _pluginManagerVisible.value = false
-        } else {
-            showFileBrowser()
-        }
-    }
-
-    internal fun choosePluginFiles() {
-        pluginPicker.launch(arrayOf("application/vnd.koreplay.plugin", "application/octet-stream", "*/*"))
-    }
-
-    internal fun downloadPlugin(address: String) = pluginManager.download(address)
-
-    internal fun cancelPluginDownload() {
-        pluginManager.cancelDownload()
-    }
-
-    internal fun removePlugin(id: String) = pluginManager.remove(id)
-
-    internal fun dismissPluginMessage() {
-        pluginManager.dismissMessage()
-    }
-
-    internal fun closePluginManagerProcess() {
-        android.os.Process.killProcess(android.os.Process.myPid())
-    }
-
-    /** 插件安装一律经用户确认，外部应用不能替用户把插件塞进本体。 */
-    private fun confirmPluginInstall(uris: List<Uri>) {
-        val names = uris.map { pluginDisplayName(it) }
-        val message = if (names.size == 1) "确认安装 ${names.first()}？\n插件会获得与本软件相同的运行权限。"
-        else "确认安装 ${names.joinToString("、")}？\n插件会获得与本软件相同的运行权限。"
-        android.app.AlertDialog.Builder(this)
-            .setTitle("安装插件")
-            .setMessage(message)
-            .setNegativeButton("取消", null)
-            .setPositiveButton("安装") { _, _ ->
-                showPluginManager()
-                if (uris.size == 1) pluginManager.install(uris.first()) else pluginManager.installAll(uris)
-            }
-            .show()
-    }
-
-    private fun pluginDisplayName(uri: Uri): String = runCatching {
-        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        }
-    }.getOrNull() ?: uri.lastPathSegment ?: "所选插件"
 
     private fun publishExternalScriptIntent(intent: Intent): Boolean {
         val uris = ArrayList<Uri>()
@@ -458,13 +244,6 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
         uiPlugin = null
         if (registeredWithAppManager) AppManager.getInstance().finishActivity(this)
         super.onDestroy()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (ReleaseIntegrity.startupFailure == null) {
-            pluginManager.refresh()
-        }
     }
 
     /** 配置类 spider 会先关闭详情宿主，再在首页显示弹窗。 */

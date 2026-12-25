@@ -4,10 +4,8 @@
 #
 #############################################
 -optimizationpasses 5
-# Plugin boundaries are applied after R8. Cross-boundary inlining and synthetic
-# class merging can make even Application construction depend on absent plugins.
-# Shared binary names must survive independent host/plugin updates.
-# Optional payloads remain encrypted and signed by the release issuer.
+# 内嵌版：不再拆插件。仍保持不混淆/不优化——spider jar、python/quickjs 宿主与
+# 主题DIY 大量靠反射与类名约定，R8 只做裁剪，保名优先于体积。
 -dontoptimize
 -dontobfuscate
 -dontusemixedcaseclassnames
@@ -262,35 +260,23 @@
 -dontwarn kotlin.**
 # 移动端不用的模块告警静音
 
-# Signed capability descriptors and JNI refer to these names across the host boundary.
+# 内置界面入口与启动边界保名（反射/宿主约定仍可能按名找）
 -keep class com.github.tvbox.osc.mobile.plugins.BuiltinMobileUiPlugin { public <init>(); public *; }
--keep class com.github.tvbox.osc.mobile.security.NativeIdentity { *; }
 -keep class com.github.tvbox.osc.mobile.bootstrap.** { *; }
 -keep class com.github.tvbox.osc.mobile.security.** { *; }
 -keep class com.github.tvbox.osc.mobile.MobileApp { *; }
 -keep class com.github.tvbox.osc.mobile.MainActivity { *; }
 -keep class com.github.tvbox.osc.mobile.plugins.MobileUiPlugin { *; }
 -keep class com.github.tvbox.osc.mobile.plugins.MobileUiPlugins { *; }
-# 扩展插件：入口按名字反射加载，接入接口是本体与已发布扩展之间的稳定接口
+# 源码扩展：入口按名字反射加载（MobileExtensions），接口保名
 -keep class com.github.tvbox.osc.mobile.ext.*.PluginEntry { public <init>(); public *; }
 -keep class com.github.tvbox.osc.mobile.extension.** { *; }
-
-# Released UI 1.0.12 calls these host methods even when the current UI no longer does.
--keep class kotlin.ranges.IntRange {
-    public boolean contains(int);
-}
-
-# Keep only the member so R8 preserves the released facade's class shape.
--keepclassmembers class kotlinx.coroutines.flow.FlowKt {
-    public static java.lang.Object emitAll(kotlinx.coroutines.flow.FlowCollector, kotlinx.coroutines.flow.Flow, kotlin.coroutines.Continuation);
-}
 
 # JS 源的请求/响应参数靠 Gson 反射填字段，混淆后类被合并会解析失败
 -keep class com.github.catvod.crawler.js.Req { *; }
 -keep class com.github.catvod.crawler.js.Res { *; }
 
-# media3 组件（androidx.media3 除 common/ui、doikki exo、ExoMediaPlayerFactory）整包 keep：
-# 否则整包裁剪一有变动，它就被判成有变化重发一次，实际内容没改
+# media3 组件整包 keep：播放器靠反射/服务加载解码器与数据源
 -keep class androidx.media3.container.** { *; }
 -keep class androidx.media3.database.** { *; }
 -keep class androidx.media3.datasource.** { *; }
