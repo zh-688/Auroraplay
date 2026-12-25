@@ -10,6 +10,9 @@ from pathlib import Path
 
 
 ABIS = ("arm64-v8a",)
+# ijk/node (and demo/zhuiju/nodeprojects extensions) were deleted; old
+# baselines still list them, so they must not be expected or versioned.
+SUPPORTED_PLUGINS = {"java", "media3", "python", "quickjs", "ui"}
 
 
 def supported_key(key):
@@ -95,10 +98,11 @@ def fingerprints(stage):
     host_fp = host_fingerprint(protection)
     plugins = {}
     paths = sorted((stage / "plugins").glob("*/*/*.koreplugin"))
-    builtin = {(identity, abi) for identity in protection["pluginSystem"]["apis"] for abi in ABIS}
+    builtin = {(identity, abi) for identity in protection["pluginSystem"]["apis"]
+               if identity in SUPPORTED_PLUGINS for abi in ABIS}
     found = {(path.parent.parent.name, path.parent.name) for path in paths}
     # Extensions are not named in the host catalog; each one must still ship for every ABI.
-    extension_ids = {identity for identity, _ in found} - set(protection["pluginSystem"]["apis"])
+    extension_ids = {identity for identity, _ in found} - SUPPORTED_PLUGINS
     expected = builtin | {(identity, abi) for identity in extension_ids for abi in ABIS}
     if found != expected:
         raise ValueError(f"Staged plugin inventory mismatch: expected {sorted(expected)}, got {sorted(found)}")
@@ -143,7 +147,12 @@ def with_new_extensions(current, plugins):
 
 
 def calculate_plan(current, baseline, host_fp, plugins, apk_name, reused_plugins=(), required_plugins=()):
-    current = with_new_extensions(current, plugins)
+    original = json.loads(json.dumps(current))
+    pruned = json.loads(json.dumps(current))
+    pruned["plugins"] = {k: v for k, v in pruned.get("plugins", {}).items() if k in SUPPORTED_PLUGINS}
+    if "extensions" in pruned:
+        pruned["extensions"] = {k: v for k, v in pruned["extensions"].items() if k in SUPPORTED_PLUGINS}
+    current = with_new_extensions(pruned, plugins)
     versions = json.loads(json.dumps(current))
     changed_plugins = []
     host_changed = baseline is None or baseline["hostFingerprint"] != host_fp
@@ -168,7 +177,7 @@ def calculate_plan(current, baseline, host_fp, plugins, apk_name, reused_plugins
         "changedPlugins": changed_plugins,
         "reusedPlugins": sorted(reused_plugins),
         "versions": versions,
-        "requiresRebuild": versions != current,
+        "requiresRebuild": versions != original,
         "initialized": baseline is None,
     }
 
