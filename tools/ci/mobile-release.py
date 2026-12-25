@@ -258,7 +258,10 @@ def reuse_context(root, stage, published, baseline, current, protection, plugins
         if fingerprint != baseline["plugins"][key]["fingerprint"]:
             raise ValueError(f"Published package fingerprint disagrees with baseline: {key}")
         old[key] = manifest
-        if key in prior_ui:
+        if key in prior_ui and key in eligible:
+            # Only a UI kept as-is must survive a host-only upgrade. When the
+            # UI itself changed it is republished in this same release, so
+            # the old package's incompatibility must not block publishing.
             check_installed_ui(verifier, manifest, protection)
     reused, decisions = load_tool("plugin-reuse").select_plugins(protection, candidates, old, eligible, verifier)
     for key in source_inputs.keys() & plugins.keys():
