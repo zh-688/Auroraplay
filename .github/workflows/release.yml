@@ -312,6 +312,7 @@ jobs:
         run: rm -f -- keystore.properties "$RUNNER_TEMP/koreplay-release.jks"
 
   publish-site:
+    if: false  # fork: upstream site sync disabled
     name: Update public website and version metadata
     needs: [prepare, build]
     runs-on: ubuntu-24.04
