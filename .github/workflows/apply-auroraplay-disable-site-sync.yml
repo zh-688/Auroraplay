@@ -1,0 +1,41 @@
+name: Apply Auroraplay disable upstream site sync
+# 禁用 release.yml 里的 publish-site job（Update public website and version metadata）：
+# 它指向上游作者站点仓库 ingriddaleusag-dotcom/Koreplay-site 并需要上游 deploy key，
+# fork 里必挂。改法是给 publish-site job 加 if: false，构建/发布 job 不受影响。
+# 用法：上传到 zh-688/Auroraplay 的 .github/workflows/ 后手动运行一次。
+# 重复运行无副作用（幂等）。若推送被拒（GITHUB_TOKEN 不许改 workflow 文件），
+# 改用同目录的 release-no-site-sync.yml 在网页上覆盖 .github/workflows/release.yml。
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Disable publish-site job in release.yml
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path(".github/workflows/release.yml")
+          text = path.read_text(encoding="utf-8")
+          marker = "  publish-site:\n"
+          disabled = "  publish-site:\n    if: false  # fork: upstream site sync disabled\n"
+          if disabled in text:
+              print("already disabled, nothing to do")
+          elif marker in text:
+              path.write_text(text.replace(marker, disabled, 1), encoding="utf-8")
+              print("publish-site disabled")
+          else:
+              raise SystemExit("publish-site job not found in release.yml")
+          PY
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add .github/workflows/release.yml
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "ci: disable upstream site sync job in fork"
+            git push
+          fi
