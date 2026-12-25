@@ -5,15 +5,73 @@ from functools import lru_cache
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
 from urllib.parse import unquote, urlsplit
 
 
+def _unescape_property(value):
+    escapes = {"t": "\t", "n": "\n", "r": "\r", "f": "\f"}
+    result, index = [], 0
+    while index < len(value):
+        char = value[index]
+        if char != "\\" or index + 1 >= len(value):
+            result.append(char)
+            index += 1
+        elif value[index + 1] == "u":
+            result.append(chr(int(value[index + 2:index + 6], 16)))
+            index += 6
+        else:
+            result.append(escapes.get(value[index + 1], value[index + 1]))
+            index += 2
+    return "".join(result)
+
+
+def _signing_properties(root):
+    path = root / "keystore.properties"
+    if not path.is_file():
+        raise ValueError(
+            "keystore.properties not found; the release certificate is derived "
+            "from the local signing keystore, not a pinned upstream fingerprint")
+    values = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line[0] in "#!":
+            continue
+        for index, char in enumerate(line):
+            if char in "=:" and line[index - 1] != "\\":
+                values[line[:index].strip()] = _unescape_property(line[index + 1:].strip())
+                break
+    missing = [name for name in ("storeFile", "storePassword", "keyAlias") if not values.get(name)]
+    if missing:
+        raise ValueError(f"keystore.properties is missing: {', '.join(missing)}")
+    return values
+
+
 def release_certificate():
-    site = Path(__file__).resolve().parents[2] / "website-domain/.well-known/assetlinks.json"
-    targets = (entry["target"] for entry in json.loads(site.read_text(encoding="utf-8")))
-    target = next(item for item in targets if item.get("package_name") == "com.koreplay.mobile")
-    return target["sha256_cert_fingerprints"][0].replace(":", "").lower()
+    """SHA-256 of this fork's own signing certificate, exported from the keystore."""
+    root = Path(__file__).resolve().parents[2]
+    values = _signing_properties(root)
+    store = Path(values["storeFile"])
+    if not store.is_absolute():
+        store = root / store
+    keytool = shutil.which("keytool")
+    if not keytool and os.environ.get("JAVA_HOME"):
+        candidate = Path(os.environ["JAVA_HOME"]) / "bin" / "keytool"
+        keytool = str(candidate) if candidate.is_file() else None
+    if not keytool:
+        raise ValueError("keytool not found; set JAVA_HOME or put keytool on PATH")
+    env = {**os.environ, "AURORAPLAY_STOREPASS": values["storePassword"]}
+    result = subprocess.run(
+        [keytool, "-exportcert", "-keystore", str(store), "-alias", values["keyAlias"],
+         "-storepass:env", "AURORAPLAY_STOREPASS"],
+        capture_output=True, env=env)
+    if result.returncode != 0 or not result.stdout:
+        raise ValueError("Could not export the signing certificate from the keystore: "
+                         + result.stderr.decode("utf-8", "replace").strip())
+    return hashlib.sha256(result.stdout).hexdigest()
 
 
 def verifier():
