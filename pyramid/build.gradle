@@ -4,7 +4,8 @@ plugins {
 }
 
 // Chaquopy 17 使用 Python 3.10，兼容 ARM32 / ARM64；宿主解释器须匹配。
-def buildPythonExe = project.findProperty('pythonExe') ?: 'python3'
+def buildPythonExe = project.findProperty('pythonExe') ?:
+        (System.getProperty('os.name').toLowerCase().contains('windows') ? 'python' : 'python3')
 def pythonRequirements = file('requirements-lock.txt')
 
 // Chaquopy's bytecode tasks don't track these environment variables themselves.
