@@ -4,8 +4,53 @@ plugins {
 }
 
 // Chaquopy 17 使用 Python 3.10，兼容 ARM32 / ARM64；宿主解释器须匹配。
-def buildPythonExe = project.findProperty('pythonExe') ?:
-        (System.getProperty('os.name').toLowerCase().contains('windows') ? 'python' : 'python3')
+// Windows 上 PATH 里的 python 可能是 Microsoft Store 占位符（exit 9009），
+// 不能直接用：依次试 py 启动器、常见安装路径、PATH，逐个验明是真 3.10 再用，
+// 免得每台机器都要改系统设置。pythonExe 配置仍可手动指定、优先级最高。
+def probePython310 = { List<String> cmd ->
+    try {
+        def proc = new ProcessBuilder(cmd + ['-c',
+                'import sys; print(sys.version_info[0]); print(sys.version_info[1]); print(sys.executable)'])
+                .redirectErrorStream(true).start()
+        def out = proc.inputStream.getText('UTF-8')
+        if (!proc.waitFor(15, java.util.concurrent.TimeUnit.SECONDS) || proc.exitValue() != 0) {
+            return null
+        }
+        def lines = out.readLines().collect { it.trim() }.findAll { it }
+        if (lines.size() >= 3 && lines[0] == '3' && lines[1] == '10' && new File(lines[2]).isFile()) {
+            return lines[2]
+        }
+    } catch (Exception ignored) {
+    }
+    return null
+}
+def resolveBuildPython = {
+    def configured = project.findProperty('pythonExe')
+    if (configured) {
+        return configured.toString()
+    }
+    if (!System.getProperty('os.name').toLowerCase().contains('windows')) {
+        return 'python3'
+    }
+    def candidates = [['py', '-3.10'], ['py', '-3']]
+    def localAppData = System.getenv('LOCALAPPDATA')
+    def programFiles = System.getenv('ProgramFiles')
+    def userProfile = System.getenv('USERPROFILE')
+    [localAppData ? "${localAppData}\\Programs\\Python\\Python310\\python.exe" : null,
+     userProfile ? "${userProfile}\\AppData\\Local\\Programs\\Python\\Python310\\python.exe" : null,
+     programFiles ? "${programFiles}\\Python310\\python.exe" : null,
+     'C:\\Python310\\python.exe'].findAll { it && new File(it).isFile() }
+            .each { candidates << [it] }
+    candidates += [['python'], ['python3']]
+    for (cmd in candidates) {
+        def exe = probePython310(cmd)
+        if (exe) {
+            return exe
+        }
+    }
+    throw new org.gradle.api.GradleException('未找到 Python 3.10：请安装 Python 3.10，或在 ~/.gradle/gradle.properties 里写 pythonExe=<python.exe 路径>')
+}
+def buildPythonExe = resolveBuildPython()
 def pythonRequirements = file('requirements-lock.txt')
 def pyWheelDir = file(project.findProperty('pyWheelDir') ?: "${rootProject.projectDir}/build/pywheels")
 
