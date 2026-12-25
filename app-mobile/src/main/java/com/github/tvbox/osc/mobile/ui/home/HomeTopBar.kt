@@ -35,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,13 +44,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.github.tvbox.osc.mobile.ui.modern.ModernIcons
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperSurface
 
 /** 顶栏高度，不含状态栏 */
 val TopBarHeight = 56.dp
 
-/** 顶栏：接口入口 + 站源名 + 推送/搜索/历史/收藏。 */
+/** 顶栏：接口入口 + 站源名 + 搜索/历史/收藏。 */
 @Composable
 fun HomeTopBar(
     sourceName: String,
@@ -60,13 +58,11 @@ fun HomeTopBar(
     onLogoLongClick: () -> Unit,
     onTitleClick: () -> Unit,
     onSearch: () -> Unit,
-    onPush: () -> Unit,
     onHistory: () -> Unit = {},
     onFavorite: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
-    val floatingPush by HomePushPreferences.floating.collectAsStateWithLifecycle()
     Row(
         Modifier
             .fillMaxWidth()
@@ -134,17 +130,6 @@ fun HomeTopBar(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.basicMarquee(velocity = 30.dp),
             )
-        }
-        if (!floatingPush) {
-        Icon(
-            ModernIcons.Push,
-            contentDescription = "推送",
-            tint = scheme.onSurfaceVariant,
-            modifier = Modifier
-                .size(24.dp)
-                .clickable(onClick = onPush),
-        )
-        Spacer(Modifier.width(16.dp))
         }
         Icon(
             Icons.Rounded.Search,

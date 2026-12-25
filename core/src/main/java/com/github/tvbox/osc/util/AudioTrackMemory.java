@@ -28,10 +28,6 @@ public class AudioTrackMemory {
         playKey=playKey + "_exo";
         prefs.edit().putInt(playKey + KEY_GROUP_SUFFIX, groupIndex).putInt(playKey + KEY_TRACK_SUFFIX, trackIndex).apply();
     }
-    public void save(String playKey, int trackIndex) {
-        LOG.i("echo-AudioTrackMemory save playKey:"+playKey);
-        prefs.edit().putInt(playKey +"_ijk" + KEY_TRACK_SUFFIX, trackIndex).apply();
-    }
     public Pair<Integer,Integer> exoLoad(String playKey) {
         playKey=playKey + "_exo";
         Pair<Integer,Integer> p;
@@ -42,9 +38,5 @@ public class AudioTrackMemory {
             return p;
         }
         return null;
-    }
-    public Integer ijkLoad(String playKey) {
-        playKey=playKey + "_ijk";
-        return prefs.getInt(playKey + KEY_TRACK_SUFFIX, -1);
     }
 }

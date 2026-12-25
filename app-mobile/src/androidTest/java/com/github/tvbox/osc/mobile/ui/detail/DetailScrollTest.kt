@@ -51,7 +51,7 @@ class DetailScrollTest {
                     state = state, showKey = "detail-scroll-test",
                     onBack = {}, onRetry = {}, onSelectSource = {}, onSelectEpisode = {}, onPlay = {},
                     onToggleReversed = { state = state.copy(reversed = !state.reversed) },
-                    onToggleEpisodeLayout = { state = state.copy(episodeDisplayMode = state.episodeDisplayMode.next(state.hasTmdbEpisodeText)) },
+                    onToggleEpisodeLayout = { state = state.copy(episodeDisplayMode = state.episodeDisplayMode.next()) },
                     onToggleSummary = { state = state.copy(summaryExpanded = !state.summaryExpanded) },
                     onLoadRecommend = {}, onQuickSearch = {}, onOpenItem = {},
                 )
@@ -159,7 +159,7 @@ class DetailScrollTest {
             return results.single().layoutInput.style.fontSize.value
         }
         fun assertTabBaselines() {
-            val baselines = listOf("简介", "追更", "剧评", "推荐", "快搜").map { label ->
+            val baselines = listOf("简介", "推荐", "快搜").map { label ->
                 val node = compose.onNodeWithText(label)
                 val results = mutableListOf<TextLayoutResult>()
                 node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }

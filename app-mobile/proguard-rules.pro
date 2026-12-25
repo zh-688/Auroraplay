@@ -58,9 +58,6 @@
 
 -keep class org.xmlpull.v1.** {*;}
 
--dontwarn org.fourthline.cling.**
--keep class org.fourthline.cling.** { *; }
-
 # 保留R下面的资源
 -keep class **.R$* {*;}
 
@@ -193,9 +190,6 @@
 -keep class com.dueeeke.videoplayer.** { *; }
 -dontwarn com.dueeeke.videoplayer.**
 
-# IjkPlayer
--keep class tv.danmaku.ijk.** { *; }
--dontwarn tv.danmaku.ijk.**
 
 # ExoPlayer
 -keep class androidx.media3.** { *; }
@@ -218,8 +212,6 @@
 }
 -keep class com.github.tvbox.osc.bean.ProxyRule { *; }
 -keep class com.github.tvbox.osc.util.net.** { *; }
-# 迅雷下载模块
--keep class com.xunlei.downloadlib.** {*;}
 # quickjs引擎
 #-keep class com.github.tvbox.quickjs.** {*;}
 -keep class com.whl.quickjs.** {*;}
@@ -259,7 +251,7 @@
 -keep class okio.** {*;}
 -dontwarn okhttp3.**
 -dontwarn okio.**
-# Gson 反射：保留被序列化模型字段名（Hawk/TmdbStore 存对象走 Gson）
+# Gson 反射：保留被序列化模型字段名（Hawk 存对象走 Gson）
 -keep class com.google.gson.reflect.TypeToken { *; }
 -keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
 -keepclassmembers,allowobfuscation class * {
@@ -269,11 +261,6 @@
 # Kotlin 元数据（R8 默认处理，双保险）
 -dontwarn kotlin.**
 # 移动端不用的模块告警静音
--dontwarn com.xunlei.downloadlib.**
--dontwarn com.p2p.**
-
-# Node 运行时 JNI 符号带包名（Java_com_github_tvbox_osc_mobile_node_NodeRuntime_*），整包保留
--keep class com.github.tvbox.osc.mobile.node.** { *; }
 
 # Signed capability descriptors and JNI refer to these names across the host boundary.
 -keep class com.github.tvbox.osc.mobile.plugins.BuiltinMobileUiPlugin { public <init>(); public *; }

@@ -4,7 +4,6 @@ import android.content.pm.ActivityInfo
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -13,12 +12,8 @@ import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
 import com.github.tvbox.osc.mobile.data.LibraryViewModel
 import com.github.tvbox.osc.mobile.data.LocalScriptSourceStore
-import com.github.tvbox.osc.mobile.data.live.*
 import com.github.tvbox.osc.mobile.ui.library.HistoryScreen
-import com.github.tvbox.osc.mobile.ui.live.ChannelBrowser
-import com.github.tvbox.osc.mobile.ui.live.DarkPalette
 import com.github.tvbox.osc.mobile.ui.local.LocalConfig
-import com.orhanobut.hawk.Hawk
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
@@ -54,31 +49,6 @@ class FeedbackReviewTest {
             LocalScriptSourceStore.records().filter { File(it.path).name.startsWith(filename.removeSuffix(".py")) }.forEach { LocalScriptSourceStore.deleteRecord(it.id) }
             root.deleteRecursively()
         }
-    }
-
-    @Test fun favoritesPersistAndLockedGroupsStayHiddenUntilUnlocked() {
-        val vm = LiveViewModel()
-        val entry = LiveConfigEntry("test", "测试", "review-${UUID.randomUUID()}")
-        val channels = listOf("普通台", "付费台").map { LiveChannel(it, 0, "", listOf("http://127.0.0.1/test"), emptyList(), emptyMap(), "", null, 0) }
-        val groups = listOf(LiveGroup("公开", "", channels.take(1)), LiveGroup("加密", "123", channels.drop(1)))
-        val result = LiveLoadResult(groups, null, null, emptyList(), 0)
-        val apply = LiveViewModel::class.java.getDeclaredMethod("apply", LiveConfigEntry::class.java, LiveLoadResult::class.java).apply { isAccessible = true }
-        val originalChannel = Hawk.get<String>(com.github.tvbox.osc.util.HawkConfig.LIVE_CHANNEL, "")
-        try {
-            compose.runOnUiThread { apply.invoke(vm, entry, result) }
-            compose.setContent { MaterialTheme { ChannelBrowser(vm.state.collectAsState().value, DarkPalette, vm::browseGroup, vm::selectChannel, vm::toggleFavorite) } }
-            compose.onNodeWithContentDescription("收藏普通台").performClick()
-            compose.runOnIdle { assertTrue(vm.unlock(1, "123")); vm.toggleFavorite(1, 0); apply.invoke(vm, entry, result) }
-            compose.onNodeWithText("我的收藏").performClick()
-            compose.onNodeWithText("普通台").assertIsDisplayed()
-            compose.onNodeWithText("付费台").assertDoesNotExist()
-            compose.runOnIdle { assertTrue(vm.unlock(1, "123")); vm.browseGroup(FAVORITES_GROUP) }
-            compose.onNodeWithText("付费台").performClick()
-            compose.runOnIdle { assertEquals("付费台", vm.state.value.channel?.name); assertEquals(FAVORITES_GROUP, vm.state.value.browseGroup) }
-            compose.onNodeWithContentDescription("取消收藏付费台").performClick()
-            compose.onNodeWithText("付费台").assertDoesNotExist()
-            compose.runOnIdle { assertEquals("付费台", vm.state.value.channel?.name) }
-        } finally { Hawk.delete(vm.state.value.favoriteStoreKey); Hawk.put(com.github.tvbox.osc.util.HawkConfig.LIVE_CHANNEL, originalChannel) }
     }
 
     @Test fun portraitHistoryCarouselKeepsActionRowAndFollowingContentAtTheSamePosition() {

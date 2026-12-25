@@ -20,7 +20,7 @@ import java.io.IOException
 class StartupRecoveryTest {
     @Test fun guardMustMatchTheSelectedAbiBeforeInstalling() {
         val catalog = JSONObject().put("files", JSONArray().put(JSONObject().put("path", "lib/arm64-v8a/libmobile_guard.so").put("sha256", "a".repeat(64))))
-        val plugin = JSONObject().put("pluginId", "ijk").put("guardSha256", "a".repeat(64))
+        val plugin = JSONObject().put("pluginId", "media3").put("guardSha256", "a".repeat(64))
         PluginCompatibility.checkGuard(plugin, catalog, "arm64-v8a")
         plugin.put("guardSha256", "b".repeat(64))
         assertTrue(runCatching { PluginCompatibility.checkGuard(plugin, catalog, "arm64-v8a") }.exceptionOrNull()?.message.orEmpty().contains("不匹配"))
@@ -34,17 +34,17 @@ class StartupRecoveryTest {
         assertTrue(runCatching { com.github.tvbox.osc.mobile.plugins.PluginPackageInstaller.verifyIncomingPayload(bad.inputStream(), 3, hash) }.isFailure)
     }
 
-    @Test fun ijkPreparationFailureIsRecordedWithoutMaskingFatalHostErrors() {
-        assertTrue(CapabilityBootstrap.rejectOptionalPlayer("ijk", IOException("test storage failure")))
-        assertTrue(CapabilityBootstrap.pluginFailures()["ijk"].orEmpty().contains("test storage failure"))
+    @Test fun media3PreparationFailureIsRecordedWithoutMaskingFatalHostErrors() {
+        assertTrue(CapabilityBootstrap.rejectOptionalPlayer("media3", IOException("test storage failure")))
+        assertTrue(CapabilityBootstrap.pluginFailures()["media3"].orEmpty().contains("test storage failure"))
         assertFalse(CapabilityBootstrap.rejectOptionalPlayer("ui", SecurityException("bad signature")))
-        assertFalse(CapabilityBootstrap.rejectOptionalPlayer("ijk", OutOfMemoryError("process limit")))
+        assertFalse(CapabilityBootstrap.rejectOptionalPlayer("media3", OutOfMemoryError("process limit")))
     }
 
     @Test fun hostFailurePageCanShareAndExportWithoutTheUiPlugin() {
         val instr = InstrumentationRegistry.getInstrumentation()
         val context = instr.targetContext
-        val error = IOException("IJK 解包失败", IllegalStateException("test-root-cause"))
+        val error = IOException("Media3 解包失败", IllegalStateException("test-root-cause"))
         val field = ReleaseIntegrity::class.java.getDeclaredField("startupFailure").apply { isAccessible = true }
         val previous = field.get(ReleaseIntegrity)
         try {
@@ -70,7 +70,7 @@ class StartupRecoveryTest {
                         val views = mutableListOf<View>()
                         fun walk(v: View) { views += v; if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i)) }
                         walk(activity.window.decorView)
-                        assertTrue(views.filterIsInstance<TextView>().any { it.text.contains("IJK 解包失败") })
+                        assertTrue(views.filterIsInstance<TextView>().any { it.text.contains("Media3 解包失败") })
                         views.filterIsInstance<Button>().single { it.text == label }.performClick()
                     }
                     press("分享诊断报告")

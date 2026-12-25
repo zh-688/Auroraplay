@@ -23,7 +23,7 @@ import subprocess
 
 INPUT_SCHEME = "player-inputs-v1"
 ABIS = ("arm64-v8a",)
-PLAYERS = ("media3", "ijk")
+PLAYERS = ("media3",)
 SOURCE = re.compile(r"(?:^|/)src/(?:main|media3|universal|release)/(?:java|kotlin)/.*\.(?:java|kt)$")
 PACKAGE = re.compile(r"\bpackage\s+([\w.]+)")
 IMPORT = re.compile(r"\bimport\s+(?:static\s+)?([\w$]+(?:\.[\w$]+)*(?:\.\*)?)")
@@ -110,8 +110,6 @@ def source_owner(package, name):
     if ((qualified.startswith("androidx.media3.") and not qualified.startswith(("androidx.media3.common.", "androidx.media3.ui.")))
             or qualified.startswith(("xyz.doikki.videoplayer.exo.", "com.github.tvbox.osc.player.Exo"))):
         return "media3"
-    if qualified.startswith(("tv.danmaku.ijk.", "xyz.doikki.videoplayer.ijk.", "com.github.tvbox.osc.player.Ijk")):
-        return "ijk"
     return None
 
 
@@ -213,10 +211,6 @@ def collect_inputs(root, ref=None):
                 if re.search(r"/src/(?:main|media3|universal|release)/jniLibs/", path) and library.endswith(".so"):
                     if player == "media3" and re.fullmatch(r"(?:libav.*|libsw.*|libffmpegJNI|librtmp-jni|libkoreDovi)\.so", library):
                         selected.add(path)
-                    if player == "ijk" and re.fullmatch(r"(?:libijk.*|libplayer)\.so", library):
-                        selected.add(path)
-                if player == "ijk" and path == "player/src/main/res/layout/ijk_demo_activity.xml":
-                    selected.add(path)
             snapshot.preload(path for path in selected
                              if Path(path).suffix.lower() in TEXT_SUFFIXES or Path(path).name == "CMakeLists.txt")
             result[f"{player}/{abi}"] = {path: snapshot.digest(path, abi) for path in sorted(selected)}
@@ -224,7 +218,7 @@ def collect_inputs(root, ref=None):
 
 
 def fingerprint_plugins(root, ref=None):
-    """Return the four stable player/ABI input fingerprints."""
+    """Return the stable player/ABI input fingerprints."""
     return {key: hashlib.sha256(json.dumps({"scheme": INPUT_SCHEME, "inputs": inputs},
                                          sort_keys=True, separators=(",", ":")).encode()).hexdigest()
             for key, inputs in collect_inputs(root, ref).items()}

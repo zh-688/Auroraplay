@@ -8,5 +8,4 @@
     <external-files-path name="diagnostic_logs" path="diagnostics/" />
     <files-path name="diagnostic_logs_internal" path="diagnostics/" />
     <cache-path name="diagnostic_logs_share" path="diagnostics_share/" />
-    <cache-path name="market_apks" path="market-apks/" />
 </paths>

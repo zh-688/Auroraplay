@@ -294,18 +294,6 @@ public class PythonSpider extends Spider {
     }
 
     /**
-     * 直播列表数据
-     * @return
-     */
-    public String liveContent(String url) {
-        PyLog.nw("liveContent" + "-" + name, "");
-        PyObject po = app.callAttr("liveContent", pySpider,url);
-        String rsp = po.toString();
-        PyLog.nw("liveContent" + "-" + name, rsp);
-        return rsp;
-    }
-
-    /**
      * webview解析时使用 可自定义判断当前加载的 url 是否是视频
      *
      * @param url

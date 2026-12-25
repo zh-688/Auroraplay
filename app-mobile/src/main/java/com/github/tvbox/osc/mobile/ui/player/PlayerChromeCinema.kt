@@ -92,10 +92,10 @@ import kotlin.math.abs
 /*
  * 「影院」控件样式（播放设置 → 播放器界面 → 影院），照 iOS 17 系统播放器的版式：
  *
- * - 顶栏：左 返回 + 输出组（画中画、投屏），右 状态 + 选项组（弹幕、内核、⋯）；按钮收进半透明胶囊。
+ * - 顶栏：左 返回 + 输出组（画中画），右 状态 + 选项组（弹幕、解码、⋯）；按钮收进半透明胶囊。
  * - 中央：实心 播放/暂停、上下集；无上下集时是带秒数的圆弧快退快进（跟随步长设置）。
- * - 底部：左 片名（TMDB logo 或大标题）+ 集名画质，右 一排线性图标；下面一条全宽进度条，左已播、右剩余。
- * - 低频功能（设片头片尾、弹幕时延、剧情、播放设置）收进 ⋯ 弹出的 iOS 上下文菜单。
+ * - 底部：左 片名大标题+ 集名画质，右 一排线性图标；下面一条全宽进度条，左已播、右剩余。
+ * - 低频功能（设片头片尾、弹幕时延、播放设置）收进 ⋯ 弹出的 iOS 上下文菜单。
  * - 图标全部来自 CinemaIcons（统一线宽、圆头圆角），不混用 Material 图标。
  *
  * 外观层：除 onMenuOpen（菜单打开时让宿主暂停自动隐藏）外，参数与经典样式一一对应。
@@ -126,7 +126,6 @@ private class MenuEntry(
 
 @Composable
 internal fun CinemaInlineChrome(
-    segmentAction: (@Composable () -> Unit)?,
     session: PlayerSession,
     dragging: Float,
     onDrag: (Float) -> Unit,
@@ -191,7 +190,6 @@ internal fun CinemaInlineChrome(
                 }
             }
             GlassCapsule(height = 34.dp) {
-                Glyph(CinemaIcons.Cast, "投屏", box = 34.dp, icon = 18.dp) { onOpen(PlayerSheet.Cast) }
                 Glyph(CinemaIcons.Pip, "画中画", box = 34.dp, icon = 18.dp, onClick = onPip)
                 Glyph(CinemaIcons.More, "更多", box = 34.dp, icon = 19.dp) { menu = !menu }
             }
@@ -208,11 +206,6 @@ internal fun CinemaInlineChrome(
             modifier = Modifier.align(Alignment.Center),
         )
 
-        if (segmentAction != null) {
-            Box(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 38.dp)) {
-                segmentAction()
-            }
-        }
         Row(
             Modifier
                 .fillMaxWidth()
@@ -223,7 +216,6 @@ internal fun CinemaInlineChrome(
         ) {
             TimeText(formatTime(shown), Color.White, 11.sp, Modifier.widthIn(min = 36.dp))
             Scrubber(
-                segments = session.visibleSegments,
                 position = shown,
                 duration = session.duration,
                 buffered = session.buffered,
@@ -259,7 +251,6 @@ internal fun CinemaInlineChrome(
 
 @Composable
 internal fun CinemaFullscreenChrome(
-    segmentAction: (@Composable () -> Unit)?,
     session: PlayerSession,
     statusTop: Dp,
     navBottom: Dp,
@@ -269,12 +260,6 @@ internal fun CinemaFullscreenChrome(
     title: String,
     meta: String,
     episodeName: String,
-    tmdbLogoUrl: String = "",
-    tmdbTitle: String = "",
-    tmdbCast: List<com.github.tvbox.osc.mobile.data.DetailTmdbCast> = emptyList(),
-    onOpenTmdbPerson: (Int, String?) -> Unit = { _, _ -> },
-    tmdbId: Int = 0,
-    onOpenTmdbPlot: () -> Unit = {},
     onBack: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
@@ -290,7 +275,6 @@ internal fun CinemaFullscreenChrome(
     val config = LocalConfiguration.current
     val portrait = config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
     val side = sideInset(portrait)
-    val hasTmdb = tmdbLogoUrl.isNotEmpty() || tmdbCast.isNotEmpty()
     val speedOn = abs(session.speed - 1f) > 0.001f
     // 竖屏全屏宽度不够，状态单独占顶上一行
     val barTop = statusTop + if (portrait) 34.dp else 12.dp
@@ -315,7 +299,6 @@ internal fun CinemaFullscreenChrome(
             Spacer(Modifier.width(10.dp))
             GlassCapsule(height = 40.dp) {
                 Glyph(CinemaIcons.Pip, "画中画", box = 40.dp, icon = 21.dp, onClick = onPip)
-                Glyph(CinemaIcons.Cast, "投屏", box = 40.dp, icon = 21.dp) { onOpen(PlayerSheet.Cast) }
             }
             Spacer(Modifier.weight(1f))
             if (!portrait) {
@@ -324,7 +307,7 @@ internal fun CinemaFullscreenChrome(
             }
             GlassCapsule(height = 40.dp) {
                 DanmakuGlyph(session, box = 40.dp, icon = 21.dp)
-                Glyph(CinemaIcons.Engine, "切换播放器", box = 40.dp, icon = 21.dp) { onOpen(PlayerSheet.Engine) }
+                Glyph(CinemaIcons.Engine, "播放与解码", box = 40.dp, icon = 21.dp) { onOpen(PlayerSheet.Engine) }
                 Glyph(CinemaIcons.More, "更多", box = 40.dp, icon = 21.dp) { menu = !menu }
             }
         }
@@ -349,20 +332,6 @@ internal fun CinemaFullscreenChrome(
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
-                    if (hasTmdb) {
-                        val maxWidth = (config.screenWidthDp * (if (portrait) 0.66f else 0.4f)).coerceIn(160f, 440f).dp
-                        // TmdbSnapshotRow 自带 6dp 起始留白，往回挪一点与下面的文字对齐
-                        Box(Modifier.offset(x = (-6).dp)) {
-                            TmdbSnapshotRow(
-                                logoUrl = tmdbLogoUrl,
-                                title = tmdbTitle,
-                                cast = tmdbCast,
-                                compact = true,
-                                maxWidth = maxWidth,
-                                onOpenPerson = onOpenTmdbPerson,
-                            )
-                        }
-                    } else {
                         Text(
                             title,
                             color = Color.White,
@@ -373,11 +342,10 @@ internal fun CinemaFullscreenChrome(
                             overflow = TextOverflow.Ellipsis,
                             style = TextStyle(shadow = TextShade),
                         )
-                    }
                     val subline = listOfNotNull(
                         episodeName.ifBlank { null },
                         resolutionLabel(session.videoSizeText),
-                        if (hasTmdb) null else meta.ifBlank { null },
+                        meta.ifBlank { null },
                     ).joinToString("  ·  ")
                     if (subline.isNotEmpty()) {
                         Text(
@@ -394,7 +362,7 @@ internal fun CinemaFullscreenChrome(
                 Spacer(Modifier.width(16.dp))
                 // 右侧操作：图标外缘与进度条右端对齐
                 Row(Modifier.offset(x = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (session.engine == 2 && (session.discChapters.isNotEmpty() || session.discEditions.isNotEmpty())) {
+                    if (session.discChapters.isNotEmpty() || session.discEditions.isNotEmpty()) {
                         Glyph(CinemaIcons.Chapters, "章节", box = 40.dp, icon = 22.dp) { onOpen(PlayerSheet.Disc) }
                     }
                     Glyph(CinemaIcons.Episodes, "选集", box = 40.dp, icon = 22.dp) { onOpen(PlayerSheet.Episodes) }
@@ -419,7 +387,6 @@ internal fun CinemaFullscreenChrome(
             }
             Spacer(Modifier.height(6.dp))
             Scrubber(
-                segments = session.visibleSegments,
                 position = shown,
                 duration = session.duration,
                 buffered = session.buffered,
@@ -433,7 +400,6 @@ internal fun CinemaFullscreenChrome(
             Row(Modifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 TimeText(formatTime(shown), Color.White, 12.sp)
                 Spacer(Modifier.weight(1f))
-                segmentAction?.invoke()
                 Spacer(Modifier.weight(1f))
                 TimeText(remainingLabel(shown, session.duration), White72, 12.sp)
             }
@@ -465,7 +431,6 @@ internal fun CinemaFullscreenChrome(
                 },
             )
             if (session.hasDanmaku) add(delayEntry(session, onOpen))
-            if (tmdbId != 0) add(MenuEntry("剧情", CinemaIcons.Info) { onOpenTmdbPlot() })
             add(MenuEntry("播放设置", CinemaIcons.Gear) { onOpen(PlayerSheet.Settings) })
         }
         ChromeMenu(
@@ -1000,7 +965,6 @@ private fun Scrubber(
     onDrag: (Float) -> Unit,
     onCommit: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    segments: List<com.github.tvbox.osc.mobile.data.Segment> = emptyList(),
     introSec: Int = 0,
     outroSec: Int = 0,
 ) {
@@ -1089,7 +1053,6 @@ private fun Scrubber(
                 drawBoundary(outroStart, cy, lane, Color.White)
             }
             drawRoundRect(Color.White, Offset(0f, top), Size(size.width * fraction, h), r)
-            drawSegments(segments, duration, cy)
         }
     }
 }

@@ -11,7 +11,7 @@ import xyz.doikki.videoplayer.exo.NextEpisodeMediaCache
 /**
  * 宿主侧与 Media3 预缓存池的安全桥接层：
  * 所有对 [NextEpisodeMediaCache] 的类引用都严格收敛在 `hasCapability("media3")` 守卫之后，
- * 确保未安装 Media3 插件或切到 IJK 内核时零类加载、零崩溃。
+ * 确保未安装 Media3 插件时零类加载、零崩溃。
  */
 object NextEpisodePrecacheBridge {
 
@@ -20,7 +20,7 @@ object NextEpisodePrecacheBridge {
 
     fun isMedia3Available(): Boolean = CapabilityBootstrap.hasCapability("media3")
 
-    fun isEngineEligible(engine: Int): Boolean = engine != 1 && isMedia3Available()
+    fun isEngineEligible(engine: Int): Boolean = isMedia3Available()
 
     /** 检查当前网络策略（默认仅 Wi-Fi）与剩余可用存储空间是否允许启动 L2 预缓存。 */
     fun canStartPrecacheNow(context: Context, engine: Int): Boolean {

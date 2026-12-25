@@ -6,7 +6,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.tvbox.osc.mobile.bootstrap.CapabilityBootstrap
 import com.github.tvbox.osc.mobile.plugins.PluginPackageInstaller
-import com.github.tvbox.osc.mobile.plugins.market.readMarketHostIdentity
 import java.io.File
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -72,7 +71,7 @@ internal class PluginManagerViewModel(application: Application) : AndroidViewMod
         val version = refreshVersion.incrementAndGet()
         try {
             val installed = withContext(Dispatchers.IO) { PluginPackageInstaller.installedPlugins(context) }
-            val host = withContext(Dispatchers.IO) { readMarketHostIdentity(context) }
+            val host = withContext(Dispatchers.IO) { readHostIdentity(context) }
             rememberTitles(installed)
             mutableState.update { if (version == refreshVersion.get()) it.copy(installed = installed, loading = false,
                 hostVersion = host.version, hostVersionKnown = host.versionKnown, hostVersionLabel = host.label) else it }
@@ -261,7 +260,7 @@ internal class PluginManagerViewModel(application: Application) : AndroidViewMod
 private fun installFailure(error: Exception): String = when (error) {
     is UnknownHostException -> "无法连接下载地址，请检查链接和网络"
     is SocketTimeoutException -> "下载超时，请重试"
-    is SSLHandshakeException -> com.github.tvbox.osc.mobile.plugins.market.marketNetworkFailure(error)
+    is SSLHandshakeException -> "HTTPS 证书验证失败，请检查设备日期、服务器证书链或已安装的 CA 证书"
     is ZipException -> "文件不是有效的插件包，请检查文件或下载链接"
     else -> error.message ?: "操作失败，请重试"
 }
@@ -270,10 +269,8 @@ internal fun pluginTitle(id: String): String = when (id) {
     "ui" -> "界面插件"
     "java" -> "Java"
     "python" -> "Python"
-    "node" -> "Node.js"
     "quickjs" -> "QuickJS"
     "media3" -> "Exo / Media3"
-    "ijk" -> "IJK"
     else -> extensionTitles[id] ?: id
 }
 

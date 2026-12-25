@@ -1,22 +1,16 @@
-// 沉浸光影：动态取色沉浸主视觉。同时开启 TMDB 集成和自动刮削后，轮播换成 TMDB 无字横图、标题 logo 和宣传语，横屏附带简介；没开时用站源的图文。
+// 沉浸光影：动态取色沉浸主视觉，用站源的图文。
 //
 // 想写同款？这些能力对所有主题开放：
-//   data.home.tmdb.enabled      TMDB 集成 + 自动刮削都开着（且配了 Token）时为 true，另有 integration / autoScrape / configured 单项
-//   推荐项 item.tmdb            这一项的 TMDB 素材已到齐
-//   item.titleLogo / backdrop / tmdbPoster   标题 logo、无字横图、竖版海报，地址已拼好，直接给 T4Image
-//   item.tagline / overview / subtitle / tmdbYear / tmdbType / genres / rating / runtime   宣传语、简介、副标题、年份、电影或剧集、类型、评分、时长或集数
 //   data.home.immersive.primaryColor / secondaryColor / backgroundColor / accentColor   从当前主视觉取的四个颜色
 //   T4Image(fadeBottom: 0.4, fadeLeft: 0.5, fadeLeftMin: 0.2, drift: true)   大图边缘渐隐成透明、缓慢推拉
 //   PeekCarousel(style: "bleed", indicatorInset: 36.0, indicatorBottom: 30.0)   通栏转场、指示器位置
-// 主题里写到 TMDB 字段，壳子才会去查 TMDB，并把沉浸取色的主视觉换成 TMDB 横图；编辑器「片段」里有现成写法。
 import core.widgets;
 import peek.home;
 
 // ================================================================ Hero（电影感主视觉）
-// 每一页自己画图：TMDB 无字横图（没有就是站源图）底部 / 左侧渐隐，融进背后的沉浸取色背景，
+// 每一页自己画图：站源图底部 / 左侧渐隐，融进背后的沉浸取色背景，
 // 翻页时整页慢移淡出（PeekCarousel style: "bleed"），图片带极慢的推拉（T4Image drift）。
-// 竖屏：标题 logo + 宣传语 + 一行信息；横屏 / 平板左下角：logo、宣传语、信息和两行简介，不放按钮，整页可点。
-// TMDB 没开或这一项还没查到时，同一套排版自动换成站源的片名、年份、类型和更新信息。
+// 竖屏：标题 + 一行信息；横屏 / 平板左下角：标题、信息和两行简介，不放按钮，整页可点。
 
 widget HeroArt = T4Image(
   url: switch args.item.backdrop {
@@ -187,18 +181,7 @@ widget InfoBadge = switch args.text {
   ),
 };
 
-widget HeroInfoLine = switch args.item.tmdb {
-  true: Row(
-    mainAxisSize: "min",
-    crossAxisAlignment: "center",
-    children: [
-      RatingMark(rating: args.item.rating),
-      InfoPart(text: args.item.tmdbYear, dot: ""),
-      InfoPart(text: args.item.genres, dot: args.item.tmdbYear),
-      InfoBadge(text: args.item.runtime),
-    ],
-  ),
-  false: Row(
+widget HeroInfoLine = Row(
     mainAxisSize: "min",
     crossAxisAlignment: "center",
     children: [
@@ -206,11 +189,10 @@ widget HeroInfoLine = switch args.item.tmdb {
       InfoPart(text: args.item.typeName, dot: args.item.year),
       InfoBadge(text: args.item.remarks),
     ],
-  ),
-};
+  );
 
 // ---------------------------------------------------------------- 横屏专用：简介
-// 副标题：TMDB 宣传语，标题正下方一行；没有就不占位
+// 副标题：标题正下方一行；没有就不占位
 widget HeroTagline = switch args.item.tagline {
   "": SizedBoxShrink(),
   default: Padding(
@@ -232,8 +214,7 @@ widget HeroTagline = switch args.item.tagline {
   ),
 };
 
-widget HeroOverview = switch args.item.tmdb {
-  true: switch args.item.overview {
+widget HeroOverview = switch args.item.overview {
     "": SizedBoxShrink(),
     default: Padding(
       padding: [ 0.0, 12.0, 0.0, 0.0 ],
@@ -250,8 +231,6 @@ widget HeroOverview = switch args.item.tmdb {
         },
       ),
     ),
-  },
-  false: SizedBoxShrink(),
 };
 
 // ---------------------------------------------------------------- 竖屏：底部居中，只有标题和一行信息

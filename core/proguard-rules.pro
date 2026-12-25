@@ -61,9 +61,6 @@
 
 -keep class org.xmlpull.v1.** {*;}
 
--dontwarn org.fourthline.cling.**
--keep class org.fourthline.cling.** { *; }
-
 # 保留R下面的资源
 -keep class **.R$* {*;}
 
@@ -198,9 +195,6 @@
 -keep class com.dueeeke.videoplayer.** { *; }
 -dontwarn com.dueeeke.videoplayer.**
 
-# IjkPlayer
--keep class tv.danmaku.ijk.** { *; }
--dontwarn tv.danmaku.ijk.**
 
 # ExoPlayer
 -keep class com.google.android.exoplayer2.** { *; }
@@ -223,8 +217,6 @@
 }
 -keep class com.github.tvbox.osc.bean.ProxyRule { *; }
 -keep class com.github.tvbox.osc.util.net.** { *; }
-# 迅雷下载模块
--keep class com.xunlei.downloadlib.** {*;}
 # quickjs引擎
 #-keep class com.github.tvbox.quickjs.** {*;}
 -keep class com.whl.quickjs.** {*;}

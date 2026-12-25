@@ -16,7 +16,6 @@ import android.view.View
 import android.widget.FrameLayout
 import androidx.media3.common.MediaChapter
 import androidx.media3.common.MediaEdition
-import androidx.media3.common.text.Cue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,15 +28,12 @@ import com.github.tvbox.osc.bean.DanmuSearchResult
 import com.github.tvbox.osc.cache.CacheManager
 import com.github.tvbox.osc.mobile.data.ExternalSubtitle
 import com.github.tvbox.osc.mobile.data.PlayRequest
-import com.github.tvbox.osc.mobile.data.Segment
-import com.github.tvbox.osc.mobile.data.SegmentRepository
 import com.github.tvbox.osc.mobile.data.PlaybackHistory
 import com.github.tvbox.osc.mobile.data.PreloadProgressSnapshot
 import com.github.tvbox.osc.mobile.data.SeamlessQueueDriver
 import com.github.tvbox.osc.mobile.data.WatchTimeStore
-import com.github.tvbox.osc.mobile.data.push.MobilePlayResolver
+import com.github.tvbox.osc.mobile.data.playback.MobilePlayResolver
 import com.github.tvbox.osc.player.ExoPlayer
-import com.github.tvbox.osc.player.IjkMediaPlayer
 import com.github.tvbox.osc.player.MyVideoView
 import com.github.tvbox.osc.player.TrackInfoBean
 import com.github.tvbox.osc.player.danmu.DanmuController
@@ -68,6 +64,7 @@ import xyz.doikki.videoplayer.player.PlaybackEventLog
 import xyz.doikki.videoplayer.player.ProgressManager
 import xyz.doikki.videoplayer.player.VideoView
 
+
 /** 音轨 / 视轨 / 内挂字幕 */
 enum class TrackKind { Audio, Video, Subtitle }
 
@@ -82,12 +79,11 @@ enum class RepeatMode(val label: String) {
  * 一个播放会话：视频、弹幕、字幕三块视图都挂在它自己的宿主里。
  * 内嵌和全屏只是宿主尺寸不同，播放器实例始终是同一个，切全屏不重播。
  */
-private const val PLAYBACK_ERROR_HINT = "播放出错，换条线路或换播放内核试试"
+private const val PLAYBACK_ERROR_HINT = "播放出错，换条线路试试"
 
 class PlayerSession(context: Context) : SeamlessQueueDriver {
 
     private val media3Available get() = com.github.tvbox.osc.mobile.bootstrap.CapabilityBootstrap.hasCapability("media3")
-    private val ijkAvailable get() = com.github.tvbox.osc.mobile.bootstrap.CapabilityBootstrap.hasCapability("ijk")
     private fun xyz.doikki.videoplayer.player.AbstractPlayer?.installedExo(): ExoPlayer? =
         if (media3Available) this as? ExoPlayer else null
 
@@ -105,14 +101,10 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
     private val subtitleView = SimpleSubtitleView(context)
     internal val exoSubtitleView = MobileSubtitleView(context)
     private var subtitleGeneration = 0
-    private var aiSubtitleJob: kotlinx.coroutines.Job? = null
     private var aiCueJob: kotlinx.coroutines.Job? = null
     private var aiCueGeneration = 0
     private var aiCueKey: String? = null
     private var aiCueTranslated = false
-    private var aiSpeechActive = false
-    internal var aiSubtitleEnabled by mutableStateOf(AiSubtitlePrefs.enabled)
-    internal var aiSubtitleStatus by mutableStateOf("")
     internal var externalSubtitleUrl by mutableStateOf("")
         private set
     internal val externalTextTracks: List<ExternalSubtitle>
@@ -165,7 +157,7 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         private set
     var scale by mutableIntStateOf(Hawk.get<Int>(HawkConfig.PLAY_SCALE, 0))
         private set
-    var engine by mutableIntStateOf(Hawk.get<Int>(HawkConfig.PLAY_TYPE, 2))
+    val engine: Int = 2
         private set
     /** 当前地址的解析器名，空 = 直连 */
     var parseFrom by mutableStateOf("")
@@ -521,15 +513,14 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
 
     fun skipForward() = skip(seekStepMs)
 
-    /** 换集/换片时 +1（重载、切画质、换内核不算），起播自动全屏按它判断「新的一次起播」 */
+    /** 换集/换片时 +1（重载、切画质），起播自动全屏按它判断「新的一次起播」 */
     var playToken by mutableIntStateOf(0)
         private set
 
     /** 起播：同一个 videoView 反复换地址，不新建实例 */
     fun play(request: PlayRequest) {
-        val capability = if (engine == 1) "ijk" else "media3"
-        if (!com.github.tvbox.osc.mobile.bootstrap.CapabilityBootstrap.hasCapability(capability)) {
-            message = "尚未安装 ${if (engine == 1) "IJK" else "Exo"} 插件，请到设置的插件管理中自行安装。"
+        if (!com.github.tvbox.osc.mobile.bootstrap.CapabilityBootstrap.hasCapability("media3")) {
+            message = "尚未安装 Exo 插件，请到设置的插件管理中自行安装。"
             Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
             return
         }
@@ -549,11 +540,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         queuedSeamlessToken = null
         queuedSeamlessRequest = null
         adoptedSeamlessToken = null
-        resetSegments()
-        manualSeekPosition = -1L
-        segmentResumeAt = if (!request.isLive && PlaybackPrefs.resumeProgress) {
-            request.startPositionMs.coerceAtLeast(0L)
-        } else 0L
         this.request = request
         parseFrom = request.parseFrom.trim()
         canReparse = request.origin != null
@@ -659,8 +645,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
             },
         )
         autoMatchDanmaku(request)
-        // 起播后补发 node 源挂起的弹幕推送（推送早于播放器就绪时留在服务端）
-        com.github.tvbox.osc.mobile.node.NodeJsSpiderService.dispatchPendingDanmuPushIfAny()
         danmakuOn = DanmuHelper.isOpen()
         introApplied = false
         outroStopped = false
@@ -819,116 +803,11 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         if (!enabled) BackgroundPlaybackService.disable(appContext, this)
     }
 
-    internal var segments by mutableStateOf(emptyList<Segment>())
-        private set
-    internal var undoPosition by mutableStateOf<Long?>(null)
-        private set
-    private var segmentJob: kotlinx.coroutines.Job? = null
-    private var segmentDuration = 0L
-    private var segmentLoaded = false
-    private var segmentRetryAt = 0L
-    private var manualSeekPosition = -1L
-    private var segmentResumeAt = 0L
-    internal var dismissedSegment by mutableStateOf<Segment?>(null)
-        private set
-    internal var undoSegment by mutableStateOf<Segment?>(null)
-        private set
-    private var undoUntil = 0L
-    private val suppressed = androidx.compose.runtime.mutableStateListOf<Segment>()
-
-    private fun resetSegments() {
-        segmentJob?.cancel()
-        segmentJob = null
-        segmentDuration = 0
-        segmentLoaded = false
-        segmentRetryAt = 0
-        segments = emptyList()
-        suppressed.clear()
-        undoPosition = null
-        dismissedSegment = null
-        undoSegment = null
-    }
-
-    private fun syncSegments() {
-        val media = request?.segmentMedia ?: return
-        if (request?.isLive == true || request?.audioOnly == true || duration <= 0) {
-            return
-        }
-        if (!media.enabled()) {
-            if (segmentJob != null) resetSegments()
-            return
-        }
-        val now = android.os.SystemClock.elapsedRealtime()
-        val stale = kotlin.math.abs(segmentDuration - duration) > 2000
-        if (segmentJob?.isActive == true || (segmentLoaded && !stale) || now < segmentRetryAt) {
-            if (now >= undoUntil) undoPosition = null
-            dismissedSegment?.let { if (position !in it.start until it.end) dismissedSegment = null }
-            return
-        }
-        resetSegments()
-        segmentDuration = duration
-        val total = duration
-        segmentJob = ioScope.launch(Dispatchers.Main) {
-            try {
-                val loaded = SegmentRepository.fetch(media, total)
-                if (request?.segmentMedia === media && media.enabled()) {
-                    segments = loaded
-                    segmentLoaded = true
-                    val resumeAt = segmentResumeAt.takeIf { it > 0 }
-                    suppressed.addAll(loaded.filter { part ->
-                        resumeAt?.let { it > part.start + 2500 && it < part.end } == true ||
-                            manualSeekPosition.takeIf { it >= 0 }?.let { it in part.start until part.end } == true
-                    })
-                }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                segments = emptyList()
-                segmentLoaded = false
-                segmentDuration = 0L
-                segmentRetryAt = android.os.SystemClock.elapsedRealtime() + 15_000L
-            }
-        }
-        if (now >= undoUntil) undoPosition = null
-        dismissedSegment?.let { if (position !in it.start until it.end) dismissedSegment = null }
-    }
-
-    internal fun canCountDown(part: Segment) = part.auto && part !in suppressed &&
-        (part.kind != "next" || (PlaybackPrefs.autoNext && repeat != RepeatMode.One))
-
-    internal fun dismissSegment(part: Segment) {
-        if (part !in suppressed) suppressed.add(part)
-        dismissedSegment = part
-    }
-
-    internal fun handleSegment(part: Segment, next: () -> Unit, automatic: Boolean = false) {
-        val now = videoView.currentPosition
-        if (part !in visibleSegments || part == dismissedSegment || now !in part.start until part.end ||
-            request?.segmentMedia?.enabled() != true || !videoView.isSeekable) return
-        if (automatic && (!canCountDown(part) || !videoView.isPlaying || part.end - now < 500)) return
-        dismissSegment(part)
-        if (part.kind == "next") {
-            segments = segments - part
-            next()
-        } else {
-            seekPlayerTo(part.end)
-            position = part.end
-            if (automatic) {
-                undoSegment = part
-                undoPosition = now
-                undoUntil = android.os.SystemClock.elapsedRealtime() + 5000
-            }
-        }
-    }
 
     fun seekTo(ms: Long) {
         if (request?.isLive == true || !videoView.isSeekable) return
         // 时长还没拿到时不要钳位，否则会被压回 0
         val target = if (duration > 0) ms.coerceIn(0L, duration) else ms
-        manualSeekPosition = target
-        undoPosition = null
-        dismissedSegment = null
-        suppressed.addAll(segments.filter { it !in suppressed && target in it.start until it.end })
         seekPlayerTo(target)
         position = target
     }
@@ -953,22 +832,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         syncVideoSize()
     }
 
-    /**
-     * 换播放内核：core 的 updateCfg 只能在新起播时生效，
-     * 所以记下进度，换完回到原位置。
-     */
-    fun updateEngine(type: Int) {
-        if (type == engine) return
-        engine = type
-        Hawk.put(HawkConfig.PLAY_TYPE, type)
-        val current = request ?: return
-        val position = videoView.currentPosition.coerceAtLeast(0L)
-        liveRecoveryAttempted = false
-        if (refreshLivePlayback()) return
-        releasePlayer()
-        play(current.copy(startPositionMs = if (current.isLive) 0L else position))
-    }
-
     fun toggleMute() {
         muted = !muted
         videoView.setMute(muted)
@@ -977,7 +840,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
     fun tracks(kind: TrackKind): List<TrackInfoBean> {
         val player = videoView.mediaPlayer ?: return emptyList()
         val info = when {
-            ijkAvailable && player is IjkMediaPlayer -> player.trackInfo
             media3Available && player is ExoPlayer -> player.trackInfo
             else -> null
         } ?: return emptyList()
@@ -988,9 +850,8 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         }
     }
 
-    /** 切轨道：ijk 切完会跳几秒，所以记进度再补一次 seek */
+    /** 切轨道后补一次 seek，回到原位置 */
     fun selectTrack(kind: TrackKind, bean: TrackInfoBean) {
-        if (kind == TrackKind.Subtitle) stopSpeechSubtitles(clearCues = true)
         val player = videoView.mediaPlayer ?: return
         val at = videoView.currentPosition
         val wasPlaying = videoView.isPlaying
@@ -998,16 +859,11 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         updateWatchTime(playing = false)
         player.pause()
         when {
-            ijkAvailable && player is IjkMediaPlayer -> player.setTrack(bean.trackId, key)
             media3Available && player is ExoPlayer -> player.setTrack(bean, key)
         }
         if (kind == TrackKind.Subtitle) {
             externalSubtitleUrl = ""
             subtitleView.reset()
-            aiSubtitleJob?.cancel()
-            aiSubtitleJob = null
-            resetAiCueState()
-            aiSubtitleStatus = ""
             subtitleOn = true
             updateSubtitleVisibility()
         }
@@ -1021,7 +877,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
 
     /** 字幕开关：内挂只切显示，外挂字幕走 SimpleSubtitleView */
     fun showSubtitle(show: Boolean) {
-        if (!show) stopSpeechSubtitles(clearCues = true)
         subtitleOn = show
         updateSubtitleVisibility()
         if (show && externalSubtitleUrl.isBlank()) {
@@ -1095,18 +950,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
     /** 请求头，播放地址页展示用 */
     fun requestHeaders(): List<Pair<String, String>> =
         request?.headers?.map { it.key to it.value }.orEmpty()
-
-    /** 投屏用的当前视频（地址 + 标题 + 请求头 + 进度） */
-    fun castVideo(): com.github.tvbox.osc.dlna.CastVideo? {
-        val req = request ?: return null
-        if (req.url.isBlank()) return null
-        return com.github.tvbox.osc.dlna.CastVideo(
-            req.url,
-            req.title,
-            HashMap(req.headers),
-            videoView.currentPosition,
-        )
-    }
 
     /** 字幕时间轴偏移，正数延后 */
     fun shiftSubtitle(deltaMs: Long) {
@@ -1298,28 +1141,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         )
     }
 
-    /**
-     * node 接口推来的弹幕地址（danmuPush）。
-     * 播放器还没起播时返回 false，让服务端保留挂起推送，等详情页起播后再补发。
-     * 保存 t4DanmakuUrl、强制开弹幕、先提示「正在加载弹幕...」，装载完成按条数提示「已自动加载 N 条弹幕」。
-     */
-    fun applyPushedDanmaku(url: String): Boolean {
-        if (url.isBlank()) return false
-        val request = this.request ?: return false
-        request.danmaku = url
-        Hawk.put("t4_danmaku_url", url)
-        danmakuOn = true
-        DanmuHelper.setOpen(true)
-        DanmakuToast.show(appContext, "正在加载弹幕...")
-        loadDanmaku(
-            danmu = url,
-            title = title.substringBefore(" · ").trim(),
-            episode = title.substringAfter(" · ", "").trim(),
-            onLoaded = { count -> showLoadedToast(count, autoLoad = true) },
-        )
-        return true
-    }
-
     /** 弹幕时延，毫秒；正值提前，负值延后 */
     var danmakuOffsetMs by mutableLongStateOf(Hawk.get<Long>("mobile_danmaku_offset", 0L))
         private set
@@ -1362,7 +1183,7 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
     }
 
     /**
-     * 接口没带弹幕时自动匹配：先走 node 源自带的 danmuSearchUrl，不受壳子自动匹配开关影响，没有再落到壳子的 LogVar 接口。
+     * 接口没带弹幕时自动匹配：走壳子的 LogVar 接口。
      * 全部落空提示「未找到匹配的弹幕」，同一集的相同提示去重。
      */
     private fun autoMatchDanmaku(request: PlayRequest, fromFallback: Boolean = false) {
@@ -1376,22 +1197,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         autoMatchKey = matchKey
         android.util.Log.i("DanmakuAuto", "start title=${request.title} url=${request.url}")
         val captured = request
-        val nodeSearch = com.github.tvbox.osc.mobile.node.NodeJsSpiderService.danmuSearchUrl()
-        android.util.Log.i("DanmakuAuto", "node danmuSearchUrl=$nodeSearch")
-        if (!nodeSearch.isNullOrBlank()) {
-            ioScope.launch {
-                val match = runCatching { NodeDanmakuApi.match(showName, episodeName) }.getOrNull()
-                android.util.Log.i("DanmakuAuto", "node match=${match?.label ?: "null"}")
-                if (match != null) {
-                    main.post {
-                        if (this@PlayerSession.request === captured) useAutoMatchedDanmaku(match.xml)
-                    }
-                    return@launch
-                }
-                main.post { if (this@PlayerSession.request === captured) autoMatchShellDanmaku(captured, matchKey) }
-            }
-            return
-        }
         autoMatchShellDanmaku(captured, matchKey)
     }
 
@@ -1468,7 +1273,7 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         cacheKey: String?,
         cachedBytes: Long,
     ): Boolean {
-        if (!media3Available || engine == 1) return false
+        if (!media3Available) return false
         val exo = videoView.mediaPlayer.installedExo() ?: return false
         if (playState == VideoView.STATE_IDLE || playState == VideoView.STATE_ERROR || playState == VideoView.STATE_PREPARING) {
             return false
@@ -1541,7 +1346,7 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
 
     /**
      * L3 无缝衔播落地：Media3 已在同一个 ExoPlayer 实例内将画面从第 N 集尾帧切到第 N+1 集首帧，
-     * 这里原地完成所有业务状态（标题、历史键、弹幕、字幕、片头片尾、全局 VodInfo）的无缝交接。
+     * 这里原地完成所有业务状态（标题、历史键、弹幕、字幕、全局 VodInfo）的无缝交接。
      */
     private fun adoptSeamlessTransition(token: String, reason: Int) {
         val nextReq = queuedSeamlessRequest?.takeIf { queuedSeamlessToken == token } ?: return
@@ -1554,11 +1359,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         queuedSeamlessRequest = null
         val adopted = nextReq.copy(adoptedSeamlessToken = token)
         adoptedSeamlessToken = token
-        resetSegments()
-        manualSeekPosition = -1L
-        segmentResumeAt = if (!adopted.isLive && PlaybackPrefs.resumeProgress) {
-            adopted.startPositionMs.coerceAtLeast(0L)
-        } else 0L
         this.request = adopted
         parseFrom = adopted.parseFrom.trim()
         canReparse = adopted.origin != null
@@ -1574,7 +1374,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         preloadPreparedOnce = true
         episodeWatchedMs = 0L
         lastWatchTickElapsedMs = 0L
-        // 若是由片尾/片头触发的 seekTo(1, skipIntroMs)，已直接落到片头之后，不再二次 seek
         introApplied = skipIntro > 0 && reason == androidx.media3.common.Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
         outroStopped = false
         mediaRequest = adopted
@@ -1613,7 +1412,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
             },
         )
         autoMatchDanmaku(adopted)
-        com.github.tvbox.osc.mobile.node.NodeJsSpiderService.dispatchPendingDanmuPushIfAny()
         duration = videoView.duration.coerceAtLeast(0L)
         position = videoView.currentPosition.coerceAtLeast(0L)
         history?.start()
@@ -1660,7 +1458,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         backgroundPlayback = false
         BackgroundPlaybackService.disable(appContext, this)
         runCatching { appContext.unregisterReceiver(noisyReceiver) }
-        resetSegments()
         ioScope.cancel()
         wsDanmaku?.close()
         wsDanmaku = null
@@ -1691,16 +1488,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         val external = externalSubtitleUrl
         val externalPgs = media3Available && player is ExoPlayer && isPgsSubtitle(external)
         if (external.isNotBlank() && !externalPgs && firstBind) selectExternalSubtitle(external)
-        if (ijkAvailable && player is IjkMediaPlayer) {
-            player.setOnTimedTextListener { _, text ->
-                val body = text?.text ?: return@setOnTimedTextListener
-                subtitleView.post {
-                    val item = com.github.tvbox.osc.subtitle.model.Subtitle()
-                    item.content = body
-                    subtitleView.onSubtitleChanged(item)
-                }
-            }
-        }
         if (media3Available && player is ExoPlayer) {
             val generation = subtitleGeneration
             player.setOnCuesListener { cues ->
@@ -1712,259 +1499,20 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         val internal = tracks(TrackKind.Subtitle).isNotEmpty()
         if (firstBind) subtitleOn = internal || external.isNotBlank()
         updateSubtitleVisibility()
-        if (firstBind && aiSubtitleEnabled && !internal && external.isBlank()) {
-            val firstExternal = externalTextTracks.firstOrNull()
-            if (firstExternal != null) {
-                selectExternalSubtitle(firstExternal.url)
-            } else if (AiSubtitlePrefs.speech().ready) {
-                startSpeechSubtitles()
-            }
-        }
     }
 
     internal fun selectExternalSubtitle(url: String) {
-        stopSpeechSubtitles(clearCues = true)
         externalSubtitleUrl = url
         subtitleView.text = ""
         subtitleView.setSubtitlePath(url)
-        aiSubtitleJob?.cancel()
-        aiSubtitleJob = null
-        resetAiCueState()
-        aiSubtitleStatus = ""
         subtitleOn = true
         updateSubtitleVisibility()
-        startAiSubtitleTranslation(url)
     }
 
-    private fun startAiSubtitleTranslation(url: String) {
-        val config = AiSubtitlePrefs.config()
-        if (!config.ready || isPgsSubtitle(url)) return
-        aiSubtitleStatus = "AI 字幕翻译中…"
-        aiSubtitleJob = ioScope.launch {
-            try {
-                val file = AiSubtitleService.translatedSubtitleFile(appContext, url, config)
-                main.post {
-                    if (externalSubtitleUrl == url && AiSubtitlePrefs.config().ready) {
-                        subtitleView.setSubtitlePath(file.absolutePath)
-                        aiSubtitleStatus = "AI 字幕已启用"
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                main.post {
-                    if (externalSubtitleUrl == url) {
-                        aiSubtitleStatus = "AI 字幕失败"
-                        Toast.makeText(
-                            appContext,
-                            "AI字幕失败：${error.message ?: "未知错误"}",
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    }
-                }
-            }
-        }
-    }
-
-    internal fun updateAiSubtitleEnabled(enabled: Boolean) {
-        if (enabled == aiSubtitleEnabled && enabled == AiSubtitlePrefs.enabled) return
-        if (enabled && !AiSubtitlePrefs.config().ready) {
-            Toast.makeText(
-                appContext,
-                "请先在 设置 → 播放 → AI 字幕 中配置并保存",
-                Toast.LENGTH_SHORT,
-            ).show()
-            return
-        }
-        AiSubtitlePrefs.enabled = enabled
-        aiSubtitleEnabled = enabled
-        if (!enabled) {
-            stopSpeechSubtitles(clearCues = true)
-            aiSubtitleJob?.cancel()
-            aiSubtitleJob = null
-            resetAiCueState()
-            aiSubtitleStatus = ""
-            val url = externalSubtitleUrl
-            if (url.isNotBlank() && !isPgsSubtitle(url)) {
-                subtitleView.setSubtitlePath(url)
-            } else {
-                refreshInternalCues()
-            }
-            return
-        }
-        val external = externalSubtitleUrl
-        if (external.isNotBlank() && isPgsSubtitle(external)) {
-            aiSubtitleStatus = "图片字幕不支持翻译"
-            Toast.makeText(appContext, aiSubtitleStatus, Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (external.isNotBlank()) {
-            if (!subtitleOn) {
-                subtitleOn = true
-                updateSubtitleVisibility()
-            }
-            startAiSubtitleTranslation(external)
-            return
-        }
-        val internal = tracks(TrackKind.Subtitle)
-        if (internal.any { it.selected }) {
-            if (subtitleOn) {
-                refreshInternalCues()
-            } else {
-                showSubtitle(true)
-            }
-            return
-        }
-        val firstExternal = externalTextTracks.firstOrNull()
-        if (firstExternal != null) {
-            selectExternalSubtitle(firstExternal.url)
-            return
-        }
-        if (internal.isNotEmpty()) {
-            showSubtitle(true)
-            refreshInternalCues()
-            return
-        }
-        val speech = AiSubtitlePrefs.speech()
-        if (speech.ready) {
-            startSpeechSubtitles()
-            return
-        }
-        aiSubtitleStatus = if (speech.enabled) {
-            "语音识别未配置完整"
-        } else {
-            "当前视频没有可翻译的字幕"
-        }
-        Toast.makeText(appContext, aiSubtitleStatus, Toast.LENGTH_SHORT).show()
-    }
-
-    private fun startSpeechSubtitles(): Boolean {
-        if (aiSpeechActive) return true
-        if (videoView.mediaPlayer.installedExo() == null) {
-            aiSubtitleStatus = "语音字幕仅支持 Exo 播放引擎"
-            return false
-        }
-        val speech = AiSubtitlePrefs.speech()
-        if (!speech.ready) return false
-        aiSpeechActive = true
-        aiSubtitleStatus = "语音识别中…"
-        if (!subtitleOn) {
-            subtitleOn = true
-            updateSubtitleVisibility()
-        }
-        val started = AiSpeechService.start(
-            context = appContext,
-            config = speech,
-            onLines = { lines ->
-                main.post {
-                    if (aiSpeechActive) showSpeechLines(lines)
-                }
-            },
-            onStatus = { status ->
-                main.post {
-                    if (aiSpeechActive) aiSubtitleStatus = status
-                }
-            },
-        )
-        if (!started) {
-            aiSpeechActive = false
-            aiSubtitleStatus = "语音识别未配置完整"
-        }
-        return started
-    }
-
-    private fun stopSpeechSubtitles(clearCues: Boolean) {
-        if (!aiSpeechActive) return
-        aiSpeechActive = false
-        AiSpeechService.stop()
-        aiSubtitleStatus = ""
-        if (clearCues) exoSubtitleView.setCues(emptyList())
-    }
-
-    private fun showSpeechLines(lines: List<String>) {
-        val text = lines.map { it.trim() }.filter { it.isNotBlank() }.joinToString("\n")
-        val cues = if (text.isBlank()) {
-            emptyList()
-        } else {
-            listOf(Cue.Builder().setText(text).build())
-        }
-        exoSubtitleView.setCues(cues)
-    }
-
-    private fun refreshInternalCues() {
-        val player = videoView.mediaPlayer.installedExo() ?: return
-        val generation = subtitleGeneration
-        player.setOnCuesListener { cues ->
-            handleInternalCues(cues.orEmpty(), generation)
-        }
-    }
-
-    private fun resetAiCueState() {
-        aiCueGeneration++
-        aiCueJob?.cancel()
-        aiCueJob = null
-        aiCueKey = null
-        aiCueTranslated = false
-    }
-
-    private fun handleInternalCues(cues: List<Cue>, generation: Int) {
+    private fun handleInternalCues(cues: List<androidx.media3.common.text.Cue>, generation: Int) {
         if (generation != subtitleGeneration) return
-        if (aiSpeechActive) return
-        if (externalSubtitleUrl.isNotBlank()) {
-            resetAiCueState()
-            exoSubtitleView.post {
-                if (generation == subtitleGeneration) exoSubtitleView.setCues(cues)
-            }
-            return
-        }
-        val config = AiSubtitlePrefs.config()
-        val hasText = cues.any { it.bitmap == null && it.text?.isNotBlank() == true }
-        if (!config.ready || !subtitleOn || !hasText) {
-            resetAiCueState()
-            if (!config.ready || !subtitleOn) aiSubtitleStatus = ""
-            exoSubtitleView.post {
-                if (generation == subtitleGeneration) exoSubtitleView.setCues(cues)
-            }
-            return
-        }
-        val texts = cues.map { it.text?.toString().orEmpty() }
-        val key = texts.joinToString("\u0001") + "\u0002" + cues.size
-        if (key == aiCueKey) {
-            if (aiCueTranslated) return
-            exoSubtitleView.post {
-                if (generation == subtitleGeneration) exoSubtitleView.setCues(cues)
-            }
-            return
-        }
-        aiCueKey = key
-        aiCueTranslated = false
-        aiCueGeneration++
-        val cueGeneration = aiCueGeneration
-        aiCueJob?.cancel()
-        aiSubtitleStatus = "AI 字幕实时翻译…"
         exoSubtitleView.post {
             if (generation == subtitleGeneration) exoSubtitleView.setCues(cues)
-        }
-        aiCueJob = ioScope.launch {
-            try {
-                val translated = AiSubtitleService.translateCues(cues, config)
-                if (cueGeneration != aiCueGeneration) return@launch
-                main.post {
-                    if (cueGeneration == aiCueGeneration && generation == subtitleGeneration) {
-                        exoSubtitleView.setCues(translated)
-                        aiCueTranslated = true
-                        aiSubtitleStatus = "AI 字幕已启用"
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                main.post {
-                    if (cueGeneration == aiCueGeneration) {
-                        aiSubtitleStatus = "AI 字幕失败"
-                    }
-                }
-            }
         }
     }
 
@@ -1979,12 +1527,7 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
     }
 
     private fun clearSubtitleOutput() {
-        stopSpeechSubtitles(clearCues = false)
         subtitleGeneration++
-        aiSubtitleJob?.cancel()
-        aiSubtitleJob = null
-        resetAiCueState()
-        aiSubtitleStatus = ""
         boundSubtitlePlayer = null
         externalSubtitleUrl = ""
         subtitleOn = false
@@ -2341,7 +1884,7 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         val size = videoView.videoSize
         val videoLabel = tracks(TrackKind.Video).firstOrNull { it.selected }?.label().orEmpty()
         return listOf(
-            "内核" to if (engine == 1) "IJK" else "EXO",
+            "内核" to "EXO",
             "分辨率" to if (size != null && size.size >= 2) "${size[0]}x${size[1]}" else "未知",
             "视轨" to videoLabel.ifBlank { "默认" },
             "音轨" to (tracks(TrackKind.Audio).size.toString() + " 条"),
@@ -2370,7 +1913,7 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
                 pm.getPackageInfo(pkg, 0).let { "${it.versionName} (${it.longVersionCode})" }
             } catch (e: Exception) { "未知" })
             .append('\n')
-        builder.append("【播放内核】").append(if (engine == 1) "IJK" else "EXO")
+        builder.append("【播放内核】EXO")
         when {
             media3Available && player is ExoPlayer -> builder
                 .append("，音频解码 ").append(player.describeAudioDecodeMode())
@@ -2378,7 +1921,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
                 .append(Hawk.get(ExoPlayer.VIDEO_DECODE_KEY, 0).let {
                     if (it == xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE) "软解" else "自动"
                 })
-            ijkAvailable && player is IjkMediaPlayer -> builder.append("（IJK）")
         }
         builder.append('\n')
         builder.append("【影片】").append(title).append('\n')
@@ -2405,7 +1947,7 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         }
         val diag = when {
             media3Available && player is ExoPlayer -> player.playbackDiagnostics
-            ijkAvailable && player is IjkMediaPlayer -> mapOf("音轨信息" to player.describeAudioTracks(), "播放内核" to player.describePlayerMeta())            else -> emptyMap()
+            else -> emptyMap()
         }
         for ((key, value) in diag) builder.append('【').append(key).append('】').append(value).append('\n')
         val events = PlaybackEventLog.dump("")
@@ -2450,7 +1992,6 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         position = videoView.currentPosition.coerceAtLeast(0L)
         if (playing) history?.checkpoint(position, duration)
         updateCurrentLyric(position)
-        syncSegments()
         // 片头：起播后跳过去；已经播过片头位置就不再回跳（中途才设置片头时不拉回）
         if (request?.isLive != true && !introApplied && skipIntro > 0 && duration > 0) {
             if (position >= skipIntro * 1000L + 500) {

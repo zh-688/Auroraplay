@@ -53,12 +53,6 @@ public class JarLoader {
         injectProxyPort(loaders.get(recent));
     }
 
-    public void loadLiveJar(String jar) {
-        String key = jarKey(jar);
-        parseJar(key, jar);
-        setRecentJarKey(key);
-    }
-
     public void clear() {
         for (Spider spider : spiders.values()) {
             try {

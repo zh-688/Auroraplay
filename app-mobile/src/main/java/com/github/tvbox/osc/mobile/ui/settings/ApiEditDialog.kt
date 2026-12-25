@@ -55,7 +55,7 @@ fun ApiEditDialog(
         icon = Icons.Rounded.Hub,
         iconColor = SettingsTint.Blue,
         title = if (original == null) "新增接口" else "编辑接口",
-        subtitle = "支持 TVBox 配置链接、Node.js 接口和本地配置包",
+        subtitle = "支持 TVBox 配置链接和本地配置包",
         confirmText = if (original == null) "添加" else "保存",
         confirmEnabled = !localConfig.busy,
         onConfirm = ::submit,
@@ -111,7 +111,7 @@ fun ApiEditDialog(
         SettingsFormHint(
             "“本地配置”按上方方式读取所选文件。导入副本时如需 jar、py 等配套资源，会提示选择完整文件夹。" +
                 "两种读取方式都支持长按首页左上角强制刷新。",
-            tags = listOf("JSON", "Node.js", "clan://", "本地"),
+            tags = listOf("JSON", "clan://", "本地"),
         )
     }
 }

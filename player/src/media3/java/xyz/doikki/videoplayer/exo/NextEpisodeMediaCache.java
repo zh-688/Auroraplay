@@ -41,7 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * 追剧「下一集预缓存」专属磁盘缓存池（仅 Media3 能力安装后加载）。
+ * 「下一集预缓存」专属磁盘缓存池（仅 Media3 能力安装后加载）。
  *
  * <p>核心特性：
  * <ul>
@@ -134,7 +134,7 @@ public final class NextEpisodeMediaCache {
 
     private synchronized SimpleCache store() {
         if (cache == null) {
-            // 与 ImdbTrailerMediaCache 一致：索引落在缓存目录内部，卸载 Media3 插件后主宿主也可一键删净。
+            // 索引落在缓存目录内部，卸载 Media3 插件后主宿主也可一键删净。
             cache = new SimpleCache(
                     directory,
                     new LeastRecentlyUsedCacheEvictor(MAX_TOTAL_CACHE_BYTES),

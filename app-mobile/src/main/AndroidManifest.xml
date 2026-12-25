@@ -4,14 +4,12 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <!-- 本地配置包（/sdcard 下的 json + spider.jar + py）需要在 Android 11+ 直接读文件 -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".MobileApp"
@@ -37,17 +35,6 @@
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="push" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -100,7 +87,7 @@
             </intent-filter>
         </activity>
 
-        <!-- 外部浏览器授权（Trakt 等）跳回 App 的落点：透明页，转给 MainActivity 后立即关闭 -->
+        <!-- 外部浏览器授权跳回 App 的落点：透明页，转给 MainActivity 后立即关闭 -->
         <activity
             android:name=".OAuthCallbackActivity"
             android:exported="true"
@@ -115,17 +102,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="${deepLinkScheme}" />
             </intent-filter>
-            <!-- Production OAuth uses this verified HTTPS link. The matching
-                 assetlinks.json lives at the domain root, outside /Koreplay-site/. -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="ingriddaleusag-dotcom.github.io"
-                    android:path="/Koreplay-site/trakt/callback/" />
-            </intent-filter>
         </activity>
 
         <activity
@@ -139,23 +115,6 @@
             android:name=".ui.player.BackgroundPlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
-
-        <service
-            android:name=".bootstrap.WebDavBackupJobService"
-            android:exported="true"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
-
-        <!-- The optional Node plugin supplies the implementation. Each project
-             is a native child process; this service keeps their owner alive. -->
-        <service
-            android:name=".node.projects.NodeProjectForegroundService"
-            android:exported="false"
-            android:stopWithTask="false" />
-
-        <!-- DLNA 投屏用的 UPnP 服务（core 里的实现） -->
-        <service
-            android:name="com.github.tvbox.osc.dlna.DLNACastService"
-            android:exported="false" />
 
         <!-- 诊断日志（崩溃日志 / 运行日志）分享用，统一走 FileProvider，避免高版本 Android 的 FileUriExposedException -->
         <provider

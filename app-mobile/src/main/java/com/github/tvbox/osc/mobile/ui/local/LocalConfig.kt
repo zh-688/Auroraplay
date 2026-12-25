@@ -20,11 +20,10 @@ import java.io.File
 object LocalConfig {
     val storageRoot: File get() = Environment.getExternalStorageDirectory()
 
-    internal fun isNodeEntry(name: String): Boolean = name.equals("index.js.md5", ignoreCase = true)
+    internal fun isUnsupportedEntry(name: String): Boolean =
+        name.equals("index.js.md5", ignoreCase = true) || name.equals("index.js", ignoreCase = true)
 
-    internal fun isNodePackageFile(name: String): Boolean = isNodeEntry(name) || name.equals("index.js", ignoreCase = true)
-
-    internal fun isConfigEntry(name: String): Boolean = isNodeEntry(name) ||
+    internal fun isConfigEntry(name: String): Boolean =
         name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT) in CONFIG_EXTENSIONS
 
     private val CONFIG_EXTENSIONS = setOf("json", "json5", "txt", "m3u", "m3u8", "conf", "cfg")

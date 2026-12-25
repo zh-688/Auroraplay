@@ -48,25 +48,22 @@ private data class ManagedPluginItem(
     val description: String,
     val installed: PluginPackageInstaller.InstalledPlugin?,
     val failure: String?,
-    val availableVersion: String?,
 )
 
 private val defaultPluginDescriptions = mapOf(
     "ui" to "首页、设置与播放界面",
     "java" to "运行 Jar 爬虫与 Java 扩展",
     "python" to "运行 Python 脚本",
-    "node" to "运行 Node.js 扩展与服务",
     "quickjs" to "运行 JavaScript 爬虫",
     "media3" to "Exo / Media3 播放引擎",
-    "ijk" to "IJK 播放引擎",
 )
 
 private val groupOrder = listOf("界面", "运行环境", "播放引擎", "扩展功能")
 
 private fun pluginGroupOf(id: String): String = when (id) {
     "ui" -> "界面"
-    "java", "python", "node", "quickjs" -> "运行环境"
-    "media3", "ijk" -> "播放引擎"
+    "java", "python", "quickjs" -> "运行环境"
+    "media3" -> "播放引擎"
     else -> "扩展功能"
 }
 
@@ -88,17 +85,16 @@ internal fun PluginManagerScreen(
         activity.PluginToolsContent()
         return
     }
-    PluginManagerScreen(
+    PluginManagerContent(
         state, canReturn, onBack, onChooseFile, onDownload, onCancel, onRemove, onDismissMessage, onClose,
-        availableUpdates = emptyMap(), onOpenMarket = {},
     )
 }
 
 /**
- * Host-owned plugin management surface, aligned with Koreplay's BackupSyncScreen / SettingsKit aesthetic.
+ * Host-owned plugin management surface, aligned with Koreplay's SettingsKit aesthetic.
  */
 @Composable
-internal fun PluginManagerScreen(
+private fun PluginManagerContent(
     state: PluginManagerState,
     canReturn: Boolean,
     onBack: () -> Unit,
@@ -108,8 +104,6 @@ internal fun PluginManagerScreen(
     onRemove: (String) -> Unit,
     onDismissMessage: () -> Unit,
     onClose: () -> Unit,
-    availableUpdates: Map<String, String>,
-    onOpenMarket: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -125,7 +119,7 @@ internal fun PluginManagerScreen(
     var checking by remember { mutableStateOf(false) }
 
     val installedById = remember(state.installed) { state.installed.associateBy { it.id } }
-    val managedItems = remember(state.installed, state.failures, availableUpdates) {
+    val managedItems = remember(state.installed, state.failures) {
         val ids = (installedById.keys + state.failures.keys).distinct()
         ids.map { id ->
             val plugin = installedById[id]
@@ -136,24 +130,18 @@ internal fun PluginManagerScreen(
                 description = plugin?.description?.ifBlank { null } ?: defaultPluginDescriptions[id] ?: "扩展插件",
                 installed = plugin,
                 failure = state.failures[id],
-                availableVersion = availableUpdates[id],
             )
         }.sortedWith(compareBy<ManagedPluginItem>({ groupOrder.indexOf(it.group).takeIf { i -> i >= 0 } ?: 99 }, { it.title }))
     }
 
-    val updatableCount = managedItems.count { it.availableVersion != null }
     val failureCount = managedItems.count { it.failure != null }
-    val hasIssuesOrUpdates = updatableCount > 0 || failureCount > 0
 
-    LaunchedEffect(updatableCount, failureCount) {
-        if ((filter == "可更新" && updatableCount == 0) || (filter == "需修复" && failureCount == 0)) {
-            filter = "全部"
-        }
+    LaunchedEffect(failureCount) {
+        if (filter == "需修复" && failureCount == 0) filter = "全部"
     }
 
     val visibleItems = remember(managedItems, filter) {
         when (filter) {
-            "可更新" -> managedItems.filter { it.availableVersion != null }
             "需修复" -> managedItems.filter { it.failure != null }
             else -> managedItems
         }
@@ -220,9 +208,7 @@ internal fun PluginManagerScreen(
                             PluginCenterHeroCard(
                                 state = state,
                                 processAbi = processAbi,
-                                updates = availableUpdates.size,
                                 failures = failureCount,
-                                onOpenMarket = onOpenMarket,
                                 compact = true,
                             )
                             QuickInstallRow(
@@ -239,17 +225,15 @@ internal fun PluginManagerScreen(
                         ) {
                             InstalledSectionHeader(
                                 installedCount = state.installed.size,
-                                updatableCount = updatableCount,
                                 failureCount = failureCount,
                                 loading = state.loading,
                                 topPadding = 4.dp,
                             )
-                            if (hasIssuesOrUpdates) {
+                            if (failureCount > 0) {
                                 InstalledFilterRow(
                                     selected = filter,
                                     totalCount = managedItems.size,
-                                    updatableCount = updatableCount,
-                                    failureCount = failureCount,
+                                        failureCount = failureCount,
                                     onSelect = { filter = it },
                                     horizontalPadding = 0.dp,
                                 )
@@ -258,7 +242,6 @@ internal fun PluginManagerScreen(
                                 loading = state.loading,
                                 groups = visibleGroups,
                                 busy = state.busy,
-                                onOpenMarket = onOpenMarket,
                                 onChooseFile = onChooseFile,
                                 onRemove = { removing = it },
                             )
@@ -276,9 +259,7 @@ internal fun PluginManagerScreen(
                             PluginCenterHeroCard(
                                 state = state,
                                 processAbi = processAbi,
-                                updates = availableUpdates.size,
                                 failures = failureCount,
-                                onOpenMarket = onOpenMarket,
                                 compact = false,
                             )
                             QuickInstallRow(
@@ -290,16 +271,14 @@ internal fun PluginManagerScreen(
                         }
                         InstalledSectionHeader(
                             installedCount = state.installed.size,
-                            updatableCount = updatableCount,
                             failureCount = failureCount,
                             loading = state.loading,
                             modifier = Modifier.padding(horizontal = 16.dp),
                         )
-                        if (hasIssuesOrUpdates) {
+                        if (failureCount > 0) {
                             InstalledFilterRow(
                                 selected = filter,
                                 totalCount = managedItems.size,
-                                updatableCount = updatableCount,
                                 failureCount = failureCount,
                                 onSelect = { filter = it },
                                 horizontalPadding = 16.dp,
@@ -310,7 +289,6 @@ internal fun PluginManagerScreen(
                                 loading = state.loading,
                                 groups = visibleGroups,
                                 busy = state.busy,
-                                onOpenMarket = onOpenMarket,
                                 onChooseFile = onChooseFile,
                                 onRemove = { removing = it },
                             )
@@ -407,9 +385,7 @@ internal fun PluginManagerScreen(
 private fun PluginCenterHeroCard(
     state: PluginManagerState,
     processAbi: String,
-    updates: Int,
     failures: Int,
-    onOpenMarket: () -> Unit,
     compact: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -424,10 +400,7 @@ private fun PluginCenterHeroCard(
                 .padding(horizontal = if (compact) 16.dp else 20.dp, vertical = if (compact) 16.dp else 20.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box {
-                    PluginGlyph(Icons.Rounded.Storefront, colors.primary, size = 44.dp, radius = 13.dp)
-                    if (updates > 0) PluginBadge(updates, Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp))
-                }
+                PluginGlyph(Icons.Rounded.Extension, colors.primary, size = 44.dp, radius = 13.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("插件中心", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
@@ -455,25 +428,8 @@ private fun PluginCenterHeroCard(
             PluginStatusLine(
                 icon = Icons.Rounded.SystemUpdateAlt,
                 label = "版本状态",
-                value = when {
-                    failures > 0 -> "$failures 项加载异常"
-                    updates > 0 -> "$updates 项有新版本"
-                    else -> "全部为最新"
-                },
-                dotColor = when {
-                    failures > 0 -> colors.error
-                    updates > 0 -> colors.primary
-                    else -> Color(0xFF22C55E)
-                },
-            )
-            Spacer(Modifier.height(if (compact) 16.dp else 20.dp))
-            PluginButton(
-                text = if (updates > 0) "前往插件市场 · $updates 项可更新" else "浏览插件市场",
-                onClick = onOpenMarket,
-                modifier = Modifier.fillMaxWidth(),
-                style = PluginButtonStyle.Primary,
-                icon = Icons.Rounded.Storefront,
-                height = 44.dp,
+                value = if (failures > 0) "$failures 项加载异常" else "运行正常",
+                dotColor = if (failures > 0) colors.error else Color(0xFF22C55E),
             )
         }
     }
@@ -538,7 +494,6 @@ private fun QuickInstallRow(
 @Composable
 private fun InstalledSectionHeader(
     installedCount: Int,
-    updatableCount: Int,
     failureCount: Int,
     loading: Boolean,
     modifier: Modifier = Modifier,
@@ -563,7 +518,6 @@ private fun InstalledSectionHeader(
             modifier = Modifier.weight(1f),
         )
         if (failureCount > 0) PluginChip("$failureCount 异常", tone = PluginTone.Danger)
-        if (updatableCount > 0) PluginChip("$updatableCount 可更新", tone = PluginTone.Accent)
     }
 }
 
@@ -571,14 +525,12 @@ private fun InstalledSectionHeader(
 private fun InstalledFilterRow(
     selected: String,
     totalCount: Int,
-    updatableCount: Int,
     failureCount: Int,
     onSelect: (String) -> Unit,
     horizontalPadding: androidx.compose.ui.unit.Dp,
 ) {
     val tabs = buildList {
         add(Triple("全部", totalCount, false))
-        if (updatableCount > 0) add(Triple("可更新", updatableCount, false))
         if (failureCount > 0) add(Triple("需修复", failureCount, true))
     }
     LazyRow(
@@ -603,7 +555,6 @@ private fun InstalledPluginList(
     loading: Boolean,
     groups: List<Pair<String, List<ManagedPluginItem>>>,
     busy: Boolean,
-    onOpenMarket: () -> Unit,
     onChooseFile: () -> Unit,
     onRemove: (String) -> Unit,
 ) {
@@ -624,16 +575,9 @@ private fun InstalledPluginList(
             PluginEmptyState(
                 icon = Icons.Rounded.Extension,
                 title = "还没有安装插件",
-                message = "点击上方「浏览插件市场」一键获取所需组件，或通过本地导入 / 直链安装直接装配。",
+                message = "通过本地导入 / 直链安装装配所需组件。",
                 action = {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PluginButton(
-                            text = "前往市场",
-                            onClick = onOpenMarket,
-                            style = PluginButtonStyle.Primary,
-                            icon = Icons.Rounded.Storefront,
-                            height = 40.dp,
-                        )
                         PluginButton(
                             text = "本地导入",
                             onClick = onChooseFile,
@@ -665,7 +609,6 @@ private fun InstalledPluginList(
                         ManagedPluginRow(
                             item = item,
                             enabled = !busy,
-                            onOpenMarket = onOpenMarket,
                             onRemove = { onRemove(item.id) },
                         )
                         if (index < items.lastIndex) {
@@ -686,7 +629,6 @@ private fun InstalledPluginList(
 private fun ManagedPluginRow(
     item: ManagedPluginItem,
     enabled: Boolean,
-    onOpenMarket: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -726,19 +668,6 @@ private fun ManagedPluginRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (item.availableVersion != null) {
-                Row(
-                    Modifier.padding(top = 2.dp)
-                        .clip(CircleShape)
-                        .background(colors.primary.copy(alpha = if (pluginUiDark()) 0.22f else 0.11f))
-                        .clickable(enabled = enabled, onClick = onOpenMarket)
-                        .padding(horizontal = 9.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("升级至 v${item.availableVersion}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.primary)
-                    Icon(Icons.Rounded.ChevronRight, null, Modifier.size(14.dp), tint = colors.primary)
-                }
-            }
         }
         IconButton(onClick = onRemove, enabled = enabled, modifier = Modifier.size(38.dp)) {
             Icon(

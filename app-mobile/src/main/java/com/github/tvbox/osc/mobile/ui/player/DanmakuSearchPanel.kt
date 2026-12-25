@@ -1,17 +1,5 @@
 package com.github.tvbox.osc.mobile.ui.player
 
-import android.annotation.SuppressLint
-import android.view.View
-import android.view.ViewGroup
-import android.webkit.CookieManager
-import android.webkit.ConsoleMessage
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,8 +31,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
@@ -57,7 +43,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -77,7 +62,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import coil3.compose.AsyncImage
 import com.github.tvbox.osc.api.DanmakuApi
 import com.orhanobut.hawk.Hawk
@@ -342,7 +326,6 @@ internal object DanmakuSearchMemory {
 
     // 壳子源分支：tab 和单字源跨剧保留，清空结果时保留 selectedTab/selectedSource，
     // 搜索结果和选中详情同剧保留、换剧清空
-    var apiTab: Boolean = true
     var shellTab: Boolean = true
     var shellSource: String = ""
     var shellResults: List<ShellDanmakuItem> = emptyList()
@@ -421,20 +404,10 @@ internal fun DanmakuSearchSheet(
     var useSimpleTitle by remember { mutableStateOf(DanmakuSearchMemory.useSimpleTitle) }
     var manageOpen by remember { mutableStateOf(false) }
 
-    // 接口源：node /config 带 video.danmuSearchUrl 才有
-    var apiUrl by remember { mutableStateOf(com.github.tvbox.osc.mobile.node.NodeJsSpiderService.danmuSearchUrl().orEmpty()) }
-    val apiAvailable = apiUrl.isNotBlank()
-    LaunchedEffect(Unit) {
-        if (apiUrl.isBlank()) {
-            apiUrl = com.github.tvbox.osc.mobile.node.NodeJsSpiderService.danmuSearchUrl().orEmpty()
-        }
-    }
-
     // 壳子源：服务地址配了才有这个 tab，tab/单字源/结果走记忆态
     val shellAvailable = com.github.tvbox.osc.mobile.ui.settings.DanmakuServiceConfig.danmakuShellAvailable
-    var apiTab by remember { mutableStateOf(apiAvailable && DanmakuSearchMemory.apiTab) }
     var shellTab by remember {
-        mutableStateOf(!apiTab && shellAvailable && DanmakuSearchMemory.shellTab)
+        mutableStateOf(shellAvailable && DanmakuSearchMemory.shellTab)
     }
     var shellSource by remember {
         mutableStateOf(
@@ -482,17 +455,6 @@ internal fun DanmakuSearchSheet(
         DanmakuSearchMemory.selectedApiIds = selectedApiIds.toList().toMutableList()
     }
     LaunchedEffect(shellTab) { DanmakuSearchMemory.shellTab = shellTab }
-    LaunchedEffect(apiTab, shellTab) {
-        DanmakuSearchMemory.apiTab = apiTab
-        DanmakuSearchMemory.shellTab = shellTab
-    }
-    LaunchedEffect(apiUrl) {
-        if (apiUrl.isNotBlank() && DanmakuSearchMemory.apiTab && !shellTab) {
-            apiTab = true
-        } else if (apiUrl.isBlank()) {
-            apiTab = false
-        }
-    }
     LaunchedEffect(shellSource) { DanmakuSearchMemory.shellSource = shellSource }
     LaunchedEffect(shellResults) { DanmakuSearchMemory.shellResults = shellResults }
     LaunchedEffect(shellSelected, shellEpisodes) {
@@ -647,14 +609,14 @@ internal fun DanmakuSearchSheet(
     }
 
     val results = if (selectedSource.isBlank()) allResults else allResults.filter { it.source == selectedSource }
-    val selectingEpisode = !apiTab && if (shellTab) shellSelected != null else selectedItem != null
+    val selectingEpisode = if (shellTab) shellSelected != null else selectedItem != null
 
     Column(Modifier.fillMaxSize()) {
         // Once a show is selected, give its episode list the panel height. The detail's
         // existing Search back button restores these controls without losing their state.
         if (!selectingEpisode) {
-        // 搜索输入行：密集样式（32dp 高、圆角 6、字号 14）；接口源搜在网页里
-        if (!apiTab) Row(
+        // 搜索输入行：密集样式（32dp 高、圆角 6、字号 14）
+        Row(
             Modifier
                 .fillMaxWidth()
                 .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 6.dp),
@@ -717,35 +679,25 @@ internal fun DanmakuSearchSheet(
             }
         }
 
-        // Tab 切换：接口源 / 壳子源 / 自定义；可用 tab 多于一个才出现
-        if (apiAvailable || shellAvailable) {
+        // Tab 切换：壳子源 / 自定义；壳子源可用才出现
+        if (shellAvailable) {
             Row(
                 Modifier
                     .fillMaxWidth()
                     .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (apiAvailable) {
-                    ShellTabChip("接口源", apiTab) {
-                        apiTab = true
-                        shellTab = false
-                    }
+                ShellTabChip("壳子源", shellTab) {
+                    shellTab = true
                 }
-                if (shellAvailable) {
-                    ShellTabChip("壳子源", !apiTab && shellTab) {
-                        apiTab = false
-                        shellTab = true
-                    }
-                }
-                ShellTabChip("自定义", !apiTab && !shellTab) {
-                    apiTab = false
+                ShellTabChip("自定义", !shellTab) {
                     shellTab = false
                 }
             }
         }
 
         // 壳子源：单字源选择条
-        if (shellAvailable && !apiTab && shellTab) {
+        if (shellAvailable && shellTab) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -778,7 +730,7 @@ internal fun DanmakuSearchSheet(
         }
 
         // 弹幕源选择区（自定义 tab 才显示）
-        if (!apiTab && !shellTab) Column(
+        if (!shellTab) Column(
             Modifier
                 .fillMaxWidth()
                 .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp),
@@ -845,7 +797,7 @@ internal fun DanmakuSearchSheet(
         }
 
         // source 过滤条（自定义结果有多个来源时）
-        if (!apiTab && !shellTab && selectedItem == null && availableSources.isNotEmpty()) {
+        if (!shellTab && selectedItem == null && availableSources.isNotEmpty()) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -879,9 +831,7 @@ internal fun DanmakuSearchSheet(
 
         // 主内容
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (apiTab && apiAvailable) {
-                InterfaceSourceWebView(url = apiUrl, keyword = keyword)
-            } else if (shellTab) {
+            if (shellTab) {
                 val shellSel = shellSelected
                 when {
                     shellSearching -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1031,227 +981,6 @@ internal fun DanmakuSearchSheet(
 
 /** 懒加载的横向滚动 Row 修饰 */
 
-/** 接口源：接口自带的弹幕搜索页，搜索和选剧都在网页里完成 */
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-private fun InterfaceSourceWebView(url: String, keyword: String) {
-    val context = LocalContext.current
-    val latestKeyword by androidx.compose.runtime.rememberUpdatedState(keyword)
-    val loading = remember(url) { androidx.compose.runtime.mutableStateOf(true) }
-    val loadError = remember(url) { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    // provider 起不来时（个别机型上会抛 Package not found / Already registered）只降级报错，不能带崩播放页
-    val webViewOutcome = remember(url) {
-        runCatching {
-            WebView(context).apply {
-            // 使用容器高度计算 CSS 的百分比和视口单位，避免 WRAP_CONTENT 的零高度视口。
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-            settings.mediaPlaybackRequiresUserGesture = false
-            settings.loadWithOverviewMode = true
-            settings.useWideViewPort = true
-            settings.builtInZoomControls = false
-            settings.displayZoomControls = false
-            // CDN 失败过的脚本会留在 WebView 缓存里，清掉后再走内置副本
-            settings.cacheMode = WebSettings.LOAD_NO_CACHE
-            clearCache(true)
-            isFocusable = true
-            isFocusableInTouchMode = true
-            setBackgroundColor(android.graphics.Color.WHITE)
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            setOnTouchListener { view, _ ->
-                view.requestFocus()
-                false
-            }
-            webChromeClient = object : WebChromeClient() {
-                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                    android.util.Log.i(
-                        "DanmakuWeb",
-                        "console ${message.message()} (${message.sourceId()}:${message.lineNumber()})",
-                    )
-                    return true
-                }
-            }
-            webViewClient = object : WebViewClient() {
-                override fun onPageStarted(view: WebView, startedUrl: String?, favicon: android.graphics.Bitmap?) {
-                    loading.value = true
-                    loadError.value = null
-                }
-
-                override fun onPageFinished(view: WebView, finishedUrl: String?) {
-                    loading.value = false
-                    android.util.Log.i("DanmakuWeb", "page finished $finishedUrl")
-                    view.evaluateJavascript(DANMAKU_FOCUS_FIX_JS, null)
-                    val current = latestKeyword.trim()
-                    if (current.isNotEmpty()) view.evaluateJavascript(danmakuPrefillScript(current), null)
-                    view.requestFocus()
-                    view.evaluateJavascript("(document.body && document.body.innerText || '').trim().length") { length ->
-                        if (length == "0") loadError.value = "接口源页面没有内容"
-                    }
-                }
-
-                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                    if (request.isForMainFrame) {
-                        loading.value = false
-                        loadError.value = "接口源加载失败：${error.description}"
-                        android.util.Log.w("DanmakuWeb", "page error ${error.description} ${request.url}")
-                    }
-                }
-
-                override fun onReceivedHttpError(
-                    view: WebView,
-                    request: WebResourceRequest,
-                    errorResponse: WebResourceResponse,
-                ) {
-                    if (request.isForMainFrame && errorResponse.statusCode >= 400) {
-                        loading.value = false
-                        loadError.value = "接口源加载失败：HTTP ${errorResponse.statusCode}"
-                    }
-                }
-
-                // 弹幕接口页和配置中心一样依赖 lib.baomitu.com 的 React/antd，CDN 不可用时走内置副本
-                override fun shouldInterceptRequest(
-                    view: WebView,
-                    request: WebResourceRequest,
-                ): WebResourceResponse? {
-                    val intercepted = com.github.tvbox.osc.mobile.node.NodeWebAssets.intercept(context, request.url)
-                    if (intercepted != null) android.util.Log.i("DanmakuWeb", "asset ${request.url}")
-                    return intercepted
-                }
-                }
-            }
-        }
-    }
-    val webView = webViewOutcome.getOrNull()
-    DisposableEffect(webView) {
-        onDispose {
-            webView?.let { view ->
-                view.stopLoading()
-                view.destroy()
-            }
-        }
-    }
-    Box(Modifier.fillMaxSize()) {
-        if (webView == null) {
-            Column(
-                Modifier.fillMaxSize().padding(horizontal = 24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text("WebView 初始化失败，弹幕接口页不可用", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(12.dp))
-                TextButton(onClick = { loadError.value = null }) { Text("关闭") }
-            }
-            return@Box
-        }
-        AndroidView(
-            factory = {
-                // 等 WebView 真正拿到高度再加载，否则页面按 0 高布局，React 根节点会被裁掉
-                webView.post { if (webView.url == null) webView.loadUrl(url) }
-                webView
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (loading.value) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        }
-        loadError.value?.let { message ->
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(message, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(12.dp))
-                TextButton(onClick = {
-                    loadError.value = null
-                    loading.value = true
-                    webView.reload()
-                }) { Text("重试") }
-            }
-        }
-    }
-}
-
-private const val DANMAKU_FOCUS_FIX_JS = """
-(function () {
-  if (window.__koreplayDanmakuFocusFix) return;
-  window.__koreplayDanmakuFocusFix = true;
-  function editable(target) {
-    if (!target || !target.closest) return null;
-    return target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]');
-  }
-  ['pointerdown', 'mousedown', 'mouseup', 'click', 'touchstart'].forEach(function (name) {
-    document.addEventListener(name, function (event) {
-      var el = editable(event.target);
-      if (!el || typeof el.focus !== 'function') return;
-      setTimeout(function () { el.focus(); }, 0);
-      setTimeout(function () { el.focus(); }, 80);
-    }, true);
-  });
-})();
-"""
-
-/** 把当前剧名填进接口源页面的搜索框，只填空框，避免覆盖用户输入 */
-private fun danmakuPrefillScript(keyword: String): String {
-    val literal = JSONObject.quote(keyword)
-    return """
-(function (keyword) {
-  if (!keyword) return;
-  var selector = [
-    'input[type="search"]', 'input[name*="search"]', 'input[name*="Search"]',
-    'input[name*="keyword"]', 'input[name*="Keyword"]', 'input[name*="title"]',
-    'input[name*="Title"]', 'input[name*="name"]', 'input[name*="Name"]',
-    'input[name*="anime"]', 'input[name*="Anime"]', 'input[name="wd"]',
-    'input[placeholder*="搜索"]', 'input[placeholder*="剧名"]', 'input[placeholder*="名称"]',
-    'input[type="text"]', 'textarea'
-  ].join(',');
-  function visible(el) {
-    if (!el || el.disabled || el.readOnly) return false;
-    var style = window.getComputedStyle(el);
-    return style.display !== 'none' && style.visibility !== 'hidden' && el.getClientRects().length > 0;
-  }
-  function setValue(el, value) {
-    var proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    var descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
-    if (descriptor && descriptor.set) descriptor.set.call(el, value); else el.value = value;
-  }
-  function fill() {
-    var fields = document.querySelectorAll(selector);
-    for (var i = 0; i < fields.length; i++) {
-      var field = fields[i];
-      if (!visible(field) || field.dataset.koreplayFilled === '1') continue;
-      if ((field.value || '').trim()) continue;
-      setValue(field, keyword);
-      field.dataset.koreplayFilled = '1';
-      field.dispatchEvent(new Event('input', { bubbles: true }));
-      field.dispatchEvent(new Event('change', { bubbles: true }));
-      return true;
-    }
-    return false;
-  }
-  if (fill()) return;
-  var observer = new MutationObserver(function () {
-    if (fill()) observer.disconnect();
-  });
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  setTimeout(function () { observer.disconnect(); }, 4000);
-})($literal);
-"""
-}
-
-/** 壳子源/自定义 tab 按钮：16 圆角 chip，选中 primary */
 @Composable
 private fun ShellTabChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme

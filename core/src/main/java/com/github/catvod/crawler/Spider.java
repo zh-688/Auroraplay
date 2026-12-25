@@ -118,14 +118,6 @@ public class Spider {
         return false;
     }
 
-    /**
-     * 直播list
-     * @return
-     */
-    public String liveContent(String url) {
-        return "";
-    }
-
     public static Dns safeDns() {
         return OkHttp.dns();
     }

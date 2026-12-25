@@ -28,7 +28,6 @@ private fun autoReferer(url: String): String? {
         lower.contains("sinaimg.cn") || lower.contains("weibo.com") -> "https://weibo.com/"
         lower.contains("126.net") || lower.contains("163.com") -> "https://music.163.com/"
         lower.contains("hdslb.com") || lower.contains("bilibili.com") -> "https://www.bilibili.com/"
-        lower.contains("tmdb.org") || lower.contains("themoviedb.org") -> "https://www.themoviedb.org/"
         else -> runCatching {
             val uri = Uri.parse(url)
             val host = uri.host

@@ -272,11 +272,9 @@ abstract class SealMobileApk extends DefaultTask {
         if (path ==~ /lib\/[^\/]+\/libandroidx\.graphics\.path\.so/) return 'ui'
         if (path.startsWith('assets/dexopt/') || path.startsWith('assets/licenses/')) return 'host'
         if (path.startsWith('assets/chaquopy/') || path ==~ /lib\/[^\/]+\/.*(python|chaquopy).*\.so/) return 'python'
-        if (path.startsWith('assets/nodejs/') || path ==~ /lib\/[^\/]+\/libnode(\.so|_bridge\.so|_runner\.so|_project_bridge\.so)/) return 'node'
         if (path.startsWith('assets/js/')) return 'quickjs'
         if (path ==~ /lib\/[^\/]+\/.*quickjs.*\.so/) return 'quickjs'
         if (path ==~ /lib\/[^\/]+\/(libav[^\/]*|libsw[^\/]*|libffmpegJNI|librtmp-jni|libkoreDovi)\.so/) return 'media3'
-        if (path ==~ /lib\/[^\/]+\/(libijk[^\/]*|libplayer)\.so/) return 'ijk'
         if (path == 'assets/koreplay/core.kpg') return 'host'
         if (path.startsWith('assets/')) return 'ui'
         return 'host'
@@ -289,7 +287,7 @@ abstract class SealMobileApk extends DefaultTask {
         // Moving UI lambdas into the host would couple UI edits to host releases.
         // Installation must work before the optional business UI is installed.
         // BuiltinMobileUiPlugin is the optional in-process business UI. Other
-        // plugins.* classes implement the host's installer, market, and shared
+        // plugins.* classes implement the host's installer and shared
         // Compose helpers, so they must stay in the host even when the UI plugin
         // is missing or rejected.
         if (name.startsWith('com.github.tvbox.osc.mobile.plugins.BuiltinMobileUiPlugin')) return 'ui'
@@ -297,19 +295,9 @@ abstract class SealMobileApk extends DefaultTask {
         if (name.startsWith('com.github.tvbox.osc.mobile.ui.theme.')) return 'host'
         // Extension contract: the UI and every extension compile against it, so it must not move with either.
         if (name.startsWith('com.github.tvbox.osc.mobile.extension.')) return 'host'
-        if (name.startsWith('com.github.tvbox.osc.mobile.node.projects.api.')) return 'host'
         if (name.startsWith('com.github.tvbox.osc.mobile.security.') || name.startsWith('com.github.tvbox.osc.mobile.bootstrap.') ||
             name.startsWith('com.github.tvbox.osc.mobile.MainActivity') || name.startsWith('com.github.tvbox.osc.mobile.MobileApp') ||
             name.startsWith('com.github.tvbox.osc.mobile.BuildConfig')) return 'host'
-        if (name.startsWith('com.github.tvbox.osc.mobile.node.NodeJsSpiderService') ||
-            name.startsWith('com.github.tvbox.osc.mobile.node.NodePlugin') ||
-            name.startsWith('com.github.tvbox.osc.mobile.node.NodeServiceState') ||
-            name.startsWith('com.github.tvbox.osc.mobile.node.NodePhase')) return 'host'
-        if (name.startsWith('com.github.tvbox.osc.mobile.node.NodeJsApi') ||
-            name.startsWith('com.github.tvbox.osc.mobile.node.NodeUiEvents') ||
-            name.startsWith('com.github.tvbox.osc.mobile.node.NodeSpiderRegistry') ||
-            name.startsWith('com.github.tvbox.osc.mobile.node.NodeConfigNavigation')) return 'ui'
-        if (name.startsWith('com.github.tvbox.osc.mobile.node.')) return 'node'
         // Extension plugins: com.github.tvbox.osc.mobile.ext.<id>.* becomes plugin <id>, nothing else to configure.
         def extension = (name =~ /^com\.github\.tvbox\.osc\.mobile\.ext\.([a-z][a-z0-9]{0,39})\./)
         if (extension.find()) return extension.group(1)
@@ -323,7 +311,6 @@ abstract class SealMobileApk extends DefaultTask {
         if (name.startsWith('androidx.media3.ui.')) return 'ui'
         if (name.startsWith('androidx.media3.') || name.startsWith('xyz.doikki.videoplayer.exo.') ||
             name.startsWith('com.github.tvbox.osc.player.Exo')) return 'media3'
-        if (name.startsWith('tv.danmaku.ijk.') || name.startsWith('xyz.doikki.videoplayer.ijk.') || name.startsWith('com.github.tvbox.osc.player.Ijk')) return 'ijk'
         return 'host'
     }
 
@@ -449,7 +436,6 @@ name.startsWith('com.github.tvbox.osc.mobile.MobileApp') ||
             name.startsWith('com.github.tvbox.osc.mobile.security.') ||
             name.startsWith('com.github.tvbox.osc.mobile.plugins.') ||
             name.startsWith('com.github.tvbox.osc.mobile.extension.') ||
-            name.startsWith('com.github.tvbox.osc.mobile.node.projects.api.') ||
             name.startsWith('com.github.tvbox.osc.security.') ||
             name.startsWith('com.github.tvbox.osc.base.') ||
             name.startsWith('com.github.tvbox.osc.base.App')
@@ -533,20 +519,20 @@ name.startsWith('com.github.tvbox.osc.mobile.MobileApp') ||
         def index = [:], low = [:], stack = [], onStack = new HashSet<String>(), components = []
         int counter = 0
         def connect
-        connect = { String node ->
-            index[node] = counter; low[node] = counter; counter++
-            stack.add(node); onStack.add(node)
-            graph[node].each { next ->
-                if (!index.containsKey(next)) { connect(next); low[node] = Math.min(low[node], low[next]) }
-                else if (onStack.contains(next)) low[node] = Math.min(low[node], index[next])
+        connect = { String vertex ->
+            index[vertex] = counter; low[vertex] = counter; counter++
+            stack.add(vertex); onStack.add(vertex)
+            graph[vertex].each { next ->
+                if (!index.containsKey(next)) { connect(next); low[vertex] = Math.min(low[vertex], low[next]) }
+                else if (onStack.contains(next)) low[vertex] = Math.min(low[vertex], index[next])
             }
-            if (low[node] == index[node]) {
+            if (low[vertex] == index[vertex]) {
                 def component = []
                 while (true) {
                     def member = stack.remove(stack.size() - 1)
                     onStack.remove(member)
                     component.add(member)
-                    if (member == node) break
+                    if (member == vertex) break
                 }
                 components.add(component)
             }
@@ -1137,7 +1123,7 @@ tasks.register('testIndependentPluginBoundary') {
             new ImmutableClassDef(name, 1, 'Ljava/lang/Object;', [], null, [], [], [method])
         }
         // The installer must start even when the optional UI plugin is absent or rejected.
-        // Model the startup call and the manager/market's shared Compose helpers together:
+        // Model the startup call and the manager's shared Compose helpers together:
         // moving only the repository would still crash when the installer renders its screen.
         def mobileType = { String name -> 'Lcom/github/tvbox/osc/mobile/' + name + ';' }
         def installer = mobileType('MainActivity')
@@ -1151,9 +1137,8 @@ tasks.register('testIndependentPluginBoundary') {
             'plugins/PluginUiKitKt', 'plugins/PluginUiKitKt$WhenMappings',
             'plugins/ComposableSingletons$PluginUiKitKt', 'plugins/PluginTone', 'plugins/PluginButtonStyle',
             'plugins/PluginUiKitKt$PluginCard$1', 'plugins/MobileUiPlugin', 'plugins/MobileUiPlugins',
-            'plugins/PluginPackageInstaller', 'plugins/manager/PluginUpdateNoticeKt',
-            'plugins/manager/PluginManagerViewModel', 'plugins/market/PluginMarketScreenKt',
-            'plugins/market/MarketViewModel', 'plugins/manager/files/FileBrowserScreenKt',
+            'plugins/PluginPackageInstaller',
+            'plugins/manager/PluginManagerViewModel', 'plugins/manager/files/FileBrowserScreenKt',
         ].collect { mobileType(it) }
         def installerTypes = ([fixture(installer, installerHelpers), fixture(uiEntry, [uiScreen, installerHelpers[0]]),
             fixture(uiEntry.replace(';', '$mount$1;'), [uiScreen]), fixture(uiScreen, [])] +

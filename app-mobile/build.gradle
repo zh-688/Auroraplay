@@ -24,7 +24,7 @@ if (hostComponentParts[1] > 99 || hostComponentParts[2] > 99 || hostComponentCod
     throw new GradleException('hostVersion 无法转换为有效组件版本码（minor/patch 必须小于 100）')
 }
 def hostComponentVersionCode = hostComponentCodeValue.intValue()
-// Official APKs within a product version share an Android versionCode. The market and
+// Official APKs within a product version share an Android versionCode. The store and
 // plugin compatibility still use the separately released host component version.
 def productPackageVersionCode = { String productVersion ->
     if (!(productVersion ==~ /(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)/)) {
@@ -102,7 +102,7 @@ android {
         buildConfig true
     }
 
-    // 嵌入式 Node 运行时桥（libnode.so 以预编译 jniLibs 形式进包，见 src/main/jniLibs）
+    // mobile_guard 原生库
     externalNativeBuild {
         cmake {
             path file('src/main/cpp/CMakeLists.txt')
@@ -196,18 +196,15 @@ android {
         logger.lifecycle('mobile_guard 将使用混淆工具链编译：' + ollvmDir)
     }
 
-    // 原生库打进入包时压缩：libnode.so 90MB 不压缩就是 90MB 下载量
-    // 移动端不使用 P2P/迅雷点播，剔除对应 so 减小体积
+    // 原生库打进入包时压缩
     packaging {
         jniLibs {
             useLegacyPackaging true
-            excludes += ['lib/*/libp2p.so', 'lib/*/libxl_thunder_sdk.so', 'lib/*/libxl_stat.so']
         }
     }
 
     buildTypes {
         debug {
-            externalNativeBuild.cmake.arguments "-DNODE_RUNNER_STAGE=${layout.buildDirectory.get().asFile.absolutePath.replace('\\', '/')}/generated/node-runner/debug"
             // debug 包没有插件拆分：源码里 ext/<id> 目录下的扩展全部加载
             def extensionRoot = file('src/main/java/com/github/tvbox/osc/mobile/ext')
             def debugExtensions = (extensionRoot.listFiles()?.findAll { it.isDirectory() && new File(it, 'PluginEntry.kt').isFile() }*.name ?: []).sort().join(',')
@@ -219,7 +216,6 @@ android {
             manifestPlaceholders.deepLinkScheme = 'koreplay-debug'
         }
         release {
-            externalNativeBuild.cmake.arguments "-DNODE_RUNNER_STAGE=${layout.buildDirectory.get().asFile.absolutePath.replace('\\', '/')}/generated/node-runner/release"
             // 正式包只加载已安装的扩展插件，本体里不留任何扩展名字
             buildConfigField 'String', 'DEBUG_EXTENSIONS', '""'
             minifyEnabled true
@@ -234,11 +230,6 @@ android {
         }
     }
 
-    sourceSets {
-        debug.jniLibs.srcDir layout.buildDirectory.dir('generated/node-runner/debug').get().asFile
-        release.jniLibs.srcDir layout.buildDirectory.dir('generated/node-runner/release').get().asFile
-    }
-
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11
@@ -251,7 +242,6 @@ android {
 }
 
 apply from: rootProject.file('tools/mobile-protection.gradle')
-apply from: rootProject.file('tools/nodeprojects-sdk/export-nodeprojects-sdk.gradle')
 
 android.androidResources.additionalParameters += [
     '--stable-ids', rootProject.file('tools/plugin-api/resource-ids.txt').absolutePath
@@ -343,16 +333,6 @@ def syncChangelog = tasks.register('syncChangelog') {
         logger.lifecycle("更新日志：同步 $count 条提交")
     }
 }
-def verifyArm64Node = tasks.register('verifyArm64Node') {
-    def reference = file('prebuilt/libnode/arm64-v8a/libnode.so')
-    def packaged = file('src/main/jniLibs/arm64-v8a/libnode.so')
-    inputs.files(reference, packaged)
-    doLast {
-        if (java.nio.file.Files.mismatch(reference.toPath(), packaged.toPath()) != -1L) {
-            throw new GradleException('ARM64 Node 运行库与完整 ICU 版本不一致，请按 prebuilt/libnode/README.md 恢复。')
-        }
-    }
-}
 tasks.matching { it.name in ['preBuild', 'preUniversalDebugBuild', 'preUniversalReleaseBuild'] }.configureEach {
-    dependsOn syncChangelog, verifyArm64Node
+    dependsOn syncChangelog
 }

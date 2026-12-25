@@ -88,7 +88,7 @@ class RfwTransparentLayoutTest {
         val table = requireNotNull(RfwSkins.of(compiled.runtime))
         val posters = (0 until 6).map { index ->
             VodItem(
-                id = "local-$index", name = "本地影片 ${index + 1}", pic = "rfwdemo:$index",
+                id = "local-$index", name = "本地影片 ${index + 1}", pic = if (index == 0) Uri.fromFile(backdropFile).toString() else "rfwdemo:$index",
                 note = "", year = 2026, type = "剧情", area = "", sourceKey = "local", tag = "",
             )
         }
@@ -101,7 +101,6 @@ class RfwTransparentLayoutTest {
                 "second" to HomeSection("second", posters.reversed(), LoadPhase.Ready),
             ),
         )
-        val art = mapOf(posters.first().id to RfwTmdbArt(backdrop = Uri.fromFile(backdropFile).toString()))
 
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f), LocalRfwStatic provides staticMode.value) {
@@ -113,8 +112,7 @@ class RfwTransparentLayoutTest {
                         val home = remember(width, height) {
                             RfwHomeData.build(
                                 state, "transparent-layout-test", width.toDouble(), height.toDouble(),
-                                RfwImmersive(), RfwSchemeColors.Baseline, art,
-                                RfwTmdbFlags(integration = true, autoScrape = true, configured = true), false,
+                                RfwImmersive(), RfwSchemeColors.Baseline, false,
                                 RfwSkins.resolve(table, "transparent", landscape = width > height),
                             )
                         }
@@ -290,13 +288,13 @@ class RfwTransparentLayoutTest {
         }
     }
 
-    @Test fun trailerPlaybackKeepsTheShippedTitleAndOverviewVisible() {
+    @Test fun heroCaptionKeepsTheShippedTitleAndOverviewVisible() {
         val name = "百变Emby-多风格分区"
         val source = context.assets.open("home_themes/$name.rfwtxt").bufferedReader().use { it.readText() }
         val compiled = requireNotNull(RfwCompiledTheme.compile(RfwTheme(name, name, true, source)))
         val table = requireNotNull(RfwSkins.of(compiled.runtime))
-        val title = "预告播放中的影片"
-        val overview = "预告播放时，这段简介应当始终留在画面上。"
+        val title = "主视觉影片"
+        val overview = "这段简介应当始终留在画面上。"
         val movie = VodItem(
             id = "caption-test", name = title, pic = "", note = overview, year = 2026,
             type = "剧情", area = "", sourceKey = "local", tag = "",
@@ -311,13 +309,12 @@ class RfwTransparentLayoutTest {
             widgetName = "HeroSlide", data = mapOf("home" to home),
             arguments = mapOf("item" to recommendation),
         ))
-        val preview = RfwTrailerPreview()
         compose.setContent {
             val pager = rememberPagerState { 1 }
             val scene = remember(pager) { RfwCarouselScene(pager, 1) }
             CompositionLocalProvider(
                 LocalDensity provides Density(1f), LocalRfwStatic provides true,
-                LocalRfwCarouselScene provides scene, LocalRfwTrailerPreview provides preview,
+                LocalRfwCarouselScene provides scene,
             ) {
                 MaterialTheme {
                     Box(Modifier.size(960.dp, 480.dp).background(Color(0xFF141619)).testTag(VIEWPORT)) {
@@ -343,19 +340,7 @@ class RfwTransparentLayoutTest {
         compose.onNodeWithText(title).assertIsDisplayed()
         compose.onNodeWithText(overview).assertIsDisplayed()
 
-        compose.runOnIdle { preview.onPlayingChanged(true) }
-        compose.mainClock.advanceTimeBy(500)
-        compose.waitForIdle()
-        assertTrue("Starting the background trailer must keep the caption painted, not just in the semantics tree",
-            captionPixels() >= before * 0.98)
-        compose.onNodeWithText(title).assertIsDisplayed()
-        compose.onNodeWithText(overview).assertIsDisplayed()
-        save(screenshot(), "transparent-trailer-caption.png")
-
-        compose.runOnIdle { preview.onPlayingChanged(false) }
-        compose.mainClock.advanceTimeBy(500)
-        compose.waitForIdle()
-        assertTrue("Ending the trailer must also preserve the caption", captionPixels() >= before * 0.98)
+        save(screenshot(), "transparent-hero-caption.png")
     }
 
     private fun screenshot(): ImageBitmap = compose.onNodeWithTag(VIEWPORT).captureToImage()

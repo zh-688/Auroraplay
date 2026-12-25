@@ -72,7 +72,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 
 /*
- * 设置里的表单弹窗（新增接口、新增直播源……）：一套统一的高级感外观。
+ * 设置里的表单弹窗（新增接口……）：一套统一的高级感外观。
  *
  * - 大圆角卡片 + 顶部一层强调色的淡光晕，头部是彩色图标块 + 标题 + 一句说明，右上角关闭；
  * - 输入框是「标签在上、浅色填充、聚焦时强调色描边」，错误直接写在框下面，不再弹 Toast；

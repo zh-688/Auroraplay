@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 
-internal enum class SettingsPage { Root, Sleep, Url, Repeat, Skip, LongPressSpeed, BottomProgress, PlayerInfo, Engine, Style }
+internal enum class SettingsPage { Root, Sleep, Url, Repeat, Skip, LongPressSpeed, BottomProgress, PlayerInfo, Style }
 
 /**
  * 「更多设置」面板：子项在同一个面板里下钻，不再叠 alert。
@@ -98,12 +98,6 @@ internal fun PlayerSettingsPanel(
             ) { page = SettingsPage.Sleep }
             PanelDivider()
             PanelRow("播放地址", icon = Icons.Rounded.Link) { page = SettingsPage.Url }
-            PanelDivider()
-            PanelRow(
-                title = "播放内核",
-                detail = if (session.engine == 1) "IJK" else "EXO",
-                icon = Icons.Rounded.SmartDisplay,
-            ) { page = SettingsPage.Engine }
             PanelDivider()
             PanelRow(
                 title = "控件样式",
@@ -202,18 +196,13 @@ internal fun PlayerSettingsPanel(
                 onOpen(PlayerSheet.Subtitle)
             }
             PanelDivider()
-            ProSwitchRow(
-                title = "AI 字幕",
-                checked = session.aiSubtitleEnabled,
-            ) { session.updateAiSubtitleEnabled(it) }
-            PanelDivider()
             PanelRow("字幕设置", detail = "字号、时间轴", icon = Icons.Rounded.TextFields) {
                 onDismiss()
                 onOpen(PlayerSheet.Subtitle)
             }
             PanelDivider()
             PanelRow("播放信息", icon = Icons.Rounded.Info) { page = SettingsPage.PlayerInfo }
-            if (session.engine == 2) {
+            run {
                 PanelDivider()
                 PanelRow("播放与解码") { onDismiss(); onOpen(PlayerSheet.Engine) }
                 if (session.discEditions.isNotEmpty() || session.discChapters.isNotEmpty()) {
@@ -314,18 +303,6 @@ internal fun PlayerSettingsPanel(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 8.dp, top = 4.dp),
             )
-        }
-
-        SettingsPage.Engine -> PlayerPanel("播放内核", maxPanelHeight = maxPanelHeight, anchorTop = anchorTop, visible = visible, onBack = back, onDismiss = onDismiss) {
-            val engines = listOf(2 to "EXO 播放器", 1 to "IJK 播放器")
-            engines.forEachIndexed { index, (type, label) ->
-                PanelRow(title = label, selected = session.engine == type) {
-                    // 换内核会从当前进度重新起播
-                    session.updateEngine(type)
-                    page = SettingsPage.Root
-                }
-                if (index != engines.lastIndex) PanelDivider()
-            }
         }
 
         SettingsPage.Style -> PlayerPanel("控件样式", subtitle = "切换后即时生效", maxPanelHeight = maxPanelHeight, anchorTop = anchorTop, visible = visible, onBack = back, onDismiss = onDismiss) {

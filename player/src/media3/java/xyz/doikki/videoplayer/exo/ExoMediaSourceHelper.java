@@ -130,15 +130,6 @@ public final class ExoMediaSourceHelper {
         } else if ("rtsp".equals(contentUri.getScheme())) {
             return new RtspMediaSource.Factory().createMediaSource(buildMediaItem(contentUri, mediaId, null, null));
         }
-        if ("https".equalsIgnoreCase(contentUri.getScheme()) && contentUri.getHost() != null
-                && contentUri.getHost().toLowerCase(Locale.ROOT).endsWith(".media-imdb.com")) {
-            String format = formatHint(headers);
-            boolean offline = ImdbTrailerMediaCache.cacheOnly(contentUri, format);
-            String key = contentType == C.TYPE_OTHER || offline ? ImdbTrailerMediaCache.keyFor(uri, format) : null;
-            if (key != null) {
-                return ImdbTrailerMediaCache.get(mAppContext).mediaSource(key, contentUri, getHttpDataSourceFactory(headers), offline);
-            }
-        }
         String preloadKey = preloadKeyHint(headers);
         boolean usePreloadCache = !isCache && contentType != TYPE_ISO
                 && preloadKey != null && !preloadKey.isEmpty()

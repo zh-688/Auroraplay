@@ -1,12 +1,8 @@
 package com.github.tvbox.osc.util;
 
 import android.app.Activity;
-import android.content.Context;
 
-import com.github.tvbox.osc.api.ApiConfig;
-import com.github.tvbox.osc.bean.IJKCode;
 import com.github.tvbox.osc.player.ExoMediaPlayerFactory;
-import com.github.tvbox.osc.player.IjkMediaPlayer;
 import com.github.tvbox.osc.player.render.SurfaceRenderViewFactory;
 import com.github.tvbox.osc.player.thirdparty.Kodi;
 import com.github.tvbox.osc.player.thirdparty.MXPlayer;
@@ -22,7 +18,6 @@ import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import tv.danmaku.ijk.media.player.IjkLibLoader;
 import xyz.doikki.videoplayer.player.PlayerFactory;
 import xyz.doikki.videoplayer.player.VideoView;
 import xyz.doikki.videoplayer.render.RenderViewFactory;
@@ -33,50 +28,16 @@ public class PlayerHelper {
         updateCfg(videoView,playerCfg,-1);
     }
     public static void updateCfg(VideoView videoView, JSONObject playerCfg,int forcePlayerType) {
-        int playerType = Hawk.get(HawkConfig.PLAY_TYPE, 2);
         int renderType = Hawk.get(HawkConfig.PLAY_RENDER, 0);
-        String ijkCode = Hawk.get(HawkConfig.IJK_CODEC, "硬解码");
         int scale = Hawk.get(HawkConfig.PLAY_SCALE, 0);
         try {
-            playerType = playerCfg.getInt("pl");
             renderType = playerCfg.getInt("pr");
-            ijkCode = playerCfg.getString("ijk");
             scale = playerCfg.getInt("sc");
         } catch (JSONException e) {
             e.printStackTrace();
         }
-        if(forcePlayerType>=0)playerType = forcePlayerType;
-        IJKCode codec = ApiConfig.get().getIJKCodec(ijkCode);
-        PlayerFactory playerFactory;
-        if (playerType == 1) {
-            com.github.tvbox.osc.security.ExecutionGuard.require("ijk");
-            playerFactory = new PlayerFactory<IjkMediaPlayer>() {
-                @Override
-                public IjkMediaPlayer createPlayer(Context context) {
-                    return new IjkMediaPlayer(context, codec);
-                }
-            };
-            try {
-                tv.danmaku.ijk.media.player.IjkMediaPlayer.loadLibrariesOnce(new IjkLibLoader() {
-                    @Override
-                    public void loadLibrary(String s) throws UnsatisfiedLinkError, SecurityException {
-                        try {
-                            System.loadLibrary(s);
-                        } catch (Throwable th) {
-                            th.printStackTrace();
-                        }
-                    }
-                });
-            } catch (Throwable th) {
-                th.printStackTrace();
-            }
-        } else if (playerType == 2) {
-            com.github.tvbox.osc.security.ExecutionGuard.require("media3");
-            playerFactory = ExoMediaPlayerFactory.create();
-        } else {
-            com.github.tvbox.osc.security.ExecutionGuard.require("media3");
-            playerFactory = ExoMediaPlayerFactory.create();
-        }
+        com.github.tvbox.osc.security.ExecutionGuard.require("media3");
+        PlayerFactory playerFactory = ExoMediaPlayerFactory.create();
         RenderViewFactory renderViewFactory = null;
         switch (renderType) {
             case 0:
@@ -95,37 +56,8 @@ public class PlayerHelper {
     }
 
     public static void updateCfg(VideoView videoView) {
-        int playType = Hawk.get(HawkConfig.PLAY_TYPE, 2);
-        PlayerFactory playerFactory;
-        if (playType == 1) {
-            com.github.tvbox.osc.security.ExecutionGuard.require("ijk");
-            playerFactory = new PlayerFactory<IjkMediaPlayer>() {
-                @Override
-                public IjkMediaPlayer createPlayer(Context context) {
-                    return new IjkMediaPlayer(context, null);
-                }
-            };
-            try {
-                tv.danmaku.ijk.media.player.IjkMediaPlayer.loadLibrariesOnce(new IjkLibLoader() {
-                    @Override
-                    public void loadLibrary(String s) throws UnsatisfiedLinkError, SecurityException {
-                        try {
-                            System.loadLibrary(s);
-                        } catch (Throwable th) {
-                            th.printStackTrace();
-                        }
-                    }
-                });
-            } catch (Throwable th) {
-                th.printStackTrace();
-            }
-        } else if (playType == 2) {
-            com.github.tvbox.osc.security.ExecutionGuard.require("media3");
-            playerFactory = ExoMediaPlayerFactory.create();
-        } else {
-            com.github.tvbox.osc.security.ExecutionGuard.require("media3");
-            playerFactory = ExoMediaPlayerFactory.create();
-        }
+        com.github.tvbox.osc.security.ExecutionGuard.require("media3");
+        PlayerFactory playerFactory = ExoMediaPlayerFactory.create();
         int renderType = Hawk.get(HawkConfig.PLAY_RENDER, 0);
         RenderViewFactory renderViewFactory = null;
         switch (renderType) {
@@ -142,23 +74,6 @@ public class PlayerHelper {
     }
 
 
-    public static void init() {
-        com.github.tvbox.osc.security.ExecutionGuard.require("ijk");
-        try {
-            tv.danmaku.ijk.media.player.IjkMediaPlayer.loadLibrariesOnce(new IjkLibLoader() {
-                @Override
-                public void loadLibrary(String s) throws UnsatisfiedLinkError, SecurityException {
-                    try {
-                        System.loadLibrary(s);
-                    } catch (Throwable th) {
-                        th.printStackTrace();
-                    }
-                }
-            });
-        } catch (Throwable th) {
-            th.printStackTrace();
-        }
-    }
 
     public static String getPlayerName(int playType) {
         HashMap<Integer, String> playersInfo = getPlayersInfo();
@@ -173,7 +88,6 @@ public class PlayerHelper {
     public static HashMap<Integer, String> getPlayersInfo() {
         if (mPlayersInfo == null) {
             HashMap<Integer, String> playersInfo = new HashMap<>();
-            playersInfo.put(1, "IJK播放器");
             playersInfo.put(2, "EXO播放器");
             playersInfo.put(10, "MX播放器");
             playersInfo.put(11, "Reex播放器");
@@ -189,7 +103,6 @@ public class PlayerHelper {
     public static HashMap<Integer, Boolean> getPlayersExistInfo() {
         if (mPlayersExistInfo == null) {
             HashMap<Integer, Boolean> playersExist = new HashMap<>();
-            playersExist.put(1, com.github.tvbox.osc.security.ExecutionGuard.available("ijk"));
             playersExist.put(2, com.github.tvbox.osc.security.ExecutionGuard.available("media3"));
             playersExist.put(10, MXPlayer.getPackageInfo() != null);
             playersExist.put(11, ReexPlayer.getPackageInfo() != null);

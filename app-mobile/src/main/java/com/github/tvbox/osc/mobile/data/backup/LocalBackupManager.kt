@@ -84,9 +84,7 @@ object LocalBackupManager {
         operationLock.withLock {
             withWorkspace(context) { workspace ->
                 val archive = copyDocument(context, uri, workspace)
-                restoreFile(BackupStore.create(context), archive).also {
-                    runCatching { WebDavAutoBackup.onBackupRestored(context) }
-                }
+                restoreFile(BackupStore.create(context), archive)
             }
         }
     }
@@ -164,11 +162,6 @@ object LocalBackupManager {
                         }
                     }
                     store.rebindPreferences()
-                    // A restored queue is historical, not a new instruction to mutate a real account.
-                    // Store the fence in the restored namespace. If this fails, roll everything back.
-                    if (backup.preferences["Hawk2"].orEmpty().keys.any { it.startsWith("trakt_") || it == "zhuiju_follows" } &&
-                        !DefaultHawkFacade(HawkBuilder(store.context)).put("trakt_reconcile_after_restore", true))
-                        throw IOException("无法保存 Trakt 恢复状态，正在还原原有数据")
                 }
                 completed = true
                 backup.summary
@@ -535,11 +528,10 @@ internal class BackupStore(
                         file.name.endsWith(".xml.bak") -> file.name.removeSuffix(".xml.bak")
                         else -> null
                     }
-                }.toSet() + setOf("Hawk2", "crypto.KEY_256", "audio_track_prefs", "local-file-browser", "rand_thunder_id")
+                }.toSet() + setOf("Hawk2", "crypto.KEY_256", "audio_track_prefs", "local-file-browser")
             }, { name -> app.getSharedPreferences(name, Context.MODE_PRIVATE) }, app.filesDir,
                 File(Environment.getExternalStorageDirectory(), LocalConfigSources.SCRIPT_DIRECTORY), {
                     Hawk.init(app).build()
-                    com.github.tvbox.osc.mobile.extension.purgeLegacyExtensionPreferences()
                 },
                 localConfigsDir = app.getExternalFilesDir(null)?.let { File(it, LOCAL_CONFIG_GROUP) },
                 snapshotLinkedPackages = { target -> runBlocking { LocalConfigImporter(app).snapshotLinkedPackages(target) } })

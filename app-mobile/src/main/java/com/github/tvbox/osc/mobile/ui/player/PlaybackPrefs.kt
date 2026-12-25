@@ -6,7 +6,7 @@ import com.github.tvbox.osc.util.HawkConfig
 import com.orhanobut.hawk.Hawk
 
 /**
- * 设置 → 播放设置 的全部开关。渲染方式、内核、比例沿用 core 的 HawkConfig 键（直播/点播共用），
+ * 设置 → 播放设置 的全部开关。渲染方式、内核、比例沿用 core 的 HawkConfig 键，
  * 其余是移动端自己的键。播放器每次起播读取，改完下次起播生效。
  */
 object PlaybackPrefs {
@@ -64,15 +64,6 @@ object PlaybackPrefs {
     var render: Int
         get() = Hawk.get(HawkConfig.PLAY_RENDER, 1)
         set(value) { Hawk.put(HawkConfig.PLAY_RENDER, value) }
-
-    /** 1 IJK，2 EXO */
-    var engine: Int
-        get() = Hawk.get(HawkConfig.PLAY_TYPE, 2)
-        set(value) { Hawk.put(HawkConfig.PLAY_TYPE, value) }
-
-    var ijkCodec: String
-        get() = Hawk.get(HawkConfig.IJK_CODEC, "硬解码")
-        set(value) { Hawk.put(HawkConfig.IJK_CODEC, value) }
 
     /** VideoView.SCREEN_SCALE_* */
     var scale: Int
@@ -149,7 +140,7 @@ object PlaybackPrefs {
         get() = Hawk.get(KEY_AUTO_NEXT, true)
         set(value) { Hawk.put(KEY_AUTO_NEXT, value) }
 
-    /** L1：本集快播完时提前静默解析下一集播放地址（EXO / IJK 通用） */
+    /** L1：本集快播完时提前静默解析下一集播放地址 */
     var nextEpisodePreload: Boolean
         get() = Hawk.get(KEY_NEXT_PRELOAD, true)
         set(value) { Hawk.put(KEY_NEXT_PRELOAD, value) }
@@ -249,7 +240,5 @@ object PlaybackPrefs {
         backgroundPlayState.value = false
         controlStyle = STYLE_CLASSIC
         render = 1
-        engine = 2
-        ijkCodec = "硬解码"
     }
 }

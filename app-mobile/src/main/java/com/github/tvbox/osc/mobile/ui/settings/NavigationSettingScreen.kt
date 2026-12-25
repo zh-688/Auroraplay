@@ -50,7 +50,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -354,7 +354,6 @@ private fun NavigationRoot(
 
     NavigationPresetSection(c)
 
-    HomePushSettings()
 
     SettingsGroup("外观") {
         val sections = listOf(NavSection.ITEMS, NavSection.LAYOUT, NavSection.ICONS, NavSection.GLASS, NavSection.COLORS)
@@ -372,7 +371,7 @@ private fun NavigationRoot(
         }
     }
 
-    SettingsGroup("更多", footer = "主导航只出现在主页面。全屏播放、短剧播放和二级页面继续使用各自的导航方式。") {
+    SettingsGroup("更多", footer = "主导航只出现在主页面。全屏播放和二级页面继续使用各自的导航方式。") {
         val sections = listOf(NavSection.ACTIONS, NavSection.SAVED)
         sections.forEachIndexed { index, entry ->
             SettingsRow(
@@ -685,7 +684,7 @@ private fun NavigationPresetSection(c: NavigationConfig) {
 @Composable
 private fun PresetSketch(preset: NavigationPreset) {
     val accent = MaterialTheme.colorScheme.primary
-    val icons = listOf(Icons.Rounded.Home, Icons.Rounded.LiveTv, Icons.Rounded.CalendarMonth, Icons.Rounded.Settings)
+    val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Movie, Icons.Rounded.CalendarMonth, Icons.Rounded.Settings)
     Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp))
         .background(Brush.linearGradient(listOf(accent.copy(alpha = .12f), accent.copy(alpha = .025f)))),
         contentAlignment = Alignment.Center) {

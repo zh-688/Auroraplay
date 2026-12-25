@@ -27,7 +27,7 @@ import java.lang.ref.WeakReference
 import kotlin.math.roundToInt
 
 /**
- * 画中画统一入口：点播、直播的播放器起播后登记为 [Target]，这里负责
+ * 画中画统一入口：点播播放器起播后登记为 [Target]，这里负责
  * 小窗参数（比例、起始区域、控制按钮）、自动进入和小窗按钮回调。
  *
  * 自动画中画：Android 12+ 交给系统 setAutoEnterEnabled（上滑回桌面有过渡动画），

@@ -30,7 +30,7 @@ data class PreloadProgressSnapshot(
     val playbackSpeed: Float = 1f,
 )
 
-/** 与具体页面解耦的选集上下文：DetailViewModel 与 TmdbDetailViewModel 共用同一套预载状态机。 */
+/** 与具体页面解耦的选集上下文：DetailViewModel 使用的预载状态机。 */
 data class PreloadEpisodeContext(
     val sourceKey: String,
     val flag: String,
@@ -69,7 +69,7 @@ interface SeamlessQueueDriver {
 }
 
 /**
- * 追剧下一集单槽位预载协调器（L1 预加载 + L2 预缓存 + L3 无缝衔播）：
+ * 下一集单槽位预载协调器（L1 预加载 + L2 预缓存 + L3 无缝衔播）：
  * - 严格单槽位、单并发，只预载紧邻的下一集
  * - 支持手动切集撞上在途预载时的 In-flight 合并复用
  * - 支持短效链接过期自动刷新（Progressive 保留稳定分片，HLS/DASH 作废重缓）
@@ -266,7 +266,7 @@ internal class NextEpisodePreloader(
         )
     }
 
-    /** 每次播放进度心跳（400ms）驱动 L1 / L2 / L3 状态演进（DetailViewModel 与 TmdbDetailViewModel 共用）。 */
+    /** 每次播放进度心跳（400ms）驱动 L1 / L2 / L3 状态演进。 */
     fun onProgressTick(
         context: Context?,
         epCtx: PreloadEpisodeContext,
@@ -563,17 +563,6 @@ internal class NextEpisodePreloader(
             if (now >= payload.expiresAtMs) {
                 failedTarget = target
                 return@invokeOnCompletion
-            }
-            payload.request.segmentMedia?.takeIf { !payload.request.audioOnly && !payload.request.isLive }?.let { media ->
-                scope.launch {
-                    try {
-                        SegmentRepository.fetch(media, null)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        logWarn("Segment prefetch unavailable")
-                    }
-                }
             }
             ready = Slot(
                 target = target,

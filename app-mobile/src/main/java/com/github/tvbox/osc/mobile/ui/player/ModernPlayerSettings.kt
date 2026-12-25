@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VideoSettings
-import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,7 +50,6 @@ import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.ui.modern.Hairline
 import com.github.tvbox.osc.mobile.ui.modern.ModernCell
 import com.github.tvbox.osc.mobile.ui.modern.ModernGroup
-import com.github.tvbox.osc.mobile.ui.modern.ModernSwitch
 import com.github.tvbox.osc.mobile.ui.modern.ModernTileColors as T
 import com.github.tvbox.osc.mobile.ui.modern.modernClick
 import com.github.tvbox.osc.mobile.ui.modern.modernPalette
@@ -96,7 +94,6 @@ internal fun ModernSettingsRoot(
             ModernCell("播放顺序", { go(SettingsPage.Repeat) }, icon = Icons.Rounded.Repeat, iconTile = T.Blue, value = session.repeat.label, chevron = true)
             ModernCell("跳过片头片尾", { go(SettingsPage.Skip) }, icon = Icons.Rounded.SkipNext, iconTile = T.Green, value = skipLabel(session), chevron = true)
             ModernCell("长按倍速", { go(SettingsPage.LongPressSpeed) }, icon = Icons.Rounded.Speed, iconTile = T.Pink, value = "${session.longPressSpeed}x", chevron = true)
-            ModernCell("播放内核", { go(SettingsPage.Engine) }, icon = Icons.Rounded.SmartDisplay, iconTile = T.Indigo, value = if (session.engine == 1) "IJK" else "EXO", chevron = true)
             ModernCell("控件样式", { go(SettingsPage.Style) }, icon = Icons.Rounded.Palette, iconTile = T.Purple, value = if (PlaybackPrefs.cinema) "影院" else "经典", chevron = true, divider = false)
         }
 
@@ -125,7 +122,7 @@ internal fun ModernSettingsRoot(
         }
 
         ModernGroup(title = "音视频", background = card, titleInset = 0.dp, modifier = Modifier.padding(top = 14.dp)) {
-            if (session.engine == 2) {
+            run {
                 ModernCell("播放与解码", { openAfterDismiss(PlayerSheet.Engine) }, icon = Icons.Rounded.VideoSettings, iconTile = T.Orange, chevron = true)
                 if (session.discEditions.isNotEmpty() || session.discChapters.isNotEmpty()) {
                     ModernCell("光盘标题与章节", { openAfterDismiss(PlayerSheet.Disc) }, icon = Icons.Rounded.VideoSettings, iconTile = T.Orange, chevron = true)
@@ -134,26 +131,6 @@ internal fun ModernSettingsRoot(
             ModernCell("音轨", { openAfterDismiss(PlayerSheet.Audio) }, icon = Icons.Rounded.Audiotrack, iconTile = T.Red, value = "${session.tracks(TrackKind.Audio).size} 条", chevron = true)
             ModernCell("视轨", { openAfterDismiss(PlayerSheet.VideoTrack) }, icon = Icons.Rounded.VideoSettings, iconTile = T.Orange, value = "${session.tracks(TrackKind.Video).size} 条", chevron = true)
             ModernCell("字幕", { openAfterDismiss(PlayerSheet.Subtitle) }, icon = Icons.Rounded.Subtitles, iconTile = T.Green, value = if (session.subtitleOn) "已开启" else "关闭", chevron = true)
-            val aiConfig = AiSubtitlePrefs.config()
-            val aiSubtitle = when {
-                !session.aiSubtitleEnabled -> "关闭"
-                !aiConfig.ready -> "未配置"
-                session.aiSubtitleStatus.isNotBlank() -> session.aiSubtitleStatus
-                else -> "翻译为 ${aiConfig.targetLanguage}"
-            }
-            ModernCell(
-                "AI 字幕",
-                onClick = null,
-                icon = Icons.Rounded.Translate,
-                iconTile = T.Purple,
-                subtitle = aiSubtitle,
-                trailing = {
-                    ModernSwitch(
-                        checked = session.aiSubtitleEnabled,
-                        onCheckedChange = { session.updateAiSubtitleEnabled(it) },
-                    )
-                },
-            )
             ModernCell("字幕设置", { openAfterDismiss(PlayerSheet.Subtitle) }, icon = Icons.Rounded.TextFields, iconTile = T.Teal, value = "字号、时间轴", chevron = true, divider = false)
         }
 

@@ -605,7 +605,7 @@ private class IslandsShape(private val weights: List<Float>, private val gap: Dp
 
 private fun quickItem(action: NavQuickAction): NavigationItem = NavigationItem("__quick", action.label, when (action) {
     NavQuickAction.SEARCH -> Icons.Rounded.Search; NavQuickAction.HISTORY -> Icons.Rounded.History
-    NavQuickAction.FAVORITES -> Icons.Rounded.Favorite; NavQuickAction.PUSH -> Icons.Rounded.Send
+    NavQuickAction.FAVORITES -> Icons.Rounded.Favorite
 })
 
 private fun navigationIcons(key: String): Pair<ImageVector, ImageVector>? = when (key) {

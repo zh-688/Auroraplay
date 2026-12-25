@@ -134,7 +134,7 @@ fun CategoryBar(
                 horizontalArrangement = Arrangement.spacedBy(LocalThemeConfig.current.homeCategorySpacingDp.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // 站源分类 id 可能重复（node 源多分类同名），key 附索引防崩溃
+                // 站源分类 id 可能重复（站源多分类同名），key 附索引防崩溃
                 itemsIndexed(classes, key = { index, item -> "${item.id}#$index" }) { _, item ->
                     CategoryChip(
                         name = item.name,

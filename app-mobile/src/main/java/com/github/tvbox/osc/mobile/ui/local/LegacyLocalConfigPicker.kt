@@ -30,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
-import com.github.tvbox.osc.mobile.node.NodeJsApiStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -247,15 +246,16 @@ internal fun rememberLegacyLocalConfigPicker(
 /** Only inspect original files; never validate/rewrite references or touch importer-owned data. */
 internal fun linkedLocalConfig(file: File, relativePath: String = file.name): LinkedLocalConfig {
     val config = linkedLocalConfigCandidate(file, relativePath)
-    if (LocalConfig.isNodeEntry(config.file.name)) NodeJsApiStore.validateLocalPackage(config.file)
+    if (LocalConfig.isUnsupportedEntry(config.file.name)) {
+        throw IOException("该接口类型已不支持，请改用 TVBox 配置接口")
+    }
     return config
 }
 
-/** Listing a folder must not reject unrelated entries because one Node package is incomplete. */
+/** Listing a folder must not reject unrelated entries because one package is unsupported. */
 private fun linkedLocalConfigCandidate(file: File, relativePath: String = file.name): LinkedLocalConfig {
     if (!file.isFile || !file.canRead()) throw IOException("原文件不存在或无法读取，请重新选择。")
-    // The interface dispatcher uses the checksum entry; index.js is its implementation.
-    val entry = if (file.name.equals("index.js", ignoreCase = true)) File(file.parentFile, "index.js.md5") else file
+    val entry = file
     val api = LocalConfig.toApi(entry)
         ?: throw IOException("这个原文件不在手机存储目录中，请从手机存储里选择，或改用“导入副本”。")
     return LinkedLocalConfig(entry, api, if (entry == file) relativePath else entry.name)

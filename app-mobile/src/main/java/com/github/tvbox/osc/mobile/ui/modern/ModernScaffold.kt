@@ -164,38 +164,6 @@ fun ModernEmpty(
     }
 }
 
-/** 匹配影视信息时的居中 HUD：黑玻璃方块 + 转圈 + 片名（iOS 系统 HUD） */
-@Composable
-fun ModernMatchingHud(name: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier
-                .width(176.dp)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-                .background(androidx.compose.ui.graphics.Color(0xE61C1C1E))
-                .padding(horizontal = 16.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            CircularProgressIndicator(
-                color = androidx.compose.ui.graphics.Color.White,
-                trackColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.18f),
-                strokeWidth = 2.6.dp,
-                modifier = Modifier.size(28.dp),
-            )
-            Spacer(Modifier.height(14.dp))
-            Text("正在匹配影视信息", color = androidx.compose.ui.graphics.Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                name,
-                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.62f),
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 3.dp),
-            )
-        }
-    }
-}
-
 /** 居中的小转圈 */
 @Composable
 fun ModernSpinner(modifier: Modifier = Modifier.fillMaxSize(), size: androidx.compose.ui.unit.Dp = 26.dp) {

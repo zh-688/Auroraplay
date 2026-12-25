@@ -15,19 +15,6 @@ import androidx.compose.ui.unit.dp
  */
 object ModernIcons {
 
-    val Push: ImageVector by lazy {
-        icon("Push") {
-            line {
-                moveTo(20.5f, 3.5f)
-                lineTo(14.2f, 20.5f)
-                lineTo(10.3f, 13.7f)
-                lineTo(3.5f, 9.8f)
-                close()
-                moveTo(10.3f, 13.7f); lineTo(20.5f, 3.5f)
-            }
-        }
-    }
-
     val Search: ImageVector by lazy {
         icon("Search") {
             line { circle(10.8f, 10.8f, 6.3f) }

@@ -339,30 +339,6 @@ def publish(args):
         if plugin["pluginVersion"] != component_versions(versions, identity)[abi]:
             raise ValueError(f"Plugin version mismatch: {identity}/{abi}")
 
-    market_report = None
-    if getattr(args, "published", None):
-        # Only report on artifacts users actually have or will receive. Rebuilt
-        # copies of reused components must not stand in for the published bytes.
-        published = args.published.resolve()
-        market = load_tool("market-compatibility")
-        hosts = [stage / apk_name] if plan_data["hostChanged"] else []
-        packages = [stage / plugins[key]["path"] for key in plan_data["changedPlugins"]]
-        if previous:
-            name = host_filename(previous["hostVersion"])
-            old_apk = published / name
-            if not old_apk.is_file():
-                old_apk = dist / "baseline" / name
-            if not old_apk.is_file():
-                raise ValueError(f"Compatibility report needs the original baseline APK: {name}")
-            old_host = market.verifier().verify_protection(old_apk, market.release_certificate())
-            if old_host["releaseVersion"] != previous["hostVersion"] or host_fingerprint(old_host) != previous["hostFingerprint"]:
-                raise ValueError(f"Baseline APK differs from the recorded release: {name}")
-            hosts.append(old_apk)
-            packages.extend(published / plugin_filename(*key.split("/"), entry["version"])
-                            for key, entry in previous["plugins"].items() if supported_key(key))
-        packages.extend(load_tool("restore-release-baseline").supported_ui(root, dist, published))
-        market_report = market.make_report(hosts, packages)
-
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     release = dist / "releases" / stamp
     release.mkdir(parents=True, exist_ok=False)
@@ -424,18 +400,12 @@ def publish(args):
         "pluginDecisions": plan_data.get("pluginDecisions", {}),
         "ignoredBuildDrift": plan_data.get("ignoredBuildDrift", []),
     }
-    if market_report is not None:
-        release_meta["compatibilityReport"] = "market-compatibility.json"
-        write_json(release / release_meta["compatibilityReport"], market_report)
     write_json(release / "release.json", release_meta)
     checksums = []
     for relative in copied:
         path = release / relative
         checksums.append(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {relative}")
     checksums.append(f"{hashlib.sha256(state_asset.read_bytes()).hexdigest()}  {state_asset.name}")
-    if market_report is not None:
-        name = release_meta["compatibilityReport"]
-        checksums.append(f"{market.sha256(release / name)}  {name}")
     (release / "SHA256SUMS").write_text("\n".join(checksums) + ("\n" if checksums else ""), encoding="utf-8")
     print(f"RELEASE_DIR={release}")
     print(f"FILES_CHANGED={len(copied)}")

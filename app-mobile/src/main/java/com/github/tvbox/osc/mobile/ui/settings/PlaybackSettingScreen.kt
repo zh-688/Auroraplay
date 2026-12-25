@@ -55,11 +55,11 @@ import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
 import com.github.tvbox.osc.util.DanmuHelper
 import com.github.tvbox.osc.util.PlayerHelper
 
-/** 设置页入口副标题：渲染 · 内核 · 自动画中画 */
+/** 设置页入口副标题：渲染 · 自动画中画 */
 fun playbackSubtitle(): String = buildList {
     if (PlaybackPrefs.cinema) add("影院界面")
     add(PlayerHelper.getRenderName(PlaybackPrefs.render))
-    add(if (PlaybackPrefs.engine == 1) "IJK" else "EXO")
+    add("EXO")
     if (PlaybackPrefs.autoPip) add("自动画中画")
     if (PlaybackPrefs.backgroundPlay) add("后台播放")
 }.joinToString(" · ")
@@ -103,7 +103,7 @@ private val PrecacheLevelHints = listOf(
 
 /**
  * 设置 → 播放设置：渲染与解码 / 画中画 / 后台与音频 / 播放行为 / 手势。
- * 点播、直播共用；改动在下次起播时生效（手势、画中画开关即时生效）。
+ * 改动在下次起播时生效（手势、画中画开关即时生效）。
  */
 @Composable
 fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {}) {
@@ -113,8 +113,6 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
     var showReset by remember { mutableStateOf(false) }
 
     val render = remember(resetKey) { Pref(PlaybackPrefs.render) { PlaybackPrefs.render = it } }
-    val engine = remember(resetKey) { Pref(PlaybackPrefs.engine) { PlaybackPrefs.engine = it } }
-    val ijkCodec = remember(resetKey) { Pref(PlaybackPrefs.ijkCodec) { PlaybackPrefs.ijkCodec = it } }
     val ffmpeg = remember(resetKey) { Pref(PlaybackPrefs.ffmpegAudio) { PlaybackPrefs.ffmpegAudio = it } }
     val buffer = remember(resetKey) { Pref(PlaybackPrefs.bufferMode) { PlaybackPrefs.bufferMode = it } }
     val videoDecode = remember(resetKey) { Pref(PlaybackPrefs.videoDecode) { PlaybackPrefs.videoDecode = it } }
@@ -165,13 +163,6 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
     val gestureLevel = remember(resetKey) { Pref(PlaybackPrefs.gestureLevel) { PlaybackPrefs.gestureLevel = it } }
     val controlStyle = remember(resetKey) { Pref(PlaybackPrefs.controlStyle) { PlaybackPrefs.controlStyle = it } }
 
-    val ijkCodecs = remember {
-        runCatching { com.github.tvbox.osc.api.ApiConfig.get().ijkCodes?.map { it.name } }
-            .getOrNull()
-            ?.takeIf { it.isNotEmpty() }
-            ?: listOf("硬解码", "软解码")
-    }
-
     // 画中画能力：设备不支持 / 被用户在系统里关掉；从系统设置回来时重新检查
     val pipSupported = remember { PipController.isSupported(context) }
     var pipAllowed by remember { mutableStateOf(PipController.isAllowedBySystem(context)) }
@@ -206,7 +197,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
             }
         }
 
-        SettingsGroup("渲染与解码", footer = "渲染、内核和缓冲在下次起播时生效，点播和直播通用。") {
+        SettingsGroup("渲染与解码", footer = "渲染和缓冲在下次起播时生效。") {
             SettingsBlock(title = "Exo 渲染方式") {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     RenderCard(
@@ -227,29 +218,20 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                     )
                 }
             }
-            SettingsBlock(title = "点播默认内核", hint = "播放器里临时切换的内核也会记在这里") {
-                SettingsChoices(listOf(2 to "EXO", 1 to "IJK"), engine.value, { engine.set(it) })
+            SettingsBlock(title = "EXO 视频解码", hint = "自动优先系统解码；遇到可恢复的视频解码错误时尝试 FFmpeg") {
+                SettingsChoices(listOf(0 to "自动", 1 to "系统", 2 to "FFmpeg 软解"), videoDecode.value, videoDecode::set)
             }
-            if (engine.value == 1) {
-                SettingsBlock(title = "IJK 解码方式", hint = "软解兼容性最好，硬解更省电") {
-                    SettingsChoices(ijkCodecs.map { it to it }, ijkCodec.value, { ijkCodec.set(it) })
-                }
-            } else {
-                SettingsBlock(title = "EXO 视频解码", hint = "自动优先系统解码；遇到可恢复的视频解码错误时尝试 FFmpeg") {
-                    SettingsChoices(listOf(0 to "自动", 1 to "系统", 2 to "FFmpeg 软解"), videoDecode.value, videoDecode::set)
-                }
-                SettingsBlock(title = "Dolby Vision 输出", hint = "兼容输出按影片配置使用兼容基础层或软件映射") {
-                    SettingsChoices(listOf(0 to "自动检测", 2 to "兼容输出"), dvOutput.value, dvOutput::set)
-                }
-                SettingsSwitchRow(
-                    title = "FFmpeg 音频解码优先",
-                    subtitle = "AC3 / EAC3 / DTS 等音轨没声音时打开",
-                    checked = ffmpeg.value,
-                    onCheckedChange = ffmpeg::set,
-                )
-                SettingsBlock(title = "缓冲策略", hint = BufferHints.getOrElse(buffer.value) { BufferHints[0] }) {
-                    SettingsChoices(BufferChoices.map { it.value to it.label }, buffer.value, { buffer.set(it) })
-                }
+            SettingsBlock(title = "Dolby Vision 输出", hint = "兼容输出按影片配置使用兼容基础层或软件映射") {
+                SettingsChoices(listOf(0 to "自动检测", 2 to "兼容输出"), dvOutput.value, dvOutput::set)
+            }
+            SettingsSwitchRow(
+                title = "FFmpeg 音频解码优先",
+                subtitle = "AC3 / EAC3 / DTS 等音轨没声音时打开",
+                checked = ffmpeg.value,
+                onCheckedChange = ffmpeg::set,
+            )
+            SettingsBlock(title = "缓冲策略", hint = BufferHints.getOrElse(buffer.value) { BufferHints[0] }) {
+                SettingsChoices(BufferChoices.map { it.value to it.label }, buffer.value, { buffer.set(it) })
             }
             SettingsBlock(title = "默认画面比例", divider = false) {
                 SettingsChoices(ScaleChoices.map { it.value to it.label }, scale.value, { scale.set(it) }, columns = 3)
@@ -360,7 +342,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                     subtitle = if (exoPrecacheReady) {
                         "提前缓冲下一集开头片段实现切集秒开，播完或退页后自动清理"
                     } else {
-                        "当前仅 EXO 内核支持预缓存，IJK 下仍可享受下一集地址预加载"
+                        "预缓存下一集开头一段媒体，起播更快"
                     },
                     checked = nextPrecache.value && exoPrecacheReady,
                     enabled = exoPrecacheReady,
@@ -447,7 +429,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
 
         SettingsGroup(
             "集号匹配",
-            footer = "从集名里认出这是第几集，弹幕自动匹配和 TMDB 每集信息都靠它。认不准的集名可以在里面加一条自己的正则。",
+            footer = "从集名里认出这是第几集，弹幕自动匹配靠它。认不准的集名可以在里面加一条自己的正则。",
         ) {
             SettingsRow(
                 title = "集号匹配规则",

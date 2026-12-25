@@ -1072,7 +1072,7 @@ fun SettingsEmpty(
     }
 }
 
-/** 列表页（API、直播源）的外层：顶栏 + 自定义内容，内容自己负责滚动 */
+/** 列表页（API）的外层：顶栏 + 自定义内容，内容自己负责滚动 */
 @Composable
 fun SettingsListPage(
     title: String,

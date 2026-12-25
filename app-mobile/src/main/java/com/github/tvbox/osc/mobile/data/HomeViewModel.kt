@@ -10,7 +10,6 @@ import com.github.tvbox.osc.bean.Movie
 import com.github.tvbox.osc.bean.MovieSort
 import com.github.tvbox.osc.mobile.cache.CachePrefs
 import com.github.tvbox.osc.mobile.cache.CacheStats
-import com.github.tvbox.osc.mobile.data.live.LiveConfigStore
 import com.github.tvbox.osc.util.DefaultConfig
 import com.github.tvbox.osc.util.HawkConfig
 import com.github.tvbox.osc.util.HistoryHelper
@@ -49,7 +48,7 @@ class HomeViewModel : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
     private val _configurationReady = MutableStateFlow(false)
-    /** 推送仅等接口/爬虫初始化，不必等首页分类和推荐接口返回。 */
+    /** 接口/爬虫初始化完成标志，不必等首页分类和推荐接口返回。 */
     val configurationReady: StateFlow<Boolean> = _configurationReady.asStateFlow()
 
     /** spider 扩展动作 actionResult 的 msg 提示，界面负责 Toast 后清掉 */
@@ -73,7 +72,7 @@ class HomeViewModel : ViewModel() {
     /** 每次列表请求使用独立的 SourceViewModel，避免共享 listResult 被下一页/后台刷新抢走。 */
     private val activeListSources = LinkedHashSet<SourceViewModel>()
 
-    /** 最近一次接口初始化的失败原因（node 启动错误直接显示在首页错误态） */
+    /** 最近一次接口初始化的失败原因（直接显示在首页错误态） */
     private var initError: String? = null
 
     /** 下钻前的整层快照，返回时直接还原（TV GridFragment 的 mGrids） */
@@ -167,8 +166,6 @@ class HomeViewModel : ViewModel() {
                     _configurationReady.value = true
                     return@load
                 }
-                // 接口自带 lives 时自动登记成直播源
-                LiveConfigStore.syncFromApiConfig()
             }
             loadHome()
             localConfigRefreshMessage?.let { _actionMessage.value = it }
@@ -178,9 +175,8 @@ class HomeViewModel : ViewModel() {
     /** 选中分类，筛选项归零后重拉第一页；重复点当前分类等于刷新 */
     fun selectCategory(typeId: String) {
         val selected = sortDataList.firstOrNull { it.id == typeId }
-        // Route URL type_name values before changing category state.
+        // URL type_name entries pointed at a web config page; unsupported now.
         if (selected?.name?.startsWith("http") == true) {
-            com.github.tvbox.osc.mobile.node.NodeUiEvents.emitWebview(selected.name)
             return
         }
         invalidateListRequests()
@@ -402,7 +398,7 @@ class HomeViewModel : ViewModel() {
                     Hawk.put(HawkConfig.API_URL, nextUrl)
                     Hawk.put(
                         HawkConfig.HOME_API,
-                        Hawk.get("api_home_${com.github.tvbox.osc.mobile.node.NodeJsApiStore.md5(nextUrl)}", ""),
+                        Hawk.get("api_home_${md5Hex(nextUrl)}", ""),
                     )
                     _actionMessage.value = "已删除「$removedName」，已切换到其他接口"
                     load(activity, force = true)
@@ -440,31 +436,6 @@ class HomeViewModel : ViewModel() {
 
     private fun canManageCustomSites(apiUrl: String = Hawk.get(HawkConfig.API_URL, "")): Boolean =
         LocalScriptSourceStore.isAggregate(apiUrl)
-
-    /** Refresh a running source list after editing its web configuration.
-     * Initial loading and interface activation already own loadHome(); starting
-     * it again here duplicates the first source's home request.
-     */
-    fun onNodeSitesMerged() {
-        val active = com.github.tvbox.osc.mobile.node.NodeJsApiStore.activeUrl()
-        if (active.isEmpty()) return
-        val sites = sitesOf()
-        if (loadedApiUrl != active || _state.value.phase == LoadPhase.Loading) {
-            _state.update { it.copy(sites = sites, canManageSites = false) }
-            return
-        }
-        val currentKey = _state.value.sourceKey
-        val current = ApiConfig.get().getSource(currentKey)
-        if (current != null && ApiConfig.isNodeJsSource(current) && loadedApiUrl == active) {
-            ApiConfig.get().setSourceBean(current)
-            _state.update { it.copy(sites = sites, canManageSites = false) }
-            return
-        }
-        val nodeSite = com.github.tvbox.osc.mobile.node.NodeJsApiStore.preferredSource() ?: return
-        ApiConfig.get().setSourceBean(nodeSite)
-        _state.update { it.copy(sites = sites, canManageSites = false) }
-        startHomeLoad { loadHome() }
-    }
 
     /** Match the TV home behavior: consume Back while loading and stop the active source request. */
     fun cancelHomeLoading(): Boolean {
@@ -1453,16 +1424,12 @@ class HomeViewModel : ViewModel() {
     /** 先 loadConfig，再 loadJar，都完成才能拉首页 */
     private suspend fun initConfig(activity: Activity, useCache: Boolean): Boolean {
         initError = null
-        // NodeJS 接口（index.js.md5）：站点由 node 服务 /config 提供，不走 TVBox 配置解析
         val apiUrl = Hawk.get(HawkConfig.API_URL, "")
-        var refreshedLiveUrl: String? = null
         if (!useCache) {
-            val refreshedApiRoot: String?
             try {
-                refreshedApiRoot = withContext(Dispatchers.IO) {
+                withContext(Dispatchers.IO) {
                     com.github.tvbox.osc.util.LocalConfigSources.find(activity, apiUrl)?.let { source ->
                         com.github.tvbox.osc.mobile.ui.local.LocalConfigImporter(activity).refreshPackage(source.root)
-                        source.root.canonicalPath
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -1473,58 +1440,10 @@ class HomeViewModel : ViewModel() {
                 _actionMessage.value = initError
                 return false
             }
-            val liveUrl = Hawk.get<String>(HawkConfig.LIVE_API_URL, "")
-            if (liveUrl.isNotBlank()) {
-                try {
-                    refreshedLiveUrl = withContext(Dispatchers.IO) {
-                        com.github.tvbox.osc.util.LocalConfigSources.find(activity, liveUrl)?.let { source ->
-                            if (source.root.canonicalPath != refreshedApiRoot) {
-                                com.github.tvbox.osc.mobile.ui.local.LocalConfigImporter(activity).refreshPackage(source.root)
-                            }
-                            liveUrl
-                        }
-                    }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    // An independent live source must not prevent the point-source refresh.
-                    localConfigRefreshMessage = "直播配置刷新失败，已保留原副本：${failure.message ?: "请重新选择原文件授权"}"
-                    _actionMessage.value = localConfigRefreshMessage
-                }
-            }
         }
-        if (com.github.tvbox.osc.mobile.node.NodeJsApiStore.isNodeUrl(apiUrl)) {
-            com.github.tvbox.osc.mobile.node.NodeJsApiStore.setActive(apiUrl)
-            // 上次成功的站点先铺出来，node 启动期间首页不空白
-            val cached = com.github.tvbox.osc.mobile.node.NodeJsSpiderService.applyCachedSites(activity)
-            val ready = try {
-                initError = null
-                val count = if (useCache) {
-                    com.github.tvbox.osc.mobile.node.NodeJsSpiderService.fetchAndMergeSites(activity)
-                } else if (com.github.tvbox.osc.mobile.node.NodeJsApiStore.isLocal(apiUrl)) {
-                    // A local package may have changed above. Re-read its files and restart the
-                    // worker; fetching /config alone would keep executing the previous index.js.
-                    com.github.tvbox.osc.mobile.node.NodeJsSpiderService.fetchAndMergeSites(activity, forceRefresh = true)
-                } else {
-                    com.github.tvbox.osc.mobile.node.NodeJsSpiderService.refreshConfig(activity)
-                }
-                if (count > 0) {
-                    com.github.tvbox.osc.mobile.node.NodeJsApiStore.preferredSource()
-                        ?.let { ApiConfig.get().setSourceBean(it) }
-                }
-                count > 0
-            } catch (e: Throwable) {
-                android.util.Log.w("HomeVM", "node init failed", e)
-                initError = e.message
-                if (cached > 0) {
-                    _actionMessage.value = "Node 服务未就绪，已显示缓存站点"
-                    true
-                } else {
-                    false
-                }
-            }
-            if (ready) reloadRefreshedLiveConfig(refreshedLiveUrl)
-            return ready
+        if (isUnsupportedApiUrl(apiUrl)) {
+            initError = UNSUPPORTED_API_MESSAGE
+            return false
         }
         if (LocalScriptSourceStore.isAggregate(apiUrl)) {
             val sync = withContext(Dispatchers.IO) { LocalScriptSourceStore.syncDirectory() }
@@ -1536,34 +1455,7 @@ class HomeViewModel : ViewModel() {
         if (!loadConfig(activity, useCache)) return false
         val spider = ApiConfig.get().spider.orEmpty()
         if (spider.isNotEmpty()) loadJar(useCache, spider)
-        reloadRefreshedLiveConfig(refreshedLiveUrl)
         return true
-    }
-
-    /** A stable local URL can keep both core and the channel screen on the previous parsed data. */
-    private suspend fun reloadRefreshedLiveConfig(url: String?) {
-        if (url == null || Hawk.get<String>(HawkConfig.LIVE_API_URL, "") != url) return
-        val error = withContext(Dispatchers.IO) {
-            suspendCancellableCoroutine<String?> { cont ->
-                ApiConfig.get().loadLiveConfig(false, object : ApiConfig.LoadConfigCallback {
-                    override fun success() {
-                        if (cont.isActive) cont.resume(null)
-                    }
-
-                    override fun error(msg: String) {
-                        if (cont.isActive) cont.resume(msg.ifBlank { "直播配置加载失败" })
-                    }
-
-                    override fun notice(msg: String) = Unit
-                })
-            }
-        }
-        if (Hawk.get<String>(HawkConfig.LIVE_API_URL, "") != url) return
-        if (error == null) LiveConfigStore.bump()
-        else {
-            localConfigRefreshMessage = "直播配置已更新，但频道重新加载失败：$error"
-            _actionMessage.value = localConfigRefreshMessage
-        }
     }
 
     /**

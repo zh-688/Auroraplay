@@ -54,10 +54,8 @@ object RfwSchema {
         // fadeBottom / fadeLeft / fadeLeftMin / drift 是壳子扩展：边缘渐隐、慢推拉
         "T4Image" to mapOf(
             "url" to "S", "fit" to "S", "alignment" to "S", "placeholderColor" to "C", "useOldImageOnUrlChange" to "B",
-            "fadeBottom" to "D", "fadeBottomCurve" to "S", "fadeLeft" to "D", "fadeLeftMin" to "D", "drift" to "B", "blur" to "D", "trailerPreview" to "B",
+            "fadeBottom" to "D", "fadeBottomCurve" to "S", "fadeLeft" to "D", "fadeLeftMin" to "D", "drift" to "B", "blur" to "D",
         ),
-        "PeekMdbRatings" to mapOf("tmdbId" to "I", "isMovie" to "B", "color" to "C", "alignment" to "A"),
-        "PeekTrailerSlide" to mapOf("tmdbId" to "I", "isMovie" to "B", "poster" to "W", "child" to "W"),
         "PeekCarousel" to mapOf(
             "children" to "WL", "autoPlay" to "B", "style" to "S", "showIndicators" to "B", "indicatorAlignment" to "S",
             "interval" to "I", "viewportFraction" to "D", "activeColor" to "C", "inactiveColor" to "C", "stackScale" to "D",
@@ -65,7 +63,7 @@ object RfwSchema {
             // 壳子扩展：style 多一个 "bleed"（通栏转场），指示器位置可调
             "indicatorInset" to "D", "indicatorBottom" to "D", "paused" to "B",
         ),
-        // 独立背景与子轮播共用滑动进度和预告片，背景可延伸到轮播下方的首分区。
+        // 独立背景与子轮播共用滑动进度，背景可延伸到轮播下方的首分区。
         "PeekCarouselScene" to mapOf("backgrounds" to "WL", "backgroundHeight" to "D", "child" to "W"),
         "PeekGlass" to mapOf(
             "child" to "W", "blur" to "D", "radius" to "D", "tintColor" to "C", "borderColor" to "C",
@@ -103,7 +101,7 @@ object RfwSchema {
     /** _handleEvent 认识的事件 */
     val EVENTS: Set<String> = setOf(
         "showNativeAppBar", "selectType", "selectFilter", "toggleFilters", "showCategoryPicker", "showFilterPicker",
-        "cycleDisplayStyle", "showDisplayStylePicker", "openSearch", "openPush", "openHistory", "openFavorite",
+        "cycleDisplayStyle", "showDisplayStylePicker", "openSearch", "openHistory", "openFavorite",
         "showSourcePicker", "showApiConfigPicker", "openItem", "openRecommend", "longPressItem", "refresh", "loadMore",
         "navigateBack",
         // 壳子扩展：二级分类页、分区条目、回到顶部

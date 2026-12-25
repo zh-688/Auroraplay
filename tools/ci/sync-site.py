@@ -36,7 +36,7 @@ def stamp_build(site_dir, tag):
     return version
 
 
-def sync(public_repo, site_root, tag, remote_url=None, compatibility_report=None):
+def sync(public_repo, site_root, tag, remote_url=None):
     if "/" not in public_repo or public_repo.startswith("/") or public_repo.endswith("/"):
         raise ValueError("Public site repository must be in owner/name form")
     site_root = site_root.resolve()
@@ -44,8 +44,7 @@ def sync(public_repo, site_root, tag, remote_url=None, compatibility_report=None
     if (site_root / "README.md").is_file():
         files += ("README.md",)
     directories = ("assets",)
-    # Keep the public integration and privacy pages alongside the OAuth callback.
-    optional_directories = tuple(name for name in ("trakt", "privacy") if (site_root / name).is_dir())
+    optional_directories = tuple(name for name in ("privacy",) if (site_root / name).is_dir())
     missing = [name for name in files + directories if not (site_root / name).exists()]
     if missing:
         raise ValueError(f"Generated website files are missing: {', '.join(missing)}")
@@ -56,15 +55,6 @@ def sync(public_repo, site_root, tag, remote_url=None, compatibility_report=None
         checkout = Path(temporary) / "site"
         remote = remote_url or f"git@github.com:{public_repo}.git"
         run(["git", "clone", "--depth", "1", "--branch", "main", remote, str(checkout)])
-        market_files = []
-        market = checkout / "market/catalog.json"
-        if market.is_file():
-            command = [sys.executable, str(Path(__file__).with_name("market-compatibility.py")), "--catalog", str(market)]
-            if compatibility_report is not None and compatibility_report.is_file():
-                command.extend(["--release-report", str(compatibility_report.resolve())])
-            run(command)
-            market_files.append("market/catalog.json")
-
         for name in files:
             source, target = site_root / name, checkout / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -76,7 +66,7 @@ def sync(public_repo, site_root, tag, remote_url=None, compatibility_report=None
             shutil.copytree(source, target)
 
         # The public mirror contains only site code and metadata, never install packages or legacy theme folders.
-        for obsolete in ("downloads", "themes"):
+        for obsolete in ("downloads", "themes", "market", "trakt"):
             target = checkout / obsolete
             if target.exists():
                 shutil.rmtree(target)
@@ -84,7 +74,7 @@ def sync(public_repo, site_root, tag, remote_url=None, compatibility_report=None
         (checkout / ".nojekyll").write_text("", encoding="utf-8")
         version = stamp_build(checkout, tag)
 
-        run(["git", "add", "--", ".nojekyll", *files, *directories, *optional_directories, *market_files], cwd=checkout)
+        run(["git", "add", "--", ".nojekyll", *files, *directories, *optional_directories], cwd=checkout)
         changed = run(["git", "diff", "--cached", "--quiet"], cwd=checkout, check=False).returncode != 0
         if not changed:
             print("Public website is already current")
@@ -105,9 +95,8 @@ def main():
     parser.add_argument("--site-root", type=Path, default=Path("website"))
     parser.add_argument("--tag", default=os.environ.get("RELEASE_TAG", "unknown"))
     parser.add_argument("--remote-url", help=argparse.SUPPRESS)
-    parser.add_argument("--compatibility-report", type=Path)
     args = parser.parse_args()
-    sync(args.public_repo, args.site_root, args.tag, args.remote_url, args.compatibility_report)
+    sync(args.public_repo, args.site_root, args.tag, args.remote_url)
 
 
 if __name__ == "__main__":

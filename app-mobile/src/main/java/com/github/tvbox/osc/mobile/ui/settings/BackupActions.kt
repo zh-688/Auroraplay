@@ -81,9 +81,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     fun backup(uri: Uri) = execute("正在备份…", "备份失败") { context ->
         val summary = LocalBackupManager.export(context, uri)
-        BackupUiState.Saved(documentName(context, uri), summary).also {
-            BackupSyncStatus.recordLocalBackup()
-        }
+        BackupUiState.Saved(documentName(context, uri), summary)
     }
 
     fun inspect(uri: Uri) = execute("正在检查备份…", "备份文件不可用") { context ->
@@ -95,9 +93,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         val preview = state.value as? BackupUiState.Preview ?: return
         execute("正在恢复，请稍候…", "恢复失败") { context ->
             LocalBackupManager.restore(context, preview.uri)
-            BackupUiState.Restored.also {
-                BackupSyncStatus.recordLocalRestore()
-            }
+            BackupUiState.Restored
         }
     }
 
@@ -177,7 +173,7 @@ fun rememberBackupActions(): BackupActions {
             ) {
                 BackupSummaryCard(current.summary)
                 SettingsFormHint(
-                    "将覆盖当前接口、收藏、历史和设置，且无法撤销。Trakt 追更和进度会保留，账号需重新连接，自定义中转需重新设置。恢复完成后会自动重启应用。",
+                    "将覆盖当前接口、收藏、历史和设置，且无法撤销。恢复完成后会自动重启应用。",
                     icon = Icons.Rounded.ErrorOutline,
                     tags = listOf("即将覆盖"),
                 )
@@ -256,7 +252,7 @@ private fun formatBackupTime(time: Long): String =
     SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(time))
 
 /**
- * 备份内容摘要卡：时间 + 三个关键数字一行，恢复确认弹窗（本地和 WebDAV 共用）统一用这个展示，
+ * 备份内容摘要卡：时间 + 三个关键数字一行，恢复确认弹窗统一用这个展示，
  * 不再是几行平铺的纯文本。
  */
 @Composable

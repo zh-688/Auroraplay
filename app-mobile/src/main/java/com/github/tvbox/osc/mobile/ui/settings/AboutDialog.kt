@@ -110,7 +110,6 @@ internal fun AboutDialog(
             tags = listOf("使用提醒"),
         )
         SettingsFormHint(
-            "追更同步使用 Trakt 的账号与观看记录接口。Koreplay uses Trakt but is not endorsed or certified by Trakt.",
             icon = Icons.Rounded.CloudSync,
             tags = listOf("第三方服务"),
         )

@@ -39,7 +39,7 @@ def verify_apk_contents(apk, flavor):
         files = {entry.filename: entry for entry in archive.infolist() if not entry.is_dir()}
         protection = json.loads(archive.read("assets/koreplay/protection.json"))
         plugin_ids = {plugin["id"] for plugin in protection.get("plugins", [])}
-        if not {"ui", "java", "quickjs", "node", "media3", "ijk"} <= plugin_ids:
+        if not {"ui", "java", "quickjs", "media3"} <= plugin_ids:
             raise SystemExit("Release is missing standalone executable plugin packages")
         if any(name.startswith("assets/koreplay/plugins/") for name in files):
             raise SystemExit("Standalone plugin payloads must not be embedded in the base APK")
@@ -79,7 +79,7 @@ def verify_apk_contents(apk, flavor):
                     raise SystemExit(f"Python interpreter is missing from the APK native library directory: {interpreter}")
                 if interpreter in python_files:
                     raise SystemExit(f"Python interpreter must remain in the APK native library directory: {interpreter}")
-        if any(name.startswith(("assets/chaquopy/", "assets/nodejs/")) for name in files):
+        if any(name.startswith("assets/chaquopy/") for name in files):
             raise SystemExit("Runtime assets leaked outside encrypted capability packs")
         clear_app_assets = [
             name for name in files
@@ -129,7 +129,7 @@ def main():
     abis = verify_apk_contents(apk, flavor)
     plugin_dir = Path(module, "build/outputs/mobile-plugins", flavor + "Release")
     plugin_paths = sorted(plugin_dir.glob("*/*/*.koreplugin"))
-    expected_plugins = {"ui", "java", "quickjs", "node", "media3", "ijk"}
+    expected_plugins = {"ui", "java", "quickjs", "media3"}
     if flavor.startswith("python") or flavor == "universal":
         expected_plugins.add("python")
     # Extension plugins: one per app-mobile/src/main/java/.../mobile/ext/<id> source package.

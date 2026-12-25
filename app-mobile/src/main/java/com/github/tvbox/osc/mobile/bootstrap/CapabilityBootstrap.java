@@ -388,10 +388,10 @@ public final class CapabilityBootstrap {
     }
 
     static boolean rejectOptionalPlayer(String id, Throwable cause) {
-        if (!"ijk".equals(id) || !(cause instanceof IOException || cause instanceof SecurityException || cause instanceof LinkageError)) return false;
+        if (!"media3".equals(id) || !(cause instanceof IOException || cause instanceof SecurityException || cause instanceof LinkageError)) return false;
         String detail = cause.getMessage();
-        pluginFailures.put(id, "IJK 准备失败：" + cause.getClass().getSimpleName() + (detail == null ? "" : "：" + detail));
-        android.util.Log.e("CapabilityBootstrap", "Rejected IJK during startup", cause);
+        pluginFailures.put(id, "播放引擎准备失败：" + cause.getClass().getSimpleName() + (detail == null ? "" : "：" + detail));
+        android.util.Log.e("CapabilityBootstrap", "Rejected optional player during startup", cause);
         return true;
     }
 
@@ -430,7 +430,7 @@ public final class CapabilityBootstrap {
     /**
      * 挂插件资源包。必须等 WebView provider 初始化之后再调用：动态 addAssetPath 会让
      * WebViewDelegate.getPackageId 找不到 com.google.android.webview，provider 初始化直接抛
-     * Package not found；同时必须早于 super.onCreate 里的 node/本机服务初始化，它们要读这些 assets。
+     * Package not found；同时必须早于 super.onCreate 里的本机服务初始化，它们要读这些 assets。
      */
     public static synchronized void mountAssets(Context context) {
         if (pendingAssetPacks.isEmpty() || assets != null) return;

@@ -681,7 +681,7 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         mAwaitingSeamlessCommit = true;
         clearQueuedFields();
         onSeamlessMediaItemReset();
-        // 静默摘除已播完的旧集（index < currentIndex），确保连续追剧数十集队列长度恒为 1
+        // 静默摘除已播完的旧集（index < currentIndex），确保连续播放数十集队列长度恒为 1
         int currentIndex = mInternalPlayer.getCurrentMediaItemIndex();
         if (currentIndex > 0) {
             mInternalPlayer.removeMediaItems(0, currentIndex);

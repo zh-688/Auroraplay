@@ -2,14 +2,10 @@ package com.github.tvbox.osc.mobile.ui.player
 
 import android.provider.Settings
 import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -24,11 +20,7 @@ import com.github.tvbox.osc.mobile.data.Episode
 import com.github.tvbox.osc.mobile.data.LoadPhase
 import com.github.tvbox.osc.mobile.data.PlayRequest
 import com.github.tvbox.osc.mobile.data.PlaySource
-import com.github.tvbox.osc.mobile.data.live.LiveUiState
 import com.github.tvbox.osc.mobile.ui.detail.DetailScreen
-import com.github.tvbox.osc.mobile.ui.live.LiveActions
-import com.github.tvbox.osc.mobile.ui.live.LivePlayer
-import com.github.tvbox.osc.mobile.ui.live.LivePlayerView
 import com.github.tvbox.osc.mobile.ui.theme.KoreplayTheme
 import com.orhanobut.hawk.Hawk
 import java.io.File
@@ -96,41 +88,6 @@ class PlayerBrightnessTest {
         }
     }
 
-    @Test fun leavingLiveRestoresThePreviousWindowBrightness() {
-        val activity = compose.activity
-        val window = activity.window
-        val previous = window.attributes.screenBrightness
-        val original = 0.25f
-        val playing = mutableStateOf(true)
-        val actions = LiveActions(
-            toggleFullscreen = {}, browseGroup = {}, selectChannel = { _, _ -> }, toggleFavorite = { _, _ -> },
-            selectLine = {}, previous = {}, next = {}, canPrevious = { false }, canNext = { false },
-            replay = {}, replayReason = { "" }, selectEpgDay = {}, resumeLive = {}, retry = {},
-            toggleDarkLogo = {}, openLines = {}, rotate = {}, settings = {},
-        )
-        lateinit var player: LivePlayer
-        try {
-            compose.runOnUiThread {
-                window.attributes = window.attributes.apply { screenBrightness = original }
-                player = LivePlayer(activity)
-                activity.setContent { KoreplayTheme {
-                    if (playing.value) {
-                        BackHandler { playing.value = false }
-                        LivePlayerView(player, LiveUiState(), fullscreen = true, pip = false, actions = actions,
-                            onOpenCast = {}, modifier = Modifier.fillMaxSize().testTag("livePlayer"))
-                    } else Text("首页")
-                } }
-            }
-            adjustAndLeave("livePlayer", original)
-        } finally {
-            compose.runOnUiThread {
-                activity.setContent {}
-                player.release()
-                window.attributes = window.attributes.apply { screenBrightness = previous }
-                activity.finishFromUserBack()
-            }
-        }
-    }
 }
 
 class PlayerBrightnessOwnershipTest {

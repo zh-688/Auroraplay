@@ -274,7 +274,7 @@ class SearchViewModel : ViewModel() {
             .filter { it.isSearchable() }
         val current = _state.value
         val toSearch = if (restrictSourceKey != null) {
-            // 追剧推荐绑定站源：只在绑定的源里搜
+            // 指定站源：只在该源里搜
             beans.filter { it.key == restrictSourceKey }
         } else if (current.onlyDefaultSource) {
             val home = ApiConfig.get().homeSourceBean
@@ -301,8 +301,7 @@ class SearchViewModel : ViewModel() {
     }
 
     /**
-     * 追剧推荐绑定站源快搜：
-     * 只搜指定源，不走搜索页状态，结果交给调用方（1个直接开详情/多个弹窗选）。
+     * 指定站源快搜：只搜指定源，不走搜索页状态，结果交给调用方。
      */
     suspend fun quickSearch(word: String, sourceKey: String): List<VodItem> {
         if (word.isBlank() || sourceKey.isBlank()) return emptyList()
@@ -619,7 +618,7 @@ class SearchViewModel : ViewModel() {
         _state.update { it.copy(history = emptyList()) }
     }
 
-    // ---- 热榜（公开源：komect/豆瓣/夸克 → 榜单A/B/C） ----
+    // ---- 热榜（公开源：komect/夸克 → 榜单A/C） ----
 
     fun selectTrendingCat(cat: Int) {
         if (_state.value.trendingCat == cat) return
@@ -664,10 +663,9 @@ class SearchViewModel : ViewModel() {
     private fun fetchTrending(cat: Int): List<TrendingGroup> = runCatching {
         val tasks = listOf(
             "alpha" to { fetchKomectTrending(cat) },
-            "beta" to { fetchDoubanTrending(cat) },
             "gamma" to { fetchQuarkTrending(cat) },
         )
-        val labels = mapOf("alpha" to "榜单A", "beta" to "榜单B", "gamma" to "榜单C")
+        val labels = mapOf("alpha" to "榜单A", "gamma" to "榜单C")
         tasks.mapNotNull { (key, fetch) ->
             val items = runCatching(fetch).getOrDefault(emptyList())
             if (items.isEmpty()) null else TrendingGroup(key, labels[key] ?: key, items.take(60))
@@ -720,36 +718,6 @@ class SearchViewModel : ViewModel() {
         }
     }
 
-    private fun fetchDoubanTrending(cat: Int): List<TrendingItem> {
-        val type = when (cat) {
-            1 -> "movie_showing"; 2 -> "tv_hot"; 3 -> "tv_variety_show"; else -> return emptyList()
-        }
-        val json = httpGetJson(
-            "https://m.douban.com/rexxar/api/v2/subject_collection/$type/items?start=0&count=20",
-            headers = mapOf("Referer" to "https://movie.douban.com"),
-            ua = DESKTOP_UA,
-        ) ?: return emptyList()
-        val items = json.optJSONArray("subject_collection_items") ?: return emptyList()
-        val catLabel = trendingCategoryLabel(cat)
-        return (0 until items.length()).mapNotNull { i ->
-            val raw = items.optJSONObject(i) ?: return@mapNotNull null
-            val title = raw.optString("title")
-            if (title.isEmpty()) return@mapNotNull null
-            val rating = raw.optJSONObject("rating")
-            val value = rating?.optDouble("value", 0.0) ?: 0.0
-            val count = rating?.optDouble("count", 0.0) ?: 0.0
-            val score = trimZeros(value)
-            TrendingItem(
-                title = title,
-                cover = raw.optJSONObject("cover")?.optString("url").orEmpty()
-                    .ifEmpty { raw.optJSONObject("pic")?.optString("large").orEmpty() }
-                    .ifEmpty { raw.optJSONObject("pic")?.optString("normal").orEmpty() },
-                pv = if (value > 0) "豆瓣 $score" else formatStat("热度", count),
-                comment = raw.optString("card_subtitle"),
-                upinfo = "${catLabel}热榜",
-            )
-        }
-    }
 
     private fun fetchQuarkTrending(cat: Int): List<TrendingItem> {
         val channel = when (cat) {

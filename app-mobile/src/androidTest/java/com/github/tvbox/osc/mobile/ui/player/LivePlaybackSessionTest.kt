@@ -152,19 +152,6 @@ class LivePlaybackSessionTest {
         assertEquals(VideoView.STATE_IDLE, session.videoView.currentPlayState)
     }
 
-    @Test fun switchingTheLiveEngineResolvesAgainBeforeCreatingAnotherPlayer() = main {
-        assertEquals(2, session.engine)
-
-        session.updateEngine(1)
-
-        assertEquals(1, session.engine)
-        assertEquals(1, refreshes.size)
-        assertSame(live, refreshes.single())
-        assertWaiting()
-        assertNull("Changing engines must not prepare the old signed URL", session.videoView.mediaPlayer)
-        assertEquals(VideoView.STATE_IDLE, session.videoView.currentPlayState)
-    }
-
     @Test fun aLiveConnectionEndingRefreshesWithoutAdvancingTheEpisode() = main {
         var completed = 0
         session.onCompleted = { completed++ }

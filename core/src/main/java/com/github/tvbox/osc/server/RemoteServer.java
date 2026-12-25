@@ -4,46 +4,35 @@ import static com.github.tvbox.osc.util.RegexUtils.getPattern;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.content.Intent;
 import android.net.wifi.WifiManager;
 import android.os.Environment;
 import android.text.TextUtils;
 import android.util.Base64;
 
-import com.github.tvbox.osc.core.R;
 import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.base.App;
 import com.github.tvbox.osc.bean.VodInfo;
-import com.github.tvbox.osc.event.Actions;
 import com.github.tvbox.osc.event.RefreshEvent;
 import com.github.tvbox.osc.event.ServerEvent;
-import com.github.tvbox.osc.util.FileUtils;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.LocalConfigSources;
 import com.github.tvbox.osc.util.OkGoHelper;
 import com.github.tvbox.osc.util.Proxy;
 import com.google.gson.JsonArray;
-import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 
 import org.greenrobot.eventbus.EventBus;
 
-import java.io.BufferedOutputStream;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UnsupportedEncodingException;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
-import java.net.URLDecoder;
-import java.net.URLEncoder;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Comparator;
@@ -53,8 +42,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 
 import fi.iki.elonen.NanoHTTPD;
 
@@ -67,35 +54,12 @@ public class RemoteServer extends NanoHTTPD {
     private Context mContext;
     public static int serverPort = 9978;
     private boolean isStarted = false;
-    private DataReceiver mDataReceiver;
     public static String m3u8Content;
-    private static volatile int transferProgress;
-    private static volatile String transferProgressName = "";
-    private ArrayList<RequestProcess> getRequestList = new ArrayList<>();
-    private ArrayList<RequestProcess> postRequestList = new ArrayList<>();
+    private final CacheRequestProcess cacheRequestProcess = new CacheRequestProcess();
 
     public RemoteServer(int port, Context context) {
         super(port);
         mContext = context;
-        addGetRequestProcess();
-        addPostRequestProcess();
-    }
-
-    private void addGetRequestProcess() {
-        getRequestList.add(new RawRequestProcess(this.mContext, "/", R.raw.index, NanoHTTPD.MIME_HTML));
-        getRequestList.add(new RawRequestProcess(this.mContext, "/index.html", R.raw.index, NanoHTTPD.MIME_HTML));
-        getRequestList.add(new RawRequestProcess(this.mContext, "/style.css", R.raw.style, "text/css"));
-        getRequestList.add(new RawRequestProcess(this.mContext, "/ui.css", R.raw.ui, "text/css"));
-        getRequestList.add(new RawRequestProcess(this.mContext, "/jquery.js", R.raw.jquery, "application/x-javascript"));
-        getRequestList.add(new RawRequestProcess(this.mContext, "/script.js", R.raw.script, "application/x-javascript"));
-        getRequestList.add(new RawRequestProcess(this.mContext, "/transfer.html", R.raw.transfer, NanoHTTPD.MIME_HTML));
-        getRequestList.add(new RawRequestProcess(this.mContext, "/favicon.ico", R.drawable.app_icon, "image/x-icon"));
-        getRequestList.add(new CacheRequestProcess());
-    }
-
-    private void addPostRequestProcess() {
-        postRequestList.add(new InputRequestProcess(this));
-        postRequestList.add(new CacheRequestProcess());
     }
 
     @Override
@@ -153,19 +117,8 @@ public class RemoteServer extends NanoHTTPD {
                 if (isProxyRequest(fileName, session.getParms())) {
                     return handleProxy(session);
                 }
-                for (RequestProcess process : getRequestList) {
-                    if (process.isRequest(session, fileName)) {
-                        return process.doResponse(session, fileName, session.getParms(), null);
-                    }
-                }
-                if (fileName.equals("/transfer/files")) {
-                    return transferFiles();
-                }
-                if (fileName.equals("/transfer/progress")) {
-                    JsonObject progress = new JsonObject();
-                    progress.addProperty("name", transferProgressName);
-                    progress.addProperty("progress", transferProgress);
-                    return NanoHTTPD.newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", progress.toString());
+                if (cacheRequestProcess.isRequest(session, fileName)) {
+                    return cacheRequestProcess.doResponse(session, fileName, session.getParms(), null);
                 }
                 if (fileName.startsWith("/file/")) {
                     try {
@@ -202,22 +155,6 @@ public class RemoteServer extends NanoHTTPD {
                         rs = new byte[0];
                     }
                     return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "application/dns-message", new ByteArrayInputStream(rs), rs.length);
-                } else if (fileName.startsWith("/push/")) {
-                    String url = fileName.substring(6);
-                    if (url.startsWith("b64:")) {
-                        try {
-                            url = new String(Base64.decode(url.substring(4), Base64.DEFAULT | Base64.URL_SAFE | Base64.NO_WRAP), "UTF-8");
-                        } catch (UnsupportedEncodingException e) {
-                            e.printStackTrace();
-                        }
-                    } else {
-                        url = URLDecoder.decode(url);
-                    }
-                    Intent pushIntent = new Intent(Actions.PUSH);
-                    pushIntent.setPackage(mContext.getPackageName());
-                    pushIntent.putExtra("url", url);
-                    mContext.sendBroadcast(pushIntent);
-                    return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "ok");    
                 } else if (fileName.equals("/action")) {
                     return handleAction(session.getParms());
                 } else if (fileName.equals("/media")) {
@@ -261,152 +198,12 @@ public class RemoteServer extends NanoHTTPD {
                 } catch (NanoHTTPD.ResponseException rex) {
                     return createPlainTextResponse(rex.getStatus(), rex.getMessage());
                 }
-                for (RequestProcess process : postRequestList) {
-                    if (process.isRequest(session, fileName)) {
-                        return process.doResponse(session, fileName, session.getParms(), files);
-                    }
-                }
-                try {
-                    Map<String, String> params = session.getParms();
-                    if (fileName.equals("/transfer/progress")) {
-                        transferProgressName = safeTransferName(params.get("name"));
-                        try { transferProgress = Math.max(0, Math.min(100, Integer.parseInt(params.get("progress")))); }
-                        catch (Throwable ignored) { transferProgress = 0; }
-                        return NanoHTTPD.newFixedLengthResponse(Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "OK");
-                    } else if (fileName.equals("/transfer/upload")) {
-                        String name = safeTransferName(params.get("name"));
-                        for (String k : files.keySet()) {
-                            if ("file".equals(k) || k.startsWith("files-")) {
-                                String tmpFile = files.get(k);
-                                File tmp = new File(tmpFile);
-                                if (!name.isEmpty() && tmp.exists()) {
-                                    synchronized (RemoteServer.class) {
-                                        File target = uniqueTransferFile(name);
-                                        target.createNewFile();
-                                        FileUtils.copyFile(tmp, target);
-                                    }
-                                    transferProgress = 100;
-                                }
-                                if (tmp.exists()) tmp.delete();
-                            }
-                        }
-                        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "OK");
-                    } else if (fileName.equals("/transfer/delete")) {
-                        String name = safeTransferName(params.get("name"));
-                        if (!name.isEmpty()) {
-                            File target = new File(getTransferDirectory(), name);
-                            if (target.exists() && target.isFile()) target.delete();
-                        }
-                        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "OK");
-                    } else if (fileName.equals("/upload")) {
-                        String path = params.get("path");
-                        for (String k : files.keySet()) {
-                            if (k.startsWith("files-")) {
-                                String fn = params.get(k);
-                                String tmpFile = files.get(k);
-                                File tmp = new File(tmpFile);
-                                String root = Environment.getExternalStorageDirectory().getAbsolutePath();
-                                File file = new File(root + "/" + path + "/" + fn);
-                                if (file.exists())
-                                    file.delete();
-                                if (tmp.exists()) {
-                                    if (fn.toLowerCase().endsWith(".zip")) {
-                                        unzip(tmp, root + "/" + path);
-                                    } else {
-                                        FileUtils.copyFile(tmp, file);
-                                    }
-                                }
-                                if (tmp.exists())
-                                    tmp.delete();
-                            }
-                        }
-                        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "OK");
-                    } else if (fileName.equals("/newFolder")) {
-                        String path = params.get("path");
-                        String name = params.get("name");
-                        String root = Environment.getExternalStorageDirectory().getAbsolutePath();
-                        File file = new File(root + "/" + path + "/" + name);
-                        if (!file.exists()) {
-                            file.mkdirs();
-                            File flag = new File(root + "/" + path + "/" + name + "/.koreplay_folder");
-                            if (!flag.exists())
-                                flag.createNewFile();
-                        }
-                        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "OK");
-                    } else if (fileName.equals("/delFolder")) {
-                        String path = params.get("path");
-                        String root = Environment.getExternalStorageDirectory().getAbsolutePath();
-                        File file = new File(root + "/" + path);
-                        if (file.exists()) {
-                            FileUtils.recursiveDelete(file);
-                        }
-                        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "OK");
-                    } else if (fileName.equals("/delFile")) {
-                        String path = params.get("path");
-                        String root = Environment.getExternalStorageDirectory().getAbsolutePath();
-                        File file = new File(root + "/" + path);
-                        if (file.exists()) {
-                            file.delete();
-                        }
-                        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "OK");
-                    }
-                } catch (Throwable th) {
-                    return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, "OK");
+                if (cacheRequestProcess.isRequest(session, fileName)) {
+                    return cacheRequestProcess.doResponse(session, fileName, session.getParms(), files);
                 }
             }
         }
-        //default page: index.html
-        return getRequestList.get(0).doResponse(session, "", null, null);
-    }
-
-    public static File getTransferDirectory() {
-        File dir = new File(Environment.getExternalStorageDirectory(), "Koreplay/Transfer");
-        if (!dir.exists()) dir.mkdirs();
-        return dir;
-    }
-
-    private static String safeTransferName(String value) {
-        if (value == null) return "";
-        String name = value.replace('\\', '/');
-        int slash = name.lastIndexOf('/');
-        if (slash >= 0) name = name.substring(slash + 1);
-        name = name.trim();
-        if (name.length() == 0 || ".".equals(name) || "..".equals(name)) return "";
-        return name.replaceAll("[^a-zA-Z0-9._\\-一-龥() ]", "_");
-    }
-
-    private static synchronized File uniqueTransferFile(String name) {
-        File directory = getTransferDirectory();
-        File target = new File(directory, name);
-        if (!target.exists()) return target;
-        int dot = name.lastIndexOf('.');
-        String base = dot > 0 ? name.substring(0, dot) : name;
-        String extension = dot > 0 ? name.substring(dot) : "";
-        int index = 1;
-        do {
-            target = new File(directory, base + " (" + index + ")" + extension);
-            index++;
-        } while (target.exists());
-        return target;
-    }
-
-    private Response transferFiles() {
-        JsonArray array = new JsonArray();
-        File[] files = getTransferDirectory().listFiles();
-        if (files != null) {
-            Arrays.sort(files, new Comparator<File>() {
-                @Override public int compare(File a, File b) { return a.getName().compareToIgnoreCase(b.getName()); }
-            });
-            for (File file : files) {
-                if (!file.isFile()) continue;
-                JsonObject item = new JsonObject();
-                item.addProperty("name", file.getName());
-                item.addProperty("size", file.length());
-                item.addProperty("modified", file.lastModified());
-                array.add(item);
-            }
-        }
-        return NanoHTTPD.newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", array.toString());
+        return createPlainTextResponse(NanoHTTPD.Response.Status.NOT_FOUND, "Error 404, file not found.");
     }
 
     private boolean isProxyRequest(String fileName, Map<String, String> params) {
@@ -517,14 +314,6 @@ public class RemoteServer extends NanoHTTPD {
         return matcher.find() ? matcher.group() : "";
     }
 
-    public void setDataReceiver(DataReceiver receiver) {
-        mDataReceiver = receiver;
-    }
-
-    public DataReceiver getDataReceiver() {
-        return mDataReceiver;
-    }
-
     public boolean isStarting() {
         return isStarted;
     }
@@ -622,44 +411,6 @@ public class RemoteServer extends NanoHTTPD {
         }
         info.add("files", result);
         return info.toString();
-    }
-
-    void unzip(File zipFilePath, String destDirectory) throws Throwable {
-        File destDir = new File(destDirectory);
-        if (!destDir.exists()) {
-            destDir.mkdirs();
-        }
-        ZipFile zip = new ZipFile(zipFilePath);
-        Enumeration<ZipEntry> iter = (Enumeration<ZipEntry>) zip.entries();
-        while (iter.hasMoreElements()) {
-            ZipEntry entry = iter.nextElement();
-            InputStream is = zip.getInputStream(entry);
-            String filePath = destDirectory + File.separator + entry.getName();
-            if (!entry.isDirectory()) {
-                extractFile(is, filePath);
-            } else {
-                File dir = new File(filePath);
-                if (!dir.exists())
-                    dir.mkdirs();
-                File flag = new File(dir + "/.koreplay_folder");
-                if (!flag.exists())
-                    flag.createNewFile();
-            }
-        }
-    }
-
-    void extractFile(InputStream inputStream, String destFilePath) throws Throwable {
-        File dst = new File(destFilePath);
-        if (dst.exists())
-            dst.delete();
-        BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(destFilePath));
-        byte[] bytesIn = new byte[2048];
-        int len = inputStream.read(bytesIn);
-        while (len > 0) {
-            bos.write(bytesIn, 0, len);
-            len = inputStream.read(bytesIn);
-        }
-        bos.close();
     }
 
 }

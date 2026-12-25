@@ -14,7 +14,6 @@ spec.loader.exec_module(plugin_inputs)
 
 class PluginInputsTests(unittest.TestCase):
     EXO = "player/src/media3/java/xyz/doikki/videoplayer/exo/Engine.java"
-    IJK = "player/src/main/java/tv/danmaku/ijk/media/player/Engine.java"
     SHARED = "core/src/main/java/example/Shared.java"
     CONST = "core/src/main/java/example/Constants.java"
 
@@ -27,14 +26,12 @@ class PluginInputsTests(unittest.TestCase):
         self.git("config", "user.email", "test@example.invalid")
         self.git("config", "core.autocrlf", "false")
         self.write(self.EXO, "package xyz.doikki.videoplayer.exo; import example.Shared; public class Engine { int value = Shared.VALUE; }\n")
-        self.write(self.IJK, "package tv.danmaku.ijk.media.player; public class Engine { int value = 1; }\n")
         self.write(self.SHARED, "package example; public class Shared { public static final int VALUE = Constants.VALUE; }\n")
         self.write(self.CONST, "package example; public class Constants { public static final int VALUE = 1; }\n")
         self.write("player/build.gradle", "dependencies { api 'example:player:1.0' }\n")
         self.write("core/build.gradle", "dependencies { api project(':player') }\n")
         self.write("build.gradle", "classpath 'com.android.tools.build:gradle:9.3.0'\n")
         for abi in plugin_inputs.ABIS:
-            self.write(f"player/src/main/jniLibs/{abi}/libijkffmpeg.so", b"ijk native " + abi.encode())
             self.write(f"third_party/media3/libraries/decoder_ffmpeg/src/main/jniLibs/{abi}/libavcodec.so", b"ffmpeg " + abi.encode())
         self.commit()
 
@@ -65,7 +62,7 @@ class PluginInputsTests(unittest.TestCase):
         before = self.fingerprints()
         for path in (
             "app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/Screen.kt",
-            "app-mobile/src/main/java/com/github/tvbox/osc/mobile/ext/zhuiju/Plugin.kt",
+            "app-mobile/src/main/java/com/github/tvbox/osc/mobile/ext/sample/Plugin.kt",
             "app-mobile/build.gradle", "app-mobile/src/main/AndroidManifest.xml",
             "tools/plugin-api/versions.json", "tools/mobile-protection.gradle",
             ".github/workflows/release.yml", "README.md",
@@ -74,11 +71,6 @@ class PluginInputsTests(unittest.TestCase):
         ):
             self.write(path, "unrelated change\n")
         self.assertEqual(self.fingerprints(), before)
-
-    def test_own_source_changes_only_its_player(self):
-        before = self.fingerprints()
-        self.write(self.IJK, "package tv.danmaku.ijk.media.player; public class Engine { int value = 2; }\n")
-        self.assertEqual(self.changed(before), {f"ijk/{abi}" for abi in plugin_inputs.ABIS})
 
     def test_new_untracked_playback_source_is_an_input(self):
         before = self.fingerprints()
@@ -105,27 +97,24 @@ class PluginInputsTests(unittest.TestCase):
         self.assertEqual(self.changed(before), {f"media3/{abi}" for abi in plugin_inputs.ABIS})
 
     def test_static_import_and_fully_qualified_dependencies(self):
-        self.write(self.IJK, "package tv.danmaku.ijk.media.player; import static example.Shared.VALUE; class Engine { int a = VALUE; example.Constants b; }\n")
+        self.write(self.EXO, "package xyz.doikki.videoplayer.exo; import static example.Shared.VALUE; class Engine { int a = VALUE; example.Constants b; }\n")
         before = self.fingerprints()
         self.write(self.CONST, "package example; class Constants { public static final int VALUE = 2; }\n")
         self.assertEqual(self.changed(before), set(before))
 
     def test_wildcard_imports_include_source_dependencies(self):
-        self.write(self.IJK, "package tv.danmaku.ijk.media.player; import example.*; class Engine { Shared value; }\n")
+        self.write(self.EXO, "package xyz.doikki.videoplayer.exo; import example.*; class Engine { Shared value; }\n")
         inputs = plugin_inputs.collect_inputs(self.root)
-        self.assertIn(self.CONST, inputs["ijk/arm64-v8a"])
+        self.assertIn(self.CONST, inputs["media3/arm64-v8a"])
 
     def test_native_binaries_change_only_their_abi_and_owner(self):
-        before = self.fingerprints()
-        self.write("player/src/main/jniLibs/arm64-v8a/libijkffmpeg.so", b"new native payload")
-        self.assertEqual(self.changed(before), {"ijk/arm64-v8a"})
         before = self.fingerprints()
         self.write("third_party/media3/libraries/decoder_ffmpeg/src/main/jniLibs/arm64-v8a/libavcodec.so", b"new ffmpeg payload")
         self.assertEqual(self.changed(before), {"media3/arm64-v8a"})
 
     def test_unrelated_native_library_is_excluded(self):
         before = self.fingerprints()
-        self.write("player/src/main/jniLibs/arm64-v8a/libp2p.so", b"p2p change")
+        self.write("player/src/main/jniLibs/arm64-v8a/libother.so", b"other change")
         self.write("app-mobile/src/main/jniLibs/arm64-v8a/libmobile_guard.so", b"guard build drift")
         self.assertEqual(self.fingerprints(), before)
 
@@ -145,7 +134,7 @@ class PluginInputsTests(unittest.TestCase):
 
     def test_historical_source_is_independent_of_current_changes(self):
         before = self.fingerprints("HEAD")
-        self.write(self.IJK, "package tv.danmaku.ijk.media.player; class Engine { int changed = 100; }\n")
+        self.write(self.EXO, "package xyz.doikki.videoplayer.exo; class Engine { int changed = 100; }\n")
         self.assertEqual(self.fingerprints("HEAD"), before)
         self.assertNotEqual(self.fingerprints(), before)
 
@@ -162,11 +151,11 @@ class PluginInputsTests(unittest.TestCase):
         self.assertEqual(self.changed(before), {"media3/arm64-v8a"})
 
     def test_missing_player_sources_fail_instead_of_claiming_equal_inputs(self):
-        (self.root / self.IJK).unlink()
-        with self.assertRaisesRegex(ValueError, "No ijk sources"):
+        (self.root / self.EXO).unlink()
+        with self.assertRaisesRegex(ValueError, "No media3 sources"):
             self.fingerprints()
 
-    def test_cli_emits_scheme_and_four_fingerprints(self):
+    def test_cli_emits_scheme_and_fingerprints(self):
         output = subprocess.run([sys.executable, str(Path(__file__).with_name("plugin-inputs.py")), "--root", str(self.root), "--ref", "HEAD"],
                                 check=True, stdout=subprocess.PIPE).stdout
         report = json.loads(output)

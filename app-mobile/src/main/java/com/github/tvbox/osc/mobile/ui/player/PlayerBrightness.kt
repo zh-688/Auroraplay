@@ -15,7 +15,7 @@ internal fun rememberPlayerBrightness(): PlayerBrightness {
     return brightness
 }
 
-/** 点播和直播共用 Activity 窗口。内联播放叠在另一播放器上时，按最后一次手势决定亮度。 */
+/** 播放器共用 Activity 窗口。内联播放叠在另一播放器上时，按最后一次手势决定亮度。 */
 internal class PlayerBrightness(private val window: Window?) {
     private val owner = Any()
 

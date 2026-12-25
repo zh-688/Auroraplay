@@ -2,7 +2,6 @@ package com.github.tvbox.osc.mobile.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,10 +24,6 @@ fun KoreplayApp(onDecline: () -> Unit = {}) {
     val dark = config.isDark()
     val context = LocalContext.current
     val activity = context as? MainActivity
-    DisposableEffect(activity) {
-        activity?.registerHomeUpdateUi()
-        onDispose {}
-    }
     val pluginManagerVisibleState = if (activity != null) {
         activity.pluginManagerVisible.collectAsStateWithLifecycle()
     } else {

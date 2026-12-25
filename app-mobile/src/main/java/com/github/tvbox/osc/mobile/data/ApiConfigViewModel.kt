@@ -5,9 +5,6 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.tvbox.osc.api.ApiConfig
-import com.github.tvbox.osc.mobile.data.live.LiveConfigStore
-import com.github.tvbox.osc.mobile.node.NodeJsApiStore
-import com.github.tvbox.osc.mobile.node.NodeJsSpiderService
 import com.github.tvbox.osc.util.HawkConfig
 import com.github.tvbox.osc.util.HistoryHelper
 import com.orhanobut.hawk.Hawk
@@ -16,7 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,10 +29,10 @@ sealed interface ApiStatus {
 
 /** 一条已保存的接口，存储格式同 core：名字 + 制表符 + 地址 */
 data class ApiLine(val name: String, val url: String, val raw: String) {
-    val isNode: Boolean get() = NodeJsApiStore.isNodeUrl(url)
+    val isUnsupported: Boolean get() = isUnsupportedApiUrl(url)
 }
 
-/** 接口配置列表；node 接口与普通接口共用一份列表 */
+/** 接口配置列表 */
 class ApiConfigViewModel : ViewModel() {
     // Shared across page/view-model recreation. A late stop/rollback must never
     // tear down a service started by a subsequent selection.
@@ -97,7 +93,7 @@ class ApiConfigViewModel : ViewModel() {
                 val next = remaining.firstOrNull()?.let { HistoryHelper.getApiLineUrl(it) }
                 if (next.isNullOrBlank()) {
                     Hawk.put(HawkConfig.API_URL, "")
-                    ApiConfig.get().clearNodeSites()
+                    ApiConfig.get().clearAllSources()
                     onDone()
                 } else {
                     activate(activity, next, onDone)
@@ -223,7 +219,7 @@ class ApiConfigViewModel : ViewModel() {
                     val next = readLines().firstOrNull()?.let { HistoryHelper.getApiLineUrl(it) }
                     if (next.isNullOrBlank()) {
                         Hawk.put(HawkConfig.API_URL, "")
-                        ApiConfig.get().clearNodeSites()
+                        ApiConfig.get().clearAllSources()
                         refresh()
                         onDone(result)
                     } else {
@@ -259,9 +255,6 @@ class ApiConfigViewModel : ViewModel() {
         onDone: () -> Unit,
     ) {
         val wasActive = original != null && original.url == _activeUrl.value
-        if (original != null && original.url != url && original.isNode && NodeJsApiStore.isNodeUrl(url)) {
-            NodeJsApiStore.setCacheDurationMinutes(url, NodeJsApiStore.cacheDurationMinutes(original.url))
-        }
         writeLines { list ->
             val line = HistoryHelper.buildApiLine(name, url)
             if (original == null) {
@@ -289,7 +282,7 @@ class ApiConfigViewModel : ViewModel() {
                         val next = remaining.firstOrNull()?.let { HistoryHelper.getApiLineUrl(it) }
                         if (next.isNullOrBlank()) {
                             Hawk.put(HawkConfig.API_URL, "")
-                            ApiConfig.get().clearNodeSites()
+                            ApiConfig.get().clearAllSources()
                             refresh()
                             onDone()
                         } else {
@@ -306,12 +299,7 @@ class ApiConfigViewModel : ViewModel() {
             return
         }
         if (line.url == _activeUrl.value && !force) {
-            if (line.isNode &&
-                NodeJsSpiderService.state.value.phase != com.github.tvbox.osc.mobile.node.NodePhase.Ready
-            ) {
-                activate(activity, line.url, onDone)
-            }
-            else onDone()
+            onDone()
             return
         }
         activate(activity, line.url, onDone)
@@ -327,25 +315,13 @@ class ApiConfigViewModel : ViewModel() {
             val next = remaining.firstOrNull()
             if (next == null) {
                 Hawk.put(HawkConfig.API_URL, "")
-                NodeJsApiStore.clearActive()
-                ApiConfig.get().clearNodeSites()
-                viewModelScope.launch {
-                    activationMutex.withLock {
-                        deactivateNode()
-                        refresh()
-                        onDone()
-                    }
-                }
+                ApiConfig.get().clearAllSources()
+                refresh()
+                onDone()
                 return
             }
             activate(activity, HistoryHelper.getApiLineUrl(next), onDone)
             return
-        }
-        if (line.isNode) {
-            // 删掉的是非当前 node 接口：只清它的运行缓存，不动当前服务
-            viewModelScope.launch {
-                runCatching { NodeJsSpiderService.clearCache(activity, line.url) }
-            }
         }
     }
 
@@ -381,13 +357,14 @@ class ApiConfigViewModel : ViewModel() {
             val previous = Hawk.get(HawkConfig.API_URL, "").orEmpty().trim()
             rememberHome(previous)
             restoreHome(target)
-            val isNode = NodeJsApiStore.isNodeUrl(target)
-            _status.value = ApiStatus.Loading(if (isNode) "正在准备 Node 服务..." else "正在切换接口...")
+            _status.value = ApiStatus.Loading("正在切换接口...")
             Hawk.put(HawkConfig.API_URL, target)
             HistoryHelper.setApiHistory(target)
             refresh()
 
-            val result = if (isNode) activateNodeJs(activity, target) else activateTraditional(activity)
+            val result = if (isUnsupportedApiUrl(target)) {
+                false to UNSUPPORTED_API_MESSAGE
+            } else activateTraditional(activity)
             if (result.first) {
                 _status.value = ApiStatus.Ok(result.second.trim())
                 onDone()
@@ -400,25 +377,7 @@ class ApiConfigViewModel : ViewModel() {
         }
     }
 
-    /** 返回 (成功, 失败原因) */
-    private suspend fun activateNodeJs(activity: Activity, target: String): Pair<Boolean, String> {
-        return try {
-            NodeJsApiStore.setActive(target)
-            val count = NodeJsSpiderService.fetchAndMergeSites(activity)
-            NodeJsApiStore.preferredSource()?.let { ApiConfig.get().setSourceBean(it) }
-            true to ""
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            android.util.Log.w("ApiConfigVM", "node activate failed", error)
-            false to (error.message ?: "Node 服务启动失败")
-        }
-    }
-
     private suspend fun activateTraditional(activity: Activity): Pair<Boolean, String> {
-        ApiConfig.get().clearNodeSites()
-        NodeJsApiStore.clearActive()
-        deactivateNode()
         val ok = suspendCancellableCoroutine { cont ->
             ApiConfig.get().loadConfig(true, object : ApiConfig.LoadConfigCallback {
                 override fun success() {
@@ -445,45 +404,18 @@ class ApiConfigViewModel : ViewModel() {
             }
             if (!jarReady) return false to "站源 Jar 加载失败"
         }
-        // 接口自带 lives 时自动登记成直播源
-        LiveConfigStore.syncFromApiConfig()
         return true to jarWarning
     }
 
-    private suspend fun deactivateNode() = withContext(Dispatchers.IO) {
-        // Switching to a traditional source only releases the active binding.
-        // Keep already-started Node workers alive so returning to them is instant.
-        NodeJsSpiderService.deactivateActive()
-    }
-
-    fun clearNodeCache(line: ApiLine, activity: Activity, onFailed: (String) -> Unit, onCleared: () -> Unit) {
-        if (!line.isNode) return
-        viewModelScope.launch {
-            activationMutex.withLock {
-                try {
-                    NodeJsSpiderService.clearCache(activity, line.url, resetProfile = true)
-                    onCleared()
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    onFailed("清空缓存失败：${error.message.orEmpty()}")
-                }
-            }
-        }
-    }
-
     private fun rememberHome(url: String) {
-        if (url.isNotEmpty()) Hawk.put("api_home_${NodeJsApiStore.md5(url)}", Hawk.get(HawkConfig.HOME_API, ""))
+        if (url.isNotEmpty()) Hawk.put("api_home_${md5Hex(url)}", Hawk.get(HawkConfig.HOME_API, ""))
     }
 
     private fun restoreHome(url: String) {
-        Hawk.put(HawkConfig.HOME_API, Hawk.get("api_home_${NodeJsApiStore.md5(url)}", ""))
+        Hawk.put(HawkConfig.HOME_API, Hawk.get("api_home_${md5Hex(url)}", ""))
     }
 
-    /**
-     * 切换失败：把当前接口恢复成上一个，并尽量把上一个 node 的缓存站点铺回去，
-     * 首页不会因为一次失败切到空列表。
-     */
+    /** 切换失败：把当前接口恢复成上一个。 */
     private suspend fun restorePrevious(activity: Activity, previous: String, failed: String) {
         if (previous.isEmpty() || previous == failed) return
         // 编辑当前接口时旧 URL 已被替换掉，回滚会指向列表里不存在的条目
@@ -492,12 +424,7 @@ class ApiConfigViewModel : ViewModel() {
         Hawk.put(HawkConfig.API_URL, previous)
         restoreHome(previous)
         refresh()
-        if (NodeJsApiStore.isNodeUrl(previous)) {
-            NodeJsApiStore.setActive(previous)
-            runCatching { NodeJsSpiderService.applyCachedSites(activity) }
-            runCatching { NodeJsSpiderService.fetchAndMergeSites(activity) }
-        } else {
-            NodeJsApiStore.clearActive()
+        if (!isUnsupportedApiUrl(previous)) {
             activateTraditional(activity)
         }
     }

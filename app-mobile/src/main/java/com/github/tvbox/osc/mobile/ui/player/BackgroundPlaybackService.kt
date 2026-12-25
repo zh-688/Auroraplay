@@ -20,7 +20,6 @@ import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import com.github.tvbox.osc.mobile.MainActivity
-import com.github.tvbox.osc.mobile.ui.live.LivePlayer
 
 internal class BackgroundServiceStateMachine {
     enum class StartDecision {
@@ -301,13 +300,13 @@ internal class BackgroundPlaybackService : Service() {
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
             .setOnlyAlertOnce(true)
             .setOngoing(playing)
-            .addAction(android.R.drawable.ic_media_previous, if (player?.live == true) "上一台" else "上一集", actionIntent(ACTION_PREVIOUS, 1))
+            .addAction(android.R.drawable.ic_media_previous, "上一集", actionIntent(ACTION_PREVIOUS, 1))
             .addAction(
                 if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
                 if (playing) "暂停" else "播放",
                 actionIntent(ACTION_TOGGLE, 2),
             )
-            .addAction(android.R.drawable.ic_media_next, if (player?.live == true) "下一台" else "下一集", actionIntent(ACTION_NEXT, 3))
+            .addAction(android.R.drawable.ic_media_next, "下一集", actionIntent(ACTION_NEXT, 3))
             .setStyle(
                 androidx.media.app.NotificationCompat.MediaStyle()
                     .setMediaSession(mediaSession.sessionToken)
@@ -347,7 +346,6 @@ internal class BackgroundPlaybackService : Service() {
             val pause: () -> Unit,
             val seekTo: (Long) -> Unit,
             val disableBackground: () -> Unit,
-            val live: Boolean = false,
         ) {
             val title get() = currentTitle()
             val playing get() = isPlaying()
@@ -386,26 +384,6 @@ internal class BackgroundPlaybackService : Service() {
                 disableBackground = { session.updateBackgroundPlayback(false) },
             )
             start(context, playerSession = session, nextTarget = nextTarget, previous = previous, next = next)
-        }
-
-        fun enable(context: Context, session: LivePlayer, title: () -> String, previous: () -> Unit, next: () -> Unit) {
-            val appContext = context.applicationContext
-            val nextTarget = Target(
-                owner = session,
-                currentTitle = title,
-                isPlaying = { session.playing },
-                currentDuration = { session.duration },
-                currentPosition = { session.position },
-                play = session::resume,
-                pause = session::pause,
-                seekTo = session::seekTo,
-                disableBackground = {
-                    PlaybackPrefs.backgroundPlay = false
-                    disable(appContext, session)
-                },
-                live = true,
-            )
-            start(context, playerSession = null, nextTarget = nextTarget, previous = previous, next = next)
         }
 
         private fun start(
@@ -454,10 +432,6 @@ internal class BackgroundPlaybackService : Service() {
         }
 
         fun disable(context: Context, session: PlayerSession) {
-            disableOwner(context, session)
-        }
-
-        fun disable(context: Context, session: LivePlayer) {
             disableOwner(context, session)
         }
 

@@ -76,7 +76,7 @@ class PluginCompatibilityTest {
 
     @Test fun absentOptionalRuntimeDoesNotBlockUi() {
         val candidate = plugin()
-        candidate.getJSONObject("compatibility").getJSONObject("imports").put("node", symbols("nodeStart()V"))
+        candidate.getJSONObject("compatibility").getJSONObject("imports").put("quickjs", symbols("eval()V"))
         PluginCompatibility.check(candidate, catalog())
     }
 

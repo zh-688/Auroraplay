@@ -23,13 +23,13 @@ class PublicDownloadCatalogTests(unittest.TestCase):
         versions = {
             "hostVersion": "1.0.0",
             "plugins": {"python": {"versions": {"arm64-v8a": "1.2.0", "armeabi-v7a": "1.1.0"}}},
-            "extensions": {"zhuiju": {"versions": {"arm64-v8a": "1.0.0", "armeabi-v7a": "1.0.0"}}},
+            "extensions": {"sample": {"versions": {"arm64-v8a": "1.0.0", "armeabi-v7a": "1.0.0"}}},
         }
         packages = prepare_site.required_packages(versions)
         self.assertEqual(packages, [
             ("host", "all", "1.0.0", "Koreplay-mobile-universal-v1.0.0.apk", "host"),
             ("python", "arm64-v8a", "1.2.0", "python-arm64-v8a-v1.2.0.koreplugin", "plugin"),
-            ("zhuiju", "arm64-v8a", "1.0.0", "zhuiju-arm64-v8a-v1.0.0.koreplugin", "extension"),
+            ("sample", "arm64-v8a", "1.0.0", "sample-arm64-v8a-v1.0.0.koreplugin", "extension"),
         ])
 
     def test_extension_metadata_is_discovered_from_package_and_validated(self):
@@ -117,7 +117,9 @@ class PublicDownloadCatalogTests(unittest.TestCase):
             (seed / "index.html").write_text("old", encoding="utf-8")
             (seed / "themes" / "studio").mkdir(parents=True)
             (seed / "themes" / "studio" / "index.js").write_text("legacy", encoding="utf-8")
-            subprocess.run(["git", "-C", str(seed), "add", "index.html", "themes/studio/index.js"], check=True)
+            (seed / "market").mkdir()
+            (seed / "market" / "catalog.json").write_text("{}", encoding="utf-8")
+            subprocess.run(["git", "-C", str(seed), "add", "index.html", "themes/studio/index.js", "market/catalog.json"], check=True)
             subprocess.run(["git", "-C", str(seed), "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-m", "seed"], check=True, capture_output=True)
             subprocess.run(["git", "-C", str(seed), "remote", "add", "origin", str(bare)], check=True)
             subprocess.run(["git", "-C", str(seed), "push", "origin", "main"], check=True, capture_output=True)
@@ -134,9 +136,6 @@ class PublicDownloadCatalogTests(unittest.TestCase):
             (site / "downloads" / "private.apk").write_bytes(b"must stay private")
             (site / "privacy").mkdir()
             (site / "privacy" / "index.html").write_text("Privacy information", encoding="utf-8")
-            (site / "trakt" / "callback").mkdir(parents=True)
-            (site / "trakt" / "index.html").write_text("Trakt integration", encoding="utf-8")
-            (site / "trakt" / "callback" / "index.html").write_text("OAuth callback", encoding="utf-8")
 
             sync_site.sync("owner/site", site, "v1", str(bare))
             files = subprocess.check_output(["git", f"--git-dir={bare}", "ls-tree", "-r", "--name-only", "main"], text=True).splitlines()
@@ -144,8 +143,7 @@ class PublicDownloadCatalogTests(unittest.TestCase):
             self.assertIn("assets/icon.png", files)
             self.assertNotIn("themes/studio/index.js", files)
             self.assertIn("privacy/index.html", files)
-            self.assertIn("trakt/index.html", files)
-            self.assertIn("trakt/callback/index.html", files)
+            self.assertNotIn("market/catalog.json", files)
             self.assertNotIn("downloads/private.apk", files)
             (site / "data" / "latest.json").write_text(
                 '{"distribution":"restricted","packages":[{"url":"https://example.com/private.apk"}]}',

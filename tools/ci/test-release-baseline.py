@@ -31,12 +31,12 @@ def state():
     return {
         "versions": {
             "hostApi": 1, "hostVersion": "1.0.9",
-            "plugins": {"ijk": {"api": 1, "versions": {abi: "1.0.2" for abi in baseline.ABIS}}},
+            "plugins": {"media3": {"api": 1, "versions": {abi: "1.0.2" for abi in baseline.ABIS}}},
         },
         "baseline": {
             "hostVersion": "1.0.9", "hostFingerprint": "a" * 64,
             "fingerprintScheme": "content-v1",
-            "plugins": {f"ijk/{abi}": {"version": "1.0.2", "fingerprint": "b" * 64} for abi in baseline.ABIS},
+            "plugins": {f"media3/{abi}": {"version": "1.0.2", "fingerprint": "b" * 64} for abi in baseline.ABIS},
         },
     }
 
@@ -66,7 +66,7 @@ class BaselineSelectionTests(unittest.TestCase):
 
     def test_newer_stateless_release_is_skipped_for_latest_valid_state(self):
         expected = release("v1.6.0-build.5", [asset(baseline.STATE_ASSET)], day=20)
-        releases = [expected, release("v1.6.0-build.6", [asset("ijk-arm64-v8a-v1.0.2.koreplugin")], day=21)]
+        releases = [expected, release("v1.6.0-build.6", [asset("media3-arm64-v8a-v1.0.2.koreplugin")], day=21)]
         self.assertIs(baseline.select_baseline(releases), expected)
 
     def test_product_history_without_state_fails_closed(self):
@@ -106,7 +106,7 @@ class PublishedInventoryTests(unittest.TestCase):
 
     def test_missing_exact_version_is_not_replaced_by_a_newer_package(self):
         packages = baseline.required_packages(state())
-        releases = [release("v1.6.0", [asset("ijk-arm64-v8a-v1.0.3.koreplugin")])]
+        releases = [release("v1.6.0", [asset("media3-arm64-v8a-v1.0.3.koreplugin")])]
         with self.assertRaisesRegex(ValueError, "Missing published baseline packages"):
             baseline.find_packages(releases, packages)
 
@@ -140,22 +140,22 @@ class PublishedInventoryTests(unittest.TestCase):
 
     def test_missing_state_inventory_and_version_disagreement_fail(self):
         invalid = state()
-        del invalid["baseline"]["plugins"]["ijk/arm64-v8a"]
+        del invalid["baseline"]["plugins"]["media3/arm64-v8a"]
         with self.assertRaisesRegex(ValueError, "version disagrees"):
             baseline.required_packages(invalid)
         invalid = state()
-        invalid["baseline"]["plugins"]["ijk/arm64-v8a"]["version"] = "1.0.3"
+        invalid["baseline"]["plugins"]["media3/arm64-v8a"]["version"] = "1.0.3"
         with self.assertRaisesRegex(ValueError, "version disagrees"):
             baseline.required_packages(invalid)
 
     def test_extensions_are_included_with_their_existing_versions(self):
         value = state()
         value["versions"]["extensionApi"] = 1
-        value["versions"]["extensions"] = {"demo": {"versions": {abi: "1.2.3" for abi in baseline.ABIS}}}
-        value["baseline"]["plugins"].update({f"demo/{abi}": {"version": "1.2.3", "fingerprint": "d" * 64}
+        value["versions"]["extensions"] = {"sample": {"versions": {abi: "1.2.3" for abi in baseline.ABIS}}}
+        value["baseline"]["plugins"].update({f"sample/{abi}": {"version": "1.2.3", "fingerprint": "d" * 64}
                                                for abi in baseline.ABIS})
         packages = baseline.required_packages(value)
-        self.assertEqual(packages["demo/arm64-v8a"]["name"], "demo-arm64-v8a-v1.2.3.koreplugin")
+        self.assertEqual(packages["sample/arm64-v8a"]["name"], "sample-arm64-v8a-v1.2.3.koreplugin")
 
     def test_invalid_recorded_source_commit_is_rejected(self):
         value = state()
@@ -166,25 +166,25 @@ class PublishedInventoryTests(unittest.TestCase):
     def test_removed_extension_version_reservation_is_not_an_active_package(self):
         value = state()
         value["versions"]["extensions"] = {"removed": {"versions": {abi: "1.0.1" for abi in baseline.ABIS}}}
-        self.assertEqual(set(baseline.required_packages(value)), {f"ijk/{abi}" for abi in baseline.ABIS})
+        self.assertEqual(set(baseline.required_packages(value)), {f"media3/{abi}" for abi in baseline.ABIS})
 
     def test_legacy_redundant_fields_are_restored_without_new_versions(self):
         value = state()
         del value["baseline"]["hostVersion"]
-        del value["baseline"]["plugins"]["ijk/arm64-v8a"]["version"]
+        del value["baseline"]["plugins"]["media3/arm64-v8a"]["version"]
         value["baseline"]["sourceCommit"] = None
         normalized = baseline.normalize_state(value)
         self.assertEqual(normalized["versions"], value["versions"])
         self.assertEqual(normalized["baseline"]["hostVersion"], "1.0.9")
         self.assertNotIn("sourceCommit", normalized["baseline"])
-        self.assertEqual(normalized["baseline"]["plugins"]["ijk/arm64-v8a"]["version"], "1.0.2")
+        self.assertEqual(normalized["baseline"]["plugins"]["media3/arm64-v8a"]["version"], "1.0.2")
         self.assertEqual(len(baseline.required_packages(normalized)), 1)
 
     def test_bare_legacy_state_uses_published_versions_with_historical_api_seed(self):
         value = state()
         seed = json.loads(json.dumps(value["versions"]))
         seed["hostVersion"] = "1.0.0"
-        seed["plugins"]["ijk"]["versions"] = {abi: "1.0.0" for abi in baseline.ABIS}
+        seed["plugins"]["media3"]["versions"] = {abi: "1.0.0" for abi in baseline.ABIS}
         normalized = baseline.normalize_state(value["baseline"], seed)
         self.assertEqual(normalized["versions"], value["versions"])
         self.assertEqual(len(baseline.required_packages(normalized)), 1)
@@ -488,7 +488,7 @@ class RestoreIntegrationTests(unittest.TestCase):
             root = Path(temporary)
             published = root / "published"
             published.mkdir()
-            (published / "ijk-arm64-v8a-v0.0.1.koreplugin").write_bytes(b"stale")
+            (published / "media3-arm64-v8a-v0.0.1.koreplugin").write_bytes(b"stale")
             with self.assertRaisesRegex(ValueError, "stale packages"):
                 baseline.restore(client, root, root / "dist", published)
             invoke.assert_not_called()

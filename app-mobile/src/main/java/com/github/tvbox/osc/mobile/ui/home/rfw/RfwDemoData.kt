@@ -42,7 +42,7 @@ object RfwDemoData {
         CategoryItem("movie", "电影"),
         CategoryItem("anime", "动漫"),
         CategoryItem("show", "综艺"),
-        CategoryItem("short", "短剧"),
+        CategoryItem("doc", "纪录片"),
         CategoryItem("doc", "纪录片"),
     )
 

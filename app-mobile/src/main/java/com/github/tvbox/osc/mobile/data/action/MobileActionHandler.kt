@@ -8,7 +8,6 @@ import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.bean.SourceBean
 import com.github.tvbox.osc.mobile.data.VodItem
-import com.github.tvbox.osc.mobile.node.NodeJsSpiderService
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -37,7 +36,6 @@ object MobileActionHandler {
         val sourceKey: String,
         val sourceBean: SourceBean,
         val onRefresh: () -> Unit,
-        val onOpenWebview: (String, String?) -> Unit,
         val onNavigateDetail: (String, String?) -> Unit,
         val onNavigateSearch: (String, String?) -> Unit,
     )
@@ -59,7 +57,6 @@ object MobileActionHandler {
         item: VodItem,
         source: SourceBean,
         onRefresh: () -> Unit,
-        onOpenWebview: (String, String?) -> Unit,
         onNavigateDetail: (String, String?) -> Unit,
         onNavigateSearch: (String, String?) -> Unit,
     ) {
@@ -67,7 +64,6 @@ object MobileActionHandler {
             sourceKey = source.key,
             sourceBean = source,
             onRefresh = onRefresh,
-            onOpenWebview = onOpenWebview,
             onNavigateDetail = onNavigateDetail,
             onNavigateSearch = onNavigateSearch,
         )
@@ -190,12 +186,7 @@ object MobileActionHandler {
     private fun present(config: JsonObject) {
         val type = config.str("type").ifEmpty { "input" }
         if (type == "browser") {
-            val url = config.str("url")
-            if (url.isBlank()) {
-                toast("URL 为空")
-                return
-            }
-            context?.onOpenWebview(url, config.str("title").takeIf { it.isNotEmpty() })
+            toast("该动作已不支持")
             return
         }
         val id = ++nextId
@@ -250,25 +241,8 @@ object MobileActionHandler {
     private suspend fun callAction(action: String, value: String?): String = withContext(Dispatchers.IO) {
         val source = ApiConfig.get().getSource(context?.sourceKey.orEmpty()) ?: context?.sourceBean
             ?: return@withContext ""
-        when {
-            ApiConfig.isNodeJsSource(source) -> {
-                val result = NodeJsSpiderService.callSpider(
-                    key = source.key,
-                    type = source.type,
-                    method = "action",
-                    args = mapOf("action" to action, "value" to value.orEmpty()),
-                    api = source.api,
-                )
-                val body = result.get("result")
-                when {
-                    body == null -> result.toString()
-                    body.isJsonPrimitive -> body.asString
-                    else -> body.toString()
-                }
-            }
-            source.type == 3 -> ApiConfig.get().getCSP(source)?.action(action).orEmpty()
-            else -> httpAction(source, action, value)
-        }
+        if (source.type == 3) ApiConfig.get().getCSP(source)?.action(action).orEmpty()
+        else httpAction(source, action, value)
     }
 
     private fun httpAction(source: SourceBean, action: String, value: String?): String {
@@ -287,11 +261,7 @@ object MobileActionHandler {
     private suspend fun callDetailContent(vodId: String) = withContext(Dispatchers.IO) {
         val source = ApiConfig.get().getSource(context?.sourceKey.orEmpty()) ?: context?.sourceBean ?: return@withContext
         runCatching {
-            if (ApiConfig.isNodeJsSource(source)) {
-                NodeJsSpiderService.callSpider(source.key, source.type, "detail", mapOf("id" to vodId), source.api)
-            } else {
-                ApiConfig.get().getCSP(source)?.detailContent(listOf(vodId))
-            }
+            ApiConfig.get().getCSP(source)?.detailContent(listOf(vodId))
         }
     }
 

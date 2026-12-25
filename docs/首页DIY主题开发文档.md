@@ -21,13 +21,12 @@
 10. [组件参考：peek.home](#10-组件参考peekhome)
 11. [壳子扩展专题](#11-壳子扩展专题)
 12. [沉浸取色](#12-沉浸取色)
-13. [TMDB 素材](#13-tmdb-素材)
-14. [生效规则与优先级](#14-生效规则与优先级)
-15. [编辑器、预览与语法检查](#15-编辑器预览与语法检查)
-16. [与 PeekPro 的兼容性](#16-与-peekpro-的兼容性)
-17. [性能与最佳实践](#17-性能与最佳实践)
-18. [常见问题](#18-常见问题)
-19. [附录](#19-附录)
+13. [生效规则与优先级](#13-生效规则与优先级)
+14. [编辑器、预览与语法检查](#14-编辑器预览与语法检查)
+15. [与 PeekPro 的兼容性](#15-与-peekpro-的兼容性)
+16. [性能与最佳实践](#16-性能与最佳实践)
+17. [常见问题](#17-常见问题)
+18. [附录](#18-附录)
 
 ---
 
@@ -38,7 +37,7 @@
 ```mermaid
 flowchart LR
     VM["壳子 HomeViewModel<br/>接口 · 站源 · 分类 · 筛选 · 列表 · 分区"] --> DATA["data.home<br/>（第 6 章）"]
-    TMDB["TMDB 素材 / 沉浸取色 / 风格表"] --> DATA
+    PALETTE["沉浸取色 / 风格表"] --> DATA
     DATA --> RT["RFW 求值器<br/>widget 展开 · switch · for · state"]
     THEME[".rfwtxt 主题文件"] --> RT
     RT --> TREE["元素树"] --> UI["Compose 渲染<br/>core.widgets + peek.home"]
@@ -49,7 +48,7 @@ flowchart LR
 主题能做的：
 
 - 任意排列分类、筛选、海报、轮播、分区、按钮，换配色、字号、圆角、阴影、渐变、毛玻璃。
-- 根据横竖屏、显示样式、加载状态、TMDB 是否开启等数据用 `switch` 切换整套布局。
+- 根据横竖屏、显示样式、加载状态等数据用 `switch` 切换整套布局。
 - 触发壳子提供的动作：选分类、选筛选、打开条目、换站源、换接口、搜索、历史、收藏、刷新等（第 7 章）。
 - 【壳子扩展】组件本地状态、原地变形面板、抽屉、二级分类页、分区首页、多风格切换、下拉刷新（第 11 章）。
 
@@ -187,11 +186,11 @@ widget root = Container(
 
 ### 2.3 从内置主题开始
 
-内置主题（[附录 19.2](#192-内置主题)）都是完整可用的范例。在主题详情页点 **复制为我的主题**，就得到一份可编辑的副本。写同类能力时直接对照：
+内置主题（[附录 18.2](#182-内置主题)）都是完整可用的范例。在主题详情页点 **复制为我的主题**，就得到一份可编辑的副本。写同类能力时直接对照：
 
 | 想做 | 参考的内置主题 |
 | --- | --- |
-| 沉浸取色、TMDB 主视觉、通栏轮播 | 沉浸光影 |
+| 沉浸取色、通栏轮播 | 沉浸光影 |
 | 分区首页、二级筛选页、原地变形面板、多风格、下拉刷新 | 百变Emby |
 | 层叠轮播 | 暖阳影廊、云幕典藏、蓝天白云 |
 | 超高 / 低矮 / 纤长 / 胖轮播 | 赤焰影院、雪境玻璃、极光棱镜、柔彩气泡 |
@@ -214,7 +213,7 @@ widget root = Container(
 文件里**第一行 `//` 注释**是主题描述：取「：」后面的部分显示在主题卡片和详情页。
 
 ```rfwtxt
-// 沉浸光影：动态取色沉浸主视觉。同时开启 TMDB 集成和自动刮削后……
+// 沉浸光影：动态取色沉浸主视觉……
 ```
 
 描述和源码里出现的关键词会自动生成卡片上的标签：
@@ -225,7 +224,6 @@ widget root = Container(
 | 轮播 | 源码用到 `PeekCarousel` 且没命中上面的词 |
 | 沉浸取色 | 用到 `PeekImmersive*` 组件，或描述里有「取色」 |
 | 毛玻璃 | 用到 `PeekGlass` |
-| TMDB | 源码引用了 TMDB 字段（见 [13.3](#133-何时会去拉取)） |
 | 多风格 | 声明了 `widget skins { ... }` |
 
 ### 3.3 三种来源
@@ -437,7 +435,7 @@ widget Panel { open: false } = Column(children: [
 
 下面任一变化都会让整棵树按新数据重新求值，然后 Compose 只重绘真正变了的部分：
 
-- `data.home` 里任何字段变化（分类、筛选、列表、分页、TMDB 素材到达、沉浸取色、风格、横竖屏、窗口大小）
+- `data.home` 里任何字段变化（分类、筛选、列表、分页、沉浸取色、风格、横竖屏、窗口大小）
 - 【壳子扩展】`set state` 写入本地状态
 
 求值是纯函数：同样的数据一定得到同样的界面。主题里不需要、也无法缓存任何东西。
@@ -574,16 +572,12 @@ widget Panel { open: false } = Column(children: [
 | `immersiveSelected` | B | 是当前沉浸主视觉（轮播当前页）那一项 |
 | `radarTrackIndex` / `radarEpisodeName` / `radarPlaySourceName` | I / S / S | 与 PeekPro 对齐的占位字段，固定 `-1` / 空串 |
 
-【壳子扩展】TMDB 字段（只有首页推荐会去拉取；没开启或还没到时都是空串 / `false`，详见第 13 章）：
+【壳子扩展】兼容字段（当前恒为空串，旧主题读到空值走退路）：
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `tmdb` | B | 这一项的 TMDB 素材已到 |
 | `titleLogo` | S | 标题 logo（透明 PNG） |
 | `backdrop` | S | 无字横图 |
-| `tmdbPoster` | S | 竖版海报 |
-| `tmdbYear` | S | 年份 |
-| `tmdbType` | S | `电影` 或 `剧集` |
 | `rating` | S | 评分，一位小数，如 `8.6` |
 | `genres` | S | 类型，最多两个，` / ` 连接 |
 | `runtime` | S | 电影为「N 分钟」，剧集为「全 N 集」或「N 季」 |
@@ -599,7 +593,7 @@ widget Panel { open: false } = Column(children: [
 | --- | --- | --- |
 | `immersive.enabled` | B | 有推荐（有主视觉） |
 | `immersive.index` | I | 当前主视觉是第几项推荐 |
-| `immersive.imageUrl` | S | 当前主视觉图：TMDB 素材到了是横图（没有横图用竖版海报），否则是站源海报 |
+| `immersive.imageUrl` | S | 当前主视觉图：站源海报 |
 | `immersive.primaryColor` | C | 主色，偏暗，白字可读 |
 | `immersive.secondaryColor` | C | 次色，更暗 |
 | `immersive.backgroundColor` | C | 背景色，取自画面底部，最暗 |
@@ -668,22 +662,13 @@ widget Panel { open: false } = Column(children: [
 | --- | --- | --- |
 | `categoryOpen` | B | 二级分类页当前打开着。`root` 和 `categoryPage` 拿到的是同一份数据 |
 
-### 6.10 TMDB 开关 tmdb（【壳子扩展】）
-
-| 字段 | 类型 | 说明 |
-| --- | --- | --- |
-| `tmdb.enabled` | B | 下面三项都满足；主题一般只判断它 |
-| `tmdb.integration` | B | 设置里打开了 TMDB 集成 |
-| `tmdb.autoScrape` | B | 打开了自动刮削 |
-| `tmdb.configured` | B | 已填写 TMDB Token |
-
-### 6.11 系统配色 theme
+### 6.10 系统配色 theme
 
 壳子当前 Material 3 配色（跟随「主题与外观」和深浅色），适合想跟随系统配色的主题：
 
 `theme.primary`、`onPrimary`、`primaryContainer`、`onPrimaryContainer`、`surface`、`surfaceContainer`、`surfaceContainerHigh`、`onSurface`、`onSurfaceVariant`、`outlineVariant`，类型都是 C。
 
-### 6.12 图标 icons
+### 6.10 图标 icons
 
 `Icon(icon: data.home.icons.search, fontFamily: "MaterialIcons", ...)`。值是 Material Icons 的码位（与 Flutter `Icons.xxx` 相同），任何 Flutter `Icons` 码位都可以直接写成整数使用。
 
@@ -706,7 +691,7 @@ widget Panel { open: false } = Column(children: [
 `back` 到 `open` 与 PeekPro 一致；`play` 之后是【壳子扩展】。
 
 
-### 6.13 首次加载的骨架屏（【壳子扩展】）
+### 6.10 首次加载的骨架屏（【壳子扩展】）
 
 首页第一次加载（还没有任何数据：首次配置接口、换接口、换到没有快照的站源）时，壳子不再切回原生加载界面，而是把下面这份**占位数据**交给主题渲染：
 
@@ -716,7 +701,7 @@ widget Panel { open: false } = Column(children: [
 
 渲染上：`T4Image` 遇到占位图画成**这套主题自己的占位色**并呼吸明暗（不画电影图标；`placeholderColor` 透明的什么都不画）；`Text` 遇到占位文字（含全角空格）照常排版，字本身透明，按每一行的实际宽度画一条与文字同色、低透明度的呼吸圆角条。所以每套主题都自动拥有和正式页面版式一致的骨架，**一般不需要为骨架写任何东西**。
 
-骨架期间分类、条目、筛选、下拉刷新的点击都不生效；搜索、推送、历史、收藏、换接口、换站源照常可用。不查 TMDB、不取沉浸色、不拉分区。
+骨架期间分类、条目、筛选、下拉刷新的点击都不生效；搜索、推送、历史、收藏、换接口、换站源照常可用。不取沉浸色、不拉分区。
 
 想单独处理时可以用：
 
@@ -730,7 +715,7 @@ widget Panel { open: false } = Column(children: [
 switch args.item.placeholder { true: SizedBoxShrink(), default: RatingBadge(item: args.item) }
 ```
 
-### 6.14 站源与接口 logo（【壳子扩展】）
+### 6.10 站源与接口 logo（【壳子扩展】）
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
@@ -1424,7 +1409,7 @@ child: switch data.home.skin.rating { "badge": Badge(), default: Inline() },
 #### 跟海报变色（dynamic）
 
 - `dynamic: true`（浅色动态，如「流光」）会按当前主视觉取的颜色（[第 12 章](#12-沉浸取色)）重新生成一套**浅色调**；
-- `dynamic: "dark"`（深色沉浸动态，如「通透」）会按当前主视觉（竖屏用 `tmdbPoster` 时取竖版海报，横屏取横图）重新生成一套**深色沉浸色调**，优先衔接海报下缘色相、下缘纯黑时回退海报主色，并补齐 `bgGlow`（顶部氛围微光）、`heroDeep` / `heroLeft` / `heroLeftMid`、`glass`（高透晶透着色）与 `panelGlass`（展开面板玻璃着色）。
+- `dynamic: "dark"`（深色沉浸动态，如「通透」）会按当前主视觉（按当前主视觉图）重新生成一套**深色沉浸色调**，优先衔接海报下缘色相、下缘纯黑时回退海报主色，并补齐 `bgGlow`（顶部氛围微光）、`heroDeep` / `heroLeft` / `heroLeftMid`、`glass`（高透晶透着色）与 `panelGlass`（展开面板玻璃着色）。
 
 两者都会覆盖这组基础键：
 
@@ -1435,11 +1420,7 @@ child: switch data.home.skin.rating { "badge": Badge(), default: Inline() },
 - 其他键继承第一套风格。想让 dynamic 风格开箱即用，主题里的键名尽量沿用上面这组。
 - 颜色随轮播翻页变化（需要 `PeekCarousel(syncImmersivePalette: true)`），根 `Container` 加 `duration: 700` 就有渐变过渡。
 
-### 11.7 TMDB 字段
-
-见第 13 章。
-
-### 11.8 下拉刷新
+### 11.7 下拉刷新
 
 `PeekStickyGrid` 写了 `onRefresh` 就有顶部下拉刷新：
 
@@ -1455,13 +1436,13 @@ PeekStickyGrid(
 
 `refresh` 刷新当前分类，并带着当前筛选重拉第一页（与原生首页下拉刷新相同，见 [7.1](#71-内容与分类)）。刷新期间 `data.home.items` 保留旧内容、`data.home.refreshing` 为 `true`，新的一页到了再整体替换；失败时保留原内容并提示。
 
-### 11.9 接口按钮长按强制刷新
+### 11.7 接口按钮长按强制刷新
 
 `GestureDetector` 的 `onTap` 是 `showApiConfigPicker` 或 `showNativeAppBar`（或事件数组里包含它们），而且没写 `onLongPress` 时，壳子自动补一个长按：震动一下，然后强制重新拉取接口配置并刷新首页（等同原生首页长按 logo）。事件数组里的「换接口」那一步会被换成「刷新接口」，其他步骤照旧。
 
 想自己绑定，写 `event "refreshApi" {}`。所有主题都应当提供接口入口，内置主题的单元测试会检查这一点。
 
-### 11.10 图片渐隐与慢推拉、通栏轮播
+### 11.7 图片渐隐与慢推拉、通栏轮播
 
 ```rfwtxt
 T4Image(url: item.backdrop, fit: "cover", fadeBottom: 0.36, fadeLeft: 0.5, fadeLeftMin: 0.0, drift: true)
@@ -1478,7 +1459,6 @@ PeekCarousel(style: "bleed", viewportFraction: 1.0, indicatorAlignment: "start",
 
 - 首页推荐加载完成时，取第 0 项。
 - 轮播翻页时，如果该 `PeekCarousel` 写了 `syncImmersivePalette: true`，取当前页。
-- 【壳子扩展】TMDB 素材到达后，主视觉换成 TMDB 横图，重新取色。
 
 取色用的图就是 `data.home.immersive.imageUrl`。结果按图片地址缓存（最近 50 张），相邻两页会预先取色，翻页时基本是瞬时的。
 
@@ -1496,62 +1476,9 @@ PeekCarousel(style: "bleed", viewportFraction: 1.0, indicatorAlignment: "start",
 - 没有推荐或取色失败时用默认色：`0xFF263238`、`0xFF182126`、`0xFF080C0F`、`0xFFC9D3DC`。
 - `data.home.immersive.*` 立即变成新颜色；沉浸组件自带 700 ms 渐变，自己用这些颜色的 `Container` 可以加 `duration`。
 
-## 13. TMDB 素材
+## 13. 生效规则与优先级
 
-【壳子扩展】
-
-### 13.1 条件
-
-三个条件都满足时 `data.home.tmdb.enabled` 为 `true`：设置 → TMDB 配置里打开了 **TMDB 集成**、**自动刮削**，并且填写了 Token。
-
-### 13.2 拉取什么
-
-只为**首页推荐**（`data.home.home.recommend`）拉取，每部最多三个请求（搜索、详情、图片），两部并行：
-
-1. 先用壳子里已有的匹配记录（详情页手动匹配过的也算），没有再按片名和年份搜索。
-2. 横图优先选无文字、评分最高的；竖版海报和标题 logo 优先中文。
-3. 结果在内存里缓存，并写入匹配记录，详情页不用再搜一次。
-4. 每到一部就刷新一次，主题不用等全部到齐。
-
-字段见 [6.4](#64-条目)。没开启、没匹配到、或还没到时，这些字段都是空串 / `false`。
-
-### 13.3 何时会去拉取
-
-主题源码里出现以下任一写法，壳子才会去拉，并把沉浸取色的主视觉换成 TMDB 横图：
-
-`.tmdb`、`.tmdbPoster`、`.tmdbYear`、`.titleLogo`、`.backdrop`
-
-（`data.home.tmdb.enabled` 也算。）没写这些字段的主题不受影响，也不会多发网络请求。DIY 预览只有在「真实数据」模式下才拉取。
-
-### 13.4 写法
-
-TMDB 素材随时可能没有，**每处都要写退路**：
-
-```rfwtxt
-// 标题：有 logo 放 logo，没有放片名
-widget Title = switch args.item.titleLogo {
-  "": Text(text: args.item.name, maxLines: 2, style: { color: 0xFFFFFFFF, fontSize: 26.0, fontWeight: "w900" }),
-  default: SizedBox(height: 64.0, child: T4Image(url: args.item.titleLogo, fit: "contain", alignment: "centerLeft", placeholderColor: 0x00000000)),
-};
-
-// 横图：有横图用横图，没有用站源海报
-url: switch args.item.backdrop { "": args.item.pic, default: args.item.backdrop },
-
-// 信息：TMDB 到了用 TMDB 的年份和类型，否则用站源的
-text: switch args.item.tmdb {
-  true: [ args.item.tmdbYear, " / ", args.item.genres ],
-  false: [ args.item.year, " / ", args.item.typeName ],
-},
-
-// 评分只有 TMDB 才有
-child: switch args.item.rating { "": SizedBoxShrink(), default: Rating(value: args.item.rating) },
-```
-
-编辑器「片段」里有「TMDB 开关」「TMDB 标题logo」「TMDB 海报」「TMDB 副标题」四个现成写法。
-
-## 14. 生效规则与优先级
-
-### 14.1 怎么决定首页用哪套主题
+### 13.1 怎么决定首页用哪套主题
 
 1. **首页DIY 总开关**关闭时，一律使用壳子默认首页。
 2. 每套主题在详情页打开「启用这套主题」后，就有一条**规则**。
@@ -1560,7 +1487,7 @@ child: switch args.item.rating { "": SizedBoxShrink(), default: Rating(value: ar
 
 规则列表在 首页DIY → **规则与优先级** 里排序。新规则按「条件个数」自动插到合适位置：条件越多越靠前；也可以手动上移下移，或点「按精确度排序」。排在前面的规则没有任何条件时，后面的规则永远轮不到，详情页会提示并提供「移到最前」。
 
-### 14.2 规则字段
+### 13.2 规则字段
 
 | 字段 | 取值 | 匹配方式 |
 | --- | --- | --- |
@@ -1579,9 +1506,9 @@ child: switch args.item.rating { "": SizedBoxShrink(), default: Rating(value: ar
 
 主题详情页会显示「正在当前首页生效」，或者逐条列出当前环境没命中的条件，以及「条件满足，但被优先级更高的主题占用」。
 
-## 15. 编辑器、预览与语法检查
+## 14. 编辑器、预览与语法检查
 
-### 15.1 编辑器
+### 14.1 编辑器
 
 主题详情页 → 编辑源码（内置和外部主题显示「查看源码」，修改后另存为「我的主题」）：
 
@@ -1591,24 +1518,24 @@ child: switch args.item.rating { "": SizedBoxShrink(), default: Rating(value: ar
 - 查找（上一个 / 下一个）、撤销、重做、保存、另存为
 - 平板横屏左右分栏（源码 | 预览 / 检查），手机用页签切换
 - 符号栏：缩进、括号、冒号、逗号、引号、`0x` 一键输入
-- **片段 ▾**：Container、Text、海报图、点击事件、分类胶囊、switch 分支、for 循环、渐变、阴影、毛玻璃、轮播、TMDB 开关、TMDB 标题logo、TMDB 海报、TMDB 副标题、本地状态、抽屉、分区首页、二级分类页、渐隐大图
+- **片段 ▾**：Container、Text、海报图、点击事件、分类胶囊、switch 分支、for 循环、渐变、阴影、毛玻璃、轮播、本地状态、抽屉、分区首页、二级分类页、渐隐大图
 
 源码有语法错误时仍可强制保存，但启用它的地方会回落到壳子默认首页。
 
-### 15.2 全屏预览
+### 14.2 全屏预览
 
 | 选项 | 取值 |
 | --- | --- |
 | 设备 | 手机、折叠屏、平板竖屏、平板横屏、本机 |
 | 显示样式 | 七种显示样式 |
-| 数据 | 真实数据（最近一次首页数据，会拉 TMDB）/ 演示数据（内置演示条目，离线可用） |
+| 数据 | 真实数据（最近一次首页数据）/ 演示数据（内置演示条目，离线可用） |
 | 开关 | 轮播（有无推荐）、筛选展开、空列表 |
 | 配色 | 浅色配色 / 深色配色 |
 | 检查模式 | 点元素显示组件名和行号，可「定位源码」 |
 
 预览里点击触发的事件不会真的执行，而是提示「打开「片名」」「打开站源选择」等，方便确认事件绑对了。
 
-### 15.3 语法检查
+### 14.3 语法检查
 
 导入、保存、打开详情页时自动运行：
 
@@ -1620,7 +1547,7 @@ child: switch args.item.rating { "": SizedBoxShrink(), default: Rating(value: ar
 
 多场景求值：七种显示样式 × 有无推荐 × 筛选展开与否 × 竖屏和横屏，加上加载中、空列表；声明了 `categoryPage` 时二级页同样跑一遍；声明了 `skins` 时每套风格各跑一遍。结果显示为「语法有效 · N 个组件 · M 个场景通过」。
 
-### 15.4 调试包强制主题
+### 14.4 调试包强制主题
 
 Debug 包（包名 `com.zh.auroraplay.debug`）支持用文件强制指定首页主题，方便逐套截图比对：
 
@@ -1635,7 +1562,7 @@ adb shell rm /sdcard/Android/data/com.zh.auroraplay.debug/files/rfw_theme_overri
 
 强制指定时忽略总开关和全部规则。正式包不读取这个文件。
 
-## 16. 与 PeekPro 的兼容性
+## 15. 与 PeekPro 的兼容性
 
 | 项目 | 说明 |
 | --- | --- |
@@ -1647,7 +1574,7 @@ adb shell rm /sdcard/Android/data/com.zh.auroraplay.debug/files/rfw_theme_overri
 | 尺寸 | 逻辑像素、字体缩放固定 1.0、字重选择都与 PeekPro 对齐；文字排版、阴影、模糊在引擎层面有细微差异，不保证逐像素一致 |
 | 点击区域 | Koreplay 按组件整块区域响应，PeekPro 只在有内容处响应（见 [9.9](#99-交互)） |
 
-只在 Koreplay 可用的能力：组件本地状态与 `set state`、事件数组、`PeekMorph`、`PeekDrawer`、`categoryPage`、`skins`、`sections`、`metrics`、TMDB 字段、`immersive.accentColor`、新增事件（[7.3](#73-壳子扩展)）、新增图标、`T4Image` 的渐隐与推拉、`PeekCarousel` 的 `bleed` 与圆点位置、`PeekStickyGrid` 的扩展参数、`Text` 列表里的数字。
+只在 Koreplay 可用的能力：组件本地状态与 `set state`、事件数组、`PeekMorph`、`PeekDrawer`、`categoryPage`、`skins`、`sections`、`metrics`、`immersive.accentColor`、新增事件（[7.3](#73-壳子扩展)）、新增图标、`T4Image` 的渐隐与推拉、`PeekCarousel` 的 `bleed` 与圆点位置、`PeekStickyGrid` 的扩展参数、`Text` 列表里的数字。
 
 想写一份两边都能用的主题：
 
@@ -1655,21 +1582,20 @@ adb shell rm /sdcard/Android/data/com.zh.auroraplay.debug/files/rfw_theme_overri
 - 新增的参数可以写，PeekPro 会忽略。
 - 新增的数据字段在 PeekPro 里读不到，结果为「没有值」；用 `switch` 时一定写 `default` 分支作为退路。
 
-## 17. 性能与最佳实践
+## 16. 性能与最佳实践
 
 - **长列表用懒加载**：网格用 `PeekStickyGrid`，横排用 `ListView`。不要在 `Column` 里用 `for` 铺几百项。
 - **控制单屏节点数**：语法检查超过 1500 会警告。列表项里的装饰层尽量合并成一个 `Container` 的 `decoration`。
 - **毛玻璃有代价**：`PeekGlass`、`PeekMorph` 的模糊在每一帧实时计算，不要放进列表的每一项里。
 - **大图效果只用在一处**：`drift`、`fadeLeft` 适合主视觉这一张大图，不要用在分区卡片上。
 - **颜色、圆角做成参数**：同一个颜色出现在多处时，用风格表或者作为参数传入，方便以后改。
-- **每个 TMDB 字段都写退路**，没开 TMDB 的用户也要能正常看。
 - **按 `gridColumns` 分横竖屏**：`3` 是手机竖屏，其余是横屏或平板；`isLandscape` 只看宽高比，折叠屏展开后可能是竖着的大屏。
 - **给底部导航留位置**：列表底部留出 100–120。
 - **整块可点的区域加透明底色**，两边点击范围一致。
 - **提供接口入口**：至少有一个 `showApiConfigPicker` 按钮，用户长按它可以强制刷新接口。
 - **小数写成小数**。拿不准时看语法检查的警告。
 
-## 18. 常见问题
+## 17. 常见问题
 
 | 现象 | 原因与处理 |
 | --- | --- |
@@ -1685,14 +1611,13 @@ adb shell rm /sdcard/Android/data/com.zh.auroraplay.debug/files/rfw_theme_overri
 | 点 `openItem` 打开了别的片 | 分区里的条目要用 `openSectionItem`，推荐要用 `openRecommend` |
 | `state` 读到的是初始值 | 写入发生在另一个声明了状态的组件里；或者主题刚保存过（状态会清空） |
 | 分区一直是加载中 | 源码里没有出现 `data.home.sections` 字面量；或站源分类请求很慢，壳子是一个个拉的 |
-| TMDB 字段全是空 | 三个条件没满足；或预览用的是演示数据；或这部片没匹配上 |
 | 换风格后状态栏图标看不清 | 风格里没写 `bg`；或规则锁定了状态栏图标 |
 | 二级页不出现 | 没有声明 `widget categoryPage`，或者组件名大小写不对 |
 | 主题完全不生效 | 总开关关着、规则没命中、被优先级更高的主题占用，或源码有语法错误。看主题详情页的提示 |
 
-## 19. 附录
+## 18. 附录
 
-### 19.1 完整示例：分区首页 + 二级筛选页 + 多风格
+### 18.1 完整示例：分区首页 + 二级筛选页 + 多风格
 
 ```rfwtxt
 // 分区示例：每个分类一行，点分类名进二级筛选页，左上角胶囊展开换风格。
@@ -2024,7 +1949,7 @@ widget categoryPage = Container(
 
 本文中所有以 `// ` 开头、包含 `widget root` 的完整示例都由单元测试 `RfwThemeKitTest.docExamplesRender` 解析并渲染，保证可以直接复制使用。
 
-### 19.2 内置主题
+### 18.2 内置主题
 
 | 主题 | 文件 | 特点 |
 | --- | --- | --- |
@@ -2042,12 +1967,12 @@ widget categoryPage = Container(
 | 像素街机 | `像素街机.rfwtxt` | 无轮播，硬边撞色 |
 | 云幕典藏 | `云幕典藏-竖版轮播.rfwtxt` | 竖版海报层叠轮播 |
 | 暖阳影廊 | `暖阳影廊-明亮层叠.rfwtxt` | 明亮暖色竖版层叠轮播 |
-| 沉浸光影 | `沉浸光影-动态取色.rfwtxt` | 沉浸取色、TMDB 主视觉、通栏轮播 |
+| 沉浸光影 | `沉浸光影-动态取色.rfwtxt` | 沉浸取色、通栏轮播 |
 | 百变Emby | `百变Emby-多风格分区.rfwtxt` | 分区首页、二级筛选页、原地变形面板、七种风格、下拉刷新 |
 | ANIBK 番组百科 | `ANIBK番组百科.rfwtxt` | 无轮播，番组目录 |
 | 蓝天白云 | `蓝天白云.rfwtxt` | 渐变天蓝，层叠轮播 |
 
-### 19.3 新增内置主题
+### 18.3 新增内置主题
 
 1. 把文件放进 `app-mobile/src/main/assets/home_themes/`，文件名就是主题 id。
 2. 在 `app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/home/rfw/RfwThemeStore.kt` 的 `BUILTIN_ORDER` 里登记「文件名 → 显示名」，决定排序；没登记的按文件名排在最后。
@@ -2057,27 +1982,27 @@ widget categoryPage = Container(
 .\gradlew.bat :app-mobile:testUniversalDebugUnitTest --rerun --tests *RfwThemeKitTest*
 ```
 
-`RfwThemeKitTest` 会对每一套内置主题检查：七种显示样式 × 有无推荐 × 筛选展开 × 三种屏幕尺寸 × 加载状态全部求值成功（声明了 `categoryPage` 的连二级页一起）；只用到壳子提供的组件；在 TMDB 数据下也能渲染；语法检查无错误；有接口入口。
+`RfwThemeKitTest` 会对每一套内置主题检查：七种显示样式 × 有无推荐 × 筛选展开 × 三种屏幕尺寸 × 加载状态全部求值成功（声明了 `categoryPage` 的连二级页一起）；只用到壳子提供的组件；语法检查无错误；有接口入口。
 
-### 19.4 相关源码
+### 18.4 相关源码
 
 | 文件（`app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/home/rfw/`） | 内容 |
 | --- | --- |
 | `RfwTokenizer.kt` / `RfwParser.kt` / `RfwAst.kt` | 词法、语法 |
 | `RfwRuntime.kt` | 求值器、本地状态、事件数组 |
 | `RfwHomeData.kt` | `data.home` 的全部字段 |
-| `RfwHomeContent.kt` | 宿主：事件分发、二级页、取色、TMDB、风格 |
+| `RfwHomeContent.kt` | 宿主：事件分发、二级页、取色、风格 |
 | `RfwWidgets.kt` / `RfwBox.kt` / `RfwText.kt` / `RfwScroll.kt` | core.widgets 渲染 |
 | `RfwPeek.kt` / `RfwMorph.kt` / `RfwDrawer.kt` | peek.home 与扩展组件 |
 | `RfwArgs.kt` / `RfwAnim.kt` | 参数解码、动画曲线 |
-| `RfwPalette.kt` / `RfwSkins.kt` / `RfwTmdbArt.kt` | 取色、多风格、TMDB 素材 |
+| `RfwPalette.kt` / `RfwSkins.kt` | 取色、多风格 |
 | `RfwSchema.kt` / `RfwLint.kt` | 组件参数表、语法检查 |
 | `RfwRules.kt` / `RfwThemeStore.kt` | 生效规则、主题仓库 |
 | `../diy/` | 首页DIY 设置界面、编辑器、预览 |
 
-### 19.5 变更记录
+### 18.5 变更记录
 
 | 日期 | 变更 |
 | --- | --- |
 | 2026-11-25 | 轮播改用系统吸附、停稳后才换页取色、层叠样式拖动时只重摆不重组、`standard` 样式内缩改为随滚动连续变化；`refresh` 与原生首页下拉刷新统一，显示刷新指示器（至少 650 ms），结束后网格按行淡入（原生首页同样）；分区预览给用户请求让路；首页提示消息接通；主题元素树可跳过未变化子树的重组 |
-| 2026-11-24 | 新增首页DIY。壳子扩展：TMDB 字段与开关、`immersive.accentColor`、`T4Image` 渐隐与推拉、`PeekCarousel` 通栏样式与圆点位置、组件本地状态与 `set state`、事件数组、`PeekMorph`、`PeekDrawer`、`categoryPage`、`sections`、`metrics`、`skins`（含 dynamic）、`PeekStickyGrid` 自适应头部 / 精简条 / 保留滚动位置 / 下拉刷新、接口按钮长按强制刷新、`Text` 列表拼接数字、新增事件与图标 |
+| 2026-11-24 | 新增首页DIY。壳子扩展：`immersive.accentColor`、`T4Image` 渐隐与推拉、`PeekCarousel` 通栏样式与圆点位置、组件本地状态与 `set state`、事件数组、`PeekMorph`、`PeekDrawer`、`categoryPage`、`sections`、`metrics`、`skins`（含 dynamic）、`PeekStickyGrid` 自适应头部 / 精简条 / 保留滚动位置 / 下拉刷新、接口按钮长按强制刷新、`Text` 列表拼接数字、新增事件与图标 |

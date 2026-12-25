@@ -1147,7 +1147,7 @@ private fun ModernLetterCard(
                                     codeChip("LICENSE")
                                     append("、")
                                     codeChip("NOTICE")
-                                    append(" 及上游版权声明；修改版本请勿沿用 Koreplay 名称、图标或官方身份（自行编译分发前也请按 README 替换自己的 Trakt Client ID）。若有人违约闭源，或打着“赞助版”等旗号混淆官方、收割信任，希望同道共同抵制。这违背开源精神，也背离我开源的初衷。")
+                                    append(" 及上游版权声明；修改版本请勿沿用 Koreplay 名称、图标或官方身份。若有人违约闭源，或打着“赞助版”等旗号混淆官方、收割信任，希望同道共同抵制。这违背开源精神，也背离我开源的初衷。")
                                 },
                             )
 

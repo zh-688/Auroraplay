@@ -259,15 +259,6 @@ public class JsSpider extends Spider {
     }
 
     @Override
-    public String liveContent(String url) {
-        try {
-            return (String) call("live", url);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    @Override
     public boolean manualVideoCheck()  {
         try {
             return (Boolean) call("sniffer");

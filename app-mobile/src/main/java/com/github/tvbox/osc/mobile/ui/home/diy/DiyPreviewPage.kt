@@ -111,7 +111,6 @@ class DiyPreviewModel(initialReal: HomeUiState?) {
         onRefresh = { message = "刷新" },
         onLoadMore = { },
         onSearch = { message = "打开搜索" },
-        onPush = { message = "打开推送" },
         onHistory = { message = "打开历史" },
         onFavorite = { message = "打开收藏" },
         onFolderBack = { message = "返回上一层" },
@@ -201,7 +200,6 @@ fun DiyPreviewWorkspace(
                     callbacks = model.callbacks(),
                     inspector = if (inspect) onInspect else null,
                     modifier = Modifier.fillMaxSize(),
-                    allowTmdb = model.useReal,
                 )
             }
             if (compiled == null) {

@@ -16,7 +16,6 @@ import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.OkGoHelper;
 import com.github.tvbox.osc.util.PlayerHelper;
 import com.orhanobut.hawk.Hawk;
-import com.p2p.P2PClass;
 import com.whl.quickjs.android.QuickJSLoader;
 import com.github.catvod.crawler.JsLoader;
 
@@ -28,7 +27,6 @@ import com.github.catvod.crawler.JsLoader;
 public class App extends MultiDexApplication {
     private static App instance;
 
-    private static P2PClass p;
     public static String burl;
     private static String dashData;
 
@@ -64,7 +62,6 @@ public class App extends MultiDexApplication {
         // Hawk
         Hawk.init(this).build();
         Hawk.put(HawkConfig.DEBUG_OPEN, false);
-        Hawk.put(HawkConfig.PLAYER_IS_LIVE, false);
         if (!Hawk.contains(HawkConfig.PLAY_TYPE)) {
             Hawk.put(HawkConfig.PLAY_TYPE, 2);
         } else if (Hawk.get(HawkConfig.PLAY_TYPE, 2) == 0) {
@@ -93,17 +90,6 @@ public class App extends MultiDexApplication {
         return this.vodInfo;
     }
 
-    public static P2PClass getp2p() {
-        try {
-            if (p == null) {
-                p = new P2PClass(FileUtils.getExternalCachePath());
-            }
-            return p;
-        } catch (Exception e) {
-            LOG.e(e.toString());
-            return null;
-        }
-    }
 
     public Activity getCurrentActivity() {
         return AppManager.getInstance().currentActivity();

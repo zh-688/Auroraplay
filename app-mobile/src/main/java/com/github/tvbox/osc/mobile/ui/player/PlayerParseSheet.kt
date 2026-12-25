@@ -3,7 +3,7 @@ package com.github.tvbox.osc.mobile.ui.player
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
-import com.github.tvbox.osc.mobile.data.push.MobilePlayResolver
+import com.github.tvbox.osc.mobile.data.playback.MobilePlayResolver
 
 /** 解析线路：默认解析 / 接口里配的解析器 / 直连，选了就用原始页面地址重解析 */
 @Composable

@@ -35,8 +35,8 @@ class NavigationConfigTest {
             darkGlass = NavGlass(transmission = .2f, lightAngle = 45), gradientAngle = 220,
             borderWidthDp = 1.5f, indicatorOpacity = .7f, indicatorInsetDp = 7, indicatorBorder = 2f,
             autoContrast = false, motion = NavMotion.LIVELY, haptics = false, animateIcons = false,
-            swipeToSwitch = true, hideOnScroll = true, reselectScrollTop = true, quickAction = NavQuickAction.PUSH,
-            order = listOf("ext:zhuiju", "home", "channel", "settings"), hidden = setOf("shortDrama"),
+            swipeToSwitch = true, hideOnScroll = true, reselectScrollTop = true, quickAction = NavQuickAction.HISTORY,
+            order = listOf("ext:sample", "home", "library", "settings"), hidden = setOf("ext:later"),
             overflow = setOf("settings"), itemOverrides = mapOf("home" to NavItemOverride("我的影院", "movie")),
             startupKey = "last",
         )
@@ -89,12 +89,12 @@ class NavigationConfigTest {
     @Test fun hiddenAndOverflowNeverMakeHomeOrSettingsUnreachable() {
         val result = normalizeNavigation(NavigationConfig(
             order = listOf(" home ", "home", "ext:later", "settings", "invalid/path", ""),
-            hidden = setOf("home", "settings", "channel", "shortDrama"),
-            overflow = setOf("home", "settings", "channel", "ext:later"),
-            startupKey = "channel",
+            hidden = setOf("home", "settings", "library", "ext:later"),
+            overflow = setOf("home", "settings", "library", "ext:later"),
+            startupKey = "library",
         ))
         assertEquals(listOf("home", "ext:later", "settings"), result.order)
-        assertEquals(setOf("channel", "shortDrama"), result.hidden)
+        assertEquals(setOf("library", "ext:later"), result.hidden)
         assertEquals(setOf("settings", "ext:later"), result.overflow)
         assertEquals("", result.startupKey)
     }
@@ -158,7 +158,7 @@ class NavigationConfigTest {
     }
 
     @Test fun themeSharingCarriesCurrentNavigationAndSavedPresets() {
-        val navigation = NavigationConfig(enabled = true, glass = NavGlass(refraction = .9f), hidden = setOf("channel"))
+        val navigation = NavigationConfig(enabled = true, glass = NavGlass(refraction = .9f), hidden = setOf("library"))
         val original = ThemeConfig(mode = ThemeMode.DARK, accent = 0xFF334455.toInt(), navigation = navigation,
             navigationPresets = listOf(SavedNavigationPreset("saved-one", "夜间玻璃", navigation)))
         val exported = ThemeCodec.encode(original)

@@ -18,9 +18,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.abs
 import kotlin.math.floor
 
-internal class RfwCarouselScene(val pager: PagerState, val count: Int) {
-    var preview by mutableStateOf<RfwTrailerPreview?>(null)
-}
+internal class RfwCarouselScene(val pager: PagerState, val count: Int)
 
 internal val LocalRfwCarouselScene = compositionLocalOf<RfwCarouselScene?> { null }
 
@@ -65,7 +63,6 @@ private fun SceneBackgrounds(scene: RfwCarouselScene, backgrounds: List<RfwEleme
                 val index = ((page % scene.count) + scene.count) % scene.count
                 CompositionLocalProvider(
                     LocalRfwPageActive provides (page == idle),
-                    LocalRfwTrailerPreview provides scene.preview.takeIf { page == idle },
                 ) {
                     RfwNode(backgrounds[index], Modifier.fillMaxSize().graphicsLayer {
                         val offset = pager.currentPageOffsetFraction

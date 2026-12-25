@@ -44,7 +44,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Dns
@@ -95,7 +94,6 @@ import com.github.tvbox.osc.mobile.data.ApiConfigViewModel
 import com.github.tvbox.osc.mobile.data.ApiLine
 import com.github.tvbox.osc.mobile.data.ApiStatus
 import kotlin.math.roundToInt
-import com.github.tvbox.osc.mobile.node.NodeJsApiStore
 import com.github.tvbox.osc.mobile.data.LocalScriptSourceStore
 import com.github.tvbox.osc.mobile.ui.component.rememberReorderableLazyListState
 import com.github.tvbox.osc.mobile.ui.component.reorderDragHandle
@@ -119,8 +117,6 @@ fun ApiConfigScreen(
     val context = LocalContext.current
     val activity = context as Activity
     val clipboard = LocalClipboardManager.current
-    var cacheSettings by remember { mutableStateOf<ApiLine?>(null) }
-    var clearingCache by remember { mutableStateOf<ApiLine?>(null) }
     val lines by vm.lines.collectAsStateWithLifecycle()
     val activeUrl by vm.activeUrl.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
@@ -130,8 +126,6 @@ fun ApiConfigScreen(
     var deleting by remember { mutableStateOf<ApiLine?>(null) }
     var failMessage by remember { mutableStateOf<String?>(null) }
     var failedUrl by remember { mutableStateOf<String?>(null) }
-    val nodeState by com.github.tvbox.osc.mobile.node.NodeJsSpiderService.state
-        .collectAsStateWithLifecycle()
 
     var draggingIndex by remember { mutableIntStateOf(-1) }
     var dragDelta by remember { mutableFloatStateOf(0f) }
@@ -238,7 +232,7 @@ fun ApiConfigScreen(
             SettingsEmpty(
                 icon = Icons.Outlined.Api,
                 title = "暂无接口配置",
-                detail = "支持 T4 接口链接、Node.js 接口和本地 py/js 站源",
+                detail = "支持 T4 接口链接和本地 py/js 站源",
                 action = "添加接口",
                 onAction = {
                     editing = null
@@ -296,7 +290,6 @@ fun ApiConfigScreen(
                                 deleting = line
                             }
                         },
-                        onNodeCacheSettings = { cacheSettings = line },
                         modifier = Modifier
                             .zIndex(if (index == draggingIndex) 1f else 0f)
                             .graphicsLayer {
@@ -492,125 +485,8 @@ fun ApiConfigScreen(
         }
     }
 
-    cacheSettings?.let { line ->
-        val duration = NodeJsApiStore.cacheDurationMinutes(line.url)
-        var pending by remember(line.url) { mutableIntStateOf(duration) }
-        val options = remember {
-            listOf(
-                0 to "不缓存",
-                5 to "5 分钟",
-                15 to "15 分钟",
-                30 to "30 分钟",
-                60 to "1 小时",
-                360 to "6 小时",
-                1440 to "1 天",
-            )
-        }
-        BaseThemeOverlay {
-        val scheme = MaterialTheme.colorScheme
-        val sheetColor = if (scheme.background.luminance() < 0.5f) scheme.surface else Color.White
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val maxSheetHeight = com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.5f, 0.78f) - 64.dp
-        ModalBottomSheet(
-            onDismissRequest = { cacheSettings = null },
-            sheetState = sheetState,
-            containerColor = sheetColor,
-        ) {
-            Column(Modifier.fillMaxWidth().heightIn(max = maxSheetHeight)) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                    Text(
-                        "Node.js 缓存",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.onSurface,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "启动时复用 index.js 与远程 MD5 校验结果",
-                        fontSize = 12.sp,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                }
-                Column(
-                    Modifier
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp),
-                ) {
-                    SettingsChoices(
-                        options = options,
-                        selected = pending,
-                        onSelect = { pending = it },
-                        columns = 4,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        nodeCacheHint(pending),
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(
-                        onClick = {
-                            cacheSettings = null
-                            clearingCache = line
-                        },
-                    ) {
-                        Icon(Icons.Rounded.Delete, null, modifier = Modifier.size(16.dp), tint = scheme.error)
-                        Spacer(Modifier.width(4.dp))
-                        Text("清空缓存", fontSize = 13.sp, color = scheme.error)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    SettingsPrimaryButton(
-                        text = "完成",
-                        onClick = {
-                            NodeJsApiStore.setCacheDurationMinutes(line.url, pending)
-                            cacheSettings = null
-                            Toast.makeText(context, "Node.js 缓存设置已保存", Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier.width(120.dp),
-                    )
-                }
-            }
-        }
-        }
-    }
-    clearingCache?.let { line ->
-        BaseThemeOverlay {
-        val scheme = MaterialTheme.colorScheme
-        AlertDialog(
-            onDismissRequest = { clearingCache = null },
-            title = { Text("清空 Node.js 缓存？") },
-            text = { Text("将删除当前接口缓存目录内的全部文件，包括接口自行保存的 JSON 数据。此操作不可恢复。") },
-            confirmButton = { TextButton(onClick = {
-                clearingCache = null
-                vm.clearNodeCache(line, activity, onFailed = {
-                    Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
-                }) {
-                    Toast.makeText(context, "已清空当前接口缓存", Toast.LENGTH_SHORT).show()
-                }
-            }) { Text("清空", color = scheme.error) } },
-            dismissButton = { TextButton(onClick = { clearingCache = null }) { Text("取消") } },
-        )
-        }
-    }
     if (status is ApiStatus.Loading) {
-        val loading = status as ApiStatus.Loading
-        val nodeStep = nodeState.step
-        val stepText = if (
-            (nodeState.phase == com.github.tvbox.osc.mobile.node.NodePhase.Preparing ||
-                nodeState.phase == com.github.tvbox.osc.mobile.node.NodePhase.Starting) &&
-            nodeStep.isNotBlank()
-        ) nodeStep else loading.step
-        com.github.tvbox.osc.mobile.ui.node.NodeLoadingDialog(stepText)
+        InterfaceLoadingDialog((status as ApiStatus.Loading).step)
     }
 
     failMessage?.let { message ->
@@ -660,6 +536,29 @@ fun ApiConfigScreen(
 }
 
 @Composable
+private fun InterfaceLoadingDialog(step: String) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = {},
+        properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnBackPress = false, dismissOnClickOutside = false,
+        ),
+    ) {
+        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
+            Row(
+                Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    Modifier.size(18.dp), strokeWidth = 2.dp,
+                )
+                Text(step, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+}
+
+@Composable
 private fun ApiConfigCard(
     line: ApiLine,
     current: Boolean,
@@ -668,7 +567,6 @@ private fun ApiConfigCard(
     onRefreshScripts: () -> Unit,
     onCopy: () -> Unit,
     onDelete: () -> Unit,
-    onNodeCacheSettings: () -> Unit,
     modifier: Modifier = Modifier,
     dragHandle: @Composable () -> Unit,
 ) {
@@ -689,12 +587,12 @@ private fun ApiConfigCard(
             SettingsIconTile(
                 icon = when {
                     aggregate -> Icons.Rounded.Code
-                    line.isNode -> Icons.Rounded.Hub
+                    line.isUnsupported -> Icons.Rounded.Hub
                     else -> Icons.Rounded.Link
                 },
                 color = when {
                     aggregate -> SettingsTint.Purple
-                    line.isNode -> SettingsTint.Green
+                    line.isUnsupported -> SettingsTint.Green
                     else -> SettingsTint.Blue
                 },
                 size = 38.dp,
@@ -720,7 +618,7 @@ private fun ApiConfigCard(
                 Text(
                     text = when {
                         aggregate -> "本地 py/js 与自定义站源"
-                        line.isNode -> "Node.js 接口 · " + line.url
+                        line.isUnsupported -> "已不支持的接口 · " + line.url
                         else -> line.url
                     },
                     fontSize = 12.sp,
@@ -741,11 +639,6 @@ private fun ApiConfigCard(
                         onDismissRequest = { menu = false },
                         containerColor = scheme.surfaceContainerHigh,
                     ) {
-                        if (line.isNode) DropdownMenuItem(
-                            text = { Text("Node.js 缓存设置", color = scheme.onSurface) },
-                            leadingIcon = { Icon(Icons.Rounded.Cached, null, tint = scheme.onSurfaceVariant) },
-                            onClick = { menu = false; onNodeCacheSettings() },
-                        )
                         if (aggregate) DropdownMenuItem(
                             text = { Text("刷新本地脚本", color = scheme.onSurface) },
                             leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null, tint = scheme.onSurfaceVariant) },
@@ -771,16 +664,6 @@ private fun ApiConfigCard(
             }
         }
     }
-}
-
-private fun nodeCacheHint(minutes: Int): String = when (minutes) {
-    0 -> "每次启动都会检查远程 MD5，最稳，但启动稍慢。"
-    5 -> "5 分钟内复用本地缓存，重启较快。"
-    15 -> "推荐：启动快，15 分钟后重新校验远程 MD5。"
-    30 -> "30 分钟内复用本地缓存，兼顾启动速度和更新。"
-    60 -> "1 小时内复用，启动很快，接口更新最多延迟 1 小时。"
-    360 -> "6 小时内复用，启动最快，接口更新可能延迟。"
-    else -> "1 天内复用，启动最快，接口更新可能延迟 1 天。"
 }
 
 private fun formatScriptSyncMessage(result: LocalScriptSourceStore.SyncResult): String = when {

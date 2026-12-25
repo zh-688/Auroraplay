@@ -36,13 +36,13 @@ class ProtectionTests(unittest.TestCase):
         cls.pin = hashlib.sha256(cls.der).hexdigest()
 
     def fixture(self, changes=None, resign_manifest=False, manifest_changes=None):
-        entries = {"classes.dex": b"original-dex", "assets/nodejs/worker.cjs": b"official-worker",
+        entries = {"classes.dex": b"original-dex", "assets/js/lib/cat.js": b"official-script",
                    "assets/chaquopy/build.json": b'{"python_version":"3.10"}'}
-        scopes = {"classes.dex": "host", "assets/nodejs/worker.cjs": "node", "assets/chaquopy/build.json": "python"}
+        scopes = {"classes.dex": "host", "assets/js/lib/cat.js": "quickjs", "assets/chaquopy/build.json": "python"}
         manifest = {"schema": 1, "applicationId": "com.zh.auroraplay", "signerSha256": self.pin,
                     "abis": ["arm64-v8a", "armeabi-v7a"], "versionCode": 10, "variant": "universalRelease",
                     "signingCertificate": base64.b64encode(self.der).decode(),
-                    "capabilities": ["host", "ui", "java", "quickjs", "node", "python", "media3", "ijk"],
+                    "capabilities": ["host", "ui", "java", "quickjs", "python", "media3"],
                     "files": [{"path": path, "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
                                "capability": scopes[path]} for path, data in entries.items()]}
         if manifest_changes:
@@ -78,9 +78,9 @@ class ProtectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verification.verify_protection(self.fixture({"assets/config.json": b'{"url":"injected"}'}), self.pin)
 
-    def test_node_worker_replacement_rejected(self):
+    def test_quickjs_script_replacement_rejected(self):
         with self.assertRaises(ValueError):
-            verification.verify_protection(self.fixture({"assets/nodejs/worker.cjs": b"modified-worker"}), self.pin)
+            verification.verify_protection(self.fixture({"assets/js/lib/cat.js": b"modified-script"}), self.pin)
 
     def test_missing_python_payload_rejected(self):
         with self.assertRaises(ValueError):
@@ -236,7 +236,7 @@ class ProtectionTests(unittest.TestCase):
 
     def extension_pair(self):
         plugin, catalog = self.independent_pair()
-        plugin["pluginId"] = "zhuiju"
+        plugin["pluginId"] = "sample"
         plugin["kind"] = "extension"
         catalog["pluginSystem"]["extensionApi"] = 1
         return plugin, catalog

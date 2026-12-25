@@ -111,7 +111,6 @@ fun HomeScreen(
     onPinSite: (String) -> Unit = {},
     onDeleteSite: (String, () -> Unit) -> Unit = { _, _ -> },
     onSearch: () -> Unit = {},
-    onPush: () -> Unit,
     onHistory: () -> Unit = {},
     onFavorite: () -> Unit = {},
     onEnsureSections: () -> Unit = {},
@@ -184,7 +183,6 @@ fun HomeScreen(
                 onLongPressItem = { item -> if (!booting && !com.github.tvbox.osc.mobile.ui.home.rfw.RfwSkeleton.isPlaceholder(item)) onItemLongPress(item) },
                 onFolderBack = onFolderBack,
                 onSearch = onSearch,
-                onPush = onPush,
                 onHistory = onHistory,
                 onFavorite = onFavorite,
                 onEnsureSections = { if (!booting) onEnsureSections() },
@@ -259,7 +257,6 @@ fun HomeScreen(
             onPinSite = onPinSite,
             onDeleteSite = onDeleteSite,
             onSearch = onSearch,
-            onPush = onPush,
             onHistory = onHistory,
             onFavorite = onFavorite,
         )
@@ -299,8 +296,7 @@ fun HomeScreen(
                     onLogoLongClick = onRefreshApi,
                     onTitleClick = { showSites = true },
                     onSearch = onSearch,
-                    onPush = onPush,
-                    onHistory = onHistory,
+                        onHistory = onHistory,
                     onFavorite = onFavorite,
                 )
             }
@@ -752,7 +748,7 @@ private fun LazyGridState.lastVisibleIndex(): Int =
 
 private fun VodItem.keyOf(): String = id.ifEmpty { name + pic }
 
-/** 站源列表可能出现完全相同的条目（node 源聚合常见），key 重复会崩 LazyList —— 附首个索引去重 */
+/** 站源列表可能出现完全相同的条目（站源聚合常见），key 重复会崩 LazyList —— 附首个索引去重 */
 private fun uniqueKeyOf(items: List<VodItem>, item: VodItem): String {
     val base = item.keyOf()
     var seen = 0

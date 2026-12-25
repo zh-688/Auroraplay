@@ -19,13 +19,8 @@ import org.json.JSONObject
 
 internal typealias PreferenceValues = Map<String, Map<String, Any>>
 
-/** Trakt sessions and trusted relay destinations belong to the device, not the portable library.
- * Use on export AND on import of legacy archives. Do not filter the transaction rollback image. */
-internal fun portablePreferences(values: PreferenceValues): PreferenceValues {
-    val entries = values["Hawk2"] ?: return values
-    val deviceOnly = setOf("trakt_tokens", "trakt_pending_auth", "trakt_user", "trakt_api_proxy")
-    return values + ("Hawk2" to entries.filterKeys { it !in deviceOnly })
-}
+/** Portable backup preferences are exported as-is. */
+internal fun portablePreferences(values: PreferenceValues): PreferenceValues = values
 
 internal fun encodePreferences(values: PreferenceValues): JSONObject = JSONObject().apply {
     values.toSortedMap().forEach { (name, entries) ->
@@ -123,7 +118,7 @@ internal fun relocatePreferences(context: Context, values: PreferenceValues, pat
     val canEncrypt = crypto.isAvailable
     if (wasEncrypted && !canEncrypt) throw IOException("当前设备无法读取此备份的加密设置")
     val pathKeys = listOf("wallpaperLocalPath", "wallpaperCachedNetworkPath", "wallpaperHistory", "danmu_font", "koreplay_local_script_sources")
-    val configKeys = setOf("api_url", "api_history", "api_line_list", "api_line_source", "live_api_url", "live_api_history", "mobile_live_configs", "mobile_live_current")
+    val configKeys = setOf("api_url", "api_history", "api_line_list", "api_line_source")
     for ((key, value) in values.getValue("Hawk2")) {
         val raw = value as? String ?: throw IOException("备份中的加密设置格式无效")
         val delimiter = raw.indexOf('@')
@@ -139,7 +134,7 @@ internal fun relocatePreferences(context: Context, values: PreferenceValues, pat
             adjusted = adjusted.replace("$old/", "$new/").replace(old.replace("/", "\\/") + "\\/", new.replace("/", "\\/") + "\\/")
         }
         // Only addresses under the managed package root move. User-managed clan paths and
-        // remote subscriptions remain unchanged, including inside encrypted line/live lists.
+        // remote subscriptions remain unchanged, including inside encrypted line lists.
         if (key in configKeys && configReplacements.isNotEmpty()) {
             val relocated = relocateConfigJson(parsed, configReplacements, key)
             if (relocated != parsed) adjusted = relocated.toString()
@@ -156,37 +151,18 @@ internal fun relocatePreferences(context: Context, values: PreferenceValues, pat
 /** Lists can be Hawk collections or a JSON document stored as a Hawk string. */
 private fun relocateConfigJson(value: JsonElement, replacements: List<Pair<String, String>>, field: String, depth: Int = 0): JsonElement = when {
     depth > 64 -> throw IOException("备份中的配置设置层级过深")
-    value.isJsonObject && field == "mobile_live_configs" -> JsonObject().apply {
-        value.asJsonObject.entrySet().forEach { (key, child) ->
-            val childField = when (key) {
-                "url", "epg", "logo" -> "address"
-                "id" -> "mobile_live_current"
-                else -> null
-            }
-            add(key, if (childField == null) child else relocateConfigJson(child, replacements, childField, depth + 1))
-        }
-    }
     value.isJsonArray -> JsonArray().apply { value.asJsonArray.forEach { add(relocateConfigJson(it, replacements, field, depth + 1)) } }
     value.isJsonPrimitive && value.asJsonPrimitive.isString -> {
         val text = value.asString
-        if (field == "mobile_live_configs") {
-            val nested = runCatching { JsonParser.parseString(text) }.getOrNull()
-            if (nested != null && (nested.isJsonObject || nested.isJsonArray)) {
-                val relocated = relocateConfigJson(nested, replacements, field, depth + 1)
-                if (relocated == nested) value else JsonPrimitive(relocated.toString())
-            } else value
-        } else {
-            val relocated = when (field) {
+        val relocated = when (field) {
                 "api_line_list" -> {
                     val split = text.indexOf('\t')
                     if (split < 0) relocateConfigAddress(text, replacements)
                     else text.substring(0, split + 1) + relocateConfigAddress(text.substring(split + 1), replacements)
                 }
-                "mobile_live_current" -> if (text.startsWith("api:")) "api:" + relocateConfigAddress(text.removePrefix("api:"), replacements) else text
-                else -> relocateConfigAddress(text, replacements)
-            }
-            if (relocated == text) value else JsonPrimitive(relocated)
+            else -> relocateConfigAddress(text, replacements)
         }
+        if (relocated == text) value else JsonPrimitive(relocated)
     }
     else -> value
 }

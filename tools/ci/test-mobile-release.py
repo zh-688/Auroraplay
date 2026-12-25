@@ -24,7 +24,7 @@ class MobileReleaseVersionTests(unittest.TestCase):
             "hostVersion": "1.0.0",
             "plugins": {
                 identity: {"api": 1, "versions": {abi: "1.0.0" for abi in mobile_release.ABIS}}
-                for identity in ("ui", "java", "python", "node", "quickjs", "media3", "ijk")
+                for identity in ("ui", "java", "python", "quickjs", "media3")
             },
         }
         self.plugins = {
@@ -77,27 +77,27 @@ class MobileReleaseVersionTests(unittest.TestCase):
     def with_extension(self):
         candidate = copy.deepcopy(self.plugins)
         for abi in mobile_release.ABIS:
-            candidate[f"zhuiju/{abi}"] = {"fingerprint": f"zhuiju-{abi}", "path": f"plugins/zhuiju/{abi}/zhuiju-{abi}.koreplugin"}
+            candidate[f"sample/{abi}"] = {"fingerprint": f"sample-{abi}", "path": f"plugins/sample/{abi}/sample-{abi}.koreplugin"}
         return candidate
 
     def test_new_extension_starts_at_one_without_migration(self):
         result = mobile_release.calculate_plan(self.current, self.baseline, "host-a", self.with_extension(), "host.apk")
-        self.assertEqual(result["versions"]["extensions"]["zhuiju"]["versions"],
+        self.assertEqual(result["versions"]["extensions"]["sample"]["versions"],
                          {abi: "1.0.0" for abi in mobile_release.ABIS})
-        self.assertEqual(sorted(result["changedPlugins"]), [f"zhuiju/{abi}" for abi in sorted(mobile_release.ABIS)])
+        self.assertEqual(sorted(result["changedPlugins"]), [f"sample/{abi}" for abi in sorted(mobile_release.ABIS)])
         self.assertEqual(result["versions"]["plugins"], self.current["plugins"])
 
     def test_changed_extension_bumps_only_itself(self):
         candidate = self.with_extension()
         baseline = copy.deepcopy(self.baseline)
-        baseline["plugins"].update({key: {"fingerprint": item["fingerprint"]} for key, item in candidate.items() if key.startswith("zhuiju/")})
+        baseline["plugins"].update({key: {"fingerprint": item["fingerprint"]} for key, item in candidate.items() if key.startswith("sample/")})
         current = copy.deepcopy(self.current)
         current["extensionApi"] = 1
-        current["extensions"] = {"zhuiju": {"versions": {abi: "1.0.0" for abi in mobile_release.ABIS}}}
-        candidate["zhuiju/arm64-v8a"]["fingerprint"] = "changed"
+        current["extensions"] = {"sample": {"versions": {abi: "1.0.0" for abi in mobile_release.ABIS}}}
+        candidate["sample/arm64-v8a"]["fingerprint"] = "changed"
         result = mobile_release.calculate_plan(current, baseline, "host-a", candidate, "host.apk")
-        self.assertEqual(result["changedPlugins"], ["zhuiju/arm64-v8a"])
-        self.assertEqual(result["versions"]["extensions"]["zhuiju"]["versions"]["arm64-v8a"], "1.0.1")
+        self.assertEqual(result["changedPlugins"], ["sample/arm64-v8a"])
+        self.assertEqual(result["versions"]["extensions"]["sample"]["versions"]["arm64-v8a"], "1.0.1")
         self.assertEqual(result["versions"]["plugins"], current["plugins"])
 
     def test_old_dual_abi_baseline_armeabi_entries_are_ignored(self):
@@ -110,7 +110,7 @@ class MobileReleaseVersionTests(unittest.TestCase):
         self.assertTrue(mobile_release.supported_key("ui/arm64-v8a"))
 
     def test_removed_builtin_plugin_still_requires_migration(self):
-        candidate = {key: item for key, item in self.plugins.items() if not key.startswith("ijk/")}
+        candidate = {key: item for key, item in self.plugins.items() if not key.startswith("media3/")}
         with self.assertRaises(ValueError):
             mobile_release.calculate_plan(self.current, self.baseline, "host-a", candidate, "host.apk")
 

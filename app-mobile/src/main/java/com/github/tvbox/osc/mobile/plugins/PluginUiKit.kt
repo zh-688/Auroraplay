@@ -41,7 +41,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
 
 /*
- * Shared visual language for the host-owned plugin manager, plugin market and update notices.
+ * Shared visual language for the host-owned plugin manager.
  * Mirrors Koreplay's SettingsKit + BackupHeroCard aesthetic:
  * - Borderless pure-white surfaceContainer cards floating on the cool canvas
  * - Vibrant solid squircle icon tiles with crisp white glyphs
@@ -65,13 +65,10 @@ internal fun opaquePluginSurface(): Color {
 internal fun pluginAccent(id: String, kind: String = "plugin"): Color = when {
     kind == "host" || id == "host" -> Color(0xFF3B82F6)
     id == "ui" -> Color(0xFF8B5CF6)
-    id in setOf("media3", "ijk") -> Color(0xFF14B8A6)
-    id in setOf("node", "nodeprojects") -> Color(0xFF22C55E)
+    id == "media3" -> Color(0xFF14B8A6)
     id in setOf("java", "python", "quickjs") -> Color(0xFFF97316)
     id in setOf("webpages", "web", "webview") -> Color(0xFF06B6D4)
     id == "ssh" -> Color(0xFF64748B)
-    id == "zhuiju" -> Color(0xFFEC4899)
-    id == "demo" -> Color(0xFFF59E0B)
     else -> Color(0xFF6366F1)
 }
 
@@ -80,15 +77,10 @@ internal fun pluginIcon(id: String, kind: String = "plugin"): ImageVector = when
     id == "ui" -> Icons.Rounded.Dashboard
     id == "java" -> Icons.Rounded.Coffee
     id == "python" -> Icons.Rounded.Terminal
-    id == "node" -> Icons.Rounded.Dns
     id == "quickjs" -> Icons.Rounded.Javascript
     id == "media3" -> Icons.Rounded.PlayCircle
-    id == "ijk" -> Icons.Rounded.Slideshow
     id in setOf("webpages", "web", "webview") -> Icons.Rounded.Language
     id == "ssh" -> Icons.Rounded.Terminal
-    id == "nodeprojects" -> Icons.Rounded.FolderOpen
-    id == "demo" -> Icons.Rounded.Calculate
-    id == "zhuiju" -> Icons.Rounded.CalendarMonth
     else -> Icons.Rounded.Extension
 }
 
@@ -299,7 +291,7 @@ internal fun PluginFilterPill(label: String, selected: Boolean, onClick: () -> U
     }
 }
 
-/** Section header mirroring BackupSyncScreen.SectionHeader. */
+/** Section header mirroring the settings screens. */
 @Composable
 internal fun PluginSectionTitle(title: String, modifier: Modifier = Modifier, trailing: String? = null) {
     val colors = MaterialTheme.colorScheme

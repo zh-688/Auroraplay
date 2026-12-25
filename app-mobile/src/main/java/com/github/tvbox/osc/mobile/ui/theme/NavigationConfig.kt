@@ -9,7 +9,7 @@ enum class NavPosition(val label: String) { AUTO("自动适配"), BOTTOM("始终
 enum class NavAlignment(val label: String) { CENTER("居中"), START("靠左"), END("靠右") }
 enum class NavColorMode(val label: String) { THEME("跟随主题"), WALLPAPER("跟随壁纸"), CUSTOM("自定义") }
 enum class NavMotion(val label: String) { FOLLOW("跟随全局"), OFF("关闭"), SOFT("轻柔"), STANDARD("标准"), LIVELY("活泼") }
-enum class NavQuickAction(val label: String) { SEARCH("搜索"), HISTORY("历史"), FAVORITES("收藏"), PUSH("推送") }
+enum class NavQuickAction(val label: String) { SEARCH("搜索"), HISTORY("历史"), FAVORITES("收藏") }
 
 data class NavGlass(
     val transmission: Float = 0.65f,

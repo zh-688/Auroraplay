@@ -28,7 +28,6 @@ import com.github.tvbox.osc.util.FileUtils;
 import com.github.tvbox.osc.util.HawkConfig;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.MD5;
-import com.github.tvbox.osc.util.thunder.Thunder;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -1061,7 +1060,7 @@ public class SourceViewModel extends ViewModel {
             data.movie.videoList.get(0).id = id;
         }
         AbsXml resolved = data;
-        spThreadPool.execute(() -> checkThunder(resolvePushDetails ? checkPush(resolved) : resolved, 0));
+        spThreadPool.execute(() -> detailResult.postValue(resolvePushDetails ? checkPush(resolved) : resolved));
     }
 
     private String decodePushUrl(String value) throws Exception {
@@ -1597,9 +1596,8 @@ public class SourceViewModel extends ViewModel {
         return result;
     }
 
-    /** Node 的 type 是服务端爬虫类型，所有 /spider/ 源都通过 NodeSpider 的 POST 协议调用。 */
     private static boolean usesSpider(SourceBean sourceBean) {
-        return sourceBean != null && (sourceBean.getType() == 3 || ApiConfig.isNodeJsSource(sourceBean));
+        return sourceBean != null && sourceBean.getType() == 3;
     }
 
     private boolean isPushFallback(String sourceKey, SourceBean sourceBean) {
@@ -2019,73 +2017,6 @@ public class SourceViewModel extends ViewModel {
         if (!hasPlayableDetail(data) && containsHttpPushUrl(url)) return createPushDetail(url, PUSH_FALLBACK);
         return data;
     }
-    public void checkThunder(AbsXml data, int index) {
-        boolean thunderParse = false;
-        if (data.movie != null && data.movie.videoList != null && data.movie.videoList.size() == 1) {
-            Movie.Video video = data.movie.videoList.get(0);
-            if (video != null && video.urlBean != null && video.urlBean.infoList != null) {
-                boolean hasThunder=false;
-                thunderLoop:
-                for (int idx=0;idx<video.urlBean.infoList.size();idx++) {
-                    Movie.Video.UrlBean.UrlInfo urlInfo = video.urlBean.infoList.get(idx);
-                    for (Movie.Video.UrlBean.UrlInfo.InfoBean infoBean : urlInfo.beanList) {
-                        if(Thunder.isSupportUrl(infoBean.url)){
-                            hasThunder=true;
-                            break thunderLoop;
-                        }
-                    }
-                }
-                if (hasThunder) {
-                    thunderParse = true;
-                    Thunder.parse(App.getInstance(), video.urlBean, new Thunder.ThunderCallback() {
-                        @Override
-                        public void status(int code, String info) {
-                            if (code >= 0) {
-                                LOG.i(info);
-                            } else {
-                                video.urlBean.infoList.get(0).beanList.get(0).name = info;
-                                detailResult.postValue(data);
-                            }
-                        }
-
-                        @Override
-                        public void list(Map<Integer, String> urlMap) {
-                            for (int key : urlMap.keySet()) {
-                                String playList=urlMap.get(key);
-                                video.urlBean.infoList.get(key).urls = playList;
-                                String[] str = playList.split("#");
-                                List<Movie.Video.UrlBean.UrlInfo.InfoBean> infoBeanList = new ArrayList<>();
-                                for (String s : str) {
-                                    if (s.contains("$")) {
-                                        String[] ss = s.split("\\$", 2);
-
-                                        if (ss.length > 0) {
-                                            if (ss.length >= 2) {
-                                                infoBeanList.add(new Movie.Video.UrlBean.UrlInfo.InfoBean(ss[0], ss[1]));
-                                            } else {
-                                                infoBeanList.add(new Movie.Video.UrlBean.UrlInfo.InfoBean((infoBeanList.size() + 1) + "", ss[0]));
-                                            }
-                                        }
-                                    }
-                                }
-                                video.urlBean.infoList.get(key).beanList = infoBeanList;
-                            }
-                            detailResult.postValue(data);
-                        }
-
-                        @Override
-                        public void play(String url) {
-
-                        }
-                    });
-                }
-            }
-        }
-        if (!thunderParse && index==0) {
-            detailResult.postValue(data);
-        }
-    }
-
     private AbsXml xml(MutableLiveData<AbsXml> result, String xml, String sourceKey) {
         return xml(result, xml, sourceKey, "");
     }
@@ -2113,7 +2044,7 @@ public class SourceViewModel extends ViewModel {
             } else if (result != null) {
                 if (result == detailResult) {
                 	data = checkPush(data);
-                    checkThunder(data,0);
+                    detailResult.postValue(data);
                 }else {
                     postSearchResult(result, data);
                 }
@@ -2142,23 +2073,6 @@ public class SourceViewModel extends ViewModel {
 
     private AbsXml json(MutableLiveData<AbsXml> result, String json, String sourceKey, String searchToken) {
         try {
-            // 测试数据
-//            json = "{\n" +
-//                    "\t\"list\": [{\n" +
-//                    "\t\t\"vod_id\": \"137133\",\n" +
-//                    "\t\t\"vod_name\": \"磁力测试\",\n" +
-//                    "\t\t\"vod_pic\": \"https:/img9.doubanio.com/view/photo/s_ratio_poster/public/p2656327176.webp\",\n" +
-//                    "\t\t\"type_name\": \"剧情 / 爱情 / 古装\",\n" +
-//                    "\t\t\"vod_year\": \"2022\",\n" +
-//                    "\t\t\"vod_area\": \"中国大陆\",\n" +
-//                    "\t\t\"vod_remarks\": \"40集全\",\n" +
-//                    "\t\t\"vod_actor\": \"刘亦菲\",\n" +
-//                    "\t\t\"vod_director\": \"杨阳\",\n" +
-//                    "\t\t\"vod_content\": \"　　在钱塘开茶铺的赵盼儿（刘亦菲 饰）惊闻未婚夫、新科探花欧阳旭（徐海乔 饰）要另娶当朝高官之女，不甘命运的她誓要上京讨个公道。在途中她遇到了出自权门但生性正直的皇城司指挥顾千帆（陈晓 饰），并卷入江南一场大案，两人不打不相识从而结缘。赵盼儿凭借智慧解救了被骗婚而惨遭虐待的“江南第一琵琶高手”宋引章（林允 饰）与被苛刻家人逼得离家出走的豪爽厨娘孙三娘（柳岩 饰），三位姐妹从此结伴同行，终抵汴京，见识世间繁华。为了不被另攀高枝的欧阳旭从东京赶走，赵盼儿与宋引章、孙三娘一起历经艰辛，将小小茶坊一步步发展为汴京最大的酒楼，揭露了负心人的真面目，收获了各自的真挚感情和人生感悟，也为无数平凡女子推开了一扇平等救赎之门。\",\n" +
-//                    "\t\t\"vod_play_from\": \"磁力测试\",\n" +
-//                    "\t\t\"vod_play_url\": \"0$magnet:?xt=urn:btih:e398ca38fb9d64897ed19b4d16efeea11af4d03b\"\n" +
-//                    "\t}]\n" +
-//                    "}";
             AbsJson absJson = gson.fromJson(json, new TypeToken<AbsJson>() {
             }.getType());
             AbsXml data = absJson.toAbsXml();
@@ -2172,7 +2086,7 @@ public class SourceViewModel extends ViewModel {
             } else if (result != null) {
                 if (result == detailResult) {
                 	data = checkPush(data);
-                    checkThunder(data,0);
+                    detailResult.postValue(data);
                 }else {
                     postSearchResult(result, data);
                 }

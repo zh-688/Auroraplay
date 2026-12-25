@@ -17,13 +17,10 @@ const LINKS = {
 
 const PLUGINS_META = {
   ui: { name: "界面插件", kind: "ui", desc: "主界面模块；仅本体时以文件管理模式启动" },
-  media3: { name: "Media3 播放器", kind: "player", desc: "基于 ExoPlayer 与杜比视界组件，首选内核" },
-  ijk: { name: "IJK 播放器", kind: "player", desc: "基于 IjkPlayer，适合补充特殊格式兼容" },
+  media3: { name: "Media3 播放器", kind: "player", desc: "基于 ExoPlayer 与杜比视界组件" },
   java: { name: "Java 运行时", kind: "runtime", desc: "运行 JAR 爬虫等 Java 接口扩展" },
   quickjs: { name: "QuickJS 运行时", kind: "runtime", desc: "轻量级 JavaScript 脚本接口运行环境" },
   python: { name: "Python 运行时", kind: "runtime", desc: "运行 Python 编写的自定义站源" },
-  node: { name: "Node.js 运行时", kind: "runtime", desc: "支持 index.js.md5 接口与本地 Node 项目" },
-  zhuiju: { name: "追剧扩展", kind: "extension", desc: "推荐、追更周历、剧评与 Trakt 双向同步" },
 };
 
 const GROUPS = [
@@ -439,13 +436,11 @@ function initOpticsCanvas() {
 }
 
 /* ==========================================================================
-   3. Experience Gallery (Real Screenshots + Isolated Interactive Trakt)
+   3. Experience Gallery (Real Screenshots)
    ========================================================================== */
 
 function initExperience() {
   const tabs = [...document.querySelectorAll("[data-exp]")];
-  const phonePanel = document.getElementById("exp-phone-panel");
-  const traktPanel = document.getElementById("trakt");
   const subPills = document.getElementById("exp-sub-pills");
   const img = document.getElementById("exp-screen-img");
   const scrollBox = document.getElementById("exp-phone-scroll");
@@ -469,10 +464,6 @@ function initExperience() {
       b.setAttribute("aria-selected", String(on));
     });
 
-    const isTrakt = key === "trakt";
-    if (phonePanel) phonePanel.hidden = isTrakt;
-    if (traktPanel) traktPanel.hidden = !isTrakt;
-    if (isTrakt) return;
 
     const list = EXP_GROUPS[key] || EXP_GROUPS.appearance;
     if (subPills) {
@@ -500,154 +491,6 @@ function initExperience() {
   tabs.forEach((btn) => btn.addEventListener("click", () => selectExp(btn.dataset.exp)));
   selectExp("appearance");
 
-  // Interactive Trakt Widget
-  const traktBtns = [...document.querySelectorAll("[data-trakt-view]")];
-  const weekView = document.getElementById("trakt-view-week");
-  const cardView = document.getElementById("trakt-view-card");
-  const statusEl = document.getElementById("trakt-status");
-
-  const now = new Date();
-  const todayIdx = (now.getDay() + 6) % 7;
-  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - todayIdx);
-  const wdLabels = ["一", "二", "三", "四", "五", "六", "日"];
-
-  const shows = [
-    { id: "a", day: todayIdx, name: "示例连载剧集", code: "S2 · E07", time: "20:00", watched: false },
-    { id: "b", day: todayIdx, name: "示例科幻动画", code: "S1 · E12", time: "22:30", watched: true },
-    { id: "c", day: (todayIdx + 1) % 7, name: "示例悬疑剧", code: "S3 · E09", time: "21:00", watched: false },
-    { id: "d", day: (todayIdx + 3) % 7, name: "示例纪录片", code: "S1 · E04", time: "19:30", watched: false },
-  ];
-  const eps = Array.from({ length: 12 }, (_, i) => ({ ep: i + 1, aired: i < 8, watched: i < 6 }));
-
-  let selectedDay = todayIdx;
-  let syncTimer = 0;
-  function pulse(msg) {
-    if (!statusEl) return;
-    statusEl.textContent = "同步中…";
-    clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => { statusEl.textContent = msg; }, 420);
-  }
-
-  function renderWeek() {
-    const daysEl = document.getElementById("tk-days");
-    const listEl = document.getElementById("tk-list");
-    if (!daysEl || !listEl) return;
-
-    daysEl.replaceChildren(
-      ...wdLabels.map((lbl, idx) => {
-        const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
-        const has = shows.some((s) => s.day === idx);
-        const on = idx === selectedDay;
-        return el(
-          "button",
-          {
-            class: `tk-day${on ? " is-active" : ""}`,
-            type: "button",
-            role: "tab",
-            "aria-selected": String(on),
-            onclick: () => { selectedDay = idx; renderWeek(); },
-          },
-          el("small", null, idx === todayIdx ? "今" : lbl),
-          el("strong", null, String(d.getDate())),
-          el("i", { class: `tk-dot${has ? "" : " is-none"}` }),
-        );
-      }),
-    );
-
-    const items = shows.filter((s) => s.day === selectedDay);
-    if (!items.length) {
-      listEl.replaceChildren(el("div", { class: "tk-empty" }, "这一天暂无排期"));
-      return;
-    }
-    listEl.replaceChildren(
-      ...items.map((item) =>
-        el(
-          "div",
-          { class: "tk-row" },
-          el("div", null, el("strong", null, item.name), el("small", null, `${item.code} · ${item.time}`)),
-          el(
-            "button",
-            {
-              class: `tk-toggle${item.watched ? " is-on" : ""}`,
-              type: "button",
-              onclick: () => {
-                item.watched = !item.watched;
-                if (item.id === "a") {
-                  eps[6].watched = item.watched;
-                  renderCard();
-                }
-                renderWeek();
-                pulse(item.watched ? `已标记 ${item.code}` : `已取消 ${item.code}`);
-              },
-            },
-            item.watched ? "已看" : "标为已看",
-          ),
-        ),
-      ),
-    );
-  }
-
-  function renderCard() {
-    const grid = document.getElementById("tk-eps");
-    const countEl = document.getElementById("tk-count");
-    const fill = document.getElementById("tk-progress-fill");
-    if (!grid) return;
-
-    const aired = eps.filter((e) => e.aired).length;
-    const done = eps.filter((e) => e.aired && e.watched).length;
-    if (countEl) countEl.textContent = `${done} / ${aired} 集`;
-    if (fill) fill.style.width = `${Math.round((done / aired) * 100)}%`;
-
-    grid.replaceChildren(
-      ...eps.map((item) =>
-        el(
-          "button",
-          {
-            class: `tk-ep${item.watched ? " is-on" : ""}`,
-            type: "button",
-            disabled: !item.aired,
-            onclick: () => {
-              item.watched = !item.watched;
-              if (item.ep === 7) {
-                const a = shows.find((s) => s.id === "a");
-                if (a) a.watched = item.watched;
-                renderWeek();
-              }
-              renderCard();
-              pulse(`已同步 E${String(item.ep).padStart(2, "0")}`);
-            },
-          },
-          `E${String(item.ep).padStart(2, "0")}`,
-        ),
-      ),
-    );
-  }
-
-  function switchTraktView(view) {
-    traktBtns.forEach((b) => {
-      const on = b.dataset.traktView === view;
-      b.classList.toggle("is-active", on);
-      b.setAttribute("aria-selected", String(on));
-    });
-    if (weekView) weekView.hidden = view !== "week";
-    if (cardView) cardView.hidden = view !== "card";
-  }
-
-  traktBtns.forEach((b) => b.addEventListener("click", () => switchTraktView(b.dataset.traktView)));
-  renderWeek();
-  renderCard();
-
-  // Preserve README deep links (?trakt=week / ?trakt=card)
-  const param = new URLSearchParams(location.search).get("trakt");
-  if (param === "week" || param === "card") {
-    selectExp("trakt");
-    switchTraktView(param);
-    const expSec = document.getElementById("experience");
-    revealIn(expSec);
-    requestAnimationFrame(() => {
-      expSec?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth" });
-    });
-  }
 }
 
 /* ==========================================================================

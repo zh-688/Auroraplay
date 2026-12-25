@@ -35,7 +35,6 @@ import java.util.HashSet;
 import java.util.Set;
 
 import xyz.doikki.videoplayer.exo.ExoMediaPlayer;
-import xyz.doikki.videoplayer.exo.ShortDramaLoadControl;
 import xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector;
 
 public class ExoPlayer extends ExoMediaPlayer {
@@ -49,31 +48,14 @@ public class ExoPlayer extends ExoMediaPlayer {
     private OnCuesListener onCuesListener;
     private boolean defaultSubtitleTrackSelected;
     private boolean defaultSubtitleTrackSelectionClosed;
-    private final ShortDramaLoadControl shortDramaLoadControl;
 
     public ExoPlayer(Context context) {
-        this(context, null);
-    }
-
-    /** Creates a paused player with bounded preload buffering; other players keep their defaults. */
-    public static ExoPlayer forShortDrama(Context context) {
-        return new ExoPlayer(context, new ShortDramaLoadControl());
-    }
-
-    private ExoPlayer(Context context, ShortDramaLoadControl shortDramaLoadControl) {
         super(context);
-        this.shortDramaLoadControl = shortDramaLoadControl;
-        setLoadControl(shortDramaLoadControl != null ? shortDramaLoadControl : buildLoadControl());
-        if (shortDramaLoadControl != null) setPlayWhenPrepared(false);
+        setLoadControl(buildLoadControl());
         dolbyVisionOutputPolicy = Hawk.get(DV_OUTPUT_KEY, DolbyVisionOutputPolicy.AUTO);
         setRenderersFactory(buildRenderersFactory(context));
-        LOG.i(shortDramaLoadControl != null ? "echo-exo-short-drama-load-control" : "echo-exo-default-load-control");
+        LOG.i("echo-exo-default-load-control");
         memory = AudioTrackMemory.getInstance(context);
-    }
-
-    /** Switch the short-drama load budget without recreating its decoder or losing buffered data. */
-    public void setPreloadMode(boolean preloadMode) {
-        if (shortDramaLoadControl != null) shortDramaLoadControl.setPreloadMode(preloadMode);
     }
 
     @Override

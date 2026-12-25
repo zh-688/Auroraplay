@@ -95,25 +95,6 @@ internal object CinemaIcons {
         }
     }
 
-    /** 投屏图标：屏幕底边开口 + 三角 */
-    val Cast: ImageVector by lazy {
-        icon("Cast") {
-            line {
-                moveTo(7.6f, 17.5f)
-                lineTo(5.5f, 17.5f)
-                arcTo(2f, 2f, 0f, false, true, 3.5f, 15.5f)
-                lineTo(3.5f, 6.5f)
-                arcTo(2f, 2f, 0f, false, true, 5.5f, 4.5f)
-                lineTo(18.5f, 4.5f)
-                arcTo(2f, 2f, 0f, false, true, 20.5f, 6.5f)
-                lineTo(20.5f, 15.5f)
-                arcTo(2f, 2f, 0f, false, true, 18.5f, 17.5f)
-                lineTo(16.4f, 17.5f)
-            }
-            solid(round = 1.4f) { moveTo(12f, 14.2f); lineTo(16.3f, 20f); lineTo(7.7f, 20f); close() }
-        }
-    }
-
     /** 弹幕开：带尾巴的对话气泡 + 两行字 */
     val DanmakuOn: ImageVector by lazy {
         icon("DanmakuOn") {

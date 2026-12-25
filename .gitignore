@@ -104,8 +104,6 @@ lint/tmp/
 docs/
 !docs/
 /docs/*
-!/docs/移动端Node项目管理器.md
-!tools/nodeprojects-sdk/README.md
 .temp/
 output-metadata.json
 .py/

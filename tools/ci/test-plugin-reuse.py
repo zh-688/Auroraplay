@@ -27,11 +27,11 @@ class PluginReuseTests(unittest.TestCase):
         self.catalog = {
             "applicationId": "com.zh.auroraplay", "signerSha256": "a" * 64,
             "variant": "universalRelease", "abis": ["arm64-v8a", "armeabi-v7a"],
-            "pluginSystem": {"schema": 2, "hostApi": 1, "apis": {"media3": 1, "ijk": 1, "ui": 1},
+            "pluginSystem": {"schema": 2, "hostApi": 1, "apis": {"media3": 1, "playerx": 1, "ui": 1},
                              "keyId": "b" * 64, "exports": symbols("host-call"), "imports": {}, "resources": symbols()},
         }
         self.candidates = {f"{identity}/{abi}": self.plugin(identity, abi)
-                           for identity in ("media3", "ijk", "ui") for abi in self.catalog["abis"]}
+                           for identity in ("media3", "playerx", "ui") for abi in self.catalog["abis"]}
         self.old = copy.deepcopy(self.candidates)
         self.eligible = {key for key in self.candidates if not key.startswith("ui/")}
 
@@ -47,7 +47,7 @@ class PluginReuseTests(unittest.TestCase):
 
     def test_ui_or_build_drift_keeps_all_unchanged_players(self):
         self.candidates["media3/arm64-v8a"]["contentSha256"] = "new compiler layout"
-        self.candidates["ijk/armeabi-v7a"]["contentSha256"] = "new synthetic/debug metadata"
+        self.candidates["playerx/armeabi-v7a"]["contentSha256"] = "new synthetic/debug metadata"
         reused, _ = self.choose()
         self.assertEqual(reused, sorted(self.eligible))
 
@@ -58,35 +58,35 @@ class PluginReuseTests(unittest.TestCase):
         self.assertIn("media3/armeabi-v7a", reused)
 
     def test_same_git_inputs_with_changed_native_dependency_update_one_abi(self):
-        key = "ijk/arm64-v8a"
-        self.old[key]["files"] = [{"path": "lib/arm64-v8a/libijkplayer.so", "size": 100, "sha256": "a" * 64}]
-        self.candidates[key]["files"] = [{"path": "lib/arm64-v8a/libijkplayer.so", "size": 100, "sha256": "b" * 64}]
+        key = "playerx/arm64-v8a"
+        self.old[key]["files"] = [{"path": "lib/arm64-v8a/libplayerx.so", "size": 100, "sha256": "a" * 64}]
+        self.candidates[key]["files"] = [{"path": "lib/arm64-v8a/libplayerx.so", "size": 100, "sha256": "b" * 64}]
         reused, decisions = self.choose()
         self.assertNotIn(key, reused)
-        self.assertIn("ijk/armeabi-v7a", reused)
+        self.assertIn("playerx/armeabi-v7a", reused)
         self.assertEqual(decisions[key], "native-or-asset-content-changed")
 
     def test_guard_change_reseals_even_when_content_digest_is_identical(self):
-        key = "ijk/arm64-v8a"
+        key = "playerx/arm64-v8a"
         self.old[key]["guardSha256"] = "a" * 64
         self.candidates[key]["guardSha256"] = "b" * 64
         reused, decisions = self.choose()
         self.assertNotIn(key, reused)
-        self.assertIn("ijk/armeabi-v7a", reused)
+        self.assertIn("playerx/armeabi-v7a", reused)
         self.assertEqual(decisions[key], "guard-library-changed")
-        current = {"hostVersion": "1.0.0", "plugins": {"ijk": {"versions": {"arm64-v8a": "1.0.0"}}}}
+        current = {"hostVersion": "1.0.0", "plugins": {"playerx": {"versions": {"arm64-v8a": "1.0.0"}}}}
         candidates = {key: {"fingerprint": "same-content"}}
         baseline = {"hostFingerprint": "host", "plugins": copy.deepcopy(candidates)}
         plan = release.calculate_plan(current, baseline, "host", candidates, "host.apk", required_plugins=[key])
         self.assertEqual(plan["changedPlugins"], [key])
-        self.assertEqual(plan["versions"]["plugins"]["ijk"]["versions"]["arm64-v8a"], "1.0.1")
+        self.assertEqual(plan["versions"]["plugins"]["playerx"]["versions"]["arm64-v8a"], "1.0.1")
 
     def test_new_host_requirement_updates_provider_without_blocking(self):
         self.catalog["pluginSystem"]["imports"]["media3"] = symbols("new-media3-call")
         for abi in self.catalog["abis"]:
             self.candidates[f"media3/{abi}"]["compatibility"]["exports"] = symbols("media3-call", "new-media3-call")
         reused, decisions = self.choose()
-        self.assertEqual(reused, ["ijk/arm64-v8a", "ijk/armeabi-v7a"])
+        self.assertEqual(reused, ["playerx/arm64-v8a", "playerx/armeabi-v7a"])
         self.assertTrue(decisions["media3/arm64-v8a"].startswith("host-contract-changed"))
 
     def test_new_ui_import_updates_only_required_provider_abi(self):
@@ -95,37 +95,37 @@ class PluginReuseTests(unittest.TestCase):
         reused, _ = self.choose()
         self.assertNotIn("media3/arm64-v8a", reused)
         self.assertIn("media3/armeabi-v7a", reused)
-        self.assertIn("ijk/arm64-v8a", reused)
+        self.assertIn("playerx/arm64-v8a", reused)
 
     def test_changed_provider_updates_old_consumer_when_needed(self):
         self.eligible.remove("media3/arm64-v8a")
-        self.old["ijk/arm64-v8a"]["compatibility"]["imports"]["media3"] = symbols("removed-call")
-        self.candidates["ijk/arm64-v8a"]["compatibility"]["imports"]["media3"] = symbols("media3-call")
+        self.old["playerx/arm64-v8a"]["compatibility"]["imports"]["media3"] = symbols("removed-call")
+        self.candidates["playerx/arm64-v8a"]["compatibility"]["imports"]["media3"] = symbols("media3-call")
         reused, _ = self.choose()
-        self.assertNotIn("ijk/arm64-v8a", reused)
-        self.assertIn("ijk/armeabi-v7a", reused)
+        self.assertNotIn("playerx/arm64-v8a", reused)
+        self.assertIn("playerx/armeabi-v7a", reused)
 
     def test_removed_provider_refreshes_old_consumer_only_for_affected_abi(self):
-        key = "ijk/arm64-v8a"
+        key = "playerx/arm64-v8a"
         self.old[key]["compatibility"]["imports"]["removed"] = symbols("old-call")
         reused, decisions = self.choose()
         self.assertEqual(reused, sorted(self.eligible - {key}))
-        self.assertEqual(decisions[key], "plugin-contract-changed: ijk/arm64-v8a -> removed/arm64-v8a")
+        self.assertEqual(decisions[key], "plugin-contract-changed: playerx/arm64-v8a -> removed/arm64-v8a")
 
     def test_rebuilt_consumer_with_missing_provider_still_fails(self):
-        key = "ijk/arm64-v8a"
+        key = "playerx/arm64-v8a"
         self.old[key]["compatibility"]["imports"]["removed"] = symbols("old-call")
         self.candidates[key]["compatibility"]["imports"]["removed"] = symbols("old-call")
-        with self.assertRaisesRegex(ValueError, "Plugin ijk/arm64-v8a requires missing provider removed/arm64-v8a"):
+        with self.assertRaisesRegex(ValueError, "Plugin playerx/arm64-v8a requires missing provider removed/arm64-v8a"):
             self.choose()
 
     def test_new_resources_and_key_use_new_build_normally(self):
         for mutation in ("resources", "keyId"):
             with self.subTest(mutation=mutation):
                 self.setUp()
-                self.old["ijk/arm64-v8a"]["compatibility"][mutation] = symbols("removed-resource") if mutation == "resources" else "c" * 64
+                self.old["playerx/arm64-v8a"]["compatibility"][mutation] = symbols("removed-resource") if mutation == "resources" else "c" * 64
                 reused, _ = self.choose()
-                self.assertNotIn("ijk/arm64-v8a", reused)
+                self.assertNotIn("playerx/arm64-v8a", reused)
 
     def test_first_release_uses_new_packages(self):
         self.eligible.clear()
@@ -145,14 +145,14 @@ class PluginReuseTests(unittest.TestCase):
     def test_real_plugin_change_and_host_release_continue_with_drifted_player(self):
         current = {"hostVersion": "1.0.6", "plugins": {
             identity: {"api": 1, "versions": {abi: "1.0.1" for abi in self.catalog["abis"]}}
-            for identity in ("media3", "ijk", "ui")}}
+            for identity in ("media3", "playerx", "ui")}}
         candidates = {key: {"fingerprint": "new-" + key, "path": key} for key in self.candidates}
         baseline = {"hostFingerprint": "old-host", "plugins": {key: {"fingerprint": "old-" + key} for key in candidates}}
         result = release.calculate_plan(current, baseline, "new-host", candidates, "host.apk", self.eligible)
         self.assertTrue(result["hostChanged"])
         self.assertEqual(result["changedPlugins"], ["ui/arm64-v8a", "ui/armeabi-v7a"])
         self.assertEqual(result["versions"]["plugins"]["media3"], current["plugins"]["media3"])
-        self.assertEqual(result["versions"]["plugins"]["ijk"], current["plugins"]["ijk"])
+        self.assertEqual(result["versions"]["plugins"]["playerx"], current["plugins"]["playerx"])
 
 
 if __name__ == "__main__":

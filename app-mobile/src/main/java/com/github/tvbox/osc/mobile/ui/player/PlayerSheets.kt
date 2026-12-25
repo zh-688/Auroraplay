@@ -75,7 +75,6 @@ enum class PlayerSheet {
     VideoTrack,
     Subtitle,
     Url,
-    Cast,
     DanmakuSearch,
     DanmakuSettings,
     DanmakuStyle,
@@ -144,7 +143,6 @@ internal fun PlayerSheets(
     onToggleOrientation: () -> Unit,
     onOpenSheet: (PlayerSheet) -> Unit,
     onDismiss: () -> Unit,
-    episodeMeta: List<com.github.tvbox.osc.mobile.data.EpisodeMeta?> = emptyList(),
     visible: Boolean = true,
     sheetAnchorTop: Dp? = null,
 ) = WithUiStyle(if (PlaybackPrefs.iosPanels()) UiStyle.MODERN else UiStyle.CLASSIC) {
@@ -219,15 +217,6 @@ internal fun PlayerSheets(
             }
         }
 
-        PlayerSheet.Cast -> PlayerPanel(
-            "投屏",
-            anchorTop = sheetAnchorTop,
-            visible = visible,
-            onDismiss = onDismiss,
-        ) {
-            CastSheet(session = session)
-        }
-
         PlayerSheet.DanmakuSearch -> PlayerPanel(
             title = "弹幕搜索",
             scrollable = false,
@@ -288,23 +277,18 @@ internal fun PlayerSheets(
         PlayerSheet.Engine -> PlayerPanel(
             title = "播放与解码", anchorTop = sheetAnchorTop, visible = visible, onDismiss = onDismiss,
         ) {
-            PlayerHelper.getPlayersInfo().filterKeys { it == 1 || it == 2 }.forEach { (type, name) ->
-                PanelRow(name, selected = session.engine == type) { session.updateEngine(type) }
+            PanelSection("视频解码")
+            listOf(0 to "自动", 1 to "系统解码", 2 to "FFmpeg 软解").forEach { (mode, label) ->
+                PanelRow(label, selected = session.videoDecode == mode) { session.updateVideoDecode(mode) }
             }
-            if (session.engine == 2) {
-                PanelSection("视频解码")
-                listOf(0 to "自动", 1 to "系统解码", 2 to "FFmpeg 软解").forEach { (mode, label) ->
-                    PanelRow(label, selected = session.videoDecode == mode) { session.updateVideoDecode(mode) }
-                }
-                PanelSection("音频解码")
-                listOf(0 to "自动", 1 to "系统解码", 2 to "FFmpeg 优先").forEach { (mode, label) ->
-                    PanelRow(label, selected = session.audioDecode == mode) { session.updateAudioDecode(mode) }
-                }
-                PanelSection("Dolby Vision 输出")
-                listOf(0 to "自动检测", 2 to "兼容输出").forEach { (mode, label) ->
-                    PanelRow(label, selected = session.dolbyVisionOutput == mode) {
-                        session.updateDolbyVisionOutput(mode)
-                    }
+            PanelSection("音频解码")
+            listOf(0 to "自动", 1 to "系统解码", 2 to "FFmpeg 优先").forEach { (mode, label) ->
+                PanelRow(label, selected = session.audioDecode == mode) { session.updateAudioDecode(mode) }
+            }
+            PanelSection("Dolby Vision 输出")
+            listOf(0 to "自动检测", 2 to "兼容输出").forEach { (mode, label) ->
+                PanelRow(label, selected = session.dolbyVisionOutput == mode) {
+                    session.updateDolbyVisionOutput(mode)
                 }
             }
         }
@@ -347,7 +331,6 @@ internal fun PlayerSheets(
                 onSelectSource = onSelectSource,
                 onPickEpisode = onSelectEpisode,
                 onDismiss = onDismiss,
-                episodeMeta = episodeMeta,
                 allowDisplayModeSwitch = true,
                 qualities = qualities,
                 qualityIndex = qualityIndex,
@@ -416,21 +399,6 @@ private fun TrackPopover(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit) {
-    Column(Modifier.padding(horizontal = 8.dp)) {
-        ProSwitchRow(
-            title = "AI 字幕",
-            checked = session.aiSubtitleEnabled,
-        ) { session.updateAiSubtitleEnabled(it) }
-        if (session.aiSubtitleStatus.isNotBlank()) {
-            Text(
-                text = session.aiSubtitleStatus,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(vertical = 6.dp),
-            )
-        }
-    }
-    PanelDivider()
     PanelRow(title = "关闭字幕", selected = !session.subtitleOn) {
         session.showSubtitle(false)
         onDismiss()

@@ -14,7 +14,7 @@ _spec.loader.exec_module(verification)
 
 FLAVOR = "universal"
 ABIS = ["arm64-v8a"]
-PLUGINS = {"ui", "java", "python", "quickjs", "node", "media3", "ijk"}
+PLUGINS = {"ui", "java", "python", "quickjs", "media3"}
 
 
 def require(condition, message):

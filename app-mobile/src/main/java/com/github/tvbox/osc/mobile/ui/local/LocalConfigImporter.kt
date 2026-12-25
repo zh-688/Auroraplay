@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
-import com.github.tvbox.osc.mobile.node.NodeJsApiStore
 import com.github.tvbox.osc.util.LocalConfigSources
 import java.io.File
 import java.io.IOException
@@ -80,7 +79,7 @@ class LocalConfigImporter(
             val candidates = mutableListOf<String>()
             val budget = Budget()
             copyDirectory(document, staging, staging, "", 0, budget, mutableSetOf(), candidates)
-            if (candidates.isEmpty()) throw IOException("所选文件夹当前层没有可选配置，请选择配置入口所在的文件夹（Node.js 包入口为 index.js.md5）")
+            if (candidates.isEmpty()) throw IOException("所选文件夹当前层没有可选配置，请选择配置入口所在的文件夹")
             ImportedPackage(destination, candidates.sorted().map { relative ->
                 config(File(destination, relative), copied = true, root = destination, relative = relative, linked = mode == Mode.LINK)
             })
@@ -421,8 +420,8 @@ class LocalConfigImporter(
     }
 
     private fun localReferences(file: File): List<String> {
-        if (LocalConfig.isNodePackageFile(file.name)) {
-            throw NeedDirectoryException("这是 Node.js 接口包，请选择包含 index.js.md5、index.js 和配套文件的完整文件夹。")
+        if (LocalConfig.isUnsupportedEntry(file.name)) {
+            throw IOException("该接口类型已不支持，请改用 TVBox 配置接口")
         }
         if (file.length() == 0L) throw IOException("所选配置文件为空：${file.name}")
         if (file.length() > limits.maxConfigBytes) throw IOException("配置文本超过 ${limits.maxConfigBytes / (1024 * 1024)} MB 上限：${file.name}")
@@ -479,9 +478,8 @@ class LocalConfigImporter(
     }
 
     private fun validatePackageReferences(root: File, file: File, relative: String) {
-        if (LocalConfig.isNodeEntry(file.name)) {
-            NodeJsApiStore.validateLocalPackage(file)
-            return
+        if (LocalConfig.isUnsupportedEntry(file.name)) {
+            throw IOException("该接口类型已不支持，请改用 TVBox 配置接口")
         }
         for (reference in localReferences(file)) {
             if (!reference.startsWith("./") && !reference.startsWith("../")) {

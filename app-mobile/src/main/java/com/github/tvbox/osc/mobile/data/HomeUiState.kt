@@ -32,7 +32,7 @@ data class VodItem(
     /** 源返回的非数值年份文本，例如红果的“爆剧”“新剧”。 */
     val yearText: String = "",
     val action: String? = null,
-    /** 条目自带的展示风格（node 源会逐条给） */
+    /** 条目自带的展示风格（站源会逐条给） */
     val style: VodStyle? = null,
 ) {
     val isFolder: Boolean get() = tag == "folder"

@@ -9,7 +9,7 @@ public class SourceBean {
     private int type;   // 0 xml 1 json 3 Spider
     private int searchable; // 是否可搜索
     private int quickSearch; // 是否可以快速搜索
-    private int push; // 接口声明的推送站点（传统 push_agent / Node push 无需显式声明）
+    private int push; // 接口声明的推送站点（传统 push_agent 无需显式声明）
     private int indexs; // 1 = 该源只用于搜索：首页点卡片直接跳搜索不进详情
     private int changeable = 1;
     private int filterable; // 是否可以站点选择
@@ -17,12 +17,10 @@ public class SourceBean {
     private String ext; // 扩展数据
     private String jar; // 自定义jar
     private ArrayList<String> categories = null; // 分类&排序
-    private int playerType; // 1 ijk 2 exo 10 mxplayer -1 以参数设置页面的为准
+    private int playerType; // 2 exo 10 mxplayer -1 以参数设置页面的为准
     private int timeout; // 站点播放信息获取超时，单位秒
     private String clickSelector; // 需要点击播放的嗅探站点selector   ddrk.me;#id
     private String style; // 展示风格
-    private String category; // 内容归属，如 短剧 / shortdrama（与列表 categories 不同）
-    private String genre; // 内容归属的另一种写法，如 shortdrama
     private int hide;
     private String header;
 
@@ -87,9 +85,7 @@ public class SourceBean {
     }
 
     public boolean isPush() {
-        return push == 1 || "push_agent".equals(getKey())
-                || (getApi().startsWith("/spider/")
-                    && ("nodejs_push".equals(getKey()) || "nodejs_push_agent".equals(getKey())));
+        return push == 1 || "push_agent".equals(getKey());
     }
 
     public void setPush(int push) {
@@ -161,10 +157,6 @@ public class SourceBean {
 
     public void setStyle(String style) { this.style = safeString(style); }
 
-    public String getCategory() { return safeString(category); }
-    public void setCategory(String category) { this.category = safeString(category); }
-    public String getGenre() { return safeString(genre); }
-    public void setGenre(String genre) { this.genre = safeString(genre); }
     public int getHide() { return hide; }
     public void setHide(int hide) { this.hide = hide; }
     public String getHeader() { return safeString(header); }
