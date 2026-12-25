@@ -20,8 +20,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,6 +41,124 @@ import java.util.Locale
 
 private val StarAmber = Color(0xFFF59E0B)
 private val StarAmberDeep = Color(0xFFD97706)
+
+// 内嵌版删除 PluginUiKit 后，星标组件仍需的几个视觉小件原样内联于此。
+@Composable
+@ReadOnlyComposable
+private fun pluginUiDark(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.4f
+
+@Composable
+@ReadOnlyComposable
+private fun opaquePluginSurface(): Color {
+    val surface = MaterialTheme.colorScheme.surfaceContainer
+    return if (surface.alpha >= 0.99f) surface else surface.copy(alpha = 1f)
+}
+
+private fun Modifier.pluginAmbientGlow(accent: Color, strength: Float = 0.14f): Modifier = drawBehind {
+    drawRect(
+        Brush.verticalGradient(
+            listOf(accent.copy(alpha = strength * 0.85f), Color.Transparent),
+            startY = 0f,
+            endY = size.height * 0.65f,
+        ),
+    )
+    drawRect(
+        Brush.radialGradient(
+            listOf(accent.copy(alpha = strength * 1.15f), Color.Transparent),
+            center = Offset(size.width, 0f),
+            radius = size.width * 0.95f,
+        ),
+    )
+}
+
+@Composable
+private fun PluginGlyph(icon: ImageVector, accent: Color, modifier: Modifier = Modifier, size: Dp = 42.dp, radius: Dp = 12.dp) {
+    val top = lerp(accent, Color.White, 0.14f)
+    val bottom = lerp(accent, Color.Black, 0.08f)
+    Box(
+        modifier.size(size).clip(themedShape(radius)).background(Brush.linearGradient(listOf(top, bottom))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, Modifier.size(size * 0.54f), tint = Color.White)
+    }
+}
+
+private enum class PluginButtonStyle { Primary, Tonal, Soft, Danger, Ghost }
+
+@Composable
+private fun PluginButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: PluginButtonStyle = PluginButtonStyle.Primary,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    height: Dp = 44.dp,
+    loading: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
+    val dark = pluginUiDark()
+    val (container, content) = when (style) {
+        PluginButtonStyle.Primary -> colors.primary to colors.onPrimary
+        PluginButtonStyle.Tonal -> colors.primary.copy(alpha = if (dark) 0.22f else 0.11f) to colors.primary
+        PluginButtonStyle.Soft -> colors.onSurface.copy(alpha = if (dark) 0.10f else 0.06f) to colors.onSurface
+        PluginButtonStyle.Danger -> colors.error to colors.onError
+        PluginButtonStyle.Ghost -> Color.Transparent to colors.primary
+    }
+    val shape = themedShape(height / 2)
+    val disabledContainer = if (container == Color.Transparent) Color.Transparent else colors.onSurface.copy(alpha = 0.06f)
+    Surface(
+        onClick = onClick,
+        enabled = enabled && !loading,
+        shape = shape,
+        color = if (enabled) container else disabledContainer,
+        contentColor = if (enabled) content else colors.onSurface.copy(alpha = 0.36f),
+        modifier = modifier.heightIn(min = height),
+    ) {
+        Row(
+            Modifier.padding(horizontal = if (height < 40.dp) 14.dp else 18.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
+            else if (icon != null) Icon(icon, null, Modifier.size(if (height < 40.dp) 16.dp else 18.dp))
+            if (loading || icon != null) Spacer(Modifier.width(7.dp))
+            Text(
+                text,
+                fontSize = if (height < 40.dp) 13.sp else 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+private enum class PluginTone { Neutral, Accent, Success, Warning, Danger }
+
+@Composable
+private fun toneColor(tone: PluginTone): Color = when (tone) {
+    PluginTone.Neutral -> MaterialTheme.colorScheme.onSurfaceVariant
+    PluginTone.Accent -> MaterialTheme.colorScheme.primary
+    PluginTone.Success -> if (pluginUiDark()) Color(0xFF4ADE80) else Color(0xFF16A34A)
+    PluginTone.Warning -> if (pluginUiDark()) Color(0xFFFBBF24) else Color(0xFFD97706)
+    PluginTone.Danger -> MaterialTheme.colorScheme.error
+}
+
+@Composable
+private fun PluginChip(text: String, tone: PluginTone = PluginTone.Neutral, icon: ImageVector? = null, modifier: Modifier = Modifier) {
+    val color = toneColor(tone)
+    val dark = pluginUiDark()
+    val background = if (tone == PluginTone.Neutral) MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.10f else 0.06f)
+        else color.copy(alpha = if (dark) 0.20f else 0.11f)
+    Row(
+        modifier.clip(CircleShape).background(background).padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) { Icon(icon, null, Modifier.size(12.dp), tint = color); Spacer(Modifier.width(3.dp)) }
+        Text(text, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
 
 private fun formatStarInt(value: Int?): String =
     value?.let { NumberFormat.getIntegerInstance(Locale.US).format(it) } ?: "—"
