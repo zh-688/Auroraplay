@@ -7,6 +7,18 @@ plugins {
 def buildPythonExe = project.findProperty('pythonExe') ?:
         (System.getProperty('os.name').toLowerCase().contains('windows') ? 'python' : 'python3')
 def pythonRequirements = file('requirements-lock.txt')
+def pyWheelDir = file(project.findProperty('pyWheelDir') ?: "${rootProject.projectDir}/build/pywheels")
+
+// jsonpath 只有源码包，Chaquopy 的 pip 不能现编，必须先打成本地 wheel。
+// CI 预先打好传入 pyWheelDir；本地没有时构建自动补打，免得手动跑一遍。
+tasks.register('buildJsonpathWheel', Exec) {
+    onlyIf {
+        !(pyWheelDir.listFiles()?.any { it.name.startsWith('jsonpath-') && it.name.endsWith('.whl') })
+    }
+    doFirst { pyWheelDir.mkdirs() }
+    commandLine buildPythonExe, '-m', 'pip', 'wheel', '--no-deps', '--no-cache-dir',
+            '--wheel-dir', pyWheelDir.absolutePath, 'jsonpath==0.82.2'
+}
 
 // Chaquopy's bytecode tasks don't track these environment variables themselves.
 // Include them so existing local outputs are rebuilt when reproducibility settings change.
@@ -17,6 +29,7 @@ tasks.configureEach { task ->
     }
     if (task.name.endsWith('PythonRequirements')) {
         inputs.file(pythonRequirements)
+        dependsOn tasks.named('buildJsonpathWheel')
     }
 }
 
@@ -37,8 +50,8 @@ android {
             }
             pip {
                 // jsonpath 只有源码包，Chaquopy 不能现编，用 build/pywheels 里的本地 wheel
-                def wheelDir = project.findProperty('pyWheelDir') ?: "${rootProject.projectDir}/build/pywheels"
-                if (file(wheelDir).isDirectory()) options "--find-links", file(wheelDir).absolutePath
+                // （buildJsonpathWheel 保证目录和 wheel 在装依赖前就绪）
+                options "--find-links", pyWheelDir.absolutePath
                 // 直接和传递依赖统一锁定，避免重复发布时自动升级插件内容。
                 options "--constraint", pythonRequirements.absolutePath
                 install "lxml"
