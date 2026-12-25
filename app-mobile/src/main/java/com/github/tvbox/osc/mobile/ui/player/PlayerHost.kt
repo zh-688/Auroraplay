@@ -140,7 +140,6 @@ import coil3.compose.AsyncImage
 import com.github.tvbox.osc.mobile.data.Episode
 import com.github.tvbox.osc.mobile.data.PlaySource
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
-import com.github.tvbox.osc.mobile.ui.danmaku.warmDanmakuAvatars
 import com.github.tvbox.osc.util.PlayerHelper
 import java.text.SimpleDateFormat
 import java.util.Date

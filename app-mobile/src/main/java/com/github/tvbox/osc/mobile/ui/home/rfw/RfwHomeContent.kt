@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +57,9 @@ import com.github.tvbox.osc.mobile.ui.theme.SystemBarIconPriority
 import com.github.tvbox.osc.mobile.data.VodItem
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
+
+/** 宿主可在全屏覆盖层保留首页组合时，暂停底下的轮播和预览。 */
+internal val LocalRfwHomeVisible = compositionLocalOf { true }
 
 /** 主题能触发的动作，宿主实现（与 PeekCustomHomeHost 的回调一一对应） */
 data class RfwHomeCallbacks(
