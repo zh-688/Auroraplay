@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.github.tvbox.osc.mobile.data.DetailInfo
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
+import com.github.tvbox.osc.mobile.ui.modern.ModernIconButton
 import com.github.tvbox.osc.mobile.ui.modern.ModernIcons
 import com.github.tvbox.osc.mobile.ui.modern.ModernPoster
 import com.github.tvbox.osc.mobile.ui.modern.SkeletonBox
@@ -43,6 +46,7 @@ import com.github.tvbox.osc.mobile.ui.modern.modernClick
 import com.github.tvbox.osc.mobile.ui.modern.modernPalette
 import com.github.tvbox.osc.mobile.ui.modern.rememberShimmerBrush
 import com.github.tvbox.osc.mobile.ui.theme.detailTitleFontSize
+import com.github.tvbox.osc.mobile.ui.theme.detailTitleLineHeight
 
 private val PosterW = 100.dp
 private val PosterH = 142.dp
@@ -180,4 +184,49 @@ private fun MetaChip(text: String, highlight: Boolean = false) {
             .background(if (highlight) Color(0xFFFF9F0A).copy(alpha = 0.16f) else palette.fill)
             .padding(horizontal = 7.dp, vertical = 2.dp),
     )
+}
+
+/** 详情面板正文：粗标题 + 元信息 + 分组卡片（备注 / 简介 / 演员 / 导演），可点超链接 */
+@Composable
+internal fun ColumnScope.ModernIntroSheetContent(
+    info: DetailInfo,
+    loading: Boolean,
+    onDismiss: () -> Unit,
+    onOpenLink: (VodLinkSpan) -> Unit,
+    /** 平级显示时不要底部面板那个抓手条 */
+    inline: Boolean = false,
+) {
+    val palette = modernPalette()
+    if (!inline) {
+        Box(Modifier.fillMaxWidth().padding(top = 7.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(width = 36.dp, height = 5.dp).clip(RoundedCornerShape(999.dp)).background(palette.fillStrong))
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("详情", color = palette.label, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        ModernIconButton(ModernIcons.Close, "关闭详情", onClick = onDismiss, size = 30.dp, iconSize = 15.dp, tint = palette.secondary)
+    }
+    Column(
+        Modifier
+            .weight(1f)
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 100.dp),
+    ) {
+        Text(info.name, color = palette.label, fontSize = detailTitleFontSize(18), lineHeight = detailTitleLineHeight(), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+        val meta = listOf(info.type, info.area, info.year.takeIf { it > 0 }?.toString().orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+        if (meta.isNotBlank()) Text(meta, color = palette.secondary, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, top = 3.dp))
+        listOf(
+            "备注" to info.remarks,
+            "简介" to if (loading) "正在加载简介…" else stripHtml(info.content).ifBlank { "暂无简介" },
+            "演职人员" to info.actor,
+            "导演" to info.director,
+        ).filter { it.second.isNotBlank() }.forEach { (title, content) ->
+            Spacer(Modifier.height(14.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(palette.fill).padding(14.dp)) {
+                Text(title, color = palette.secondary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                VodLinkText(text = stripHtml(content), fontSize = 14.5.sp, lineHeight = 22.sp, color = palette.label, onOpenLink = onOpenLink)
+            }
+        }
+    }
 }
