@@ -1,9 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.detail
 
 import android.net.Uri
+import androidx.compose.runtime.getValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.hasAnyAncestor
@@ -12,7 +12,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
@@ -26,7 +25,6 @@ import com.github.tvbox.osc.mobile.data.EpisodeDisplayMode
 import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.UiStyle
-import java.util.concurrent.TimeUnit
 import com.github.tvbox.osc.viewmodel.SourceViewModel
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -37,8 +35,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -97,8 +93,6 @@ class DetailDataTest {
                         onPlay = { pickedEpisodes += it }, onToggleReversed = vm::toggleReversed,
                         onToggleEpisodeLayout = vm::toggleEpisodeLayout,
                         onToggleSummary = vm::toggleSummary,
-                        onLoadRecommend = vm::loadRecommend, onQuickSearch = vm::quickSearchMulti,
-                        onOpenItem = {},
                     )
                 }
             }
@@ -107,69 +101,6 @@ class DetailDataTest {
             vm.open(VodItem("self", "测试片名", "", "", 2026, "电视剧", "中国", sourceKey, ""), "详情测试站源", onReady = {}, onError = {})
         }
         compose.waitUntil(8_000) { !vm.state.value.detailLoading && vm.state.value.info?.content == "完整简介" }
-    }
-
-    @Test fun missingCategoryUsesHomeRecommendationAndExcludesSelf() {
-        server.reply = { uri ->
-            if (uri.getQueryParameter("ids") != null) payload(vod("self", "测试片名"))
-            else JSONObject(payload(vod("self", "测试片名"), vod("rec", "首页推荐影片")))
-                .put("class", JSONArray().put(JSONObject().put("type_id", "drama").put("type_name", "电视剧"))).toString()
-        }
-        show()
-        compose.onNodeWithTag("detailTab3").performClick()
-        compose.waitUntil(8_000) { vm.state.value.recommend.isNotEmpty() }
-        assertFalse(vm.state.value.recommendLoading)
-        assertEquals(listOf("rec"), vm.state.value.recommend.map { it.id })
-        compose.onNodeWithText("首页推荐影片").assertIsDisplayed()
-        assertTrue(server.requests.none { it.getQueryParameter("t") == "0" || it.getQueryParameter("t") == "self" })
-    }
-
-    @Test fun emptyHomeFallsBackToActualStringCategory() {
-        server.reply = { uri ->
-            when {
-                uri.getQueryParameter("ids") != null -> payload(vod("self", "测试片名"))
-                uri.getQueryParameter("t") == "drama-list" -> payload(vod("category-rec", "分类推荐影片"))
-                else -> JSONObject(payload()).put("class", JSONArray().put(
-                    JSONObject().put("type_id", "drama-list").put("type_name", "电视剧"),
-                )).toString()
-            }
-        }
-        show()
-        compose.onNodeWithTag("detailTab3").performClick()
-        compose.waitUntil(8_000) { vm.state.value.recommend.isNotEmpty() }
-        compose.onNodeWithText("分类推荐影片").assertIsDisplayed()
-        assertTrue(server.requests.any { it.getQueryParameter("t") == "drama-list" })
-    }
-
-    @Test fun successfulQuickSearchReachesLiveDataAndPosterGrid() {
-        server.reply = { uri ->
-            if (uri.getQueryParameter("wd") != null) payload(vod("search", "快搜结果影片"))
-            else payload(vod("self", "测试片名"))
-        }
-        show()
-        compose.onNodeWithTag("detailTab4").performClick()
-        compose.waitUntil(8_000) { vm.state.value.searchResults.isNotEmpty() }
-        assertFalse(vm.state.value.searchLoading)
-        compose.onNodeWithText("快搜结果影片").assertIsDisplayed()
-        assertTrue(server.requests.any { it.getQueryParameter("quick") == "true" })
-        assertTrue(server.requests.none { it.getQueryParameter("quick") == "false" })
-    }
-
-    @Test fun emptyQuickSearchFallsBackToFullSearchWithCorrectChineseKeyword() {
-        server.reply = { uri ->
-            when {
-                uri.getQueryParameter("quick") == "true" -> payload()
-                uri.getQueryParameter("quick") == "false" -> payload(vod("full", "完整搜索结果"))
-                else -> payload(vod("self", "测试片名"))
-            }
-        }
-        show()
-        compose.onNodeWithTag("detailTab4").performClick()
-        compose.waitUntil(8_000) { vm.state.value.searchResults.isNotEmpty() }
-        compose.onNodeWithText("完整搜索结果").assertIsDisplayed()
-        val searches = server.requests.filter { it.getQueryParameter("wd") != null }
-        assertEquals(listOf("true", "false"), searches.map { it.getQueryParameter("quick") })
-        assertTrue(searches.all { it.getQueryParameter("wd") == "测试片名" })
     }
 
     private fun withSeries(verify: () -> Unit) {

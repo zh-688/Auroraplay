@@ -115,7 +115,7 @@ class FullscreenOverlayTest {
                     KoreplayTheme(ThemeConfig(accent = seed.intValue)) {
                         DetailScreen(state, "overlay-test", onBack = {}, onRetry = {}, onSelectSource = {},
                             onSelectEpisode = {}, onPlay = {}, onToggleReversed = {}, onToggleEpisodeLayout = {},
-                            onToggleSummary = {}, onLoadRecommend = {}, onQuickSearch = {}, onOpenItem = {})
+                            onToggleSummary = {})
                     }
                 }
             }

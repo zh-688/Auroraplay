@@ -1,7 +1,5 @@
 package com.github.tvbox.osc.mobile.ui.detail
 
-import com.github.tvbox.osc.mobile.ui.EmptyState
-
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import com.github.tvbox.osc.mobile.ui.theme.detailTitleFontSize
@@ -15,7 +13,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.core.view.WindowCompat
 import com.github.tvbox.osc.mobile.ui.player.DmOffIcon
 import com.github.tvbox.osc.mobile.ui.player.DmOnIcon
@@ -26,7 +23,6 @@ import com.github.tvbox.osc.mobile.ui.player.PlayerSession
 import com.github.tvbox.osc.mobile.ui.player.EpisodeNameOverlay
 import com.github.tvbox.osc.mobile.ui.player.LocalPlayerPanelInline
 import com.github.tvbox.osc.mobile.ui.player.isPagePanel
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -64,36 +60,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import com.github.tvbox.osc.mobile.ui.player.EpisodesPerPage
 import com.github.tvbox.osc.mobile.ui.player.episodeRangeLabel
 import com.github.tvbox.osc.mobile.ui.player.rememberEpisodePanelPaging
 import com.github.tvbox.osc.mobile.ui.player.rememberSelectionRowState
-import com.github.tvbox.osc.mobile.ui.player.revealEpisode
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ManageSearch
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Source
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -105,8 +90,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -136,18 +119,14 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -166,8 +145,6 @@ import com.github.tvbox.osc.mobile.data.EpisodeDisplayMode
 import com.github.tvbox.osc.mobile.data.episodeLabel
 import com.github.tvbox.osc.mobile.data.LoadPhase
 import com.github.tvbox.osc.mobile.data.PlaySource
-import com.github.tvbox.osc.mobile.data.VodItem
-import com.github.tvbox.osc.mobile.ui.home.PosterCard
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 import com.github.tvbox.osc.mobile.ui.image.rememberBackdropLightIcons
 import com.github.tvbox.osc.mobile.ui.theme.SystemBarIconClaim
@@ -212,7 +189,7 @@ private fun InlineDetailSlot(visible: Boolean, content: @Composable () -> Unit) 
     }
 }
 
-/** 详情页：播放框和页签固定，只有页签里的内容各自滚动 */
+/** 详情页：播放框和简介页签行固定，简介内容滚动 */
 @Composable
 fun DetailScreen(
     state: DetailUiState,
@@ -229,10 +206,6 @@ fun DetailScreen(
     onToggleReversed: () -> Unit,
     onToggleEpisodeLayout: () -> Unit,
     onToggleSummary: () -> Unit,
-    onLoadRecommend: () -> Unit,
-    onQuickSearch: (String) -> Unit,
-    onQuickSelectSource: (Int) -> Unit = {},
-    onOpenItem: (VodItem) -> Unit,
     onOpenVodLink: (VodLinkSpan) -> Unit = {},
     isFavorite: Boolean = false,
     onToggleFavorite: () -> Unit = {},
@@ -283,10 +256,7 @@ fun DetailScreen(
             else -> scheme.background.isDarkTone()
         },
     )
-    val tabs = remember { listOf("简介", "推荐", "快搜") }
-    val recommendTabIndex = tabs.indexOf("推荐")
-    val quickSearchTabIndex = tabs.indexOf("快搜")
-    var tab by remember(tabs) { mutableIntStateOf(0) }
+    val tabs = remember { listOf("简介") }
     var posterOpen by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf(false) }
     // 画中画：进出由播放器回调，pip 中整页只留视频
@@ -358,14 +328,6 @@ fun DetailScreen(
     LaunchedEffect(state.message) {
         if (state.message.isNotBlank()) {
             AppToast.show(context, state.message)
-        }
-    }
-
-    LaunchedEffect(tab, state.info?.sourceKey, state.info?.id, state.detailLoading) {
-        if (state.detailLoading) return@LaunchedEffect
-        when (tab) {
-            recommendTabIndex -> onLoadRecommend()
-            quickSearchTabIndex -> onQuickSearch(state.searchKeyword.ifBlank { state.info?.name.orEmpty() })
         }
     }
 
@@ -548,8 +510,8 @@ fun DetailScreen(
                     ModernDetailTabRow(
                         tabs = tabs,
                         immersive = immersive,
-                        selected = tab,
-                        onSelect = { tab = it },
+                        selected = 0,
+                        onSelect = {},
                         danmakuOn = session.danmakuOn,
                         onToggleDanmaku = { session.toggleDanmaku() },
                         onDanmakuSearch = { playerSheet = PlayerSheet.DanmakuSearch },
@@ -559,8 +521,8 @@ fun DetailScreen(
                 } else DetailTabRow(
                     tabs = tabs,
                     immersive = immersive,
-                    selected = tab,
-                    onSelect = { tab = it },
+                    selected = 0,
+                    onSelect = {},
                     danmakuOn = session.danmakuOn,
                     onToggleDanmaku = { session.toggleDanmaku() },
                     onDanmakuSearch = { playerSheet = PlayerSheet.DanmakuSearch },
@@ -606,21 +568,9 @@ fun DetailScreen(
                     else -> Box(
                         Modifier
                             .fillMaxSize()
-                            .clipToBounds()
-                            .then(
-                                // 剧情页签沿用照片背景，只叠 6% 黑色调；
-                                // 白字白玻璃由外层暗色 MaterialTheme 提供
-                                if (tab != 0 && immersive) Modifier.background(Color.Black.copy(alpha = 0.06f)) else Modifier,
-                            ),
+                            .clipToBounds(),
                     ) {
-                        // Tab 内容不做整页横向位移，避免旧页面在切换时残留在视口内。
-                        AnimatedContent(
-                            targetState = tab,
-                            transitionSpec = { AppMotion.tabSwitch() },
-                            label = "detailTab",
-                        ) { current ->
-                        when (current) {
-                        0 -> IntroTab(
+                        IntroTab(
                             state = state,
                             immersive = immersive,
                             playing = { session.playing },
@@ -634,25 +584,6 @@ fun DetailScreen(
                             onShowPoster = { posterOpen = true },
                             onOpenLink = onOpenVodLink,
                         )
-
-                        recommendTabIndex -> ItemGridTab(
-                            items = state.recommend,
-                            loading = state.recommendLoading,
-                            emptyText = state.recommendMessage.ifBlank { "暂无推荐" },
-                            onRetry = onLoadRecommend,
-                            onOpenItem = onOpenItem,
-                        )
-
-                        quickSearchTabIndex -> QuickSearchTab(
-                            state = state,
-                            onSearch = onQuickSearch,
-                            onSelectSource = onQuickSelectSource,
-                            onOpenItem = onOpenItem,
-                        )
-
-                        else -> EmptyTab(tabs.getOrElse(current) { "" })
-                        }
-                        }
                     }
                 }
                 }
@@ -1072,369 +1003,6 @@ private fun IntroTab(
                 panel.placeRelative(0, intro.height)
             }
         }
-    }
-}
-
-@Composable
-private fun ItemGridTab(
-    items: List<VodItem>,
-    loading: Boolean,
-    emptyText: String,
-    onOpenItem: (VodItem) -> Unit,
-    onRetry: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    if (loading) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                color = scheme.primary,
-                strokeWidth = 2.dp,
-                modifier = Modifier.size(26.dp),
-            )
-        }
-        return
-    }
-    if (items.isEmpty() && com.github.tvbox.osc.mobile.ui.theme.isModernUi()) {
-        Box(Modifier.fillMaxSize().padding(top = 36.dp), contentAlignment = Alignment.TopCenter) {
-            com.github.tvbox.osc.mobile.ui.modern.ModernEmpty(
-                icon = com.github.tvbox.osc.mobile.ui.modern.ModernIcons.Tv,
-                title = emptyText,
-                actions = { com.github.tvbox.osc.mobile.ui.modern.ModernButton("重试", onClick = onRetry, prominent = false, height = 38.dp) },
-            )
-        }
-        return
-    }
-    if (items.isEmpty()) {
-        Column(Modifier.fillMaxSize().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = emptyText,
-                fontSize = 13.sp,
-                color = scheme.onSurfaceVariant,
-            )
-            TextButton(onClick = onRetry) { Text("重试") }
-        }
-        return
-    }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-    // 窄屏三列，横屏/平板按页签区宽度加列
-    val columns = if (maxWidth < 480.dp) 3 else com.github.tvbox.osc.mobile.ui.adaptive.adaptiveColumns(maxWidth - 32.dp, 110.dp, 10.dp, min = 3, max = 8)
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(columns),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        items(items.size) { index ->
-            val item = items[index]
-            PosterCard(item = item, onClick = { onOpenItem(item) }, onLongClick = {})
-        }
-    }
-    }
-}
-
-/** 快搜：胶囊输入框+圆形搜索按钮 / 站源 chips / 按源分组小卡网格 */
-@Composable
-private fun QuickSearchTab(
-    state: DetailUiState,
-    onSearch: (String) -> Unit,
-    onSelectSource: (Int) -> Unit,
-    onOpenItem: (VodItem) -> Unit,
-) {
-    if (com.github.tvbox.osc.mobile.ui.theme.isModernUi()) {
-        ModernQuickSearchTab(state, onSearch, onSelectSource, onOpenItem)
-        return
-    }
-    val scheme = MaterialTheme.colorScheme
-    val keyboard = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    var keyword by remember(state.info?.id) {
-        mutableStateOf(state.quickKeyword.ifBlank { state.info?.name.orEmpty() })
-    }
-    // 回车和搜索按钮同一套：收键盘放焦点再发请求，结果不被输入法挡
-    fun submit() {
-        val word = keyword.trim()
-        if (word.isEmpty()) return
-        keyboard?.hide()
-        focusManager.clearFocus()
-        onSearch(word)
-    }
-    Column(Modifier.fillMaxSize()) {
-        // 搜索栏
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(scheme.surfaceContainerHighest.copy(alpha = 0.6f))
-                    .border(1.dp, scheme.outline.copy(alpha = 0.1f), RoundedCornerShape(20.dp))
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Rounded.Search,
-                    contentDescription = null,
-                    tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-                Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    androidx.compose.foundation.text.BasicTextField(
-                        value = keyword,
-                        onValueChange = { keyword = it },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 14.sp,
-                            color = scheme.onSurface,
-                        ),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { submit() }),
-                        decorationBox = { inner ->
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                                Box(Modifier.fillMaxWidth().padding(end = 24.dp)) {
-                                    if (keyword.isEmpty()) {
-                                        Text(
-                                            "输入关键词搜索...",
-                                            fontSize = 14.sp,
-                                            color = scheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                        )
-                                    }
-                                    inner()
-                                }
-                            }
-                        },
-                    )
-                }
-                if (keyword.isNotEmpty()) {
-                    Icon(
-                        Icons.Rounded.Clear,
-                        contentDescription = "清空",
-                        tint = scheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clickable { keyword = "" },
-                    )
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            // 圆形搜索按钮
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(scheme.primary)
-                    .clickable { submit() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Search,
-                    contentDescription = "搜索",
-                    tint = scheme.onPrimary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-        // 站源 chips 栏（搜索中左侧显示指示器；44dp 高）
-        if (state.quickSearching || state.quickResults.isNotEmpty()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .padding(bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (state.quickSearching) {
-                    Row(
-                        Modifier.padding(start = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(
-                            color = scheme.primary,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            "搜索中",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = scheme.primary,
-                        )
-                    }
-                }
-                androidx.compose.foundation.lazy.LazyRow(
-                    Modifier.weight(1f),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    itemsIndexed(state.quickResults) { index, result ->
-                        val isSelected = state.quickSelected == index
-                        Row(
-                            Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(
-                                    if (isSelected) scheme.primary
-                                    else scheme.surfaceContainerHighest.copy(alpha = 0.7f),
-                                )
-                                .clickable { onSelectSource(index) }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                result.sourceName,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (isSelected) scheme.onPrimary else scheme.onSurface,
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Box(
-                                Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (isSelected) scheme.onPrimary.copy(alpha = 0.2f)
-                                        else scheme.primary.copy(alpha = 0.15f),
-                                    )
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    "${result.items.size}",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) scheme.onPrimary else scheme.primary,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        // 结果网格：ratio 0.72、备注右上角徽标、28dp 文字区
-        Box(Modifier.weight(1f)) {
-            val selected = state.quickResults.getOrNull(state.quickSelected)
-            when {
-                state.quickSearching && selected == null ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = scheme.primary, strokeWidth = 3.dp, modifier = Modifier.size(32.dp))
-                    }
-                selected == null ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        EmptyState(
-                            icon = Icons.Rounded.Search,
-                            title = "暂无搜索结果",
-                            message = "换个片名试试，结果会按站源分组",
-                            compact = true,
-                        )
-                    }
-                else -> BoxWithConstraints(Modifier.fillMaxSize()) {
-                    // 列数按页签区实际宽度算（横屏分栏后比屏宽窄）
-                    val columns = kotlin.math.ceil(((maxWidth - 24.dp - 8.dp) / (120.dp + 8.dp)).toDouble())
-                        .toInt().coerceAtLeast(2)
-                    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                        columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(columns),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                            start = 12.dp, end = 12.dp, top = 8.dp, bottom = 100.dp,
-                        ),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        items(selected.items.size) { index ->
-                            QuickSearchCard(item = selected.items[index], onOpen = { onOpenItem(selected.items[index]) })
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** 快搜小卡：封面 0.72 + 右上备注徽标 + 单行标题 */
-@Composable
-private fun QuickSearchCard(item: VodItem, onOpen: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onOpen),
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(0.72f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(scheme.surfaceVariant),
-        ) {
-            if (item.pic.isNotEmpty()) {
-                coil3.compose.AsyncImage(
-                    model = com.github.tvbox.osc.mobile.ui.image.rememberPicModel(item.pic),
-                    contentDescription = item.name,
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Icon(
-                    Icons.Rounded.Movie,
-                    contentDescription = null,
-                    tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp).align(Alignment.Center),
-                )
-            }
-            if (item.note.isNotEmpty()) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .widthIn(max = 92.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(scheme.primary.copy(alpha = 0.92f))
-                        .padding(horizontal = 5.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        stripHtmlTag(item.note),
-                        color = scheme.onPrimary,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(30.dp)
-                .padding(start = 6.dp, top = 6.dp, end = 6.dp, bottom = 2.dp),
-        ) {
-            Text(
-                stripHtmlTag(item.name),
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-private fun stripHtmlTag(text: String): String = text.replace(Regex("<[^>]*>"), "")
-
-@Composable
-private fun EmptyTab(title: String) {
-    val scheme = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Text(
-            text = "「$title」还没有接入",
-            fontSize = 13.sp,
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 40.dp),
-        )
     }
 }
 

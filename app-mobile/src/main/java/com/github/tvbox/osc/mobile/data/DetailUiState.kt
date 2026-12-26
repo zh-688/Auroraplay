@@ -163,13 +163,6 @@ data class PlayRequest(
     val externalSubtitles: List<ExternalSubtitle> = emptyList(),
 )
 
-/** 快搜单站源结果 */
-data class QuickSourceResult(
-    val sourceKey: String,
-    val sourceName: String,
-    val items: List<VodItem>,
-)
-
 enum class EpisodeDisplayMode(val label: String) {
     SHORT("短集名"), SOURCE("源集名");
 
@@ -200,22 +193,10 @@ data class DetailUiState(
     val resolving: Boolean = false,
     /** 内嵌播放框里正在播的地址 */
     val inlinePlay: PlayRequest? = null,
-    val recommend: List<VodItem> = emptyList(),
-    val recommendLoading: Boolean = false,
-    val recommendMessage: String = "",
-    val searchKeyword: String = "",
-    val searchResults: List<VodItem> = emptyList(),
-    val searchLoading: Boolean = false,
-    val searchMessage: String = "",
     /** 当前播放线路关联的详情展示数据，播放列表仍保留基础详情。 */
     val displayInfo: DetailInfo? = null,
     /** 已收藏 */
     val isFavorite: Boolean = false,
-    /** 快搜：全站源并发结果按源分组 */
-    val quickKeyword: String = "",
-    val quickSearching: Boolean = false,
-    val quickResults: List<QuickSourceResult> = emptyList(),
-    val quickSelected: Int = 0,
 ) {
     val currentSource: PlaySource? get() = sources.getOrNull(sourceIndex)
 

@@ -70,7 +70,7 @@ class PlayerBrightnessTest {
                 activity.setContent { KoreplayTheme {
                     if (playing.value) DetailScreen(state, "brightness", onBack = { playing.value = false }, onRetry = {},
                         onSelectSource = {}, onSelectEpisode = {}, onPlay = {}, onToggleReversed = {}, onToggleEpisodeLayout = {},
-                        onToggleSummary = {}, onLoadRecommend = {}, onQuickSearch = {}, onOpenItem = {}) else Text("首页")
+                        onToggleSummary = {}) else Text("首页")
                 } }
             }
             val controls = hasContentDescription("进入全屏")

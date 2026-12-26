@@ -6,7 +6,6 @@ import com.github.tvbox.osc.data.AppDataManager
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.viewModelScope
 import com.github.tvbox.osc.api.ApiConfig
-import com.github.tvbox.osc.bean.AbsXml
 import com.github.tvbox.osc.bean.Movie
 import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
@@ -24,7 +23,6 @@ import com.orhanobut.hawk.Hawk
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
@@ -39,25 +37,12 @@ import xyz.doikki.videoplayer.exo.ExoMediaSourceHelper
 class DetailViewModel : ViewModel() {
 
     private var detailJob: Job? = null
-    private var recommendJob: Job? = null
-    private var searchJob: Job? = null
-    private var quickJob: Job? = null
     private var playJob: Job? = null
     private var linkedDetailJob: Job? = null
     private var detailRequestId = 0
     private var playRequestId = 0
     private var resolvingTarget: Triple<String, String, String>? = null
     private val pushRedirects = LinkedHashSet<String>()
-    private var quickSession = 0
-
-    /** 快搜/搜索页共用的多站源并发上限为 10 */
-    private val searchSemaphore = kotlinx.coroutines.sync.Semaphore(10)
-
-    /** 快搜「搜索中」最多亮这么久，没回完的源在后台继续补结果 */
-    private val quickHintMillis = 8_000L
-
-    /** 单站源快搜等回包的时长 */
-    private val quickSourceTimeoutMillis = 15_000L
 
     private fun savedEpisodeMode(): EpisodeDisplayMode {
         val saved = Hawk.get<String?>(EPISODE_DISPLAY_MODE_KEY, null)
@@ -87,7 +72,6 @@ class DetailViewModel : ViewModel() {
         pushRedirects.clear()
         linkedDetailCache.clear()
         linkedDetailJob?.cancel()
-        endQuickSearch()
         pendingResumePosition = 0L
         pendingResumeEpisode = -1
         _state.value = DetailUiState(phase = LoadPhase.Loading, episodeDisplayMode = _state.value.episodeDisplayMode)
@@ -121,19 +105,10 @@ class DetailViewModel : ViewModel() {
         ++playRequestId
         resolvingTarget = null
         pushRedirects.clear()
-        endQuickSearch()
         _openingItem.value = null
         detailJob?.cancel()
-        recommendJob?.cancel()
-        searchJob?.cancel()
         playJob?.cancel()
         linkedDetailJob?.cancel()
-    }
-
-    /** 结束快搜会话：还在跑的源回包直接丢弃 */
-    private fun endQuickSearch() {
-        ++quickSession
-        quickJob?.cancel()
     }
 
     fun retry() {
@@ -199,8 +174,6 @@ class DetailViewModel : ViewModel() {
                 val resolvedSourceName = if (resolvedSourceKey == sourceKey) sourceName
                     else sourceNameOf(resolvedSourceKey).ifBlank { sourceName }
                 if (openingItem != null) {
-                    recommendJob?.cancel()
-                    searchJob?.cancel()
                     playJob?.cancel()
                     _state.value = DetailUiState(phase = LoadPhase.Ready, episodeDisplayMode = _state.value.episodeDisplayMode)
                 }
@@ -304,131 +277,6 @@ class DetailViewModel : ViewModel() {
                 if (requestId == detailRequestId) _openingItem.value = null
             }
         }
-    }
-
-    /** 优先同分类；分类缺失或空时，按 T4 用首页推荐、首页分类兜底。 */
-    fun loadRecommend() {
-        val info = _state.value.info ?: return
-        if (_state.value.detailLoading || _state.value.recommendLoading || _state.value.recommend.isNotEmpty()) return
-        _state.update { it.copy(recommendLoading = true, recommendMessage = "") }
-        recommendJob = viewModelScope.launch {
-            try {
-                val category = info.tid.takeIf { it.isNotBlank() && it != "0" }
-                val result = category?.let { categoryResult(info.sourceKey, it) }
-                var received = result != null
-                fun eligible(videos: List<Movie.Video>) = videos.filter {
-                    !it.id.isNullOrBlank() && it.id != info.id && it.tag != "folder"
-                }.distinctBy { it.id }
-                var videos = eligible(result?.movie?.videoList.orEmpty())
-                if (videos.isEmpty()) {
-                    val source = SourceViewModel()
-                    val home = source.sortResult.request { withContext(Dispatchers.IO) { source.getSort(info.sourceKey) } }
-                    received = received || home != null
-                    videos = eligible(home?.videoList.orEmpty() + home?.list?.videoList.orEmpty())
-                    if (videos.isEmpty()) {
-                        val fallback = home?.classes?.sortList.orEmpty()
-                            .filter { !it.id.isNullOrBlank() && it.id != "0" && it.id != category }
-                            .let { classes -> classes.firstOrNull { it.name == info.type } ?: classes.firstOrNull() }
-                        if (fallback != null) {
-                            val fallbackResult = categoryResult(info.sourceKey, fallback.id)
-                            received = received || fallbackResult != null
-                            videos = eligible(fallbackResult?.movie?.videoList.orEmpty())
-                        }
-                    }
-                }
-                _state.update {
-                    it.copy(recommend = videos.map { video -> video.toVodItem(info.sourceKey) }, recommendLoading = false,
-                        recommendMessage = if (received) "" else "推荐加载失败，请重试")
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _state.update { it.copy(recommendLoading = false, recommendMessage = "推荐加载失败，请重试") }
-            }
-        }
-    }
-
-    /**
-     * 快搜：所有可搜索源并发搜索、按源分组，首页当前源排最前；
-     * 结果按返回顺序追加，源 chips 切换查看。
-     */
-    fun quickSearchMulti(keywordRaw: String?) {
-        val info = _state.value.info ?: return
-        val word = (keywordRaw ?: info.name).trim()
-        if (word.isEmpty()) return
-        // 同关键词且已在搜/已有结果时不重复发
-        val current = _state.value
-        if (word == current.quickKeyword && (current.quickSearching || current.quickResults.isNotEmpty())) return
-        val mySession = ++quickSession
-        quickJob?.cancel()
-        _state.update {
-            it.copy(
-                quickKeyword = word, quickSearching = true,
-                quickResults = emptyList(), quickSelected = 0,
-            )
-        }
-        quickJob = viewModelScope.launch {
-            val beans = runCatching {
-                ApiConfig.get().sourceBeanList.orEmpty().filter { it.isSearchable() }
-            }.getOrDefault(emptyList())
-            val ordered = beans.sortedByDescending { it.key == info.sourceKey }
-            val jobs = ordered.map { bean ->
-                launch {
-                    searchSemaphore.withPermit {
-                        quickSearchSource(bean.key, bean.name, word, info.sourceKey, mySession)
-                    }
-                }
-            }
-            // 慢源不拖指示器：到点先收起，晚到的分组照常补进来
-            withTimeoutOrNull(quickHintMillis) { jobs.forEach { it.join() } }
-            if (mySession == quickSession) {
-                _state.update { it.copy(quickSearching = false) }
-            }
-        }
-    }
-
-    /** 单站源快搜：先返回的先回填（当前站源的分组始终排最前） */
-    private suspend fun quickSearchSource(
-        sourceKey: String,
-        sourceName: String,
-        word: String,
-        currentKey: String,
-        mySession: Int,
-    ) {
-        val items = try {
-            val source = SourceViewModel()
-            val xml = source.detailFallbackSearchResult.request(quickSourceTimeoutMillis) {
-                withContext(Dispatchers.IO) {
-                    source.getDetailFallbackSearch(sourceKey, word, "q$mySession")
-                }
-            }
-            xml?.movie?.videoList.orEmpty()
-                .filter { !it.id.isNullOrBlank() && it.tag != "folder" }
-                .distinctBy { it.id }
-                .map { video -> video.toVodItem(sourceKey) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyList()
-        }
-        if (items.isEmpty() || mySession != quickSession) return
-        _state.update { st ->
-            val entry = QuickSourceResult(sourceKey, sourceName, items)
-            val list = st.quickResults.toMutableList()
-            if (sourceKey == currentKey) list.add(0, entry) else list.add(entry)
-            st.copy(quickResults = list)
-        }
-    }
-
-    fun selectQuickSource(index: Int) {
-        if (index in _state.value.quickResults.indices) {
-            _state.update { it.copy(quickSelected = index) }
-        }
-    }
-
-    private suspend fun categoryResult(sourceKey: String, categoryId: String): AbsXml? {
-        val source = SourceViewModel()
-        return source.listResult.request { withContext(Dispatchers.IO) { source.getList(sourceKey, categoryId) } }
     }
 
     /** 先注册观察者再发请求，避免同步结果/缓存回调丢失；每个请求实例隔离旧回包。 */
@@ -949,20 +797,6 @@ class DetailViewModel : ViewModel() {
             RoomDataManger.setVodCollect(info.sourceKey, vodInfo, saved)
         }
     }
-
-    private fun com.github.tvbox.osc.bean.Movie.Video.toVodItem(sourceKey: String) = VodItem(
-        id = id.orEmpty(),
-        name = name.orEmpty(),
-        pic = pic.orEmpty(),
-        note = note.orEmpty(),
-        year = year,
-        type = type.orEmpty(),
-        area = area.orEmpty(),
-        sourceKey = sourceKey,
-        tag = tag.orEmpty(),
-        yearText = yearText.orEmpty(),
-        action = action,
-    )
 
 }
 

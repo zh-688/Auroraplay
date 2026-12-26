@@ -1,15 +1,14 @@
 package com.github.tvbox.osc.mobile.ui.detail
 
 import android.graphics.Bitmap
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,9 +18,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.tvbox.osc.mobile.data.DetailInfo
 import com.github.tvbox.osc.mobile.data.DetailUiState
@@ -53,7 +49,6 @@ class DetailScrollTest {
                     onToggleReversed = { state = state.copy(reversed = !state.reversed) },
                     onToggleEpisodeLayout = { state = state.copy(episodeDisplayMode = state.episodeDisplayMode.next()) },
                     onToggleSummary = { state = state.copy(summaryExpanded = !state.summaryExpanded) },
-                    onLoadRecommend = {}, onQuickSearch = {}, onOpenItem = {},
                 )
             }
         }
@@ -141,7 +136,7 @@ class DetailScrollTest {
         assertClose("关闭简介面板后保持限位", viewport.top, sourceTop)
     }
 
-    @Test fun introClickOpensFullPanelAndSelectedTabHasLargerText() {
+    @Test fun introClickOpensFullPanel() {
         show()
         val before = sourceTop
         compose.onNodeWithTag("detailIntroInfo").performClick()
@@ -153,27 +148,6 @@ class DetailScrollTest {
         compose.onNodeWithTag("detailIntroSheet").assertDoesNotExist()
         assertClose("简介面板不改变外层位置", before, sourceTop)
 
-        fun textSize(label: String): Float {
-            val results = mutableListOf<TextLayoutResult>()
-            compose.onNodeWithText(label).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
-            return results.single().layoutInput.style.fontSize.value
-        }
-        fun assertTabBaselines() {
-            val baselines = listOf("简介", "推荐", "快搜").map { label ->
-                val node = compose.onNodeWithText(label)
-                val results = mutableListOf<TextLayoutResult>()
-                node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
-                node.fetchSemanticsNode().boundsInRoot.top + results.single().firstBaseline
-            }
-            baselines.forEach { assertClose("不同字号页签共用基线", baselines.first(), it) }
-        }
-        assertTrue("简介选中字号更大", textSize("简介") > textSize("推荐"))
-        assertTabBaselines()
-        saveScreenshot("detail-tab-baselines.png")
-        compose.onNodeWithTag("detailTab3").performClick()
-        compose.onNodeWithTag("detailTab3").assertIsSelected()
-        assertTrue("选中状态跟随页签", textSize("推荐") > textSize("简介"))
-        assertTabBaselines()
     }
 
     private fun saveScreenshot(name: String) {

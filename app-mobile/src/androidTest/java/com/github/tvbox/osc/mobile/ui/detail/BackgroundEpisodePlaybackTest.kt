@@ -105,9 +105,6 @@ class BackgroundEpisodePlaybackTest {
                     onToggleReversed = vm::toggleReversed,
                     onToggleEpisodeLayout = vm::toggleEpisodeLayout,
                     onToggleSummary = vm::toggleSummary,
-                    onLoadRecommend = {},
-                    onQuickSearch = {},
-                    onOpenItem = {},
                 )
             }
         }
