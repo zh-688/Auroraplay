@@ -94,9 +94,16 @@ android {
         buildConfig true
     }
 
-    // 原生库打进入包时压缩
+    // 原生库与 dex 打进入包时压缩。
+    // dex：minSdk>=28 时 AGP 默认不压缩 dex（安装占用更小、下载大小相近），
+    // 但本地侧载的 APK 文件会虚涨约 11MB（2026-12-26 minSdk 26→29 后实测 23.6→34.6MB，
+    // Analyze 的 Download Size 仍 23.1MB）；强制旧式压缩让文件回到 23MB 量级，
+    // 代价是安装时多一步解压、安装占用略增，运行速度无影响。
     packaging {
         jniLibs {
+            useLegacyPackaging true
+        }
+        dex {
             useLegacyPackaging true
         }
     }
