@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DashboardCustomize
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Image
@@ -24,6 +26,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -95,8 +99,11 @@ private fun formatBufferSeconds(ms: Int): String =
 private val ScaleChoices = (0..5).map { Choice(it, PlayerHelper.getScaleName(it)) }
 private val SeekChoices = listOf(5, 10, 15, 30).map { Choice(it, "${it}秒") }
 private val LongPressChoices = listOf(2f, 3f, 4f).map { Choice(it, "${it.toInt()}.0x") }
+/** 播放设置的二级页：枢纽页只放分组入口，细项都在各自页面里 */
+private enum class PlaybackSection { Hub, Render, Buffer, Behavior, Gesture, Subtitle, Danmaku, Pip, Background }
+
 /**
- * 设置 → 播放设置：渲染与解码 / 画中画 / 后台与音频 / 播放行为 / 手势。
+ * 设置 → 播放设置：枢纽页（界面 / 播放 / 字幕与弹幕 / 小窗与后台）+ 二级页。
  * 改动在下次起播时生效（手势、画中画开关即时生效）。
  */
 @Composable
@@ -163,71 +170,147 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    SettingsPage(
-        title = "播放设置",
-        onBack = onBack,
-        actions = { SettingsTopAction("恢复默认", onClick = { showReset = true }) },
-    ) {
+    var section by remember { mutableStateOf(PlaybackSection.Hub) }
+    androidx.activity.compose.BackHandler(enabled = section != PlaybackSection.Hub) {
+        section = PlaybackSection.Hub
+    }
+
+    when (section) {
+        PlaybackSection.Hub -> SettingsPage(
+            title = "播放设置",
+            onBack = onBack,
+            actions = { SettingsTopAction("恢复默认", onClick = { showReset = true }) },
+        ) {
         SettingsGroup(
-            "播放器界面",
+            "界面",
             footer = if (controlStyle.value == PlaybackPrefs.STYLE_CINEMA) {
                 "影院：iOS 版式，中央大播放键 + 上下集，全宽进度条按住变粗、全屏标片头片尾；功能与经典相同。"
             } else {
                 "经典：原有的控件布局。切换后正在播放的视频即时生效，播放器「更多设置」里也能切。"
             },
         ) {
-            SettingsBlock(divider = false) {
+            SettingsBlock {
                 SettingsChoices(
                     listOf(PlaybackPrefs.STYLE_CLASSIC to "经典", PlaybackPrefs.STYLE_CINEMA to "影院"),
                     controlStyle.value,
                     { controlStyle.set(it) },
                 )
             }
-        }
-
-        SettingsGroup("播放界面按钮") {
             val hiddenCount = PlaybackPrefs.ChromeButton.entries.count { !PlaybackPrefs.chromeVisible(it) }
             SettingsRow(
                 title = "按钮显示与排序",
+                icon = Icons.Rounded.DashboardCustomize,
+                iconColor = SettingsTint.Blue,
                 subtitle = if (hiddenCount == 0) "全部显示，按住手柄拖动排序" else "已隐藏 $hiddenCount 项，按住手柄拖动排序",
                 onClick = onOpenChromeButtons,
             )
-        }
-
-        SettingsGroup("播放参数") {
             val shownCount = PlaybackPrefs.ParamRow.entries.count { PlaybackPrefs.paramRowVisible(it) }
             SettingsRow(
-                title = "参数显示与逐行开关",
+                title = "播放参数",
+                icon = Icons.Rounded.Visibility,
+                iconColor = SettingsTint.Cyan,
                 subtitle = if (PlaybackPrefs.paramsOsdOn) {
                     "已开启，显示 $shownCount/${PlaybackPrefs.ParamRow.entries.size} 行"
                 } else {
                     "已关闭，点开选要显示的行"
                 },
                 onClick = onOpenPlaybackParams,
+                divider = false,
             )
         }
 
-        SettingsGroup(
-            "在线字幕源",
-            footer = "共 4 个可直接用的源，关掉的不参与搜索。",
-        ) {
-            com.github.tvbox.osc.mobile.data.OnlineSubtitles.sources.forEach { source ->
-                var on by remember(resetKey, source.key) {
-                    mutableStateOf(com.github.tvbox.osc.mobile.data.OnlineSubtitles.enabled(source))
-                }
-                SettingsSwitchRow(
-                    title = source.name,
-                    subtitle = null,
-                    checked = on,
-                    onCheckedChange = {
-                        on = it
-                        com.github.tvbox.osc.mobile.data.OnlineSubtitles.setEnabled(source, it)
-                    },
-                )
-            }
+        SettingsGroup("播放") {
+            SettingsRow(
+                title = "渲染与解码",
+                icon = Icons.Rounded.Tune,
+                iconColor = SettingsTint.Purple,
+                subtitle = PlayerHelper.getRenderName(render.value) + " · " +
+                    listOf("自动解码", "系统解码", "FFmpeg 软解").getOrElse(videoDecode.value) { "自动解码" },
+                onClick = { section = PlaybackSection.Render },
+            )
+            SettingsRow(
+                title = "缓冲策略",
+                icon = Icons.Rounded.Bolt,
+                iconColor = SettingsTint.Amber,
+                subtitle = BufferChoices.getOrElse(buffer.value) { BufferChoices[0] }.label +
+                    (if (buffer.value == 3) " · 起播 " + formatBufferSeconds(bufferStart.value) else ""),
+                onClick = { section = PlaybackSection.Buffer },
+            )
+            SettingsRow(
+                title = "播放行为",
+                icon = Icons.Rounded.PlayCircle,
+                iconColor = SettingsTint.Green,
+                subtitle = buildList {
+                    if (autoPlay.value) add("自动播放")
+                    if (autoNext.value) add("自动下一集")
+                    if (resume.value) add("记忆进度")
+                    if (autoFullscreen.value) add("自动全屏")
+                }.joinToString(" · ").ifEmpty { "全部手动" },
+                onClick = { section = PlaybackSection.Behavior },
+            )
+            SettingsRow(
+                title = "手势与操作",
+                icon = Icons.Rounded.Gesture,
+                iconColor = SettingsTint.Orange,
+                subtitle = (if (doubleTap.value == 0) "双击播放/暂停" else "双击两侧快退快进") +
+                    " · 步长 " + seekStep.value + "秒",
+                onClick = { section = PlaybackSection.Gesture },
+                divider = false,
+            )
         }
 
-        SettingsGroup("渲染与解码", footer = "渲染和缓冲在下次起播时生效。") {
+        SettingsGroup("字幕与弹幕") {
+            SettingsRow(
+                title = "在线字幕源",
+                icon = Icons.Rounded.Subtitles,
+                iconColor = SettingsTint.Pink,
+                subtitle = "已开启 " + com.github.tvbox.osc.mobile.data.OnlineSubtitles.sources
+                    .count { com.github.tvbox.osc.mobile.data.OnlineSubtitles.enabled(it) } +
+                    "/" + com.github.tvbox.osc.mobile.data.OnlineSubtitles.sources.size + " 个源",
+                onClick = { section = PlaybackSection.Subtitle },
+            )
+            SettingsRow(
+                title = "弹幕",
+                icon = Icons.Rounded.TextFields,
+                iconColor = SettingsTint.Teal,
+                subtitle = (if (danmakuToast.value) "提示开启" else "提示关闭") +
+                    " · " + (if (frameDanmaku.value) "逐帧引擎" else "旧引擎"),
+                onClick = { section = PlaybackSection.Danmaku },
+            )
+            SettingsRow(
+                title = "集号匹配规则",
+                icon = Icons.Rounded.Tag,
+                iconColor = SettingsTint.Indigo,
+                subtitle = "自定义正则 + 预制规则 + 自动兜底",
+                onClick = onOpenEpisodeRules,
+                divider = false,
+            )
+        }
+
+        SettingsGroup("小窗与后台") {
+            SettingsRow(
+                title = "画中画",
+                icon = Icons.Rounded.PictureInPictureAlt,
+                iconColor = SettingsTint.Indigo,
+                subtitle = if (autoPip.value) "自动画中画开启" else "自动画中画关闭",
+                onClick = { section = PlaybackSection.Pip },
+            )
+            SettingsRow(
+                title = "后台与音频",
+                icon = Icons.Rounded.Headphones,
+                iconColor = SettingsTint.Pink,
+                subtitle = if (bgPlay.value) "后台播放开启" else "退后台暂停",
+                onClick = { section = PlaybackSection.Background },
+                divider = false,
+            )
+        }
+        }
+
+        PlaybackSection.Render -> SettingsPage(
+            title = "渲染与解码",
+            onBack = { section = PlaybackSection.Hub },
+        ) {
+        SettingsGroup(footer = "渲染在下次起播时生效。") {
             SettingsBlock(title = "Exo 渲染方式") {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     RenderCard(
@@ -260,7 +343,19 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 checked = ffmpeg.value,
                 onCheckedChange = ffmpeg::set,
             )
-            SettingsBlock(title = "缓冲策略", hint = BufferHints.getOrElse(buffer.value) { BufferHints[0] }) {
+            SettingsBlock(title = "默认画面比例", divider = false) {
+                SettingsChoices(ScaleChoices.map { it.value to it.label }, scale.value, { scale.set(it) }, columns = 3)
+            }
+        }
+
+        }
+
+        PlaybackSection.Buffer -> SettingsPage(
+            title = "缓冲策略",
+            onBack = { section = PlaybackSection.Hub },
+        ) {
+        SettingsGroup(footer = "下次起播时生效。") {
+            SettingsBlock(title = "策略", hint = BufferHints.getOrElse(buffer.value) { BufferHints[0] }, divider = false) {
                 SettingsChoices(BufferChoices.map { it.value to it.label }, buffer.value, { buffer.set(it) }, columns = 4)
                 if (buffer.value == 3) {
                     SettingsSlider(
@@ -297,76 +392,15 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                     )
                 }
             }
-            SettingsBlock(title = "默认画面比例", divider = false) {
-                SettingsChoices(ScaleChoices.map { it.value to it.label }, scale.value, { scale.set(it) }, columns = 3)
-            }
         }
 
-        SettingsGroup("画中画") {
-            if (!pipSupported || !pipAllowed) {
-                SettingsBlock {
-                    if (!pipSupported) {
-                        SettingsNotice("当前设备不支持画中画")
-                    } else {
-                        SettingsNotice("画中画权限已在系统中关闭", action = "去开启") { PipController.openSystemSettings(context) }
-                    }
-                }
-            }
-            SettingsSwitchRow(
-                title = "自动画中画",
-                icon = Icons.Rounded.PictureInPictureAlt,
-                iconColor = SettingsTint.Indigo,
-                subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    "播放中回到桌面或切走应用，自动缩成小窗继续播"
-                } else {
-                    "播放中按 Home 键或切走应用，自动缩成小窗继续播"
-                },
-                checked = autoPip.value,
-                enabled = pipSupported,
-                onCheckedChange = autoPip::set,
-            )
-            SettingsSwitchRow(
-                title = "小窗控制按钮",
-                subtitle = "上一集 / 播放暂停 / 下一集，没有上下集时换成快退快进",
-                checked = pipActions.value,
-                enabled = pipSupported,
-                onCheckedChange = pipActions::set,
-            )
-            SettingsSwitchRow(
-                title = "小窗隐藏弹幕",
-                subtitle = "小窗里弹幕会挡住大半画面",
-                checked = pipHideDanmaku.value,
-                enabled = pipSupported,
-                onCheckedChange = pipHideDanmaku::set,
-                divider = false,
-            )
         }
 
-        SettingsGroup("后台与音频") {
-            SettingsSwitchRow(
-                title = "后台播放",
-                icon = Icons.Rounded.Headphones,
-                iconColor = SettingsTint.Pink,
-                subtitle = "锁屏或退到后台继续出声，通知栏可控制；关闭则退后台暂停",
-                checked = bgPlay.value,
-                onCheckedChange = bgPlay::set,
-            )
-            SettingsSwitchRow(
-                title = "与其他应用互斥",
-                subtitle = "其他应用开始放声音、来电时自动暂停",
-                checked = audioFocus.value,
-                onCheckedChange = audioFocus::set,
-            )
-            SettingsSwitchRow(
-                title = "耳机断开时暂停",
-                subtitle = "拔出耳机或蓝牙断开，避免突然外放",
-                checked = noisyPause.value,
-                onCheckedChange = noisyPause::set,
-                divider = false,
-            )
-        }
-
-        SettingsGroup("播放行为") {
+        PlaybackSection.Behavior -> SettingsPage(
+            title = "播放行为",
+            onBack = { section = PlaybackSection.Hub },
+        ) {
+        SettingsGroup() {
             SettingsSwitchRow(
                 title = "自动播放",
                 icon = Icons.Rounded.PlayArrow,
@@ -421,38 +455,17 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 subtitle = "用流量起播时提示一次",
                 checked = cellularHint.value,
                 onCheckedChange = cellularHint::set,
-            )
-            SettingsSwitchRow(
-                title = "弹幕提示",
-                icon = Icons.Rounded.Subtitles,
-                iconColor = SettingsTint.Pink,
-                subtitle = "关闭后弹幕加载、搜索、自动匹配、连接等提示都不再弹出",
-                checked = danmakuToast.value,
-                onCheckedChange = danmakuToast::set,
-            )
-            SettingsSwitchRow(
-                title = "逐帧弹幕引擎",
-                subtitle = "跟随屏幕刷新逐帧绘制，高刷屏更顺滑；关闭改用旧引擎，下次打开播放器生效",
-                checked = frameDanmaku.value,
-                onCheckedChange = frameDanmaku::set,
                 divider = false,
             )
         }
 
-        SettingsGroup(
-            "集号匹配",
-            footer = "从集名里认出这是第几集，弹幕自动匹配靠它。认不准的集名可以在里面加一条自己的正则。",
-        ) {
-            SettingsRow(
-                title = "集号匹配规则",
-                subtitle = "自定义正则 + 预制规则 + 自动兜底",
-                icon = Icons.Rounded.Tag,
-                iconColor = SettingsTint.Indigo,
-                onClick = onOpenEpisodeRules,
-            )
         }
 
-        SettingsGroup("手势与操作") {
+        PlaybackSection.Gesture -> SettingsPage(
+            title = "手势与操作",
+            onBack = { section = PlaybackSection.Hub },
+        ) {
+        SettingsGroup() {
             SettingsBlock(title = "双击画面") {
                 SettingsChoices(listOf(0 to "播放 / 暂停", 1 to "两侧快退快进"), doubleTap.value, { doubleTap.set(it) })
             }
@@ -478,6 +491,145 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 divider = false,
             )
         }
+        }
+
+        PlaybackSection.Subtitle -> SettingsPage(
+            title = "在线字幕源",
+            onBack = { section = PlaybackSection.Hub },
+        ) {
+        SettingsGroup(footer = "共 4 个可直接用的源，关掉的不参与搜索。") {
+            com.github.tvbox.osc.mobile.data.OnlineSubtitles.sources.forEach { source ->
+                var on by remember(resetKey, source.key) {
+                    mutableStateOf(com.github.tvbox.osc.mobile.data.OnlineSubtitles.enabled(source))
+                }
+                SettingsSwitchRow(
+                    title = source.name,
+                    subtitle = null,
+                    checked = on,
+                    onCheckedChange = {
+                        on = it
+                        com.github.tvbox.osc.mobile.data.OnlineSubtitles.setEnabled(source, it)
+                    },
+                )
+            }
+        }
+
+        }
+
+        PlaybackSection.Danmaku -> SettingsPage(
+            title = "弹幕",
+            onBack = { section = PlaybackSection.Hub },
+        ) {
+        SettingsGroup() {
+            SettingsSwitchRow(
+                title = "弹幕提示",
+                icon = Icons.Rounded.Subtitles,
+                iconColor = SettingsTint.Pink,
+                subtitle = "关闭后弹幕加载、搜索、自动匹配、连接等提示都不再弹出",
+                checked = danmakuToast.value,
+                onCheckedChange = danmakuToast::set,
+            )
+            SettingsSwitchRow(
+                title = "逐帧弹幕引擎",
+                subtitle = "跟随屏幕刷新逐帧绘制，高刷屏更顺滑；关闭改用旧引擎，下次打开播放器生效",
+                checked = frameDanmaku.value,
+                onCheckedChange = frameDanmaku::set,
+                divider = false,
+            )
+
+        }
+
+        SettingsGroup(
+            "集号匹配",
+            footer = "从集名里认出这是第几集，弹幕自动匹配靠它。认不准的集名可以在里面加一条自己的正则。",
+        ) {
+            SettingsRow(
+                title = "集号匹配规则",
+                subtitle = "自定义正则 + 预制规则 + 自动兜底",
+                icon = Icons.Rounded.Tag,
+                iconColor = SettingsTint.Indigo,
+                onClick = onOpenEpisodeRules,
+            )
+        }
+
+        }
+
+        PlaybackSection.Pip -> SettingsPage(
+            title = "画中画",
+            onBack = { section = PlaybackSection.Hub },
+        ) {
+        SettingsGroup() {
+            if (!pipSupported || !pipAllowed) {
+                SettingsBlock {
+                    if (!pipSupported) {
+                        SettingsNotice("当前设备不支持画中画")
+                    } else {
+                        SettingsNotice("画中画权限已在系统中关闭", action = "去开启") { PipController.openSystemSettings(context) }
+                    }
+                }
+            }
+            SettingsSwitchRow(
+                title = "自动画中画",
+                icon = Icons.Rounded.PictureInPictureAlt,
+                iconColor = SettingsTint.Indigo,
+                subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    "播放中回到桌面或切走应用，自动缩成小窗继续播"
+                } else {
+                    "播放中按 Home 键或切走应用，自动缩成小窗继续播"
+                },
+                checked = autoPip.value,
+                enabled = pipSupported,
+                onCheckedChange = autoPip::set,
+            )
+            SettingsSwitchRow(
+                title = "小窗控制按钮",
+                subtitle = "上一集 / 播放暂停 / 下一集，没有上下集时换成快退快进",
+                checked = pipActions.value,
+                enabled = pipSupported,
+                onCheckedChange = pipActions::set,
+            )
+            SettingsSwitchRow(
+                title = "小窗隐藏弹幕",
+                subtitle = "小窗里弹幕会挡住大半画面",
+                checked = pipHideDanmaku.value,
+                enabled = pipSupported,
+                onCheckedChange = pipHideDanmaku::set,
+                divider = false,
+            )
+        }
+
+        }
+
+        PlaybackSection.Background -> SettingsPage(
+            title = "后台与音频",
+            onBack = { section = PlaybackSection.Hub },
+        ) {
+        SettingsGroup() {
+            SettingsSwitchRow(
+                title = "后台播放",
+                icon = Icons.Rounded.Headphones,
+                iconColor = SettingsTint.Pink,
+                subtitle = "锁屏或退到后台继续出声，通知栏可控制；关闭则退后台暂停",
+                checked = bgPlay.value,
+                onCheckedChange = bgPlay::set,
+            )
+            SettingsSwitchRow(
+                title = "与其他应用互斥",
+                subtitle = "其他应用开始放声音、来电时自动暂停",
+                checked = audioFocus.value,
+                onCheckedChange = audioFocus::set,
+            )
+            SettingsSwitchRow(
+                title = "耳机断开时暂停",
+                subtitle = "拔出耳机或蓝牙断开，避免突然外放",
+                checked = noisyPause.value,
+                onCheckedChange = noisyPause::set,
+                divider = false,
+            )
+        }
+
+        }
+
     }
 
     if (showReset) {
