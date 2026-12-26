@@ -1,17 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.local
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.core.content.ContextCompat
 import java.io.File
 
 /**
@@ -28,12 +24,8 @@ object LocalConfig {
 
     private val CONFIG_EXTENSIONS = setOf("json", "json5", "txt", "m3u", "m3u8", "conf", "cfg")
 
-    fun hasStoragePermission(context: Context): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Environment.isExternalStorageManager()
-        } else {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-        }
+    /** minSdk 30（Android 11）起存储权限只剩所有文件访问一条，旧读权限路径已删 */
+    fun hasStoragePermission(): Boolean = Environment.isExternalStorageManager()
 
     /** 绝对路径 → clan://localhost/xxx；不在外部存储下返回 null */
     fun toApi(file: File): String? {

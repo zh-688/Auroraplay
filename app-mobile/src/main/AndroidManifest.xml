@@ -3,10 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <!-- 读权限只给 Android 10 的旧路径（11+ 走下面的全文件访问，用户在选本地配置时才去设置页开）；
-         写权限声明原 maxSdk 28，minSdk 29 后整条无意义，已删 -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <!-- 本地配置包（/sdcard 下的 json + spider.jar + py）需要在 Android 11+ 直接读文件 -->
+    <!-- 本地配置包（/sdcard 下的 json + spider.jar + py）需要直接读原文件，走所有文件访问，
+         用户在选本地配置/扫描脚本目录时才去设置页开；minSdk 30 后旧读权限声明整条已删 -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />

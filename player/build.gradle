@@ -6,8 +6,8 @@ android {
     compileSdk 37
     namespace 'com.github.tvbox.osc.player'
     defaultConfig {
-        // 与 app 统一 minSdk 29（Android 10）
-        minSdk 29
+        // 与 app 统一 minSdk 30（Android 11）
+        minSdk 30
         targetSdk 36
     }
 

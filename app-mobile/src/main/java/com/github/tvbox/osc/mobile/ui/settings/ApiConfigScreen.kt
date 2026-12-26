@@ -3,11 +3,9 @@ package com.github.tvbox.osc.mobile.ui.settings
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import com.github.tvbox.osc.mobile.ui.adaptive.adaptivePage
-import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -172,24 +170,12 @@ fun ApiConfigScreen(
     ) {
         showScriptStoragePermission = false
         val callback = pendingScriptSyncCallback.also { pendingScriptSyncCallback = null }
-        if (LocalConfig.hasStoragePermission(context)) {
+        if (LocalConfig.hasStoragePermission()) {
             syncLocalScripts(onDone = callback ?: {})
         } else {
             AppToast.show(context, "未开启文件访问权限，无法扫描本地脚本目录")
         }
     }
-    val storagePermissionsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) {
-        showScriptStoragePermission = false
-        val callback = pendingScriptSyncCallback.also { pendingScriptSyncCallback = null }
-        if (LocalConfig.hasStoragePermission(context)) {
-            syncLocalScripts(onDone = callback ?: {})
-        } else {
-            AppToast.show(context, "未开启存储权限，无法扫描本地脚本目录")
-        }
-    }
-
     val pickLocalScripts = rememberLocalScriptMultiPicker { uris ->
         vm.importLocalScripts(activity, uris) { count ->
             if (count > 0) onApplied()
@@ -414,25 +400,19 @@ fun ApiConfigScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                            runCatching {
-                                storageSettingsLauncher.launch(
-                                    Intent(
-                                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                        Uri.parse("package:${context.packageName}"),
-                                    ),
-                                )
-                            }.recoverCatching {
-                                storageSettingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-                            }.onFailure {
-                                showScriptStoragePermission = false
-                                pendingScriptSyncCallback = null
-                                AppToast.show(context, "无法打开权限设置页，请在系统设置中开启文件访问权限")
-                            }
-                        } else {
-                            storagePermissionsLauncher.launch(
-                                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE),
+                        runCatching {
+                            storageSettingsLauncher.launch(
+                                Intent(
+                                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                    Uri.parse("package:${context.packageName}"),
+                                ),
                             )
+                        }.recoverCatching {
+                            storageSettingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                        }.onFailure {
+                            showScriptStoragePermission = false
+                            pendingScriptSyncCallback = null
+                            AppToast.show(context, "无法打开权限设置页，请在系统设置中开启文件访问权限")
                         }
                     }) { Text("去授权") }
                 },

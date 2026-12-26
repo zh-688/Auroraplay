@@ -2,11 +2,9 @@ package com.github.tvbox.osc.mobile.ui.local
 
 import com.github.tvbox.osc.mobile.ui.AppToast
 
-import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -76,7 +74,7 @@ internal fun rememberLegacyLocalConfigPicker(
         error = null
         scope.launch {
             try {
-                if (!LocalConfig.hasStoragePermission(context)) {
+                if (!LocalConfig.hasStoragePermission()) {
                     throw IOException("存储权限已关闭，请重新授权后选择原文件，或改用“导入副本”。")
                 }
                 action()
@@ -128,26 +126,18 @@ internal fun rememberLegacyLocalConfigPicker(
 
     fun finishPermissionRequest() {
         val target = permissionTarget ?: return
-        if (LocalConfig.hasStoragePermission(context)) {
+        if (LocalConfig.hasStoragePermission()) {
             permissionTarget = null
             permissionError = null
             launchPicker(target)
         } else {
-            permissionError = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                "尚未开启所有文件访问权限。关联原文件需要直接读取原路径及其配套资源，请授权后重试。"
-            } else {
-                "尚未获得存储权限。请允许访问手机存储后重试。"
-            }
+            permissionError = "尚未开启所有文件访问权限。关联原文件需要直接读取原路径及其配套资源，请授权后重试。"
         }
     }
 
     val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         finishPermissionRequest()
     }
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        finishPermissionRequest()
-    }
-
     permissionTarget?.let {
         BaseThemeOverlay {
             AlertDialog(
@@ -160,21 +150,15 @@ internal fun rememberLegacyLocalConfigPicker(
                 confirmButton = {
                     TextButton(onClick = {
                         permissionError = null
-                        if (LocalConfig.hasStoragePermission(context)) {
+                        if (LocalConfig.hasStoragePermission()) {
                             finishPermissionRequest()
-                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        } else {
                             runCatching {
                                 settings.launch(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}")))
                             }.recoverCatching {
                                 settings.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
                             }.onFailure {
                                 permissionError = "无法打开权限页面，请到系统设置中为此应用开启所有文件访问权限。"
-                            }
-                        } else {
-                            runCatching {
-                                permissions.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE))
-                            }.onFailure {
-                                permissionError = "无法请求存储权限，请到系统设置中为此应用开启存储权限。"
                             }
                         }
                     }) { Text("去授权") }
@@ -237,7 +221,7 @@ internal fun rememberLegacyLocalConfigPicker(
             if (!busy) {
                 error = null
                 permissionError = null
-                if (LocalConfig.hasStoragePermission(context)) launchPicker(target) else permissionTarget = target
+                if (LocalConfig.hasStoragePermission()) launchPicker(target) else permissionTarget = target
             }
         },
         busy = busy,

@@ -3,7 +3,6 @@ package com.github.tvbox.osc.mobile.data
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
 import android.provider.OpenableColumns
 import com.google.gson.Gson
@@ -390,8 +389,8 @@ object LocalScriptSourceStore {
     private fun listReadableScripts(directory: File): List<File>? {
         val externalRoot = runCatching { Environment.getExternalStorageDirectory() }.getOrNull()
         val underExternal = externalRoot != null && isInside(canonicalPathOf(directory), canonicalPathOf(externalRoot))
-        if (underExternal && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
-            // Android 11+ 未授予所有文件访问权限时，listFiles() 会隐藏其他应用放入的文件，必须视为不可读
+        if (underExternal && !Environment.isExternalStorageManager()) {
+            // 未授予所有文件访问权限时，listFiles() 会隐藏其他应用放入的文件，必须视为不可读
             return null
         }
         if (directory.isDirectory) {
