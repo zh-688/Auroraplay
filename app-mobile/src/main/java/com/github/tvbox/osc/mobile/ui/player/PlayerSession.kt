@@ -1625,14 +1625,14 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
     }
 
     private fun saveToGallery(bitmap: android.graphics.Bitmap): Boolean {
-        val name = "koreplay_${System.currentTimeMillis()}.jpg"
+        val name = "shiguang_${System.currentTimeMillis()}.jpg"
         val values = android.content.ContentValues().apply {
             put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
             put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                 put(
                     android.provider.MediaStore.Images.Media.RELATIVE_PATH,
-                    android.os.Environment.DIRECTORY_PICTURES + "/Koreplay",
+                    android.os.Environment.DIRECTORY_PICTURES + "/拾光",
                 )
             }
         }

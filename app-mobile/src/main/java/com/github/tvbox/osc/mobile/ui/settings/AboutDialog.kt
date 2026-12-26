@@ -69,7 +69,7 @@ internal fun AboutDialog(
     SettingsFormDialog(
         icon = Icons.Rounded.Info,
         iconColor = SettingsTint.Blue,
-        title = "关于 Koreplay",
+        title = "关于拾光",
         confirmText = "我知道了",
         dismissText = null,
         onConfirm = onDismiss,
@@ -83,9 +83,9 @@ internal fun AboutDialog(
                 .clip(RoundedCornerShape(18.dp))
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(18.dp)),
         ) {
-            AboutLinkRow(Icons.Rounded.Public, SettingsTint.Teal, "官网主页", SiteUrl.removePrefix("https://")) { openLink(SiteUrl) }
+            AboutLinkRow(Icons.Rounded.Public, SettingsTint.Teal, "上游官网（Koreplay）", SiteUrl.removePrefix("https://")) { openLink(SiteUrl) }
             SettingsDivider(start = 60.dp)
-            AboutLinkRow(Icons.Rounded.Code, SettingsTint.Indigo, "项目主页", "源码、下载与更新日志") { openLink(ProjectUrl) }
+            AboutLinkRow(Icons.Rounded.Code, SettingsTint.Indigo, "上游项目（Koreplay）", "拾光基于 Koreplay 修改，AGPL-3.0 开源") { openLink(ProjectUrl) }
             if (onOpenLetter != null) {
                 SettingsDivider(start = 60.dp)
                 AboutLinkRow(Icons.Rounded.MarkEmailUnread, SettingsTint.Amber, "千星开源公开信", "重新拆封阅读致同行者的一封信", onOpenLetter)
@@ -149,7 +149,7 @@ private fun AboutHero(version: String) {
             }
         }
         Spacer(Modifier.height(14.dp))
-        Text("Koreplay", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface)
+        Text("拾光", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface)
         Spacer(Modifier.height(6.dp))
         Text(
             if (version.isBlank()) "开发版" else "版本 $version",

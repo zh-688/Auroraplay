@@ -129,7 +129,7 @@ internal class BackgroundPlaybackService : Service() {
             lifecycle.onServiceCreated()
         }
         createNotificationChannel()
-        mediaSession = MediaSessionCompat(this, "KoreplayPlayback").apply {
+        mediaSession = MediaSessionCompat(this, "ShiguangPlayback").apply {
             setFlags(
                 MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or
                     MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS,
