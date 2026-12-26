@@ -17,6 +17,7 @@ import com.github.tvbox.osc.subtitle.format.TimedTextFileFormat;
 import com.github.tvbox.osc.subtitle.model.TimedTextObject;
 import com.github.tvbox.osc.subtitle.runtime.AppTaskExecutor;
 import com.github.tvbox.osc.util.FileUtils;
+import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.UnicodeReader;
 import com.github.tvbox.osc.util.OkGoHelper;
 
@@ -77,7 +78,7 @@ public class SubtitleLoader {
                         });
                     }
                 } catch (final Exception e) {
-                    e.printStackTrace();
+                    LOG.e("SubtitleLoader", e);
                     if (callback != null) {
                         AppTaskExecutor.mainThread().execute(new Runnable() {
                             @Override
@@ -108,7 +109,7 @@ public class SubtitleLoader {
                     }
 
                 } catch (final Exception e) {
-                    e.printStackTrace();
+                    LOG.e("SubtitleLoader", e);
                     if (callback != null) {
                         AppTaskExecutor.mainThread().execute(new Runnable() {
                             @Override
@@ -140,7 +141,7 @@ public class SubtitleLoader {
                     }
 
                 } catch (final Exception e) {
-                    e.printStackTrace();
+                    LOG.e("SubtitleLoader", e);
                     if (callback != null) {
                         AppTaskExecutor.mainThread().execute(new Runnable() {
                             @Override
@@ -169,7 +170,7 @@ public class SubtitleLoader {
                 return loadFromLocal(path);
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            LOG.e("SubtitleLoader", e);
         }
         return null;
     }

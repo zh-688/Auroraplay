@@ -156,7 +156,7 @@ public class ApiConfig {
                 json = content;
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            LOG.e("ApiConfig", e);
         }
         return json;
     }
@@ -217,7 +217,7 @@ public class ApiConfig {
                 callback.success();
                 return;
             } catch (Throwable th) {
-                th.printStackTrace();
+                LOG.e("ApiConfig", th);
             }
         }
         String configUrl=configUrl(apiUrl);
@@ -243,7 +243,7 @@ public class ApiConfig {
                     FileUtils.saveCache(cache,json);
                     callback.success();
                 } catch (Throwable th) {
-                    th.printStackTrace();
+                    LOG.e("ApiConfig", th);
                     callback.error("配置解析失败");
                 }
             }
@@ -266,7 +266,7 @@ public class ApiConfig {
                         callback.success();
                         return;
                     } catch (Throwable th) {
-                        th.printStackTrace();
+                        LOG.e("ApiConfig", th);
                     }
                 }
                 callback.error("拉取配置失败\n" + error);
@@ -1009,7 +1009,7 @@ public class ApiConfig {
                 jarLoader().searchDanmuUi(name, episode, longClick);
             } catch (Throwable th) {
                 LOG.e("ApiConfig searchDanmuUi error: " + th.getMessage());
-                th.printStackTrace();
+                LOG.e("ApiConfig", th);
             }
         });
     }
@@ -1308,7 +1308,7 @@ public class ApiConfig {
         try {
             OkGoHelper.setProxyList(ProxyRule.arrayFrom(infoJson.get("proxy")));
         } catch (Throwable th) {
-            th.printStackTrace();
+            LOG.e("ApiConfig", th);
             OkGoHelper.setProxyList(null);
         }
     }

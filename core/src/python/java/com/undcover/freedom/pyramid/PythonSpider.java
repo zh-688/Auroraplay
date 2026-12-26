@@ -8,6 +8,7 @@ import android.util.Log;
 import com.chaquo.python.PyObject;
 import com.github.catvod.crawler.Spider;
 import com.github.tvbox.osc.player.MediaUriResolver;
+import com.github.tvbox.osc.util.LOG;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -124,7 +125,7 @@ public class PythonSpider extends Spider {
                 }
             }
         } catch (JSONException e) {
-            e.printStackTrace();
+            LOG.e("PythonSpider", e);
         }
         return jo;
     }
@@ -138,7 +139,7 @@ public class PythonSpider extends Spider {
                 }
             }
         } catch (JSONException e) {
-            e.printStackTrace();
+            LOG.e("PythonSpider", e);
         }
         return jo;
     }

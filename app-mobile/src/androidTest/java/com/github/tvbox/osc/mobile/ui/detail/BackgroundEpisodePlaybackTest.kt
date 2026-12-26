@@ -18,6 +18,7 @@ import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.bean.SourceBean
 import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
+import com.github.tvbox.osc.mobile.data.HawkKeys
 import com.github.tvbox.osc.mobile.data.PlaybackHistory
 import com.github.tvbox.osc.mobile.data.DetailViewModel
 import com.github.tvbox.osc.mobile.data.VodItem
@@ -63,12 +64,12 @@ class BackgroundEpisodePlaybackTest {
         sourceKey = "background-episode-test-${server.port}"
         instrumentation.runOnMainSync {
             mapOf(
-                "mobile_bg_play" to true,
+                HawkKeys.BG_PLAY to true,
                 "mobile_auto_play" to false,
-                "mobile_auto_next" to true,
+                HawkKeys.AUTO_NEXT to true,
                 "mobile_auto_pip" to false,
-                "mobile_auto_fullscreen" to false,
-                "mobile_resume_progress" to false,
+                HawkKeys.AUTO_FULLSCREEN to false,
+                HawkKeys.RESUME_PROGRESS to false,
                 "mobile_remember_speed" to false,
                 "mobile_play_repeat" to "Order",
                 HawkConfig.PLAY_SPEED to 1f,
@@ -176,7 +177,7 @@ class BackgroundEpisodePlaybackTest {
         }
         try {
             instrumentation.runOnMainSync {
-                Hawk.put("mobile_resume_progress", true)
+                Hawk.put(HawkKeys.RESUME_PROGRESS, true)
                 checkNotNull(activePlayer()).seekTo(15_000L)
             }
             await("First interface did not seek") { activePlayer()!!.videoView.currentPosition >= 15_000L }
@@ -319,7 +320,7 @@ class BackgroundEpisodePlaybackTest {
 
     @Test fun reopeningAfterReorderUsesEpisodeNameAndRoomPosition() {
         instrumentation.runOnMainSync {
-            Hawk.put("mobile_resume_progress", true)
+            Hawk.put(HawkKeys.RESUME_PROGRESS, true)
             checkNotNull(activePlayer()).seekTo(13_000L)
         }
         await("Seek failed") { activePlayer()!!.videoView.currentPosition >= 13_000L }

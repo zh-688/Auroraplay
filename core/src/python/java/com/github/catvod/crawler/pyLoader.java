@@ -58,7 +58,7 @@ public class pyLoader implements IPyLoader {
             LOG.i("echo-getSpider 加载spider: " + key);
             return sp;
         } catch (Throwable th) {
-            th.printStackTrace();
+            LOG.e("pyLoader", th);
         }
         return new SpiderNull();
     }
@@ -79,7 +79,7 @@ public class pyLoader implements IPyLoader {
             return originalSpider.proxyLocal(params);
         } catch (Throwable th) {
             LOG.i("echo-proxyInvoke_Throwable:---" + th.getMessage());
-            th.printStackTrace();
+            LOG.e("pyLoader", th);
         }
         return null;
     }

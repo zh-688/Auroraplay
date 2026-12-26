@@ -81,7 +81,7 @@ public class JsLoader {
                     }
                     Thread.sleep(200);
                 } catch (Throwable th) {
-                    th.printStackTrace();
+                    LOG.e("JsLoader", th);
                 }
                 count++;
             } while (count < 5);
@@ -90,7 +90,7 @@ public class JsLoader {
                 classes.put(key, classInit);
             }
         } catch (Throwable th) {
-            th.printStackTrace();
+            LOG.e("JsLoader", th);
         }
         return success;
     }

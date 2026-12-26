@@ -44,7 +44,7 @@ public class FileUtils {
             bos.close();
             return true;
         } catch (IOException e) {
-            e.printStackTrace();
+            LOG.e("FileUtils", e);
         }
         return false;
     }
@@ -58,7 +58,7 @@ public class FileUtils {
             bis.close();
             return data;
         } catch (IOException e) {
-            e.printStackTrace();
+            LOG.e("FileUtils", e);
         }
         return null;
     }
@@ -104,7 +104,7 @@ public class FileUtils {
             }
             in.close();
         } catch (IOException e) {
-            e.printStackTrace();
+            LOG.e("FileUtils", e);
         } finally {
             if (in != null) {
                 try {
@@ -144,7 +144,7 @@ public class FileUtils {
             try {
                 deleteFile(one);
             } catch (Exception e) {
-                e.printStackTrace();
+                LOG.e("FileUtils", e);
             }
         }
     }
@@ -167,7 +167,7 @@ public class FileUtils {
             try {
                 copyFile(source, target);
             } catch (IOException e) {
-                e.printStackTrace();
+                LOG.e("FileUtils", e);
                 return source;
             }
         }
@@ -204,7 +204,7 @@ public class FileUtils {
                 temp.delete();
                 throw new IllegalStateException("无法读取本地配置资源，请检查原文件和授权", e);
             }
-            e.printStackTrace();
+            LOG.e("FileUtils", e);
         } finally {
             closeQuietly(is);
             closeQuietly(os);
@@ -233,7 +233,7 @@ public class FileUtils {
             try {
                 copyFile(temp, file);
             } catch (IOException e) {
-                e.printStackTrace();
+                LOG.e("FileUtils", e);
             }
             temp.delete();
         }
@@ -344,7 +344,7 @@ public class FileUtils {
             fos.flush();
             fos.close();
         } catch (Throwable th) {
-            th.printStackTrace();
+            LOG.e("FileUtils", th);
         }
     }
 
@@ -399,7 +399,7 @@ public class FileUtils {
                 rel=get("http://" + substring.substring(0, indexOf) + "/file/" + substring.substring(indexOf + 1));
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            LOG.e("FileUtils", e);
         }
         return rel;
     }
@@ -463,7 +463,7 @@ public class FileUtils {
             is.read(data);
             return new String(data, "UTF-8");
         } catch (Exception e) {
-            e.printStackTrace();
+            LOG.e("FileUtils", e);
         }
         return "";
     }
@@ -495,7 +495,7 @@ public class FileUtils {
             jSONObject.put("data", data);
             writeSimple(jSONObject.toString().getBytes(), open(name));
         } catch (Exception e) {
-            e.printStackTrace();
+            LOG.e("FileUtils", e);
         }
     }
 
@@ -503,7 +503,7 @@ public class FileUtils {
         try {
             writeSimple(byteMerger("//DRPY".getBytes(), Base64.encode(data, Base64.URL_SAFE)), open("B_" + name));
         } catch (Exception e) {
-            e.printStackTrace();
+            LOG.e("FileUtils", e);
         }
     }
 

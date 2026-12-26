@@ -34,7 +34,7 @@ public class PlayerHelper {
             renderType = playerCfg.getInt("pr");
             scale = playerCfg.getInt("sc");
         } catch (JSONException e) {
-            e.printStackTrace();
+            LOG.e("PlayerHelper", e);
         }
         com.github.tvbox.osc.security.ExecutionGuard.require("media3");
         PlayerFactory playerFactory = ExoMediaPlayerFactory.create();

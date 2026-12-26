@@ -32,6 +32,7 @@ import com.github.tvbox.osc.subtitle.model.Style;
 import com.github.tvbox.osc.subtitle.model.Subtitle;
 import com.github.tvbox.osc.subtitle.model.Time;
 import com.github.tvbox.osc.subtitle.model.TimedTextObject;
+import com.github.tvbox.osc.util.LOG;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -189,7 +190,7 @@ public class FormatSTL implements TimedTextFileFormat {
 
 		} catch (Exception e){
 			//format error
-			e.printStackTrace();
+			LOG.e("FormatSTL", e);
 			throw new FatalParsingException("Format error in the file, migth be due to corrupt data.\n"+e.getMessage());
 		}
 

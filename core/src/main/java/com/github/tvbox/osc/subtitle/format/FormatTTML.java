@@ -32,6 +32,7 @@ import com.github.tvbox.osc.subtitle.model.Style;
 import com.github.tvbox.osc.subtitle.model.Subtitle;
 import com.github.tvbox.osc.subtitle.model.Time;
 import com.github.tvbox.osc.subtitle.model.TimedTextObject;
+import com.github.tvbox.osc.util.LOG;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.NamedNodeMap;
@@ -239,7 +240,7 @@ public class FormatTTML implements TimedTextFileFormat {
 
 			
 		}catch(Exception e){
-			e.printStackTrace();
+			LOG.e("FormatTTML", e);
 			//this could be a fatal error...
 			throw new FatalParsingException("Error during parsing: "+e.getMessage());
 		}

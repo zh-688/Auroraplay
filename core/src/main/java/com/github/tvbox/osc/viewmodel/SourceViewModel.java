@@ -336,14 +336,14 @@ public class SourceViewModel extends ViewModel {
                         sortJson = future.get(30, TimeUnit.SECONDS);
                     } catch (TimeoutException e) {
                         LOG.i("echo--getSort-timeout--" + sourceBean.getKey());
-                        e.printStackTrace();
+                        LOG.e("SourceViewModel", e);
                         future.cancel(true);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                     } catch (ExecutionException e) {
                         Throwable cause = e.getCause();
                         LOG.i("echo--getSort-error--" + sourceBean.getKey() + "--" + e.getClass().getSimpleName() + "--" + (cause != null ? cause.getClass().getSimpleName() + ":" + cause.getMessage() : e.getMessage()));
-                        e.printStackTrace();
+                        LOG.e("SourceViewModel", e);
                     } finally {
                         if (Thread.currentThread().isInterrupted()) {
                             // The owner canceled this request; do not publish a stale empty result.
@@ -379,7 +379,7 @@ public class SourceViewModel extends ViewModel {
                         try {
                             executor.shutdownNow();
                         } catch (Throwable th) {
-                            th.printStackTrace();
+                            LOG.e("SourceViewModel", th);
                         }
                     }
                 }
@@ -544,14 +544,14 @@ public class SourceViewModel extends ViewModel {
 //                        LOG.i("echo-categoryContent:"+json);
                     } catch (TimeoutException e) {
                         LOG.i("echo--getList-timeout--" + homeSourceBean.getKey());
-                        e.printStackTrace();
+                        LOG.e("SourceViewModel", e);
                         future.cancel(true);
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                     } catch (ExecutionException e) {
                         Throwable cause = e.getCause();
                         LOG.i("echo--getList-error--" + homeSourceBean.getKey() + "--" + e.getClass().getSimpleName() + "--" + (cause != null ? cause.getClass().getSimpleName() + ":" + cause.getMessage() : e.getMessage()));
-                        e.printStackTrace();
+                        LOG.e("SourceViewModel", e);
                     } finally {
                         executor.shutdownNow();
                         if (Thread.currentThread().isInterrupted()) {
@@ -607,7 +607,7 @@ public class SourceViewModel extends ViewModel {
                     String selectExt = new JSONObject(sortData.filterSelect).toString();
                     ext = Base64.encodeToString(selectExt.getBytes("UTF-8"), Base64.DEFAULT |  Base64.NO_WRAP);
                 } catch (UnsupportedEncodingException e) {
-                    e.printStackTrace();
+                    LOG.e("SourceViewModel", e);
                 }
             }else {
                 ext = Base64.encodeToString("{}".getBytes(), Base64.DEFAULT |  Base64.NO_WRAP);
@@ -780,10 +780,10 @@ public class SourceViewModel extends ViewModel {
                     try {
                         sortJson = future.get(20, TimeUnit.SECONDS);
                     } catch (TimeoutException e) {
-                        e.printStackTrace();
+                        LOG.e("SourceViewModel", e);
                         future.cancel(true);
                     } catch (InterruptedException | ExecutionException e) {
-                        e.printStackTrace();
+                        LOG.e("SourceViewModel", e);
                     } finally {
                         if (sortJson != null) {
                             AbsXml absXml = json(null, sortJson, sourceBean.getKey());
@@ -799,7 +799,7 @@ public class SourceViewModel extends ViewModel {
                         try {
                             executor.shutdown();
                         } catch (Throwable th) {
-                            th.printStackTrace();
+                            LOG.e("SourceViewModel", th);
                         }
                     }
                 }
@@ -1045,7 +1045,7 @@ public class SourceViewModel extends ViewModel {
                         actionResult.postValue(TextUtils.isEmpty(json) ? null : new JSONObject(json));
                     } catch (Throwable th) {
                         trace("action", sourceBean, "异常", th.getClass().getSimpleName() + ":" + safe(th.getMessage()));
-                        th.printStackTrace();
+                        LOG.e("SourceViewModel", th);
                         actionResult.postValue(null);
                     }
                 }
@@ -1088,7 +1088,7 @@ public class SourceViewModel extends ViewModel {
                     json(result, "", sourceBean.getKey(), searchToken);
                 }
             } catch (Throwable th) {
-                th.printStackTrace();
+                LOG.e("SourceViewModel", th);
                 json(result, "", sourceBean.getKey(), searchToken);
             }
         } else if (type == 0 || type == 1) {
@@ -1178,7 +1178,7 @@ public class SourceViewModel extends ViewModel {
                 trace("quick-search", sourceBean, "原始返回 searchContent", search);
                 json(quickSearchResult, search, sourceBean.getKey(), searchToken);
             } catch (Throwable th) {
-                th.printStackTrace();
+                LOG.e("SourceViewModel", th);
                 postEmptySearchResult(quickSearchResult, sourceBean.getKey(), searchToken);
             }
         } else if (type == 0 || type == 1) {
@@ -1355,7 +1355,7 @@ public class SourceViewModel extends ViewModel {
                 result.put("flag", playFlag);
                 postPlayResult(requestSeq, result);
             } catch (Throwable th) {
-                th.printStackTrace();
+                LOG.e("SourceViewModel", th);
                 postPlayResult(requestSeq, pushFallbackResult);
             }
         } else if (type == 4) {
@@ -1387,7 +1387,7 @@ public class SourceViewModel extends ViewModel {
                             postPlayResult(requestSeq, result);
                             trace("play", sourceBean, "解析结果", result.toString() + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                         } catch (Throwable th) {
-                            th.printStackTrace();
+                            LOG.e("SourceViewModel", th);
                             postPlayResult(requestSeq, pushFallbackResult);
                         }
                     }
@@ -1427,7 +1427,7 @@ public class SourceViewModel extends ViewModel {
             LOG.i("echo--getPlay--direct:" + pushUrl.url);
             return result;
         } catch (Throwable th) {
-            th.printStackTrace();
+            LOG.e("SourceViewModel", th);
             return null;
         }
     }
@@ -1472,7 +1472,7 @@ public class SourceViewModel extends ViewModel {
                 result.put("parse", 0);
             }
         } catch (Throwable th) {
-            th.printStackTrace();
+            LOG.e("SourceViewModel", th);
         }
         return result;
     }
@@ -1572,7 +1572,7 @@ public class SourceViewModel extends ViewModel {
             mergePushHeaders(result, pushUrl);
             return result;
         } catch (Throwable th) {
-            th.printStackTrace();
+            LOG.e("SourceViewModel", th);
             return null;
         }
     }
@@ -1688,11 +1688,11 @@ public class SourceViewModel extends ViewModel {
         try {
             return future.get(timeoutSeconds, TimeUnit.SECONDS);
         } catch (TimeoutException te) {
-            te.printStackTrace();
+            LOG.e("SourceViewModel", te);
             future.cancel(true);
             return extend;
         } catch (Exception e) {
-            e.printStackTrace();
+            LOG.e("SourceViewModel", e);
             return extend;
         }
     }
@@ -2015,7 +2015,7 @@ public class SourceViewModel extends ViewModel {
                 }
             }
         } catch (Throwable th) {
-            th.printStackTrace();
+            LOG.e("SourceViewModel", th);
             return extend;
         }
         return result;

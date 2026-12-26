@@ -97,9 +97,9 @@ public class MD5 {
                 sb.append(Integer.toHexString(d));
             }
         } catch (NoSuchAlgorithmException e) {
-            e.printStackTrace();
+            LOG.e("MD5", e);
         } catch (IOException e) {
-            e.printStackTrace();
+            LOG.e("MD5", e);
         }
         return sb.toString();
     }

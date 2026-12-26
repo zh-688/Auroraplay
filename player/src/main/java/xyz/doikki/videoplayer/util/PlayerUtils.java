@@ -11,6 +11,7 @@ import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.os.Build;
 import android.telephony.TelephonyManager;
+import android.util.Log;
 import android.util.TypedValue;
 import android.view.Display;
 import android.view.KeyCharacterMap;
@@ -241,7 +242,7 @@ public final class PlayerUtils {
             return (Application) Class.forName("android.app.ActivityThread")
                     .getMethod("currentApplication").invoke(null);
         } catch (Exception e) {
-            e.printStackTrace();
+            Log.e("PlayerUtils", "caught exception", e);
         }
         return null;
     }

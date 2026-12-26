@@ -3,6 +3,7 @@ package com.github.tvbox.osc.mobile.ui.player
 import android.os.Handler
 import android.os.Looper
 import androidx.test.platform.app.InstrumentationRegistry
+import com.github.tvbox.osc.mobile.data.HawkKeys
 import com.github.tvbox.osc.mobile.data.PlayRequest
 import com.github.tvbox.osc.util.HawkConfig
 import com.orhanobut.hawk.Hawk
@@ -33,9 +34,9 @@ class LivePlaybackSessionTest {
 
     @Before fun setUp() = main {
         previousEngine = Hawk.get<Int?>(HawkConfig.PLAY_TYPE, null)
-        previousAutoNext = Hawk.get<Boolean?>("mobile_auto_next", null)
+        previousAutoNext = Hawk.get<Boolean?>(HawkKeys.AUTO_NEXT, null)
         Hawk.put(HawkConfig.PLAY_TYPE, 2)
-        Hawk.put("mobile_auto_next", true)
+        Hawk.put(HawkKeys.AUTO_NEXT, true)
         session = PlayerSession(instrumentation.targetContext)
         live = PlayRequest(
             title = "直播生命周期测试 · 原画",
@@ -61,8 +62,8 @@ class LivePlaybackSessionTest {
         } finally {
             previousEngine?.let { Hawk.put(HawkConfig.PLAY_TYPE, it) }
                 ?: Hawk.delete(HawkConfig.PLAY_TYPE)
-            previousAutoNext?.let { Hawk.put("mobile_auto_next", it) }
-                ?: Hawk.delete("mobile_auto_next")
+            previousAutoNext?.let { Hawk.put(HawkKeys.AUTO_NEXT, it) }
+                ?: Hawk.delete(HawkKeys.AUTO_NEXT)
         }
     }
 

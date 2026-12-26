@@ -6,6 +6,7 @@ import android.text.TextUtils;
 import com.github.tvbox.osc.base.App;
 import com.github.tvbox.osc.server.RemoteServer;
 import com.github.tvbox.osc.util.HawkConfig;
+import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.OkGoHelper;
 import com.orhanobut.hawk.Hawk;
 
@@ -47,7 +48,7 @@ public class RemoteTVBox {
             post(actionUrl, params, new okhttp3.Callback() {
                 @Override
                 public void onFailure(Call call, IOException e) {
-                    e.printStackTrace();
+                    LOG.e("RemoteTVBox", e);
                 }
 
                 @Override
@@ -59,7 +60,7 @@ public class RemoteTVBox {
                 }
             });
         } catch (Exception e) {
-            e.printStackTrace();
+            LOG.e("RemoteTVBox", e);
         }
 
         return true;

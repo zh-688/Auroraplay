@@ -20,10 +20,10 @@ object PlaybackPrefs {
     private const val KEY_NOISY_PAUSE = "mobile_noisy_pause"
     private const val KEY_AUTO_PLAY = "mobile_auto_play"
     private const val KEY_PLAYER_BG = "mobile_player_bg"
-    private const val KEY_AUTO_NEXT = "mobile_auto_next"
-    private const val KEY_RESUME_PROGRESS = "mobile_resume_progress"
+    private const val KEY_AUTO_NEXT = HawkKeys.AUTO_NEXT
+    private const val KEY_RESUME_PROGRESS = HawkKeys.RESUME_PROGRESS
     private const val KEY_REMEMBER_SPEED = "mobile_remember_speed"
-    private const val KEY_AUTO_FULLSCREEN = "mobile_auto_fullscreen"
+    private const val KEY_AUTO_FULLSCREEN = HawkKeys.AUTO_FULLSCREEN
     private const val KEY_FULLSCREEN_ORIENTATION = "mobile_fullscreen_orientation"
     private const val KEY_CELLULAR_HINT = "mobile_cellular_hint"
     private const val KEY_DANMAKU_TOAST = "mobile_danmaku_toast"
@@ -31,7 +31,7 @@ object PlaybackPrefs {
     private const val KEY_SEEK_STEP = "mobile_seek_step"
     private const val KEY_LONG_PRESS_SPEED = "mobile_long_press_speed"
     private const val KEY_GESTURE_SEEK = "mobile_gesture_seek"
-    private const val KEY_GESTURE_LEVEL = "mobile_gesture_level"
+    private const val KEY_GESTURE_LEVEL = HawkKeys.GESTURE_LEVEL
     private const val KEY_CHROME_HIDDEN = "mobile_chrome_hidden"
     private const val KEY_CHROME_ORDER = "mobile_chrome_order"
     private const val KEY_CHROME_ZONES = "mobile_chrome_zones"

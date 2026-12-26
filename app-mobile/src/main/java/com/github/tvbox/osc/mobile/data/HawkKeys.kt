@@ -23,8 +23,15 @@ object HawkKeys {
     const val TRENDING_VIEW_MODE = "mobile_trending_view_mode"
     const val SEARCH_SIDE_BY_SIDE = "mobile_search_side_by_side"
 
-    // 详情选集网格（旧键名，勿改）
+    // 详情选集网格与显示模式（旧键名，勿改；DetailViewModel 与测试共用）
     const val DETAIL_EPISODE_GRID = "detailEpisodeGrid"
+    const val DETAIL_EPISODE_DISPLAY_MODE = "detailEpisodeDisplayMode"
+
+    // 播放行为（PlaybackPrefs 的 KEY_* 指向这里，测试同读，避免裸键漂移）
+    const val AUTO_NEXT = "mobile_auto_next"
+    const val RESUME_PROGRESS = "mobile_resume_progress"
+    const val AUTO_FULLSCREEN = "mobile_auto_fullscreen"
+    const val GESTURE_LEVEL = "mobile_gesture_level"
 
     // 站源弹窗（SitePickerDialog 的网格/标签记忆）
     const val SOURCE_DIALOG_GRID_MODE = "sourceDialogGridMode"

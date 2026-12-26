@@ -800,4 +800,4 @@ class DetailViewModel : ViewModel() {
 
 }
 
-private const val EPISODE_DISPLAY_MODE_KEY = "detailEpisodeDisplayMode"
+private const val EPISODE_DISPLAY_MODE_KEY = HawkKeys.DETAIL_EPISODE_DISPLAY_MODE

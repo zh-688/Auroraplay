@@ -99,7 +99,7 @@ public class OkGoHelper {
         try {
             setOkHttpSsl(builder);
         } catch (Throwable th) {
-            th.printStackTrace();
+            LOG.e("OkGoHelper", th);
         }
 
 //        builder.dns(dnsOverHttps);
@@ -152,7 +152,7 @@ public class OkGoHelper {
                     InetAddress inetAddress = InetAddress.getByName(ips.get(j).getAsString());
                     inetAddresses.add(inetAddress);  // 添加到 List 中
                 } catch (Exception e) {
-                    e.printStackTrace();  // 处理无效的 IP 字符串
+                    LOG.e("OkGoHelper", e);  // 处理无效的 IP 字符串
                 }
             }
         }
@@ -179,7 +179,7 @@ public class OkGoHelper {
                 if(dohSelector==(i+1))ips = dnsConfig.has("ips") ? dnsConfig.getAsJsonArray("ips") : null;
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            LOG.e("OkGoHelper", e);
         }
 
         OkHttpClient.Builder builder = new OkHttpClient.Builder();

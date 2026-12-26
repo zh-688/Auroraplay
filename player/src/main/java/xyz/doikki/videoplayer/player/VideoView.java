@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Parcelable;
 import android.text.TextUtils;
 import android.util.AttributeSet;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -435,7 +436,7 @@ public class VideoView<P extends AbstractPlayer> extends FrameLayout
                 try {
                     mAssetFileDescriptor.close();
                 } catch (IOException e) {
-                    e.printStackTrace();
+                    Log.e("VideoView", "caught exception", e);
                 }
             }
             //关闭屏幕常亮

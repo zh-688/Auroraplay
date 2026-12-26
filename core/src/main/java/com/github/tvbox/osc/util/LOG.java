@@ -16,6 +16,12 @@ public class LOG {
         DiagnosticLogger.appendRuntime("E", String.valueOf(msg));
     }
 
+    /** 带异常堆栈的错误日志：logcat 打全堆栈，详细运行日志开关打开时也落一份到本机文件。 */
+    public static void e(String msg, Throwable tr) {
+        Log.e(TAG, "" + msg, tr);
+        DiagnosticLogger.appendRuntime("E", msg + "\n" + Log.getStackTraceString(tr));
+    }
+
     public static void i(String msg) {
         Log.i(TAG, "" + msg);
         DiagnosticLogger.appendRuntime("I", String.valueOf(msg));

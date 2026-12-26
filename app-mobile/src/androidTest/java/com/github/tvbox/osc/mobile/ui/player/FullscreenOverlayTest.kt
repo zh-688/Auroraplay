@@ -24,6 +24,7 @@ import com.github.tvbox.osc.mobile.MainActivity
 import com.github.tvbox.osc.mobile.data.DetailInfo
 import com.github.tvbox.osc.mobile.data.DetailUiState
 import com.github.tvbox.osc.mobile.data.Episode
+import com.github.tvbox.osc.mobile.data.HawkKeys
 import com.github.tvbox.osc.mobile.data.LoadPhase
 import com.github.tvbox.osc.mobile.data.PlayRequest
 import com.github.tvbox.osc.mobile.data.PlaySource
@@ -90,7 +91,7 @@ class FullscreenOverlayTest {
         val clip = File.createTempFile("fullscreen-overlay", ".mp4", activity.cacheDir)
         val prefs = mapOf(
             HawkConfig.PLAY_TYPE to 2, HawkConfig.PLAY_RENDER to 1, "mobile_btm_progress" to mode,
-            "mobile_auto_fullscreen" to false, "mobile_bg_play" to false,
+            HawkKeys.AUTO_FULLSCREEN to false, HawkKeys.BG_PLAY to false,
             "mobile_fullscreen_orientation" to "LANDSCAPE",
         )
         val originals = prefs.mapValues { Hawk.get<Any?>(it.key, null) }

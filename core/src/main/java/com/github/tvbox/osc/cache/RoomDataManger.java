@@ -7,6 +7,7 @@ import androidx.annotation.WorkerThread;
 import com.github.tvbox.osc.bean.VodInfo;
 import com.github.tvbox.osc.data.AppDataBase;
 import com.github.tvbox.osc.data.AppDataManager;
+import com.github.tvbox.osc.util.LOG;
 import com.google.gson.ExclusionStrategy;
 import com.github.tvbox.osc.util.HawkConfig;
 import com.github.tvbox.osc.util.HistoryHelper;
@@ -97,7 +98,7 @@ public class RoomDataManger {
                 return vodInfo;
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            LOG.e("RoomDataManger", e);
         }
         return null;
     }
@@ -129,7 +130,7 @@ public class RoomDataManger {
                             info = null;
                     }
                 } catch (Exception e) {
-                    e.printStackTrace();
+                    LOG.e("RoomDataManger", e);
                 }
                 String name = getVodRecordName(info);
                 if (info != null) {

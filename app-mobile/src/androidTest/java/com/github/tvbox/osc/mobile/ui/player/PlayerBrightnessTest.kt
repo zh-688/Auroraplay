@@ -17,6 +17,7 @@ import com.github.tvbox.osc.mobile.MainActivity
 import com.github.tvbox.osc.mobile.data.DetailInfo
 import com.github.tvbox.osc.mobile.data.DetailUiState
 import com.github.tvbox.osc.mobile.data.Episode
+import com.github.tvbox.osc.mobile.data.HawkKeys
 import com.github.tvbox.osc.mobile.data.LoadPhase
 import com.github.tvbox.osc.mobile.data.PlayRequest
 import com.github.tvbox.osc.mobile.data.PlaySource
@@ -54,7 +55,7 @@ class PlayerBrightnessTest {
         val activity = compose.activity
         val window = activity.window
         val previous = window.attributes.screenBrightness
-        val saved = listOf("mobile_gesture_level", "mobile_auto_fullscreen").associateWith { Hawk.get<Boolean?>(it, null) }
+        val saved = listOf(HawkKeys.GESTURE_LEVEL, HawkKeys.AUTO_FULLSCREEN).associateWith { Hawk.get<Boolean?>(it, null) }
         val clip = File.createTempFile("brightness", ".mp4", activity.cacheDir)
         try {
             InstrumentationRegistry.getInstrumentation().context.assets.open("drama-preload-test.mp4").use { input -> clip.outputStream().use(input::copyTo) }
@@ -64,8 +65,8 @@ class PlayerBrightnessTest {
                 sources = listOf(PlaySource("本地", listOf(Episode("第1集", request.url)))), episodeIndex = 0, inlinePlay = request)
             val playing = mutableStateOf(true)
             compose.runOnUiThread {
-                Hawk.put("mobile_gesture_level", true)
-                Hawk.put("mobile_auto_fullscreen", false)
+                Hawk.put(HawkKeys.GESTURE_LEVEL, true)
+                Hawk.put(HawkKeys.AUTO_FULLSCREEN, false)
                 window.attributes = window.attributes.apply { screenBrightness = BRIGHTNESS_OVERRIDE_NONE }
                 activity.setContent { KoreplayTheme {
                     if (playing.value) DetailScreen(state, "brightness", onBack = { playing.value = false }, onRetry = {},

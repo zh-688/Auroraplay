@@ -232,7 +232,7 @@ public class Proxy {
                 return proxyUrl + URLEncoder.encode(resolvedUri.toString(),"UTF-8");
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            LOG.e("Proxy", e);
             return null;
         }
     }
