@@ -55,6 +55,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.AltRoute
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.ClosedCaption
+import androidx.compose.material.icons.rounded.VideoSettings
 import androidx.compose.material.icons.rounded.AvTimer
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.Bookmarks
@@ -864,6 +867,9 @@ private fun InlineChrome(
                     size = 32.dp,
                     iconSize = 18.dp,
                 ) { onOpen(PlayerSheet.Engine) }
+                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.VIDEO_TRACK)) ShadowIcon(Icons.Rounded.VideoSettings, "视轨", 32.dp, 18.dp) { onOpen(PlayerSheet.VideoTrack) }
+                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.AUDIO_TRACK)) ShadowIcon(Icons.Rounded.Audiotrack, "音轨", 32.dp, 18.dp) { onOpen(PlayerSheet.Audio) }
+                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SUBTITLE)) ShadowIcon(Icons.Rounded.ClosedCaption, "字幕", 32.dp, 18.dp) { onOpen(PlayerSheet.Subtitle) }
                 if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SETTINGS)) ShadowIcon(Icons.Rounded.Tune, "高级设置", 32.dp, 18.dp) { onOpen(PlayerSheet.Settings) }
             }
         }
@@ -1188,6 +1194,9 @@ private fun FullscreenChrome(
                     horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.VIDEO_TRACK)) DockIcon(Icons.Rounded.VideoSettings, "视轨", compact) { onOpen(PlayerSheet.VideoTrack) }
+                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.AUDIO_TRACK)) DockIcon(Icons.Rounded.Audiotrack, "音轨", compact) { onOpen(PlayerSheet.Audio) }
+                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SUBTITLE)) DockIcon(Icons.Rounded.ClosedCaption, "字幕", compact) { onOpen(PlayerSheet.Subtitle) }
                     if ((session.discChapters.isNotEmpty() || session.discEditions.isNotEmpty()) && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.CHAPTERS)) {
                         DockIcon(Icons.Rounded.Bookmarks, "章节", compact) { onOpen(PlayerSheet.Disc) }
                     }

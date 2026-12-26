@@ -189,8 +189,11 @@ internal fun CinemaInlineChrome(
                     )
                 }
             }
-            if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.PIP) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SETTINGS) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.PARSE) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_DELAY)) GlassCapsule(height = 34.dp) {
+            if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.PIP) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.VIDEO_TRACK) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.AUDIO_TRACK) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SUBTITLE) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SETTINGS) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.PARSE) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_DELAY)) GlassCapsule(height = 34.dp) {
                 if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.PIP)) Glyph(CinemaIcons.Pip, "画中画", box = 34.dp, icon = 18.dp, onClick = onPip)
+                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.VIDEO_TRACK)) Glyph(CinemaIcons.VideoTrack, "视轨", box = 34.dp, icon = 19.dp) { onOpen(PlayerSheet.VideoTrack) }
+                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.AUDIO_TRACK)) Glyph(CinemaIcons.AudioTrack, "音轨", box = 34.dp, icon = 19.dp) { onOpen(PlayerSheet.Audio) }
+                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SUBTITLE)) Glyph(CinemaIcons.Subtitle, "字幕", box = 34.dp, icon = 19.dp) { onOpen(PlayerSheet.Subtitle) }
                 if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SETTINGS) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.PARSE) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_DELAY)) Glyph(CinemaIcons.More, "更多", box = 34.dp, icon = 19.dp) { menu = !menu }
             }
         }
@@ -362,6 +365,9 @@ internal fun CinemaFullscreenChrome(
                 Spacer(Modifier.width(16.dp))
                 // 右侧操作：图标外缘与进度条右端对齐
                 Row(Modifier.offset(x = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.VIDEO_TRACK)) Glyph(CinemaIcons.VideoTrack, "视轨", box = 40.dp, icon = 22.dp) { onOpen(PlayerSheet.VideoTrack) }
+                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.AUDIO_TRACK)) Glyph(CinemaIcons.AudioTrack, "音轨", box = 40.dp, icon = 22.dp) { onOpen(PlayerSheet.Audio) }
+                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SUBTITLE)) Glyph(CinemaIcons.Subtitle, "字幕", box = 40.dp, icon = 22.dp) { onOpen(PlayerSheet.Subtitle) }
                     if ((session.discChapters.isNotEmpty() || session.discEditions.isNotEmpty()) && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.CHAPTERS)) {
                         Glyph(CinemaIcons.Chapters, "章节", box = 40.dp, icon = 22.dp) { onOpen(PlayerSheet.Disc) }
                     }

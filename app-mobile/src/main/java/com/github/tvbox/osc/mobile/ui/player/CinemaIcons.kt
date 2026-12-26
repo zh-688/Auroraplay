@@ -335,6 +335,35 @@ internal object CinemaIcons {
             }
         }
     }
+
+    /** 视轨：屏幕框 + 播放三角 */
+    val VideoTrack: ImageVector by lazy {
+        icon("VideoTrack") {
+            line { roundRect(3f, 5f, 21f, 19f, 2.6f) }
+            solid(round = 1.2f) { moveTo(10.2f, 9.2f); lineTo(15.2f, 12f); lineTo(10.2f, 14.8f); close() }
+        }
+    }
+
+    /** 音轨：音符 */
+    val AudioTrack: ImageVector by lazy {
+        icon("AudioTrack") {
+            line {
+                moveTo(9f, 18f); lineTo(9f, 6f); lineTo(19f, 4f); lineTo(19f, 16f)
+                circle(6.5f, 18f, 2.5f); circle(16.5f, 16f, 2.5f)
+            }
+        }
+    }
+
+    /** 字幕：框 + 两行字幕线 */
+    val Subtitle: ImageVector by lazy {
+        icon("Subtitle") {
+            line {
+                roundRect(3f, 5f, 21f, 19f, 2.6f)
+                moveTo(7f, 12f); lineTo(13f, 12f)
+                moveTo(7f, 15.5f); lineTo(17f, 15.5f)
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- 绘制工具

@@ -63,6 +63,9 @@ object PlaybackPrefs {
         SIDE_TRANSPORT("side_transport", "上下集/快退快进"),
         HEADER_INFO("header_info", "时钟/电量/网速"),
         SNAPSHOT("snapshot", "源站快照卡"),
+        VIDEO_TRACK("video_track", "视轨"),
+        AUDIO_TRACK("audio_track", "音轨"),
+        SUBTITLE("subtitle", "字幕"),
     }
 
     private val chromeHiddenState = mutableStateOf(
