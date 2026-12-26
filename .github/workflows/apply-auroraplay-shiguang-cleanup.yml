@@ -1,0 +1,119 @@
+name: Apply cleanup (shiguang rename batch)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete plugin/preload/test residue (65 files)
+        shell: bash
+        run: |
+          set -euo pipefail
+          total=65
+          deleted=0
+          missing=0
+          while IFS= read -r path; do
+            path="$(printf '%s' "$path" | sed 's/^ *//;s/ *$//')"
+            [ -z "$path" ] && continue
+            if [ -e "$path" ]; then
+              if git ls-files --error-unmatch -- "$path" >/dev/null 2>&1; then
+                git rm -q -- "$path"
+              else
+                rm -f -- "$path"
+              fi
+              deleted=$((deleted+1))
+            else
+              # 已在先前批次删除/远程不存在：跳过，不算失败
+              echo "MISSING (skip): $path"
+              missing=$((missing+1))
+            fi
+          done <<'PATHS'
+            app-mobile/src/main/java/com/github/tvbox/osc/mobile/data/NextEpisodePreloadPolicy.kt
+            app-mobile/src/main/java/com/github/tvbox/osc/mobile/data/NextEpisodePreloader.kt
+            app-mobile/src/main/java/com/github/tvbox/osc/mobile/data/PlayUrlExpiry.kt
+            app-mobile/src/main/java/com/github/tvbox/osc/mobile/plugins/PluginPackageInstaller.kt
+            app-mobile/src/main/java/com/github/tvbox/osc/mobile/plugins/PluginUiKit.kt
+            app-mobile/src/main/java/com/github/tvbox/osc/mobile/plugins/manager/PluginCompatibility.kt
+            app-mobile/src/main/java/com/github/tvbox/osc/mobile/plugins/manager/PluginDownloader.kt
+            app-mobile/src/main/java/com/github/tvbox/osc/mobile/plugins/manager/PluginManagerScreen.kt
+            app-mobile/src/main/java/com/github/tvbox/osc/mobile/plugins/manager/PluginManagerScreenKt.java
+            app-mobile/src/main/java/com/github/tvbox/osc/mobile/plugins/manager/PluginManagerViewModel.kt
+            app-mobile/src/main/java/com/github/tvbox/osc/mobile/plugins/manager/RuntimeSelfCheck.kt
+            app-mobile/src/main/java/com/github/tvbox/osc/mobile/plugins/manager/files/FileBrowserScreen.kt
+            app-mobile/src/main/java/com/github/tvbox/osc/mobile/plugins/manager/files/FileBrowserViewModel.kt
+            app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/player/NextEpisodePrecacheBridge.kt
+            app-mobile/src/test/java/com/github/tvbox/osc/mobile/plugins/manager/PluginCompatibilityTest.kt
+            app-mobile/src/test/java/com/github/tvbox/osc/mobile/plugins/manager/PluginDownloaderTest.kt
+            player/src/media3/java/xyz/doikki/videoplayer/exo/NextEpisodeMediaCache.java
+            tools/ci/build-guard-ollvm.sh
+            tools/ci/fetch-ollvm.py
+            tools/ci/gen-guard-strings.py
+            tools/ci/mobile-release.py
+            tools/ci/package-apk.py
+            tools/ci/plugin-inputs.py
+            tools/ci/plugin-reuse.py
+            tools/ci/prepare-release.py
+            tools/ci/prepare-site.py
+            tools/ci/release-metadata.py
+            tools/ci/report-batch.py
+            tools/ci/restore-release-baseline.py
+            tools/ci/sync-app-links.py
+            tools/ci/sync-public-release.py
+            tools/ci/sync-site.py
+            tools/ci/test-mobile-release.py
+            tools/ci/test-plugin-inputs.py
+            tools/ci/test-plugin-reuse.py
+            tools/ci/test-protection.py
+            tools/ci/test-release-baseline.py
+            tools/ci/test-release-metadata.py
+            tools/ci/test-site-release.py
+            tools/ci/update-plugin-resource-ids.py
+            tools/ci/verify-guard-material.py
+            tools/ci/verify-protection.py
+            tools/mobile-protection.gradle
+            tools/plugin-api/release-baseline.json
+            tools/plugin-api/resource-ids.txt
+            tools/plugin-api/supported-ui.json
+            tools/plugin-api/versions.json
+            tools/plugin-api/维护说明.txt
+            website-domain/.nojekyll
+            website-domain/.well-known/assetlinks.json
+            website-domain/README.md
+            website-domain/index.html
+            website/README.md
+            website/app.js
+            website/assets/kiju.webp
+            website/assets/koreplay-app.png
+            website/assets/screens/appearance.webp
+            website/assets/screens/danmaku.webp
+            website/assets/screens/navigation.webp
+            website/assets/screens/player-settings.webp
+            website/assets/screens/settings.webp
+            website/assets/screens/storage.webp
+            website/index.html
+            website/privacy/index.html
+            website/styles.css
+          PATHS
+          echo "deleted=$deleted missing=$missing total=$total"
+          if [ $((deleted + missing)) -ne "$total" ]; then
+            echo "Path list count mismatch" >&2
+            exit 1
+          fi
+      - name: Commit and push
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --cached --quiet; then
+            echo "Nothing to commit (already cleaned)"
+            exit 0
+          fi
+          git commit -m "清理旧插件/预载/测试残留：website、tools/ci 市场脚本、mobile-protection、插件管理、下集预载"
+          git push
