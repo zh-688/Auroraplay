@@ -137,17 +137,12 @@ class PlayerSession(context: Context) {
             updateWatchTime()
             syncProgress()
             // 会话还在（未结束/未出错）就持续轮询，不依赖 playing，防止状态卡死；
-            // 播放/缓冲保持 400ms（进度、片头片尾、网速），暂停/预置降到 1s 省电。
+            // 统一 1s 轮询（进度、播放参数、片头片尾、网速），省电且够用。
             val state = videoView.currentPlayState
             val alive = state != VideoView.STATE_IDLE &&
                 state != VideoView.STATE_ERROR &&
                 state != VideoView.STATE_PLAYBACK_COMPLETED
-            if (alive) {
-                val active = videoView.isPlaying ||
-                    state == VideoView.STATE_PREPARING ||
-                    state == VideoView.STATE_BUFFERING
-                main.postDelayed(this, if (active) 400L else 1_000L)
-            }
+            if (alive) main.postDelayed(this, 1_000L)
         }
     }
 
@@ -467,7 +462,7 @@ class PlayerSession(context: Context) {
                 // （切集/搜索/自动匹配都是），pendingPrepare 要等到真正播放才开始，
                 // 这里不补刀的话弹幕永远出不来
                 danmuController?.startIfReady()
-                // ticker 只要会话还活着就一直跑，任何状态失同步 400ms 内自愈
+                // ticker 只要会话还活着就一直跑，任何状态失同步 1s 内自愈
                 main.removeCallbacks(ticker)
                 val alive = state != VideoView.STATE_IDLE &&
                     state != VideoView.STATE_ERROR &&
