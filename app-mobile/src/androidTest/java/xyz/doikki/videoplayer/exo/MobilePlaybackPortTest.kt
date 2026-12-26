@@ -6,7 +6,6 @@ import android.os.SystemClock
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Format
 import androidx.media3.common.Player
-import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.tvbox.osc.player.ExoPlayer
 import org.junit.Assert.*
@@ -146,44 +145,4 @@ class MobilePlaybackPortTest {
         }
     }
 
-    @Test fun armFfmpegVideoReallyDecodesAndRendersAFrame() {
-        assumeTrue("Actual ARM FFmpeg video test requires an ARM device",
-            Build.SUPPORTED_ABIS.any { it == "arm64-v8a" || it == "armeabi-v7a" })
-        val file = fixture("tracks-and-subtitles.mkv")
-        lateinit var player: Inspectable
-        lateinit var texture: android.graphics.SurfaceTexture
-        lateinit var surface: android.view.Surface
-        instrumentation.runOnMainSync {
-            player = Inspectable(instrumentation.targetContext)
-            player.initPlayer()
-            player.setDecodeModes(MobileDecodeTrackSelector.AUTO, MobileDecodeTrackSelector.SOFTWARE)
-            texture = android.graphics.SurfaceTexture(false)
-            texture.setDefaultBufferSize(320, 180)
-            surface = android.view.Surface(texture)
-            player.engine.setVideoSurface(surface)
-            player.setDataSource(file.toURI().toString(), null)
-            player.prepareAsync()
-            player.start()
-        }
-        try {
-            await("ARM FFmpeg video did not render a frame") { player.hasRenderedFirstFrame() }
-            instrumentation.runOnMainSync {
-                assertTrue(player.playbackDiagnostics["视频解码器"].orEmpty().contains("ffmpeg", ignoreCase = true))
-                assertNull(player.engine.playerError)
-            }
-        } finally {
-            instrumentation.runOnMainSync { player.release(); surface.release(); texture.release() }
-            file.delete()
-        }
-    }
-
-    @Test fun pairedArmNativeLibrariesActuallyLoadAndAdvertiseVideoDecoders() {
-        assumeTrue("Pinned native SDK has ARM ABIs; x86 emulator cannot validate ARM JNI",
-            Build.SUPPORTED_ABIS.any { it == "arm64-v8a" || it == "armeabi-v7a" })
-        assertTrue(FfmpegLibrary.isAvailable())
-        for (mime in listOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_H265)) {
-            assertTrue("Missing software video decoder for $mime",
-                FfmpegLibrary.supportsVideoOutput(Format.Builder().setSampleMimeType(mime).setWidth(320).setHeight(180).build()))
-        }
-    }
 }

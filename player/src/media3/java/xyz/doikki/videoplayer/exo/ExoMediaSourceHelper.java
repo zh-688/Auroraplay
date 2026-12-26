@@ -17,12 +17,10 @@ import androidx.media3.extractor.Extractor;
 import androidx.media3.extractor.text.SubtitleExtractor;
 import androidx.media3.extractor.text.pgs.PgsParser;
 import androidx.media3.database.StandaloneDatabaseProvider;
-import androidx.media3.datasource.rtmp.RtmpDataSource;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 import androidx.media3.exoplayer.dash.DashMediaSource;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
-import androidx.media3.exoplayer.rtsp.RtspMediaSource;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.cache.Cache;
 import androidx.media3.datasource.cache.CacheDataSource;
@@ -105,12 +103,6 @@ public final class ExoMediaSourceHelper {
             boolean isCache,
             int contentType, int outputPolicy) {
         Uri contentUri = Uri.parse(uri);
-        if ("rtmp".equals(contentUri.getScheme())) {
-            return new ProgressiveMediaSource.Factory(new RtmpDataSource.Factory())
-                    .createMediaSource(buildMediaItem(contentUri, null, null));
-        } else if ("rtsp".equals(contentUri.getScheme())) {
-            return new RtspMediaSource.Factory().createMediaSource(buildMediaItem(contentUri, null, null));
-        }
         boolean useGenericDiskCache = shouldUseGenericDiskCache(isCache, contentType, contentUri);
         if (contentType == TYPE_ISO && isRemoteHttpUri(contentUri)) {
             PlaybackEventLog.log("远程 ISO 原盘：绕过通用磁盘缓存，使用直连数据源");

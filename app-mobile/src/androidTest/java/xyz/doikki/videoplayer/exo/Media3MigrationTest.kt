@@ -6,11 +6,9 @@ import androidx.media3.common.MediaLibraryInfo
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
-import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -42,11 +40,6 @@ class Media3MigrationTest {
         } catch (_: ClassNotFoundException) {
             // The TV flavor is the only consumer of ExoPlayer 2.
         }
-        assertTrue("FFmpeg JNI was not packaged or cannot be loaded", FfmpegLibrary.isAvailable())
-        listOf(MimeTypes.AUDIO_AC3, MimeTypes.AUDIO_E_AC3, MimeTypes.AUDIO_DTS,
-            MimeTypes.AUDIO_TRUEHD, MimeTypes.AUDIO_FLAC).forEach {
-            assertTrue("Missing FFmpeg decoder for $it", FfmpegLibrary.supportsFormat(it))
-        }
     }
 
     @Test fun protocolDetectionAndExplicitFormatOverridesRemainAvailable() {
@@ -55,8 +48,6 @@ class Media3MigrationTest {
         assertTrue(helper.getMediaSource("https://fixture.invalid/video.m3u8") is HlsMediaSource)
         assertTrue(helper.getMediaSource("https://fixture.invalid/video.mp4") is ProgressiveMediaSource)
         assertTrue(helper.getMediaSource("https://fixture.invalid/live/song.mp3") is ProgressiveMediaSource)
-        assertTrue(helper.getMediaSource("rtsp://fixture.invalid/live") is RtspMediaSource)
-        assertTrue(helper.getMediaSource("rtmp://fixture.invalid/live") is ProgressiveMediaSource)
         assertTrue(helper.getMediaSource("data:application/vnd.apple.mpegurl;base64,I0VYVE0zVQ==") is HlsMediaSource)
         assertTrue(helper.getMediaSource("https://fixture.invalid/video.mp4",
             mapOf(ExoMediaSourceHelper.HEADER_FORMAT to "hls")) is HlsMediaSource)
@@ -109,53 +100,6 @@ class Media3MigrationTest {
             cache.release()
             database.close()
             directory.deleteRecursively()
-        }
-    }
-
-    @Test fun ffmpegDecodesAc3Eac3DtsAndPlatformFallbackStillPlaysOpus() {
-        val previous = Hawk.get(HawkConfig.EXO_FFMPEG_AUDIO, false)
-        Hawk.put(HawkConfig.EXO_FFMPEG_AUDIO, true)
-        try {
-            for (codec in listOf("ac3", "eac3", "dts", "opus")) {
-                val clip = fixture("audio-$codec.mka")
-                val ended = CountDownLatch(1)
-                val error = AtomicReference<PlaybackException>()
-                val decoder = AtomicReference<String>()
-                lateinit var player: InspectablePlayer
-                instrumentation.runOnMainSync {
-                    player = InspectablePlayer(instrumentation.targetContext, autoPlay = true)
-                    player.initPlayer()
-                    player.engine.addAnalyticsListener(object : AnalyticsListener {
-                        override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime,
-                            decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
-                            decoder.set(decoderName)
-                        }
-                    })
-                    player.engine.addListener(object : Player.Listener {
-                        override fun onPlayerError(failure: PlaybackException) { error.set(failure); ended.countDown() }
-                        override fun onPlaybackStateChanged(state: Int) {
-                            if (state == Player.STATE_ENDED) ended.countDown()
-                        }
-                    })
-                    player.setDataSource(clip.toURI().toString(), null)
-                    player.prepareAsync()
-                }
-                try {
-                    assertTrue("$codec did not finish playback", ended.await(15, TimeUnit.SECONDS))
-                    assertNull("$codec failed: ${error.get()}", error.get())
-                    if (codec != "opus") {
-                        assertTrue("$codec used ${decoder.get()} instead of FFmpeg",
-                            decoder.get().orEmpty().contains("ffmpeg", ignoreCase = true))
-                    } else {
-                        assertTrue("Opus decoder was not initialized", decoder.get().orEmpty().isNotEmpty())
-                    }
-                } finally {
-                    instrumentation.runOnMainSync { player.release() }
-                    clip.delete()
-                }
-            }
-        } finally {
-            Hawk.put(HawkConfig.EXO_FFMPEG_AUDIO, previous)
         }
     }
 

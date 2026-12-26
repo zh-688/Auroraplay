@@ -263,23 +263,14 @@ object PlaybackPrefs {
         get() = Hawk.get(HawkConfig.PLAY_SCALE, 0)
         set(value) { Hawk.put(HawkConfig.PLAY_SCALE, value) }
 
-    var ffmpegAudio: Boolean
-        get() = Hawk.get(HawkConfig.EXO_FFMPEG_AUDIO, false)
-        set(value) {
-            Hawk.put(HawkConfig.EXO_FFMPEG_AUDIO, value)
-            audioDecode = if (value) 2 else 0
-        }
-
+    /** 0 自动，1 系统解码（旧存档 2 软解按系统处理） */
     var videoDecode: Int
-        get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.VIDEO_DECODE_KEY, 0)
-        set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.VIDEO_DECODE_KEY, value.coerceIn(0, 2)) }
+        get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.VIDEO_DECODE_KEY, 0).coerceIn(0, 1)
+        set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.VIDEO_DECODE_KEY, value.coerceIn(0, 1)) }
 
     var audioDecode: Int
-        get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.AUDIO_DECODE_KEY, if (ffmpegAudio) 2 else 0)
-        set(value) {
-            Hawk.put(com.github.tvbox.osc.player.ExoPlayer.AUDIO_DECODE_KEY, value.coerceIn(0, 2))
-            Hawk.put(HawkConfig.EXO_FFMPEG_AUDIO, value == 2)
-        }
+        get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.AUDIO_DECODE_KEY, 0).coerceIn(0, 1)
+        set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.AUDIO_DECODE_KEY, value.coerceIn(0, 1)) }
 
     var dolbyVisionOutput: Int
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.DV_OUTPUT_KEY, 0)
@@ -412,7 +403,7 @@ object PlaybackPrefs {
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_KEY)
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_BACK_KEY)
         listOf(
-            HawkConfig.PLAY_SCALE, HawkConfig.EXO_FFMPEG_AUDIO, HawkConfig.EXO_BUFFER_MODE,
+            HawkConfig.PLAY_SCALE, HawkConfig.EXO_BUFFER_MODE,
             KEY_AUTO_PIP, KEY_PIP_ACTIONS, KEY_PIP_HIDE_DANMAKU, KEY_BG_PLAY, KEY_AUDIO_FOCUS,
             KEY_NOISY_PAUSE, KEY_AUTO_PLAY, KEY_PLAYER_BG, KEY_AUTO_NEXT,
             KEY_RESUME_PROGRESS, KEY_REMEMBER_SPEED,

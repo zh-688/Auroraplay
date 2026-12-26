@@ -1758,7 +1758,7 @@ class PlayerSession(context: Context) {
                 .append("，音频解码 ").append(player.describeAudioDecodeMode())
                 .append("，视频解码 ")
                 .append(Hawk.get(ExoPlayer.VIDEO_DECODE_KEY, 0).let {
-                    if (it == xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE) "软解" else "自动"
+                    if (it == xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.PLATFORM) "系统" else "自动"
                 })
         }
         builder.append('\n')

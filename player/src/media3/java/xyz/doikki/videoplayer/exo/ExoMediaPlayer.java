@@ -8,16 +8,12 @@ import android.util.Log;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
-import androidx.media3.common.MimeTypes;
 import androidx.media3.common.MediaChapter;
 import androidx.media3.common.MediaEdition;
-import androidx.media3.decoder.ffmpeg.FfmpegLibrary;
-import androidx.media3.exoplayer.ExoPlaybackException;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.LoadControl;
@@ -113,9 +109,8 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         if (mRenderersFactory == null) {
             mRenderersFactory = new DefaultRenderersFactory(mAppContext)
                     .setEnableDecoderFallback(true)
-                    // Keep MediaCodec first, as in FongMi/TV. Decoder extensions remain available
-                    // when explicitly selected or when the platform renderer cannot handle a track.
-                    .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
+                    // 系统 MediaCodec 解码（与紫映一致，不打包 FFmpeg 软解）。
+                    .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF);
         }
         if (mTrackSelector == null) {
             MobileDecodeTrackSelector selector = new MobileDecodeTrackSelector(mAppContext);
@@ -346,14 +341,11 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         String container = mIsIsoSource ? "ISO/BDMV"
                 : mMediaSourceHelper.shouldProbeForIso(path, currentHeaders) ? "原盘签名探测中" : "常规";
         PlaybackEventLog.log("设置播放源，容器类型 " + container);
-        // FFmpeg 能力自检：结果进事件流水，远程用户无需 logcat 即可反馈软解故障原因
-        FfmpegSelfCheck.run();
     }
 
     /** 音频解码模式，诊断报告用 */
     public String describeAudioDecodeMode() {
-        return mAudioDecodeMode == MobileDecodeTrackSelector.SOFTWARE ? "软解"
-                : mAudioDecodeMode == MobileDecodeTrackSelector.AUTO ? "自动" : String.valueOf(mAudioDecodeMode);
+        return mAudioDecodeMode == MobileDecodeTrackSelector.PLATFORM ? "系统" : "自动";
     }
 
     @Override
@@ -667,10 +659,6 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
     @Override
     public void onPlayerError(PlaybackException error) {
         Log.e("Tvbox-runtime", "echo-Exo player error: " + currentPlayPath, error);
-        if (retryVideoSoftware(error)) {
-            PlaybackEventLog.log("进入错误处理：转软解重试");
-            return;
-        }
         if (retryAsHls(error)) {
             PlaybackEventLog.log("进入错误处理：转 HLS 重试");
             return;
@@ -679,27 +667,6 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         if (mPlayerEventListener != null) {
             mPlayerEventListener.onError();
         }
-    }
-
-    private boolean retryVideoSoftware(PlaybackException error) {
-        if (mRetriedVideoSoftware || mVideoDecodeMode != MobileDecodeTrackSelector.AUTO
-                || mInternalPlayer == null || !(mTrackSelector instanceof MobileDecodeTrackSelector)
-                || !(error instanceof ExoPlaybackException)) return false;
-        ExoPlaybackException failure = (ExoPlaybackException) error;
-        if (failure.type != ExoPlaybackException.TYPE_RENDERER || failure.rendererFormat == null
-                || !MimeTypes.isVideo(failure.rendererFormat.sampleMimeType)) return false;
-        Format format = failure.rendererFormat != null ? failure.rendererFormat : mDiagnostics.getVideoFormat();
-        if (format == null || format.cryptoType != C.CRYPTO_TYPE_NONE
-                || !FfmpegLibrary.supportsVideoOutput(format)) return false;
-        mRetriedVideoSoftware = true;
-        ((MobileDecodeTrackSelector) mTrackSelector).setDecodeModes(mAudioDecodeMode, MobileDecodeTrackSelector.SOFTWARE);
-        resetRenderingState();
-        mDiagnostics.onSoftwareRecovery();
-        if (!isLive()) {
-            mInternalPlayer.seekTo(Math.max(0, mInternalPlayer.getCurrentPosition()));
-        }
-        mInternalPlayer.prepare();
-        return true;
     }
 
     /** Adds a SUP track once; keeps the existing source headers and playback state. */

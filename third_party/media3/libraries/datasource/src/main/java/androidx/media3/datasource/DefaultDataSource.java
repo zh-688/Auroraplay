@@ -125,9 +125,7 @@ public final class DefaultDataSource implements DataSource {
 
   private static final String SCHEME_ASSET = "asset";
   private static final String SCHEME_CONTENT = ContentResolver.SCHEME_CONTENT;
-  private static final String SCHEME_RTMP = "rtmp";
   private static final String SCHEME_UDP = "udp";
-  private static final String SCHEME_SMB = "smb";
   private static final String SCHEME_PROXY = "proxy";
   private static final String SCHEME_DATA = DataSchemeDataSource.SCHEME_DATA;
 
@@ -144,8 +142,6 @@ public final class DefaultDataSource implements DataSource {
   @Nullable private DataSource fileDataSource;
   @Nullable private DataSource assetDataSource;
   @Nullable private DataSource contentDataSource;
-  @Nullable private DataSource rtmpDataSource;
-  @Nullable private DataSource smbDataSource;
   @Nullable private DataSource udpDataSource;
   @Nullable private DataSource dataSchemeDataSource;
   @Nullable private DataSource rawResourceDataSource;
@@ -244,8 +240,6 @@ public final class DefaultDataSource implements DataSource {
     maybeAddListenerToDataSource(fileDataSource, transferListener);
     maybeAddListenerToDataSource(assetDataSource, transferListener);
     maybeAddListenerToDataSource(contentDataSource, transferListener);
-    maybeAddListenerToDataSource(rtmpDataSource, transferListener);
-    maybeAddListenerToDataSource(smbDataSource, transferListener);
     maybeAddListenerToDataSource(udpDataSource, transferListener);
     maybeAddListenerToDataSource(dataSchemeDataSource, transferListener);
     maybeAddListenerToDataSource(rawResourceDataSource, transferListener);
@@ -280,10 +274,6 @@ public final class DefaultDataSource implements DataSource {
       dataSource = getAssetDataSource();
     } else if (SCHEME_CONTENT.equals(scheme)) {
       dataSource = getContentDataSource();
-    } else if (SCHEME_RTMP.equals(scheme)) {
-      dataSource = getRtmpDataSource();
-    } else if (SCHEME_SMB.equals(scheme)) {
-      dataSource = getSmbDataSource();
     } else if (SCHEME_UDP.equals(scheme)) {
       dataSource = getUdpDataSource();
     } else if (SCHEME_DATA.equals(scheme)) {
@@ -328,14 +318,6 @@ public final class DefaultDataSource implements DataSource {
     }
   }
 
-  private DataSource getSmbDataSource() {
-    if (smbDataSource == null) {
-      smbDataSource = new SmbDataSource();
-      addListenersToDataSource(smbDataSource);
-    }
-    return smbDataSource;
-  }
-
   private DataSource getUdpDataSource() {
     if (udpDataSource == null) {
       udpDataSource = new UdpDataSource();
@@ -368,27 +350,6 @@ public final class DefaultDataSource implements DataSource {
     return contentDataSource;
   }
 
-  private DataSource getRtmpDataSource() {
-    if (rtmpDataSource == null) {
-      try {
-        // LINT.IfChange
-        Class<?> clazz = Class.forName("androidx.media3.datasource.rtmp.RtmpDataSource");
-        rtmpDataSource = (DataSource) clazz.getConstructor().newInstance();
-        // LINT.ThenChange(../../../../../../proguard-rules.txt)
-        addListenersToDataSource(rtmpDataSource);
-      } catch (ClassNotFoundException e) {
-        // Expected if the app was built without the RTMP extension.
-        Log.w(TAG, "Attempting to play RTMP stream without depending on the RTMP extension");
-      } catch (Exception e) {
-        // The RTMP extension is present, but instantiation failed.
-        throw new RuntimeException("Error instantiating RTMP extension", e);
-      }
-      if (rtmpDataSource == null) {
-        rtmpDataSource = baseDataSource;
-      }
-    }
-    return rtmpDataSource;
-  }
 
   private DataSource getDataSchemeDataSource() {
     if (dataSchemeDataSource == null) {

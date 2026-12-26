@@ -5,11 +5,9 @@ import android.os.SystemClock;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
-import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.Tracks;
-import androidx.media3.decoder.ffmpeg.FfmpegLibrary;
 import androidx.media3.exoplayer.DecoderCounters;
 import androidx.media3.exoplayer.DecoderReuseEvaluation;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
@@ -164,7 +162,7 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
         switch (support) {
             case C.FORMAT_EXCEEDS_CAPABILITIES: return "：超出解码器能力";
             case C.FORMAT_UNSUPPORTED_DRM: return "：DRM 保护";
-            case C.FORMAT_UNSUPPORTED_SUBTYPE: return "：无解码器（含FFmpeg）";
+            case C.FORMAT_UNSUPPORTED_SUBTYPE: return "：无解码器";
             case C.FORMAT_UNSUPPORTED_TYPE: return "：渲染器不处理该类型";
             default: return "";
         }
@@ -179,12 +177,6 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
             PlaybackEventLog.log("错误原因 " + cause.getClass().getSimpleName() + ": " + cause.getMessage());
             cause = cause.getCause();
         }
-    }
-
-    public void onSoftwareRecovery() {
-        recovery = "视频解码失败后已尝试 FFmpeg";
-        PlaybackEventLog.log("硬解失败，自动切 FFmpeg 软解重试");
-        Log.i("Koreplay-decoder", "recovery=ffmpeg-video");
     }
 
     public void onHlsRetry() {
@@ -253,7 +245,6 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
         info.put("视频解码器", videoDecoder);
         info.put("音频解码器", audioDecoder);
         info.put("音轨信息", audioTrackInfo);
-        info.put("FFmpeg软解", describeFfmpegState());
         if (videoFormat != null) {
             info.put("视频编码", String.valueOf(videoFormat.sampleMimeType));
             if (videoFormat.codecs != null) info.put("编码配置", videoFormat.codecs);
@@ -312,20 +303,4 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
         }
     }
 
-    private static String describeFfmpegState() {
-        StringBuilder builder = new StringBuilder();
-        boolean available;
-        try {
-            available = FfmpegLibrary.isAvailable();
-        } catch (Throwable throwable) {
-            return "查询失败：" + throwable.getClass().getSimpleName();
-        }
-        if (!available) return "不可用（native 库加载失败，见事件流水 FFmpeg自检）";
-        builder.append("可用 ").append(FfmpegLibrary.getVersion());
-        builder.append("，truehd=").append(FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_TRUEHD) ? "✓" : "✗");
-        builder.append(" ac3=").append(FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_AC3) ? "✓" : "✗");
-        builder.append(" eac3=").append(FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_E_AC3) ? "✓" : "✗");
-        builder.append(" dts=").append(FfmpegLibrary.supportsFormat(MimeTypes.AUDIO_DTS) ? "✓" : "✗");
-        return builder.toString();
-    }
 }
