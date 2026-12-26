@@ -4,7 +4,7 @@ import android.util.Log
 import android.webkit.WebView
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
-import coil3.network.NetworkFetcher
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.mobile.bootstrap.RestoreRestartActivity
 import com.github.tvbox.osc.util.HawkConfig
@@ -38,7 +38,7 @@ class MobileApp : App() {
         if (BuildConfig.DEBUG) {
             runCatching { WebView.setWebContentsDebuggingEnabled(true) }
         }
-        // 封面走自有 OkHttp 媒体客户端（代理/DNS/宽松证书与播放一致），见 OkHttpImageNetworkClient
+        // 封面走 Coil 官方 OkHttp 网络包，但每次请求现取自有媒体客户端（代理/DNS/宽松证书与播放一致）
         SingletonImageLoader.setSafe { context ->
             ImageLoader.Builder(context)
                 // 目录沿用 Coil 默认的 coil3_disk_cache，旧图不丢；上限由「存储与缓存」页设置（默认 512MB，重启生效）。
@@ -53,7 +53,7 @@ class MobileApp : App() {
                 .components {
                     // 带时间戳/签名的海报地址按去掉这些参数后的地址做缓存键，见 StableImageKeys
                     add(StableImageKeys)
-                    add(NetworkFetcher.Factory(networkClient = { OkHttpImageNetworkClient }))
+                    add(OkHttpNetworkFetcherFactory(callFactory = { OkHttpImageCallFactory }))
                     // assets 里的 SVG 直接按原文件渲染
                     add(coil3.svg.SvgDecoder.Factory())
                     // Android 9+ 的 GIF / 动图 WebP 用系统解码器。不能先注册 GifDecoder：

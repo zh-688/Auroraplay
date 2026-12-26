@@ -1,0 +1,45 @@
+package com.github.tvbox.osc.mobile
+
+import com.github.tvbox.osc.util.OkGoHelper
+import okhttp3.Call
+import okhttp3.Headers
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/**
+ * 封面/壁纸等图片的 Call 工厂：交给 Coil 官方 coil-network-okhttp 做请求/响应转换，
+ * 但每次请求时现取拾光自己的媒体 OkHttp 客户端（ItvClient），
+ * 与播放共用代理规则、自定义 DNS/DoH 和媒体宽松证书口径。
+ *
+ * 为什么不直接把某个 OkHttpClient 交给 Coil：官方工厂只在首次取图时
+ * 解析一次客户端并缓存，reloadDns/改代理后新建的客户端不会生效；
+ * 这里每次 newCall 现取，改完立刻生效。ItvClient 未初始化时退回默认客户端，
+ * 再退回裸客户端。
+ */
+object OkHttpImageCallFactory : Call.Factory {
+
+    override fun newCall(request: Request): Call {
+        val client = OkGoHelper.getItvClient()
+            ?: OkGoHelper.getDefaultClient()
+            ?: OkHttpClient()
+        return client.newCall(request.withSanitizedHeaders())
+    }
+
+    /**
+     * 个别源给的头值带非法字符时跳过这一条，别让整张图挂掉。
+     * 用 addUnsafeNonAscii 保留非 ASCII 头值（与 Coil 官方转换一致），
+     * 只丢真正过不了 OkHttp 校验的条目；全部合法时原请求直通不重建。
+     */
+    private fun Request.withSanitizedHeaders(): Request {
+        val original = headers
+        val builder = Headers.Builder()
+        var dropped = false
+        for (i in 0 until original.size) {
+            val name = original.name(i)
+            val value = original.value(i)
+            val added = runCatching { builder.addUnsafeNonAscii(name, value) }.isSuccess
+            if (!added) dropped = true
+        }
+        return if (dropped) newBuilder().headers(builder.build()).build() else this
+    }
+}

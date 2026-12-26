@@ -108,9 +108,9 @@ object WallpaperLibraryApi {
                     .build()
                 http.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
-                        return@use WallpaperApiResult(false, response.code(), "HTTP ${response.code()}", null)
+                        return@use WallpaperApiResult(false, response.code, "HTTP ${response.code}", null)
                     }
-                    parseBody(response.body()?.string().orEmpty())
+                    parseBody(response.body?.string().orEmpty())
                 }
             }.getOrElse { WallpaperApiResult(false, -1, it.message ?: it.toString(), null) }
         }
@@ -138,9 +138,9 @@ object WallpaperLibraryApi {
                     .build()
                 http.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
-                        return@use WallpaperApiResult(false, response.code(), "HTTP ${response.code()}", null)
+                        return@use WallpaperApiResult(false, response.code, "HTTP ${response.code}", null)
                     }
-                    parseBody(response.body()?.string().orEmpty())
+                    parseBody(response.body?.string().orEmpty())
                 }
             }.getOrElse { WallpaperApiResult(false, -1, it.message ?: it.toString(), null) }
         }

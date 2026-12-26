@@ -162,8 +162,8 @@ internal object ShellDanmakuApi {
             .get()
             .build()
         client.newCall(request).execute().use { response ->
-            val body = response.body()?.string().orEmpty()
-            if (!response.isSuccessful) throw IOException("弹幕服务请求失败 (HTTP ${response.code()})")
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IOException("弹幕服务请求失败 (HTTP ${response.code})")
             body
         }
     }

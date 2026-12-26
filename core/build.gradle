@@ -77,8 +77,8 @@ dependencies {
     // ImgUtil 依赖 AutoSizeUtils
     api 'me.jessyan:autosize:1.2.1'
 
-    api 'com.squareup.okhttp3:okhttp:3.12.11'
-    api 'com.squareup.okio:okio:2.8.0'
+    api 'com.squareup.okhttp3:okhttp:4.12.1'
+    api 'com.squareup.okio:okio:3.6.0'
     api 'com.google.code.gson:gson:2.10.1'
     api('com.thoughtworks.xstream:xstream:1.4.15') {
         exclude group: 'xmlpull', module: 'xmlpull'

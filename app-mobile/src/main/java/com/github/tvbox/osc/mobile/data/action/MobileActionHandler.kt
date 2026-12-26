@@ -18,7 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 data class ActionDialogState(
     val id: Long,
@@ -247,7 +247,7 @@ object MobileActionHandler {
     }
 
     private fun httpAction(source: SourceBean, action: String, value: String?): String {
-        val url = HttpUrl.parse(source.api)?.newBuilder()
+        val url = source.api.toHttpUrlOrNull()?.newBuilder()
             ?.addQueryParameter("ac", "action")
             ?.addQueryParameter("action", action)
             ?.apply {

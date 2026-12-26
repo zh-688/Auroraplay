@@ -269,7 +269,7 @@ object WallpaperStore {
                     .build()
                 http.newCall(request).execute().use { response ->
                     if (response.isSuccessful) {
-                        val body = response.body()?.bytes() ?: return@use
+                        val body = response.body?.bytes() ?: return@use
                         val id = md5(url)
                         val contentType = response.header("Content-Type") ?: ""
                         val ext = when {

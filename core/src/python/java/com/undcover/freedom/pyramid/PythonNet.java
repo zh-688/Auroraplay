@@ -55,7 +55,7 @@ public final class PythonNet {
 
     public String getUserAgent() {
         try {
-            return okhttp3.internal.Version.userAgent();
+            return "okhttp/" + okhttp3.OkHttp.VERSION;
         } catch (Throwable ignored) {
             return "";
         }

@@ -6,12 +6,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.media3.exoplayer.source.SilenceMediaSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
-import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -64,8 +64,8 @@ class ExoPreloadTest {
             assertNull(requests[3].header("Cookie"))
             assertNull(requests[3].header("Referer"))
         } finally {
-            client.dispatcher().executorService().shutdownNow()
-            client.connectionPool().evictAll()
+            client.dispatcher.executorService.shutdownNow()
+            client.connectionPool.evictAll()
         }
     }
 
@@ -84,8 +84,8 @@ class ExoPreloadTest {
             readRequest(factory.createDataSource(), "new")
             assertEquals(listOf("original", "explicit-override", "replacement"), requests.map { it.header("Cookie") })
         } finally {
-            client.dispatcher().executorService().shutdownNow()
-            client.connectionPool().evictAll()
+            client.dispatcher.executorService.shutdownNow()
+            client.connectionPool.evictAll()
         }
     }
 
@@ -164,7 +164,7 @@ class ExoPreloadTest {
     private fun recordingClient(requests: MutableList<Request>) = OkHttpClient.Builder().addInterceptor { chain ->
         requests.add(chain.request())
         Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
-            .body(ResponseBody.create(MediaType.parse("video/mp4"), byteArrayOf(1, 2, 3))).build()
+            .body(byteArrayOf(1, 2, 3).toResponseBody("video/mp4".toMediaType())).build()
     }.build()
 
     private fun readRequest(source: HttpDataSource, path: String) {

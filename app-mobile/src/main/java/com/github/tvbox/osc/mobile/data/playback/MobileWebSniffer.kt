@@ -486,7 +486,7 @@ object MobileWebSniffer {
 
                 override fun onResponse(call: Call, response: Response) {
                     val result = try {
-                        Probe(response.code(), response.header("Content-Type"), response.header("Location"), response.headers("Set-Cookie"))
+                        Probe(response.code, response.header("Content-Type"), response.header("Location"), response.headers("Set-Cookie"))
                     } finally {
                         call.cancel()
                         runCatching { response.close() }

@@ -108,7 +108,7 @@ object NavigationIconImages {
                 .apply { runCatching { java.net.URI(url) }.getOrNull()?.host?.let { header("Referer", "https://$it/") } }
                 .build()
             http.newCall(request).execute().use { response ->
-                if (response.isSuccessful) response.body()?.bytes() else null
+                if (response.isSuccessful) response.body?.bytes() else null
             }
         }.getOrNull() ?: return null
         return save(context, bytes)
