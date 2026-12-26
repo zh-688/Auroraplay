@@ -174,9 +174,6 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
 import com.github.tvbox.osc.mobile.ui.wallpaper.secondaryTextColor
 import com.github.tvbox.osc.mobile.ui.theme.isDarkTone
 
-/** 扩展插件登记的详情页签：插在「简介/剧情」和「推荐/快搜」之间 */
-private val extensionDetailTabs by lazy { com.github.tvbox.osc.mobile.extension.MobileExtensions.registry.detailTabs }
-
 /** 沉浸内容区配色：容器全透明贴海报，chips 只有微玻璃 */
 private val ImmersiveColorScheme = androidx.compose.material3.darkColorScheme(
     background = Color.Transparent,
@@ -283,17 +280,12 @@ fun DetailScreen(
             else -> scheme.background.isDarkTone()
         },
     )
-    val tabs = remember {
-        listOf("简介") + extensionDetailTabs.map { it.title } + listOf("推荐", "快搜")
-    }
-    val extensionTabStart = 1
+    val tabs = remember { listOf("简介", "推荐", "快搜") }
     val recommendTabIndex = tabs.indexOf("推荐")
     val quickSearchTabIndex = tabs.indexOf("快搜")
     var tab by remember(tabs) { mutableIntStateOf(0) }
     var posterOpen by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf(false) }
-    // 扩展页签推入的整页，例如单篇剧评详情
-    var extensionOverlay by remember { mutableStateOf<(@Composable (() -> Unit) -> Unit)?>(null) }
     // 画中画：进出由播放器回调，pip 中整页只留视频
     var pip by remember { mutableStateOf(false) }
     // 播放器弹层：提升到这里，详情页 bar 的弹幕搜索按钮也能打开
@@ -319,30 +311,6 @@ fun DetailScreen(
             } else if (offset > 0 && session.repeat == com.github.tvbox.osc.mobile.ui.player.RepeatMode.Loop && episodes.size > 1) {
                 val loopFirst = episodes.first().first
                 currentOnPlay(loopFirst)
-            }
-        }
-    }
-    // 播放进度交给扩展插件
-    session.onHistoryProgress = progress@{ media, position, duration ->
-        val latest = latestPlaybackState()
-        val info = latest.info ?: return@progress
-        val entry = media.historyEntry ?: return@progress
-        if (info.historyApi != media.historyApi || info.id != entry.id || info.sourceKey != entry.sourceKey) return@progress
-        if (position > 0) {
-            val progress = com.github.tvbox.osc.mobile.extension.PlaybackProgress(
-                title = info.name,
-                sourceKey = info.sourceKey,
-                sourceName = info.sourceName,
-                vodId = info.id,
-                pic = info.pic,
-                position = position,
-                episodeName = entry.watchedEpisodeName,
-                episodeIndex = entry.playIndex,
-                duration = duration,
-            )
-            com.github.tvbox.osc.mobile.extension.MobileExtensions.registry.playbackListeners.forEach { listener ->
-                runCatching { listener.onProgress(progress) }
-                    .onFailure { android.util.Log.e("DetailScreen", "Playback listener failed", it) }
             }
         }
     }
@@ -679,22 +647,6 @@ fun DetailScreen(
                             onOpenItem = onOpenItem,
                         )
 
-                        in extensionTabStart until extensionTabStart + extensionDetailTabs.size -> {
-                            val extensionTab = extensionDetailTabs[current - extensionTabStart]
-                            extensionTab.content(
-                                com.github.tvbox.osc.mobile.extension.DetailTabContext(
-                                    title = state.info?.name.orEmpty(),
-                                    vodId = state.info?.id.orEmpty(),
-                                    year = state.info?.year?.takeIf { it > 0 }?.toString().orEmpty(),
-                                    sourceKey = state.info?.sourceKey,
-                                    isMovieHint = null,
-                                    dark = immersive,
-                                    showKey = showKey,
-                                    showOverlay = { content -> extensionOverlay = content },
-                                ),
-                            )
-                        }
-
                         else -> EmptyTab(tabs.getOrElse(current) { "" })
                         }
                         }
@@ -872,17 +824,6 @@ fun DetailScreen(
         }
     }
 
-    // 扩展页签推入的整页覆盖，使用统一页面推入动画
-    androidx.activity.compose.BackHandler(enabled = extensionOverlay != null) { extensionOverlay = null }
-    AnimatedContent(
-        targetState = extensionOverlay,
-        transitionSpec = {
-            if (targetState != null) AppMotion.pageForward() else AppMotion.pageBackward()
-        },
-        label = "extensionPush",
-    ) { overlay ->
-        overlay?.invoke { extensionOverlay = null }
-    }
 }
 
 @Composable

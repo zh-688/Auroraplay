@@ -258,17 +258,11 @@
 -dontwarn kotlin.**
 # 移动端不用的模块告警静音
 
-# 内置界面入口与启动边界保名（反射/宿主约定仍可能按名找）
--keep class com.github.tvbox.osc.mobile.plugins.BuiltinMobileUiPlugin { public <init>(); public *; }
+# 启动边界保名
 -keep class com.github.tvbox.osc.mobile.bootstrap.** { *; }
 -keep class com.github.tvbox.osc.mobile.security.** { *; }
 -keep class com.github.tvbox.osc.mobile.MobileApp { *; }
 -keep class com.github.tvbox.osc.mobile.MainActivity { *; }
--keep class com.github.tvbox.osc.mobile.plugins.MobileUiPlugin { *; }
--keep class com.github.tvbox.osc.mobile.plugins.MobileUiPlugins { *; }
-# 源码扩展：入口按名字反射加载（MobileExtensions），接口保名
--keep class com.github.tvbox.osc.mobile.ext.*.PluginEntry { public <init>(); public *; }
--keep class com.github.tvbox.osc.mobile.extension.** { *; }
 
 # JS 源的请求/响应参数靠 Gson 反射填字段，混淆后类被合并会解析失败
 -keep class com.github.catvod.crawler.js.Req { *; }

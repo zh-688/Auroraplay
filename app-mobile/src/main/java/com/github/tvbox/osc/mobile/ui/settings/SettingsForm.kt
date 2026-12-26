@@ -332,10 +332,6 @@ fun SettingsFormChip(icon: ImageVector, text: String, onClick: () -> Unit, modif
 }
 
 /** 一排快捷动作胶囊，放在输入框正下方 */
-@Composable
-fun SettingsFormChips(content: @Composable RowScope.() -> Unit) {
-    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
-}
 
 /** 说明卡片：浅底 + 信息图标，放支持的格式、注意事项 */
 @Composable
@@ -374,41 +370,3 @@ fun SettingsFormHint(text: String, icon: ImageVector = Icons.Rounded.Info, tags:
 }
 
 /** 可折叠的一组可选项（高级选项） */
-@Composable
-fun SettingsFormExpandable(
-    title: String,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    summary: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val rotation by animateFloatAsState(if (expanded) 180f else 0f, tween(200), label = "expandArrow")
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(16.dp)),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
-                if (summary != null) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(summary, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Icon(Icons.Rounded.ExpandMore, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp).rotate(rotation))
-        }
-        AnimatedVisibility(expanded, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-            Column(
-                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp, top = 2.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                content = content,
-            )
-        }
-    }
-}

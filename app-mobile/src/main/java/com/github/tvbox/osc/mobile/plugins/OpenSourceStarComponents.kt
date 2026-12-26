@@ -42,7 +42,7 @@ import java.util.Locale
 private val StarAmber = Color(0xFFF59E0B)
 private val StarAmberDeep = Color(0xFFD97706)
 
-// 内嵌版删除 PluginUiKit 后，星标组件仍需的几个视觉小件原样内联于此。
+// 星标组件的视觉小件。
 @Composable
 @ReadOnlyComposable
 private fun pluginUiDark(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.4f
@@ -520,110 +520,6 @@ internal fun OpenSourceStarStartupDialog(
 /**
  * 3) Native soft-tinted embedded strip (landscape & portrait responsive).
  */
-@Composable
-internal fun OpenSourceStarUpdateStrip(
-    state: OpenSourceStarState,
-    onStar: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MaterialTheme.colorScheme
-    val dark = pluginUiDark()
-    val context = LocalContext.current
-    val accent = if (state.unlocked) toneColor(PluginTone.Success) else if (dark) StarAmber else StarAmberDeep
-    val green = toneColor(PluginTone.Success)
-    val shape = themedShape(14.dp)
-    val goalText = formatStarInt(state.goal)
-
-    BoxWithConstraints(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(colors.onSurface.copy(alpha = if (dark) 0.07f else 0.045f))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        val wide = maxWidth >= 460.dp
-        val compact = maxWidth < 320.dp
-
-        Column(
-            Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(themedShape(10.dp))
-                    .clickable(onClick = onStar),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-            ) {
-                PluginGlyph(Icons.Rounded.Star, if (state.unlocked) green else StarAmber, size = 30.dp, radius = 9.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = when {
-                            state.unlocked -> "已达成 $goalText ★ · PC 端开源已解锁"
-                            wide -> "Android 已开源 · 满 $goalText ★ 解锁 PC 端开源"
-                            else -> "满 $goalText ★ 解锁 PC 端开源"
-                        },
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = when {
-                            state.unlocked && state.count != null -> "主仓库当前 ${formatStarInt(state.count)} ★ · 感谢支持开源"
-                            state.count != null && state.remaining != null -> "主仓库 ${formatStarInt(state.count)} / $goalText ★ · 还差 ${formatStarInt(state.remaining)} ★"
-                            else -> "Android 源码仓库满 $goalText Star 解锁 PC 端源码"
-                        },
-                        fontSize = 11.sp,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Box(
-                    Modifier
-                        .clip(CircleShape)
-                        .background(accent.copy(alpha = if (dark) 0.2f else 0.12f))
-                        .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = 5.dp),
-                ) {
-                    Text(
-                        if (state.unlocked) "查看" else if (compact) "Star" else "去 Star",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = accent,
-                    )
-                }
-            }
-            if (state.count != null) {
-                StarProgressTrack(state.progress, state.unlocked, height = 4.dp)
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(themedShape(10.dp))
-                    .background(green.copy(alpha = if (dark) 0.14f else 0.085f))
-                    .clickable { openOpenSourcePluginSdkRepo(context) }
-                    .padding(horizontal = 9.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                PluginChip("SDK", tone = PluginTone.Success)
-                Text(
-                    text = if (wide) "koreplay-plugin-sdk · 插件开发套件已同步开源" else "koreplay-plugin-sdk · 插件开发套件",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(13.dp), tint = green)
-            }
-        }
-    }
-}
 
 @Composable
 internal fun rememberOpenSourceStarState(): OpenSourceStarState {

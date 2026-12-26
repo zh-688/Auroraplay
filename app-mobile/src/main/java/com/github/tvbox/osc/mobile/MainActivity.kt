@@ -24,12 +24,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.base.MediaInfoProvider
-import com.github.tvbox.osc.mobile.plugins.MobileUiPlugin
-import com.github.tvbox.osc.mobile.plugins.MobileUiPlugins
 import com.github.tvbox.osc.mobile.security.ReleaseIntegrity
+import com.github.tvbox.osc.mobile.ui.KoreplayApp
+import com.github.tvbox.osc.mobile.ui.player.PipController
+import com.github.tvbox.osc.mobile.ui.theme.ThemeState
 import com.github.tvbox.osc.util.AppManager
 import com.google.gson.JsonObject
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -43,7 +45,7 @@ import kotlinx.coroutines.flow.asSharedFlow
  */
 class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize.internal.CancelAdapt {
 
-    private var uiPlugin: MobileUiPlugin? = null
+    private var uiMounted = false
     private var registeredWithAppManager = false
 
     private val saveReport = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
@@ -88,14 +90,6 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
         label("请把诊断报告发给开发者，里面包含设备和完整异常堆栈。", 14f)
         action("分享诊断报告") { exportStartupReport(failure, null) }
         action("保存报告到文件") { saveReport.launch(failure.filename) }
-        action("清除旧插件数据并重启") {
-            android.app.AlertDialog.Builder(this).setMessage("内嵌版不再使用外置插件，将清除旧版留下的插件数据，建议先保存诊断报告。")
-                .setNegativeButton("取消", null).setPositiveButton("清除并重启") { _, _ ->
-                    File(noBackupFilesDir, "capabilities/plugin-v2").listFiles()?.forEach { it.deleteRecursively() }
-                    File(noBackupFilesDir, "plugins").listFiles()?.filter { it.name.endsWith(".koreplugin") || it.name.endsWith(".token") }?.forEach { it.delete() }
-                    android.os.Process.killProcess(android.os.Process.myPid())
-                }.show()
-        }
         val scroll = ScrollView(this).apply { addView(column) }
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -127,17 +121,7 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
         if (ReleaseIntegrity.failure != null) return
-        val plugin = try { MobileUiPlugins.load() } catch (error: Exception) {
-            ReleaseIntegrity.rejectUi(error)
-            return
-        } catch (error: LinkageError) {
-            ReleaseIntegrity.rejectUi(error)
-            return
-        } catch (error: InternalError) {
-            ReleaseIntegrity.rejectUi(error)
-            return
-        }
-        val factor = plugin.fontScale()
+        val factor = ThemeState.config.value.fontScale.factor.also { ThemeState.appliedFontFactor = it }
         if (factor != 1f) {
             applyOverrideConfiguration(
                 Configuration().apply { fontScale = newBase.resources.configuration.fontScale * factor },
@@ -171,36 +155,32 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
         AppManager.getInstance().addActivity(this)
         registeredWithAppManager = true
         // 内嵌界面挂载失败走启动诊断页，不静默黑屏
-        uiPlugin = runCatching { MobileUiPlugins.load().also { it.mount(this) } }
+        runCatching { mountUi() }
+            .onSuccess { uiMounted = true }
             .onFailure {
                 android.util.Log.e("MainActivity", "ui mount failed", it)
                 ReleaseIntegrity.rejectUi(it)
                 ReleaseIntegrity.startupFailure?.let(::showStartupFailure)
             }
-            .getOrNull()
-        // 冷启动时被回调链接拉起（授权期间 App 被系统回收），扩展加载完再分发
-        if (savedInstanceState == null) dispatchDeepLink(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (dispatchDeepLink(intent)) return
         publishExternalScriptIntent(intent)
     }
 
-    /** 已验证的 HTTPS 授权链接先转为内部路由，再交给登记了该 host 的扩展。 */
-    private fun dispatchDeepLink(intent: Intent?): Boolean {
-        val raw = intent?.dataString ?: return false
-        if (intent.action != Intent.ACTION_VIEW) return false
-        val route = com.github.tvbox.osc.mobile.security.OAuthCallbackLinks.route(
-            raw, com.github.tvbox.osc.mobile.extension.deepLinkScheme(this),
-        ) ?: return false
-        val uri = Uri.parse(route)
-        val handled = runCatching { com.github.tvbox.osc.mobile.extension.MobileExtensions.registry.dispatchDeepLink(uri) }
-            .getOrDefault(false)
-        if (!handled) android.util.Log.w("MainActivity", "no handler for deep link host=${uri.host}")
-        return true
+    private fun mountUi() {
+        PipController.attach(this)
+        // 冷启动：首页快照趁 Compose 首帧之前在后台读好
+        runCatching {
+            if (com.github.tvbox.osc.mobile.cache.CachePrefs.homeInstant) {
+                com.github.tvbox.osc.mobile.data.HomeSnapshotStore.prefetchLatest(
+                    com.orhanobut.hawk.Hawk.get(com.github.tvbox.osc.util.HawkConfig.API_URL, ""),
+                )
+            }
+        }
+        setContent { KoreplayApp(onDecline = { finishFromUserBack() }) }
     }
 
     private fun publishExternalScriptIntent(intent: Intent): Boolean {
@@ -230,18 +210,18 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
     /** 自动画中画（Android 12 以下）：回桌面、切应用时进入小窗 */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        uiPlugin?.onUserLeave(this)
+        if (uiMounted) PipController.onUserLeaveHint(this)
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        uiPlugin?.onPictureInPicture(isInPictureInPictureMode)
+        if (uiMounted) PipController.onModeChanged(isInPictureInPictureMode)
     }
 
     override fun onDestroy() {
         onSpiderFinish = null
-        uiPlugin?.unmount(this)
-        uiPlugin = null
+        if (uiMounted) PipController.detach(this)
+        uiMounted = false
         if (registeredWithAppManager) AppManager.getInstance().finishActivity(this)
         super.onDestroy()
     }

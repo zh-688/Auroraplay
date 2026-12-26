@@ -78,13 +78,4 @@ internal fun HideSystemBars() {
 }
 
 /** 宿主已启用 edge-to-edge；该请求保留时间/电量，并让海报透过状态栏。 */
-@Composable
-internal fun ShowTransparentStatusBar() {
-    val window = LocalActivity.current?.window ?: return
-    DisposableEffect(window) {
-        val token = Any()
-        SystemBarVisibilityRequests.acquire(window, token, transparentStatus = true)
-        onDispose { SystemBarVisibilityRequests.release(window, token) }
-    }
-}
 

@@ -65,7 +65,6 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(
     onEditApi: () -> Unit,
     onAbout: () -> Unit,
-    onExtensionEntry: (com.github.tvbox.osc.mobile.extension.SettingsEntry) -> Unit = {},
     onWallpaperSetting: () -> Unit = {},
     onThemeSetting: () -> Unit = {},
     onRfwTheme: () -> Unit = {},
@@ -102,28 +101,6 @@ fun SettingsScreen(
         }.getOrNull()
     }
 
-    // 扩展插件登记的设置项：order < 0 排在该组本体行前面，其余排在后面；
-    // 不认识的分组标题各自成组，放在「其他」前面
-    val extensionEntries = remember { com.github.tvbox.osc.mobile.extension.MobileExtensions.registry.settingsEntries }
-    val knownGroups = setOf("内容源", "播放", "个性化", "服务与存储", "其他")
-    fun extensionRows(group: String, before: Boolean) = extensionEntries.filter { it.group == group && (it.order < 0) == before }
-    /** 本体最后一行后面还有扩展行时，它要画分隔线 */
-    fun hasTrailing(group: String) = extensionRows(group, before = false).isNotEmpty()
-    @Composable
-    fun ExtensionRows(group: String, before: Boolean) {
-        val entries = extensionRows(group, before)
-        entries.forEachIndexed { index, entry ->
-            SettingsRow(
-                icon = entry.icon,
-                iconColor = entry.iconColor,
-                title = entry.title,
-                value = entry.value(),
-                onClick = { onExtensionEntry(entry) },
-                divider = before || index < entries.lastIndex,
-            )
-        }
-    }
-
     val layout = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout()
     // 宽屏（横屏/平板/折叠屏展开）分组排成左右两栏，竖屏保持单列
     val twoColumns = layout.widthDp >= 720
@@ -155,27 +132,22 @@ fun SettingsScreen(
 
         val contentGroups: @Composable () -> Unit = {
             SettingsGroup("内容源") {
-                ExtensionRows("内容源", before = true)
                 SettingsRow(icon = Icons.Rounded.Link, iconColor = SettingsTint.Blue, title = "接口配置", onClick = onEditApi,
-                    divider = hasTrailing("内容源"),
+                    divider = false,
                 )
-                ExtensionRows("内容源", before = false)
             }
 
             SettingsGroup("播放") {
-                ExtensionRows("播放", before = true)
                 SettingsRow(icon = Icons.Rounded.SmartDisplay, iconColor = SettingsTint.Green, title = "播放设置", value = playbackSubtitle(), onClick = onPlaybackSetting)
                 SettingsRow(icon = Icons.Rounded.Subtitles, iconColor = SettingsTint.Pink, title = "弹幕外观",
                     value = remember(danmakuStyleVersion) { com.github.tvbox.osc.mobile.ui.danmaku.danmakuStyleSubtitle() },
                     onClick = onDanmakuStyleSetting,
-                    divider = hasTrailing("播放"),
+                    divider = false,
                 )
-                ExtensionRows("播放", before = false)
             }
         }
         val otherGroups: @Composable () -> Unit = {
             SettingsGroup("个性化") {
-                ExtensionRows("个性化", before = true)
                 SettingsRow(icon = Icons.Rounded.Palette, iconColor = SettingsTint.Purple, title = "主题与外观", value = themeSubtitle(themeConfig), onClick = onThemeSetting)
                 SettingsRow(icon = Icons.Rounded.DashboardCustomize, iconColor = SettingsTint.Pink, title = "首页DIY",
                     onClick = onRfwTheme,
@@ -189,13 +161,11 @@ fun SettingsScreen(
                     onClick = onNavigationSetting,
                 )
                 SettingsRow(icon = Icons.Rounded.Wallpaper, iconColor = SettingsTint.Indigo, title = "壁纸背景", value = wallpaperSubtitle(wallpaperState), onClick = onWallpaperSetting,
-                    divider = hasTrailing("个性化"),
+                    divider = false,
                 )
-                ExtensionRows("个性化", before = false)
             }
 
             SettingsGroup("服务与存储") {
-                ExtensionRows("服务与存储", before = true)
                 SettingsRow(icon = Icons.Rounded.Backup, iconColor = SettingsTint.Blue, title = "本地备份",
                     value = "备份 · 恢复", onClick = onLocalBackup)
                 SettingsRow(icon = Icons.Rounded.CleaningServices, iconColor = SettingsTint.Teal, title = "存储与缓存",
@@ -205,30 +175,12 @@ fun SettingsScreen(
                 SettingsRow(icon = Icons.Rounded.BugReport, iconColor = SettingsTint.Red, title = "日志与诊断",
                     value = "崩溃日志 · 问题排查",
                     onClick = onLogSettings,
-                    divider = hasTrailing("服务与存储"),
+                    divider = false,
                 )
-                ExtensionRows("服务与存储", before = false)
-            }
-
-            extensionEntries.map { it.group }.distinct().filter { it !in knownGroups }.forEach { group ->
-                SettingsGroup(group) {
-                    val entries = extensionEntries.filter { it.group == group }
-                    entries.forEachIndexed { index, entry ->
-                        SettingsRow(
-                            icon = entry.icon,
-                            iconColor = entry.iconColor,
-                            title = entry.title,
-                            value = entry.value(),
-                            onClick = { onExtensionEntry(entry) },
-                            divider = index < entries.lastIndex,
-                        )
-                    }
-                }
             }
         }
         val tailGroups: @Composable () -> Unit = {
             SettingsGroup("其他") {
-                ExtensionRows("其他", before = true)
                 SettingsRow(icon = Icons.Rounded.History, iconColor = SettingsTint.Cyan, title = "更新日志",
                     value = "v${versionName(context)}",
                     onClick = onChangelog,
@@ -237,9 +189,8 @@ fun SettingsScreen(
                 SettingsRow(icon = Icons.Rounded.Info, iconColor = SettingsTint.Blue, title = "关于拾光",
                     value = "v${versionName(context)}",
                     onClick = onAbout,
-                    divider = hasTrailing("其他"),
+                    divider = false,
                 )
-                ExtensionRows("其他", before = false)
             }
         }
 

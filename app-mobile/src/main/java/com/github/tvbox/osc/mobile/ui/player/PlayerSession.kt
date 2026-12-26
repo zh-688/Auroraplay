@@ -82,9 +82,8 @@ private const val PLAYBACK_ERROR_HINT = "播放出错，换条线路试试"
 
 class PlayerSession(context: Context) {
 
-    private val media3Available get() = com.github.tvbox.osc.mobile.bootstrap.CapabilityBootstrap.hasCapability("media3")
     private fun xyz.doikki.videoplayer.player.AbstractPlayer?.installedExo(): ExoPlayer? =
-        if (media3Available) this as? ExoPlayer else null
+        this as? ExoPlayer
 
     private val appContext = context.applicationContext
 
@@ -490,11 +489,6 @@ class PlayerSession(context: Context) {
 
     /** 起播：同一个 videoView 反复换地址，不新建实例 */
     fun play(request: PlayRequest) {
-        if (!com.github.tvbox.osc.mobile.bootstrap.CapabilityBootstrap.hasCapability("media3")) {
-            message = "尚未安装 Exo 插件，请到设置的插件管理中自行安装。"
-            Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
-            return
-        }
         updateWatchTime(playing = false, flush = true)
         clearSubtitleOutput()
         discChapters = emptyList()
@@ -799,7 +793,7 @@ class PlayerSession(context: Context) {
     fun tracks(kind: TrackKind): List<TrackInfoBean> {
         val player = videoView.mediaPlayer ?: return emptyList()
         val info = when {
-            media3Available && player is ExoPlayer -> player.trackInfo
+            player is ExoPlayer -> player.trackInfo
             else -> null
         } ?: return emptyList()
         return when (kind) {
@@ -818,7 +812,7 @@ class PlayerSession(context: Context) {
         updateWatchTime(playing = false)
         player.pause()
         when {
-            media3Available && player is ExoPlayer -> player.setTrack(bean, key)
+            player is ExoPlayer -> player.setTrack(bean, key)
         }
         if (kind == TrackKind.Subtitle) {
             externalSubtitleUrl = ""
@@ -1270,7 +1264,7 @@ class PlayerSession(context: Context) {
         subtitleView.bindToMediaPlayer(player)
         if (firstBind) {
             externalSubtitleUrl = request?.subtitle.orEmpty()
-            if (!audioModeOverridden && media3Available && player is ExoPlayer) {
+            if (!audioModeOverridden && player is ExoPlayer) {
                 val info = player.trackInfo
                 audioOnly = request?.audioOnly == true || isAudioUrl(request?.url.orEmpty()) ||
                     (info.audio.isNotEmpty() && info.video.isEmpty())
@@ -1278,9 +1272,9 @@ class PlayerSession(context: Context) {
             }
         }
         val external = externalSubtitleUrl
-        val externalPgs = media3Available && player is ExoPlayer && isPgsSubtitle(external)
+        val externalPgs = player is ExoPlayer && isPgsSubtitle(external)
         if (external.isNotBlank() && !externalPgs && firstBind) selectExternalSubtitle(external)
-        if (media3Available && player is ExoPlayer) {
+        if (player is ExoPlayer) {
             val generation = subtitleGeneration
             player.setOnCuesListener { cues ->
                 handleInternalCues(cues.orEmpty(), generation)
@@ -1333,7 +1327,7 @@ class PlayerSession(context: Context) {
         android.net.Uri.parse(uri).path?.endsWith(".sup", ignoreCase = true) == true
 
     private fun updateSubtitleVisibility() {
-        val useExo = media3Available && videoView.mediaPlayer is ExoPlayer &&
+        val useExo = videoView.mediaPlayer is ExoPlayer &&
             (externalSubtitleUrl.isBlank() || isPgsSubtitle(externalSubtitleUrl))
         exoSubtitleView.visibility = if (subtitleOn && useExo) View.VISIBLE else View.GONE
         subtitleView.visibility = if (subtitleOn && !useExo) View.VISIBLE else View.GONE
@@ -1754,7 +1748,7 @@ class PlayerSession(context: Context) {
             .append('\n')
         builder.append("【播放内核】EXO")
         when {
-            media3Available && player is ExoPlayer -> builder
+            player is ExoPlayer -> builder
                 .append("，音频解码 ").append(player.describeAudioDecodeMode())
                 .append("，视频解码 ")
                 .append(Hawk.get(ExoPlayer.VIDEO_DECODE_KEY, 0).let {
@@ -1782,7 +1776,7 @@ class PlayerSession(context: Context) {
             builder.append('\n')
         }
         val diag = when {
-            media3Available && player is ExoPlayer -> player.playbackDiagnostics
+            player is ExoPlayer -> player.playbackDiagnostics
             else -> emptyMap()
         }
         for ((key, value) in diag) builder.append('【').append(key).append('】').append(value).append('\n')

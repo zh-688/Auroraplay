@@ -14,7 +14,6 @@ import com.github.tvbox.osc.mobile.ui.theme.NavMotion
 import com.github.tvbox.osc.mobile.ui.theme.MotionScene
 import com.github.tvbox.osc.mobile.ui.theme.MotionSpeed
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
-import com.github.tvbox.osc.mobile.ui.theme.isDarkTone
 import com.github.tvbox.osc.mobile.ui.theme.UiStyle
 import com.github.tvbox.osc.mobile.ui.theme.WithUiStyle
 import androidx.compose.foundation.layout.ime
@@ -74,14 +73,12 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LayersClear
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -110,7 +107,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.tvbox.osc.mobile.MainActivity
-import com.github.tvbox.osc.mobile.extension.ExtensionPage
 import com.github.tvbox.osc.cache.RoomDataManger
 import com.github.tvbox.osc.mobile.data.HistoryItem
 import com.github.tvbox.osc.mobile.data.ApiConfigViewModel
@@ -154,17 +150,13 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 
-/**
- * 底部/侧边导航的一项。本体自带的用伴生常量，扩展插件登记的 [NavTab] 包成 [extension]；
- * 按 [key] 比较，状态保存（rememberSaveable）也按 key。
- */
+/** 底部/侧边导航的一项：首页 / 设置。按 [key] 比较，状态保存（rememberSaveable）也按 key。 */
 private class Tab private constructor(
     val key: String,
     val label: String,
     val icon: ImageVector,
     val activeIcon: ImageVector,
     val order: Int,
-    val extension: com.github.tvbox.osc.mobile.extension.NavTab? = null,
 ) {
     override fun equals(other: Any?) = other is Tab && other.key == key
     override fun hashCode() = key.hashCode()
@@ -172,19 +164,11 @@ private class Tab private constructor(
     companion object {
         val Home = Tab("home", "首页", Icons.Outlined.Home, Icons.Rounded.Home, 0)
         val Settings = Tab("settings", "设置", Icons.Outlined.Settings, Icons.Rounded.Settings, 100)
-        private val builtins = listOf(Home, Settings)
-
-        fun of(tab: com.github.tvbox.osc.mobile.extension.NavTab) =
-            Tab("ext:" + tab.id, tab.label, tab.icon, tab.activeIcon, tab.order, tab)
-
-        /** 本体自带 + 已装扩展的全部 tab，按 order 排 */
-        val all: List<Tab> by lazy {
-            (builtins + com.github.tvbox.osc.mobile.extension.MobileExtensions.registry.navTabs.map(::of)).sortedBy { it.order }
-        }
+        val all: List<Tab> = listOf(Home, Settings)
     }
 }
 
-private enum class Page { Tabs, Detail, ApiList, Extension, ThemeSetting, RfwTheme, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, Changelog, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder }
+private enum class Page { Tabs, Detail, ApiList, ThemeSetting, RfwTheme, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, Changelog, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder }
 
 /** 设置子页面：进出走「设置页」场景动画（接口配置也从设置进） */
 private val settingsPages = setOf(
@@ -211,25 +195,16 @@ fun MobileRoot() {
     val pageStateHolder = rememberSaveableStateHolder()
     // Tab 切换（首页/推荐/设置…）同理：切走再切回要保留该 tab 的滚动位置
     val tabStateHolder = rememberSaveableStateHolder()
-    // 扩展 tab 可以要求启动时直接进入
     val startupNavigationKey = remember {
         val requested = if (navigationConfig.enabled) navigationConfig.startupKey else ""
         if (requested == "last") Hawk.get<String>("navigationLastTab", "home") else requested
     }
     var startupNavigationResolved by remember { mutableStateOf(startupNavigationKey.isEmpty()) }
     var tab by remember {
-        val preferred = Tab.all.firstOrNull { it.key == startupNavigationKey && it.key !in navigationConfig.hidden &&
-            runCatching { it.extension?.visible() ?: true }.getOrDefault(false) }
-        mutableStateOf(
-            preferred ?: Tab.all.firstOrNull { t ->
-                (!navigationConfig.enabled || t.key !in navigationConfig.hidden) &&
-                    runCatching { t.extension?.let { it.visible() && it.openAtStartup() } == true }.getOrDefault(false)
-            } ?: Tab.Home,
-        )
+        val preferred = Tab.all.firstOrNull { it.key == startupNavigationKey && it.key !in navigationConfig.hidden }
+        mutableStateOf(preferred ?: Tab.Home)
     }
     LaunchedEffect(tab.key) { Hawk.put("navigationLastTab", tab.key) }
-    // 扩展登记的整页（设置项打开的配置页等）
-    var extensionPage by remember { mutableStateOf<String?>(null) }
     /** 首页主题打开了二级分类页：这时不显示底部导航 */
     var homeSubPage by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
@@ -256,7 +231,7 @@ fun MobileRoot() {
 
     val homeVm: HomeViewModel = viewModel()
     val homeState by homeVm.state.collectAsStateWithLifecycle()
-    // 首页的提示（刷新失败、站源扩展动作的 msg 等）：之前没人接，提示一直发不出来
+    // 首页的提示（刷新失败、站源动作的 msg 等）：之前没人接，提示一直发不出来
     val homeActionMessage by homeVm.actionMessage.collectAsStateWithLifecycle()
     LaunchedEffect(homeActionMessage) {
         homeActionMessage?.let {
@@ -285,9 +260,7 @@ fun MobileRoot() {
     val browseState by browseVm.state.collectAsStateWithLifecycle()
 
     val navigationItems = Tab.all.map { entry ->
-        val available = runCatching { entry.extension?.visible() ?: true }.getOrDefault(false)
-        NavigationItem(entry.key, entry.label, entry.icon, entry.activeIcon, available,
-            if (available) null else "请先启用对应插件功能")
+        NavigationItem(entry.key, entry.label, entry.icon, entry.activeIcon, true, null)
     } + com.github.tvbox.osc.mobile.ui.navigation.libraryNavigationItems()
     LaunchedEffect(configurationReady, navigationItems.map { it.key to it.available }) {
         if (configurationReady && !startupNavigationResolved) {
@@ -303,11 +276,6 @@ fun MobileRoot() {
 
     LaunchedEffect(Unit) {
         if (activity != null) homeVm.load(activity)
-    }
-
-    // 扩展插件的开机回调
-    LaunchedEffect(Unit) {
-        runCatching { com.github.tvbox.osc.mobile.extension.MobileExtensions.registry.runAppStart(context) }
     }
 
     // 其它应用通过“打开方式”把 .py/.js 交给 Koreplay 时，直接进入
@@ -431,58 +399,6 @@ fun MobileRoot() {
         }
     }
 
-    // 扩展插件拿到的跳转能力：只暴露这几个动作，界面插件内部结构不对扩展公开
-    val extensionNavigator = remember {
-        object : com.github.tvbox.osc.mobile.extension.ExtensionNavigator {
-            override fun openPage(id: String) {
-                if (com.github.tvbox.osc.mobile.extension.MobileExtensions.registry.page(id) == null) return
-                extensionPage = id
-                navForward = true
-                page = Page.Extension
-            }
-
-            override fun back() {
-                if (page == Page.Extension) {
-                    navForward = false
-                    page = Page.Tabs
-                }
-            }
-
-            override fun openSearch(keyword: String) {
-                searchVm.onInput(keyword)
-                searchVm.search(keyword)
-                navForward = true
-                page = Page.Search
-            }
-
-            override fun openVod(sourceKey: String, vodId: String, name: String, pic: String) {
-                val item = VodItem(
-                    id = vodId,
-                    name = name,
-                    pic = pic,
-                    note = "",
-                    year = 0,
-                    type = "",
-                    area = "",
-                    sourceKey = sourceKey,
-                    tag = "",
-                    action = null,
-                )
-                searchVm.pauseSearch()
-                detailItem = item
-                if (page != Page.Detail) detailOrigin = page
-                navForward = true
-                page = Page.Detail
-                detailVm.open(
-                    item,
-                    detailVm.sourceNameOf(item.sourceKey),
-                    onReady = {},
-                    onError = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() },
-                )
-            }
-        }
-    }
-
     /** 文件夹浏览页：按条目自己的站源拉分类，返回回到来的那页 */
     val openFolderPage: (VodItem) -> Unit = { item ->
         if (item.id.isNotBlank()) {
@@ -598,7 +514,6 @@ fun MobileRoot() {
                 page = Page.Tabs
             }
             page == Page.ApiList ||
-                page == Page.Extension ||
                 page == Page.WallpaperSetting || page == Page.ThemeSetting || page == Page.RfwTheme || page == Page.DanmakuStyleSetting || page == Page.PlaybackSetting ||
                 page == Page.Changelog || page == Page.CacheManage || page == Page.LogSettings || page == Page.LocalBackup ||
                 page == Page.Search || page == Page.Favorite || page == Page.History -> {
@@ -624,9 +539,6 @@ fun MobileRoot() {
         }
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(
-        com.github.tvbox.osc.mobile.extension.LocalExtensionNavigator provides extensionNavigator,
-    ) {
     Box(Modifier.fillMaxSize()) {
         // 系统转场的 96dp 位移（按当前密度换算）
         val detailSystemOffsetPx = with(LocalDensity.current) { 96.dp.roundToPx() }
@@ -825,7 +737,6 @@ fun MobileRoot() {
                                     page = Page.ApiList
                                 },
                                 onAbout = { showAbout = true },
-                                onExtensionEntry = { entry -> entry.onClick(extensionNavigator) },
                                 onWallpaperSetting = {
                                     navForward = true
                                     page = Page.WallpaperSetting
@@ -864,28 +775,6 @@ fun MobileRoot() {
                                 },
                             )
 
-                            // 扩展插件登记的 tab
-                            else -> {
-                                // 外部扩展无权访问宿主 BaseThemeOverlay，由宿主恢复实底主题与系统栏图标色。
-                                com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
-                                    val extScheme = MaterialTheme.colorScheme
-                                    com.github.tvbox.osc.mobile.ui.theme.SystemBarIconClaim(
-                                        lightIcons = extScheme.background.isDarkTone(),
-                                    )
-                                    Box(
-                                        Modifier
-                                            .fillMaxSize()
-                                            .background(extScheme.background)
-                                            .tabContentPadding(),
-                                    ) {
-                                        androidx.compose.runtime.CompositionLocalProvider(LocalTabPaddingApplied provides true) {
-                                            current.extension?.content?.invoke(
-                                                com.github.tvbox.osc.mobile.ui.adaptive.bottomNavClearance(48.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
                         }
                         }
                         }
@@ -1027,16 +916,6 @@ fun MobileRoot() {
                         activity?.let { homeVm.load(it) }
                     },
                 )
-            }
-
-            Page.Extension -> {
-                val extension = extensionPage?.let { com.github.tvbox.osc.mobile.extension.MobileExtensions.registry.page(it) }
-                val close: () -> Unit = {
-                    navForward = false
-                    page = Page.Tabs
-                }
-                if (extension == null) LaunchedEffect(Unit) { close() }
-                else ExtensionPageHost(extension, close)
             }
 
             // 主题页不铺壁纸，底色直接展示当前主题
@@ -1307,19 +1186,6 @@ fun MobileRoot() {
     }
 
     com.github.tvbox.osc.mobile.ui.action.ActionDialogHost()
-    } // LocalExtensionNavigator
-}
-
-@Composable
-internal fun ExtensionPageHost(page: ExtensionPage, onBack: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    CompositionLocalProvider(LocalContentColor provides scheme.onBackground) {
-        if (page.wallpaper) {
-            WallpaperBackground(Modifier.fillMaxSize()) { page.content(onBack) }
-        } else {
-            Box(Modifier.fillMaxSize().background(scheme.background)) { page.content(onBack) }
-        }
-    }
 }
 
 @Composable
@@ -1389,7 +1255,6 @@ private fun BottomNavBar(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // 扩展 tab 按扩展自己的条件显示
                 val navEntries = visibleTabs()
                 navEntries.forEach { entry ->
                     val selected = entry == current
@@ -1505,10 +1370,8 @@ private fun Color.isLightTone(): Boolean = (red + green + blue) / 3f >= 0.5f
 /** 横屏侧边导航宽度（不含左侧安全区） */
 private val NavRailWidth = 76.dp
 
-/** 底栏/侧栏共用的可见 Tab：扩展 tab 按扩展自己的条件显示 */
-private fun visibleTabs(): List<Tab> = Tab.all.filter {
-    it.extension?.let { ext -> runCatching { ext.visible() }.getOrDefault(false) } ?: true
-}
+/** 底栏/侧栏共用的可见 Tab */
+private fun visibleTabs(): List<Tab> = Tab.all
 
 /**
  * 横屏导航：左侧竖向玻璃胶囊，项目和底栏一致。手机横放高度很矮，
