@@ -123,6 +123,11 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
     val bufferRebuffer = remember(resetKey) { Pref(PlaybackPrefs.bufferRebufferMs) { PlaybackPrefs.bufferRebufferMs = it } }
     val bufferForward = remember(resetKey) { Pref(PlaybackPrefs.bufferForwardMs) { PlaybackPrefs.bufferForwardMs = it } }
     val bufferBack = remember(resetKey) { Pref(PlaybackPrefs.bufferBackMs) { PlaybackPrefs.bufferBackMs = it } }
+    val diskCache = remember(resetKey) {
+        Pref(com.github.tvbox.osc.mobile.cache.CachePrefs.videoDiskCache) {
+            com.github.tvbox.osc.mobile.cache.CachePrefs.videoDiskCache = it
+        }
+    }
     val videoDecode = remember(resetKey) { Pref(PlaybackPrefs.videoDecode) { PlaybackPrefs.videoDecode = it } }
     val dvOutput = remember(resetKey) { Pref(PlaybackPrefs.dolbyVisionOutput) { PlaybackPrefs.dolbyVisionOutput = it } }
     val scale = remember(resetKey) { Pref(PlaybackPrefs.scale) { PlaybackPrefs.scale = it } }
@@ -240,7 +245,8 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 icon = Icons.Rounded.Bolt,
                 iconColor = SettingsTint.Amber,
                 subtitle = BufferChoices.getOrElse(buffer.value) { BufferChoices[0] }.label +
-                    (if (buffer.value == 3) " · 起播 " + formatBufferSeconds(bufferStart.value) else ""),
+                    (if (buffer.value == 3) " · 起播 " + formatBufferSeconds(bufferStart.value) else "") +
+                    (if (diskCache.value) " · 磁盘缓存开" else " · 磁盘缓存关"),
                 onClick = { section = PlaybackSection.Buffer },
             )
             SettingsRow(
@@ -356,6 +362,15 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
             onBack = { section = PlaybackSection.Hub },
         ) {
         SettingsGroup(footer = "下次起播时生效。") {
+            SettingsSwitchRow(
+                title = "磁盘缓存",
+                icon = Icons.Rounded.Bolt,
+                iconColor = SettingsTint.Amber,
+                subtitle = "播放时下载的分片同时写入磁盘，拖回已播位置直接读磁盘不用重新下载；" +
+                    "关闭后纯内存缓冲、不写磁盘，已缓存文件保留。重新进入播放生效，上限在「存储与缓存」里调",
+                checked = diskCache.value,
+                onCheckedChange = diskCache::set,
+            )
             SettingsBlock(title = "策略", hint = BufferHints.getOrElse(buffer.value) { BufferHints[0] }, divider = false) {
                 SettingsChoices(BufferChoices.map { it.value to it.label }, buffer.value, { buffer.set(it) }, columns = 4)
                 if (buffer.value == 3) {
@@ -645,6 +660,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                     TextButton(onClick = {
                         showReset = false
                         PlaybackPrefs.reset()
+                        com.github.tvbox.osc.mobile.cache.CachePrefs.videoDiskCache = true
                         PipController.refresh()
                         resetKey++
                         AppToast.show(context, "已恢复默认")

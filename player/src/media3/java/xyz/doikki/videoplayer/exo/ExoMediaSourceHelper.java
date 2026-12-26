@@ -46,10 +46,21 @@ public final class ExoMediaSourceHelper {
 
     private static volatile ExoMediaSourceHelper sInstance;
     private static volatile long sDiskCacheMaxBytes = 512L * 1024 * 1024;
+    private static volatile boolean sDiskCacheEnabled = true;
 
     /** 视频磁盘缓存上限，由壳子在启动时按设置注入；已创建的缓存下次进程生效。 */
     public static void setDiskCacheMaxBytes(long bytes) {
         if (bytes > 0) sDiskCacheMaxBytes = bytes;
+    }
+
+    /**
+     * 视频磁盘缓存开关（默认开，与紫映一致），由壳子按设置注入，切换后重新进入播放生效。
+     * 开：远程播放走 CacheDataSource，下载的分片同时写入 SimpleCache（上限见上，LRU 淘汰），
+     * 同一次播放拖回已播位置直接读磁盘。关：绕过 CacheDataSource 纯内存缓冲，
+     * 不读不写磁盘，已缓存文件保留不清。
+     */
+    public static void setDiskCacheEnabled(boolean enabled) {
+        sDiskCacheEnabled = enabled;
     }
 
     private final Context mAppContext;
@@ -109,7 +120,10 @@ public final class ExoMediaSourceHelper {
             boolean isCache,
             int contentType, int outputPolicy) {
         Uri contentUri = Uri.parse(uri);
-        boolean useGenericDiskCache = shouldUseGenericDiskCache(isCache, contentType, contentUri);
+        // 播放路径默认按开关走磁盘缓存（此前 isCache 恒为 false、从不落盘）；
+        // 只对远程 http(s) 生效，本地文件不重复缓存，远程 ISO 仍绕过（见下）。
+        boolean requested = (isCache || sDiskCacheEnabled) && isRemoteHttpUri(contentUri);
+        boolean useGenericDiskCache = shouldUseGenericDiskCache(requested, contentType, contentUri);
         if (contentType == TYPE_ISO && isRemoteHttpUri(contentUri)) {
             PlaybackEventLog.log("远程 ISO 原盘：绕过通用磁盘缓存，使用直连数据源");
         }
@@ -248,8 +262,8 @@ public final class ExoMediaSourceHelper {
     /**
      * Remote ISO disk images use sparse random-access reads rather than ordinary progressive access.
      * Until the specialized ISO cache behavior can be verified, keep remote ISO reads on the
-     * upstream data source instead of applying the generic write-through cache. Other sources
-     * retain the existing opt-in disk-cache behavior.
+     * upstream data source instead of applying the generic write-through cache. Other remote
+     * sources follow the disk-cache switch (default on, like Ziying).
      */
     static boolean shouldUseGenericDiskCache(boolean requested, int contentType, Uri uri) {
         return requested && !(contentType == TYPE_ISO && isRemoteHttpUri(uri));

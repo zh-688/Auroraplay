@@ -1380,7 +1380,7 @@ private fun StrategyPanel(report: CacheReport?, twoColumns: Boolean) {
             }
             SettingsBlock(
                 title = "视频缓存上限",
-                hint = "播放分片落盘上限，超出后先淘汰最久没播的，重启后生效。" +
+                hint = "播放分片落盘上限，超出后先淘汰最久没播的，重启后生效；开关在播放设置 → 缓冲策略。" +
                     "图片、视频与网络请求（${mbLabel(CachePrefs.NETWORK_MB)}）上限合计 ${mbLabel(imageMb + videoMb + CachePrefs.NETWORK_MB)}。",
                 divider = false,
             ) {

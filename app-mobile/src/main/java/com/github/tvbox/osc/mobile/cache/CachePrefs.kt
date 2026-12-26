@@ -17,6 +17,8 @@ object CachePrefs {
     const val KEY_IMAGE_MB = "kp_cache_image_mb"
     /** 视频缓存上限；MobileApp 启动时按同一个字面量读并注入播放器，改名要两边一起改 */
     const val KEY_VIDEO_MB = "kp_cache_video_mb"
+    /** 视频磁盘缓存开关；MobileApp 启动时按同一个字面量读并注入播放器，改名要两边一起改 */
+    const val KEY_VIDEO_DISK = "kp_cache_video_disk"
     private const val KEY_HOME_INSTANT = "kp_cache_home_instant"
     private const val KEY_AUTO_MAINTAIN = "kp_cache_auto_maintain"
     private const val KEY_LAST_MAINTAIN = "kp_cache_last_maintain"
@@ -41,6 +43,21 @@ object CachePrefs {
     var videoCacheMb: Int
         get() = read(KEY_VIDEO_MB, 512).coerceIn(64, 4096)
         set(value) { Hawk.put(KEY_VIDEO_MB, value.coerceIn(64, 4096)) }
+
+    @Volatile private var videoDiskCacheState: Boolean? = null
+
+    /**
+     * 视频磁盘缓存开关，默认开（与紫映一致）：播放时下载的分片同时写入磁盘，
+     * 同一次播放拖回已播位置直接读磁盘；关掉纯内存缓冲、不读不写磁盘，
+     * 已缓存文件保留不清。切换后重新进入播放生效，注入即时完成。
+     */
+    var videoDiskCache: Boolean
+        get() = videoDiskCacheState ?: read(KEY_VIDEO_DISK, true).also { videoDiskCacheState = it }
+        set(value) {
+            videoDiskCacheState = value
+            Hawk.put(KEY_VIDEO_DISK, value)
+            xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.setDiskCacheEnabled(value)
+        }
 
     var autoMaintain: Boolean
         get() = read(KEY_AUTO_MAINTAIN, true)

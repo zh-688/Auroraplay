@@ -27,10 +27,14 @@ class MobileApp : App() {
     }
 
     override fun onClientCreate() {
-        // 视频磁盘缓存上限与「存储与缓存」页共用同一个键，播放前注入（重启生效）。
+        // 视频磁盘缓存上限与开关和设置页共用同一个键，播放前注入；
+        // 上限重启生效，开关在设置页切换时即时注入、重新进入播放生效。
         runCatching {
             val mb = Hawk.get("kp_cache_video_mb", 512).coerceIn(64, 4096)
             xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.setDiskCacheMaxBytes(mb * 1024L * 1024L)
+            xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.setDiskCacheEnabled(
+                Hawk.get("kp_cache_video_disk", true)
+            )
         }
         // 调试包打开 WebView DevTools（chrome://inspect / adb forward）
         if (BuildConfig.DEBUG) {
