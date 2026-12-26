@@ -55,7 +55,7 @@ public final class PythonNet {
 
     public String getUserAgent() {
         try {
-            return com.github.tvbox.osc.util.Version.userAgent();
+            return okhttp3.internal.Version.userAgent();
         } catch (Throwable ignored) {
             return "";
         }
