@@ -42,13 +42,17 @@ public class HistoryHelper {
 
     public static void setApiHistory(String value){
         ArrayList<String> history = Hawk.get(HawkConfig.API_HISTORY, new ArrayList<String>());
+        boolean changed = false;
         if (!history.contains(value)) {
             history.add(0, value);
+            changed = true;
         }
         if (history.size() > 30) {
             history.remove(30);
+            changed = true;
         }
-        Hawk.put(HawkConfig.API_HISTORY, history);
+        // 内容没变不重写 Hawk 文件，切换同一接口时少一次落盘。
+        if (changed) Hawk.put(HawkConfig.API_HISTORY, history);
     }
 
     public static String buildApiLine(String name, String url) {

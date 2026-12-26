@@ -203,15 +203,16 @@ class ApiConfigViewModel : ViewModel() {
         }
     }
 
-    /** 扫描本地 Shiguang/peekpro_sources 目录并同步 .py/.js 站源。 */
+    /** 扫描本地 Shiguang/sources 目录并同步 .py/.js 站源。 */
     fun syncLocalScriptSources(
         activity: Activity,
         activateIfAvailable: Boolean = false,
         reloadIfActive: Boolean = true,
+        force: Boolean = false,
         onDone: (LocalScriptSourceStore.SyncResult) -> Unit = {},
     ) {
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { LocalScriptSourceStore.syncDirectory() }
+            val result = withContext(Dispatchers.IO) { LocalScriptSourceStore.syncDirectory(force = force) }
             if (!result.readable) {
                 onDone(result)
                 return@launch
@@ -372,9 +373,11 @@ class ApiConfigViewModel : ViewModel() {
             .toMutableList()
 
     private fun writeLines(block: (MutableList<String>) -> Unit) {
-        val list = readLines()
+        val before = readLines()
+        val list = before.toMutableList()
         block(list)
-        Hawk.put(HawkConfig.API_LINE_LIST, ArrayList(list))
+        // 列表没变（同步时确保聚合行已在原位等）不重写 Hawk。
+        if (list != before) Hawk.put(HawkConfig.API_LINE_LIST, ArrayList(list))
         refresh()
     }
 
@@ -391,7 +394,7 @@ class ApiConfigViewModel : ViewModel() {
             rememberHome(previous)
             restoreHome(target)
             _status.value = ApiStatus.Loading("正在切换接口...")
-            Hawk.put(HawkConfig.API_URL, target)
+            if (previous != target) Hawk.put(HawkConfig.API_URL, target)
             HistoryHelper.setApiHistory(target)
             refresh()
 

@@ -328,7 +328,7 @@ fun MobileRoot() {
             // 没权限时先暂存这批 Uri 并弹窗引导，授权回来自动继续导入，
             // 不再静默失败只报「未找到可导入文件」。
             withStoragePermission(
-                message = "导入的 py/js 站源会写入共享存储的 Shiguang/peekpro_sources 目录，需要先开启「所有文件访问」权限。开启后会自动继续导入刚才的文件。",
+                message = "导入的 py/js 站源会写入共享存储的 Shiguang/sources 目录，需要先开启「所有文件访问」权限。开启后会自动继续导入刚才的文件。",
                 deniedMessage = "未开启所有文件访问权限，未导入站源",
             ) {
                 apiVm.importLocalScripts(host, uris) { count ->
@@ -746,19 +746,19 @@ fun MobileRoot() {
                                 onSwitchSite = { key -> homeVm.switchSiteByKey(key) },
                                 onReorderSites = { keys ->
                                     withStoragePermission(
-                                        message = "保存站源排序要重写共享存储 Shiguang/peekpro_sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
+                                        message = "保存站源排序要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
                                         deniedMessage = "未开启所有文件访问权限，排序未保存",
                                     ) { homeVm.reorderCustomSites(keys) }
                                 },
                                 onPinSite = { key ->
                                     withStoragePermission(
-                                        message = "置顶站源要重写共享存储 Shiguang/peekpro_sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动继续置顶。",
+                                        message = "置顶站源要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动继续置顶。",
                                         deniedMessage = "未开启所有文件访问权限，未置顶站源",
                                     ) { homeVm.pinCustomSite(key) }
                                 },
                                 onDeleteSite = { key, onEmptied ->
                                     withStoragePermission(
-                                        message = "删除站源要改共享存储 Shiguang/peekpro_sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续删除。",
+                                        message = "删除站源要改共享存储 Shiguang/sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续删除。",
                                         deniedMessage = "未开启所有文件访问权限，未删除站源",
                                     ) {
                                         activity?.let { act ->

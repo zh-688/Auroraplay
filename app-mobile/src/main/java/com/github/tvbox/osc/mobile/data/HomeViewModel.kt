@@ -1471,7 +1471,7 @@ class HomeViewModel : ViewModel() {
                 // 权限事后被关：聚合目录读不到，明确说清缺什么、去哪开，
                 // 别让它一路走到含糊的「接口加载失败」。
                 initError = "自定义站源需要开启「所有文件访问」权限才能读取 " +
-                    "Shiguang/peekpro_sources：系统设置 → 应用 → 拾光 → 权限 → 所有文件访问，开启后下拉刷新或重启应用"
+                    "Shiguang/sources：系统设置 → 应用 → 拾光 → 权限 → 所有文件访问，开启后下拉刷新或重启应用"
                 return false
             }
             if (sync.readable && sync.total == 0) {

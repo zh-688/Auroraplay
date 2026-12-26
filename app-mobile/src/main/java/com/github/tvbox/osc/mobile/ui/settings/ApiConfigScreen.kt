@@ -168,6 +168,7 @@ fun ApiConfigScreen(
         activateIfAvailable: Boolean = true,
         reloadIfActive: Boolean = true,
         showFeedback: Boolean = true,
+        force: Boolean = false,
         onDone: (LocalScriptSourceStore.SyncResult) -> Unit = {},
     ) {
         val wasAggregateActive = vm.activeUrl.value == LocalScriptSourceStore.aggregateApi()
@@ -175,6 +176,7 @@ fun ApiConfigScreen(
             activity = activity,
             activateIfAvailable = activateIfAvailable,
             reloadIfActive = reloadIfActive,
+            force = force,
         ) { result ->
             if (!result.readable && showFeedback) {
                 storagePrompt = StoragePermissionPrompt(
@@ -242,16 +244,16 @@ fun ApiConfigScreen(
     // 横屏/平板：让开挖孔，整页限宽居中
     Column(Modifier.fillMaxSize().adaptivePage()) {
         SettingsTopBar(title = "接口配置", onBack = onBack) {
-            SettingsTopIcon(Icons.Rounded.Refresh, "刷新本地 py/js 站源") { syncLocalScripts() }
+            SettingsTopIcon(Icons.Rounded.Refresh, "刷新本地 py/js 站源") { syncLocalScripts(force = true) }
             SettingsTopIcon(Icons.Rounded.Link, "添加自定义站源") {
                 withStoragePermission(
-                    message = "自定义站源保存在共享存储的 Shiguang/peekpro_sources 目录，添加站源要重写其中的 sources.json，需要先开启「所有文件访问」权限。开启后会自动打开添加窗口。",
+                    message = "自定义站源保存在共享存储的 Shiguang/sources 目录，添加站源要重写其中的 sources.json，需要先开启「所有文件访问」权限。开启后会自动打开添加窗口。",
                     deniedMessage = "未开启所有文件访问权限，未添加站源",
                 ) { showCustomSourceDialog = true }
             }
             SettingsTopIcon(Icons.Rounded.FolderOpen, "批量导入 py/js 站源") {
                 withStoragePermission(
-                    message = "导入的 py/js 站源会写入共享存储的 Shiguang/peekpro_sources 目录，需要先开启「所有文件访问」权限。开启后会自动打开文件选择。",
+                    message = "导入的 py/js 站源会写入共享存储的 Shiguang/sources 目录，需要先开启「所有文件访问」权限。开启后会自动打开文件选择。",
                     deniedMessage = "未开启所有文件访问权限，未导入站源",
                 ) { pickLocalScripts() }
             }
@@ -326,7 +328,7 @@ fun ApiConfigScreen(
                         onDelete = {
                             if (LocalScriptSourceStore.isAggregate(line.url)) {
                                 withStoragePermission(
-                                    message = "清除自定义站源要删除共享存储 Shiguang/peekpro_sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续清除。",
+                                    message = "清除自定义站源要删除共享存储 Shiguang/sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续清除。",
                                     deniedMessage = "未开启所有文件访问权限，未清除自定义站源",
                                 ) {
                                     vm.removeCustomSources(activity) { ok ->
@@ -451,12 +453,13 @@ fun ApiConfigScreen(
                     activateIfAvailable = showFeedback,
                     reloadIfActive = showFeedback,
                     showFeedback = showFeedback,
+                    force = showFeedback,
                     onDone = done,
                 )
             },
             onUpdate = { record, done ->
                 withStoragePermission(
-                    message = "编辑自定义站源要重写共享存储 Shiguang/peekpro_sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次编辑。",
+                    message = "编辑自定义站源要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次编辑。",
                     deniedMessage = "", // 管理器收到 done(false) 会自己提示，这里不重复弹
                     onCancelled = { done(false) },
                 ) {
@@ -468,7 +471,7 @@ fun ApiConfigScreen(
             },
             onDelete = { record, done ->
                 withStoragePermission(
-                    message = "删除自定义站源要改共享存储 Shiguang/peekpro_sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续删除。",
+                    message = "删除自定义站源要改共享存储 Shiguang/sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续删除。",
                     deniedMessage = "", // 同上，管理器自己提示
                     onCancelled = { done(false) },
                 ) {
@@ -480,7 +483,7 @@ fun ApiConfigScreen(
             },
             onReorder = { orderedKeys, done ->
                 withStoragePermission(
-                    message = "保存站源排序要重写共享存储 Shiguang/peekpro_sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
+                    message = "保存站源排序要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
                     deniedMessage = "未开启所有文件访问权限，排序未保存",
                     onCancelled = { done(false) },
                 ) {
@@ -760,7 +763,7 @@ private fun formatScriptSyncMessage(result: LocalScriptSourceStore.SyncResult): 
     result.removed > 0 && result.total == 0 -> "已移除 ${result.removed} 个本地脚本，目录已清空"
     result.removed > 0 -> "已移除 ${result.removed} 个已删除的本地脚本"
     result.total > 0 -> "已刷新本地脚本目录（共 ${result.total} 个站源）"
-    else -> "Shiguang/peekpro_sources 目录中暂无 .py/.js 文件"
+    else -> "Shiguang/sources 目录中暂无 .py/.js 文件"
 }
 
 @Composable

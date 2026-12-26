@@ -42,7 +42,7 @@ data class BackupSummary(
     val preferences: Int,
     val files: Int,
     val appVersion: String,
-    /** 备份含 Shiguang/peekpro_sources 下的 py/js 站源，恢复写入需要「所有文件访问」权限。 */
+    /** 备份含 Shiguang/sources 下的 py/js 站源，恢复写入需要「所有文件访问」权限。 */
     val needsAllFilesAccess: Boolean = false,
 )
 
@@ -310,7 +310,7 @@ object LocalBackupManager {
     }
 
     /**
-     * py/js 站源目录在共享存储（Shiguang/peekpro_sources），没有「所有文件访问」权限时
+     * py/js 站源目录在共享存储（Shiguang/sources），没有「所有文件访问」权限时
      * listFiles() 会隐藏其中的文件、写入直接 EPERM。提前给出可操作的提示，
      * 避免恢复甩原始路径报错、导出静默漏掉站源文件。
      */
@@ -336,8 +336,9 @@ object LocalBackupManager {
             if (directory.exists()) {
                 if (group == "sources") requireScriptsAccess(store)
                 val children = directory.listFiles() ?: throw IOException("无法读取配套文件目录：$group")
+                val canonicalDirectory = directory.canonicalFile
                 children.filter { it.isFile && validAssetName("$group/${it.name}") }.forEach { file ->
-                    if (file.canonicalFile.parentFile != directory.canonicalFile) throw IOException("配套文件指向了目录之外")
+                    if (file.canonicalFile.parentFile != canonicalDirectory) throw IOException("配套文件指向了目录之外")
                     result["$group/${file.name}"] = file
                 }
             }
@@ -403,6 +404,14 @@ object LocalBackupManager {
                 if (!root.exists() && !root.mkdirs()) throw IOException("无法创建配套文件目录")
                 val destination = File(root, path.substringAfter('/'))
                 if (destination.canonicalFile.parentFile != root.canonicalFile) throw IOException("配套文件路径越界")
+                // 恢复内容与现有文件逐字节相同就跳过：不写临时文件、不删回滚副本，
+                // 隐私记录里少一轮新建/删除。内容不同仍走临时文件+回滚的事务路径。
+                val source = incoming[path]
+                if (source != null && destination.isFile && destination.length() == source.length() &&
+                    sha256(destination) == sha256(source)
+                ) {
+                    return@forEach
+                }
                 val token = UUID.randomUUID().toString()
                 val temporary = File(root, ".backup-stage-$token")
                 val rollback = File(root, ".backup-rollback-$token")
@@ -455,8 +464,11 @@ object LocalBackupManager {
             movedOriginal = false
         }
         fun cleanup(success: Boolean) {
-            if (directory) temporary.deleteRecursively() else temporary.delete()
-            if (success) {
+            // 已 rename 走的临时/回滚文件不存在，别再发删除（隐私记录会记删除次数）。
+            if (temporary.exists()) {
+                if (directory) temporary.deleteRecursively() else temporary.delete()
+            }
+            if (success && previous.exists()) {
                 if (directory) previous.deleteRecursively() else previous.delete()
             }
         }

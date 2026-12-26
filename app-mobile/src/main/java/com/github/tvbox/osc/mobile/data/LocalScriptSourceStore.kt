@@ -10,6 +10,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.github.tvbox.osc.mobile.ui.local.LocalConfig
+import com.github.tvbox.osc.util.HawkConfig
 import com.github.tvbox.osc.util.LocalConfigSources
 import com.github.tvbox.osc.util.MD5
 import com.orhanobut.hawk.Hawk
@@ -24,6 +25,14 @@ object LocalScriptSourceStore {
     private const val STORAGE_KEY = "koreplay_local_script_sources"
     private const val CUSTOM_CONFIG_NAME = "自定义站源"
     private val gson = Gson()
+
+    // 同步去重：进设置页、点选聚合、首页加载会在几秒内连着扫同一目录，
+    // 5 秒内复用上次结果；手动刷新和导入走 force 真扫。
+    private var lastSyncAt = 0L
+    private var lastSyncDirectory: String? = null
+    private var lastSyncResult: SyncResult? = null
+    private var legacyDirectoryChecked = false
+    private val catalogContentCache = HashMap<String, String>()
 
     data class Record(
         val id: String,
@@ -53,7 +62,7 @@ object LocalScriptSourceStore {
 
     fun managedDirectory(): File = File(Environment.getExternalStorageDirectory(), LocalConfigSources.SCRIPT_DIRECTORY)
 
-    /** 自定义站源目录在共享存储（Shiguang/peekpro_sources），读写都靠「所有文件访问」权限。 */
+    /** 自定义站源目录在共享存储（Shiguang/sources），读写都靠「所有文件访问」权限。 */
     fun hasAllFilesAccess(): Boolean = Environment.isExternalStorageManager()
 
     /**
@@ -102,6 +111,7 @@ object LocalScriptSourceStore {
         runCatching {
             rebuildAggregate(items, directory)
             saveRecords(items)
+            lastSyncAt = 0L
         }.isSuccess
 
     fun records(): List<Record> {
@@ -112,21 +122,33 @@ object LocalScriptSourceStore {
     }
 
     /**
-     * 扫描 /storage/emulated/0/Shiguang/peekpro_sources/ 目录，双向同步本地 .py/.js 文件：
+     * 扫描 /storage/emulated/0/Shiguang/sources/ 目录，双向同步本地 .py/.js 文件：
      * - 目录里新增的 .py/.js 自动登记进自定义站源并重建 sources.json；
      * - 目录里已删除的 .py/.js 自动从记录和 sources.json 中移除；
      * - HTTP/T4 自定义站源和现有脚本的自定义名称/ext/header 原样保留；
      * - 目录不可读（如缺少存储权限）时不做任何破坏性变更。
      */
     @Synchronized
-    fun syncDirectory(directory: File = managedDirectory()): SyncResult {
+    fun syncDirectory(directory: File = managedDirectory(), force: Boolean = false): SyncResult {
+        if (!force) {
+            val cached = lastSyncResult
+            if (cached != null && cached.readable && lastSyncDirectory == directory.absolutePath &&
+                System.currentTimeMillis() - lastSyncAt < SYNC_DEDUPE_MS
+            ) {
+                return cached.copy(added = 0, removed = 0)
+            }
+        }
+        migrateLegacyDirectory(directory)
         val current = records()
         val diskFiles = listReadableScripts(directory)
             ?: return SyncResult(readable = false, total = current.size)
-        val managedRoot = canonicalPathOf(directory)
+        val managedRoot = directory.absolutePath
         val byCanonical = LinkedHashMap<String, File>(diskFiles.size)
+        val byName = HashMap<String, File>(diskFiles.size)
         for (file in diskFiles) {
-            byCanonical[canonicalPathOf(file)] = file
+            // 目录内文件用绝对路径做键即可，少一轮 canonicalPath 的 stat。
+            byCanonical[file.absolutePath] = file
+            byName[file.name.lowercase()] = file
         }
 
         val kept = mutableListOf<Record>()
@@ -138,11 +160,16 @@ object LocalScriptSourceStore {
                 continue
             }
             val file = File(record.path)
-            val canonical = canonicalPathOf(file)
+            val canonical = if (isInside(record.path, managedRoot)) record.path else canonicalPathOf(file)
+            // 旧备份恢复后记录路径还是 peekpro_sources，按文件名认领新目录里的同一文件，
+            // 保住自定义名称/ext/header，不当成删除+新增。
             val diskFile = byCanonical[canonical]
+                ?: if (record.path.contains("/peekpro_sources/")) {
+                    byName[file.name.lowercase()]?.takeIf { it.absolutePath !in matched }
+                } else null
             when {
                 diskFile != null -> {
-                    matched += canonical
+                    matched += diskFile.absolutePath
                     val ext = extension(diskFile.name) ?: record.type
                     val normalized = if (record.path != diskFile.absolutePath || record.type != ext) {
                         record.copy(path = diskFile.absolutePath, type = ext)
@@ -164,7 +191,8 @@ object LocalScriptSourceStore {
         }
 
         val catalog = File(directory, LocalConfigSources.SCRIPT_CATALOG_NAME)
-        val needRebuild = added > 0 || removed > 0 || (kept.isNotEmpty() && !catalog.isFile)
+        val needRebuild = added > 0 || removed > 0 || kept != current ||
+            (kept.isNotEmpty() && !catalog.isFile)
         if (needRebuild) {
             val persisted = runCatching {
                 if (kept.isEmpty()) {
@@ -179,7 +207,73 @@ object LocalScriptSourceStore {
                 return SyncResult(readable = false, total = current.size)
             }
         }
-        return SyncResult(readable = true, added = added, removed = removed, total = kept.size)
+        val result = SyncResult(readable = true, added = added, removed = removed, total = kept.size)
+        lastSyncAt = System.currentTimeMillis()
+        lastSyncDirectory = directory.absolutePath
+        lastSyncResult = result
+        return result
+    }
+
+    /**
+     * 一次性迁移：Shiguang/peekpro_sources → Shiguang/sources。
+     * 文件搬过去、记录路径和已保存的聚合地址改新名；没权限时不标记，
+     * 授权后下次同步再迁。进程内只查一次，日常同步不为旧目录多 stat。
+     */
+    private fun migrateLegacyDirectory(directory: File) {
+        if (legacyDirectoryChecked) return
+        if (directory.absolutePath != managedDirectory().absolutePath) return
+        if (!hasAllFilesAccess()) return
+        val legacy = File(
+            Environment.getExternalStorageDirectory(),
+            LocalConfigSources.LEGACY_SCRIPT_DIRECTORY,
+        )
+        runCatching {
+            if (legacy.isDirectory) {
+                if (!directory.isDirectory) directory.mkdirs()
+                legacy.listFiles().orEmpty().forEach { file ->
+                    if (!file.isFile) return@forEach
+                    if (file.name == LocalConfigSources.SCRIPT_CATALOG_NAME) {
+                        // 聚合目录表按新路径重建，旧表不搬。
+                        file.delete()
+                        return@forEach
+                    }
+                    val target = File(directory, file.name)
+                    when {
+                        !target.exists() -> file.renameTo(target)
+                        file.length() == target.length() &&
+                            MD5.getFileMd5(file).let { it.isNotEmpty() && it == MD5.getFileMd5(target) } ->
+                            file.delete()
+                        else -> file.renameTo(File(directory, uniqueFileName(directory, file.name)))
+                    }
+                }
+                legacy.delete()
+            }
+            // 记录路径与已保存地址改新名，内容没变不写。
+            val current = records()
+            val migrated = current.map { record ->
+                if (record.path.contains("/peekpro_sources/")) {
+                    record.copy(path = record.path.replace("/peekpro_sources/", "/sources/"))
+                } else record
+            }
+            if (migrated != current) saveRecords(migrated)
+            val active = Hawk.get(HawkConfig.API_URL, "") ?: ""
+            if (active == LocalConfigSources.LEGACY_SCRIPT_CATALOG_URL) {
+                Hawk.put(HawkConfig.API_URL, LocalConfigSources.SCRIPT_CATALOG_URL)
+            }
+            val lines = Hawk.get(HawkConfig.API_LINE_LIST, ArrayList<String>())
+            if (lines.any { it.contains(LocalConfigSources.LEGACY_SCRIPT_CATALOG_URL) }) {
+                Hawk.put(
+                    HawkConfig.API_LINE_LIST,
+                    ArrayList(lines.map {
+                        it.replace(
+                            LocalConfigSources.LEGACY_SCRIPT_CATALOG_URL,
+                            LocalConfigSources.SCRIPT_CATALOG_URL,
+                        )
+                    }),
+                )
+            }
+            if (!legacy.exists()) legacyDirectoryChecked = true
+        }
     }
 
     fun importUris(context: Context, uris: List<Uri>): Int = importSources(uris) { uri ->
@@ -198,7 +292,7 @@ object LocalScriptSourceStore {
     private fun <T> importSources(sources: List<T>, describe: (T) -> ScriptInput?): Int {
         if (!canWriteManagedDirectory(managedDirectory())) return 0
         val directory = managedDirectory().apply { mkdirs() }
-        syncDirectory(directory)
+        syncDirectory(directory, force = true)
         val merged = records().toMutableList()
         var imported = 0
         for (source in sources) {
@@ -220,7 +314,7 @@ object LocalScriptSourceStore {
                     val target = File(directory, old?.let { File(it.path).name } ?: uniqueFileName(directory, input.name))
                     Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
                     old?.copy(sourceId = sourceId) ?: newRecord(target, ext, sourceId, merged)
-                } finally { temp.delete() }
+                } finally { if (temp.exists()) temp.delete() }
             }.getOrNull() ?: continue
             val index = merged.indexOfFirst { it.id == record.id }
             if (index >= 0) merged[index] = record else merged.add(record)
@@ -375,6 +469,8 @@ object LocalScriptSourceStore {
         if (!canWriteManagedDirectory(directory)) return false
         directory.deleteRecursively()
         if (directory.exists()) return false
+        catalogContentCache.remove(File(directory, LocalConfigSources.SCRIPT_CATALOG_NAME).absolutePath)
+        lastSyncAt = 0L
         Hawk.put(STORAGE_KEY, "[]")
         return true
     }
@@ -431,8 +527,12 @@ object LocalScriptSourceStore {
         }
         val root = JsonObject().apply { add("sites", sites) }
         val output = File(directory, LocalConfigSources.SCRIPT_CATALOG_NAME)
-        output.parentFile?.mkdirs()
-        output.writeText(gson.toJson(root), Charsets.UTF_8)
+        val content = gson.toJson(root)
+        // 内容和上次写入一致且文件还在就不重写 sources.json，隐私记录里少一次新建/编辑。
+        if (catalogContentCache[output.absolutePath] == content && output.isFile) return
+        if (output.parentFile?.isDirectory != true) output.parentFile?.mkdirs()
+        output.writeText(content, Charsets.UTF_8)
+        catalogContentCache[output.absolutePath] = content
     }
 
     private fun listReadableScripts(directory: File): List<File>? {
@@ -482,8 +582,11 @@ object LocalScriptSourceStore {
     }
 
     private fun saveRecords(items: List<Record>) {
-        Hawk.put(STORAGE_KEY, gson.toJson(items))
+        val json = gson.toJson(items)
+        if ((Hawk.get(STORAGE_KEY, "[]") ?: "[]") != json) Hawk.put(STORAGE_KEY, json)
     }
+
+    private const val SYNC_DEDUPE_MS = 5_000L
 
     private fun extension(name: String): String? = when {
         name.endsWith(".py", ignoreCase = true) -> "py"
