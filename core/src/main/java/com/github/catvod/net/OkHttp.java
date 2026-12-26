@@ -41,7 +41,9 @@ public class OkHttp {
     }
 
     public static OkHttpClient player() {
-        return client();
+        // 媒体流量宽松校验;配置/源站走 client() 严格校验
+        OkHttpClient media = OkGoHelper.getItvClient();
+        return media != null ? media : client();
     }
 
     public static OkHttpClient client(long timeout) {
@@ -166,28 +168,22 @@ public class OkHttp {
     }
 
     private static void setOkHttpSsl(OkHttpClient.Builder builder) {
+        // 严格校验:平台信任管理器 + 主机名校验,只借 Compat 打开 TLS 协议版本
         try {
-            SSLSocketFactory sslSocketFactory = new SSLSocketFactoryCompat(TRUST_ALL_CERT);
-            builder.sslSocketFactory(sslSocketFactory, TRUST_ALL_CERT);
-            builder.hostnameVerifier((hostname, session) -> true);
+            javax.net.ssl.TrustManagerFactory factory = javax.net.ssl.TrustManagerFactory.getInstance(
+                    javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+            factory.init((java.security.KeyStore) null);
+            for (javax.net.ssl.TrustManager tm : factory.getTrustManagers()) {
+                if (tm instanceof X509TrustManager) {
+                    X509TrustManager trustManager = (X509TrustManager) tm;
+                    SSLSocketFactory sslSocketFactory = new SSLSocketFactoryCompat(trustManager);
+                    builder.sslSocketFactory(sslSocketFactory, trustManager);
+                    break;
+                }
+            }
         } catch (Throwable ignored) {
         }
     }
-
-    private static final X509TrustManager TRUST_ALL_CERT = new X509TrustManager() {
-        @Override
-        public void checkClientTrusted(java.security.cert.X509Certificate[] chain, String authType) {
-        }
-
-        @Override
-        public void checkServerTrusted(java.security.cert.X509Certificate[] chain, String authType) {
-        }
-
-        @Override
-        public java.security.cert.X509Certificate[] getAcceptedIssuers() {
-            return new java.security.cert.X509Certificate[]{};
-        }
-    };
 
     private static HttpUrl buildUrl(String url, ArrayMap<String, String> params) {
         HttpUrl.Builder builder = HttpUrl.parse(url).newBuilder();

@@ -42,6 +42,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 
 import fi.iki.elonen.NanoHTTPD;
 
@@ -56,9 +58,36 @@ public class RemoteServer extends NanoHTTPD {
     private boolean isStarted = false;
     public static String m3u8Content;
     private final CacheRequestProcess cacheRequestProcess = new CacheRequestProcess();
+    // 敏感端点(/cache、/dns-query)的进程内令牌;播放/spider 回调端点豁免,同紫映口径
+    private static final String TOKEN = newToken();
+
+    private static String newToken() {
+        byte[] bytes = new byte[16];
+        new SecureRandom().nextBytes(bytes);
+        StringBuilder sb = new StringBuilder();
+        for (byte b : bytes) sb.append(String.format("%02x", b));
+        return sb.toString();
+    }
+
+    public static String token() {
+        return TOKEN;
+    }
+
+    private boolean hasToken(IHTTPSession session) {
+        String given = session.getParms().get("token");
+        if (given == null) given = session.getHeaders().get("x-local-token");
+        return given != null && MessageDigest.isEqual(
+                given.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                TOKEN.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private Response forbidden() {
+        return createPlainTextResponse(Response.Status.FORBIDDEN, "403");
+    }
 
     public RemoteServer(int port, Context context) {
-        super(port);
+        // 只绑回环:同 WiFi 设备连不上,本机播放/spider 回调不受影响
+        super("127.0.0.1", port);
         mContext = context;
     }
 
@@ -118,14 +147,20 @@ public class RemoteServer extends NanoHTTPD {
                     return handleProxy(session);
                 }
                 if (cacheRequestProcess.isRequest(session, fileName)) {
+                    if (!hasToken(session)) return forbidden();
                     return cacheRequestProcess.doResponse(session, fileName, session.getParms(), null);
                 }
                 if (fileName.startsWith("/file/")) {
                     try {
                         String f = fileName.substring(6);
-                        String root = Environment.getExternalStorageDirectory().getAbsolutePath();
+                        String root = Environment.getExternalStorageDirectory().getCanonicalPath();
                         String file = root + "/" + f;
-                        File localFile = new File(file);
+                        File localFile = new File(file).getCanonicalFile();
+                        // 路径白名单:规范化后必须仍在外部存储根目录内,../ 跳出直接拒绝
+                        if (!localFile.getPath().equals(root)
+                                && !localFile.getPath().startsWith(root + File.separator)) {
+                            return forbidden();
+                        }
                         InputStream linked = LocalConfigSources.open(mContext, localFile);
                         if (linked != null) {
                             Response response = NanoHTTPD.newChunkedResponse(Response.Status.OK, "application/octet-stream", linked);
@@ -147,6 +182,7 @@ public class RemoteServer extends NanoHTTPD {
                         return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.INTERNAL_ERROR, NanoHTTPD.MIME_PLAINTEXT, th.getMessage());
                     }
                 } else if (fileName.equals("/dns-query")) {
+                    if (!hasToken(session)) return forbidden();
                     String name = session.getParms().get("name");
                     byte[] rs = null;
                     try {
@@ -199,6 +235,7 @@ public class RemoteServer extends NanoHTTPD {
                     return createPlainTextResponse(rex.getStatus(), rex.getMessage());
                 }
                 if (cacheRequestProcess.isRequest(session, fileName)) {
+                    if (!hasToken(session)) return forbidden();
                     return cacheRequestProcess.doResponse(session, fileName, session.getParms(), files);
                 }
             }
@@ -319,8 +356,8 @@ public class RemoteServer extends NanoHTTPD {
     }
 
     public String getServerAddress() {
-        String ipAddress = getLocalIPAddress(mContext);
-        return "http://" + ipAddress + ":" + RemoteServer.serverPort + "/";
+        // 服务只绑回环,不再给出局域网地址
+        return getLoadAddress();
     }
 
     public String getLoadAddress() {

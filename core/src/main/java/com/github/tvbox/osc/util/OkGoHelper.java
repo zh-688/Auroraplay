@@ -199,11 +199,7 @@ public class OkGoHelper {
             loggingInterceptor.setColorLevel(Level.OFF);
         }
         builder.addInterceptor(loggingInterceptor);
-        try {
-            setOkHttpSsl(builder);
-        } catch (Throwable th) {
-            th.printStackTrace();
-        }
+        // 证书严格校验(配置/源站/DoH 流量);媒体宽松只在 initExoOkHttpClient
         builder.cache(new Cache(new File(App.getInstance().getCacheDir().getAbsolutePath(), "dohcache"), 100 * 1024 * 1024));
         OkHttpClient dohClient = builder.build();
         String dohUrl = getDohUrl(Hawk.get(HawkConfig.DOH_URL, 0));
@@ -335,11 +331,7 @@ public class OkGoHelper {
         builder.dns(new CustomDns());
         builder.proxySelector(proxySelector());
         builder.proxyAuthenticator(proxyAuthenticator());
-        try {
-            setOkHttpSsl(builder);
-        } catch (Throwable th) {
-            th.printStackTrace();
-        }
+        // 证书严格校验(配置/源站/DoH 流量);媒体宽松只在 initExoOkHttpClient
 
         HttpHeaders.setUserAgent(Version.userAgent());
 
@@ -353,7 +345,8 @@ public class OkGoHelper {
         noRedirectClient = builder.build();
 
         initExoOkHttpClient();
-        initPicasso(okHttpClient);
+        // 封面属媒体流量,走宽松客户端,坏证书封面不至于全挂
+        initPicasso(ItvClient != null ? ItvClient : okHttpClient);
     }
 
     public static synchronized void reloadDns() {
@@ -379,11 +372,7 @@ public class OkGoHelper {
         builder.dns(new CustomDns());
         builder.proxySelector(proxySelector());
         builder.proxyAuthenticator(proxyAuthenticator());
-        try {
-            setOkHttpSsl(builder);
-        } catch (Throwable th) {
-            th.printStackTrace();
-        }
+        // 证书严格校验(配置/源站/DoH 流量);媒体宽松只在 initExoOkHttpClient
 
         HttpHeaders.setUserAgent(Version.userAgent());
 
