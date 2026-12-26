@@ -178,7 +178,7 @@ widget root = Container(
 ### 2.2 在电脑上写
 
 1. 在电脑上用任意编辑器写 `.rfwtxt`（UTF-8）。
-2. 拷贝到手机的 `/sdcard/Koreplay/home_themes/`。
+2. 拷贝到手机的 `/sdcard/Shiguang/home_themes/`。
 3. 首页DIY → 新建或导入 → **重新扫描外部目录**，主题出现在「外部」分类里。
 4. 外部主题是只读的：在手机上点「编辑源码」会提示另存为「我的主题」；想继续在电脑上改，覆盖文件后再扫描一次即可。
 
@@ -232,7 +232,7 @@ widget root = Container(
 | --- | --- | --- | --- |
 | 内置 | APK 内 `assets/home_themes/` | 否 | 修改时另存为「我的主题」 |
 | 我的 | 应用私有目录 `files/home_themes/`，文件名 `u<时间戳>.rfwtxt` | 是 | 新建、导入、复制都落在这里；名称和描述单独存，可随时改 |
-| 外部 | `/sdcard/Koreplay/home_themes/` | 否 | 只读扫描，主题 id 为 `ext_<文件名>`；需要存储权限 |
+| 外部 | `/sdcard/Shiguang/home_themes/` | 否 | 只读扫描，主题 id 为 `ext_<文件名>`；需要存储权限 |
 
 主题的「导出为文件」会生成 `<主题名>.rfwtxt`；「分享源码」以纯文本分享。导入时会立即做语法检查，有问题也会导入，但会提示「有 N 个问题待修复」。
 

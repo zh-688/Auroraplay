@@ -21,9 +21,17 @@ import java.util.UUID;
 
 /** Device-local SAF authorizations. Backups contain configuration contents, never URI grants. */
 public final class LocalConfigSources {
-    public static final String SCRIPT_DIRECTORY = "Koreplay/peekpro_sources";
+    public static final String SCRIPT_DIRECTORY = "Shiguang/peekpro_sources";
+    /** 改名前（拾光更名之前）的根目录，首次同步时一次性迁移到 {@link #SCRIPT_DIRECTORY}。 */
+    public static final String LEGACY_SCRIPT_DIRECTORY = "Koreplay/peekpro_sources";
     public static final String SCRIPT_CATALOG_NAME = "sources.json";
     public static final String SCRIPT_CATALOG_URL = "clan://localhost/" + SCRIPT_DIRECTORY + "/" + SCRIPT_CATALOG_NAME;
+    public static final String LEGACY_SCRIPT_CATALOG_URL =
+            "clan://localhost/" + LEGACY_SCRIPT_DIRECTORY + "/" + SCRIPT_CATALOG_NAME;
+
+    public static boolean isScriptCatalogUrl(String apiUrl) {
+        return SCRIPT_CATALOG_URL.equals(apiUrl) || LEGACY_SCRIPT_CATALOG_URL.equals(apiUrl);
+    }
 
     public static final Object IO_LOCK = new Object();
 
