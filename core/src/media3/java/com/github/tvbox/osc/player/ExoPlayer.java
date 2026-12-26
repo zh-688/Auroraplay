@@ -23,7 +23,10 @@ import androidx.media3.exoplayer.source.TrackGroupArray;
 import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.CueGroup;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection;
 import androidx.media3.exoplayer.trackselection.MappingTrackSelector;
+import androidx.media3.exoplayer.trackselection.TrackSelection;
+import androidx.media3.exoplayer.trackselection.TrackSelectionArray;
 import androidx.media3.common.MimeTypes;
 import com.orhanobut.hawk.Hawk;
 
@@ -185,7 +188,7 @@ public class ExoPlayer extends ExoMediaPlayer {
                     bean.trackId = trackIndex;
                     bean.groupIndex = groupIndex;
                     bean.index = trackIndex;
-                    bean.selected = isCurrentTrackSelected(fmt, type);
+                    bean.selected = isActualTrackSelected(rendererIndex, group, trackIndex);
                     bean.bitmapSubtitle = type == C.TRACK_TYPE_TEXT && isBitmapSubtitle(fmt);
                     bean.bitrate = fmt.bitrate > 0 ? fmt.bitrate : fmt.averageBitrate;
 
@@ -323,15 +326,36 @@ public class ExoPlayer extends ExoMediaPlayer {
                 || MimeTypes.APPLICATION_CEA708.equals(format.sampleMimeType);
     }
 
-    private boolean isCurrentTrackSelected(Format format, int trackType) {
+    /**
+     * 是否为当前实际播放的那条轨。自适应（ABR）选择里整组轨道都算「被选中」，
+     * 用 Tracks.Group.isTrackSelected 判断会全亮；实际在播的只有
+     * ExoTrackSelection.getSelectedIndexInTrackGroup() 指向的那一条。
+     * 手动固定选轨时它就是手动选的那条，语义不变。
+     */
+    private boolean isActualTrackSelected(int rendererIndex, TrackGroup group, int trackIndex) {
         if (mInternalPlayer == null) return false;
-        Tracks tracks = mInternalPlayer.getCurrentTracks();
-        for (Tracks.Group group : tracks.getGroups()) {
-            if (group.getType() != trackType || !group.isSelected()) continue;
-            for (int i = 0; i < group.length; i++) {
-                if (group.isTrackSelected(i) && isSameFormat(format, group.getTrackFormat(i))) {
-                    return true;
-                }
+        TrackSelectionArray selections = mInternalPlayer.getCurrentTrackSelections();
+        if (rendererIndex < 0 || rendererIndex >= selections.length) return false;
+        TrackSelection selection = selections.get(rendererIndex);
+        if (selection == null || selection.getTrackGroup() != group) return false;
+        if (selection instanceof ExoTrackSelection) {
+            return ((ExoTrackSelection) selection).getSelectedIndexInTrackGroup() == trackIndex;
+        }
+        return selection.length() == 1 && selection.getIndexInTrackGroup(0) == trackIndex;
+    }
+
+    /** 同上，按格式判断：只认实际在播格式，不认自适应整组。 */
+    private boolean isCurrentTrackSelected(Format format, int trackType) {
+        if (mInternalPlayer == null || trackSelector == null) return false;
+        MappingTrackSelector.MappedTrackInfo mappedInfo = trackSelector.getCurrentMappedTrackInfo();
+        if (mappedInfo == null) return false;
+        TrackSelectionArray selections = mInternalPlayer.getCurrentTrackSelections();
+        for (int i = 0; i < selections.length && i < mappedInfo.getRendererCount(); i++) {
+            if (mappedInfo.getRendererType(i) != trackType) continue;
+            TrackSelection selection = selections.get(i);
+            if (selection instanceof ExoTrackSelection
+                    && isSameFormat(format, ((ExoTrackSelection) selection).getSelectedFormat())) {
+                return true;
             }
         }
         return false;
