@@ -1058,158 +1058,175 @@ private fun FullscreenChrome(
     val config = LocalConfiguration.current
     val compact = config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT ||
         config.screenWidthDp < 840
+    // 原排版骨架（状态行+标题行 / 中央 / 进度行+源站卡与 dock 行）入流排版，
+    // 六区按钮嵌进原槽位：左上=状态行、右上=标题行右侧、左下/右下=进度下方左右行，
+    // 左中/右中=两侧竖栏。行内横滑+宽度上限，互不重叠。
+    val zoneRow: @Composable (PlaybackPrefs.ChromeZone, Modifier, Set<PlaybackPrefs.ChromeButton>) -> Unit =
+        { zone, modifier, exclude ->
+            ClassicZoneRow(
+                zone = zone, session = session, compact = compact,
+                title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
+                hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+                onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+                onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+                modifier = modifier, exclude = exclude,
+            )
+        }
+    val zoneColumn: @Composable (PlaybackPrefs.ChromeZone, Modifier) -> Unit = { zone, modifier ->
+        ClassicZoneColumn(
+            zone = zone, session = session, compact = compact,
+            title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
+            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+            modifier = modifier,
+        )
+    }
+    val topLeftButtons = PlaybackPrefs.chromeZoneButtons(PlaybackPrefs.ChromeZone.TOP_LEFT)
+        .filter { PlaybackPrefs.chromeVisible(it) }
 
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize()) {
-        // 头部：标题行（时钟/电量/网速在左上角区行里）
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.30f),
-                        1f to Color.Transparent,
-                    ),
-                )
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(start = 8.dp, end = 10.dp, top = statusTop + 8.dp, bottom = 12.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                OverlayCircle(Icons.AutoMirrored.Rounded.ArrowBack, "退出全屏", 36.dp, 21.dp, onClick = onBack)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.5).sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(shadow = textShadow(0xA6000000, 14f)),
+        Column(Modifier.fillMaxSize()) {
+            // 头部：状态行（左上区 + 电量）+ 标题行（标题 + 右上区）
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.30f),
+                            1f to Color.Transparent,
+                        ),
                     )
-                    val metaLine = listOfNotNull(
-                        qualityBadge(session.videoSizeText),
-                        if (abs(session.speed - 1f) > 0.001f) formatSpeedLabel(session.speed) else null,
-                        episodeName.ifBlank { null },
-                    ).joinToString("  ·  ")
-                    if (metaLine.isNotBlank()) {
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    .padding(start = 8.dp, end = 10.dp, top = statusTop + 8.dp, bottom = 12.dp),
+            ) {
+                if (topLeftButtons.isNotEmpty()) Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    zoneRow(PlaybackPrefs.ChromeZone.TOP_LEFT, Modifier.weight(1f), emptySet())
+                    if (PlaybackPrefs.ChromeButton.HEADER_INFO in topLeftButtons) {
+                        BatteryIndicator(level = battery)
+                    }
+                }
+                Spacer(Modifier.height(5.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    OverlayCircle(Icons.AutoMirrored.Rounded.ArrowBack, "退出全屏", 36.dp, 21.dp, onClick = onBack)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            text = metaLine,
-                            color = Color.White.copy(alpha = 0.64f),
-                            fontSize = 11.sp,
+                            text = title,
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.5).sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 3.dp),
-                            style = TextStyle(shadow = textShadow(0x80000000)),
+                            style = TextStyle(shadow = textShadow(0xA6000000, 14f)),
                         )
+                        val metaLine = listOfNotNull(
+                            qualityBadge(session.videoSizeText),
+                            if (abs(session.speed - 1f) > 0.001f) formatSpeedLabel(session.speed) else null,
+                            episodeName.ifBlank { null },
+                        ).joinToString("  ·  ")
+                        if (metaLine.isNotBlank()) {
+                            Text(
+                                text = metaLine,
+                                color = Color.White.copy(alpha = 0.64f),
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 3.dp),
+                                style = TextStyle(shadow = textShadow(0x80000000)),
+                            )
+                        }
                     }
+                    Spacer(Modifier.width(8.dp))
+                    zoneRow(
+                        PlaybackPrefs.ChromeZone.TOP_RIGHT,
+                        Modifier.widthIn(max = (config.screenWidthDp * 0.50f).coerceIn(150f, 420f).dp),
+                        emptySet(),
+                    )
+                }
+            }
+
+            // 中央
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                FullscreenTransport(
+                    session = session,
+                    hasPrev = hasPrev,
+                    hasNext = hasNext,
+                    onPrev = onPrev,
+                    onNext = onNext,
+                    compact = compact,
+                )
+            }
+
+            // 底部：进度行 + 左下区（源站卡）/ 右下区（dock）
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.42f),
+                        ),
+                    )
+                    .padding(
+                        start = 10.dp,
+                        end = 10.dp,
+                        top = 8.dp,
+                        bottom = if (navBottom > 0.dp) navBottom + 6.dp else 14.dp,
+                    ),
+            ) {
+                Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TimeLabel(formatTime(shown), compact = true)
+                    Spacer(Modifier.width(10.dp))
+                    ProSlider(
+                        position = shown,
+                        duration = session.duration,
+                        buffered = session.buffered,
+                        trackHeight = 2.6.dp,
+                        thumbRadius = 3.8.dp,
+                        bufferedColor = Color(0x8AFFFFFF),
+                        inactiveColor = Color(0x3DFFFFFF),
+                        introSec = session.skipIntro,
+                        outroSec = session.skipOutro,
+                        onDrag = onDrag,
+                        onCommit = onSeekCommit,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    TimeLabel(formatTime(session.duration), compact = true)
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    // 上下集默认在中央三键（原位），拖到其它区才出现在那区
+                    zoneRow(
+                        PlaybackPrefs.ChromeZone.BOTTOM_LEFT,
+                        Modifier.widthIn(max = (config.screenWidthDp * 0.44f).coerceIn(140f, 360f).dp),
+                        setOf(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    zoneRow(
+                        PlaybackPrefs.ChromeZone.BOTTOM_RIGHT,
+                        Modifier.widthIn(max = (config.screenWidthDp * 0.52f).coerceIn(160f, 460f).dp),
+                        emptySet(),
+                    )
                 }
             }
         }
-
-        // 中央
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            FullscreenTransport(
-                session = session,
-                hasPrev = hasPrev,
-                hasNext = hasNext,
-                onPrev = onPrev,
-                onNext = onNext,
-                compact = compact,
-            )
-        }
-
-        // 底部：进度行 + 快照卡 + dock
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.42f),
-                    ),
-                )
-                .padding(
-                    start = 10.dp,
-                    end = 10.dp,
-                    top = 8.dp,
-                    bottom = if (navBottom > 0.dp) navBottom + 6.dp else 14.dp,
-                ),
-        ) {
-            Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                TimeLabel(formatTime(shown), compact = true)
-                Spacer(Modifier.width(10.dp))
-                ProSlider(
-                        position = shown,
-                    duration = session.duration,
-                    buffered = session.buffered,
-                    trackHeight = 2.6.dp,
-                    thumbRadius = 3.8.dp,
-                    bufferedColor = Color(0x8AFFFFFF),
-                    inactiveColor = Color(0x3DFFFFFF),
-                    introSec = session.skipIntro,
-                    outroSec = session.skipOutro,
-                    onDrag = onDrag,
-                    onCommit = onSeekCommit,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(10.dp))
-                TimeLabel(formatTime(session.duration), compact = true)
-            }
-        }
-    }
-        // 六区分区行/列：按钮拖到哪区显示在哪，组内按用户顺序，四角横滑、两侧竖滑
-        val zoneMaxWidth = (config.screenWidthDp * 0.42f).coerceIn(150f, 420f).dp
-        ClassicZoneRow(
-            zone = PlaybackPrefs.ChromeZone.TOP_LEFT, session = session, compact = compact,
-            title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
-            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
-            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
-            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = statusTop + 72.dp).widthIn(max = zoneMaxWidth),
+        // 左中/右中：两侧竖栏（原侧栏位置），高度封顶不碰顶栏与底栏
+        val railMaxHeight = (config.screenHeightDp - 230).coerceIn(90, 320).dp
+        zoneColumn(
+            PlaybackPrefs.ChromeZone.MID_LEFT,
+            Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
+                .heightIn(max = railMaxHeight).widthIn(max = 140.dp),
         )
-        ClassicZoneRow(
-            zone = PlaybackPrefs.ChromeZone.TOP_RIGHT, session = session, compact = compact,
-            title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
-            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
-            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
-            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = statusTop + 72.dp).widthIn(max = zoneMaxWidth),
-        )
-        ClassicZoneColumn(
-            zone = PlaybackPrefs.ChromeZone.MID_LEFT, session = session, compact = compact,
-            title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
-            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
-            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
-            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
-                .heightIn(max = (config.screenHeightDp * 0.40f).dp).widthIn(max = 140.dp),
-        )
-        ClassicZoneColumn(
-            zone = PlaybackPrefs.ChromeZone.MID_RIGHT, session = session, compact = compact,
-            title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
-            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
-            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
-            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp)
-                .heightIn(max = (config.screenHeightDp * 0.40f).dp).widthIn(max = 140.dp),
-        )
-        ClassicZoneRow(
-            zone = PlaybackPrefs.ChromeZone.BOTTOM_LEFT, session = session, compact = compact,
-            title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
-            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
-            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
-            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = navBottom + 72.dp).widthIn(max = zoneMaxWidth),
-        )
-        ClassicZoneRow(
-            zone = PlaybackPrefs.ChromeZone.BOTTOM_RIGHT, session = session, compact = compact,
-            title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
-            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
-            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
-            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = navBottom + 72.dp).widthIn(max = zoneMaxWidth),
+        zoneColumn(
+            PlaybackPrefs.ChromeZone.MID_RIGHT,
+            Modifier.align(Alignment.CenterEnd).padding(end = 10.dp)
+                .heightIn(max = railMaxHeight).widthIn(max = 140.dp),
         )
     }
 }
@@ -1238,8 +1255,10 @@ private fun ClassicZoneRow(
     onScreenshot: () -> Unit,
     onRotate: () -> Unit,
     modifier: Modifier = Modifier,
+    exclude: Set<PlaybackPrefs.ChromeButton> = emptySet(),
 ) {
-    val buttons = PlaybackPrefs.chromeZoneButtons(zone).filter { PlaybackPrefs.chromeVisible(it) }
+    val buttons = PlaybackPrefs.chromeZoneButtons(zone)
+        .filter { PlaybackPrefs.chromeVisible(it) && it !in exclude }
     if (buttons.isEmpty()) return
     val anchorEnd = zone == PlaybackPrefs.ChromeZone.TOP_RIGHT ||
         zone == PlaybackPrefs.ChromeZone.BOTTOM_RIGHT
@@ -1251,7 +1270,7 @@ private fun ClassicZoneRow(
     ) {
         buttons.forEach { button ->
             ClassicZoneButton(
-                button = button, session = session, compact = compact,
+                button = button, zone = zone, session = session, compact = compact,
                 title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
                 hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
                 onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
@@ -1288,13 +1307,18 @@ private fun ClassicZoneColumn(
     val buttons = PlaybackPrefs.chromeZoneButtons(zone).filter { PlaybackPrefs.chromeVisible(it) }
     if (buttons.isEmpty()) return
     Column(
-        modifier.verticalScroll(rememberScrollState()),
+        modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(Color(0x5A404A54), Color(0x3020272E))))
+            .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(24.dp))
+            .verticalScroll(rememberScrollState())
+            .padding(5.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         buttons.forEach { button ->
             ClassicZoneButton(
-                button = button, session = session, compact = compact,
+                button = button, zone = zone, session = session, compact = compact,
                 title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
                 hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
                 onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
@@ -1308,6 +1332,7 @@ private fun ClassicZoneColumn(
 @Composable
 private fun ClassicZoneButton(
     button: PlaybackPrefs.ChromeButton,
+    zone: PlaybackPrefs.ChromeZone,
     session: PlayerSession,
     compact: Boolean,
     title: String,
@@ -1411,7 +1436,25 @@ private fun ClassicZoneButton(
                 compact = compact,
             ) { if (hasNext) onNext() else session.skipForward() }
         }
-        PlaybackPrefs.ChromeButton.HEADER_INFO -> Row(
+        PlaybackPrefs.ChromeButton.HEADER_INFO -> if (zone == PlaybackPrefs.ChromeZone.TOP_LEFT) {
+            // 原位：状态行纯文字（时钟+网速），电量在行尾单独渲染
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = clock,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(start = 6.dp),
+                    style = TextStyle(shadow = textShadow()),
+                )
+                Text(
+                    text = formatHeaderSpeed(session.tcpSpeed).orEmpty(),
+                    color = Color.White.copy(alpha = 0.76f),
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 10.dp),
+                    style = TextStyle(shadow = textShadow(0x80000000)),
+                )
+            }
+        } else Row(
             Modifier
                 .height(if (compact) 40.dp else 44.dp)
                 .clip(RoundedCornerShape(999.dp))
@@ -1443,7 +1486,7 @@ private fun ClassicZoneButton(
     }
 }
 
-/** 全屏中央：主键 58（上下集/快退快进在分区行/列里） */
+/** 全屏中央三键：上下集/快退快进默认在中央（原位），拖到其它区后中央只剩主键 */
 @Composable
 private fun FullscreenTransport(
     session: PlayerSession,
@@ -1453,11 +1496,32 @@ private fun FullscreenTransport(
     onNext: () -> Unit,
     compact: Boolean,
 ) {
+    val showSide = PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT) &&
+        PlaybackPrefs.chromeZone(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT) ==
+        PlaybackPrefs.ChromeZone.BOTTOM_LEFT
     Row(
         Modifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
+        if (showSide) Box(
+            Modifier
+                .size(if (hasPrev) 42.dp else 44.dp)
+                .clip(CircleShape)
+                .background(ScrimBlack)
+                .clickableNoRipple(enabled = hasPrev || session.duration > 0) {
+                    if (hasPrev) onPrev() else session.skipBack()
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (hasPrev) Icons.Rounded.SkipPrevious else seekBackIcon(),
+                contentDescription = if (hasPrev) "上一集" else "后退 ${PlaybackPrefs.seekStep} 秒",
+                tint = if (hasPrev || session.duration > 0) Color.White else Color(0x47FFFFFF),
+                modifier = Modifier.size(if (hasPrev) 23.dp else 24.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
         Box(
             Modifier
                 .peekTooltip(if (session.playing) "暂停" else "播放")
@@ -1481,6 +1545,24 @@ private fun FullscreenTransport(
                     modifier = Modifier.size(if (session.playing) 29.dp else 31.dp),
                 )
             }
+        }
+        Spacer(Modifier.width(12.dp))
+        if (showSide) Box(
+            Modifier
+                .size(if (hasNext) 42.dp else 44.dp)
+                .clip(CircleShape)
+                .background(ScrimBlack)
+                .clickableNoRipple(enabled = hasNext || session.duration > 0) {
+                    if (hasNext) onNext() else session.skipForward()
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (hasNext) Icons.Rounded.SkipNext else seekForwardIcon(),
+                contentDescription = if (hasNext) "下一集" else "前进 ${PlaybackPrefs.seekStep} 秒",
+                tint = if (hasNext || session.duration > 0) Color.White else Color(0x47FFFFFF),
+                modifier = Modifier.size(if (hasNext) 23.dp else 24.dp),
+            )
         }
     }
 }
@@ -1711,11 +1793,11 @@ private fun DockIcon(
 @Composable
 private fun DetailSnapshotCard(title: String, episode: String, meta: String) {    Row(
         Modifier
-            .widthIn(max = 230.dp)
-            .height(44.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .widthIn(max = 300.dp)
+            .height(50.dp)
+            .clip(RoundedCornerShape(25.dp))
             .background(Brush.linearGradient(listOf(Color(0x331F252C), Color(0x22101317))))
-            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp))
+            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(25.dp))
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -306,13 +306,49 @@ internal fun CinemaFullscreenChrome(
     val config = LocalConfiguration.current
     val portrait = config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
     val side = sideInset(portrait)
-    // 竖屏全屏顶部多留一行高度，角落行在其下
+    // 竖屏全屏宽度不够，状态单独占顶上一行
     val barTop = statusTop + if (portrait) 34.dp else 12.dp
+    // 原排版骨架入流排版，六区按钮嵌进原槽位：左上/右上=顶栏左右、右下=标题行右侧操作行、
+    // 左下=进度下方一行、左中/右中=两侧竖栏。行内横滑+宽度上限，互不重叠。
+    val zoneRow: @Composable (
+        PlaybackPrefs.ChromeZone, Modifier, Set<PlaybackPrefs.ChromeButton>, Boolean,
+    ) -> Unit = { zone, modifier, exclude, capsule ->
+        CinemaZoneRow(
+            zone = zone, session = session,
+            title = title, episodeName = episodeName, meta = meta,
+            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+            modifier = modifier, exclude = exclude, capsule = capsule,
+        )
+    }
+    val zoneColumn: @Composable (PlaybackPrefs.ChromeZone, Modifier) -> Unit = { zone, modifier ->
+        CinemaZoneColumn(
+            zone = zone, session = session,
+            title = title, episodeName = episodeName, meta = meta,
+            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+            modifier = modifier,
+        )
+    }
+    val headerHome = PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.HEADER_INFO) &&
+        PlaybackPrefs.chromeZone(PlaybackPrefs.ChromeButton.HEADER_INFO) ==
+        PlaybackPrefs.ChromeZone.TOP_LEFT
+    val bottomLeftButtons = PlaybackPrefs.chromeZoneButtons(PlaybackPrefs.ChromeZone.BOTTOM_LEFT)
+        .filter {
+            PlaybackPrefs.chromeVisible(it) &&
+                it != PlaybackPrefs.ChromeButton.SNAPSHOT &&
+                it != PlaybackPrefs.ChromeButton.SIDE_TRANSPORT
+        }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Shade()
 
-        // ---------------- 顶栏
+        // ---------------- 顶栏：返回 + 左上区 | 状态（原位）+ 右上区
+        if (portrait && headerHome) {
+            StatusLine(session, Modifier.align(Alignment.TopEnd).padding(top = statusTop + 10.dp, end = side))
+        }
         Row(
             Modifier
                 .fillMaxWidth()
@@ -321,7 +357,24 @@ internal fun CinemaFullscreenChrome(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GlassCircle(CinemaIcons.Back, "退出全屏", icon = 18.dp, onClick = onBack)
+            Spacer(Modifier.width(10.dp))
+            zoneRow(
+                PlaybackPrefs.ChromeZone.TOP_LEFT,
+                Modifier.widthIn(max = (config.screenWidthDp * 0.28f).coerceIn(110f, 260f).dp),
+                setOf(PlaybackPrefs.ChromeButton.HEADER_INFO),
+                true,
+            )
             Spacer(Modifier.weight(1f))
+            if (!portrait && headerHome) {
+                StatusLine(session)
+                Spacer(Modifier.width(12.dp))
+            }
+            zoneRow(
+                PlaybackPrefs.ChromeZone.TOP_RIGHT,
+                Modifier.widthIn(max = (config.screenWidthDp * 0.52f).coerceIn(170f, 440f).dp),
+                emptySet(),
+                true,
+            )
         }
 
         CenterTransport(
@@ -332,11 +385,13 @@ internal fun CinemaFullscreenChrome(
             onNext = onNext,
             large = true,
             gap = if (portrait) 40.dp else 64.dp,
-            showSide = false,
+            // 上下集默认在中央三键（原位），拖到其它区后中央只剩主键
+            showSide = PlaybackPrefs.chromeZone(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT) ==
+                PlaybackPrefs.ChromeZone.BOTTOM_LEFT,
             modifier = Modifier.align(Alignment.Center),
         )
 
-        // ---------------- 底部
+        // ---------------- 底部：标题+右下区 / 进度 / 时间 / 左下区
         Column(
             Modifier
                 .fillMaxWidth()
@@ -345,16 +400,16 @@ internal fun CinemaFullscreenChrome(
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
-                        Text(
-                            title,
-                            color = Color.White,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.2).sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(shadow = TextShade),
-                        )
+                    Text(
+                        title,
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.2).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(shadow = TextShade),
+                    )
                     val subline = listOfNotNull(
                         episodeName.ifBlank { null },
                         resolutionLabel(session.videoSizeText),
@@ -372,6 +427,15 @@ internal fun CinemaFullscreenChrome(
                         )
                     }
                 }
+                Spacer(Modifier.width(16.dp))
+                // 右侧操作行（右下区）：图标外缘与进度条右端对齐
+                zoneRow(
+                    PlaybackPrefs.ChromeZone.BOTTOM_RIGHT,
+                    Modifier.offset(x = 8.dp)
+                        .widthIn(max = (config.screenWidthDp * 0.58f).coerceIn(180f, 480f).dp),
+                    emptySet(),
+                    false,
+                )
             }
             Spacer(Modifier.height(6.dp))
             Scrubber(
@@ -391,59 +455,34 @@ internal fun CinemaFullscreenChrome(
                 Spacer(Modifier.weight(1f))
                 TimeText(remainingLabel(shown, session.duration), White72, 12.sp)
             }
+            // 左下区：源站卡在影院由上方标题块承担（原位），上下集在中央，其余按钮排这一行
+            if (bottomLeftButtons.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                zoneRow(
+                    PlaybackPrefs.ChromeZone.BOTTOM_LEFT,
+                    Modifier.widthIn(max = (config.screenWidthDp * 0.60f).coerceIn(160f, 460f).dp),
+                    setOf(
+                        PlaybackPrefs.ChromeButton.SNAPSHOT,
+                        PlaybackPrefs.ChromeButton.SIDE_TRANSPORT,
+                    ),
+                    false,
+                )
+            }
         }
 
-        // 六区分区行/列：按钮拖到哪区显示在哪，组内按用户顺序，四角横滑、两侧竖滑
-        val zoneMaxWidth = (config.screenWidthDp * 0.42f).coerceIn(150f, 420f).dp
-        CinemaZoneRow(
-            zone = PlaybackPrefs.ChromeZone.TOP_LEFT, session = session,
-            title = title, episodeName = episodeName, meta = meta,
-            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
-            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
-            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = side, top = barTop + 56.dp).widthIn(max = zoneMaxWidth),
+        // 左中/右中：两侧竖栏（原侧栏位置），高度封顶不碰顶栏与底栏；
+        // 竖屏中央三键占满宽度，侧栏下移避开（原侧栏做法）
+        val railMaxHeight = (config.screenHeightDp - 230).coerceIn(90, 320).dp
+        val drop = if (portrait) 110.dp else 0.dp
+        zoneColumn(
+            PlaybackPrefs.ChromeZone.MID_LEFT,
+            Modifier.align(Alignment.CenterStart).offset(y = drop).padding(start = side - 6.dp)
+                .heightIn(max = railMaxHeight).widthIn(max = 140.dp),
         )
-        CinemaZoneRow(
-            zone = PlaybackPrefs.ChromeZone.TOP_RIGHT, session = session,
-            title = title, episodeName = episodeName, meta = meta,
-            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
-            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
-            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = side, top = barTop + 56.dp).widthIn(max = zoneMaxWidth),
-        )
-        CinemaZoneColumn(
-            zone = PlaybackPrefs.ChromeZone.MID_LEFT, session = session,
-            title = title, episodeName = episodeName, meta = meta,
-            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
-            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
-            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = side)
-                .heightIn(max = (config.screenHeightDp * 0.40f).dp).widthIn(max = 140.dp),
-        )
-        CinemaZoneColumn(
-            zone = PlaybackPrefs.ChromeZone.MID_RIGHT, session = session,
-            title = title, episodeName = episodeName, meta = meta,
-            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
-            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
-            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = side)
-                .heightIn(max = (config.screenHeightDp * 0.40f).dp).widthIn(max = 140.dp),
-        )
-        CinemaZoneRow(
-            zone = PlaybackPrefs.ChromeZone.BOTTOM_LEFT, session = session,
-            title = title, episodeName = episodeName, meta = meta,
-            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
-            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
-            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = side, bottom = (if (navBottom > 0.dp) navBottom + 4.dp else 12.dp) + 124.dp).widthIn(max = zoneMaxWidth),
-        )
-        CinemaZoneRow(
-            zone = PlaybackPrefs.ChromeZone.BOTTOM_RIGHT, session = session,
-            title = title, episodeName = episodeName, meta = meta,
-            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
-            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
-            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = side, bottom = (if (navBottom > 0.dp) navBottom + 4.dp else 12.dp) + 124.dp).widthIn(max = zoneMaxWidth),
+        zoneColumn(
+            PlaybackPrefs.ChromeZone.MID_RIGHT,
+            Modifier.align(Alignment.CenterEnd).offset(y = drop).padding(end = side - 6.dp)
+                .heightIn(max = railMaxHeight).widthIn(max = 140.dp),
         )
     }
 }
@@ -469,29 +508,33 @@ private fun CinemaZoneRow(
     onScreenshot: () -> Unit,
     onRotate: () -> Unit,
     modifier: Modifier = Modifier,
+    exclude: Set<PlaybackPrefs.ChromeButton> = emptySet(),
+    capsule: Boolean = true,
 ) {
-    val buttons = PlaybackPrefs.chromeZoneButtons(zone).filter { PlaybackPrefs.chromeVisible(it) }
+    val buttons = PlaybackPrefs.chromeZoneButtons(zone)
+        .filter { PlaybackPrefs.chromeVisible(it) && it !in exclude }
     if (buttons.isEmpty()) return
-    Box(modifier) {
-        GlassCapsule(height = 40.dp) {
-            val anchorEnd = zone == PlaybackPrefs.ChromeZone.TOP_RIGHT ||
-                zone == PlaybackPrefs.ChromeZone.BOTTOM_RIGHT
-            Row(
-                Modifier.horizontalScroll(rememberScrollState(if (anchorEnd) Int.MAX_VALUE else 0))
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                buttons.forEach { button ->
-                    CinemaZoneButton(
-                        button = button, session = session,
-                        title = title, episodeName = episodeName, meta = meta,
-                        hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
-                        onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
-                        onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-                    )
-                }
+    val anchorEnd = zone == PlaybackPrefs.ChromeZone.TOP_RIGHT ||
+        zone == PlaybackPrefs.ChromeZone.BOTTOM_RIGHT
+    val row: @Composable () -> Unit = {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState(if (anchorEnd) Int.MAX_VALUE else 0))
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            buttons.forEach { button ->
+                CinemaZoneButton(
+                    button = button, session = session,
+                    title = title, episodeName = episodeName, meta = meta,
+                    hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+                    onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+                    onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+                )
             }
         }
+    }
+    Box(modifier) {
+        if (capsule) GlassCapsule(height = 40.dp) { row() } else row()
     }
 }
 

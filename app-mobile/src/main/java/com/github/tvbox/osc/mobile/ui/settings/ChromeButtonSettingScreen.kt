@@ -121,7 +121,8 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                 title = zone.label,
                 footer = if (zone == PlaybackPrefs.ChromeZone.BOTTOM_RIGHT) {
                     "按住右侧手柄上下拖动：组内拖动调顺序，拖过小标题换到对应位置（左中/右中在屏幕两侧竖排），全屏经典与影院共用；" +
-                        "非全屏保持原排布。关掉的按钮不再显示，返回、播放/暂停、进度条始终保留。"
+                        "非全屏保持原排布。上下集默认在中央、时钟/源站卡默认在原位，拖到其它区才挪走。" +
+                        "关掉的按钮不再显示，返回、播放/暂停、进度条始终保留。"
                 } else {
                     null
                 },
