@@ -248,18 +248,59 @@ class _Stream:
         self.close()
 
 
+class _JavaStream:
+    def __init__(self, native):
+        self._native = native
+        metadata = json.loads(str(native.metadata()))
+        self.code = metadata["code"]
+        self.headers = metadata["headers"]
+        self.contentType = metadata.get("contentType", "")
+
+    def read(self, size=65536):
+        if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= 1048576:
+            raise ValueError("Chunk size must be 1..1048576 bytes")
+        chunk = self._native.readChunk(size)
+        return None if chunk is None else bytes(chunk)
+
+    def close(self):
+        self._native.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.close()
+
+
+def _java_net(site_key):
+    try:
+        from com.undcover.freedom.pyramid import PythonNet
+        return PythonNet(site_key or "")
+    except Exception:
+        return None
+
+
 class Net:
-    def __init__(self, site_key="", base_dir=None, cache=None, session=None):
+    """Java OkHttp transport when available (app pool/HTTP2/gzip/
+    DNS/proxy/TLS + per-site cookies); requests fallback off-device."""
+
+    def __init__(self, site_key="", base_dir=None, cache=None, session=None, native=None):
         self._site = site_key or ""
         self._base_dir = base_dir
         self._cache = cache if cache is not None else _Cache(site_key, base_dir)
-        self._session = session if session is not None else requests.Session()
-        self._session.headers.setdefault("User-Agent", _DEFAULT_UA)
+        self._native = native if native is not None else _java_net(site_key)
+        self._session = session
+        if self._native is None and self._session is None:
+            self._session = requests.Session()
+            self._session.headers.setdefault("User-Agent", _DEFAULT_UA)
 
     def session(self):
-        return Net(self._site, self._base_dir, cache=self._cache)
+        native = self._native.session() if self._native is not None else None
+        return Net(self._site, self._base_dir, cache=self._cache, native=native)
 
     def getUserAgent(self):
+        if self._native is not None:
+            return str(self._native.getUserAgent())
         return self._session.headers.get("User-Agent", "")
 
     def sleep(self, ms):
@@ -272,6 +313,22 @@ class Net:
         options = {} if options is None else options
         if not isinstance(options, dict):
             raise TypeError("req options must be a dict")
+        if self._native is not None:
+            metadata, content = self._native.reqParts(
+                url, json.dumps(options, ensure_ascii=False))
+            result = json.loads(str(metadata))
+            content = bytes(content)
+            buffer = options.get("buffer", 0)
+            if buffer == 3:
+                value = content
+            elif buffer == 1:
+                value = list(content)
+            elif buffer == 2:
+                value = base64.b64encode(content).decode("ascii")
+            else:
+                value = content.decode("utf-8", errors="replace")
+            result["content"] = value
+            return result
         try:
             response = self._request(url, options, stream=False)
         except Exception as error:
@@ -374,12 +431,16 @@ class Net:
 
     # ---- cookies / download / stream ------------------------------
     def getCookie(self, url):
+        if self._native is not None:
+            return str(self._native.getCookie(url))
         host = urlparse(url).hostname or ""
         pairs = ["%s=%s" % (c.name, c.value) for c in self._session.cookies
                  if not c.domain or host.endswith(c.domain.lstrip("."))]
         return "; ".join(pairs)
 
     def setCookie(self, url, cookie):
+        if self._native is not None:
+            return bool(self._native.setCookie(url, cookie))
         host = urlparse(url).hostname or ""
         for part in str(cookie).split(";"):
             part = part.strip()
@@ -389,6 +450,9 @@ class Net:
         return True
 
     def download(self, url, path, options=None):
+        if self._native is not None:
+            self._native.download(url, json.dumps(options or {}, ensure_ascii=False), str(path))
+            return
         response = self._request(url, options or {}, stream=True)
         try:
             response.raise_for_status()
@@ -402,6 +466,9 @@ class Net:
             response.close()
 
     def openStream(self, url, options=None):
+        if self._native is not None:
+            return _JavaStream(self._native.openStream(
+                url, json.dumps(options or {}, ensure_ascii=False)))
         return _Stream(self._request(url, options or {}, stream=True))
 
     def stream(self, source, options=None):
@@ -436,7 +503,8 @@ class Net:
         raise NotImplementedError("net.ws one-shot is not supported; use net.connect")
 
     def close(self):
-        self._session.close()
+        if self._session is not None:
+            self._session.close()
 
     def __enter__(self):
         return self
@@ -452,6 +520,13 @@ class Local:
         self._lock = threading.Lock()
         self._path = None
         self._data = {}
+        self._native = None
+        if base_dir:
+            try:
+                from com.undcover.freedom.pyramid import PythonLocal
+                self._native = PythonLocal(site_key or "", base_dir)
+            except Exception:
+                self._native = None
         if base_dir:
             directory = os.path.join(base_dir, "host-local")
             self._path = os.path.join(directory, _safe_name(site_key) + ".json")
@@ -465,15 +540,24 @@ class Local:
                 self._data = {}
 
     def get(self, key, default=None):
+        if self._native is not None:
+            value = self._native.get(key)
+            return default if value is None else json.loads(str(value))
         with self._lock:
             return self._data.get(key, default)
 
     def set(self, key, value):
+        if self._native is not None:
+            self._native.set(key, json.dumps(value, ensure_ascii=False))
+            return
         with self._lock:
             self._data[key] = value
             self._save()
 
     def delete(self, key):
+        if self._native is not None:
+            self._native.delete(key)
+            return
         with self._lock:
             self._data.pop(key, None)
             self._save()
@@ -506,15 +590,44 @@ class Js:
 
 
 class Dialog:
-    """self.dialog: no Compose dialog bridge yet; fail loudly instead
-    of silently pretending a dialog was shown. Her current sources
-    do not use it."""
+    """self.dialog via Java AlertDialog bridge (title/message/
+    fields/buttons, callback patch {message, values, close})."""
+
+    def __init__(self):
+        self._native = None
+        self._closed = False
 
     def __call__(self, options, callback=None):
-        raise RuntimeError("self.dialog is not supported in Auroraplay yet")
+        if not isinstance(options, dict):
+            raise TypeError("Dialog options must be a dict")
+        if callback is not None and not callable(callback):
+            raise TypeError("Dialog callback must be callable")
+        if self._closed:
+            raise RuntimeError("Dialog owner is closed")
+        try:
+            from com.undcover.freedom.pyramid import PythonDialog
+        except Exception:
+            raise RuntimeError("Dialog bridge is unavailable")
+        if self._native is None:
+            self._native = PythonDialog()
+
+        def on_event(payload):
+            update = callback(json.loads(str(payload)))
+            if update is None:
+                return None
+            if not isinstance(update, dict):
+                raise TypeError("Dialog action result must be a dict")
+            return json.dumps(update, ensure_ascii=False)
+
+        result = self._native.show(
+            json.dumps(options, ensure_ascii=False),
+            on_event if callback is not None else None)
+        return None if result is None else json.loads(str(result))
 
     def close(self):
-        pass
+        self._closed = True
+        if self._native is not None:
+            self._native.close()
 
 
 def bind(spider, site_key="", base_dir=None):
