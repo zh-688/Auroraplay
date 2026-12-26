@@ -1,0 +1,526 @@
+#coding=utf-8
+"""New-style (FongMi) spider host tools: self.net / self.local /
+self.js / self.dialog, ported for Auroraplay.
+
+Semantics mirror the host 紫映 already ships (runtime/net.py +
+catvod NetOptions): options dict with method/headers/params/data/
+body/postType/timeout(ms)/redirect/cookie/buffer
+(0=text 1=byte list 2=base64 3=bytes), cached/cachedText with
+{ttl(ms), stale, persist}, batch/map, connect() WebSocket events
+{type: open/message/closed/failure, content, binary}.
+
+Transport is requests (app.py already falls back to the app OkHttp
+client on HTTPS 403/429/etc.), so cookies/UA are per-Net session
+state, not the app-wide OkHttp jar. Cache and local storage are
+isolated per siteKey; persist/local live under the py cache dir.
+"""
+import base64
+import hashlib
+import json
+import os
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlencode, urlparse
+
+import requests
+
+_DEFAULT_UA = ("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 "
+               "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36")
+
+
+def _safe_name(site_key):
+    digest = hashlib.sha256(str(site_key or "").encode("utf-8")).hexdigest()[:16]
+    return digest
+
+
+class _Cache:
+    """TTL cache shared by every Net of one site (session() included)."""
+
+    def __init__(self, site_key, base_dir):
+        self._site = site_key or ""
+        self._dir = os.path.join(base_dir, "host-cache", _safe_name(site_key)) if base_dir else None
+        self._lock = threading.Lock()
+        self._mem = {}
+        self._refreshing = set()
+
+    def _path(self, key):
+        name = hashlib.sha256(key.encode("utf-8")).hexdigest()
+        return os.path.join(self._dir, name + ".json") if self._dir else None
+
+    def _read_disk(self, key):
+        path = self._path(key)
+        if not path or not os.path.isfile(path):
+            return None
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                entry = json.load(f)
+            return entry["expires"], entry["value"]
+        except Exception:
+            return None
+
+    def _write_disk(self, key, expires, value):
+        path = self._path(key)
+        if not path:
+            return
+        try:
+            os.makedirs(self._dir, exist_ok=True)
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"expires": expires, "value": value}, f, ensure_ascii=False)
+            os.replace(tmp, path)
+        except Exception:
+            pass
+
+    def get(self, key, options, loader, raw_text):
+        ttl = options.get("ttl")
+        if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl < 0:
+            raise TypeError("cached requires integer ttl milliseconds")
+        stale = options.get("stale", True)
+        persist = bool(options.get("persist", False))
+        if ttl == 0:
+            return self._load(loader, raw_text)
+        now = time.time()
+        with self._lock:
+            entry = self._mem.get(key)
+            if entry is None and persist:
+                entry = self._read_disk(key)
+                if entry is not None:
+                    self._mem[key] = entry
+        if entry is not None:
+            expires, stored = entry
+            if expires > now:
+                return self._unwrap(stored, raw_text)
+            if stale:
+                self._refresh_async(key, ttl, persist, loader, raw_text)
+                return self._unwrap(stored, raw_text)
+        value = self._load(loader, raw_text)
+        self._store(key, ttl, persist, value, raw_text)
+        return value
+
+    def _load(self, loader, raw_text):
+        return loader()
+
+    @staticmethod
+    def _wrap(value, raw_text):
+        # cachedText keeps str raw (master playlists must not become
+        # JSON-encoded text); cached() JSON-round-trips like upstream.
+        if raw_text and isinstance(value, str):
+            return value
+        return json.dumps(value, ensure_ascii=False)
+
+    @staticmethod
+    def _unwrap(stored, raw_text):
+        if raw_text and isinstance(stored, str):
+            try:
+                parsed = json.loads(stored)
+            except ValueError:
+                return stored
+            # A wrapped non-str (dict/list/number) comes back parsed;
+            # a raw playlist string is not valid JSON and stays raw.
+            return parsed if not isinstance(parsed, str) else stored
+        return json.loads(stored) if isinstance(stored, str) else stored
+
+    def _store(self, key, ttl, persist, value, raw_text):
+        stored = self._wrap(value, raw_text)
+        expires = time.time() + ttl / 1000.0
+        with self._lock:
+            self._mem[key] = (expires, stored)
+        if persist:
+            self._write_disk(key, expires, stored)
+
+    def _refresh_async(self, key, ttl, persist, loader, raw_text):
+        with self._lock:
+            if key in self._refreshing:
+                return
+            self._refreshing.add(key)
+
+        def run():
+            try:
+                value = loader()
+                self._store(key, ttl, persist, value, raw_text)
+            except Exception:
+                pass
+            finally:
+                with self._lock:
+                    self._refreshing.discard(key)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def peek(self, key):
+        with self._lock:
+            entry = self._mem.get(key)
+            if entry is None:
+                entry = self._read_disk(key)
+        if entry is None:
+            return None
+        stored = entry[1]
+        try:
+            return json.loads(stored)
+        except (TypeError, ValueError):
+            return stored
+
+    def refresh(self, key, options, loader):
+        ttl = options.get("ttl")
+        if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl < 0:
+            raise TypeError("refresh requires integer ttl milliseconds")
+        now = time.time()
+        with self._lock:
+            entry = self._mem.get(key)
+        if entry is not None and entry[0] > now:
+            return
+        self._refresh_async(key, ttl, bool(options.get("persist", False)), loader, True)
+
+    def clear(self, key=None):
+        with self._lock:
+            if key is None:
+                self._mem.clear()
+            else:
+                self._mem.pop(key, None)
+        if self._dir and os.path.isdir(self._dir):
+            try:
+                if key is None:
+                    for name in os.listdir(self._dir):
+                        os.remove(os.path.join(self._dir, name))
+                else:
+                    path = self._path(key)
+                    if path and os.path.isfile(path):
+                        os.remove(path)
+            except Exception:
+                pass
+
+
+class _Socket:
+    def __init__(self, native):
+        self._native = native
+
+    def send(self, data):
+        if isinstance(data, str):
+            return self._native.send(data)
+        if isinstance(data, (bytes, bytearray)):
+            return self._native.sendBytes(bytes(data))
+        raise TypeError("send requires text or bytes")
+
+    def close(self):
+        self._native.close()
+
+    def cancel(self):
+        self._native.cancel()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.close()
+
+
+class _Stream:
+    def __init__(self, response):
+        self._response = response
+        self.code = response.status_code
+        self.headers = dict(response.headers)
+        self.contentType = response.headers.get("Content-Type", "")
+        self._chunks = response.iter_content(65536)
+        self._buf = b""
+
+    def read(self, size=65536):
+        if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= 1048576:
+            raise ValueError("Chunk size must be 1..1048576 bytes")
+        while len(self._buf) < size:
+            try:
+                chunk = next(self._chunks)
+            except StopIteration:
+                break
+            if chunk:
+                self._buf += chunk
+        if not self._buf:
+            return None
+        result, self._buf = self._buf[:size], self._buf[size:]
+        return result
+
+    def close(self):
+        self._response.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.close()
+
+
+class Net:
+    def __init__(self, site_key="", base_dir=None, cache=None, session=None):
+        self._site = site_key or ""
+        self._base_dir = base_dir
+        self._cache = cache if cache is not None else _Cache(site_key, base_dir)
+        self._session = session if session is not None else requests.Session()
+        self._session.headers.setdefault("User-Agent", _DEFAULT_UA)
+
+    def session(self):
+        return Net(self._site, self._base_dir, cache=self._cache)
+
+    def getUserAgent(self):
+        return self._session.headers.get("User-Agent", "")
+
+    def sleep(self, ms):
+        if isinstance(ms, bool) or not isinstance(ms, int) or ms < 0:
+            raise TypeError("sleep requires integer milliseconds")
+        time.sleep(ms / 1000.0)
+
+    # ---- requests -------------------------------------------------
+    def req(self, url, options=None):
+        options = {} if options is None else options
+        if not isinstance(options, dict):
+            raise TypeError("req options must be a dict")
+        try:
+            response = self._request(url, options, stream=False)
+        except Exception as error:
+            return {"code": 0, "headers": {}, "content": "", "error": str(error)}
+        content = response.content
+        buffer = options.get("buffer", 0)
+        if buffer == 3:
+            value = content
+        elif buffer == 1:
+            value = list(content)
+        elif buffer == 2:
+            value = base64.b64encode(content).decode("ascii")
+        else:
+            value = content.decode(response.encoding or "utf-8", errors="replace")
+        return {"code": response.status_code,
+                "headers": dict(response.headers),
+                "content": value,
+                "url": response.url}
+
+    def json(self, url, options=None):
+        result = self.req(url, options)
+        if result.get("error"):
+            raise ConnectionError(result["error"])
+        content = result["content"]
+        if isinstance(content, (bytes, bytearray)):
+            content = bytes(content).decode("utf-8", errors="replace")
+        return json.loads(content)
+
+    def _request(self, url, options, stream):
+        method = str(options.get("method") or "get").upper()
+        headers = dict(options.get("headers") or {})
+        params = options.get("params")
+        timeout_ms = options.get("timeout", 10000)
+        timeout = max(0.1, float(timeout_ms) / 1000.0) if timeout_ms else 10.0
+        kwargs = {
+            "headers": headers,
+            "params": params,
+            "timeout": timeout,
+            "allow_redirects": options.get("redirect", 1) == 1,
+            "stream": stream,
+        }
+        data = options.get("data")
+        body = options.get("body")
+        if data is not None:
+            post_type = str(options.get("postType") or "json").lower()
+            if post_type == "json":
+                kwargs["json"] = data
+            elif post_type == "form":
+                kwargs["data"] = urlencode(
+                    {str(k): "" if v is None else str(v) for k, v in dict(data).items()})
+                headers.setdefault("Content-Type", "application/x-www-form-urlencoded")
+            else:
+                kwargs["data"] = data if isinstance(data, (str, bytes)) else str(data)
+        elif body is not None:
+            if not isinstance(body, (str, bytes)):
+                raise TypeError("Body must be text")
+            kwargs["data"] = body
+        if options.get("cookie") is False:
+            # Isolated jar: do not send or store session cookies.
+            return requests.request(method, url, **kwargs)
+        return self._session.request(method, url, **kwargs)
+
+    def batch(self, requests_list, limit=4):
+        if not isinstance(requests_list, list) or isinstance(limit, bool) \
+                or not isinstance(limit, int) or limit < 1:
+            raise ValueError("batch requires a request list and positive limit")
+        for item in requests_list:
+            if not isinstance(item, dict) or not isinstance(item.get("url"), str):
+                raise ValueError("Invalid batch request")
+        if not requests_list:
+            return []
+        with ThreadPoolExecutor(max_workers=min(limit, len(requests_list))) as pool:
+            return list(pool.map(
+                lambda item: self.req(item["url"], item.get("options")), requests_list))
+
+    def map(self, items, mapper, limit=4):
+        if not isinstance(items, list) or not callable(mapper) \
+                or type(limit) is not int or limit < 1:
+            raise ValueError("map requires a list, callable mapper and positive limit")
+        if not items:
+            return []
+        with ThreadPoolExecutor(max_workers=min(limit, len(items))) as pool:
+            return list(pool.map(lambda pair: mapper(pair[1], pair[0]), enumerate(items)))
+
+    # ---- cache ----------------------------------------------------
+    def cached(self, key, options, loader):
+        return self._cache.get(key, options, loader, raw_text=False)
+
+    def cachedText(self, key, options, loader):
+        return self._cache.get(key, options, loader, raw_text=True)
+
+    def peek(self, key):
+        return self._cache.peek(key)
+
+    def refresh(self, key, options, loader):
+        self._cache.refresh(key, options, loader)
+
+    def clearCache(self, key=None):
+        self._cache.clear(key)
+
+    # ---- cookies / download / stream ------------------------------
+    def getCookie(self, url):
+        host = urlparse(url).hostname or ""
+        pairs = ["%s=%s" % (c.name, c.value) for c in self._session.cookies
+                 if not c.domain or host.endswith(c.domain.lstrip("."))]
+        return "; ".join(pairs)
+
+    def setCookie(self, url, cookie):
+        host = urlparse(url).hostname or ""
+        for part in str(cookie).split(";"):
+            part = part.strip()
+            if "=" in part:
+                name, _, value = part.partition("=")
+                self._session.cookies.set(name.strip(), value.strip(), domain=host)
+        return True
+
+    def download(self, url, path, options=None):
+        response = self._request(url, options or {}, stream=True)
+        try:
+            response.raise_for_status()
+            parent = os.path.dirname(os.path.abspath(str(path)))
+            os.makedirs(parent, exist_ok=True)
+            with open(str(path), "wb") as f:
+                for chunk in response.iter_content(65536):
+                    if chunk:
+                        f.write(chunk)
+        finally:
+            response.close()
+
+    def openStream(self, url, options=None):
+        return _Stream(self._request(url, options or {}, stream=True))
+
+    def stream(self, source, options=None):
+        if isinstance(source, str):
+            body = self.openStream(source, options)
+            return {"code": body.code, "headers": body.headers,
+                    "contentType": body.contentType, "stream": body}
+        raise TypeError("stream body iterables are not supported; pass a URL")
+
+    # ---- websocket --------------------------------------------------
+    def connect(self, url, options, callback):
+        if not callable(callback):
+            raise TypeError("connect requires a callable listener")
+        options = {} if options is None else options
+        from com.undcover.freedom.pyramid import PythonWs
+
+        holder = {}
+
+        def on_event(payload):
+            event = json.loads(str(payload))
+            if event.get("type") == "message" and event.get("binary"):
+                event["content"] = base64.b64decode(event.get("content") or "")
+            callback(holder.get("socket"), event)
+
+        native = PythonWs.connect(
+            url, json.dumps(options.get("headers") or {}, ensure_ascii=False), on_event)
+        socket = _Socket(native)
+        holder["socket"] = socket
+        return socket
+
+    def ws(self, url, options=None):
+        raise NotImplementedError("net.ws one-shot is not supported; use net.connect")
+
+    def close(self):
+        self._session.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.close()
+
+
+class Local:
+    """Per-siteKey persistent key/value store (JSON file)."""
+
+    def __init__(self, site_key="", base_dir=None):
+        self._lock = threading.Lock()
+        self._path = None
+        self._data = {}
+        if base_dir:
+            directory = os.path.join(base_dir, "host-local")
+            self._path = os.path.join(directory, _safe_name(site_key) + ".json")
+            try:
+                if os.path.isfile(self._path):
+                    with open(self._path, "r", encoding="utf-8") as f:
+                        loaded = json.load(f)
+                    if isinstance(loaded, dict):
+                        self._data = loaded
+            except Exception:
+                self._data = {}
+
+    def get(self, key, default=None):
+        with self._lock:
+            return self._data.get(key, default)
+
+    def set(self, key, value):
+        with self._lock:
+            self._data[key] = value
+            self._save()
+
+    def delete(self, key):
+        with self._lock:
+            self._data.pop(key, None)
+            self._save()
+
+    def _save(self):
+        if not self._path:
+            return
+        try:
+            os.makedirs(os.path.dirname(self._path), exist_ok=True)
+            tmp = self._path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self._data, f, ensure_ascii=False)
+            os.replace(tmp, self._path)
+        except Exception:
+            pass
+
+
+class Js:
+    """self.js.eval via the app QuickJS bridge when present."""
+
+    def eval(self, source, options=None):
+        if not isinstance(source, str):
+            raise TypeError("Script requires source text")
+        try:
+            from com.undcover.freedom.pyramid import PythonJs
+        except Exception:
+            raise RuntimeError("Script bridge is unavailable")
+        result = PythonJs.eval(source, json.dumps(options or {}, ensure_ascii=False))
+        return json.loads(str(result))
+
+
+class Dialog:
+    """self.dialog: no Compose dialog bridge yet; fail loudly instead
+    of silently pretending a dialog was shown. Her current sources
+    do not use it."""
+
+    def __call__(self, options, callback=None):
+        raise RuntimeError("self.dialog is not supported in Auroraplay yet")
+
+    def close(self):
+        pass
+
+
+def bind(spider, site_key="", base_dir=None):
+    spider.siteKey = site_key or getattr(spider, "siteKey", "") or ""
+    spider.net = Net(spider.siteKey, base_dir)
+    spider.local = Local(spider.siteKey, base_dir)
+    spider.js = Js()
+    spider.dialog = Dialog()
+    return spider

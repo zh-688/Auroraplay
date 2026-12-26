@@ -173,6 +173,13 @@ gParam = {
 def getDependence(ru):
     return getDependenceList(ru)
 
+def bindHost(ru, siteKey, baseDir):
+    # Inject new-style host tools (self.net/local/js/dialog) before
+    # init() runs; old-style spiders just gain unused attributes.
+    from runtime.host import bind
+    bind(ru, siteKey or '', baseDir or None)
+    return ru
+
 def getName(ru):
     result = ru.getName()
     return result
@@ -190,6 +197,9 @@ def init(ru,extend):
             sp = loadFromDisk(sPath[key])
         if sp != None:
             setExtendInfo(sp, sParam[key])
+            for attr in ('net', 'local', 'js', 'dialog', 'siteKey'):
+                if hasattr(ru, attr):
+                    setattr(sp, attr, getattr(ru, attr))
             spoList.append(sp)
     setExtendInfo(ru, extend)
     ru.init(spoList if len(spoList) > 0 else extend)
@@ -238,11 +248,22 @@ def searchContent(ru,key,quick):
     return formatJo
 
 def localProxy(ru,param):
-    result = ru.localProxy(str2json(param))
-    return result
+    # New-style spiders implement proxy(params); old ones localProxy.
+    # base.Spider.proxy() already falls back to localProxy, and a
+    # spider overriding only localProxy keeps working either way.
+    params = str2json(param)
+    method = getattr(ru, 'proxy', None)
+    if callable(method):
+        return method(params)
+    return ru.localProxy(params)
 
 def destroy(ru):
-    ru.destroy()
+    try:
+        dialog = getattr(ru, 'dialog', None)
+        if dialog is not None and hasattr(dialog, 'close'):
+            dialog.close()
+    finally:
+        ru.destroy()
 
 def run():
     pass

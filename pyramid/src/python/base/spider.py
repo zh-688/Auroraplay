@@ -7,12 +7,16 @@ from lxml import etree
 from abc import abstractmethod, ABCMeta
 from importlib.machinery import SourceFileLoader
 from base.localProxy import Proxy
+from urllib.parse import urlencode
 
 class Spider(metaclass=ABCMeta):
     _instance = None
 
     def __init__(self):
         self.extend = ''
+        # New-style host tools (self.net/local/js/dialog) and siteKey
+        # are injected by app.bindHost before init(); see runtime/host.py.
+        self.siteKey = getattr(self, 'siteKey', '')
 
     def __new__(cls, *args, **kwargs):
         if cls._instance:
@@ -46,8 +50,43 @@ class Spider(metaclass=ABCMeta):
     def liveContent(self, url):
         pass
 
+    def proxy(self, params):
+        # New-style entry; old spiders override localProxy instead.
+        return self.localProxy(params)
+
     def localProxy(self, param):
-        pass
+        return [404, "text/plain", ""]
+
+    def proxyUrl(self, params=None, local=True):
+        params = {} if params is None else params
+        if not isinstance(params, dict) or any(
+                not isinstance(k, str) or not isinstance(v, str) for k, v in params.items()):
+            raise TypeError("Proxy parameters require a dict with string keys and values")
+        if "do" in params or "siteKey" in params:
+            raise ValueError("Reserved proxy parameter")
+        query = urlencode({"do": "py", "siteKey": getattr(self, 'siteKey', ''), **params})
+        return f'{Proxy.getUrl(self, local)}?{query}'
+
+    @staticmethod
+    def link(name, target):
+        if not isinstance(target, dict):
+            raise TypeError("link requires a target dict")
+        target = json.dumps(target, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        return f"[a=cr:{target}/]{name!s}[/a]"
+
+    @staticmethod
+    def page(items, pg, limit, total=None):
+        pg = max(1, int(pg))
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            raise ValueError("page requires a positive limit")
+        if total is None:
+            total = len(items)
+            items = items[(pg - 1) * limit: pg * limit]
+        if isinstance(total, bool) or not isinstance(total, int) or total < 0:
+            raise ValueError("page requires a nonnegative total")
+        return {"list": items, "page": pg,
+                "pagecount": max(1, (total + limit - 1) // limit),
+                "limit": limit, "total": total}
 
     def isVideoFormat(self, url):
         pass
@@ -71,7 +110,11 @@ class Spider(metaclass=ABCMeta):
         self.extend = extend
 
     def loadSpider(self, name):
-        return self.loadModule(name).Spider()
+        spider = self.loadModule(name).Spider()
+        for attr in ('net', 'local', 'js', 'dialog', 'siteKey'):
+            if hasattr(self, attr):
+                setattr(spider, attr, getattr(self, attr))
+        return spider
 
     def loadModule(self, name, fileName=None):
         path = fileName if fileName else os.path.join(os.path.join("../plugin"), f'{name}.py')
@@ -154,6 +197,22 @@ class Spider(metaclass=ABCMeta):
             print(f'{msg}')
 
     def getCache(self, key):
+        local = getattr(self, 'local', None)
+        if local is not None:
+            stored = local.get('legacy-cache:' + str(key))
+            if stored is None:
+                return None
+            if isinstance(stored, str) and stored[:1] in '{[':
+                try:
+                    parsed = json.loads(stored)
+                except ValueError:
+                    return stored
+                if type(parsed) == dict and 'expiresAt' in parsed \
+                        and parsed['expiresAt'] < int(time.time()):
+                    self.delCache(key)
+                    return None
+                return parsed
+            return stored
         value = self.fetch(f'http://127.0.0.1:{Proxy.getPort(self)}/cache?do=get&key={key}', timeout=5).text
         if len(value) > 0:
             if value.startswith('{') and value.endswith('}') or value.startswith('[') and value.endswith(']'):
@@ -169,6 +228,14 @@ class Spider(metaclass=ABCMeta):
             return None
 
     def setCache(self, key, value):
+        local = getattr(self, 'local', None)
+        if local is not None:
+            if type(value) in [int, float]:
+                value = str(value)
+            if type(value) == dict or type(value) == list:
+                value = json.dumps(value, ensure_ascii=False)
+            local.set('legacy-cache:' + str(key), value)
+            return 'succeed'
         if type(value) in [int, float]:
             value = str(value)
         if len(value) > 0:
@@ -178,5 +245,9 @@ class Spider(metaclass=ABCMeta):
         return 'succeed' if r.status_code == 200 else 'failed'
 
     def delCache(self, key):
+        local = getattr(self, 'local', None)
+        if local is not None:
+            local.delete('legacy-cache:' + str(key))
+            return 'succeed'
         r = self.fetch(f'http://127.0.0.1:{Proxy.getPort(self)}/cache?do=del&key={key}', timeout=5)
         return 'succeed' if r.status_code == 200 else 'failed'

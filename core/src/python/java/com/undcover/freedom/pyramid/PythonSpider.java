@@ -65,6 +65,10 @@ public class PythonSpider extends Spider {
                 pySpider.put("siteKey", name);
             } catch (Exception ignored) {
             }
+            // New-style host tools (self.net/local/js/dialog) must be
+            // bound before getDependence()/init() so spiders can use
+            // them from init onward.
+            app.callAttr("bindHost", pySpider, name, cachePath);
 
             List<PyObject> poList = app.callAttr("getDependence", pySpider).asList();
             for (PyObject po : poList) {
