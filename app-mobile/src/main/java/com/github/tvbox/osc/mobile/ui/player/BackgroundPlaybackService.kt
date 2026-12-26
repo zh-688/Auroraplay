@@ -271,7 +271,8 @@ internal class BackgroundPlaybackService : Service() {
         )
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
         // Activity 停止后 Compose 不再重组；系统媒体状态由服务自己同步。
-        mainHandler.postDelayed(refresh, 1_000L)
+        // MediaSession 带 position+speed，系统会自行推算进度，不必每秒重建通知。
+        mainHandler.postDelayed(refresh, if (player.playing) 2_000L else 5_000L)
     }
 
     private fun updatePlayback(action: () -> Unit) {

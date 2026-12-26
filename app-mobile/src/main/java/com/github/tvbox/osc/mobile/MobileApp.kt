@@ -7,7 +7,6 @@ import coil3.SingletonImageLoader
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.mobile.bootstrap.RestoreRestartActivity
-import com.github.tvbox.osc.server.ControlManager
 import com.github.tvbox.osc.util.HawkConfig
 import com.orhanobut.hawk.Hawk
 import io.ktor.client.HttpClient
@@ -18,16 +17,21 @@ class MobileApp : App() {
 
     override fun onCreate() {
         if (RestoreRestartActivity.isRestartProcess(this)) return
-        // 先把 WebView provider 初始化好，顺序必须在 super.onCreate() 之前。
-        runCatching { android.webkit.WebSettings.getDefaultUserAgent(this) }
-            .onSuccess { Log.i("WebViewBoot", "provider ready") }
-            .onFailure { Log.e("WebViewBoot", "provider init failed", it) }
+        // WebView provider 改为首次嗅探/网页源真正创建 WebView 时再初始化，
+        // 不再占冷启动；本地服务同样由首次取地址（proxyUrl/clan/本地包）时按需启动。
         super.onCreate()
+        val processStart = runCatching { android.os.Process.getStartElapsedRealtime() }.getOrDefault(0L)
+        if (processStart > 0L) {
+            Log.i("ColdStart", "app init ${android.os.SystemClock.elapsedRealtime() - processStart} ms")
+        }
     }
 
     override fun onClientCreate() {
-        // 本地配置包（clan://）和 do=py 播放地址都依赖 9978 这个本机服务
-        runCatching { ControlManager.get().startServer() }
+        // 视频磁盘缓存上限与「存储与缓存」页共用同一个键，播放前注入（重启生效）。
+        runCatching {
+            val mb = Hawk.get("kp_cache_video_mb", 512).coerceIn(64, 4096)
+            xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.setDiskCacheMaxBytes(mb * 1024L * 1024L)
+        }
         // 调试包打开 WebView DevTools（chrome://inspect / adb forward）
         if (BuildConfig.DEBUG) {
             runCatching { WebView.setWebContentsDebuggingEnabled(true) }

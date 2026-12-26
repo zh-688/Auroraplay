@@ -9,7 +9,7 @@ import java.io.File
 
 /** 存储页里的一类缓存。受保护的是用户数据，不进「全部清理」，只在对应页面里管理 */
 enum class CacheKind(val protected: Boolean = false) {
-    Image, Home, Spider, Network, Temp,
+    Image, Video, Home, Spider, Network, Temp,
     Wallpaper(protected = true),
 }
 
@@ -49,6 +49,7 @@ object CacheCenter {
     private val spiderCacheDirs = setOf("jar", "py", "catvod_jsapi", "jsfile")
     private val networkCacheDirs = setOf("dohcache", "WebView", "org.chromium.android_webview")
     private const val COIL_DIR = "coil3_disk_cache"
+    private const val VIDEO_DIR = "exo-video-cache"
     /** 主题缩略图：会重新生成，但生成要时间，智能清理不动它 */
     private const val THUMBS_DIR = "rfw_thumbs"
 
@@ -59,6 +60,7 @@ object CacheCenter {
         val filesDir = context.filesDir
         var spider = 0L
         var network = 0L
+        var video = 0L
         var temp = 0L
         var tempReclaimable = 0L
         var tempItems = 0
@@ -76,7 +78,9 @@ object CacheCenter {
             }
         }
         context.externalCacheDir?.listFiles().orEmpty().forEach { file ->
-            if (file.name.startsWith("qjscache_")) {
+            if (file.name == VIDEO_DIR) {
+                video += sizeOf(file)
+            } else if (file.name.startsWith("qjscache_")) {
                 spider += sizeOf(file)
             } else {
                 val size = sizeOf(file)
@@ -100,6 +104,7 @@ object CacheCenter {
         CacheReport(
             categories = listOf(
                 CacheCategory(CacheKind.Image, imageBytes, imageItems, 0L),
+                CacheCategory(CacheKind.Video, video, -1, 0L),
                 CacheCategory(CacheKind.Home, homeBytes, homeItems, homeStale),
                 CacheCategory(CacheKind.Spider, spider, -1, 0L),
                 CacheCategory(CacheKind.Network, network, -1, 0L),
@@ -122,6 +127,9 @@ object CacheCenter {
             for (kind in wanted) {
                 freed += when (kind) {
                     CacheKind.Image -> clearImages(context)
+                    CacheKind.Video -> runCatching {
+                        xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.getInstance(context).clearDiskCache()
+                    }.getOrDefault(0L)
                     CacheKind.Home -> {
                         val before = HomeSnapshotStore.usage(0L).first
                         HomeSnapshotStore.clear()
@@ -193,7 +201,8 @@ object CacheCenter {
             freed += deleteTree(file)
         }
         context.externalCacheDir?.listFiles().orEmpty().forEach { file ->
-            if (!file.name.startsWith("qjscache_")) freed += deleteTree(file)
+            // 视频缓存有自己的类别和清理路径，临时清理不直接删它的目录
+            if (!file.name.startsWith("qjscache_") && file.name != VIDEO_DIR) freed += deleteTree(file)
         }
         return freed
     }

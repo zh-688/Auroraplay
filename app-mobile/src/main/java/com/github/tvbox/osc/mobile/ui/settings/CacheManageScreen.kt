@@ -122,6 +122,8 @@ private class KindLook(val title: String, val detail: String, val icon: ImageVec
 private fun lookOf(kind: CacheKind): KindLook = when (kind) {
     CacheKind.Image -> KindLook("图片", "海报、剧照、头像和站源图标", Icons.Rounded.Image, Color(0xFF14B8A6),
         "图片会在下次显示时重新下载。")
+    CacheKind.Video -> KindLook("视频", "播放时落盘的分片，拖回已播位置可直接读", Icons.Rounded.Movie, Color(0xFFF97316),
+        "已缓存分片会删除，下次播放重新下载。")
     CacheKind.Home -> KindLook("首页快照", "冷启动先显示的分类和列表", Icons.Rounded.Bolt, Color(0xFF8B5CF6),
         "下次冷启动要等接口返回才显示首页。")
     CacheKind.Spider -> KindLook("爬虫包", "jar / py / js 源脚本", Icons.Rounded.Extension, Color(0xFFF59E0B),
@@ -1334,6 +1336,7 @@ private fun SkeletonCard(modifier: Modifier) {
 private fun StrategyPanel(report: CacheReport?, twoColumns: Boolean) {
     var homeInstant by remember { mutableStateOf(CachePrefs.homeInstant) }
     var imageMb by remember { mutableStateOf(CachePrefs.imageCacheMb) }
+    var videoMb by remember { mutableStateOf(CachePrefs.videoCacheMb) }
     var autoMaintain by remember { mutableStateOf(CachePrefs.autoMaintain) }
     // 这里不能用 BoxWithConstraints 量宽度：并排时外层 Row 用了 IntrinsicSize.Min，子布局不允许 SubcomposeLayout
     val narrowChoices = twoColumns || windowLayout().widthDp < 380
@@ -1368,7 +1371,7 @@ private fun StrategyPanel(report: CacheReport?, twoColumns: Boolean) {
                     append("超出后先淘汰最久没看过的图片。")
                     if (activeImageMb != null && activeImageMb != imageMb) append("重启后生效，当前仍为 ${mbLabel(activeImageMb)}。")
                 },
-                divider = false,
+                divider = true,
             ) {
                 SettingsChoices(
                     options = CachePrefs.imageMbOptions.map { it to mbLabel(it) },
@@ -1376,6 +1379,19 @@ private fun StrategyPanel(report: CacheReport?, twoColumns: Boolean) {
                     onSelect = { imageMb = it; CachePrefs.imageCacheMb = it },
                     // 「512 MB」较宽：宽屏并排只有半宽、或者很窄的手机上改成两行两列，不再挤成「256 …」
                     columns = if (narrowChoices) 2 else CachePrefs.imageMbOptions.size,
+                )
+            }
+            SettingsBlock(
+                title = "视频缓存上限",
+                hint = "播放分片落盘上限，超出后先淘汰最久没播的，重启后生效。" +
+                    "图片、视频与网络请求（${mbLabel(CachePrefs.NETWORK_MB)}）上限合计 ${mbLabel(imageMb + videoMb + CachePrefs.NETWORK_MB)}。",
+                divider = false,
+            ) {
+                SettingsChoices(
+                    options = CachePrefs.videoMbOptions.map { it to mbLabel(it) },
+                    selected = videoMb,
+                    onSelect = { videoMb = it; CachePrefs.videoCacheMb = it },
+                    columns = if (narrowChoices) 2 else CachePrefs.videoMbOptions.size,
                 )
             }
         }

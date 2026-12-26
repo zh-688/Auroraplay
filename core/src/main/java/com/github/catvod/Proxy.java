@@ -1,5 +1,6 @@
 package com.github.catvod;
 
+import com.github.tvbox.osc.server.ControlManager;
 import com.github.tvbox.osc.server.RemoteServer;
 
 public class Proxy {
@@ -11,6 +12,11 @@ public class Proxy {
     }
 
     public static int getPort() {
+        // 本地服务按需启动：py/js/jar 首次取代理地址时才起，不占冷启动。
+        try {
+            ControlManager.get().getAddress(true);
+        } catch (Throwable ignored) {
+        }
         return port > 0 ? port : RemoteServer.serverPort;
     }
 

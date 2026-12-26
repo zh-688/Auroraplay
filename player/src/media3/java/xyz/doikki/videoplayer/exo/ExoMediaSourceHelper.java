@@ -45,6 +45,12 @@ public final class ExoMediaSourceHelper {
     private static final int ISO_DESCRIPTOR_PROBE_LENGTH = 3 * 2048;
 
     private static volatile ExoMediaSourceHelper sInstance;
+    private static volatile long sDiskCacheMaxBytes = 512L * 1024 * 1024;
+
+    /** 视频磁盘缓存上限，由壳子在启动时按设置注入；已创建的缓存下次进程生效。 */
+    public static void setDiskCacheMaxBytes(long bytes) {
+        if (bytes > 0) sDiskCacheMaxBytes = bytes;
+    }
 
     private final Context mAppContext;
     private Cache mCache;
@@ -341,7 +347,7 @@ public final class ExoMediaSourceHelper {
     private Cache newCache() {
         return new SimpleCache(
                 new File(externalCacheDir(), "exo-video-cache"),//缓存目录
-                new LeastRecentlyUsedCacheEvictor(512 * 1024 * 1024),//缓存大小，默认512M，使用LRU算法实现
+                new LeastRecentlyUsedCacheEvictor(sDiskCacheMaxBytes),//上限由设置注入，默认512M，LRU淘汰
                 new StandaloneDatabaseProvider(mAppContext));
     }
 
@@ -398,6 +404,43 @@ public final class ExoMediaSourceHelper {
 
     public synchronized void setCache(Cache cache) {
         this.mCache = cache;
+    }
+
+    /** 清空视频磁盘缓存，返回释放字节。已打开的 SimpleCache 逐 key 移除，不直接删目录。 */
+    public synchronized long clearDiskCache() {
+        if (mCache != null) {
+            long before = mCache.getCacheSpace();
+            for (String key : new java.util.ArrayList<>(mCache.getKeys())) {
+                try {
+                    mCache.removeResource(key);
+                } catch (Throwable ignored) {
+                }
+            }
+            return Math.max(0L, before - mCache.getCacheSpace());
+        }
+        File dir = new File(externalCacheDir(), "exo-video-cache");
+        long before = sizeOf(dir);
+        deleteChildren(dir);
+        return Math.max(0L, before - sizeOf(dir));
+    }
+
+    private static long sizeOf(File file) {
+        if (file == null || !file.exists()) return 0L;
+        if (file.isFile()) return file.length();
+        long total = 0L;
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) total += sizeOf(child);
+        return total;
+    }
+
+    private static void deleteChildren(File dir) {
+        File[] children = dir == null ? null : dir.listFiles();
+        if (children == null) return;
+        for (File child : children) {
+            if (child.isDirectory()) deleteChildren(child);
+            //noinspection ResultOfMethodCallIgnored
+            child.delete();
+        }
     }
 
     public MediaSource withPgsSubtitle(MediaSource video, String uri, Map<String, String> headers) {

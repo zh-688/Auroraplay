@@ -269,9 +269,6 @@ public class FileUtils {
         return;
     }
 
-    public static void cleanPlayerCache() {
-    }
-
     public static void clearSpiderCacheFiles() {
         cleanDirectory(new File(getFilePath() + "/csp/"));
         cleanDirectory(new File(getCachePath() + "/jar/"));

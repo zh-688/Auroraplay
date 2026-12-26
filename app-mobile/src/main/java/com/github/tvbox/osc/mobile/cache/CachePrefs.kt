@@ -15,6 +15,8 @@ object KpCacheDirs {
 object CachePrefs {
     /** 图片缓存上限；MobileApp 属于本体、不能引用这里，用同一个字面量读，改名要两边一起改 */
     const val KEY_IMAGE_MB = "kp_cache_image_mb"
+    /** 视频缓存上限；MobileApp 启动时按同一个字面量读并注入播放器，改名要两边一起改 */
+    const val KEY_VIDEO_MB = "kp_cache_video_mb"
     private const val KEY_HOME_INSTANT = "kp_cache_home_instant"
     private const val KEY_AUTO_MAINTAIN = "kp_cache_auto_maintain"
     private const val KEY_LAST_MAINTAIN = "kp_cache_last_maintain"
@@ -22,6 +24,9 @@ object CachePrefs {
     private const val KEY_LAST_CLEAN_BYTES = "kp_cache_last_clean_bytes"
 
     val imageMbOptions = listOf(256, 512, 1024, 2048)
+    val videoMbOptions = listOf(256, 512, 1024, 2048)
+    /** 网络请求（DoH/接口）缓存上限，core 里固定 100MB，计入总预算展示 */
+    const val NETWORK_MB = 100
 
     @Volatile private var homeInstantCache: Boolean? = null
 
@@ -32,6 +37,10 @@ object CachePrefs {
     var imageCacheMb: Int
         get() = read(KEY_IMAGE_MB, 512).coerceIn(64, 4096)
         set(value) { Hawk.put(KEY_IMAGE_MB, value.coerceIn(64, 4096)) }
+
+    var videoCacheMb: Int
+        get() = read(KEY_VIDEO_MB, 512).coerceIn(64, 4096)
+        set(value) { Hawk.put(KEY_VIDEO_MB, value.coerceIn(64, 4096)) }
 
     var autoMaintain: Boolean
         get() = read(KEY_AUTO_MAINTAIN, true)

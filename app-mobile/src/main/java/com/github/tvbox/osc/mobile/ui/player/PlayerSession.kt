@@ -136,11 +136,18 @@ class PlayerSession(context: Context) {
         override fun run() {
             updateWatchTime()
             syncProgress()
-            // 会话还在（未结束/未出错）就持续轮询，不依赖 playing，防止状态卡死
-            val alive = playState != VideoView.STATE_IDLE &&
-                playState != VideoView.STATE_ERROR &&
-                playState != VideoView.STATE_PLAYBACK_COMPLETED
-            if (alive) main.postDelayed(this, 400)
+            // 会话还在（未结束/未出错）就持续轮询，不依赖 playing，防止状态卡死；
+            // 播放/缓冲保持 400ms（进度、片头片尾、网速），暂停/预置降到 1s 省电。
+            val state = videoView.currentPlayState
+            val alive = state != VideoView.STATE_IDLE &&
+                state != VideoView.STATE_ERROR &&
+                state != VideoView.STATE_PLAYBACK_COMPLETED
+            if (alive) {
+                val active = videoView.isPlaying ||
+                    state == VideoView.STATE_PREPARING ||
+                    state == VideoView.STATE_BUFFERING
+                main.postDelayed(this, if (active) 400L else 1_000L)
+            }
         }
     }
 
