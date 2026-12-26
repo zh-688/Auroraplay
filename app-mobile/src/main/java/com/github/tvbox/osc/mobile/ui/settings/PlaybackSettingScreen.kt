@@ -111,7 +111,7 @@ private val PrecacheLevelHints = listOf(
  * 改动在下次起播时生效（手势、画中画开关即时生效）。
  */
 @Composable
-fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {}) {
+fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {}, onOpenChromeButtons: () -> Unit = {}) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     var resetKey by remember { mutableIntStateOf(0) }
@@ -206,20 +206,13 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
             }
         }
 
-        SettingsGroup(
-            "播放界面按钮",
-            footer = "关掉的按钮在播放界面不再显示，经典与影院共用；返回、播放/暂停、进度条始终保留。",
-        ) {
-            PlaybackPrefs.ChromeButton.entries.forEach { button ->
-                val visible = remember(resetKey, button) {
-                    Pref(PlaybackPrefs.chromeVisible(button)) { PlaybackPrefs.setChromeVisible(button, it) }
-                }
-                SettingsSwitchRow(
-                    title = button.label,
-                    checked = visible.value,
-                    onCheckedChange = visible::set,
-                )
-            }
+        SettingsGroup("播放界面按钮") {
+            val hiddenCount = PlaybackPrefs.ChromeButton.entries.count { !PlaybackPrefs.chromeVisible(it) }
+            SettingsRow(
+                title = "按钮显示与排序",
+                subtitle = if (hiddenCount == 0) "全部显示，按住手柄拖动排序" else "已隐藏 $hiddenCount 项，按住手柄拖动排序",
+                onClick = onOpenChromeButtons,
+            )
         }
 
         SettingsGroup("渲染与解码", footer = "渲染和缓冲在下次起播时生效。") {

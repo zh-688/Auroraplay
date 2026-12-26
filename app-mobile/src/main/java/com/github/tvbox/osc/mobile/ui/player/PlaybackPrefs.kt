@@ -38,6 +38,7 @@ object PlaybackPrefs {
     private const val KEY_GESTURE_LEVEL = "mobile_gesture_level"
     private const val KEY_CONTROL_STYLE = "mobile_player_style"
     private const val KEY_CHROME_HIDDEN = "mobile_chrome_hidden"
+    private const val KEY_CHROME_ORDER = "mobile_chrome_order"
 
     /** 播放界面可隐藏的按钮/元素，经典与影院共用同一套开关 */
     enum class ChromeButton(val key: String, val label: String) {
@@ -79,6 +80,38 @@ object PlaybackPrefs {
         chromeHiddenState.value = next
         Hawk.put(KEY_CHROME_HIDDEN, next.joinToString(","))
     }
+
+    /** 默认顺序与现有界面排布一致，拖动排序后按存的顺序 */
+    private val chromeDefaultOrder = listOf(
+        ChromeButton.URL, ChromeButton.PARSE, ChromeButton.ENGINE,
+        ChromeButton.VIDEO_TRACK, ChromeButton.AUDIO_TRACK, ChromeButton.SUBTITLE,
+        ChromeButton.SETTINGS, ChromeButton.PIP, ChromeButton.DANMAKU_TOGGLE,
+        ChromeButton.DANMAKU_SETTINGS, ChromeButton.DANMAKU_DELAY, ChromeButton.DANMAKU_SEARCH,
+        ChromeButton.CHAPTERS, ChromeButton.EPISODES, ChromeButton.SKIP_INTRO,
+        ChromeButton.SKIP_OUTRO, ChromeButton.SPEED, ChromeButton.SCALE,
+        ChromeButton.FULLSCREEN, ChromeButton.LOCK, ChromeButton.SCREENSHOT,
+        ChromeButton.ROTATE, ChromeButton.SIDE_TRANSPORT, ChromeButton.HEADER_INFO,
+        ChromeButton.SNAPSHOT,
+    )
+
+    private val chromeOrderState = mutableStateOf(
+        Hawk.get(KEY_CHROME_ORDER, "").split(",").mapNotNull { key ->
+            ChromeButton.entries.firstOrNull { it.key == key }
+        }.let { saved -> saved + chromeDefaultOrder.filter { it !in saved } }
+    )
+
+    /** 全部按钮的当前顺序（设置页拖动排序用） */
+    fun chromeOrder(): List<ChromeButton> = chromeOrderState.value
+
+    fun setChromeOrder(order: List<ChromeButton>) {
+        val full = order + chromeDefaultOrder.filter { it !in order }
+        chromeOrderState.value = full
+        Hawk.put(KEY_CHROME_ORDER, full.joinToString(",") { it.key })
+    }
+
+    /** 同一行/同一菜单里的按钮按用户顺序排 */
+    fun chromeOrdered(buttons: List<ChromeButton>): List<ChromeButton> =
+        buttons.sortedBy { chromeOrderState.value.indexOf(it) }
 
     const val STYLE_CLASSIC = 0
     const val STYLE_CINEMA = 1
@@ -301,10 +334,11 @@ object PlaybackPrefs {
             KEY_NEXT_PRECACHE_LEVEL, KEY_NEXT_SEAMLESS,
             KEY_RESUME_PROGRESS, KEY_REMEMBER_SPEED,
             KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DANMAKU_TOAST, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
-            KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN,
+            KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER,
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
         chromeHiddenState.value = emptySet()
+        chromeOrderState.value = chromeDefaultOrder
         controlStyle = STYLE_CLASSIC
         render = 1
     }

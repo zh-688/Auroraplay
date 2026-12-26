@@ -183,7 +183,7 @@ private class Tab private constructor(
     }
 }
 
-private enum class Page { Tabs, Detail, ApiList, Extension, ThemeSetting, RfwTheme, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, WallpaperSetting, Changelog, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder }
+private enum class Page { Tabs, Detail, ApiList, Extension, ThemeSetting, RfwTheme, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, WallpaperSetting, Changelog, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder }
 
 @Composable
 fun MobileRoot() {
@@ -580,7 +580,7 @@ fun MobileRoot() {
                 navForward = false
                 page = Page.WallpaperSetting
             }
-            page == Page.EpisodeRuleSetting -> {
+            page == Page.EpisodeRuleSetting || page == Page.ChromeButtonSetting -> {
                 navForward = false
                 page = Page.PlaybackSetting
             }
@@ -1078,7 +1078,18 @@ fun MobileRoot() {
                         navForward = true
                         page = Page.EpisodeRuleSetting
                     },
+                    onOpenChromeButtons = {
+                        navForward = true
+                        page = Page.ChromeButtonSetting
+                    },
                 )
+            }
+
+            Page.ChromeButtonSetting -> WallpaperBackground(Modifier.fillMaxSize()) {
+                com.github.tvbox.osc.mobile.ui.settings.ChromeButtonSettingScreen(onBack = {
+                    navForward = false
+                    page = Page.PlaybackSetting
+                })
             }
 
             Page.EpisodeRuleSetting -> WallpaperBackground(Modifier.fillMaxSize()) {

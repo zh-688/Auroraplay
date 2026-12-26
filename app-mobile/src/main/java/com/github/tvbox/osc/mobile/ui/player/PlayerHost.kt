@@ -857,20 +857,33 @@ private fun InlineChrome(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.URL)) ShadowIcon(Icons.Rounded.Link, "播放地址", 32.dp, 18.dp) { onOpen(PlayerSheet.Url) }
-                if (session.canReparse && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.PARSE)) {
-                    ShadowIcon(Icons.AutoMirrored.Rounded.AltRoute, "解析线路", 32.dp, 18.dp) { onOpen(PlayerSheet.Parse) }
+                PlaybackPrefs.chromeOrdered(
+                    listOf(
+                        PlaybackPrefs.ChromeButton.URL, PlaybackPrefs.ChromeButton.PARSE,
+                        PlaybackPrefs.ChromeButton.ENGINE, PlaybackPrefs.ChromeButton.VIDEO_TRACK,
+                        PlaybackPrefs.ChromeButton.AUDIO_TRACK, PlaybackPrefs.ChromeButton.SUBTITLE,
+                        PlaybackPrefs.ChromeButton.SETTINGS,
+                    ),
+                ).forEach { button ->
+                    if (!PlaybackPrefs.chromeVisible(button)) return@forEach
+                    when (button) {
+                        PlaybackPrefs.ChromeButton.URL -> ShadowIcon(Icons.Rounded.Link, "播放地址", 32.dp, 18.dp) { onOpen(PlayerSheet.Url) }
+                        PlaybackPrefs.ChromeButton.PARSE -> if (session.canReparse) {
+                            ShadowIcon(Icons.AutoMirrored.Rounded.AltRoute, "解析线路", 32.dp, 18.dp) { onOpen(PlayerSheet.Parse) }
+                        }
+                        PlaybackPrefs.ChromeButton.ENGINE -> ShadowIcon(
+                            icon = Icons.Rounded.SurroundSound,
+                            label = "播放与解码",
+                            size = 32.dp,
+                            iconSize = 18.dp,
+                        ) { onOpen(PlayerSheet.Engine) }
+                        PlaybackPrefs.ChromeButton.VIDEO_TRACK -> ShadowIcon(Icons.Rounded.VideoSettings, "视轨", 32.dp, 18.dp) { onOpen(PlayerSheet.VideoTrack) }
+                        PlaybackPrefs.ChromeButton.AUDIO_TRACK -> ShadowIcon(Icons.Rounded.Audiotrack, "音轨", 32.dp, 18.dp) { onOpen(PlayerSheet.Audio) }
+                        PlaybackPrefs.ChromeButton.SUBTITLE -> ShadowIcon(Icons.Rounded.ClosedCaption, "字幕", 32.dp, 18.dp) { onOpen(PlayerSheet.Subtitle) }
+                        PlaybackPrefs.ChromeButton.SETTINGS -> ShadowIcon(Icons.Rounded.Tune, "高级设置", 32.dp, 18.dp) { onOpen(PlayerSheet.Settings) }
+                        else -> Unit
+                    }
                 }
-                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.ENGINE)) ShadowIcon(
-                    icon = Icons.Rounded.SurroundSound,
-                    label = "播放与解码",
-                    size = 32.dp,
-                    iconSize = 18.dp,
-                ) { onOpen(PlayerSheet.Engine) }
-                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.VIDEO_TRACK)) ShadowIcon(Icons.Rounded.VideoSettings, "视轨", 32.dp, 18.dp) { onOpen(PlayerSheet.VideoTrack) }
-                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.AUDIO_TRACK)) ShadowIcon(Icons.Rounded.Audiotrack, "音轨", 32.dp, 18.dp) { onOpen(PlayerSheet.Audio) }
-                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SUBTITLE)) ShadowIcon(Icons.Rounded.ClosedCaption, "字幕", 32.dp, 18.dp) { onOpen(PlayerSheet.Subtitle) }
-                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SETTINGS)) ShadowIcon(Icons.Rounded.Tune, "高级设置", 32.dp, 18.dp) { onOpen(PlayerSheet.Settings) }
             }
         }
 
@@ -924,23 +937,29 @@ private fun InlineChrome(
             )
             Spacer(Modifier.width(8.dp))
             TimeLabel(formatTime(session.duration), compact = false)
-            if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS)) {
+            PlaybackPrefs.chromeOrdered(
+                listOf(
+                    PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS,
+                    PlaybackPrefs.ChromeButton.DANMAKU_DELAY,
+                    PlaybackPrefs.ChromeButton.FULLSCREEN,
+                ),
+            ).forEach { button ->
+                if (!PlaybackPrefs.chromeVisible(button)) return@forEach
                 Spacer(Modifier.width(10.dp))
-                ShadowIcon(Icons.Rounded.Subtitles, "弹幕设置", 36.dp, 18.dp) { onOpen(PlayerSheet.DanmakuSettings) }
-            }
-            if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_DELAY)) {
-            Spacer(Modifier.width(10.dp))
-            ShadowIcon(
-                icon = Icons.Rounded.AvTimer,
-                label = "弹幕时延",
-                size = 36.dp,
-                iconSize = 18.dp,
-                tint = if (session.danmakuOffsetMs != 0L) Color(0xFF9CCFFF) else Color.White,
-            ) { onOpen(PlayerSheet.DanmakuDelay) }
-            }
-            if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.FULLSCREEN)) {
-                Spacer(Modifier.width(10.dp))
-                ShadowIcon(Icons.Rounded.Fullscreen, "进入全屏", 36.dp, 18.dp) { onToggleFullscreen() }
+                when (button) {
+                    PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS ->
+                        ShadowIcon(Icons.Rounded.Subtitles, "弹幕设置", 36.dp, 18.dp) { onOpen(PlayerSheet.DanmakuSettings) }
+                    PlaybackPrefs.ChromeButton.DANMAKU_DELAY -> ShadowIcon(
+                        icon = Icons.Rounded.AvTimer,
+                        label = "弹幕时延",
+                        size = 36.dp,
+                        iconSize = 18.dp,
+                        tint = if (session.danmakuOffsetMs != 0L) Color(0xFF9CCFFF) else Color.White,
+                    ) { onOpen(PlayerSheet.DanmakuDelay) }
+                    PlaybackPrefs.ChromeButton.FULLSCREEN ->
+                        ShadowIcon(Icons.Rounded.Fullscreen, "进入全屏", 36.dp, 18.dp) { onToggleFullscreen() }
+                    else -> Unit
+                }
             }
         }
     }
@@ -1114,20 +1133,31 @@ private fun FullscreenChrome(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.PIP)) OverlayCircle(Icons.Rounded.PictureInPicture, "画中画", 36.dp, 21.dp, onClick = onPip)
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_TOGGLE)) OverlayCircleDm(
-                        danmakuOn = session.danmakuOn,
-                        size = 36.dp,
-                        iconSize = 21.dp,
-                        onClick = { session.toggleDanmaku() },
-                    )
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.ENGINE)) OverlayCircle(
-                        icon = Icons.Rounded.SurroundSound,
-                        label = "播放与解码",
-                        size = 36.dp,
-                        iconSize = 21.dp,
-                    ) { onOpen(PlayerSheet.Engine) }
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SETTINGS)) OverlayCircle(Icons.Rounded.MoreHoriz, "高级设置", 36.dp, 21.dp) { onOpen(PlayerSheet.Settings) }
+                    PlaybackPrefs.chromeOrdered(
+                        listOf(
+                            PlaybackPrefs.ChromeButton.PIP, PlaybackPrefs.ChromeButton.DANMAKU_TOGGLE,
+                            PlaybackPrefs.ChromeButton.ENGINE, PlaybackPrefs.ChromeButton.SETTINGS,
+                        ),
+                    ).forEach { button ->
+                        if (!PlaybackPrefs.chromeVisible(button)) return@forEach
+                        when (button) {
+                            PlaybackPrefs.ChromeButton.PIP -> OverlayCircle(Icons.Rounded.PictureInPicture, "画中画", 36.dp, 21.dp, onClick = onPip)
+                            PlaybackPrefs.ChromeButton.DANMAKU_TOGGLE -> OverlayCircleDm(
+                                danmakuOn = session.danmakuOn,
+                                size = 36.dp,
+                                iconSize = 21.dp,
+                                onClick = { session.toggleDanmaku() },
+                            )
+                            PlaybackPrefs.ChromeButton.ENGINE -> OverlayCircle(
+                                icon = Icons.Rounded.SurroundSound,
+                                label = "播放与解码",
+                                size = 36.dp,
+                                iconSize = 21.dp,
+                            ) { onOpen(PlayerSheet.Engine) }
+                            PlaybackPrefs.ChromeButton.SETTINGS -> OverlayCircle(Icons.Rounded.MoreHoriz, "高级设置", 36.dp, 21.dp) { onOpen(PlayerSheet.Settings) }
+                            else -> Unit
+                        }
+                    }
                 }
             }
         }
@@ -1194,61 +1224,76 @@ private fun FullscreenChrome(
                     horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.VIDEO_TRACK)) DockIcon(Icons.Rounded.VideoSettings, "视轨", compact) { onOpen(PlayerSheet.VideoTrack) }
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.AUDIO_TRACK)) DockIcon(Icons.Rounded.Audiotrack, "音轨", compact) { onOpen(PlayerSheet.Audio) }
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SUBTITLE)) DockIcon(Icons.Rounded.ClosedCaption, "字幕", compact) { onOpen(PlayerSheet.Subtitle) }
-                    if ((session.discChapters.isNotEmpty() || session.discEditions.isNotEmpty()) && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.CHAPTERS)) {
-                        DockIcon(Icons.Rounded.Bookmarks, "章节", compact) { onOpen(PlayerSheet.Disc) }
-                    }
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.EPISODES)) DockIcon(Icons.Rounded.FormatListBulleted, "选集", compact) { onOpen(PlayerSheet.Episodes) }
-                    if (session.canReparse && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.PARSE)) {
-                        DockIcon(Icons.AutoMirrored.Rounded.AltRoute, "解析线路", compact) { onOpen(PlayerSheet.Parse) }
-                    }
-                    if (session.hasDanmaku && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_DELAY)) {
-                        DockIcon(
-                            icon = Icons.Rounded.Timer,
-                            label = "弹幕时延 ${session.formatDanmakuOffset(session.danmakuOffsetMs)}",
+                    PlaybackPrefs.chromeOrdered(
+                        listOf(
+                            PlaybackPrefs.ChromeButton.VIDEO_TRACK, PlaybackPrefs.ChromeButton.AUDIO_TRACK,
+                            PlaybackPrefs.ChromeButton.SUBTITLE, PlaybackPrefs.ChromeButton.CHAPTERS,
+                            PlaybackPrefs.ChromeButton.EPISODES, PlaybackPrefs.ChromeButton.PARSE,
+                            PlaybackPrefs.ChromeButton.DANMAKU_DELAY, PlaybackPrefs.ChromeButton.SKIP_INTRO,
+                            PlaybackPrefs.ChromeButton.SKIP_OUTRO, PlaybackPrefs.ChromeButton.SPEED,
+                            PlaybackPrefs.ChromeButton.SCALE, PlaybackPrefs.ChromeButton.FULLSCREEN,
+                        ),
+                    ).forEach { button ->
+                        if (!PlaybackPrefs.chromeVisible(button)) return@forEach
+                        when (button) {
+                        PlaybackPrefs.ChromeButton.VIDEO_TRACK -> DockIcon(Icons.Rounded.VideoSettings, "视轨", compact) { onOpen(PlayerSheet.VideoTrack) }
+                        PlaybackPrefs.ChromeButton.AUDIO_TRACK -> DockIcon(Icons.Rounded.Audiotrack, "音轨", compact) { onOpen(PlayerSheet.Audio) }
+                        PlaybackPrefs.ChromeButton.SUBTITLE -> DockIcon(Icons.Rounded.ClosedCaption, "字幕", compact) { onOpen(PlayerSheet.Subtitle) }
+                        PlaybackPrefs.ChromeButton.CHAPTERS -> if (session.discChapters.isNotEmpty() || session.discEditions.isNotEmpty()) {
+                            DockIcon(Icons.Rounded.Bookmarks, "章节", compact) { onOpen(PlayerSheet.Disc) }
+                        }
+                        PlaybackPrefs.ChromeButton.EPISODES -> DockIcon(Icons.Rounded.FormatListBulleted, "选集", compact) { onOpen(PlayerSheet.Episodes) }
+                        PlaybackPrefs.ChromeButton.PARSE -> if (session.canReparse) {
+                            DockIcon(Icons.AutoMirrored.Rounded.AltRoute, "解析线路", compact) { onOpen(PlayerSheet.Parse) }
+                        }
+                        PlaybackPrefs.ChromeButton.DANMAKU_DELAY -> if (session.hasDanmaku) {
+                            DockIcon(
+                                icon = Icons.Rounded.Timer,
+                                label = "弹幕时延 ${session.formatDanmakuOffset(session.danmakuOffsetMs)}",
+                                compact = compact,
+                                active = session.danmakuOffsetMs != 0L,
+                            ) { onOpen(PlayerSheet.DanmakuDelay) }
+                        }
+                        PlaybackPrefs.ChromeButton.SKIP_INTRO -> DockIcon(
+                            icon = Icons.Rounded.NorthEast,
+                            label = if (session.skipIntro > 0) "清除片头" else "设为片头",
                             compact = compact,
-                            active = session.danmakuOffsetMs != 0L,
-                        ) { onOpen(PlayerSheet.DanmakuDelay) }
-                    }
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SKIP_INTRO)) DockIcon(
-                        icon = Icons.Rounded.NorthEast,
-                        label = if (session.skipIntro > 0) "清除片头" else "设为片头",
-                        compact = compact,
-                        active = session.skipIntro > 0,
-                    ) {
-                        if (session.skipIntro > 0) {
-                            session.setSkip(0, session.skipOutro)
-                        } else {
-                            session.setSkip((session.position / 1000L).toInt(), session.skipOutro)
+                            active = session.skipIntro > 0,
+                        ) {
+                            if (session.skipIntro > 0) {
+                                session.setSkip(0, session.skipOutro)
+                            } else {
+                                session.setSkip((session.position / 1000L).toInt(), session.skipOutro)
+                            }
                         }
-                    }
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SKIP_OUTRO)) DockIcon(
-                        icon = Icons.Rounded.SouthEast,
-                        label = if (session.skipOutro > 0) "清除片尾" else "设为片尾",
-                        compact = compact,
-                        active = session.skipOutro > 0,
-                    ) {
-                        if (session.skipOutro > 0) {
-                            session.setSkip(session.skipIntro, 0)
-                        } else {
-                            val remain = ((session.duration - session.position) / 1000L).toInt()
-                            session.setSkip(session.skipIntro, remain)
+                        PlaybackPrefs.ChromeButton.SKIP_OUTRO -> DockIcon(
+                            icon = Icons.Rounded.SouthEast,
+                            label = if (session.skipOutro > 0) "清除片尾" else "设为片尾",
+                            compact = compact,
+                            active = session.skipOutro > 0,
+                        ) {
+                            if (session.skipOutro > 0) {
+                                session.setSkip(session.skipIntro, 0)
+                            } else {
+                                val remain = ((session.duration - session.position) / 1000L).toInt()
+                                session.setSkip(session.skipIntro, remain)
+                            }
                         }
-                    }
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SPEED)) DockIcon(
-                        icon = Icons.Rounded.Speed,
-                        label = "倍速 ${formatSpeedLabel(session.speed)}",
-                        compact = compact,
-                    ) { onOpen(PlayerSheet.Speed) }
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SCALE)) DockIcon(
-                        icon = Icons.Rounded.AspectRatio,
-                        label = "画面 ${PlayerHelper.getScaleName(session.scale)}",
-                        compact = compact,
-                    ) { onOpen(PlayerSheet.Scale) }
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.FULLSCREEN)) DockIcon(Icons.Rounded.CloseFullscreen, "退出全屏", compact) { onToggleFullscreen() }
-                }
+                        PlaybackPrefs.ChromeButton.SPEED -> DockIcon(
+                            icon = Icons.Rounded.Speed,
+                            label = "倍速 ${formatSpeedLabel(session.speed)}",
+                            compact = compact,
+                        ) { onOpen(PlayerSheet.Speed) }
+                        PlaybackPrefs.ChromeButton.SCALE -> DockIcon(
+                            icon = Icons.Rounded.AspectRatio,
+                            label = "画面 ${PlayerHelper.getScaleName(session.scale)}",
+                            compact = compact,
+                        ) { onOpen(PlayerSheet.Scale) }
+                        PlaybackPrefs.ChromeButton.FULLSCREEN -> DockIcon(Icons.Rounded.CloseFullscreen, "退出全屏", compact) { onToggleFullscreen() }
+
+                            else -> Unit
+                        }
+                    }                }
             }
         }
     }
