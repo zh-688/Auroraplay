@@ -11,7 +11,12 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 /** Independent audio/video preferences; platform MediaCodec only (no FFmpeg extension). */
 public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
     public static final int AUTO = 0;
-    public static final int PLATFORM = 1;
+    /** 视频硬解（只用硬件 MediaCodec）；旧存档的「系统解码」1 落到这里，语义一致。 */
+    public static final int HARDWARE = 1;
+    /** 视频软解（只用系统软件 MediaCodec，拾光不打包 FFmpeg）。 */
+    public static final int SOFTWARE = 2;
+    /** 音频旧档位名，值与 HARDWARE 相同，仅为兼容既有引用保留。 */
+    public static final int PLATFORM = HARDWARE;
 
     private int audioMode;
     private int videoMode;
@@ -24,9 +29,8 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
     }
 
     public void setDecodeModes(int audioMode, int videoMode) {
-        // 旧存档的软解模式（2）落到系统解码。
         audioMode = audioMode == PLATFORM ? PLATFORM : AUTO;
-        videoMode = videoMode == PLATFORM ? PLATFORM : AUTO;
+        videoMode = videoMode == HARDWARE || videoMode == SOFTWARE ? videoMode : AUTO;
         if (this.audioMode == audioMode && this.videoMode == videoMode) return;
         this.audioMode = audioMode;
         this.videoMode = videoMode;

@@ -145,6 +145,7 @@ public class ExoPlayer extends ExoMediaPlayer {
         };
         return factory
                 .setEnableDecoderFallback(true)
+                .setMediaCodecSelector(mediaCodecSelector())
                 .setDolbyVisionOutputPolicy(dolbyVisionOutputPolicy)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
     }

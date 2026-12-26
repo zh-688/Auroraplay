@@ -82,6 +82,8 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
     private boolean mRetriedVideoSoftware;
     private int mAudioDecodeMode;
     private int mVideoDecodeMode;
+    /** 软/硬解筛选器，渲染器工厂共用同一实例，切换档位即时更新。 */
+    private final MobileMediaCodecSelector mMediaCodecSelector = new MobileMediaCodecSelector();
     protected int dolbyVisionOutputPolicy;
     private final MobilePlaybackDiagnostics mDiagnostics = new MobilePlaybackDiagnostics();
     private String mExternalPgsUri;
@@ -110,7 +112,8 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         if (mRenderersFactory == null) {
             mRenderersFactory = new DefaultRenderersFactory(mAppContext)
                     .setEnableDecoderFallback(true)
-                    // 系统 MediaCodec 解码（与紫映一致，不打包 FFmpeg 软解）。
+                    .setMediaCodecSelector(mMediaCodecSelector)
+                    // 系统 MediaCodec 解码（软解走系统软件解码器，不打包 FFmpeg）。
                     .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF);
         }
         if (mTrackSelector == null) {
@@ -140,9 +143,15 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         mAudioDecodeMode = audioMode;
         mVideoDecodeMode = videoMode;
         mRetriedVideoSoftware = false;
+        mMediaCodecSelector.setVideoMode(videoMode);
         if (mTrackSelector instanceof MobileDecodeTrackSelector) {
             ((MobileDecodeTrackSelector) mTrackSelector).setDecodeModes(audioMode, videoMode);
         }
+    }
+
+    /** 供 core 渲染器工厂共用软/硬解筛选器。 */
+    public final MobileMediaCodecSelector mediaCodecSelector() {
+        return mMediaCodecSelector;
     }
 
     public final Map<String, String> getPlaybackDiagnostics() { return mDiagnostics.snapshot(mInternalPlayer); }

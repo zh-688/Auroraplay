@@ -296,7 +296,7 @@ internal fun PlayerSheets(
             title = "播放与解码", anchorTop = sheetAnchorTop, visible = visible, onDismiss = onDismiss,
         ) {
             PanelSection("视频解码")
-            listOf(0 to "自动", 1 to "系统解码").forEach { (mode, label) ->
+            listOf(0 to "自动", 1 to "硬解", 2 to "软解").forEach { (mode, label) ->
                 PanelRow(label, selected = session.videoDecode == mode) { session.updateVideoDecode(mode) }
             }
             PanelSection("音频解码")

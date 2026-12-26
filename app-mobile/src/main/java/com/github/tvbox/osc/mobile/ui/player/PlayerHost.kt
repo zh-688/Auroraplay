@@ -77,6 +77,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.Pause
@@ -865,6 +866,7 @@ private fun InlineChrome(
             TimeLabel(formatTime(session.duration), compact = false)
             PlaybackPrefs.detailChromeOrdered(
                 listOf(
+                    PlaybackPrefs.ChromeButton.DECODE,
                     PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS,
                     PlaybackPrefs.ChromeButton.DANMAKU_DELAY,
                     PlaybackPrefs.ChromeButton.FULLSCREEN,
@@ -873,6 +875,15 @@ private fun InlineChrome(
                 if (!PlaybackPrefs.detailChromeVisible(button)) return@forEach
                 Spacer(Modifier.width(10.dp))
                 when (button) {
+                    PlaybackPrefs.ChromeButton.DECODE -> ShadowIcon(
+                        icon = Icons.Rounded.Memory,
+                        label = "解码 ${session.videoDecodeLabel()}",
+                        size = 36.dp,
+                        iconSize = 18.dp,
+                        tint = if (session.videoDecode ==
+                            xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE
+                        ) Color(0xFF9CCFFF) else Color.White,
+                    ) { session.toggleVideoDecode() }
                     PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS ->
                         ShadowIcon(Icons.Rounded.Subtitles, "弹幕设置", 36.dp, 18.dp) { onOpen(PlayerSheet.DanmakuSettings) }
                     PlaybackPrefs.ChromeButton.DANMAKU_DELAY -> ShadowIcon(
@@ -1301,6 +1312,13 @@ private fun ClassicZoneButton(
         }
         PlaybackPrefs.ChromeButton.ENGINE ->
             DockIcon(Icons.Rounded.SurroundSound, "播放与解码", compact) { onOpen(PlayerSheet.Engine) }
+        PlaybackPrefs.ChromeButton.DECODE -> DockIcon(
+            icon = Icons.Rounded.Memory,
+            label = "解码 ${session.videoDecodeLabel()}",
+            compact = compact,
+            active = session.videoDecode ==
+                xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE,
+        ) { session.toggleVideoDecode() }
         PlaybackPrefs.ChromeButton.SETTINGS ->
             DockIcon(Icons.Rounded.Tune, "高级设置", compact) { onOpen(PlayerSheet.Settings) }
         PlaybackPrefs.ChromeButton.PIP ->

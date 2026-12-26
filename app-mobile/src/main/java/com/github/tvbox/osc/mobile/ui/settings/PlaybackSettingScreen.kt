@@ -235,7 +235,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 icon = Icons.Rounded.Tune,
                 iconColor = SettingsTint.Purple,
                 subtitle = PlayerHelper.getRenderName(render.value) + " · " +
-                    listOf("自动解码", "系统解码").getOrElse(videoDecode.value) { "自动解码" },
+                    listOf("自动解码", "硬解", "软解").getOrElse(videoDecode.value) { "自动解码" },
                 onClick = { section = PlaybackSection.Render },
             )
             SettingsRow(
@@ -342,8 +342,8 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                     )
                 }
             }
-            SettingsBlock(title = "EXO 视频解码", hint = "系统 MediaCodec 解码") {
-                SettingsChoices(listOf(0 to "自动", 1 to "系统"), videoDecode.value, videoDecode::set)
+            SettingsBlock(title = "EXO 视频解码", hint = "软解走系统软件解码器，底部按钮也可切换") {
+                SettingsChoices(listOf(0 to "自动", 1 to "硬解", 2 to "软解"), videoDecode.value, videoDecode::set)
             }
             SettingsBlock(title = "Dolby Vision 输出", hint = "兼容输出按影片配置使用兼容基础层或软件映射") {
                 SettingsChoices(listOf(0 to "自动检测", 2 to "兼容输出"), dvOutput.value, dvOutput::set)

@@ -1352,10 +1352,40 @@ class PlayerSession(context: Context) {
         subtitleView.visibility = View.GONE
     }
 
+    /** 底部软硬解按钮显示的当前档位名 */
+    fun videoDecodeLabel(): String = when (videoDecode) {
+        xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.HARDWARE -> "硬解"
+        xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE -> "软解"
+        else -> "自动"
+    }
+
+    /**
+     * 底部按钮两态切换：当前实际软解就切硬解，否则切软解；
+     * 自动档保留在播放与解码面板/设置里选。切换保留进度重载当前集，
+     * 让新解码器立刻生效，不用退出重进。
+     */
+    fun toggleVideoDecode() {
+        val actual = videoView.mediaPlayer.installedExo()?.playbackParams?.get("decode_mode")
+        val target = if (videoDecode == xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE ||
+            (videoDecode == xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.AUTO && actual == "软解")
+        ) {
+            xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.HARDWARE
+        } else {
+            xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE
+        }
+        updateVideoDecode(target)
+    }
+
     fun updateVideoDecode(mode: Int) {
+        if (mode == videoDecode) return
         PlaybackPrefs.videoDecode = mode
         videoDecode = PlaybackPrefs.videoDecode
         videoView.mediaPlayer.installedExo()?.setDecodeModes(audioDecode, videoDecode)
+        message = "已切换${videoDecodeLabel()}"
+        val current = request ?: return
+        play(current.copy(startPositionMs = videoView.currentPosition, autoplay = videoView.isPlaying))
+        // A decoder-policy restart must retain progress even when history resume is off.
+        resumePosition = request?.startPositionMs?.coerceAtLeast(0L) ?: 0L
     }
 
     fun updateAudioDecode(mode: Int) {
@@ -1757,7 +1787,11 @@ class PlayerSession(context: Context) {
                 .append("，音频解码 ").append(player.describeAudioDecodeMode())
                 .append("，视频解码 ")
                 .append(Hawk.get(ExoPlayer.VIDEO_DECODE_KEY, 0).let {
-                    if (it == xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.PLATFORM) "系统" else "自动"
+                    when (it) {
+                        xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.HARDWARE -> "硬解"
+                        xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE -> "软解"
+                        else -> "自动"
+                    }
                 })
         }
         builder.append('\n')

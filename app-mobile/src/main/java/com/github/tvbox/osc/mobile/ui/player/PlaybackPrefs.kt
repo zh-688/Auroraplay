@@ -57,6 +57,7 @@ object PlaybackPrefs {
         URL("url", "播放地址", ChromeZone.TOP_RIGHT),
         PARSE("parse", "解析线路", ChromeZone.TOP_RIGHT),
         ENGINE("engine", "播放与解码", ChromeZone.TOP_RIGHT),
+        DECODE("decode", "软硬解切换", ChromeZone.BOTTOM_RIGHT),
         SETTINGS("settings", "高级设置", ChromeZone.TOP_RIGHT),
         PIP("pip", "画中画", ChromeZone.TOP_RIGHT),
         DANMAKU_TOGGLE("danmaku_toggle", "弹幕开关", ChromeZone.TOP_RIGHT),
@@ -102,6 +103,7 @@ object PlaybackPrefs {
         label.startsWith("倍速 ") -> label.removePrefix("倍速 ")
         label.startsWith("画面 ") -> label.removePrefix("画面 ")
         label.startsWith("弹幕时延") -> "时延" + label.removePrefix("弹幕时延")
+        label.startsWith("解码 ") -> label.removePrefix("解码 ")
         else -> when (label) {
             "播放地址" -> "地址"
             "解析线路" -> "解析"
@@ -131,7 +133,7 @@ object PlaybackPrefs {
 
     /** 默认顺序与现有界面排布一致，拖动排序后按存的顺序 */
     private val chromeDefaultOrder = listOf(
-        ChromeButton.URL, ChromeButton.PARSE, ChromeButton.ENGINE,
+        ChromeButton.URL, ChromeButton.PARSE, ChromeButton.ENGINE, ChromeButton.DECODE,
         ChromeButton.VIDEO_TRACK, ChromeButton.AUDIO_TRACK, ChromeButton.SUBTITLE,
         ChromeButton.SETTINGS, ChromeButton.PIP, ChromeButton.DANMAKU_TOGGLE,
         ChromeButton.DANMAKU_SETTINGS, ChromeButton.DANMAKU_DELAY, ChromeButton.DANMAKU_SEARCH,
@@ -167,7 +169,7 @@ object PlaybackPrefs {
      * 排序只影响同一行/同一菜单内的先后。
      */
     val detailChromeButtons: List<ChromeButton> = listOf(
-        ChromeButton.URL, ChromeButton.PARSE, ChromeButton.ENGINE,
+        ChromeButton.URL, ChromeButton.PARSE, ChromeButton.ENGINE, ChromeButton.DECODE,
         ChromeButton.VIDEO_TRACK, ChromeButton.AUDIO_TRACK, ChromeButton.SUBTITLE,
         ChromeButton.SETTINGS, ChromeButton.PIP,
         ChromeButton.DANMAKU_SETTINGS, ChromeButton.DANMAKU_DELAY,
@@ -309,10 +311,10 @@ object PlaybackPrefs {
         get() = Hawk.get(HawkConfig.PLAY_SCALE, 0)
         set(value) { Hawk.put(HawkConfig.PLAY_SCALE, value) }
 
-    /** 0 自动，1 系统解码（旧存档 2 软解按系统处理） */
+    /** 0 自动，1 硬解（旧存档「系统解码」落到这里），2 软解（系统软件解码器） */
     var videoDecode: Int
-        get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.VIDEO_DECODE_KEY, 0).coerceIn(0, 1)
-        set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.VIDEO_DECODE_KEY, value.coerceIn(0, 1)) }
+        get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.VIDEO_DECODE_KEY, 0).coerceIn(0, 2)
+        set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.VIDEO_DECODE_KEY, value.coerceIn(0, 2)) }
 
     var audioDecode: Int
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.AUDIO_DECODE_KEY, 0).coerceIn(0, 1)
