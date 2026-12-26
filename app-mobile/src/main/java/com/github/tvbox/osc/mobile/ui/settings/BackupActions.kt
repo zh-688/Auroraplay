@@ -3,8 +3,11 @@ package com.github.tvbox.osc.mobile.ui.settings
 import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -79,6 +82,13 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         mutableState.value = BackupUiState.Failed("无法选择文件", "未找到系统文件选择器")
     }
 
+    fun storageSettingsUnavailable() {
+        mutableState.value = BackupUiState.Failed(
+            "无法打开权限设置",
+            "请到系统设置 → 应用 → 拾光 → 权限，开启「所有文件访问」后重新恢复",
+        )
+    }
+
     fun backup(uri: Uri) = execute("正在备份…", "备份失败") { context ->
         val summary = LocalBackupManager.export(context, uri)
         BackupUiState.Saved(documentName(context, uri), summary)
@@ -143,6 +153,11 @@ fun rememberBackupActions(): BackupActions {
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(model::inspect)
     }
+    // 备份含本地 py/js 站源时恢复要写共享存储目录；全新安装后权限不在，
+    // 先去系统设置授权，回来已授权就直接继续恢复，不让用户重新选文件。
+    val storageSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (Environment.isExternalStorageManager()) model.restore()
+    }
 
     if (state != BackupUiState.Idle) {
         when (val current = state) {
@@ -161,22 +176,48 @@ fun rememberBackupActions(): BackupActions {
             ) {
                 Text("完成后会在这里显示结果。", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             }
-            is BackupUiState.Preview -> SettingsFormDialog(
-                icon = Icons.Rounded.Restore,
-                iconColor = SettingsTint.Green,
-                title = "恢复这个备份？",
-                subtitle = current.name,
-                confirmText = "恢复并重启",
-                onConfirm = model::restore,
-                dismissText = "取消",
-                onDismiss = model::dismiss,
-            ) {
-                BackupSummaryCard(current.summary)
-                SettingsFormHint(
-                    "将覆盖当前接口、收藏、历史和设置，且无法撤销。恢复完成后会自动重启应用。",
-                    icon = Icons.Rounded.ErrorOutline,
-                    tags = listOf("即将覆盖"),
-                )
+            is BackupUiState.Preview -> {
+                val needsStoragePermission = current.summary.needsAllFilesAccess &&
+                    !Environment.isExternalStorageManager()
+                SettingsFormDialog(
+                    icon = Icons.Rounded.Restore,
+                    iconColor = SettingsTint.Green,
+                    title = "恢复这个备份？",
+                    subtitle = current.name,
+                    confirmText = if (needsStoragePermission) "去授权并恢复" else "恢复并重启",
+                    onConfirm = {
+                        if (needsStoragePermission) {
+                            runCatching {
+                                storageSettings.launch(
+                                    Intent(
+                                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                        Uri.parse("package:${context.packageName}"),
+                                    ),
+                                )
+                            }.recoverCatching {
+                                storageSettings.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                            }.onFailure { model.storageSettingsUnavailable() }
+                        } else {
+                            model.restore()
+                        }
+                    },
+                    dismissText = "取消",
+                    onDismiss = model::dismiss,
+                ) {
+                    BackupSummaryCard(current.summary)
+                    SettingsFormHint(
+                        "将覆盖当前接口、收藏、历史和设置，且无法撤销。恢复完成后会自动重启应用。",
+                        icon = Icons.Rounded.ErrorOutline,
+                        tags = listOf("即将覆盖"),
+                    )
+                    if (needsStoragePermission) {
+                        SettingsFormHint(
+                            "备份含本地 py/js 站源，需要先开启「所有文件访问」权限才能写回 Shiguang/peekpro_sources。点「去授权并恢复」开启后会自动继续。",
+                            icon = Icons.Rounded.ErrorOutline,
+                            tags = listOf("需要授权"),
+                        )
+                    }
+                }
             }
             is BackupUiState.Saved -> SettingsFormDialog(
                 icon = Icons.Rounded.CloudDone,

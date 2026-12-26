@@ -42,6 +42,8 @@ data class BackupSummary(
     val preferences: Int,
     val files: Int,
     val appVersion: String,
+    /** 备份含 Shiguang/peekpro_sources 下的 py/js 站源，恢复写入需要「所有文件访问」权限。 */
+    val needsAllFilesAccess: Boolean = false,
 )
 
 /** 使用逻辑快照备份，数据库始终由 Room 管理，恢复结束后由界面重启应用。 */
@@ -276,8 +278,13 @@ object LocalBackupManager {
         val counts = (0 until tables.length()).associate { index ->
             tables.getJSONObject(index).let { it.getString("name") to it.getJSONArray("rows").length() }
         }
+        val manifestFiles = manifest.getJSONArray("files")
+        val needsAllFilesAccess = (0 until manifestFiles.length()).any {
+            manifestFiles.getJSONObject(it).getString("path").startsWith("sources/")
+        }
         return BackupSummary(manifest.getLong("createdAt"), counts.getValue("vodRecord"), counts.getValue("vodCollect"),
-            counts.getValue("cache"), preferences.values.sumOf { it.size }, manifest.getJSONArray("files").length(), manifest.getString("appVersion"))
+            counts.getValue("cache"), preferences.values.sumOf { it.size }, manifestFiles.length(), manifest.getString("appVersion"),
+            needsAllFilesAccess)
     }
 
     private fun snapshotPreferences(store: BackupStore): PreferenceValues =
@@ -302,6 +309,20 @@ object LocalBackupManager {
         return LinkedSnapshots(root, packages)
     }
 
+    /**
+     * py/js 站源目录在共享存储（Shiguang/peekpro_sources），没有「所有文件访问」权限时
+     * listFiles() 会隐藏其中的文件、写入直接 EPERM。提前给出可操作的提示，
+     * 避免恢复甩原始路径报错、导出静默漏掉站源文件。
+     */
+    private fun requireScriptsAccess(store: BackupStore) {
+        val scripts = store.scriptsDir
+        val external = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull() ?: return
+        val underExternal = runCatching { scripts.canonicalFile.toPath().startsWith(external.toPath()) }.getOrDefault(false)
+        if (underExternal && !Environment.isExternalStorageManager()) {
+            throw IOException("需要先开启「所有文件访问」权限才能备份/恢复本地 py/js 站源：系统设置 → 应用 → 拾光 → 权限 → 所有文件访问，开启后重试")
+        }
+    }
+
     private fun collectAssets(store: BackupStore, groups: Set<String> = store.assetRoots().keys,
         linkedSnapshots: LinkedSnapshots? = null): Map<String, File> {
         val result = sortedMapOf<String, File>()
@@ -313,6 +334,7 @@ object LocalBackupManager {
                 return@forEach
             }
             if (directory.exists()) {
+                if (group == "sources") requireScriptsAccess(store)
                 val children = directory.listFiles() ?: throw IOException("无法读取配套文件目录：$group")
                 children.filter { it.isFile && validAssetName("$group/${it.name}") }.forEach { file ->
                     if (file.canonicalFile.parentFile != directory.canonicalFile) throw IOException("配套文件指向了目录之外")
@@ -371,6 +393,7 @@ object LocalBackupManager {
             name.none { it == '\\' || it == ':' || it.isISOControl() }
 
     private fun prepareFiles(store: BackupStore, incoming: Map<String, File>, groups: Set<String>): List<FileReplacement> {
+        if (incoming.keys.any { it.startsWith("sources/") }) requireScriptsAccess(store)
         val existing = collectAssets(store, groups)
         val roots = store.assetRoots()
         val plans = mutableListOf<FileReplacement>()
