@@ -167,6 +167,7 @@ internal fun PlayerSheets(
         )
 
         PlayerSheet.Audio -> TrackPopover(
+            title = "音轨",
             tracks = session.tracks(TrackKind.Audio),
             empty = "只有一条音轨",
             visible = visible,
@@ -175,6 +176,7 @@ internal fun PlayerSheets(
         )
 
         PlayerSheet.VideoTrack -> TrackPopover(
+            title = "视轨",
             tracks = session.tracks(TrackKind.Video),
             empty = "只有一条视轨",
             visible = visible,
@@ -369,30 +371,34 @@ private fun discTime(timeUs: Long): String {
 
 @Composable
 private fun TrackPopover(
+    title: String,
     tracks: List<TrackInfoBean>,
     empty: String,
     onPick: (TrackInfoBean) -> Unit,
     onDismiss: () -> Unit,
     visible: Boolean = true,
 ) {
-    Popover(Alignment.BottomEnd, (-92).dp, onDismiss, visible = visible) {
-        if (tracks.isEmpty()) {
-            Text(
-                text = empty,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            )
+    // 与倍速/画面同一套深色玻璃菜单：加宽单列，轨道名换行显示全，不截断
+    ProMenuPopover(
+        alignment = Alignment.BottomEnd,
+        offsetY = (-92).dp,
+        visible = visible,
+        onDismiss = onDismiss,
+        title = title,
+        wide = true,
+        items = if (tracks.isEmpty()) {
+            listOf(ProOption(title = empty, selected = false, onClick = onDismiss))
         } else {
-            tracks.forEach { track ->
-                PopoverRow(
+            tracks.map { track ->
+                ProOption(
                     title = track.label(),
                     detail = track.language.takeIf { it.isNotBlank() },
                     selected = track.selected,
-                ) { onPick(track) }
+                    onClick = { onPick(track) },
+                )
             }
-        }
-    }
+        },
+    )
 }
 
 /** 字幕面板内容（沿用旧结构） */

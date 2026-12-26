@@ -92,12 +92,12 @@ internal fun ModernPanelRow(title: String, detail: String?, selected: Boolean, i
             color = if (selected && icon == null) palette.accent else palette.label,
             fontSize = 16.sp,
             fontWeight = if (selected && icon == null) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            lineHeight = 21.sp,
             modifier = Modifier.weight(1f),
         )
         if (!detail.isNullOrBlank()) {
-            Text(detail, color = palette.secondary, fontSize = 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 170.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(detail, color = palette.secondary, fontSize = 14.5.sp, lineHeight = 19.sp, modifier = Modifier.widthIn(max = 170.dp))
         }
         when {
             selected -> {

@@ -16,9 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -334,18 +332,18 @@ internal fun PanelRow(
         Text(
             text = title,
             fontSize = 14.sp,
+            lineHeight = 19.sp,
             color = if (selected) scheme.primary else scheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (!detail.isNullOrBlank()) {
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = detail,
                 fontSize = 12.sp,
+                lineHeight = 16.sp,
                 color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 150.dp),
             )
         }
         if (selected) {
@@ -468,85 +466,3 @@ internal fun CopyablePanelInfo(key: String, value: String, onClick: () -> Unit) 
 
 @Composable
 internal fun PanelSpacer(height: Int = 4) = Spacer(Modifier.height(height.dp))
-
-/** 贴着按钮的小下拉：简单单选用它，不占全屏、不加暗遮罩 */
-@Composable
-internal fun Popover(
-    alignment: Alignment,
-    offsetY: Dp,
-    onDismiss: () -> Unit,
-    visible: Boolean = true,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val ios = PlaybackPrefs.iosPanels()
-    val radius = if (ios) 14.dp else 12.dp
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(),
-                    indication = null,
-                    onClick = onDismiss,
-                ),
-        )
-        AnimatedVisibility(
-            visible = visible,
-            enter = AppMotion.scrimEnter(),
-            exit = AppMotion.scrimExit(),
-            modifier = Modifier.align(alignment),
-        ) {
-        Column(
-            Modifier
-                .padding(12.dp)
-                .offset(y = offsetY)
-                .widthIn(min = if (ios) 180.dp else 140.dp, max = 260.dp)
-                .clip(RoundedCornerShape(radius))
-                .background(scheme.surface.copy(alpha = 0.97f))
-                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(radius))
-                .padding(vertical = 6.dp),
-            content = content,
-        )
-        }
-    }
-}
-
-/** 下拉里的一行 */
-@Composable
-internal fun PopoverRow(
-    title: String,
-    detail: String? = null,
-    selected: Boolean = false,
-    icon: ImageVector? = null,
-    onClick: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = if (PlaybackPrefs.iosPanels()) 12.dp else 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-        }
-        Text(
-            text = title,
-            fontSize = 13.sp,
-            color = if (selected) scheme.primary else scheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (!detail.isNullOrBlank()) {
-            Text(detail, fontSize = 11.sp, color = scheme.onSurfaceVariant)
-        }
-        if (selected) {
-            Spacer(Modifier.width(6.dp))
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(16.dp))
-        }
-    }
-}

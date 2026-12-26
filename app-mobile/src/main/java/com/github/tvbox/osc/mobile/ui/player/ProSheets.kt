@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,13 +70,17 @@ internal fun ProMenuPopover(
     items: List<ProOption>,
     onDismiss: () -> Unit,
     visible: Boolean = true,
+    /** 菜单标题（如「视轨」）；null 不显示，倍速/画面保持原样 */
+    title: String? = null,
+    /** 宽菜单：轨道名长，加宽并单列，文字换行不截断 */
+    wide: Boolean = false,
 ) {
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val screenH = configuration.screenHeightDp.dp
     val screenW = configuration.screenWidthDp.dp
     // 菜单底边留 offsetY 的空间，顶上再留 24dp，超出的部分内部滚动
     val maxMenuH = (screenH - 140.dp).coerceAtLeast(160.dp)
-    val twoColumns = items.size > 5 && screenW >= 420.dp
+    val twoColumns = !wide && items.size > 5 && screenW >= 420.dp
 
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -100,7 +103,7 @@ internal fun ProMenuPopover(
             Modifier
                 .offset(y = offsetY)
                 .padding(horizontal = 12.dp)
-                .widthIn(min = if (cinema) 180.dp else 148.dp, max = 260.dp)
+                .widthIn(min = if (wide) 280.dp else if (cinema) 180.dp else 148.dp, max = if (wide) minOf(440.dp, screenW - 24.dp) else 260.dp)
                 .heightIn(max = maxMenuH)
                 .clip(RoundedCornerShape(if (cinema) 14.dp else 18.dp))
                 .background(if (cinema) Color(0xF21C1C1E) else Color(0xF014171B))
@@ -108,6 +111,15 @@ internal fun ProMenuPopover(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = if (cinema) 0.dp else 6.dp),
         ) {
+            if (title != null) {
+                Text(
+                    text = title,
+                    color = Color.White.copy(alpha = 0.55f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
+                )
+            }
             if (twoColumns) {
                 items.chunked(2).forEach { rowItems ->
                     Row(Modifier.fillMaxWidth()) {
@@ -121,7 +133,7 @@ internal fun ProMenuPopover(
                 items.forEachIndexed { index, item ->
                     // 影院样式：iOS 菜单行间细分隔线
                     if (cinema && index > 0) {
-                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color(0x1FFFFFFF)))
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(0.5.dp).background(Color(0x1FFFFFFF)))
                     }
                     ProMenuCell(item)
                 }
@@ -138,6 +150,9 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
+            .padding(horizontal = 6.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (item.selected) selectedColor.copy(alpha = 0.14f) else Color.Transparent)
             .clickable { item.onClick() }
             .padding(
                 start = 14.dp,
@@ -156,15 +171,24 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier) {
             )
             Spacer(Modifier.width(10.dp))
         }
-        Text(
-            text = item.title,
-            color = if (item.selected) selectedColor else Color.White,
-            fontSize = if (cinema) 15.sp else 13.sp,
-            fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                color = if (item.selected) selectedColor else Color.White,
+                fontSize = if (cinema) 15.sp else 13.5.sp,
+                fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Normal,
+                lineHeight = if (cinema) 20.sp else 18.sp,
+            )
+            if (!item.detail.isNullOrBlank()) {
+                Text(
+                    text = item.detail,
+                    color = Color.White.copy(alpha = 0.55f),
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    modifier = Modifier.padding(top = 1.dp),
+                )
+            }
+        }
         if (item.selected) {
             Spacer(Modifier.width(6.dp))
             Icon(
@@ -183,6 +207,8 @@ internal data class ProOption(
     val selected: Boolean,
     val onClick: () -> Unit,
     val icon: ImageVector? = null,
+    /** 副标题（如语言），显示在标题下一行 */
+    val detail: String? = null,
 )
 
 /** 设置面板里的开关行 */
