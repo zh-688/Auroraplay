@@ -205,6 +205,7 @@ object PlaybackPrefs {
         SUBTITLE("subtitle", "字幕", false),
         STATE("state", "播放状态", false),
         KERNEL("kernel", "内核", false),
+        STARTUP("startup", "起播", false),
     }
 
     private val paramsOnState = mutableStateOf(Hawk.get(KEY_PARAMS_ON, true))

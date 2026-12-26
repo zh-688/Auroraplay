@@ -173,11 +173,14 @@ class DetailViewModel : ViewModel() {
         if (openingItem != null) {
             lastRequest = Triple(sourceKey, vodId, sourceName)
         }
+        xyz.doikki.videoplayer.player.StartupTiming.begin("detail-enter")
         detailJob = viewModelScope.launch {
             try {
+                xyz.doikki.videoplayer.player.StartupTiming.mark(xyz.doikki.videoplayer.player.StartupTiming.Stage.DETAIL_REQ)
                 android.util.Log.i("MobileVodClick", "detail-request=start source=$sourceKey id=$vodId")
                 val source = SourceViewModel().apply { setResolvePushDetails(false) }
                 val xml = source.detailResult.request { withContext(Dispatchers.IO) { source.getDetail(sourceKey, vodId) } }
+                xyz.doikki.videoplayer.player.StartupTiming.mark(xyz.doikki.videoplayer.player.StartupTiming.Stage.DETAIL_RESP)
                 if (requestId != detailRequestId) return@launch
                 val video = xml?.movie?.videoList?.firstOrNull()
                 android.util.Log.i("MobileVodClick", "detail-request=result source=$sourceKey id=$vodId hasVideo=${video != null}")
@@ -605,6 +608,7 @@ class DetailViewModel : ViewModel() {
     ): ResolveOutcome {
         val createHistory = historyFactory
         val source = SourceViewModel().apply { setResolvePushDetails(false) }
+        xyz.doikki.videoplayer.player.StartupTiming.mark(xyz.doikki.videoplayer.player.StartupTiming.Stage.PLAYER_REQ)
         val result = source.playResult.request {
             withContext(Dispatchers.IO) { source.getPlay(sourceInfo.sourceKey, playSource.flag, "", episode.url, "") }
         } ?: return ResolveOutcome.Failure("解析播放地址失败")
@@ -673,6 +677,7 @@ class DetailViewModel : ViewModel() {
                 click = result.optString("click"),
             ) else null,
         )
+        xyz.doikki.videoplayer.player.StartupTiming.mark(xyz.doikki.videoplayer.player.StartupTiming.Stage.PARSE_DONE)
         return ResolveOutcome.Success(
             ResolvedEpisodePayload(
                 sourceIndex = sourceIndex,
@@ -721,6 +726,8 @@ class DetailViewModel : ViewModel() {
         val episode = playSource.episodes.getOrNull(episodeIndex) ?: return
         val target = Triple(sourceInfo.sourceKey, playSource.flag, episode.url)
         if (current.resolving && resolvingTarget == target) return
+        // 切集/换源重新计时；首次自动播放沿用进详情的计时
+        if (xyz.doikki.videoplayer.player.StartupTiming.hasFirstFrame()) xyz.doikki.videoplayer.player.StartupTiming.begin("play")
 
         val requestId = ++playRequestId
         playJob?.cancel()

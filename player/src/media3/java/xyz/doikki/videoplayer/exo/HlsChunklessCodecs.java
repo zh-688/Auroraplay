@@ -1,0 +1,81 @@
+package xyz.doikki.videoplayer.exo;
+
+import androidx.annotation.Nullable;
+
+import java.util.Locale;
+
+/**
+ * HLS 清单分类（起播注记），移植紫映同名类。
+ *
+ * <p>起播编码不记、不注入猜测 CODECS、不合成包装（紫映 2026-12-19/20
+ * 实测：注入默认值会被当真实值学习回写自毒，包装 variant 成 master 是
+ * AV01/Beeg 解析失败根因）。master 自带 CODECS 时 Media3 chunkless 准备
+ * 照常生效；缺 CODECS 或直达 media 时轨道 format 由首分片 extractor 现
+ * 解析，sample queue 门控由 {@link HlsGatingExtractorFactory} 的合成占位
+ * format 解除、真实 format 到达后覆盖。清单在此只分类、不改写。
+ */
+public final class HlsChunklessCodecs {
+
+    /**
+     * 门控 extractor 合成占位 format 用的名义 codecs。只解除 sample queue
+     * format 门控：合成 format 下不入队任何样本，extractor 恒在首个样本前
+     * 发真实 format 覆盖它，解码器不会按此初始化；不写清单、不落盘。
+     */
+    static final String DEFAULT_CODECS = "avc1.640028,mp4a.40.2";
+
+    private static final String[] VIDEO_CODEC_PREFIXES =
+            {"avc1", "avc3", "hev1", "hvc1", "vp08", "vp09", "av01", "dvh1", "dvhe", "mp4v"};
+
+    private HlsChunklessCodecs() {
+    }
+
+    static String classify(@Nullable String manifest) {
+        if (manifest == null || !manifest.contains("#EXTM3U")) return "清单:未知";
+        if (manifest.contains("#EXT-X-STREAM-INF")) {
+            boolean anyVariant = false;
+            boolean anyMissingCodecs = false;
+            boolean anyHasCodecs = false;
+            for (String line : manifest.split("\n", -1)) {
+                String trimmed = line.trim();
+                if (!trimmed.startsWith("#EXT-X-STREAM-INF")) continue;
+                anyVariant = true;
+                if (trimmed.toUpperCase(Locale.ROOT).contains("CODECS=")) {
+                    anyHasCodecs = true;
+                } else {
+                    anyMissingCodecs = true;
+                }
+            }
+            if (!anyVariant) return "清单:master(无variant)";
+            if (!anyMissingCodecs) return "清单:master有CODECS";
+            return anyHasCodecs ? "清单:master部分CODECS现解析" : "清单:master无CODECS现解析";
+        }
+        if (manifest.contains("#EXTINF")) {
+            return manifest.contains("#EXT-X-ENDLIST") ? "清单:media现解析" : "清单:media直播";
+        }
+        return "清单:未知";
+    }
+
+    static boolean hasVideoCodec(@Nullable String codecs) {
+        if (codecs == null) return false;
+        for (String part : codecs.split(",", -1)) {
+            String value = part.trim().toLowerCase(Locale.ROOT);
+            for (String prefix : VIDEO_CODEC_PREFIXES) {
+                if (value.startsWith(prefix)) return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean hasAudioCodec(@Nullable String codecs) {
+        if (codecs == null) return false;
+        for (String part : codecs.split(",", -1)) {
+            String value = part.trim().toLowerCase(Locale.ROOT);
+            if (value.startsWith("mp4a") || value.startsWith("ac-3") || value.startsWith("ec-3")
+                    || value.startsWith("ac-4") || value.startsWith("dts") || value.startsWith("opus")
+                    || value.startsWith("flac") || value.startsWith("mp3") || value.startsWith("alac")) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

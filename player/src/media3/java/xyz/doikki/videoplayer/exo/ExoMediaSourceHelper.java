@@ -125,7 +125,11 @@ public final class ExoMediaSourceHelper {
                         .createMediaSource(buildMediaItem(contentUri, null, null));
                 break;
             case C.TYPE_HLS:
-                source = new HlsMediaSource.Factory(factory)
+                // 门控 extractor 解除 sample queue format 门控（移植紫映）：
+                // master 缺 CODECS 时不注入猜测值，合成占位 format 先行、
+                // 首分片真实 format 覆盖；计时数据源只观察清单/分片分段。
+                source = new HlsMediaSource.Factory(new HlsTimingDataSource.Factory(factory))
+                        .setExtractorFactory(new HlsGatingExtractorFactory())
                         .setLoadErrorHandlingPolicy(new HlsErrorHandlingPolicy())  // 设置自定义错误处理策略，跳过坏的切片
                         .createMediaSource(buildMediaItem(contentUri, null, null));
                 break;

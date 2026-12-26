@@ -46,6 +46,7 @@ import java.util.concurrent.Executors;
 
 import xyz.doikki.videoplayer.player.AbstractPlayer;
 import xyz.doikki.videoplayer.player.PlaybackEventLog;
+import xyz.doikki.videoplayer.player.StartupTiming;
 import xyz.doikki.videoplayer.player.VideoViewManager;
 
 public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
@@ -420,6 +421,7 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
 
     private void prepareResolvedSource() {
         if (mInternalPlayer == null || mMediaSource == null) return;
+        StartupTiming.mark(StartupTiming.Stage.PREPARE);
         mInternalPlayer.setMediaSource(mMediaSource, isLive() ? C.TIME_UNSET : getStartPosition());
         markStartPositionApplied();
         mInternalPlayer.prepare();
@@ -567,6 +569,9 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
     public void onPlaybackStateChanged(int playbackState) {
         PlaybackEventLog.log("播放状态 " + playbackStateName(playbackState)
                 + (mIsPreparing ? "（起播中）" : ""));
+        if (playbackState == Player.STATE_READY) {
+            StartupTiming.mark(StartupTiming.Stage.READY);
+        }
         if (mIsPreparing) {
             if (playbackState == Player.STATE_READY) {
                 mIsPreparing = false;
@@ -592,6 +597,7 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
 
     @Override
     public void onRenderedFirstFrame() {
+        StartupTiming.mark(StartupTiming.Stage.FIRST_FRAME);
         if (mInternalPlayer == null) return;
         if (!mRenderedFirstFrame) {
             mRenderedFirstFrame = true;
@@ -608,6 +614,9 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
 
     @Override
     public void onTracksChanged(Tracks tracks) {
+        if (!tracks.getGroups().isEmpty()) {
+            StartupTiming.mark(StartupTiming.Stage.TRACKS);
+        }
         if (mSelectExternalPgs && trackSelector != null) {
             for (Tracks.Group group : tracks.getGroups()) {
                 for (int i = 0; i < group.length; i++) {
@@ -698,6 +707,7 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
                 mMediaSource, mExternalPgsUri, copyHeaders(currentHeaders));
         mIsPreparing = true;
         resetRenderingState();
+        StartupTiming.mark(StartupTiming.Stage.PREPARE);
         mInternalPlayer.setMediaSource(mMediaSource, isLive() ? C.TIME_UNSET : getStartPosition());
         markStartPositionApplied();
         mInternalPlayer.prepare();
