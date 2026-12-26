@@ -952,7 +952,7 @@ private fun Glyph(
         contentAlignment = Alignment.Center,
     ) {
         if (textMode) {
-            Text(label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(PlaybackPrefs.chromeShortLabel(label), color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         } else {
             Icon(vector, contentDescription = label, tint = tint, modifier = Modifier.size(icon))
         }
@@ -986,7 +986,7 @@ private fun GlassCircle(
         contentAlignment = Alignment.Center,
     ) {
         if (textMode) {
-            Text(label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(PlaybackPrefs.chromeShortLabel(label), color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         } else {
             Icon(vector, contentDescription = label, tint = tint, modifier = Modifier.size(icon))
         }

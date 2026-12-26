@@ -1216,16 +1216,26 @@ private fun FullscreenChrome(
                 }
             }
         }
-        // 左中/右中：两侧竖栏（原侧栏位置），高度封顶不碰顶栏与底栏
+        // 左中/右中：两侧竖栏（原侧栏位置与边距：安全区+8，无安全区 10），高度封顶不碰顶栏与底栏
         val railMaxHeight = (config.screenHeightDp - 230).coerceIn(90, 320).dp
+        val railBars = WindowInsets.systemBars.asPaddingValues()
+        val railCutout = WindowInsets.displayCutout.asPaddingValues()
+        val railLeft = maxOf(
+            railBars.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+            railCutout.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+        ).let { if (it > 0.dp) it + 8.dp else 10.dp }
+        val railRight = maxOf(
+            railBars.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+            railCutout.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+        ).let { if (it > 0.dp) it + 8.dp else 10.dp }
         zoneColumn(
             PlaybackPrefs.ChromeZone.MID_LEFT,
-            Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
+            Modifier.align(Alignment.CenterStart).padding(start = railLeft)
                 .heightIn(max = railMaxHeight).widthIn(max = 140.dp),
         )
         zoneColumn(
             PlaybackPrefs.ChromeZone.MID_RIGHT,
-            Modifier.align(Alignment.CenterEnd).padding(end = 10.dp)
+            Modifier.align(Alignment.CenterEnd).padding(end = railRight)
                 .heightIn(max = railMaxHeight).widthIn(max = 140.dp),
         )
     }
@@ -1612,7 +1622,7 @@ private fun ShadowIcon(
         contentAlignment = Alignment.Center,
     ) {
         if (textMode) {
-            Text(label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(PlaybackPrefs.chromeShortLabel(label), color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         } else {
             Icon(
                 imageVector = icon,
@@ -1654,7 +1664,7 @@ private fun OverlayCircle(
     ) {
         if (textMode) {
             Text(
-                label,
+                PlaybackPrefs.chromeShortLabel(label),
                 color = if (active) ActiveIconTint else Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
@@ -1699,7 +1709,7 @@ private fun OverlayCircleDm(
     ) {
         if (textMode) {
             Text(
-                if (danmakuOn) "关闭弹幕" else "开启弹幕",
+                "弹幕",
                 color = if (danmakuOn) ActiveIconTint else Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
@@ -1772,7 +1782,7 @@ private fun DockIcon(
     ) {
         if (textMode) {
             Text(
-                label,
+                PlaybackPrefs.chromeShortLabel(label),
                 color = if (active) Color.White else Color(0xEBFFFFFF),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,

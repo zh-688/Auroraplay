@@ -99,6 +99,32 @@ object PlaybackPrefs {
             Hawk.put(KEY_CHROME_TEXT_LABELS, value)
         }
 
+    /** 文字按钮短名：播放界面只显示短名，设置页/无障碍仍用全名 */
+    fun chromeShortLabel(label: String): String = when {
+        label.startsWith("倍速 ") -> label.removePrefix("倍速 ")
+        label.startsWith("画面 ") -> label.removePrefix("画面 ")
+        label.startsWith("弹幕时延") -> "时延" + label.removePrefix("弹幕时延")
+        else -> when (label) {
+            "播放地址" -> "地址"
+            "解析线路" -> "解析"
+            "播放与解码" -> "解码"
+            "高级设置" -> "高级"
+            "弹幕开关", "开启弹幕", "关闭弹幕" -> "弹幕"
+            "弹幕设置" -> "弹设"
+            "弹幕搜索" -> "搜索"
+            "退出全屏" -> "退出"
+            "进入全屏" -> "全屏"
+            "设为片头" -> "片头"
+            "清除片头" -> "清片头"
+            "设为片尾" -> "片尾"
+            "清除片尾" -> "清片尾"
+            "锁定控件" -> "锁定"
+            "解锁控件" -> "解锁"
+            "切换全屏方向", "切换方向" -> "方向"
+            else -> label
+        }
+    }
+
     fun setChromeVisible(button: ChromeButton, visible: Boolean) {
         val next = if (visible) chromeHiddenState.value - button.key else chromeHiddenState.value + button.key
         chromeHiddenState.value = next
