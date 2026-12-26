@@ -164,7 +164,6 @@ internal fun PlayerSettingsPanel(
                 PanelChip("网速", session.osdSpeed) { session.setOsd(speed = !session.osdSpeed) }
                 PanelChip("进度", session.osdProgress) { session.setOsd(progress = !session.osdProgress) }
                 PanelChip("标题", session.osdTitle) { session.setOsd(title = !session.osdTitle) }
-                PanelChip("播放参数", PlaybackPrefs.paramsOsdOn) { PlaybackPrefs.paramsOsdOn = !PlaybackPrefs.paramsOsdOn }
                 PanelChip("字号 ${session.osdFontSize}", selected = false) {
                     // 范围 8-24，以 2 为步长循环
                     val next = if (session.osdFontSize >= 24) 8 else session.osdFontSize + 2

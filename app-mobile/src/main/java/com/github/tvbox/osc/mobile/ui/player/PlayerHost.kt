@@ -867,6 +867,7 @@ private fun InlineChrome(
             PlaybackPrefs.detailChromeOrdered(
                 listOf(
                     PlaybackPrefs.ChromeButton.DECODE,
+                    PlaybackPrefs.ChromeButton.PARAMS,
                     PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS,
                     PlaybackPrefs.ChromeButton.DANMAKU_DELAY,
                     PlaybackPrefs.ChromeButton.FULLSCREEN,
@@ -884,6 +885,13 @@ private fun InlineChrome(
                             xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE
                         ) Color(0xFF9CCFFF) else Color.White,
                     ) { session.toggleVideoDecode() }
+                    PlaybackPrefs.ChromeButton.PARAMS -> ShadowIcon(
+                        icon = Icons.Rounded.Info,
+                        label = "播放参数",
+                        size = 36.dp,
+                        iconSize = 18.dp,
+                        tint = if (PlaybackPrefs.paramsOsdOn) Color(0xFF9CCFFF) else Color.White,
+                    ) { PlaybackPrefs.paramsOsdOn = !PlaybackPrefs.paramsOsdOn }
                     PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS ->
                         ShadowIcon(Icons.Rounded.Subtitles, "弹幕设置", 36.dp, 18.dp) { onOpen(PlayerSheet.DanmakuSettings) }
                     PlaybackPrefs.ChromeButton.DANMAKU_DELAY -> ShadowIcon(
@@ -1319,6 +1327,12 @@ private fun ClassicZoneButton(
             active = session.videoDecode ==
                 xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE,
         ) { session.toggleVideoDecode() }
+        PlaybackPrefs.ChromeButton.PARAMS -> DockIcon(
+            icon = Icons.Rounded.Info,
+            label = "播放参数",
+            compact = compact,
+            active = PlaybackPrefs.paramsOsdOn,
+        ) { PlaybackPrefs.paramsOsdOn = !PlaybackPrefs.paramsOsdOn }
         PlaybackPrefs.ChromeButton.SETTINGS ->
             DockIcon(Icons.Rounded.Tune, "高级设置", compact) { onOpen(PlayerSheet.Settings) }
         PlaybackPrefs.ChromeButton.PIP ->
@@ -2416,7 +2430,7 @@ private fun GestureHudView(hud: GestureHud) {
 
 /**
  * 播放参数 OSD（紫映式）：左上角半透明小块，逐行开关在设置 → 播放设置 → 播放参数，
- * 播放器「更多设置 → 屏显」里有总开关。控件显隐时都显示，顶距随控件避开顶栏。
+ * 播放界面底部「参数」按钮开关总开关。控件显隐时都显示，顶距随控件避开顶栏。
  */
 @Composable
 private fun PlaybackParamsOsd(

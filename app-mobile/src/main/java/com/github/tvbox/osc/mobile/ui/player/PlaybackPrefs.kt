@@ -58,6 +58,7 @@ object PlaybackPrefs {
         PARSE("parse", "解析线路", ChromeZone.TOP_RIGHT),
         ENGINE("engine", "播放与解码", ChromeZone.TOP_RIGHT),
         DECODE("decode", "软硬解切换", ChromeZone.BOTTOM_RIGHT),
+        PARAMS("params", "播放参数", ChromeZone.BOTTOM_RIGHT),
         SETTINGS("settings", "高级设置", ChromeZone.TOP_RIGHT),
         PIP("pip", "画中画", ChromeZone.TOP_RIGHT),
         DANMAKU_TOGGLE("danmaku_toggle", "弹幕开关", ChromeZone.TOP_RIGHT),
@@ -106,6 +107,7 @@ object PlaybackPrefs {
         label.startsWith("解码 ") -> label.removePrefix("解码 ")
         else -> when (label) {
             "播放地址" -> "地址"
+            "播放参数" -> "参数"
             "解析线路" -> "解析"
             "播放与解码" -> "解码"
             "高级设置" -> "高级"
@@ -134,7 +136,7 @@ object PlaybackPrefs {
     /** 默认顺序与现有界面排布一致，拖动排序后按存的顺序 */
     private val chromeDefaultOrder = listOf(
         ChromeButton.URL, ChromeButton.PARSE, ChromeButton.ENGINE, ChromeButton.DECODE,
-        ChromeButton.VIDEO_TRACK, ChromeButton.AUDIO_TRACK, ChromeButton.SUBTITLE,
+        ChromeButton.PARAMS, ChromeButton.VIDEO_TRACK, ChromeButton.AUDIO_TRACK, ChromeButton.SUBTITLE,
         ChromeButton.SETTINGS, ChromeButton.PIP, ChromeButton.DANMAKU_TOGGLE,
         ChromeButton.DANMAKU_SETTINGS, ChromeButton.DANMAKU_DELAY, ChromeButton.DANMAKU_SEARCH,
         ChromeButton.CHAPTERS, ChromeButton.EPISODES, ChromeButton.SKIP_INTRO,
@@ -170,7 +172,7 @@ object PlaybackPrefs {
      */
     val detailChromeButtons: List<ChromeButton> = listOf(
         ChromeButton.URL, ChromeButton.PARSE, ChromeButton.ENGINE, ChromeButton.DECODE,
-        ChromeButton.VIDEO_TRACK, ChromeButton.AUDIO_TRACK, ChromeButton.SUBTITLE,
+        ChromeButton.PARAMS, ChromeButton.VIDEO_TRACK, ChromeButton.AUDIO_TRACK, ChromeButton.SUBTITLE,
         ChromeButton.SETTINGS, ChromeButton.PIP,
         ChromeButton.DANMAKU_SETTINGS, ChromeButton.DANMAKU_DELAY,
         ChromeButton.FULLSCREEN, ChromeButton.SIDE_TRANSPORT,
