@@ -257,7 +257,6 @@ fun MobileRoot() {
     val configurationReady by homeVm.configurationReady.collectAsStateWithLifecycle()
     // 缓存：内存吃紧时放掉内存层、轮播素材预读；首页起来后再做每天一次的维护
     LaunchedEffect(Unit) {
-        com.github.tvbox.osc.mobile.cache.CacheCenter.install(context)
         kotlinx.coroutines.delay(20_000)
         runCatching { com.github.tvbox.osc.mobile.cache.CacheCenter.maintainIfDue(context) }
     }
@@ -984,13 +983,6 @@ fun MobileRoot() {
                     onSelectEpisode = detailVm::selectEpisode,
                     onPlay = detailVm::play,
                     onRefreshLive = detailVm::refreshLivePlayback,
-                    onPreloadProgress = detailVm::onPreloadProgress,
-                    onAttachSeamlessDriver = detailVm::attachSeamlessDriver,
-                    onAdoptSeamless = detailVm::adoptSeamlessTransition,
-                    onRecoverPreload = detailVm::recoverFailedPreload,
-                    onAbortQueuedPreload = detailVm::abortQueuedPreload,
-                    onEpisodePlaybackReady = detailVm::onEpisodePlaybackReady,
-                    preloadStatusProvider = detailVm::preloadStatusText,
                     onPrimeEpisode = { index -> detailVm.play(index, autoplay = false) },
                     onToggleReversed = detailVm::toggleReversed,
                     onToggleEpisodeLayout = detailVm::toggleEpisodeLayout,

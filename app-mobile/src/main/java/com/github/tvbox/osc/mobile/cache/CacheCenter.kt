@@ -1,11 +1,8 @@
 package com.github.tvbox.osc.mobile.cache
 
-import android.content.ComponentCallbacks2
 import android.content.Context
-import android.content.res.Configuration
 import android.os.StatFs
 import com.github.tvbox.osc.mobile.data.HomeSnapshotStore
-import com.github.tvbox.osc.mobile.ui.player.NextEpisodePrecacheBridge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -55,27 +52,7 @@ object CacheCenter {
     /** 主题缩略图：会重新生成，但生成要时间，智能清理不动它 */
     private const val THUMBS_DIR = "rfw_thumbs"
 
-    @Volatile private var installed = false
 
-    /** 界面起来时调一次：内存吃紧时放掉缓存的内存层 */
-    fun install(context: Context) {
-        if (installed) return
-        installed = true
-        val app = context.applicationContext
-        app.registerComponentCallbacks(object : ComponentCallbacks2 {
-            override fun onTrimMemory(level: Int) {
-                // 系统开始回收后台进程（BACKGROUND=40）：内存层随时能从磁盘重建，先让出来
-                if (level >= 40) {
-                    NextEpisodePrecacheBridge.evictAllUnused(app)
-                }
-            }
-            override fun onConfigurationChanged(newConfig: Configuration) = Unit
-            @Deprecated("Deprecated in Java")
-            override fun onLowMemory() {
-                NextEpisodePrecacheBridge.evictAllUnused(app)
-            }
-        })
-    }
 
     suspend fun scan(context: Context): CacheReport = withContext(Dispatchers.IO) {
         val cacheDir = context.cacheDir
@@ -88,12 +65,6 @@ object CacheCenter {
         cacheDir.listFiles().orEmpty().forEach { file ->
             when {
                 file.name == COIL_DIR -> Unit
-                file.name == NextEpisodePrecacheBridge.DIRECTORY -> {
-                    val (preloadBytes, preloadItems) = NextEpisodePrecacheBridge.usage(context)
-                    temp += preloadBytes
-                    tempItems += preloadItems.coerceAtLeast(if (preloadBytes > 0L) 1 else 0)
-                    tempReclaimable += preloadBytes
-                }
                 file.name in spiderCacheDirs -> spider += sizeOf(file)
                 file.name in networkCacheDirs -> network += sizeOf(file)
                 else -> {
@@ -218,10 +189,6 @@ object CacheCenter {
         context.cacheDir.listFiles().orEmpty().forEach { file ->
             val name = file.name
             if (name == COIL_DIR || name in spiderCacheDirs || name in networkCacheDirs) return@forEach
-            if (name == NextEpisodePrecacheBridge.DIRECTORY) {
-                freed += NextEpisodePrecacheBridge.clear(context)
-                return@forEach
-            }
             if (keepThumbs && name == THUMBS_DIR) return@forEach
             freed += deleteTree(file)
         }

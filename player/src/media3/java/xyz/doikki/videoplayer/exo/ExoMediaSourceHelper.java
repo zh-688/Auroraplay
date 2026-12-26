@@ -87,114 +87,73 @@ public final class ExoMediaSourceHelper {
         return getMediaSource(uri, headers, isCache, inferContentType(uri, headers));
     }
 
-    /** 供 L3 无缝衔播入队构建 MediaSource：自动接管预缓存键、mediaId 标识与外挂 PGS 字幕。 */
-    public MediaSource getPreloadedMediaSource(
-            String uri,
-            Map<String, String> headers,
-            @androidx.annotation.Nullable String preloadKey,
-            @androidx.annotation.Nullable String mediaId,
-            @androidx.annotation.Nullable String externalPgsUri) {
-        Map<String, String> merged = headers == null ? new HashMap<>() : new HashMap<>(headers);
-        if (preloadKey != null && !preloadKey.isEmpty()) {
-            merged.put(NextEpisodeMediaCache.HEADER_CACHE_KEY, preloadKey);
-        }
-        MediaSource video = buildMediaSource(uri, merged, false, inferContentType(uri, merged), mediaId, 0);
-        if (externalPgsUri != null && !externalPgsUri.trim().isEmpty()) {
-            video = withPgsSubtitle(video, externalPgsUri.trim(), merged);
-        }
-        return video;
-    }
-
     public MediaSource getHlsMediaSource(String uri, Map<String, String> headers) {
         return getMediaSource(uri, headers, false, C.TYPE_HLS);
     }
 
     private MediaSource getMediaSource(String uri, Map<String, String> headers, boolean isCache, int contentType) {
-        return buildMediaSource(uri, headers, isCache, contentType, null, 0);
+        return buildMediaSource(uri, headers, isCache, contentType, 0);
     }
 
     MediaSource getPlaybackSource(String uri, Map<String, String> headers, int outputPolicy) {
-        return buildMediaSource(uri, headers, false, inferContentType(uri, headers), null, outputPolicy);
+        return buildMediaSource(uri, headers, false, inferContentType(uri, headers), outputPolicy);
     }
 
     private MediaSource buildMediaSource(
             String uri,
             Map<String, String> headers,
             boolean isCache,
-            int contentType,
-            @androidx.annotation.Nullable String mediaId, int outputPolicy) {
+            int contentType, int outputPolicy) {
         Uri contentUri = Uri.parse(uri);
         if ("rtmp".equals(contentUri.getScheme())) {
             return new ProgressiveMediaSource.Factory(new RtmpDataSource.Factory())
-                    .createMediaSource(buildMediaItem(contentUri, mediaId, null, null));
+                    .createMediaSource(buildMediaItem(contentUri, null, null));
         } else if ("rtsp".equals(contentUri.getScheme())) {
-            return new RtspMediaSource.Factory().createMediaSource(buildMediaItem(contentUri, mediaId, null, null));
+            return new RtspMediaSource.Factory().createMediaSource(buildMediaItem(contentUri, null, null));
         }
-        String preloadKey = preloadKeyHint(headers);
-        boolean usePreloadCache = !isCache && contentType != TYPE_ISO
-                && preloadKey != null && !preloadKey.isEmpty()
-                && NextEpisodeMediaCache.get(mAppContext).hasCachedData(preloadKey);
         boolean useGenericDiskCache = shouldUseGenericDiskCache(isCache, contentType, contentUri);
         if (contentType == TYPE_ISO && isRemoteHttpUri(contentUri)) {
             PlaybackEventLog.log("远程 ISO 原盘：绕过通用磁盘缓存，使用直连数据源");
         }
         DataSource.Factory factory;
-        if (usePreloadCache) {
-            factory = NextEpisodeMediaCache.get(mAppContext)
-                    .readOnlyCacheFactory(preloadKey, getDataSourceFactory(headers));
-        } else if (useGenericDiskCache) {
+        if (useGenericDiskCache) {
             factory = getCacheDataSourceFactory(headers);
         } else {
             factory = getDataSourceFactory(headers);
         }
-        String progressiveCacheKey = (usePreloadCache && contentType == C.TYPE_OTHER) ? preloadKey : null;
         MediaSource source;
         switch (contentType) {
             case TYPE_ISO:
                 source = new IsoMediaSource.Factory(factory).createMediaSource(
-                        buildMediaItem(contentUri, mediaId, MimeTypes.VIDEO_ISO, null).buildUpon()
+                        buildMediaItem(contentUri, MimeTypes.VIDEO_ISO, null).buildUpon()
                                 .setTag(new DiscDolbyVision(mAppContext, outputPolicy)).build());
                 break;
             case C.TYPE_DASH:
                 source = new DashMediaSource.Factory(factory)
-                        .createMediaSource(buildMediaItem(contentUri, mediaId, null, null));
+                        .createMediaSource(buildMediaItem(contentUri, null, null));
                 break;
             case C.TYPE_HLS:
                 source = new HlsMediaSource.Factory(factory)
                         .setLoadErrorHandlingPolicy(new HlsErrorHandlingPolicy())  // 设置自定义错误处理策略，跳过坏的切片
-                        .createMediaSource(buildMediaItem(contentUri, mediaId, null, null));
+                        .createMediaSource(buildMediaItem(contentUri, null, null));
                 break;
             default:
             case C.TYPE_OTHER:
                 source = new ProgressiveMediaSource.Factory(factory)
-                        .createMediaSource(buildMediaItem(contentUri, mediaId, null, progressiveCacheKey));
+                        .createMediaSource(buildMediaItem(contentUri, null, null));
                 break;
         }
-        return usePreloadCache
-                ? NextEpisodeMediaCache.get(mAppContext).wrapMediaSource(preloadKey, source)
-                : source;
+        return source;
     }
 
     private static MediaItem buildMediaItem(
             Uri uri,
-            @androidx.annotation.Nullable String mediaId,
             @androidx.annotation.Nullable String mimeType,
             @androidx.annotation.Nullable String customCacheKey) {
         MediaItem.Builder builder = new MediaItem.Builder().setUri(uri);
-        if (mediaId != null && !mediaId.isEmpty()) builder.setMediaId(mediaId);
         if (mimeType != null && !mimeType.isEmpty()) builder.setMimeType(mimeType);
         if (customCacheKey != null && !customCacheKey.isEmpty()) builder.setCustomCacheKey(customCacheKey);
         return builder.build();
-    }
-
-    @androidx.annotation.Nullable
-    private static String preloadKeyHint(Map<String, String> headers) {
-        if (headers != null) for (Map.Entry<String, String> entry : headers.entrySet()) {
-            if (NextEpisodeMediaCache.HEADER_CACHE_KEY.equalsIgnoreCase(entry.getKey())) {
-                return entry.getValue();
-            }
-        }
-        return null;
     }
 
     int inferContentType(String fileName, Map<String, String> headers) {

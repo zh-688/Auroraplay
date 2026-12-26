@@ -49,9 +49,6 @@ class DetailViewModel : ViewModel() {
     private var resolvingTarget: Triple<String, String, String>? = null
     private val pushRedirects = LinkedHashSet<String>()
     private var quickSession = 0
-    private val preloader = NextEpisodePreloader(viewModelScope)
-    private fun appContextOrNull(): android.content.Context? =
-        runCatching { com.github.tvbox.osc.base.App.getInstance().applicationContext }.getOrNull()
 
     /** 快搜/搜索页共用的多站源并发上限为 10 */
     private val searchSemaphore = kotlinx.coroutines.sync.Semaphore(10)
@@ -88,7 +85,6 @@ class DetailViewModel : ViewModel() {
         requestedAutoplay: Boolean? = null,
     ) {
         pushRedirects.clear()
-        preloader.resetAll(appContextOrNull())
         linkedDetailCache.clear()
         linkedDetailJob?.cancel()
         endQuickSearch()
@@ -125,7 +121,6 @@ class DetailViewModel : ViewModel() {
         ++playRequestId
         resolvingTarget = null
         pushRedirects.clear()
-        preloader.resetAll(appContextOrNull())
         endQuickSearch()
         _openingItem.value = null
         detailJob?.cancel()
@@ -450,7 +445,6 @@ class DetailViewModel : ViewModel() {
         ++playRequestId
         playJob?.cancel()
         resolvingTarget = null
-        preloader.cancelPending(appContextOrNull(), evictReady = true)
         _state.update {
             val selectedEpisode = if (index == it.playingSourceIndex) {
                 it.playingEpisodeIndex
@@ -542,7 +536,6 @@ class DetailViewModel : ViewModel() {
 
     fun toggleReversed() {
         _state.update { it.copy(reversed = !it.reversed) }
-        preloader.cancelPending(appContextOrNull(), evictReady = true)
     }
 
     fun toggleEpisodeLayout() {
@@ -558,117 +551,37 @@ class DetailViewModel : ViewModel() {
 
 
 
-    /** 解析当前集；优先复用已命中的 L1/L2 预加载结果（或合并在途请求），未命中再走实时解析。 */
+    /** 解析当前集。 */
     fun play(episodeIndex: Int, autoplay: Boolean = true) {
         val current = _state.value
         val preferredName = if (current.sourceIndex == current.playingSourceIndex) {
             current.qualities.getOrNull(current.qualityIndex)?.name
         } else null
         val preferredIndex = if (current.sourceIndex == current.playingSourceIndex) current.qualityIndex else 0
-        resolveEpisode(episodeIndex, autoplay, preferredName, preferredIndex, bypassPreload = false)
+        resolveEpisode(episodeIndex, autoplay, preferredName, preferredIndex)
     }
 
-    /** 绑定播放器无缝入队驱动器（DetailScreen 挂载 PlayerSession 时注册）。 */
-    fun attachSeamlessDriver(driver: SeamlessQueueDriver?) {
-        preloader.attachSeamlessDriver(driver)
-    }
 
-    /** 播放器 400ms 心跳驱动 L1 预加载 / L2 预缓存 / L3 无缝衔播入队。 */
-    fun onPreloadProgress(context: android.content.Context, snapshot: PreloadProgressSnapshot) {
-        val stateSnapshot = _state.value
-        val info = stateSnapshot.info ?: return
-        preloader.onProgressTick(context, stateSnapshot, snapshot) { target ->
-            val playSource = _state.value.sources.getOrNull(target.sourceIndex) ?: return@onProgressTick null
-            val episode = playSource.episodes.getOrNull(target.episodeIndex) ?: return@onProgressTick null
-            if (playSource.flag != target.flag || episode.url != target.episodeUrl) return@onProgressTick null
-            when (val outcome = resolveEpisodePayload(
-                sourceInfo = info,
-                sourceIndex = target.sourceIndex,
-                playSource = playSource,
-                episodeIndex = target.episodeIndex,
-                episode = episode,
-                preferredQualityName = target.preferredQualityName,
-                preferredQualityIndex = target.preferredQualityIndex,
-                autoplay = true,
-                requestId = 0,
-                resumeAt = 0L,
-                allowInteractiveChallenge = false,
-            )) {
-                is ResolveOutcome.Success -> outcome.payload
-                is ResolveOutcome.PushRedirect, is ResolveOutcome.Failure -> null
-            }
-        }
-    }
 
-    /** L3 无缝衔播已由 Media3 原地切入时，同步更新 DetailUiState、Room 历史并滚动释放旧缓存。 */
-    fun adoptSeamlessTransition(context: android.content.Context, token: String) {
-        val payload = preloader.consumeSeamlessTransition(context, token) ?: return
-        val newRequestId = ++playRequestId
-        playJob?.cancel()
-        resolvingTarget = null
-        val adoptedRequest = payload.request.copy(requestId = newRequestId)
-        _state.update {
-            it.copy(
-                resolving = false,
-                qualities = payload.qualities,
-                qualityIndex = if (payload.qualities.isEmpty()) 0 else payload.qualityIndex,
-                playingSourceIndex = payload.sourceIndex,
-                playingEpisodeIndex = payload.episodeIndex,
-                episodeIndex = if (it.sourceIndex == payload.sourceIndex) payload.episodeIndex else it.episodeIndex,
-                inlinePlay = adoptedRequest,
-            )
-        }
-    }
 
-    /** 预加载或无缝衔播的集首包报错时，静默清缓存并实时重解析兜底，绝不把错误暴露给用户。 */
-    fun recoverFailedPreload(context: android.content.Context, failed: PlayRequest): Boolean {
-        val current = _state.value
-        val info = current.info ?: return false
-        val targetEpisodeIndex = failed.preloadEpisodeIndex.takeIf { it >= 0 }
-            ?: current.playingEpisodeIndex.takeIf { it >= 0 }
-            ?: return false
-        val sourceIdx = current.playingSourceIndex.takeIf { it >= 0 } ?: current.sourceIndex
-        val playSource = current.sources.getOrNull(sourceIdx) ?: return false
-        if (targetEpisodeIndex !in playSource.episodes.indices) return false
-        preloader.recordPreloadFailure(context, info.sourceKey, playSource.flag, failed.preloadCacheKey)
-        if (current.sourceIndex != sourceIdx) {
-            _state.update { it.copy(sourceIndex = sourceIdx) }
-        }
-        val preferredName = current.qualities.getOrNull(current.qualityIndex)?.name
-        resolveEpisode(
-            episodeIndex = targetEpisodeIndex,
-            autoplay = failed.autoplay,
-            preferredQualityName = preferredName,
-            preferredQualityIndex = current.qualityIndex,
-            bypassPreload = true,
-        )
-        return true
-    }
 
-    /** 本集仍在播、但后台队列里的下一集预读出错：只清缓存与退避计数，不打断当前集。 */
-    fun abortQueuedPreload(context: android.content.Context, failed: PlayRequest) {
-        val current = _state.value
-        val info = current.info ?: return
-        val sourceIdx = current.playingSourceIndex.takeIf { it >= 0 } ?: current.sourceIndex
-        val playSource = current.sources.getOrNull(sourceIdx) ?: return
-        preloader.recordPreloadFailure(context, info.sourceKey, playSource.flag, failed.preloadCacheKey)
-    }
 
-    /** 供「播放信息」展示当前下一集预载/预缓/无缝入队的实时状态。 */
-    fun preloadStatusText(): String = preloader.liveStatus
-
-    /** 集成功进入 PREPARED 后清零当前线路的预载失败退避计数。 */
-    fun onEpisodePlaybackReady() {
-        val current = _state.value
-        val info = current.info ?: return
-        val source = current.sources.getOrNull(current.playingSourceIndex) ?: return
-        preloader.markRouteHealthy(info.sourceKey, source.flag)
-    }
 
     override fun onCleared() {
-        preloader.resetAll(appContextOrNull())
         super.onCleared()
     }
+
+    private data class ResolvedEpisodePayload(
+        val sourceIndex: Int,
+        val episodeIndex: Int,
+        val sourceKey: String,
+        val flag: String,
+        val episodeUrl: String,
+        val episodeName: String,
+        val qualities: List<QualityItem>,
+        val qualityIndex: Int,
+        val request: PlayRequest,
+    )
 
     private sealed interface ResolveOutcome {
         data class PushRedirect(val targetUrl: String) : ResolveOutcome
@@ -676,7 +589,7 @@ class DetailViewModel : ViewModel() {
         data class Failure(val message: String) : ResolveOutcome
     }
 
-    /** 纯解析管线（无 UI / 历史 / 全局 VodInfo 副作用），前台起播与后台 L1 预加载共用。 */
+    /** 纯解析管线（无 UI / 历史 / 全局 VodInfo 副作用）。 */
     private suspend fun resolveEpisodePayload(
         sourceInfo: DetailInfo,
         sourceIndex: Int,
@@ -728,15 +641,6 @@ class DetailViewModel : ViewModel() {
         val isLive = result.optBoolean("isLive") || result.optBoolean("live") ||
             LivePlaybackPolicy.isLiveUrl(playUrl)
         val audioOnly = isAudioPlayback(result, playUrl) || responseLrc.isNotBlank()
-        val qualityName = qualities.getOrNull(qualityIndex)?.name.orEmpty()
-        val cacheKey = NextEpisodePreloadPolicy.stableCacheKey(
-            sourceInfo.sourceKey, playSource.flag, episode.url, qualityName,
-        )
-        val candidateUrls = buildList {
-            add(playUrl)
-            qualities.forEach { add(it.url) }
-        }
-        val expiresAtMs = PlayUrlExpiry.computeExpiresAtMs(candidateUrls, System.currentTimeMillis())
         val subtitles = com.github.tvbox.osc.mobile.data.parseExternalSubtitles(result)
         val request = PlayRequest(
             historyApi = sourceInfo.historyApi,
@@ -780,10 +684,6 @@ class DetailViewModel : ViewModel() {
                 qualities = qualities,
                 qualityIndex = qualityIndex,
                 request = request,
-                expiresAtMs = expiresAtMs,
-                cacheKey = cacheKey,
-                adaptive = NextEpisodePreloadPolicy.isAdaptiveStream(playUrl, headers),
-                precacheEligible = NextEpisodePreloadPolicy.isPrecacheEligible(playUrl, headers, isLive),
             ),
         )
     }
@@ -805,7 +705,6 @@ class DetailViewModel : ViewModel() {
             active.autoplay,
             current.qualities.getOrNull(current.qualityIndex)?.name,
             current.qualityIndex,
-            bypassPreload = true,
         )
         return true
     }
@@ -815,7 +714,6 @@ class DetailViewModel : ViewModel() {
         autoplay: Boolean,
         preferredQualityName: String? = null,
         preferredQualityIndex: Int = 0,
-        bypassPreload: Boolean = false,
     ) {
         val current = _state.value
         val sourceInfo = current.info ?: return
@@ -828,16 +726,6 @@ class DetailViewModel : ViewModel() {
         playJob?.cancel()
         resolvingTarget = target
         _state.update { it.copy(episodeIndex = episodeIndex, resolving = true) }
-        val appCtx = appContextOrNull()
-        val preloadTarget = NextEpisodePreloader.TargetKey(
-            sourceKey = sourceInfo.sourceKey,
-            flag = playSource.flag,
-            sourceIndex = current.sourceIndex,
-            episodeIndex = episodeIndex,
-            episodeUrl = episode.url,
-            preferredQualityName = preferredQualityName,
-            preferredQualityIndex = preferredQualityIndex,
-        )
         playJob = viewModelScope.launch {
             try {
                 // 续播：只有要起的这一集正好是进页面时从 Room 恢复的那一集，才带起播定位，
@@ -848,34 +736,6 @@ class DetailViewModel : ViewModel() {
                     0L
                 }
 
-                // 优先消费 L1/L2 预加载结果（或合并在途解析请求）
-                val preloaded = if (!bypassPreload && appCtx != null) {
-                    preloader.consumeOrAwait(appCtx, preloadTarget)
-                } else null
-                if (requestId != playRequestId) return@launch
-                if (preloaded != null) {
-                    pendingResumePosition = 0L
-                    appCtx?.let { preloader.onEpisodeActivated(it, preloaded.request.preloadCacheKey) }
-                    val readyRequest = preloaded.request.copy(
-                        autoplay = autoplay,
-                        startPositionMs = resumeAt,
-                        requestId = requestId,
-                    )
-                    _state.update {
-                        it.copy(
-                            qualities = preloaded.qualities,
-                            qualityIndex = if (preloaded.qualities.isEmpty()) 0 else preloaded.qualityIndex,
-                            playingSourceIndex = current.sourceIndex,
-                            playingEpisodeIndex = episodeIndex,
-                            episodeIndex = episodeIndex,
-                            inlinePlay = readyRequest,
-                        )
-                    }
-                    return@launch
-                }
-
-                // 未命中预载（如手动跳集）：清理旧槽位，走实时解析
-                preloader.cancelPending(appCtx, evictReady = true)
                 when (val outcome = resolveEpisodePayload(
                     sourceInfo = sourceInfo,
                     sourceIndex = current.sourceIndex,
@@ -915,7 +775,6 @@ class DetailViewModel : ViewModel() {
                         if (requestId != playRequestId) return@launch
                         pendingResumePosition = 0L
                         val payload = outcome.payload
-                        if (appCtx != null) preloader.onEpisodeActivated(appCtx, null)
                         _state.update {
                             it.copy(
                                 qualities = payload.qualities,
@@ -951,7 +810,6 @@ class DetailViewModel : ViewModel() {
         val quality = current.qualities.getOrNull(index) ?: return
         val request = current.inlinePlay ?: return
         if (index == current.qualityIndex && request.url == quality.url) return
-        preloader.cancelPending(appContextOrNull(), evictReady = true)
         _state.update { it.copy(qualityIndex = index) }
         // 同集同弹幕同字幕，只换地址；PlayerSession 切址会自动带进度
         _state.update {

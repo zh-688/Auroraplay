@@ -102,10 +102,6 @@ public class ExoPlayer extends ExoMediaPlayer {
     }
 
     @Override
-    protected void onSeamlessMediaItemReset() {
-        defaultSubtitleTrackSelected = false;
-        defaultSubtitleTrackSelectionClosed = false;
-    }
 
     /** 缓冲策略（EXO_BUFFER_MODE）：0 标准，1 快速起播，2 流畅优先，3 自定义 */
     private static DefaultLoadControl buildLoadControl() {

@@ -160,14 +160,6 @@ data class PlayRequest(
     val isLive: Boolean = LivePlaybackPolicy.isLiveUrl(url),
     val historyApi: String = "",
     val historyEntry: com.github.tvbox.osc.bean.VodInfo? = null,
-    /** 命中下一集预加载 / 预缓存，首次起播失败时可静默回退实时重解析。 */
-    val fromPreload: Boolean = false,
-    val preloadEpisodeIndex: Int = -1,
-    val preloadCacheKey: String? = null,
-    /** 诊断展示文案，如「地址预加载命中」「预缓存命中 18.4 MB」「无缝衔播 · 预缓 22.1 MB」。 */
-    val preloadHitSummary: String = "",
-    /** 非空表示 Media3 播放器已无缝过渡到该集，DetailScreen 监听到后不再重复调用 session.play()。 */
-    val adoptedSeamlessToken: String? = null,
     val externalSubtitles: List<ExternalSubtitle> = emptyList(),
 )
 
