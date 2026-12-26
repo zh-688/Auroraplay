@@ -1,0 +1,78 @@
+name: Apply modern UI and cinema controls removal (one-time)
+# 拾光：删除现代界面 + 影院控件，只保留经典。共 28 个文件、约 7500 行。
+# 顺序：先在 Actions 页手动运行这个 workflow，再 pull 编译。
+# 引用清理已由 Muse 直接推送；apply 没跑之前中间态不可编译（保留代码已不再引用这些文件，
+# 但删除未落地时旧文件仍引用已删的 UiStyle/isModernUi 等符号）。
+# 幂等：重复运行 deleted=0 时直接跳过、不提交；部分删除（0<deleted<28）报错中止。
+# 跑完可删掉这个 workflow 文件。
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete modern UI and cinema controls files (count asserted)
+        id: del
+        run: |
+          set -euo pipefail
+          expected=28
+          deleted=0
+          while IFS= read -r path; do
+            path="$(printf '%s' "$path" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            [ -n "$path" ] || continue
+            if git ls-files --error-unmatch -- "$path" >/dev/null 2>&1; then
+              git rm -q -- "$path"
+              deleted=$((deleted+1))
+            else
+              echo "not tracked, skip: $path"
+            fi
+          done <<'PATHS'
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/detail/ModernDetailBars.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/detail/ModernDetailEpisodes.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/detail/ModernDetailIntro.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernApiSheet.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernControls.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernFields.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernFilterBar.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernHome.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernHomeBars.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernHomeBody.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernHomeSheets.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernIcons.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernListCards.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernPalette.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernPosterCards.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernScaffold.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernSearch.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernSearchItems.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernSearchResults.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernSearchTrending.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernSheets.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/modern/ModernSourceFilter.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/player/CinemaIcons.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/player/ModernDanmakuDelay.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/player/ModernEpisodePanel.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/player/ModernPlayerSettings.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/player/PlayerChromeCinema.kt
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/player/PlayerPanelModern.kt
+          PATHS
+          echo "deleted=$deleted expected=$expected"
+          if [ "$deleted" -eq 0 ]; then
+            echo "already applied, nothing to do"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          elif [ "$deleted" -eq "$expected" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "partial deletion, abort"
+            exit 1
+          fi
+      - name: Commit and push
+        if: steps.del.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "拾光：删除现代界面与影院控件文件（只保留经典）"
+          git push
