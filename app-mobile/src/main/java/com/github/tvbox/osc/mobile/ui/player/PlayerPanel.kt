@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Text
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.Composable
@@ -88,8 +90,8 @@ internal fun PlayerPanel(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val screenH = LocalConfiguration.current.screenHeightDp.dp
     val useBottom = !landscape || alwaysBottom
-    val cinema = PlaybackPrefs.iosPanels()
-    val panelRadius = if (cinema) 24.dp else 16.dp
+    // 浮层外壳统一深色玻璃（不跟随浅色模式压在视频上）；详情页内嵌面板仍跟随主题
+    val panelRadius = PlayerGlassRadius
     // 详情页竖屏：面板直接占住播放器下方那块区域，没有遮罩、没有圆角、不自己升起
     if (LocalPlayerPanelInline.current) {
         Column(
@@ -139,6 +141,12 @@ internal fun PlayerPanel(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val anchoredPanelHeight = anchorTop?.let { (maxHeight - it).coerceAtLeast(0.dp) }
+        // 底部可滚动面板按内容自适应高度，上限为屏高比例（内容少不再一大半空着）
+        val bottomCap = minOf(
+            screenH * (if (landscape) 0.62f else 0.7f),
+            maxPanelHeight ?: screenH,
+        )
+        val adaptiveBottom = useBottom && scrollable && anchoredPanelHeight == null
         // 遮罩：淡入淡出
         AnimatedVisibility(
             visible = visible,
@@ -153,7 +161,7 @@ internal fun PlayerPanel(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.4f))
+                    .background(Color.Black.copy(alpha = 0.25f))
                     .clickable(
                         enabled = scrimReady,
                         interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(),
@@ -178,10 +186,14 @@ internal fun PlayerPanel(
             .then(
                     if (anchoredPanelHeight != null) {
                         Modifier.fillMaxWidth().height(anchoredPanelHeight)
+                    } else if (adaptiveBottom) {
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = bottomCap)
                     } else if (useBottom) {
                         Modifier
                             .fillMaxWidth()
-                            .height(screenH * (if (landscape) 0.62f else 0.7f))
+                            .height(bottomCap)
                     } else {
                         // 右侧抽屉：半屏宽，平板上不超过 480dp
                         Modifier
@@ -196,18 +208,44 @@ internal fun PlayerPanel(
                         Modifier.clip(RoundedCornerShape(topStart = panelRadius, bottomStart = panelRadius))
                     },
                 )
-                .background(scheme.surface)
+                .background(PlayerGlassBg)
+                .border(
+                    0.5.dp,
+                    PlayerGlassEdge,
+                    if (useBottom) {
+                        RoundedCornerShape(topStart = panelRadius, topEnd = panelRadius)
+                    } else {
+                        RoundedCornerShape(topStart = panelRadius, bottomStart = panelRadius)
+                    },
+                )
                 .padding(bottom = navBottom),
         ) {
-            // 影院样式：底部面板顶上的抓手条
-            if (cinema && useBottom) {
+          MaterialTheme(
+            colorScheme = darkColorScheme(
+                primary = PlayerGlassSelected,
+                onPrimary = Color(0xFF2A1D08),
+                background = Color(0xFF171512),
+                onBackground = Color.White,
+                surface = PlayerGlassBg,
+                onSurface = Color.White,
+                surfaceVariant = Color(0xFF2A2721),
+                onSurfaceVariant = Color.White.copy(alpha = 0.65f),
+                outline = Color.White.copy(alpha = 0.35f),
+                outlineVariant = Color.White.copy(alpha = 0.18f),
+                secondaryContainer = PlayerGlassSelected.copy(alpha = 0.16f),
+                onSecondaryContainer = PlayerGlassSelected,
+            ),
+          ) {
+            Column(if (adaptiveBottom) Modifier else Modifier.fillMaxHeight()) {
+            // 抓手条：底部面板统一显示（经典/影院同），提示可下滑关闭区
+            if (useBottom) {
                 Box(
                     Modifier
                         .align(Alignment.CenterHorizontally)
                         .padding(top = 8.dp)
                         .size(width = 36.dp, height = 5.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(scheme.onSurfaceVariant.copy(alpha = 0.35f)),
+                        .background(Color.White.copy(alpha = 0.3f)),
                 )
             }
             if (title != null) {
@@ -220,11 +258,18 @@ internal fun PlayerPanel(
             }
             Column(
                 Modifier
-                    .weight(1f)
+                    .then(if (adaptiveBottom) Modifier else Modifier.weight(1f))
                     .fillMaxWidth()
                     .then(
                         if (scrollable) {
                             Modifier
+                                .then(
+                                    if (adaptiveBottom) {
+                                        Modifier.heightIn(max = (bottomCap - 72.dp).coerceAtLeast(120.dp))
+                                    } else {
+                                        Modifier
+                                    },
+                                )
                                 .verticalScroll(rememberScrollState())
                                 .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)
                         } else {
@@ -233,6 +278,8 @@ internal fun PlayerPanel(
                     ),
                 content = content,
             )
+            }
+          }
         }
         }
     }

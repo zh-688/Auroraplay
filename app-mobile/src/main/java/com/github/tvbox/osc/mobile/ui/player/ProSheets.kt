@@ -56,8 +56,11 @@ import kotlin.math.roundToInt
  * ProSettingRow/ProSettingSlider：弹幕设置面板的开关行和滑条行。
  */
 
-/** 菜单选中蓝 */
-internal val ProSelectedBlue = Color(0xFF8EC5FF)
+/** 播放弹窗统一深色玻璃外壳（大面板/小菜单/影院菜单共用）：暖金选中，与拾光图标同系 */
+internal val PlayerGlassBg = Color(0xF2181613)
+internal val PlayerGlassEdge = Color(0x1FFFFFFF)
+internal val PlayerGlassSelected = Color(0xFFF0B860)
+internal val PlayerGlassRadius = 20.dp
 
 /**
  * 最小弹出菜单：不占满屏、不带遮罩，点空白处关闭，采用深色、圆角 18。
@@ -105,9 +108,9 @@ internal fun ProMenuPopover(
                 .padding(horizontal = 12.dp)
                 .widthIn(min = if (wide) 280.dp else if (cinema) 180.dp else 148.dp, max = if (wide) minOf(440.dp, screenW - 24.dp) else 260.dp)
                 .heightIn(max = maxMenuH)
-                .clip(RoundedCornerShape(if (cinema) 14.dp else 18.dp))
-                .background(if (cinema) Color(0xF21C1C1E) else Color(0xF014171B))
-                .then(if (cinema) Modifier.border(0.5.dp, Color(0x26FFFFFF), RoundedCornerShape(14.dp)) else Modifier)
+                .clip(RoundedCornerShape(PlayerGlassRadius))
+                .background(PlayerGlassBg)
+                .border(0.5.dp, PlayerGlassEdge, RoundedCornerShape(PlayerGlassRadius))
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = if (cinema) 0.dp else 6.dp),
         ) {
@@ -146,7 +149,7 @@ internal fun ProMenuPopover(
 @Composable
 private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier) {
     val cinema = PlaybackPrefs.iosPanels()
-    val selectedColor = if (cinema) Color.White else ProSelectedBlue
+    val selectedColor = PlayerGlassSelected
     Row(
         modifier
             .fillMaxWidth()

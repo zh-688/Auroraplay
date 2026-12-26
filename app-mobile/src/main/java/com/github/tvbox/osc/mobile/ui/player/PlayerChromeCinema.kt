@@ -108,8 +108,8 @@ private val White50 = Color(0x80FFFFFF)
 private val Lit = Color(0xFF64B5FF)
 private val GlassFill = Color(0x75161618)
 private val GlassEdge = Color(0x29FFFFFF)
-private val MenuFill = Color(0xF0242426)
-private val MenuLine = Color(0x1FFFFFFF)
+private val MenuFill = PlayerGlassBg
+private val MenuLine = PlayerGlassEdge
 private val PopupFill = Color(0xC71C1C1E)
 private val TextShade = Shadow(Color(0x73000000), Offset(0f, 1f), 8f)
 private val Mono = TextStyle(fontFeatureSettings = "tnum")
@@ -1142,7 +1142,7 @@ private fun BoxScope.ChromeMenu(
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
     }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(PlayerGlassRadius)
     val origin = TransformOrigin(1f, 0f)
     AnimatedVisibility(
         visible = visible,
@@ -1176,7 +1176,7 @@ private fun BoxScope.ChromeMenu(
                 ) {
                     Box(Modifier.width(22.dp)) {
                         if (entry.checked) {
-                            Icon(CinemaIcons.Check, contentDescription = "已设置", tint = Color.White, modifier = Modifier.size(16.dp))
+                            Icon(CinemaIcons.Check, contentDescription = "已设置", tint = PlayerGlassSelected, modifier = Modifier.size(16.dp))
                         }
                     }
                     Text(

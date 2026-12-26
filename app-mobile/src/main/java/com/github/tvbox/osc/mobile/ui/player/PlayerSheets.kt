@@ -126,6 +126,17 @@ private fun playerMaxHeight(): Dp? {
 }
 
 @Composable
+/** 小菜单跟随触发按钮所在区弹出：按钮拖到哪区，菜单就从哪边冒出 */
+private fun menuAnchor(button: PlaybackPrefs.ChromeButton, bottomOffset: Dp): Pair<Alignment, Dp> =
+    when (PlaybackPrefs.chromeZone(button)) {
+        PlaybackPrefs.ChromeZone.TOP_LEFT -> Alignment.TopStart to 64.dp
+        PlaybackPrefs.ChromeZone.TOP_RIGHT -> Alignment.TopEnd to 64.dp
+        PlaybackPrefs.ChromeZone.MID_LEFT -> Alignment.CenterStart to 0.dp
+        PlaybackPrefs.ChromeZone.MID_RIGHT -> Alignment.CenterEnd to 0.dp
+        PlaybackPrefs.ChromeZone.BOTTOM_LEFT -> Alignment.BottomStart to bottomOffset
+        PlaybackPrefs.ChromeZone.BOTTOM_RIGHT -> Alignment.BottomEnd to bottomOffset
+    }
+
 internal fun PlayerSheets(
     sheet: PlayerSheet,
     session: PlayerSession,
@@ -153,8 +164,8 @@ internal fun PlayerSheets(
         PlayerSheet.None -> Unit
 
         PlayerSheet.Speed -> ProMenuPopover(
-            alignment = Alignment.BottomEnd,
-            offsetY = (-84).dp,
+            alignment = menuAnchor(PlaybackPrefs.ChromeButton.SPEED, (-84).dp).first,
+            offsetY = menuAnchor(PlaybackPrefs.ChromeButton.SPEED, (-84).dp).second,
             visible = visible,
             onDismiss = onDismiss,
             items = SpeedOptions.map { value ->
@@ -170,6 +181,7 @@ internal fun PlayerSheets(
         )
 
         PlayerSheet.Audio -> TrackPopover(
+            button = PlaybackPrefs.ChromeButton.AUDIO_TRACK,
             title = "音轨",
             tracks = session.tracks(TrackKind.Audio),
             empty = "只有一条音轨",
@@ -179,6 +191,7 @@ internal fun PlayerSheets(
         )
 
         PlayerSheet.VideoTrack -> TrackPopover(
+            button = PlaybackPrefs.ChromeButton.VIDEO_TRACK,
             title = "视轨",
             tracks = session.tracks(TrackKind.Video),
             empty = "只有一条视轨",
@@ -263,8 +276,8 @@ internal fun PlayerSheets(
         }
 
         PlayerSheet.Scale -> ProMenuPopover(
-            alignment = Alignment.BottomEnd,
-            offsetY = (-84).dp,
+            alignment = menuAnchor(PlaybackPrefs.ChromeButton.SCALE, (-84).dp).first,
+            offsetY = menuAnchor(PlaybackPrefs.ChromeButton.SCALE, (-84).dp).second,
             visible = visible,
             onDismiss = onDismiss,
             items = ScaleOptions.map { value ->
@@ -374,6 +387,7 @@ private fun discTime(timeUs: Long): String {
 
 @Composable
 private fun TrackPopover(
+    button: PlaybackPrefs.ChromeButton,
     title: String,
     tracks: List<TrackInfoBean>,
     empty: String,
@@ -383,8 +397,8 @@ private fun TrackPopover(
 ) {
     // 与倍速/画面同一套深色玻璃菜单：加宽单列，轨道名换行显示全，不截断
     ProMenuPopover(
-        alignment = Alignment.BottomEnd,
-        offsetY = (-92).dp,
+        alignment = menuAnchor(button, (-92).dp).first,
+        offsetY = menuAnchor(button, (-92).dp).second,
         visible = visible,
         onDismiss = onDismiss,
         title = title,
