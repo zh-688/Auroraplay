@@ -38,16 +38,17 @@ object AppMotion {
     fun <T> spec(): TweenSpec<T> = tween(durationMillis = Duration, easing = Easing)
 
     /**
-     * 页面前进：新页从右缘整幅滑入并淡入，旧页左移 1/4 视差。
-     * 旧页不淡出，避免半透时露出容器底色造成闪暗。
+     * 页面前进：新页从右缘整幅滑入，旧页左移 1/4 视差。
+     * 不叠淡入：整页 alpha 会给详情页（含 SurfaceView 播放器）加一层离屏合成，
+     * 滑动中掉帧；纯位移走图层平移，最顺。
      */
     fun pageForward(): ContentTransform =
-        (slideInHorizontally(spec()) { it } + fadeIn(spec())) togetherWith
+        slideInHorizontally(spec()) { it } togetherWith
             slideOutHorizontally(spec()) { -it / 4 }
 
-    /** 页面返回：旧页从右缘整幅滑出，露出的旧-1/4 位置页淡入复位 */
+    /** 页面返回：旧页从右缘整幅滑出，露出的旧页从 -1/4 位置复位（同样不淡入） */
     fun pageBackward(): ContentTransform =
-        (slideInHorizontally(spec()) { -it / 4 } + fadeIn(spec())) togetherWith
+        slideInHorizontally(spec()) { -it / 4 } togetherWith
             slideOutHorizontally(spec()) { it }
 
     /** 底部 tab 切换：淡出后淡入（Material fadeThrough），不左右滑 */

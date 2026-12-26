@@ -261,8 +261,8 @@ fun MobileRoot() {
         runCatching { com.github.tvbox.osc.mobile.cache.CacheCenter.maintainIfDue(context) }
     }
     val detailVm: DetailViewModel = viewModel()
-    val detailState by detailVm.state.collectAsStateWithLifecycle()
-    val openingItem by detailVm.openingItem.collectAsStateWithLifecycle()
+    // detailState/openingItem 不在根部收集：详情加载中状态连变，根部收集会让整棵树
+    // （含动画中还留着的首页）跟着重组，进详情明显卡。改到详情分支/进度条内部收集。
     val apiVm: ApiConfigViewModel = viewModel()
     val apiLines by apiVm.lines.collectAsStateWithLifecycle()
     val activeApiUrl by apiVm.activeUrl.collectAsStateWithLifecycle()
@@ -568,7 +568,7 @@ fun MobileRoot() {
         (homeState.phase == LoadPhase.Loading ||
             homeState.phase == LoadPhase.Ready && homeState.listPhase == LoadPhase.Loading)
     BackHandler(
-        enabled = vodLinkCategory != null || openingItem != null ||
+        enabled = vodLinkCategory != null ||
             page != Page.Tabs || homeState.canGoBack || tab != Tab.Home || homeLoadInProgress,
     ) {
         when {
@@ -937,7 +937,7 @@ fun MobileRoot() {
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
                 if (tab == Tab.Home && !homeSubPage && !imeVisible &&
-                    !showApiPicker && openingItem == null) {
+                    !showApiPicker) {
                     val starState = com.github.tvbox.osc.mobile.plugins.rememberOpenSourceStarState()
                     com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
                         com.github.tvbox.osc.mobile.plugins.OpenSourceStarStartupDialog(
@@ -955,9 +955,6 @@ fun MobileRoot() {
                         )
                     }
                 }
-                if (openingItem != null) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding().align(Alignment.TopCenter))
-                }
                 }
                 } // LocalNavRailInset
             }
@@ -966,6 +963,7 @@ fun MobileRoot() {
                 Modifier.fillMaxSize(),
                 hazeState = hazeState,
             ) {
+                val detailState by detailVm.state.collectAsStateWithLifecycle()
                 DetailScreen(
                     state = detailState,
                     playbackState = detailVm.state,
@@ -995,9 +993,6 @@ fun MobileRoot() {
                     onToggleFavorite = detailVm::toggleFavorite,
                     onOpenVodLink = ::openVodLink,
                 )
-                if (openingItem != null) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding().align(Alignment.TopCenter))
-                }
             }
 
             Page.ApiList -> WallpaperBackground(Modifier.fillMaxSize()) {
@@ -1214,15 +1209,15 @@ fun MobileRoot() {
                         },
                         onOpenHistory = { openLibraryItem(it.vodItem, it) },
                     )
-                    if (libraryRequest != null) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding().align(Alignment.TopCenter))
-                    }
                 }
             }
         }
             }
         }
 
+        // 顶部加载条：全 App 只此一条，挂在页面动画之外，不随页面滑动、不重复；
+        // 延迟 450ms 才出现，快加载（多数详情）根本不闪，慢加载才提示。
+        OpeningProgressBar(detailVm = detailVm, extraLoading = libraryRequest != null)
         // 悬浮实时日志球：挂在这个根 Box 的最后一个子项，保证盖在任意页面之上；
         // 开关关着时函数内部直接 return，不占用任何测量/绘制开销。
         com.github.tvbox.osc.mobile.ui.settings.FloatingLogOverlayHost(
@@ -1657,3 +1652,32 @@ private fun Context.findActivity(): Activity? {
 private fun versionName(context: Context): String = runCatching {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
 }.getOrDefault("")
+
+
+/** 顶部细加载条：详情打开/历史定位等短加载延迟显示，避免一闪而过的割裂感。 */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.OpeningProgressBar(detailVm: DetailViewModel, extraLoading: Boolean) {
+    val openingItem by detailVm.openingItem.collectAsStateWithLifecycle()
+    val loading = openingItem != null || extraLoading
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(loading) {
+        if (loading) {
+            kotlinx.coroutines.delay(450)
+            visible = true
+        } else {
+            visible = false
+        }
+    }
+    AnimatedVisibility(
+        visible = visible,
+        modifier = Modifier.align(Alignment.TopCenter),
+        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)),
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)),
+    ) {
+        LinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth().height(2.dp),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = Color.Transparent,
+        )
+    }
+}
