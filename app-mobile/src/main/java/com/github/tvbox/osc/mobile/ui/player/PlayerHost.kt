@@ -909,18 +909,24 @@ private fun InlineChrome(
             Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 12.dp)
-                .size(38.dp)
-                .clip(CircleShape)
+                .height(38.dp)
+                .widthIn(min = 38.dp)
+                .clip(RoundedCornerShape(999.dp))
                 .background(ScrimBlack)
-                .clickableNoRipple(onClick = onPip),
+                .clickableNoRipple(onClick = onPip)
+                .padding(horizontal = if (PlaybackPrefs.chromeTextLabels) 10.dp else 0.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                Icons.Rounded.PictureInPictureAlt,
-                contentDescription = "画中画",
-                tint = Color.White,
-                modifier = Modifier.size(22.dp),
-            )
+            if (PlaybackPrefs.chromeTextLabels) {
+                Text("画中画", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            } else {
+                Icon(
+                    Icons.Rounded.PictureInPictureAlt,
+                    contentDescription = "画中画",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
 
         Row(
@@ -1463,7 +1469,8 @@ private fun RailButton(
     Box(
         Modifier
             .peekTooltip(label)
-            .size(38.dp)
+            .height(38.dp)
+            .widthIn(min = 38.dp)
             .clip(RoundedCornerShape(19.dp))
             .background(
                 if (active) {
@@ -1477,15 +1484,26 @@ private fun RailButton(
                 if (active) Color(0x559ED1FF) else Color(0x14FFFFFF),
                 RoundedCornerShape(19.dp),
             )
-            .clickableNoRipple(onClick = onClick),
+            .clickableNoRipple(onClick = onClick)
+            .padding(horizontal = if (PlaybackPrefs.chromeTextLabels) 10.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (active) ActiveIconTint else Color.White,
-            modifier = Modifier.size(20.dp),
-        )
+        if (PlaybackPrefs.chromeTextLabels) {
+            Text(
+                label,
+                color = if (active) ActiveIconTint else Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (active) ActiveIconTint else Color.White,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
@@ -1512,8 +1530,10 @@ private fun LockPill(navBottom: Dp, onClick: () -> Unit, modifier: Modifier = Mo
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.LockOpen, contentDescription = "解锁", tint = Color.White, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
+        if (!PlaybackPrefs.chromeTextLabels) {
+            Icon(Icons.Rounded.LockOpen, contentDescription = "解锁", tint = Color.White, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+        }
         Text("已锁定", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -1530,20 +1550,28 @@ private fun ShadowIcon(
     tint: Color = Color.White,
     onClick: () -> Unit,
 ) {
+    val textMode = PlaybackPrefs.chromeTextLabels
     Box(
         Modifier
             .peekTooltip(label)
-            .size(size)
-            .clip(CircleShape)
-            .clickableNoRipple(onClick = onClick),
+            .height(size)
+            .widthIn(min = size)
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (textMode) ScrimBlack else Color.Transparent)
+            .clickableNoRipple(onClick = onClick)
+            .padding(horizontal = if (textMode) 10.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = tint,
-            modifier = Modifier.size(iconSize),
-        )
+        if (textMode) {
+            Text(label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(iconSize),
+            )
+        }
     }
 }
 
@@ -1557,11 +1585,13 @@ private fun OverlayCircle(
     active: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val textMode = PlaybackPrefs.chromeTextLabels
     Box(
         Modifier
             .peekTooltip(label)
-            .size(size)
-            .clip(CircleShape)
+            .height(size)
+            .widthIn(min = size)
+            .clip(RoundedCornerShape(999.dp))
             .background(
                 if (active) {
                     Brush.linearGradient(listOf(ActiveBlueStart, ActiveBlueEnd))
@@ -1569,15 +1599,26 @@ private fun OverlayCircle(
                     Brush.linearGradient(listOf(ScrimBlack, ScrimBlack))
                 },
             )
-            .clickableNoRipple(onClick = onClick),
+            .clickableNoRipple(onClick = onClick)
+            .padding(horizontal = if (textMode) 10.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (active) ActiveIconTint else Color.White,
-            modifier = Modifier.size(iconSize),
-        )
+        if (textMode) {
+            Text(
+                label,
+                color = if (active) ActiveIconTint else Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (active) ActiveIconTint else Color.White,
+                modifier = Modifier.size(iconSize),
+            )
+        }
     }
 }
 
@@ -1589,11 +1630,13 @@ private fun OverlayCircleDm(
     iconSize: Dp,
     onClick: () -> Unit,
 ) {
+    val textMode = PlaybackPrefs.chromeTextLabels
     Box(
         Modifier
             .peekTooltip(if (danmakuOn) "关闭弹幕" else "开启弹幕")
-            .size(size)
-            .clip(CircleShape)
+            .height(size)
+            .widthIn(min = size)
+            .clip(RoundedCornerShape(999.dp))
             .background(
                 if (danmakuOn) {
                     Brush.linearGradient(listOf(ActiveBlueStart, ActiveBlueEnd))
@@ -1601,10 +1644,19 @@ private fun OverlayCircleDm(
                     Brush.linearGradient(listOf(ScrimBlack, ScrimBlack))
                 },
             )
-            .clickableNoRipple(onClick = onClick),
+            .clickableNoRipple(onClick = onClick)
+            .padding(horizontal = if (textMode) 10.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (danmakuOn) {
+        if (textMode) {
+            Text(
+                if (danmakuOn) "关闭弹幕" else "开启弹幕",
+                color = if (danmakuOn) ActiveIconTint else Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        } else if (danmakuOn) {
             DmOnIcon(iconSize = iconSize, tint = ActiveIconTint)
         } else {
             DmOffIcon(iconSize = iconSize, tint = Color.White)
@@ -1651,11 +1703,13 @@ private fun DockIcon(
 ) {
     val size = if (compact) 40.dp else 44.dp
     val radius = if (compact) 15.dp else 17.dp
+    val textMode = PlaybackPrefs.chromeTextLabels
     Box(
         Modifier
             .peekTooltip(label)
-            .size(size)
-            .clip(RoundedCornerShape(radius))
+            .height(size)
+            .widthIn(min = size)
+            .clip(RoundedCornerShape(if (textMode) 999.dp else radius))
             .background(
                 if (active) {
                     Brush.linearGradient(listOf(ActiveBlueStart, ActiveBlueEnd))
@@ -1663,15 +1717,26 @@ private fun DockIcon(
                     Brush.linearGradient(listOf(ScrimBlack, ScrimBlack))
                 },
             )
-            .clickableNoRipple(onClick = onClick),
+            .clickableNoRipple(onClick = onClick)
+            .padding(horizontal = if (textMode) 10.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (active) Color.White else Color(0xEBFFFFFF),
-            modifier = Modifier.size(if (compact) 19.dp else 21.dp),
-        )
+        if (textMode) {
+            Text(
+                label,
+                color = if (active) Color.White else Color(0xEBFFFFFF),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (active) Color.White else Color(0xEBFFFFFF),
+                modifier = Modifier.size(if (compact) 19.dp else 21.dp),
+            )
+        }
     }
 }
 

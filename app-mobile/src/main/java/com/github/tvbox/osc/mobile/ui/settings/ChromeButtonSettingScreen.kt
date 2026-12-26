@@ -40,6 +40,18 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
     var rowHeightPx by remember { mutableFloatStateOf(0f) }
 
     SettingsPage(title = "播放界面按钮", onBack = onBack) {
+        SettingsGroup {
+            SettingsSwitchRow(
+                title = "文字按钮",
+                subtitle = "选项按钮显示文字不显示图标，经典与影院共用；播放/暂停、上下集仍是图标",
+                checked = PlaybackPrefs.chromeTextLabels.also { hiddenTick },
+                onCheckedChange = {
+                    PlaybackPrefs.chromeTextLabels = it
+                    hiddenTick++
+                },
+                divider = false,
+            )
+        }
         SettingsGroup(
             footer = "关掉的按钮在播放界面不再显示，经典与影院共用；返回、播放/暂停、进度条始终保留。" +
                 "按住右侧手柄上下拖动排序，同一行里的按钮按这个顺序显示；锁定/截图等侧栏键位置固定，只受开关影响。",

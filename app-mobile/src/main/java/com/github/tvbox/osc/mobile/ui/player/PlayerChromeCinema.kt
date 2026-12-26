@@ -554,8 +554,10 @@ internal fun CinemaLockPill(navBottom: Dp, onClick: () -> Unit, modifier: Modifi
             .padding(start = 12.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(CinemaIcons.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-        Spacer(Modifier.width(7.dp))
+        if (!PlaybackPrefs.chromeTextLabels) {
+            Icon(CinemaIcons.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(7.dp))
+        }
         Text("已锁定", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -761,16 +763,23 @@ private fun Glyph(
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
+    val textMode = PlaybackPrefs.chromeTextLabels
     Box(
         Modifier
             .peekTooltip(label)
-            .size(box)
+            .height(box)
+            .widthIn(min = box)
             .pressFeedback(source)
-            .clip(CircleShape)
-            .clickable(interactionSource = source, indication = null, onClick = onClick),
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .padding(horizontal = if (textMode) 8.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(vector, contentDescription = label, tint = tint, modifier = Modifier.size(icon))
+        if (textMode) {
+            Text(label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        } else {
+            Icon(vector, contentDescription = label, tint = tint, modifier = Modifier.size(icon))
+        }
     }
 }
 
@@ -785,18 +794,26 @@ private fun GlassCircle(
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
+    val textMode = PlaybackPrefs.chromeTextLabels
+    val shape = RoundedCornerShape(999.dp)
     Box(
         Modifier
             .peekTooltip(label)
-            .size(size)
+            .height(size)
+            .widthIn(min = size)
             .pressFeedback(source)
-            .clip(CircleShape)
+            .clip(shape)
             .background(GlassFill)
-            .border(0.5.dp, GlassEdge, CircleShape)
-            .clickable(interactionSource = source, indication = null, onClick = onClick),
+            .border(0.5.dp, GlassEdge, shape)
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .padding(horizontal = if (textMode) 10.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(vector, contentDescription = label, tint = tint, modifier = Modifier.size(icon))
+        if (textMode) {
+            Text(label, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        } else {
+            Icon(vector, contentDescription = label, tint = tint, modifier = Modifier.size(icon))
+        }
     }
 }
 
@@ -998,7 +1015,7 @@ private fun BoxScope.ChromeMenu(
                         Text(it, color = White55, fontSize = 14.sp, maxLines = 1, style = Mono)
                         Spacer(Modifier.width(10.dp))
                     }
-                    Icon(entry.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    if (!PlaybackPrefs.chromeTextLabels) Icon(entry.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             }
         }

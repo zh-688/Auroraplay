@@ -39,6 +39,7 @@ object PlaybackPrefs {
     private const val KEY_CONTROL_STYLE = "mobile_player_style"
     private const val KEY_CHROME_HIDDEN = "mobile_chrome_hidden"
     private const val KEY_CHROME_ORDER = "mobile_chrome_order"
+    private const val KEY_CHROME_TEXT_LABELS = "mobile_chrome_text_labels"
     private const val KEY_PARAMS_ON = "mobile_params_osd_on"
     private const val KEY_PARAMS_SHOWN = "mobile_params_osd_shown"
 
@@ -76,6 +77,16 @@ object PlaybackPrefs {
     )
 
     fun chromeVisible(button: ChromeButton): Boolean = button.key !in chromeHiddenState.value
+
+    private val chromeTextLabelsState = mutableStateOf(Hawk.get(KEY_CHROME_TEXT_LABELS, false))
+
+    /** 播放界面选项按钮显示文字不显示图标（经典与影院共用）；播放/暂停、上下集等走带键仍是图标 */
+    var chromeTextLabels: Boolean
+        get() = chromeTextLabelsState.value
+        set(value) {
+            chromeTextLabelsState.value = value
+            Hawk.put(KEY_CHROME_TEXT_LABELS, value)
+        }
 
     fun setChromeVisible(button: ChromeButton, visible: Boolean) {
         val next = if (visible) chromeHiddenState.value - button.key else chromeHiddenState.value + button.key
@@ -385,11 +396,12 @@ object PlaybackPrefs {
             KEY_NEXT_PRECACHE_LEVEL, KEY_NEXT_SEAMLESS,
             KEY_RESUME_PROGRESS, KEY_REMEMBER_SPEED,
             KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DANMAKU_TOAST, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
-            KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER,
+            KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER, KEY_CHROME_TEXT_LABELS,
             KEY_PARAMS_ON, KEY_PARAMS_SHOWN,
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
         chromeHiddenState.value = emptySet()
+        chromeTextLabelsState.value = false
         chromeOrderState.value = chromeDefaultOrder
         paramsOnState.value = true
         paramsShownState.value = ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
