@@ -146,11 +146,10 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     }
 
     private static boolean matchesDecoder(MediaCodecInfo info, String name) {
+        // 别名解码器在系统列表里是独立条目（getName 为别名、getCanonicalName 为本名），
+        // MediaCodecInfo 没有 getAliases()，按名字/本名匹配即可覆盖别名。
         if (name.equalsIgnoreCase(info.getName()) || name.equalsIgnoreCase(info.getCanonicalName())) {
             return true;
-        }
-        for (String alias : info.getAliases()) {
-            if (name.equalsIgnoreCase(alias)) return true;
         }
         // 安全解码器名常带 .secure 后缀，系统列表里未必以同一名字出现。
         String base = name.toLowerCase(Locale.ROOT).endsWith(".secure")
