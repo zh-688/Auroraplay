@@ -145,7 +145,7 @@ internal object OpenSourceStarRepository {
             readTimeout = 5000
             requestMethod = "GET"
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "Koreplay-Android")
+            setRequestProperty("User-Agent", "Shiguang-Android")
         }
         try {
             if (conn.responseCode != 200) return@runCatching null
@@ -162,7 +162,7 @@ internal object OpenSourceStarRepository {
             connectTimeout = 6000
             readTimeout = 6000
             requestMethod = "GET"
-            setRequestProperty("User-Agent", "Koreplay-Android")
+            setRequestProperty("User-Agent", "Shiguang-Android")
         }
         try {
             if (conn.responseCode != 200) return@runCatching null
