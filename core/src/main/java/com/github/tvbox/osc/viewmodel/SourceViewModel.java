@@ -34,10 +34,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
-import com.lzy.okgo.OkGo;
-import com.lzy.okgo.callback.AbsCallback;
-import com.lzy.okgo.model.Response;
-import com.lzy.okgo.request.GetRequest;
+import com.github.tvbox.osc.util.OkGoHelper;
 import com.orhanobut.hawk.Hawk;
 import com.thoughtworks.xstream.XStream;
 import com.thoughtworks.xstream.io.xml.DomDriver;
@@ -173,7 +170,7 @@ public class SourceViewModel extends ViewModel {
     /** Cancel an in-flight homepage request when the user leaves loading or switches sites. */
     public void cancelSort(String sourceKey) {
         if (TextUtils.isEmpty(sourceKey)) return;
-        OkGo.getInstance().cancelTag(sourceKey + "_sort");
+        OkGoHelper.cancelTag(sourceKey + "_sort");
         Future<?> task = sortTasks.remove(sourceKey);
         if (task != null) task.cancel(true);
     }
@@ -186,7 +183,7 @@ public class SourceViewModel extends ViewModel {
     /** Category changes must not cancel the homepage that is refreshing behind its snapshot. */
     public void cancelList(String sourceKey) {
         if (TextUtils.isEmpty(sourceKey)) return;
-        OkGo.getInstance().cancelTag(sourceKey + "_list");
+        OkGoHelper.cancelTag(sourceKey + "_list");
         Future<?> task = listTasks.remove(sourceKey);
         if (task != null) task.cancel(true);
     }
@@ -390,27 +387,19 @@ public class SourceViewModel extends ViewModel {
             Future<?> task = httpPrepareThreadPool.submit(waitResponse);
             sortTasks.put(sourceKey, task);
         } else if (type == 0 || type == 1) {
-            OkGo.<String>get(sourceBean.getApi())
+            OkGoHelper.get(sourceBean.getApi())
                     .tag(sourceBean.getKey() + "_sort")
-                    .execute(new AbsCallback<String>() {
-                        @Override
-                        public String convertResponse(okhttp3.Response response) throws Throwable {
-                            if (response.body() != null) {
-                                return response.body().string();
-                            } else {
-                                throw new IllegalStateException("网络请求错误");
-                            }
-                        }
+                    .execute(new OkGoHelper.StringCallback() {
 
                         @Override
-                        public void onSuccess(Response<String> response) {
+                        public void onSuccess(String body) {
                             AbsSortXml sortXml = null;
                             if (type == 0) {
-                                String xml = response.body();
+                                String xml = body;
                                 trace("sort", sourceBean, "原始返回 homeContent", xml);
                                 sortXml = sortXml(sortResult, xml);
                             } else if (type == 1) {
-                                String json = response.body();
+                                String json = body;
                                 trace("sort", sourceBean, "原始返回 homeContent", json);
                                 sortXml = sortJson(sortResult, json);
                             }
@@ -438,9 +427,8 @@ public class SourceViewModel extends ViewModel {
                         }
 
                         @Override
-                        public void onError(Response<String> response) {
-                            super.onError(response);
-                            trace("sort", sourceBean, "异常", "http=" + response.code() + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
+                        public void onError(int code) {
+                            trace("sort", sourceBean, "异常", "http=" + code + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                             postSortResult(sourceKey, null);
                         }
                     });
@@ -448,26 +436,18 @@ public class SourceViewModel extends ViewModel {
             String extend=sourceBean.getExt();
             extend=getFixUrl(extend);
             if(URLEncoder.encode(extend).length()<1000){
-                GetRequest<String> request = OkGo.<String>get(sourceBean.getApi())
+                OkGoHelper.GetRequest request = OkGoHelper.get(sourceBean.getApi())
                         .tag(sourceBean.getKey() + "_sort")
                         .params("filter", "true");
                 // 当 extend 不为空且非空字符串时添加参数
                 if (extend != null && !extend.isEmpty()) {
                     request.params("extend", extend);
                 }
-                request.execute(new AbsCallback<String>() {
-                            @Override
-                            public String convertResponse(okhttp3.Response response) throws Throwable {
-                                if (response.body() != null) {
-                                    return response.body().string();
-                                } else {
-                                    throw new IllegalStateException("网络请求错误");
-                                }
-                            }
+                request.execute(new OkGoHelper.StringCallback() {
 
                             @Override
-                            public void onSuccess(Response<String> response) {
-                                String sortJson  = response.body();
+                            public void onSuccess(String body) {
+                                String sortJson  = body;
                                 trace("sort", sourceBean, "原始返回 homeContent", sortJson);
                                 if (sortJson != null) {
                                     final AbsSortXml sortXml = sortJson(sortResult, sortJson);
@@ -489,9 +469,8 @@ public class SourceViewModel extends ViewModel {
                             }
 
                             @Override
-                            public void onError(Response<String> response) {
-                                super.onError(response);
-                                trace("sort", sourceBean, "异常", "http=" + response.code() + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
+                            public void onError(int code) {
+                                trace("sort", sourceBean, "异常", "http=" + code + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                                 postSortResult(sourceKey, null);
                             }
                         });
@@ -510,8 +489,8 @@ public class SourceViewModel extends ViewModel {
 
                         @Override
                         public void onResponse(@NonNull Call call, @NonNull okhttp3.Response response) throws IOException {
-                            assert response.body() != null;
-                            String sortJson = response.body().string();
+                            assert body != null;
+                            String sortJson = body.string();
                             final AbsSortXml sortXml = sortJson(sortResult, sortJson);
                             attachSortSource(sourceKey, sortXml);
                             if (sortXml != null && Hawk.get(HawkConfig.HOME_REC, HawkConfig.DEFAULT_HOME_REC) == 1) {
@@ -588,32 +567,24 @@ public class SourceViewModel extends ViewModel {
             });
             listTasks.put(homeSourceBean.getKey(), task);
         } else if (type == 0 || type == 1) {
-            OkGo.<String>get(homeSourceBean.getApi())
+            OkGoHelper.get(homeSourceBean.getApi())
                     .tag(homeSourceBean.getKey() + "_list")
                     .params("ac", type == 0 ? "videolist" : "detail")
                     .params("t", sortData.id)
                     .params("pg", page)
                     .params(sortData.filterSelect)
                     .params("f", (sortData.filterSelect == null || sortData.filterSelect.size() <= 0) ? "" : new JSONObject(sortData.filterSelect).toString())
-                    .execute(new AbsCallback<String>() {
+                    .execute(new OkGoHelper.StringCallback() {
+
 
                         @Override
-                        public String convertResponse(okhttp3.Response response) throws Throwable {
-                            if (response.body() != null) {
-                                return response.body().string();
-                            } else {
-                                throw new IllegalStateException("网络请求错误");
-                            }
-                        }
-
-                        @Override
-                        public void onSuccess(Response<String> response) {
+                        public void onSuccess(String body) {
                             if (type == 0) {
-                                String xml = response.body();
+                                String xml = body;
                                 trace("list", homeSourceBean, "原始返回 categoryContent", xml);
                                 xml(listResult, xml, homeSourceBean.getKey());
                             } else {
-                                String json = response.body();
+                                String json = body;
                                 trace("list", homeSourceBean, "原始返回 categoryContent", json);
                                 json(listResult, json, homeSourceBean.getKey());
                             }
@@ -621,9 +592,8 @@ public class SourceViewModel extends ViewModel {
                         }
 
                         @Override
-                        public void onError(Response<String> response) {
-                            super.onError(response);
-                            trace("list", homeSourceBean, "异常", "http=" + response.code() + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
+                        public void onError(int code) {
+                            trace("list", homeSourceBean, "异常", "http=" + code + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                             listResult.postValue(null);
                         }
                     });
@@ -642,7 +612,7 @@ public class SourceViewModel extends ViewModel {
                 ext = Base64.encodeToString("{}".getBytes(), Base64.DEFAULT |  Base64.NO_WRAP);
             }
 
-            GetRequest<String> request = OkGo.<String>get(homeSourceBean.getApi())
+            OkGoHelper.GetRequest request = OkGoHelper.get(homeSourceBean.getApi())
                     .tag(homeSourceBean.getKey() + "_list")
                     .params("ac", "detail")
                     .params("filter", "true")
@@ -653,33 +623,19 @@ public class SourceViewModel extends ViewModel {
             if (extend != null && !extend.isEmpty()) {
                 request.params("extend", extend);
             }
-            request.execute(new AbsCallback<String>() {
-                        @Override
-                        public String convertResponse(okhttp3.Response response) throws Throwable {
-                            try {
-                                if (response.body() != null) {
-                                    return response.body().string();
-                                } else {
-                                    throw new IllegalStateException("网络请求错误，response body 为 null");
-                                }
-                            } catch (Exception e) {
-                                LOG.i("echo-list: convertResponse error"+ e.getMessage());
-                                throw e;  // 重新抛出异常
-                            }
-                        }
+            request.execute(new OkGoHelper.StringCallback() {
 
                         @Override
-                        public void onSuccess(Response<String> response) {
-                            String json = response.body();
+                        public void onSuccess(String body) {
+                            String json = body;
                             trace("list", homeSourceBean, "原始返回 categoryContent", json);
                             json(listResult, json, homeSourceBean.getKey());
                             trace("list", homeSourceBean, "解析完成", "elapsedMs=" + (System.currentTimeMillis() - startedAt));
                         }
 
                         @Override
-                        public void onError(Response<String> response) {
-                            super.onError(response);
-                            trace("list", homeSourceBean, "异常", "http=" + response.code() + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
+                        public void onError(int code) {
+                            trace("list", homeSourceBean, "异常", "http=" + code + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                             listResult.postValue(null);
                         }
                     });
@@ -736,7 +692,7 @@ public class SourceViewModel extends ViewModel {
                 }
             });
         } else if (type == 0 || type == 1) {
-            GetRequest<String> request = OkGo.<String>get(sourceBean.getApi())
+            OkGoHelper.GetRequest request = OkGoHelper.get(sourceBean.getApi())
                     .tag(sourceBean.getKey() + "_folder")
                     .params("ac", type == 0 ? "videolist" : "detail")
                     .params("t", id)
@@ -745,25 +701,19 @@ public class SourceViewModel extends ViewModel {
             if (!extendParams.isEmpty()) {
                 request.params("f", new JSONObject(extendParams).toString());
             }
-            request.execute(new AbsCallback<String>() {
-                @Override
-                public String convertResponse(okhttp3.Response response) throws Throwable {
-                    if (response.body() != null) return response.body().string();
-                    throw new IllegalStateException("网络请求错误");
-                }
+            request.execute(new OkGoHelper.StringCallback() {
 
                 @Override
-                public void onSuccess(Response<String> response) {
-                    trace("list", sourceBean, "原始返回 categoryContent", response.body());
-                    if (type == 0) xml(listResult, response.body(), sourceBean.getKey());
-                    else json(listResult, response.body(), sourceBean.getKey());
+                public void onSuccess(String body) {
+                    trace("list", sourceBean, "原始返回 categoryContent", body);
+                    if (type == 0) xml(listResult, body, sourceBean.getKey());
+                    else json(listResult, body, sourceBean.getKey());
                     trace("list", sourceBean, "解析完成", "elapsedMs=" + (System.currentTimeMillis() - startedAt));
                 }
 
                 @Override
-                public void onError(Response<String> response) {
-                    super.onError(response);
-                    trace("list", sourceBean, "异常", "http=" + response.code() + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
+                public void onError(int code) {
+                    trace("list", sourceBean, "异常", "http=" + code + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                     listResult.postValue(null);
                 }
             });
@@ -777,7 +727,7 @@ public class SourceViewModel extends ViewModel {
             } catch (UnsupportedEncodingException e) {
                 ext = Base64.encodeToString("{}".getBytes(), Base64.DEFAULT | Base64.NO_WRAP);
             }
-            GetRequest<String> request = OkGo.<String>get(sourceBean.getApi())
+            OkGoHelper.GetRequest request = OkGoHelper.get(sourceBean.getApi())
                     .tag(sourceBean.getKey() + "_folder")
                     .params("ac", "detail")
                     .params("filter", "true")
@@ -785,24 +735,18 @@ public class SourceViewModel extends ViewModel {
                     .params("pg", pg)
                     .params("ext", ext);
             if (!TextUtils.isEmpty(extend)) request.params("extend", extend);
-            request.execute(new AbsCallback<String>() {
-                @Override
-                public String convertResponse(okhttp3.Response response) throws Throwable {
-                    if (response.body() != null) return response.body().string();
-                    throw new IllegalStateException("网络请求错误");
-                }
+            request.execute(new OkGoHelper.StringCallback() {
 
                 @Override
-                public void onSuccess(Response<String> response) {
-                    trace("list", sourceBean, "原始返回 categoryContent", response.body());
-                    json(listResult, response.body(), sourceBean.getKey());
+                public void onSuccess(String body) {
+                    trace("list", sourceBean, "原始返回 categoryContent", body);
+                    json(listResult, body, sourceBean.getKey());
                     trace("list", sourceBean, "解析完成", "elapsedMs=" + (System.currentTimeMillis() - startedAt));
                 }
 
                 @Override
-                public void onError(Response<String> response) {
-                    super.onError(response);
-                    trace("list", sourceBean, "异常", "http=" + response.code() + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
+                public void onError(int code) {
+                    trace("list", sourceBean, "异常", "http=" + code + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                     listResult.postValue(null);
                 }
             });
@@ -861,30 +805,22 @@ public class SourceViewModel extends ViewModel {
             };
             spThreadPool.execute(waitResponse);
         } else if (type == 0 || type == 1) {
-            OkGo.<String>get(sourceBean.getApi())
+            OkGoHelper.get(sourceBean.getApi())
                     .tag("detail")
                     .params("ac", sourceBean.getType() == 0 ? "videolist" : "detail")
                     .params("ids", TextUtils.join(",", ids))
-                    .execute(new AbsCallback<String>() {
+                    .execute(new OkGoHelper.StringCallback() {
+
 
                         @Override
-                        public String convertResponse(okhttp3.Response response) throws Throwable {
-                            if (response.body() != null) {
-                                return response.body().string();
-                            } else {
-                                throw new IllegalStateException("网络请求错误");
-                            }
-                        }
-
-                        @Override
-                        public void onSuccess(Response<String> response) {
+                        public void onSuccess(String body) {
                             AbsXml absXml;
                             if (sourceBean.getType() == 0) {
-                                String xml = response.body();
+                                String xml = body;
                                 trace("home-rec", sourceBean, "原始返回 homeVideoContent", xml);
                                 absXml = xml(null, xml, sourceBean.getKey());
                             } else {
-                                String json = response.body();
+                                String json = body;
                                 trace("home-rec", sourceBean, "原始返回 homeVideoContent", json);
                                 absXml = json(null, json, sourceBean.getKey());
                             }
@@ -897,8 +833,7 @@ public class SourceViewModel extends ViewModel {
                         }
 
                         @Override
-                        public void onError(Response<String> response) {
-                            super.onError(response);
+                        public void onError(int code) {
                             callback.done(null);
                         }
                     });
@@ -991,7 +926,7 @@ public class SourceViewModel extends ViewModel {
             String extend=sourceBean.getExt();
             extend=fallback ? getFixUrl(extend, 6) : getFixUrl(extend);
 
-            GetRequest<String> request = OkGo.<String>get(sourceBean.getApi())
+            OkGoHelper.GetRequest request = OkGoHelper.get(sourceBean.getApi())
                     .tag("detail")
                     .params("ac", type == 0 ? "videolist" : "detail")
                     .params("ids", id);
@@ -999,25 +934,17 @@ public class SourceViewModel extends ViewModel {
             if (extend != null && !extend.isEmpty()) {
                 request.params("extend", extend);
             }
-            request.execute(new AbsCallback<String>() {
+            request.execute(new OkGoHelper.StringCallback() {
+
 
                         @Override
-                        public String convertResponse(okhttp3.Response response) throws Throwable {
-                            if (response.body() != null) {
-                                return response.body().string();
-                            } else {
-                                throw new IllegalStateException("网络请求错误");
-                            }
-                        }
-
-                        @Override
-                        public void onSuccess(Response<String> response) {
+                        public void onSuccess(String body) {
                             if (type == 0) {
-                                String xml = response.body();
+                                String xml = body;
                                 trace("detail", sourceBean, "原始返回 detailContent", xml);
                                 postDetailResponse(xml, sourceBean, id, true);
                             } else {
-                                String json = response.body();
+                                String json = body;
                                 trace("detail", sourceBean, "原始返回 detailContent", json);
                                 postDetailResponse(json, sourceBean, id, false);
                             }
@@ -1025,9 +952,8 @@ public class SourceViewModel extends ViewModel {
                         }
 
                         @Override
-                        public void onError(Response<String> response) {
-                            super.onError(response);
-                            trace("detail", sourceBean, "异常", "http=" + response.code() + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
+                        public void onError(int code) {
+                            trace("detail", sourceBean, "异常", "http=" + code + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                             postDetailResponse("", sourceBean, id, false);
                         }
                     });
@@ -1165,28 +1091,20 @@ public class SourceViewModel extends ViewModel {
                 json(result, "", sourceBean.getKey(), searchToken);
             }
         } else if (type == 0 || type == 1) {
-            OkGo.<String>get(sourceBean.getApi())
+            OkGoHelper.get(sourceBean.getApi())
                     .params("wd", wd)
                     .params(type == 1 ? "ac" : null, type == 1 ? "detail" : null)
                     .tag(requestTag)
-                    .execute(new AbsCallback<String>() {
-                        @Override
-                        public String convertResponse(okhttp3.Response response) throws Throwable {
-                            if (response.body() != null) {
-                                return response.body().string();
-                            } else {
-                                throw new IllegalStateException("网络请求错误");
-                            }
-                        }
+                    .execute(new OkGoHelper.StringCallback() {
 
                         @Override
-                        public void onSuccess(Response<String> response) {
+                        public void onSuccess(String body) {
                             if (type == 0) {
-                                String xml = response.body();
+                                String xml = body;
                                 trace("search", sourceBean, "原始返回 searchContent", xml);
                                 xml(result, xml, sourceBean.getKey(), searchToken);
                             } else {
-                                String json = response.body();
+                                String json = body;
                                 trace("search", sourceBean, "原始返回 searchContent", json);
                                 json(result, json, sourceBean.getKey(), searchToken);
                             }
@@ -1194,9 +1112,8 @@ public class SourceViewModel extends ViewModel {
                         }
 
                         @Override
-                        public void onError(Response<String> response) {
-                            super.onError(response);
-                            trace("search", sourceBean, "异常", "http=" + response.code() + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
+                        public void onError(int code) {
+                            trace("search", sourceBean, "异常", "http=" + code + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                             postEmptySearchResult(result, sourceBean.getKey(), searchToken);
                         }
                     });
@@ -1207,7 +1124,7 @@ public class SourceViewModel extends ViewModel {
                 public void run() {
             String extend=sourceBean.getExt();
             extend=getFixUrlDirect(extend);
-            GetRequest<String> request = OkGo.<String>get(sourceBean.getApi())
+            OkGoHelper.GetRequest request = OkGoHelper.get(sourceBean.getApi())
                     .tag(requestTag)
                     .params("wd", searchWd)
                     .params("ac" ,"detail")
@@ -1216,30 +1133,20 @@ public class SourceViewModel extends ViewModel {
             if (extend != null && !extend.isEmpty()) {
                 request.params("extend", extend);
             }
-            request.execute(new AbsCallback<String>() {
-                    @Override
-                    public String convertResponse(okhttp3.Response response) throws Throwable {
-                        if (response.body() != null) {
-                            return response.body().string();
-                        } else {
-                            LOG.i("echo-t4 search-网络请求错误");
-                            throw new IllegalStateException("网络请求错误");
-                        }
-                    }
+            request.execute(new OkGoHelper.StringCallback() {
 
                     @Override
-                    public void onSuccess(Response<String> response) {
-                            String json = response.body();
+                    public void onSuccess(String body) {
+                            String json = body;
                             trace("search", sourceBean, "原始返回 searchContent", json);
                             json(result, json, sourceBean.getKey(), searchToken);
                             trace("search", sourceBean, "解析完成", "elapsedMs=" + (System.currentTimeMillis() - startedAt));
                     }
 
                     @Override
-                    public void onError(Response<String> response) {
+                    public void onError(int code) {
                         LOG.i("echo-t4 search-onError");
-                        trace("search", sourceBean, "异常", "http=" + response.code() + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
-                        super.onError(response);
+                        trace("search", sourceBean, "异常", "http=" + code + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                         postEmptySearchResult(result, sourceBean.getKey(), searchToken);
                     }
                 });
@@ -1274,28 +1181,20 @@ public class SourceViewModel extends ViewModel {
                 postEmptySearchResult(quickSearchResult, sourceBean.getKey(), searchToken);
             }
         } else if (type == 0 || type == 1) {
-            OkGo.<String>get(sourceBean.getApi())
+            OkGoHelper.get(sourceBean.getApi())
                     .params("wd", wd)
                     .params(type == 1 ? "ac" : null, type == 1 ? "detail" : null)
                     .tag("quick_search")
-                    .execute(new AbsCallback<String>() {
-                        @Override
-                        public String convertResponse(okhttp3.Response response) throws Throwable {
-                            if (response.body() != null) {
-                                return response.body().string();
-                            } else {
-                                throw new IllegalStateException("网络请求错误");
-                            }
-                        }
+                    .execute(new OkGoHelper.StringCallback() {
 
                         @Override
-                        public void onSuccess(Response<String> response) {
+                        public void onSuccess(String body) {
                             if (type == 0) {
-                                String xml = response.body();
+                                String xml = body;
                                 trace("quick-search", sourceBean, "原始返回 searchContent", xml);
                                 xml(quickSearchResult, xml, sourceBean.getKey(), searchToken);
                             } else {
-                                String json = response.body();
+                                String json = body;
                                 trace("quick-search", sourceBean, "原始返回 searchContent", json);
                                 json(quickSearchResult, json, sourceBean.getKey(), searchToken);
                             }
@@ -1303,9 +1202,8 @@ public class SourceViewModel extends ViewModel {
                         }
 
                         @Override
-                        public void onError(Response<String> response) {
-                            super.onError(response);
-                            trace("quick-search", sourceBean, "异常", "http=" + response.code() + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
+                        public void onError(int code) {
+                            trace("quick-search", sourceBean, "异常", "http=" + code + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                             postEmptySearchResult(quickSearchResult, sourceBean.getKey(), searchToken);
                         }
                     });
@@ -1317,7 +1215,7 @@ public class SourceViewModel extends ViewModel {
             String extend=sourceBean.getExt();
             extend=getFixUrlDirect(extend);
 
-            GetRequest<String> request = OkGo.<String>get(sourceBean.getApi())
+            OkGoHelper.GetRequest request = OkGoHelper.get(sourceBean.getApi())
                     .tag("search")
                     .params("wd", searchWd)
                     .params("ac" ,"detail")
@@ -1326,28 +1224,19 @@ public class SourceViewModel extends ViewModel {
             if (extend != null && !extend.isEmpty()) {
                 request.params("extend", extend);
             }
-            request.execute(new AbsCallback<String>() {
-                    @Override
-                    public String convertResponse(okhttp3.Response response) throws Throwable {
-                        if (response.body() != null) {
-                            return response.body().string();
-                        } else {
-                            throw new IllegalStateException("网络请求错误");
-                        }
-                    }
+            request.execute(new OkGoHelper.StringCallback() {
 
                     @Override
-                    public void onSuccess(Response<String> response) {
-                        String json = response.body();
+                    public void onSuccess(String body) {
+                        String json = body;
                         trace("quick-search", sourceBean, "原始返回 searchContent", json);
                         json(quickSearchResult, json, sourceBean.getKey(), searchToken);
                         trace("quick-search", sourceBean, "解析完成", "elapsedMs=" + (System.currentTimeMillis() - startedAt));
                     }
 
                     @Override
-                    public void onError(Response<String> response) {
-                        super.onError(response);
-                        trace("quick-search", sourceBean, "异常", "http=" + response.code() + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
+                    public void onError(int code) {
+                        trace("quick-search", sourceBean, "异常", "http=" + code + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                         postEmptySearchResult(quickSearchResult, sourceBean.getKey(), searchToken);
                     }
                 });
@@ -1472,7 +1361,7 @@ public class SourceViewModel extends ViewModel {
             String extend=sourceBean.getExt();
             extend=getFixUrl(extend);
 
-            GetRequest<String> request = OkGo.<String>get(sourceBean.getApi())
+            OkGoHelper.GetRequest request = OkGoHelper.get(sourceBean.getApi())
                     .tag("play")
                     .params("play", requestUrl)
                     .params("flag" ,playFlag);
@@ -1480,19 +1369,11 @@ public class SourceViewModel extends ViewModel {
             if (extend != null && !extend.isEmpty()) {
                 request.params("extend", extend);
             }
-            request.execute(new AbsCallback<String>() {
-                    @Override
-                    public String convertResponse(okhttp3.Response response) throws Throwable {
-                        if (response.body() != null) {
-                            return response.body().string();
-                        } else {
-                            throw new IllegalStateException("网络请求错误");
-                        }
-                    }
+            request.execute(new OkGoHelper.StringCallback() {
 
                     @Override
-                    public void onSuccess(Response<String> response) {
-                        String json = response.body();
+                    public void onSuccess(String body) {
+                        String json = body;
                         trace("play", sourceBean, "原始返回 playerContent", json);
                         try {
                             JSONObject result = normalizePlayerResult(new JSONObject(json));
@@ -1511,9 +1392,8 @@ public class SourceViewModel extends ViewModel {
                     }
 
                     @Override
-                    public void onError(Response<String> response) {
-                        super.onError(response);
-                        trace("play", sourceBean, "异常", "http=" + response.code() + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
+                    public void onError(int code) {
+                        trace("play", sourceBean, "异常", "http=" + code + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                         postPlayResult(requestSeq, pushFallbackResult);
                     }
                 });
@@ -2002,12 +1882,12 @@ public class SourceViewModel extends ViewModel {
             ids.add(url);
             data = json(null, ApiConfig.get().getCSP(source).detailContent(ids), source.getKey());
         } else if (source.getType() == 0 || source.getType() == 1 || source.getType() == 4) {
-            GetRequest<String> request = OkGo.<String>get(source.getApi())
+            OkGoHelper.GetRequest request = OkGoHelper.get(source.getApi())
                     .params("ac", source.getType() == 0 ? "videolist" : "detail")
                     .params("ids", url);
             if (!TextUtils.isEmpty(source.getExt())) request.params("extend", getFixUrlDirect(source.getExt()));
             try (okhttp3.Response response = request.execute()) {
-                String body = response.body() == null ? "" : response.body().string();
+                String body = body == null ? "" : body.string();
                 data = source.getType() == 0 ? xml(null, body, source.getKey()) : json(null, body, source.getKey());
             }
         }

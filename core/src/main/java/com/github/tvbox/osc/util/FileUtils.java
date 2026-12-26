@@ -10,7 +10,6 @@ import com.github.tvbox.osc.base.App;
 import com.github.tvbox.osc.server.ControlManager;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import com.lzy.okgo.OkGo;
 import com.orhanobut.hawk.Hawk;
 
 import org.json.JSONObject;
@@ -186,7 +185,7 @@ public class FileUtils {
             File parent = file.getParentFile();
             if (parent != null && !parent.exists()) parent.mkdirs();
             if (temp.exists()) temp.delete();
-            response = OkGo.<File>get(url).execute();
+            response = OkGoHelper.executeGet(url, null);
             if (managedLocal && !response.isSuccessful()) throw new IOException("本地资源读取失败：HTTP " + response.code());
             if (response.body() == null) {
                 if (managedLocal) throw new IOException("本地配置资源没有返回内容");

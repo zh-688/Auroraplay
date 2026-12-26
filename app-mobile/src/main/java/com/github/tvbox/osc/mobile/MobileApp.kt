@@ -40,7 +40,7 @@ class MobileApp : App() {
         if (BuildConfig.DEBUG) {
             runCatching { WebView.setWebContentsDebuggingEnabled(true) }
         }
-        // 用 Ktor 引擎：Coil 的 okhttp 集成要 4.x，core 的 OkGo 要 3.x，同包名冲突
+        // 封面走 Ktor 引擎；OkGo 已删，Coil 切 OkHttp 共用代理/DNS 是下一批候选，先不动封面链路
         SingletonImageLoader.setSafe { context ->
             ImageLoader.Builder(context)
                 // 目录沿用 Coil 默认的 coil3_disk_cache，旧图不丢；上限由「存储与缓存」页设置（默认 512MB，重启生效）。

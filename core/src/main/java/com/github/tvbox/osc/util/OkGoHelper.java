@@ -13,10 +13,6 @@ import com.github.tvbox.osc.util.SSL.SSLSocketFactoryCompat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.lzy.okgo.OkGo;
-import com.lzy.okgo.https.HttpsUtils;
-import com.lzy.okgo.interceptor.HttpLoggingInterceptor;
-import com.lzy.okgo.model.HttpHeaders;
 import com.orhanobut.hawk.Hawk;
 
 import java.io.File;
@@ -33,17 +29,28 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import java.util.concurrent.TimeUnit;
-import java.util.logging.Level;
 
 import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.X509TrustManager;
 
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+
+import java.io.IOException;
+import java.util.LinkedHashMap;
+
 import okhttp3.Cache;
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.Interceptor;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 import okhttp3.Dns;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.dnsoverhttps.DnsOverHttps;
-import okhttp3.internal.Version;
 import xyz.doikki.videoplayer.exo.ExoMediaSourceHelper;
 
 
@@ -79,15 +86,7 @@ public class OkGoHelper {
     static void initExoOkHttpClient() {
         OkHttpClient base = getDefaultClient();
         OkHttpClient.Builder builder = base != null ? base.newBuilder() : new OkHttpClient.Builder();
-        HttpLoggingInterceptor loggingInterceptor = new HttpLoggingInterceptor("OkExoPlayer");
-
-        if (Hawk.get(HawkConfig.DEBUG_OPEN, false)) {
-            loggingInterceptor.setPrintLevel(HttpLoggingInterceptor.Level.BODY);
-            loggingInterceptor.setColorLevel(Level.INFO);
-        } else {
-            loggingInterceptor.setPrintLevel(HttpLoggingInterceptor.Level.NONE);
-            loggingInterceptor.setColorLevel(Level.OFF);
-        }
+        Interceptor loggingInterceptor = debugLoggingInterceptor("OkExoPlayer");
         builder.addInterceptor(loggingInterceptor);
 
         builder.retryOnConnectionFailure(true);
@@ -186,14 +185,7 @@ public class OkGoHelper {
         OkHttpClient.Builder builder = new OkHttpClient.Builder();
         builder.proxySelector(proxySelector());
         builder.proxyAuthenticator(proxyAuthenticator());
-        HttpLoggingInterceptor loggingInterceptor = new HttpLoggingInterceptor("OkExoPlayer");
-        if (Hawk.get(HawkConfig.DEBUG_OPEN, false)) {
-            loggingInterceptor.setPrintLevel(HttpLoggingInterceptor.Level.BODY);
-            loggingInterceptor.setColorLevel(Level.INFO);
-        } else {
-            loggingInterceptor.setPrintLevel(HttpLoggingInterceptor.Level.NONE);
-            loggingInterceptor.setColorLevel(Level.OFF);
-        }
+        Interceptor loggingInterceptor = debugLoggingInterceptor("OkExoPlayer");
         builder.addInterceptor(loggingInterceptor);
         // 证书严格校验(配置/源站/DoH 流量);媒体宽松只在 initExoOkHttpClient
         builder.cache(new Cache(new File(App.getInstance().getCacheDir().getAbsolutePath(), "dohcache"), 100 * 1024 * 1024));
@@ -306,15 +298,7 @@ public class OkGoHelper {
         initDnsOverHttps();
 
         OkHttpClient.Builder builder = new OkHttpClient.Builder();
-        HttpLoggingInterceptor loggingInterceptor = new HttpLoggingInterceptor("OkGo");
-
-        if (Hawk.get(HawkConfig.DEBUG_OPEN, false)) {
-            loggingInterceptor.setPrintLevel(HttpLoggingInterceptor.Level.BODY);
-            loggingInterceptor.setColorLevel(Level.INFO);
-        } else {
-            loggingInterceptor.setPrintLevel(HttpLoggingInterceptor.Level.NONE);
-            loggingInterceptor.setColorLevel(Level.OFF);
-        }
+        Interceptor loggingInterceptor = debugLoggingInterceptor("OkGo");
 
         //builder.retryOnConnectionFailure(false);
 
@@ -329,10 +313,8 @@ public class OkGoHelper {
         builder.proxyAuthenticator(proxyAuthenticator());
         // 证书严格校验(配置/源站/DoH 流量);媒体宽松只在 initExoOkHttpClient
 
-        HttpHeaders.setUserAgent(Version.userAgent());
 
         OkHttpClient okHttpClient = builder.build();
-        OkGo.getInstance().setOkHttpClient(okHttpClient);
 
         defaultClient = okHttpClient;
 
@@ -347,15 +329,7 @@ public class OkGoHelper {
         initDnsOverHttps();
 
         OkHttpClient.Builder builder = new OkHttpClient.Builder();
-        HttpLoggingInterceptor loggingInterceptor = new HttpLoggingInterceptor("OkGo");
-
-        if (Hawk.get(HawkConfig.DEBUG_OPEN, false)) {
-            loggingInterceptor.setPrintLevel(HttpLoggingInterceptor.Level.BODY);
-            loggingInterceptor.setColorLevel(Level.INFO);
-        } else {
-            loggingInterceptor.setPrintLevel(HttpLoggingInterceptor.Level.NONE);
-            loggingInterceptor.setColorLevel(Level.OFF);
-        }
+        Interceptor loggingInterceptor = debugLoggingInterceptor("OkGo");
 
         builder.addInterceptor(loggingInterceptor);
 
@@ -368,10 +342,8 @@ public class OkGoHelper {
         builder.proxyAuthenticator(proxyAuthenticator());
         // 证书严格校验(配置/源站/DoH 流量);媒体宽松只在 initExoOkHttpClient
 
-        HttpHeaders.setUserAgent(Version.userAgent());
 
         OkHttpClient okHttpClient = builder.build();
-        OkGo.getInstance().setOkHttpClient(okHttpClient);
 
         defaultClient = okHttpClient;
 
@@ -404,9 +376,129 @@ public class OkGoHelper {
                     };
             final SSLSocketFactory sslSocketFactory = new SSLSocketFactoryCompat(trustAllCert);
             builder.sslSocketFactory(sslSocketFactory, trustAllCert);
-            builder.hostnameVerifier(HttpsUtils.UnSafeHostnameVerifier);
+            builder.hostnameVerifier((hostname, session) -> true);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
+    }
+
+    // ---- 原 OkGo 封装的等价替代:同一 defaultClient、回调回主线程、按 tag 取消 ----
+    // OkGo 已删除;这里只保留实际用到的 GET 字符串请求/同步 GET/按 tag 取消。
+
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+    private static final Set<Call> IN_FLIGHT = ConcurrentHashMap.newKeySet();
+
+    public interface StringCallback {
+        void onSuccess(String body);
+        void onError(int code);
+    }
+
+    public static GetRequest get(String url) {
+        return new GetRequest(url);
+    }
+
+    public static final class GetRequest {
+        private final String url;
+        private Object tag;
+        private final LinkedHashMap<String, String> params = new LinkedHashMap<>();
+
+        private GetRequest(String url) {
+            this.url = url;
+        }
+
+        public GetRequest tag(Object tag) {
+            this.tag = tag;
+            return this;
+        }
+
+        public GetRequest params(String key, Object value) {
+            if (key != null && value != null) params.put(key, String.valueOf(value));
+            return this;
+        }
+
+        public GetRequest params(Map<String, ?> map) {
+            if (map != null) {
+                for (Map.Entry<String, ?> entry : map.entrySet()) params(entry.getKey(), entry.getValue());
+            }
+            return this;
+        }
+
+        public void execute(StringCallback callback) {
+            HttpUrl parsed = url == null ? null : HttpUrl.parse(url);
+            if (parsed == null) {
+                MAIN_HANDLER.post(() -> callback.onError(-1));
+                return;
+            }
+            HttpUrl.Builder urlBuilder = parsed.newBuilder();
+            for (Map.Entry<String, String> entry : params.entrySet()) {
+                urlBuilder.addQueryParameter(entry.getKey(), entry.getValue());
+            }
+            Request request = new Request.Builder().url(urlBuilder.build()).tag(tag).get().build();
+            OkHttpClient client = defaultClient != null ? defaultClient : new OkHttpClient();
+            Call call = client.newCall(request);
+            IN_FLIGHT.add(call);
+            call.enqueue(new Callback() {
+                @Override
+                public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                    IN_FLIGHT.remove(call);
+                    MAIN_HANDLER.post(() -> callback.onError(-1));
+                }
+
+                @Override
+                public void onResponse(@NonNull Call call, @NonNull Response response) {
+                    IN_FLIGHT.remove(call);
+                    int code = response.code();
+                    if (!response.isSuccessful()) {
+                        response.close();
+                        MAIN_HANDLER.post(() -> callback.onError(code));
+                        return;
+                    }
+                    String body;
+                    try {
+                        ResponseBody responseBody = response.body();
+                        if (responseBody == null) throw new IOException("empty body");
+                        body = responseBody.string();
+                    } catch (Throwable th) {
+                        response.close();
+                        MAIN_HANDLER.post(() -> callback.onError(code));
+                        return;
+                    }
+                    MAIN_HANDLER.post(() -> callback.onSuccess(body));
+                }
+            });
+        }
+    }
+
+    /** 按 tag 取消本封装发出的请求;与原 OkGo.cancelTag 语义一致,回调仍会走 onError。 */
+    public static void cancelTag(Object tag) {
+        if (tag == null) return;
+        for (Call call : IN_FLIGHT) {
+            if (tag.equals(call.request().tag())) call.cancel();
+        }
+    }
+
+    /** 同步 GET(原 OkGo execute);调用方负责关闭返回的 Response。 */
+    public static Response executeGet(String url, Map<String, String> headers) throws IOException {
+        Request.Builder builder = new Request.Builder().url(url).get();
+        if (headers != null) {
+            for (Map.Entry<String, String> entry : headers.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null) builder.header(entry.getKey(), entry.getValue());
+            }
+        }
+        OkHttpClient client = defaultClient != null ? defaultClient : new OkHttpClient();
+        return client.newCall(builder.build()).execute();
+    }
+
+    /** 调试日志开关打开时记录方法/地址/状态码/耗时;关闭时直通,不再依赖 OkGo 的日志拦截器。 */
+    private static Interceptor debugLoggingInterceptor(String tag) {
+        boolean debug = Hawk.get(HawkConfig.DEBUG_OPEN, false);
+        return chain -> {
+            if (!debug) return chain.proceed(chain.request());
+            long startedAt = System.currentTimeMillis();
+            Response response = chain.proceed(chain.request());
+            Log.i(tag, chain.request().method() + " " + chain.request().url()
+                    + " -> " + response.code() + " " + (System.currentTimeMillis() - startedAt) + "ms");
+            return response;
+        };
     }
 }

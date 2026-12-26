@@ -11,7 +11,7 @@ import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.util.HawkConfig
 import com.github.tvbox.osc.util.HistoryHelper
 import com.github.tvbox.osc.viewmodel.SourceViewModel
-import com.lzy.okgo.OkGo
+import com.github.tvbox.osc.util.OkGoHelper
 import com.orhanobut.hawk.Hawk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -579,7 +579,7 @@ class SearchViewModel : ViewModel() {
 
     /** 掐断还挂在网络上的搜索请求和搜索中的 JS 请求，详情/播放不受影响 */
     private fun cancelNetwork() {
-        runCatching { OkGo.getInstance().cancelTag(SEARCH_REQUEST_TAG) }
+        runCatching { OkGoHelper.cancelTag(SEARCH_REQUEST_TAG) }
         runCatching { JsLoader.stopSearch() }
     }
 
@@ -865,7 +865,7 @@ class SearchViewModel : ViewModel() {
         private const val DESKTOP_UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
 
-        /** core 搜索请求的 OkGo tag，暂停/换词时按它掐断 */
+        /** core 搜索请求的 tag，暂停/换词时按它掐断 */
         private const val SEARCH_REQUEST_TAG = "detail_fallback_search"
 
         // 并发搜索调度阈值
