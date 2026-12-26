@@ -2162,6 +2162,8 @@ private fun GestureLayer(
                 var lastAppliedLevel = Float.NaN
                 var lastAppliedVolume = -1
                 var lastHudPercent = -1
+                // 顶部死区：全屏下拉状态栏的起手在顶边内，整段拖动不判亮度/音量/退全屏
+                val topDeadPx = 24.dp.toPx()
                 detectDragGestures(
                     onDragStart = { offset ->
                         mode = 0
@@ -2209,7 +2211,7 @@ private fun GestureLayer(
                     },
                     onDrag = { change, drag ->
                         change.consume()
-                        if (start.x < 40f || start.x > size.width - 40f) return@detectDragGestures
+                        if (start.x < 40f || start.x > size.width - 40f || start.y < topDeadPx) return@detectDragGestures
                         totalDrag += drag
                         if (mode == 0) {
                             val dx = change.position.x - start.x
