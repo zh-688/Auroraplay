@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.ScrollState
@@ -645,7 +647,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                         PlaybackPrefs.reset()
                         PipController.refresh()
                         resetKey++
-                        Toast.makeText(context, "已恢复默认", Toast.LENGTH_SHORT).show()
+                        AppToast.show(context, "已恢复默认")
                     }) { Text("恢复", color = scheme.primary) }
                 },
                 dismissButton = { TextButton(onClick = { showReset = false }) { Text("取消") } },

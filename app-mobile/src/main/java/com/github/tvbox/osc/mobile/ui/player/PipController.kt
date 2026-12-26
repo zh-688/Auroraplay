@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.app.Activity
 import android.app.AppOpsManager
 import android.app.PendingIntent
@@ -18,7 +20,6 @@ import android.os.Process
 import android.provider.Settings
 import android.util.Rational
 import android.view.View
-import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -97,7 +98,7 @@ object PipController {
                 true
             }.getOrDefault(false)
         }
-        if (!opened) Toast.makeText(context, "无法打开系统设置", Toast.LENGTH_SHORT).show()
+        if (!opened) AppToast.show(context, "无法打开系统设置")
     }
 
     fun attach(activity: Activity) {
@@ -160,16 +161,16 @@ object PipController {
     fun enter(context: Context): Boolean {
         val activity = activityRef?.get() ?: return false
         if (!isSupported(context)) {
-            Toast.makeText(context, "当前设备不支持画中画", Toast.LENGTH_SHORT).show()
+            AppToast.show(context, "当前设备不支持画中画")
             return false
         }
         if (!isAllowedBySystem(context)) {
-            Toast.makeText(context, "画中画已被系统关闭，请在设置中允许", Toast.LENGTH_SHORT).show()
+            AppToast.show(context, "画中画已被系统关闭，请在设置中允许")
             openSystemSettings(context)
             return false
         }
         val ok = runCatching { activity.enterPictureInPictureMode(buildParams(activity)) }.getOrDefault(false)
-        if (!ok) Toast.makeText(context, "进入画中画失败", Toast.LENGTH_SHORT).show()
+        if (!ok) AppToast.show(context, "进入画中画失败")
         return ok
     }
 

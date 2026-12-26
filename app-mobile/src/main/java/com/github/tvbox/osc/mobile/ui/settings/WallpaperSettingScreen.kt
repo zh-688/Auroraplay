@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
-import android.widget.Toast
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ScrollState
@@ -97,7 +98,7 @@ fun WallpaperSettingScreen(
         if (uri != null) {
             scope.launch {
                 val ok = WallpaperStore.setLocalImage(context, uri)
-                Toast.makeText(context, if (ok) "已设置壁纸" else "选择图片失败", Toast.LENGTH_SHORT).show()
+                AppToast.show(context, if (ok) "已设置壁纸" else "选择图片失败")
             }
         }
     }
@@ -116,7 +117,7 @@ fun WallpaperSettingScreen(
             actions = {
                 SettingsTopAction("重置", onClick = {
                     WallpaperStore.resetToDefault()
-                    Toast.makeText(context, "已重置为默认设置", Toast.LENGTH_SHORT).show()
+                    AppToast.show(context, "已重置为默认设置")
                 })
             },
             scrollState = hubScrollState,
@@ -250,7 +251,7 @@ fun WallpaperSettingScreen(
                                     if (url.isNotEmpty()) {
                                         scope.launch {
                                             WallpaperStore.setNetworkUrl(context, url)
-                                            Toast.makeText(context, "已设置壁纸", Toast.LENGTH_SHORT).show()
+                                            AppToast.show(context, "已设置壁纸")
                                         }
                                     }
                                 }) {
@@ -275,7 +276,7 @@ fun WallpaperSettingScreen(
                                     scope.launch {
                                         WallpaperStore.setNetworkUrl(context, preset.url, preset.name)
                                         urlInput = preset.url
-                                        Toast.makeText(context, "已选择: ${preset.name}", Toast.LENGTH_SHORT).show()
+                                        AppToast.show(context, "已选择: ${preset.name}")
                                     }
                                 },
                             )
@@ -323,7 +324,7 @@ fun WallpaperSettingScreen(
                                     )
                                     .clickable {
                                         WallpaperStore.setGradientColors(preset.colors)
-                                        Toast.makeText(context, "已选择: ${preset.name}", Toast.LENGTH_SHORT).show()
+                                        AppToast.show(context, "已选择: ${preset.name}")
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -373,7 +374,7 @@ fun WallpaperSettingScreen(
                             isCurrent = isCurrentWallpaper(state, item),
                             onTap = {
                                 WallpaperStore.switchToHistoryItem(item)
-                                Toast.makeText(context, "已切换壁纸", Toast.LENGTH_SHORT).show()
+                                AppToast.show(context, "已切换壁纸")
                             },
                             onLongPress = { deleteTarget = item },
                         )
@@ -454,7 +455,7 @@ fun WallpaperSettingScreen(
                 TextButton(onClick = {
                     WallpaperStore.clearHistory()
                     showClearHistory = false
-                    Toast.makeText(context, "已清空历史", Toast.LENGTH_SHORT).show()
+                    AppToast.show(context, "已清空历史")
                 }) { Text("确定", color = scheme.primary) }
             },
             dismissButton = {
@@ -474,7 +475,7 @@ fun WallpaperSettingScreen(
                 TextButton(onClick = {
                     WallpaperStore.removeHistoryItem(target)
                     deleteTarget = null
-                    Toast.makeText(context, "已删除", Toast.LENGTH_SHORT).show()
+                    AppToast.show(context, "已删除")
                 }) { Text("删除", color = scheme.primary) }
             },
             dismissButton = {

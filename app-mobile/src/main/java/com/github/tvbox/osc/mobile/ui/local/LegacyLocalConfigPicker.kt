@@ -1,12 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.local
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -66,7 +67,7 @@ internal fun rememberLegacyLocalConfigPicker(
     suspend fun accept(config: LinkedLocalConfig) = withContext(Dispatchers.Main.immediate) {
         candidates = null
         picked(config.api, config.file.nameWithoutExtension)
-        Toast.makeText(context, "已关联原文件，继续使用原文件及其配套资源", Toast.LENGTH_LONG).show()
+        AppToast.show(context, "已关联原文件，继续使用原文件及其配套资源", long = true)
     }
 
     fun read(target: LocalConfigTarget, action: suspend () -> Unit) {

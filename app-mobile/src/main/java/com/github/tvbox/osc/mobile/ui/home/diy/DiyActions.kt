@@ -1,11 +1,12 @@
 package com.github.tvbox.osc.mobile.ui.home.diy
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
-import android.widget.Toast
 import com.github.tvbox.osc.mobile.ui.home.rfw.RfwLint
 import com.github.tvbox.osc.mobile.ui.home.rfw.RfwTheme
 import com.github.tvbox.osc.mobile.ui.home.rfw.RfwThemeStore
@@ -136,5 +137,5 @@ widget root = Container(
         return theme
     }
 
-    fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    fun toast(context: Context, text: String) = AppToast.show(context, text)
 }

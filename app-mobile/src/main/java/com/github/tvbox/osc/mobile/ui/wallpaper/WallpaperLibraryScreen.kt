@@ -1,7 +1,8 @@
 package com.github.tvbox.osc.mobile.ui.wallpaper
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -260,14 +261,14 @@ fun WallpaperLibraryScreen(
                         onTap = {
                             val url = WallpaperLibraryApi.extractImageUrl(item)
                             if (url.isNullOrEmpty()) {
-                                Toast.makeText(context, "无法获取图片地址", Toast.LENGTH_SHORT).show()
+                                AppToast.show(context, "无法获取图片地址")
                             } else {
                                 val title = WallpaperLibraryApi.itemTitle(item).ifEmpty { "壁纸" }
                                 scope.launch {
                                     WallpaperStore.setNetworkUrl(context, url, title)
                                     WallpaperStore.setType(WallpaperType.NETWORK)
                                     if (!WallpaperStore.state.value.enabled) WallpaperStore.setEnabled(true)
-                                    Toast.makeText(context, "已设为壁纸", Toast.LENGTH_SHORT).show()
+                                    AppToast.show(context, "已设为壁纸")
                                 }
                             }
                         },

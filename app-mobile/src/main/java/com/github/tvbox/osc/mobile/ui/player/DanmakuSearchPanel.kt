@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.EmptyState
+
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -471,7 +475,7 @@ internal fun DanmakuSearchSheet(
     fun performSearch() {
         val word = keyword.trim()
         if (word.isEmpty()) {
-            Toast.makeText(context, "请输入搜索关键词", Toast.LENGTH_SHORT).show()
+            AppToast.show(context, "请输入搜索关键词")
             return
         }
         keyboard?.hide()
@@ -494,7 +498,7 @@ internal fun DanmakuSearchSheet(
         }
         val apis = apiSources.filter { it.id in selectedApiIds }
         if (apis.isEmpty()) {
-            Toast.makeText(context, "请至少选择一个弹幕源", Toast.LENGTH_SHORT).show()
+            AppToast.show(context, "请至少选择一个弹幕源")
             return
         }
         searching = true
@@ -1153,7 +1157,7 @@ private fun DanmakuSearchDetail(
                     .padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(24.dp)) {
+                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "返回",
@@ -1202,7 +1206,7 @@ private fun DanmakuSearchDetail(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onToggleTitleFormat, modifier = Modifier.size(28.dp)) {
+                IconButton(onClick = onToggleTitleFormat, modifier = Modifier.size(40.dp)) {
                     Icon(
                         imageVector = if (useSimpleTitle) Icons.Rounded.TextFields else Icons.Rounded.Numbers,
                         contentDescription = if (useSimpleTitle) "切换完整标题" else "切换简洁标题",
@@ -1218,7 +1222,7 @@ private fun DanmakuSearchDetail(
                     }
 
                     episodes == null || episodes.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("暂无集数", fontSize = 13.sp, color = scheme.onSurfaceVariant)
+                        EmptyState(Icons.Rounded.SearchOff, "暂无集数", compact = true)
                     }
 
                     else -> {

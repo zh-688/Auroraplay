@@ -2482,7 +2482,15 @@ private fun PlaybackParamsOsd(
     Column(
         modifier
             .windowInsetsPadding(safeInsets)
-            .padding(start = 12.dp, top = if (controlsVisible) 72.dp else 44.dp)
+            .padding(
+                start = 12.dp,
+                // 控件隐藏时左上角还有 OSD 标题/分辨率两行，参数框下移避开重叠
+                top = when {
+                    controlsVisible -> 72.dp
+                    session.osdTitle -> 64.dp
+                    else -> 44.dp
+                },
+            )
             .widthIn(max = 340.dp)
             .heightIn(max = 480.dp)
             .clipToBounds()

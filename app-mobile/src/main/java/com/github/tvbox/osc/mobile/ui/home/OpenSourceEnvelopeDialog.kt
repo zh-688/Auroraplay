@@ -1,10 +1,11 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.view.WindowManager
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -195,7 +196,7 @@ fun OpenSourceEnvelopeDialog(
 
     val openUrl: (String) -> Unit = { url ->
         runCatching { uriHandler.openUri(url) }.onFailure {
-            Toast.makeText(context, "无法打开链接，已复制到剪贴板", Toast.LENGTH_SHORT).show()
+            AppToast.show(context, "无法打开链接，已复制到剪贴板")
             copyToClipboard(context, url)
         }
     }
@@ -340,7 +341,7 @@ fun OpenSourceEnvelopeDialog(
                     onOpenUrl = openUrl,
                     onCopyUrl = { url ->
                         copyToClipboard(context, url)
-                        Toast.makeText(context, "链接已复制", Toast.LENGTH_SHORT).show()
+                        AppToast.show(context, "链接已复制")
                     },
                     onStarRepo = { openUrl(REPO_MAIN_URL) },
                     onKeepForLater = onKeepForLater,

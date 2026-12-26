@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
-import android.widget.Toast
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,7 +63,7 @@ internal fun AboutDialog(
     val uriHandler = LocalUriHandler.current
     val openLink: (String) -> Unit = { url ->
         runCatching { uriHandler.openUri(url) }.onFailure {
-            Toast.makeText(context, "无法打开链接，请使用浏览器访问项目地址", Toast.LENGTH_SHORT).show()
+            AppToast.show(context, "无法打开链接，请使用浏览器访问项目地址")
         }
     }
 

@@ -1,9 +1,10 @@
 package com.github.tvbox.osc.mobile.data.action
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.widget.Toast
 import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.bean.SourceBean
@@ -279,7 +280,7 @@ object MobileActionHandler {
 
     private fun toast(text: String) {
         if (text.isBlank()) return
-        Toast.makeText(App.getInstance(), text, Toast.LENGTH_SHORT).show()
+        AppToast.show(App.getInstance(), text)
     }
 
     private fun JsonObject.str(key: String): String =

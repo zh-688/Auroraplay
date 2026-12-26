@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.graphics.Color
 import android.content.ClipData
 import android.content.Context
@@ -11,7 +13,6 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
@@ -68,7 +69,7 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
                         File(dir, failure.filename).apply { writeText(report) }
                     }
                 }
-                if (file == null) Toast.makeText(this@MainActivity, "诊断报告已保存", Toast.LENGTH_SHORT).show()
+                if (file == null) AppToast.show(this@MainActivity, "诊断报告已保存")
                 else {
                     val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", file)
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
@@ -76,7 +77,7 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
                     startActivity(Intent.createChooser(send, "发送启动诊断报告"))
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (e: Exception) { Toast.makeText(this@MainActivity, "导出失败：${e.message}", Toast.LENGTH_LONG).show() }
+            catch (e: Exception) { AppToast.show(this@MainActivity, "导出失败：${e.message}", long = true) }
         }
     }
 

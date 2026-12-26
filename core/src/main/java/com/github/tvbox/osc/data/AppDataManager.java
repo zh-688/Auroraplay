@@ -23,7 +23,7 @@ public class AppDataManager {
     private static final int DB_FILE_VERSION = 3;
     private static final String DB_NAME = "koreplay";
     private static AppDataManager manager;
-    private static AppDataBase dbInstance;
+    private static volatile AppDataBase dbInstance;
 
     private AppDataManager() {
     }
@@ -54,8 +54,12 @@ public class AppDataManager {
         if (manager == null) {
             throw new RuntimeException("AppDataManager is no init");
         }
-        if (dbInstance == null)
-            dbInstance = Room.databaseBuilder(App.getInstance(), AppDataBase.class, dbPath())
+        // 双重检查：多线程首次取库只建一个实例，避免两个 Room 实例写同一文件
+        AppDataBase local = dbInstance;
+        if (local != null) return local;
+        synchronized (AppDataManager.class) {
+            if (dbInstance == null)
+                dbInstance = Room.databaseBuilder(App.getInstance(), AppDataBase.class, dbPath())
                     .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
                     .addMigrations(MIGRATION_1_2)
                     .addCallback(new RoomDatabase.Callback() {
@@ -70,15 +74,18 @@ public class AppDataManager {
                             super.onOpen(db);
 //                        LOG.i("数据库打开成功");
                         }
-                    }).allowMainThreadQueries()//可以在主线程操作
-                    .build();
-        return dbInstance;
+                        }).allowMainThreadQueries()//可以在主线程操作
+                        .build();
+            return dbInstance;
+        }
     }
 
     public static boolean backup(File path) throws IOException {
         if (dbInstance != null && dbInstance.isOpen()) {
             dbInstance.close();
         }
+        // 关掉后置空，下次 get() 重建，不把已关闭的实例再发出去
+        dbInstance = null;
         File db = App.getInstance().getDatabasePath(dbPath());
         if (db.exists()) {
             FileUtils.copyFile(db, path);
@@ -92,6 +99,8 @@ public class AppDataManager {
         if (dbInstance != null && dbInstance.isOpen()) {
             dbInstance.close();
         }
+        // 关掉后置空，下次 get() 重建，不把已关闭的实例再发出去
+        dbInstance = null;
         File db = App.getInstance().getDatabasePath(dbPath());
         if (db.exists()) {
             db.delete();

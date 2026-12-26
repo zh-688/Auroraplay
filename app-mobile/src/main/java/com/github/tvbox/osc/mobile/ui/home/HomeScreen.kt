@@ -2,6 +2,12 @@
 
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.ui.EmptyState
+
+import androidx.compose.material.icons.rounded.Movie
+
+import androidx.compose.material.icons.Icons
+
 import androidx.compose.ui.graphics.luminance
 
 import androidx.compose.runtime.collectAsState
@@ -486,7 +492,13 @@ private fun HomeBody(
                     }
 
                     state.items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("暂无数据", color = scheme.onSurface)
+                        EmptyState(
+                            icon = Icons.Rounded.Movie,
+                            title = "暂无数据",
+                            message = "这个分类下暂时没有内容，换个分类或刷新试试",
+                        ) {
+                            TextButton(onClick = onRefresh) { Text("刷新", color = scheme.primary) }
+                        }
                     }
 
                     else -> HomeItemList(

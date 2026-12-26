@@ -1,8 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.danmaku
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -388,10 +389,10 @@ fun DanmakuStyleEditor(state: DanmakuStyleState, modifier: Modifier = Modifier, 
                 when (val result = DanmakuFontStore.importFont(context, uri)) {
                     is DanmakuFontStore.ImportResult.Ok -> {
                         state.updateFont(result.font.key)
-                        Toast.makeText(context, "已导入并应用「${result.font.name}」", Toast.LENGTH_SHORT).show()
+                        AppToast.show(context, "已导入并应用「${result.font.name}」")
                     }
                     is DanmakuFontStore.ImportResult.Failed ->
-                        Toast.makeText(context, result.reason, Toast.LENGTH_SHORT).show()
+                        AppToast.show(context, result.reason)
                 }
             }
         }
@@ -424,7 +425,7 @@ fun DanmakuStyleEditor(state: DanmakuStyleState, modifier: Modifier = Modifier, 
                     onClick = { editColorIndex = index },
                     onLongClick = {
                         if (state.colors.size > 1) state.updateColors(state.colors.filterIndexed { i, _ -> i != index })
-                        else Toast.makeText(context, "至少保留一个颜色", Toast.LENGTH_SHORT).show()
+                        else AppToast.show(context, "至少保留一个颜色")
                     },
                 )
             }
@@ -452,7 +453,7 @@ fun DanmakuStyleEditor(state: DanmakuStyleState, modifier: Modifier = Modifier, 
                     onClick = { editGradientIndex = index },
                     onLongClick = {
                         if (state.gradients.size > 1) state.updateGradients(state.gradients.filterIndexed { i, _ -> i != index })
-                        else Toast.makeText(context, "至少保留一组渐变", Toast.LENGTH_SHORT).show()
+                        else AppToast.show(context, "至少保留一组渐变")
                     },
                 )
             }

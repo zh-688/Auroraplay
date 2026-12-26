@@ -1,7 +1,8 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.content.ActivityNotFoundException
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -149,14 +150,14 @@ fun LogSettingScreen(onBack: () -> Unit) {
         try {
             context.startActivity(DiagnosticLogger.shareIntent(context, file.file, subject))
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, "没有找到可以分享的应用", Toast.LENGTH_SHORT).show()
+            AppToast.show(context, "没有找到可以分享的应用")
         }
     }
 
     fun copyDetail() {
         val text = detailText ?: return
         clipboard.setText(AnnotatedString(text))
-        Toast.makeText(context, "已复制到剪贴板", Toast.LENGTH_SHORT).show()
+        AppToast.show(context, "已复制到剪贴板")
     }
 
     fun deleteSelected() {
@@ -173,12 +174,12 @@ fun LogSettingScreen(onBack: () -> Unit) {
             val zip = withContext(Dispatchers.IO) { DiagnosticLogger.exportZip(context) }
             exporting = false
             if (zip == null) {
-                Toast.makeText(context, "没有可导出的日志", Toast.LENGTH_SHORT).show()
+                AppToast.show(context, "没有可导出的日志")
             } else {
                 try {
                     context.startActivity(DiagnosticLogger.shareIntent(context, zip, "拾光诊断日志"))
                 } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(context, "没有找到可以分享的应用", Toast.LENGTH_SHORT).show()
+                    AppToast.show(context, "没有找到可以分享的应用")
                 }
             }
         }

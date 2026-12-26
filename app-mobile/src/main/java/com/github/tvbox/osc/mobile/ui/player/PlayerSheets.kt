@@ -1,9 +1,10 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -225,7 +226,7 @@ internal fun PlayerSheets(
                 if (address.isNotBlank()) {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("播放地址", address))
-                    Toast.makeText(context, "播放地址已复制", Toast.LENGTH_SHORT).show()
+                    AppToast.show(context, "播放地址已复制")
                 }
             }
             val headers = session.requestHeaders()
@@ -609,14 +610,10 @@ private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit)
                         adding = false
                         if (added.isNotEmpty()) {
                             session.addExternalSubtitles(added)
-                            Toast.makeText(
-                                context,
-                                "已添加 ${added.size} 条" + if (failed > 0) "，$failed 条失败" else "",
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                            AppToast.show(context, "已添加 ${added.size} 条" + if (failed > 0) "，$failed 条失败" else "")
                             onDismiss()
                         } else {
-                            Toast.makeText(context, "字幕下载失败，换一条试试", Toast.LENGTH_SHORT).show()
+                            AppToast.show(context, "字幕下载失败，换一条试试")
                         }
                     }
                 },

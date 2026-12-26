@@ -1,7 +1,8 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.os.Build
-import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -435,7 +436,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                 iconColor = SettingsTint.Blue,
                 onClick = {
                     clipboard.setText(AnnotatedString(ThemeState.exportCode(context)))
-                    Toast.makeText(context, "主题代码已复制", Toast.LENGTH_SHORT).show()
+                    AppToast.show(context, "主题代码已复制")
                 },
             )
             SettingsRow(
@@ -501,9 +502,9 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             onImport = { code ->
                 if (ThemeState.importCode(context, code)) {
                     showImport = false
-                    Toast.makeText(context, "已应用主题", Toast.LENGTH_SHORT).show()
+                    AppToast.show(context, "已应用主题")
                 } else {
-                    Toast.makeText(context, "主题代码无效", Toast.LENGTH_SHORT).show()
+                    AppToast.show(context, "主题代码无效")
                 }
             },
         )

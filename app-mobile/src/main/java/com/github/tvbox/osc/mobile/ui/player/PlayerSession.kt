@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -666,7 +668,7 @@ class PlayerSession(context: Context) {
         val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
         if (!cm.isActiveNetworkMetered) return
         meteredHinted = true
-        Toast.makeText(appContext, "正在使用移动数据播放，注意流量消耗", Toast.LENGTH_SHORT).show()
+        AppToast.show(appContext, "正在使用移动数据播放，注意流量消耗")
     }
 
     /** 小窗里弹幕挤成一团，按设置收起；字幕保留。显隐归弹幕开关管，这里只动透明度 */
@@ -1572,7 +1574,7 @@ class PlayerSession(context: Context) {
     /** 系统 toast：解析相关的提示不盖在播放器画面里 */
     private fun toast(text: String) {
         if (text.isBlank()) return
-        main.post { Toast.makeText(appContext, text, Toast.LENGTH_SHORT).show() }
+        main.post { AppToast.show(appContext, text) }
     }
 
     /** 换解析：用原始页面地址重跑指定解析器，成功后接着播当前位置 */

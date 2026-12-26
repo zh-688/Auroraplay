@@ -1,9 +1,10 @@
 package com.github.tvbox.osc.mobile.ui.local
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -87,7 +88,7 @@ fun rememberLocalConfigActions(title: String, onPicked: (api: String, name: Stri
             !sourcePermissionRetained -> "已导入，系统未保留授权；更新时需重新选择"
             else -> "已导入配置副本，长按首页刷新可从原文件更新"
         }
-        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        AppToast.show(context, message, long = true)
     }
 
     fun launchImport(action: suspend () -> Unit) {

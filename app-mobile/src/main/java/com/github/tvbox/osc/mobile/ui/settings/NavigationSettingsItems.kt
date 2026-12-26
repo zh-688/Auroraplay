@@ -1,7 +1,8 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.content.Intent
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -277,7 +278,7 @@ private fun EditNavigationItem(
     fun copyIcon(ref: String) {
         val code = NavigationIconImages.exportText(context, ref) ?: return
         clipboard.setText(AnnotatedString(code))
-        Toast.makeText(context, "图标代码已复制，对方粘到「链接/代码」就能用", Toast.LENGTH_SHORT).show()
+        AppToast.show(context, "图标代码已复制，对方粘到「链接/代码」就能用")
     }
 
     fun shareIcon(ref: String) {
@@ -308,7 +309,7 @@ private fun EditNavigationItem(
             val saved = NavigationIconImages.saveLocal(context, uri)
             busy = false
             if (saved != null) applyIcon(saved)
-            else Toast.makeText(context, "这张图片读取失败，换一张试试", Toast.LENGTH_SHORT).show()
+            else AppToast.show(context, "这张图片读取失败，换一张试试")
         }
     }
     val current = remember(icon, name, item.key) { item.withOverride(NavItemOverride(name, icon), pool, context) }
@@ -402,7 +403,7 @@ private fun EditNavigationItem(
                                             linkOpen = false
                                             link = ""
                                         } else {
-                                            Toast.makeText(context, "没认出这段内容，换张图片或检查地址", Toast.LENGTH_SHORT).show()
+                                            AppToast.show(context, "没认出这段内容，换张图片或检查地址")
                                         }
                                     }
                                 }, modifier = Modifier.testTag("navIconLinkSave")) {

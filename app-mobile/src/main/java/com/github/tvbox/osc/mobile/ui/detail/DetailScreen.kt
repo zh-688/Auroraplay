@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.detail
 
+import com.github.tvbox.osc.mobile.ui.EmptyState
+
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import com.github.tvbox.osc.mobile.ui.theme.detailTitleFontSize
 import com.github.tvbox.osc.mobile.ui.theme.detailTitleLineHeight
 
@@ -22,7 +26,6 @@ import com.github.tvbox.osc.mobile.ui.player.PlayerSession
 import com.github.tvbox.osc.mobile.ui.player.EpisodeNameOverlay
 import com.github.tvbox.osc.mobile.ui.player.LocalPlayerPanelInline
 import com.github.tvbox.osc.mobile.ui.player.isPagePanel
-import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -354,7 +357,7 @@ fun DetailScreen(
 
     LaunchedEffect(state.message) {
         if (state.message.isNotBlank()) {
-            Toast.makeText(context, state.message, Toast.LENGTH_SHORT).show()
+            AppToast.show(context, state.message)
         }
     }
 
@@ -392,7 +395,7 @@ fun DetailScreen(
         if (sourceIndex < 0 || episodeIndex < 0) {
             // 源里没有这条集就按块自带的地址和请求头直接播
             if (block.headers.isEmpty() && target.isEmpty()) {
-                if (autoplay) Toast.makeText(context, "正文视频暂不可播放", Toast.LENGTH_SHORT).show()
+                if (autoplay) AppToast.show(context, "正文视频暂不可播放")
                 return false
             }
             session.play(
@@ -1320,16 +1323,12 @@ private fun QuickSearchTab(
                     }
                 selected == null ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                Icons.Rounded.Search,
-                                contentDescription = null,
-                                tint = scheme.onSurfaceVariant,
-                                modifier = Modifier.size(48.dp),
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Text("暂无搜索结果", fontSize = 15.sp, color = scheme.onSurfaceVariant)
-                        }
+                        EmptyState(
+                            icon = Icons.Rounded.Search,
+                            title = "暂无搜索结果",
+                            message = "换个片名试试，结果会按站源分组",
+                            compact = true,
+                        )
                     }
                 else -> BoxWithConstraints(Modifier.fillMaxSize()) {
                     // 列数按页签区实际宽度算（横屏分栏后比屏宽窄）

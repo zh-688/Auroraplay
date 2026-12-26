@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
-import android.widget.Toast
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -180,7 +181,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
     val current = section
     val export = {
         clipboard.setText(AnnotatedString(ThemeState.exportNavigationCode(context)))
-        Toast.makeText(context, "导航方案已复制", Toast.LENGTH_SHORT).show()
+        AppToast.show(context, "导航方案已复制")
     }
 
     Column(Modifier.fillMaxSize().horizontalSafePadding()) {
@@ -304,7 +305,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
     if (saveDialog) NavigationSaveDialog(onDismiss = { saveDialog = false }, onSave = { name ->
         if (ThemeState.saveNavigationPreset(name)) {
             saveDialog = false
-            Toast.makeText(context, "导航预设已保存", Toast.LENGTH_SHORT).show()
+            AppToast.show(context, "导航预设已保存")
             true
         } else false
     })
@@ -315,7 +316,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
         onImport = { code ->
             if (ThemeState.importNavigationCode(context, code)) {
                 importDialog = false
-                Toast.makeText(context, "导航方案已应用", Toast.LENGTH_SHORT).show()
+                AppToast.show(context, "导航方案已应用")
                 true
             } else false
         },
@@ -734,7 +735,7 @@ private fun NavigationSavedPanel(
                     iconColor = SettingsTint.Amber,
                     onClick = {
                         ThemeState.updateNavigation { preset.config }
-                        Toast.makeText(context, "已应用 " + preset.name, Toast.LENGTH_SHORT).show()
+                        AppToast.show(context, "已应用 " + preset.name)
                     },
                     divider = index < theme.navigationPresets.lastIndex,
                     trailing = {

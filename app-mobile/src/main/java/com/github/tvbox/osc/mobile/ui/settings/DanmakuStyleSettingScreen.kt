@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
-import android.widget.Toast
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -145,7 +146,7 @@ private fun DanmakuShellGroup() {
     fun save(): Boolean {
         val text = latest.trim()
         if (text.isNotEmpty() && !text.startsWith("http://") && !text.startsWith("https://")) {
-            Toast.makeText(context, "服务地址要以 http:// 或 https:// 开头", Toast.LENGTH_SHORT).show()
+            AppToast.show(context, "服务地址要以 http:// 或 https:// 开头")
             return false
         }
         DanmakuServiceConfig.danmakuShellBase = text
@@ -186,7 +187,7 @@ private fun DanmakuShellGroup() {
                             scope.launch {
                                 val ok = pingShell(DanmakuServiceConfig.danmakuShellBase)
                                 testing = false
-                                Toast.makeText(context, if (ok) "壳子弹幕服务连接正常" else "壳子弹幕服务连接失败", Toast.LENGTH_SHORT).show()
+                                AppToast.show(context, if (ok) "壳子弹幕服务连接正常" else "壳子弹幕服务连接失败")
                             }
                         }
                     })

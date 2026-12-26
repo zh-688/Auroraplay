@@ -1,10 +1,11 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -233,7 +234,7 @@ internal fun PlayerSettingsPanel(
                 if (address.isNotBlank()) {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("播放地址", address))
-                    Toast.makeText(context, "播放地址已复制", Toast.LENGTH_SHORT).show()
+                    AppToast.show(context, "播放地址已复制")
                 }
             }
             val headers = session.requestHeaders()
@@ -288,7 +289,7 @@ internal fun PlayerSettingsPanel(
                 PanelChip("复制诊断报告", selected = false) {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("诊断报告", session.diagnosticReport()))
-                    Toast.makeText(context, "诊断报告已复制，发给开发者即可", Toast.LENGTH_SHORT).show()
+                    AppToast.show(context, "诊断报告已复制，发给开发者即可")
                 }
                 PanelChip("分享诊断报告", selected = false) {
                     val intent = Intent(Intent.ACTION_SEND).apply {

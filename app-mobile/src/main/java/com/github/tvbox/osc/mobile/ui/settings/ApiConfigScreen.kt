@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import com.github.tvbox.osc.mobile.ui.adaptive.adaptivePage
 import android.Manifest
 import android.app.Activity
@@ -7,7 +9,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -160,7 +161,7 @@ fun ApiConfigScreen(
                 onApplied()
             }
             if (showFeedback) {
-                Toast.makeText(context, formatScriptSyncMessage(result), Toast.LENGTH_SHORT).show()
+                AppToast.show(context, formatScriptSyncMessage(result))
             }
             onDone(result)
         }
@@ -174,7 +175,7 @@ fun ApiConfigScreen(
         if (LocalConfig.hasStoragePermission(context)) {
             syncLocalScripts(onDone = callback ?: {})
         } else {
-            Toast.makeText(context, "未开启文件访问权限，无法扫描本地脚本目录", Toast.LENGTH_SHORT).show()
+            AppToast.show(context, "未开启文件访问权限，无法扫描本地脚本目录")
         }
     }
     val storagePermissionsLauncher = rememberLauncherForActivityResult(
@@ -185,18 +186,14 @@ fun ApiConfigScreen(
         if (LocalConfig.hasStoragePermission(context)) {
             syncLocalScripts(onDone = callback ?: {})
         } else {
-            Toast.makeText(context, "未开启存储权限，无法扫描本地脚本目录", Toast.LENGTH_SHORT).show()
+            AppToast.show(context, "未开启存储权限，无法扫描本地脚本目录")
         }
     }
 
     val pickLocalScripts = rememberLocalScriptMultiPicker { uris ->
         vm.importLocalScripts(activity, uris) { count ->
             if (count > 0) onApplied()
-            Toast.makeText(
-                context,
-                if (count > 0) "已批量导入 $count 个自定义站源" else "未找到可导入的 .py/.js 文件",
-                Toast.LENGTH_SHORT,
-            ).show()
+            AppToast.show(context, if (count > 0) "已批量导入 $count 个自定义站源" else "未找到可导入的 .py/.js 文件")
         }
     }
 
@@ -211,7 +208,7 @@ fun ApiConfigScreen(
             failMessage = current.message
             vm.clearStatus()
         } else if (current is ApiStatus.Ok && current.message.isNotBlank()) {
-            Toast.makeText(context, current.message, Toast.LENGTH_SHORT).show()
+            AppToast.show(context, current.message)
             vm.clearStatus()
         }
     }
@@ -264,7 +261,7 @@ fun ApiConfigScreen(
                                 } else {
                                     "已切换到\"${line.name}\""
                                 }
-                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                AppToast.show(context, msg)
                             }
                         },
                         onEdit = {
@@ -278,13 +275,13 @@ fun ApiConfigScreen(
                         onRefreshScripts = { syncLocalScripts() },
                         onCopy = {
                             clipboard.setText(AnnotatedString(line.url))
-                            Toast.makeText(context, "已复制到剪贴板", Toast.LENGTH_SHORT).show()
+                            AppToast.show(context, "已复制到剪贴板")
                         },
                         onDelete = {
                             if (LocalScriptSourceStore.isAggregate(line.url)) {
                                 vm.removeCustomSources(activity) {
                                     onApplied()
-                                    Toast.makeText(context, "已清除自定义站源", Toast.LENGTH_SHORT).show()
+                                    AppToast.show(context, "已清除自定义站源")
                                 }
                             } else {
                                 deleting = line
@@ -348,11 +345,7 @@ fun ApiConfigScreen(
                 failedUrl = url
                 vm.save(target, name, url, activity) {
                     onApplied()
-                    Toast.makeText(
-                        context,
-                        if (target == null) "已添加接口" else "已更新接口",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    AppToast.show(context, if (target == null) "已添加接口" else "已更新接口")
                 }
             },
         )
@@ -365,11 +358,7 @@ fun ApiConfigScreen(
                 showCustomSourceDialog = false
                 vm.addCustomHttpSource(activity, name, key, url, type, ext, header) { ok ->
                     if (ok) onApplied()
-                    Toast.makeText(
-                        context,
-                        if (ok) "已添加自定义站源" else "自定义站源参数无效或已存在",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    AppToast.show(context, if (ok) "已添加自定义站源" else "自定义站源参数无效或已存在")
                 }
             },
         )
@@ -438,7 +427,7 @@ fun ApiConfigScreen(
                             }.onFailure {
                                 showScriptStoragePermission = false
                                 pendingScriptSyncCallback = null
-                                Toast.makeText(context, "无法打开权限设置页，请在系统设置中开启文件访问权限", Toast.LENGTH_SHORT).show()
+                                AppToast.show(context, "无法打开权限设置页，请在系统设置中开启文件访问权限")
                             }
                         } else {
                             storagePermissionsLauncher.launch(
@@ -471,7 +460,7 @@ fun ApiConfigScreen(
                         deleting = null
                         vm.remove(line, activity) {
                             onApplied()
-                            Toast.makeText(context, "已删除接口", Toast.LENGTH_SHORT).show()
+                            AppToast.show(context, "已删除接口")
                         }
                     },
                 ) {
@@ -516,7 +505,7 @@ fun ApiConfigScreen(
                             if (target != null) {
                                 vm.apply(target, activity, force = true) {
                                     onApplied()
-                                    Toast.makeText(context, "已切换到\"${target.name}\"", Toast.LENGTH_SHORT).show()
+                                    AppToast.show(context, "已切换到\"${target.name}\"")
                                 }
                             }
                         },
@@ -842,9 +831,9 @@ private fun CustomSourcesManagerDialog(
                         if (ok) {
                             records = LocalScriptSourceStore.records()
                             editing = null
-                            Toast.makeText(context, "已更新自定义站源", Toast.LENGTH_SHORT).show()
+                            AppToast.show(context, "已更新自定义站源")
                         } else {
-                            Toast.makeText(context, "保存失败，key 可能与其他站源重复", Toast.LENGTH_SHORT).show()
+                            AppToast.show(context, "保存失败，key 可能与其他站源重复")
                         }
                     }
                 },
@@ -863,7 +852,7 @@ private fun CustomSourcesManagerDialog(
                             deleting = null
                             if (ok) {
                                 records = LocalScriptSourceStore.records()
-                                Toast.makeText(context, "已删除自定义站源", Toast.LENGTH_SHORT).show()
+                                AppToast.show(context, "已删除自定义站源")
                             }
                         }
                     }) { Text("删除", color = scheme.error) }
@@ -954,10 +943,10 @@ private fun CustomSourceRow(
                     )
                 }
             }
-            IconButton(onClick = onEdit, modifier = Modifier.size(34.dp)) {
+            IconButton(onClick = onEdit, modifier = Modifier.size(44.dp)) {
                 Icon(Icons.Rounded.Edit, "编辑", tint = scheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
             }
-            IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+            IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
                 Icon(Icons.Rounded.Delete, "删除", tint = scheme.error, modifier = Modifier.size(19.dp))
             }
             Box(
@@ -1000,7 +989,7 @@ private fun CustomSourceEditDialog(
         onDismiss = onDismiss,
         onConfirm = {
             if (name.isBlank() || key.isBlank() || (isHttp && api.isBlank())) {
-                Toast.makeText(context, "名称、key 和接口地址不能为空", Toast.LENGTH_SHORT).show()
+                AppToast.show(context, "名称、key 和接口地址不能为空")
             } else {
                 onConfirm(
                     record.copy(
@@ -1089,7 +1078,7 @@ private fun CustomHttpSourceDialog(
         onDismiss = onDismiss,
         onConfirm = {
             if (name.isBlank() || key.isBlank() || url.isBlank()) {
-                Toast.makeText(context, "请填写名称、key 和接口地址", Toast.LENGTH_SHORT).show()
+                AppToast.show(context, "请填写名称、key 和接口地址")
             } else {
                 onConfirm(
                     name.trim(),

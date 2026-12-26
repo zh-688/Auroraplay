@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.EmptyState
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -331,7 +333,7 @@ internal fun EpisodePanel(
         // 集数网格
         if (episodes.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("暂无集数", fontSize = 14.sp, color = scheme.onSurfaceVariant)
+                EmptyState(Icons.Rounded.PlayCircle, "暂无集数", compact = true)
             }
             return@Column
         }

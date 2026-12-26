@@ -1,9 +1,10 @@
 package com.github.tvbox.osc.mobile.plugins
 
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -202,5 +203,5 @@ private fun openExternalRepo(context: Context, url: String) {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     runCatching { context.startActivity(intent) }
-        .onFailure { Toast.makeText(context, "无法打开浏览器，请访问 $url", Toast.LENGTH_LONG).show() }
+        .onFailure { AppToast.show(context, "无法打开浏览器，请访问 $url", long = true) }
 }

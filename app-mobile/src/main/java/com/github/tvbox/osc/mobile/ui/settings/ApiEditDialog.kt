@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
-import android.widget.Toast
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
@@ -99,7 +100,7 @@ fun ApiEditDialog(
                 onPaste = {
                     val text = clipboard.getText()?.text
                     if (text.isNullOrBlank()) {
-                        Toast.makeText(context, "剪贴板为空", Toast.LENGTH_SHORT).show()
+                        AppToast.show(context, "剪贴板为空")
                     } else {
                         url = text.trim()
                         urlError = null

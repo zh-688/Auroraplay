@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
-import android.widget.Toast
+import com.github.tvbox.osc.mobile.ui.AppToast
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -174,11 +175,7 @@ fun CacheManageScreen(onBack: () -> Unit, onSpiderCleared: () -> Unit) {
             }
             rescan()
             busy = null
-            Toast.makeText(
-                context,
-                if (freed > 0) "已释放 ${formatBytes(freed)}" else "已经很干净了",
-                Toast.LENGTH_SHORT,
-            ).show()
+            AppToast.show(context, if (freed > 0) "已释放 ${formatBytes(freed)}" else "已经很干净了")
             if (reload) onSpiderCleared()
         }
     }

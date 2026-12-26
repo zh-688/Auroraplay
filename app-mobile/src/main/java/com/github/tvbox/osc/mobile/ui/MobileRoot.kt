@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.Velocity
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -235,7 +234,7 @@ fun MobileRoot() {
     val homeActionMessage by homeVm.actionMessage.collectAsStateWithLifecycle()
     LaunchedEffect(homeActionMessage) {
         homeActionMessage?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            AppToast.show(context, it)
             homeVm.clearActionMessage()
         }
     }
@@ -286,11 +285,7 @@ fun MobileRoot() {
             page = Page.ApiList
             apiVm.importLocalScripts(host, uris) { count ->
                 if (count > 0) homeVm.load(host)
-                Toast.makeText(
-                    context,
-                    if (count > 0) "已快速添加 $count 个自定义站源" else "未找到可导入的 .py/.js 文件",
-                    Toast.LENGTH_SHORT,
-                ).show()
+                AppToast.show(context, if (count > 0) "已快速添加 $count 个自定义站源" else "未找到可导入的 .py/.js 文件")
             }
         }
     }
@@ -338,7 +333,7 @@ fun MobileRoot() {
             item,
             detailVm.sourceNameOf(item.sourceKey),
             onReady = {},
-            onError = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() },
+            onError = { AppToast.show(context, it) },
         )
     }
 
@@ -347,7 +342,7 @@ fun MobileRoot() {
         enterDetail()
         detailVm.open(
             item, detailVm.sourceNameOf(item.sourceKey), onReady = {},
-            onError = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() },
+            onError = { AppToast.show(context, it) },
             resumeFlag = resume?.flag,
             resumeIndex = resume?.index ?: -1,
             requestedAutoplay = if (resume != null) true else null,
@@ -480,7 +475,7 @@ fun MobileRoot() {
         }
         val sourceKey = detailVm.state.value.info?.sourceKey.orEmpty()
         if (sourceKey.isBlank()) {
-            Toast.makeText(context, "当前影片没有关联站源", Toast.LENGTH_SHORT).show()
+            AppToast.show(context, "当前影片没有关联站源")
             return
         }
         vodLinkVm.open(sourceKey, span)
@@ -665,7 +660,7 @@ fun MobileRoot() {
                                 onGoSettings = { tab = Tab.Settings },
                                 onOpenApi = { showApiPicker = true },
                                 onRefreshApi = {
-                                    Toast.makeText(context, "正在刷新接口...", Toast.LENGTH_SHORT).show()
+                                    AppToast.show(context, "正在刷新接口...")
                                     activity?.let { homeVm.load(it, force = true) }
                                 },
                                 onOpenFolder = { homeVm.openFolder(it) },
@@ -674,7 +669,7 @@ fun MobileRoot() {
                                         openVodItem(tapped) { item -> homeVm.openFolder(item) }
                                     } else {
                                         // 冷启动显示的是上次的首页快照：接口就绪后立刻打开
-                                        Toast.makeText(context, "正在连接接口，马上打开", Toast.LENGTH_SHORT).show()
+                                        AppToast.show(context, "正在连接接口，马上打开")
                                         scope.launch {
                                             snapshotFlow { configurationReady }.first { it }
                                             openVodItem(tapped) { item -> homeVm.openFolder(item) }
@@ -1149,7 +1144,7 @@ fun MobileRoot() {
                 activity?.let { act ->
                     apiVm.apply(line, act) {
                         homeVm.load(act)
-                        Toast.makeText(context, "已切换到\"${line.name}\"", Toast.LENGTH_SHORT).show()
+                        AppToast.show(context, "已切换到\"${line.name}\"")
                     }
                 }
             },
