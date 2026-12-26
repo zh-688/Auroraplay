@@ -184,6 +184,9 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         }
         if (video != null && video.frameRate > 0) {
             info.put("frame_rate", trimNumber(video.frameRate) + " fps");
+        } else {
+            int fps = mDiagnostics.renderedFps();
+            info.put("frame_rate", fps > 0 ? fps + " fps（实测）" : "未知");
         }
         int bitrate = video == null ? 0 : (video.bitrate > 0 ? video.bitrate : video.averageBitrate);
         if (bitrate > 0) {
@@ -252,6 +255,8 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
 
     /** 分片实测码率，供视轨名在无声明值时兜底（仅当前选中轨有样本）。 */
     protected final long measuredBitrateBps() { return mDiagnostics.measuredBitrateBps(); }
+
+    protected final int renderedFps() { return mDiagnostics.renderedFps(); }
 
     private static String codecLabel(Format format) {
         String name = shortCodecLabel(format);

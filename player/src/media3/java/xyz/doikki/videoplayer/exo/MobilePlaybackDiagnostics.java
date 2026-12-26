@@ -204,6 +204,22 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
         if (measuredCount < measuredBytes.length) measuredCount++;
     }
 
+    /** 实测渲染帧率（近 1 秒窗口），无样本返回 0。 */
+    public int renderedFps() {
+        DecoderCounters counters = videoDecoderCounters;
+        if (counters == null) return 0;
+        counters.ensureUpdated();
+        long now = SystemClock.elapsedRealtime();
+        long elapsed = now - recentFrameWindowStartMs;
+        if (elapsed >= 1000) {
+            int rendered = counters.renderedOutputBufferCount - windowStartRenderedCount;
+            latestRenderedFps = (int) Math.round(rendered * 1000d / elapsed);
+            windowStartRenderedCount = counters.renderedOutputBufferCount;
+            recentFrameWindowStartMs = now;
+        }
+        return Math.max(0, latestRenderedFps);
+    }
+
     /** 分片实测码率（字节÷媒体时长，近 8 片平均），无样本返回 0。 */
     public long measuredBitrateBps() {
         long bytes = 0;

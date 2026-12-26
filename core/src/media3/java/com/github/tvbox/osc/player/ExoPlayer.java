@@ -440,8 +440,21 @@ public class ExoPlayer extends ExoMediaPlayer {
             appendPart(builder, fmt.width + "x" + fmt.height);
         }
         appendPart(builder, shortCodecLabel(fmt));
+        appendPart(builder, frameRateLabel(fmt));
         appendPart(builder, videoBitrateLabel(fmt));
         return builder.toString();
+    }
+
+    /** 视轨帧率：声明值优先；无声明时当前选中轨用实测渲染帧率兜底。 */
+    private String frameRateLabel(Format fmt) {
+        if (fmt.frameRate > 0) {
+            float fps = fmt.frameRate;
+            return (fps == Math.round(fps) ? String.valueOf(Math.round(fps))
+                    : String.format(java.util.Locale.ROOT, "%.2f", fps)) + " fps";
+        }
+        if (!isCurrentTrackSelected(fmt, C.TRACK_TYPE_VIDEO)) return "";
+        int fps = renderedFps();
+        return fps > 0 ? fps + " fps（实测）" : "";
     }
 
     /** 视轨码率：声明值优先；无声明时当前选中轨用分片实测兜底并标注。 */
