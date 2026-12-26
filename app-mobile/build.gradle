@@ -10,13 +10,15 @@ if (hasReleaseSigning) {
     keystorePropsFile.withInputStream { keystoreProps.load(it) }
 }
 
-// versionCode 由 versionName 推导。
+// versionCode 由 versionName 推导。拾光自 1.0.0 起自己的版本线；
+// 已装的上游 1.6.0 的 versionCode 是 1006000，降回去会装不上（降级），
+// 故拾光 code 在 1006000 之上递增：1.0.0=1006001，之后随版本单调上升。
 def productPackageVersionCode = { String productVersion ->
     if (!(productVersion ==~ /(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)/)) {
         throw new GradleException('versionName 必须是 major.minor.patch 格式')
     }
     def parts = productVersion.tokenize('.').collect { it.toBigInteger() }
-    def code = parts[0] * 1000000 + parts[1] * 1000 + parts[2]
+    def code = 1006001 + (parts[0] - 1) * 1000000 + parts[1] * 1000 + parts[2]
     if (parts[1] > 999 || parts[2] > 999 || code <= 0 || code > 2100000000) {
         throw new GradleException('versionName 无法转换为有效的 Android versionCode')
     }
@@ -31,7 +33,7 @@ android {
         missingDimensionStrategy 'playbackEngine', 'media3'
         applicationId 'com.zh.auroraplay'
         targetSdk 28
-        versionName '1.6.0'
+        versionName '1.0.0'
         versionCode productPackageVersionCode(versionName)
         // 内嵌版：debug/release 都按 ext/<id>/PluginEntry.kt 扫描加载源码扩展
         def extensionRoot = file('src/main/java/com/github/tvbox/osc/mobile/ext')
