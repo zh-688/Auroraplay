@@ -11,6 +11,8 @@ import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.net.TrafficStats;
 import android.os.Build;
+import android.os.Process;
+import android.os.SystemClock;
 import android.telephony.TelephonyManager;
 import android.util.TypedValue;
 import android.view.Display;
@@ -25,6 +27,7 @@ import androidx.annotation.NonNull;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.ArrayDeque;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -35,8 +38,9 @@ import java.util.Locale;
  */
 
 public final class PlayerUtils {
-	private static long lastTotalRxBytes;
-    private static long lastTimeStamp;
+    /** 网速滑动窗口：HLS 分片是突发下载，400ms 瞬时采样会忽高忽零，按近 3 秒平均。 */
+    private static final long NET_SPEED_WINDOW_MS = 3000L;
+    private static final ArrayDeque<long[]> netSpeedSamples = new ArrayDeque<>();
     private PlayerUtils() {
     }
 
@@ -316,29 +320,32 @@ public final class PlayerUtils {
         return result;
     }
     
-    public static long getNetSpeed(Context context) {
-        //这里的context是获取getApplicationContext的
-        if (context == null) {
-            return 0;
+    /** 本应用接收网速（字节/秒），近 3 秒滑动平均；不支持/首采样返回 0。 */
+    public static synchronized long getNetSpeed(Context context) {
+        if (context == null) return 0L;
+        long rxBytes = TrafficStats.getUidRxBytes(Process.myUid());
+        if (rxBytes == TrafficStats.UNSUPPORTED) {
+            netSpeedSamples.clear();
+            return 0L;
         }
-        //先使用getUidRxBytes方法获取该进程总接收量，如果没获取到就把当前接收数据总量设置为0，否则就获取接收的总流量并转为kb
-        long nowTotalRxBytes = TrafficStats.getUidRxBytes(context.getApplicationInfo().uid) == TrafficStats.UNSUPPORTED ? 0 : (TrafficStats.getTotalRxBytes());//转为KB
-        //记录当前的时间
-        long nowTimeStamp = System.currentTimeMillis();
-        //上一次记录的时间-当前记录时间算出两次记录的时间差
-        long calculationTime = (nowTimeStamp - lastTimeStamp);
-        //如果时间差不变，直接返回0
-        if (calculationTime == 0) {
-            return calculationTime;
+        long now = SystemClock.elapsedRealtime();
+        long[] last = netSpeedSamples.peekLast();
+        if (last != null && (rxBytes < last[1] || now < last[0] || now - last[0] > NET_SPEED_WINDOW_MS)) {
+            // 计数器重置（重连/统计清零）后重新建基线，避免负数和尖峰。
+            netSpeedSamples.clear();
+            last = null;
         }
-
-        //两次的数据接收量的差除以两次数据接收的时间，就计算网速了。这边的时间差是毫秒，咱们需要转换成秒。
-        long speed = ((nowTotalRxBytes - lastTotalRxBytes) * 1000 / calculationTime);
-        //当前时间存到上次时间这个变量，供下次计算用
-        lastTimeStamp = nowTimeStamp;
-        //当前总接收量存到上次接收总量这个变量，供下次计算用
-        lastTotalRxBytes = nowTotalRxBytes;
-        return speed;
+        if (last == null || now > last[0]) {
+            netSpeedSamples.addLast(new long[]{now, rxBytes});
+        }
+        while (netSpeedSamples.size() > 2
+                && now - netSpeedSamples.peekFirst()[0] > NET_SPEED_WINDOW_MS) {
+            netSpeedSamples.removeFirst();
+        }
+        long[] first = netSpeedSamples.peekFirst();
+        long elapsed = now - first[0];
+        if (elapsed < 500L) return 0L;
+        return Math.max(0L, (rxBytes - first[1]) * 1000L / elapsed);
     }
-    
+
 }
