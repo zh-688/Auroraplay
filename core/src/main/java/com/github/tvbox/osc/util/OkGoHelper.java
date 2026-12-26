@@ -423,19 +423,36 @@ public class OkGoHelper {
             return this;
         }
 
-        public void execute(StringCallback callback) {
+        private Call newCall() {
             HttpUrl parsed = url == null ? null : HttpUrl.parse(url);
-            if (parsed == null) {
-                MAIN_HANDLER.post(() -> callback.onError(-1));
-                return;
-            }
+            if (parsed == null) return null;
             HttpUrl.Builder urlBuilder = parsed.newBuilder();
             for (Map.Entry<String, String> entry : params.entrySet()) {
                 urlBuilder.addQueryParameter(entry.getKey(), entry.getValue());
             }
             Request request = new Request.Builder().url(urlBuilder.build()).tag(tag).get().build();
             OkHttpClient client = defaultClient != null ? defaultClient : new OkHttpClient();
-            Call call = client.newCall(request);
+            return client.newCall(request);
+        }
+
+        /** 同步执行(原 OkGo 无参 execute);调用方负责关闭返回的 Response,须在后台线程调用。 */
+        public Response execute() throws IOException {
+            Call call = newCall();
+            if (call == null) throw new IOException("invalid url: " + url);
+            IN_FLIGHT.add(call);
+            try {
+                return call.execute();
+            } finally {
+                IN_FLIGHT.remove(call);
+            }
+        }
+
+        public void execute(StringCallback callback) {
+            Call call = newCall();
+            if (call == null) {
+                MAIN_HANDLER.post(() -> callback.onError(-1));
+                return;
+            }
             IN_FLIGHT.add(call);
             call.enqueue(new Callback() {
                 @Override

@@ -489,6 +489,7 @@ public class SourceViewModel extends ViewModel {
 
                         @Override
                         public void onResponse(@NonNull Call call, @NonNull okhttp3.Response response) throws IOException {
+                            okhttp3.ResponseBody body = response.body();
                             assert body != null;
                             String sortJson = body.string();
                             final AbsSortXml sortXml = sortJson(sortResult, sortJson);
@@ -1887,7 +1888,8 @@ public class SourceViewModel extends ViewModel {
                     .params("ids", url);
             if (!TextUtils.isEmpty(source.getExt())) request.params("extend", getFixUrlDirect(source.getExt()));
             try (okhttp3.Response response = request.execute()) {
-                String body = body == null ? "" : body.string();
+                okhttp3.ResponseBody responseBody = response.body();
+                String body = responseBody == null ? "" : responseBody.string();
                 data = source.getType() == 0 ? xml(null, body, source.getKey()) : json(null, body, source.getKey());
             }
         }
