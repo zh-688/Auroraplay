@@ -13,9 +13,12 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.PathEasing
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Path
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
 
 /**
@@ -50,6 +53,48 @@ object AppMotion {
     fun pageBackward(): ContentTransform =
         slideInHorizontally(spec()) { -it / 4 } togetherWith
             slideOutHorizontally(spec()) { it }
+
+    /**
+     * 系统默认 Activity 转场（@android:style/Animation.Activity）的 Compose 复刻，
+     * 只用于进出详情页：单 Activity 没法真播窗口动画，按 AOSP 参数照搬——
+     * 新页右移 96dp 起步、450ms fast_out_extra_slow_in 落位，alpha 延迟 50ms 后
+     * 83ms 线性淡入；旧页左移 96dp 不淡出。时长仍随动画速度设置缩放。
+     */
+    private val SystemEasing = PathEasing(
+        Path().apply {
+            moveTo(0f, 0f)
+            cubicTo(0.05f, 0f, 0.133333f, 0.06f, 0.166666f, 0.4f)
+            cubicTo(0.208333f, 0.82f, 0.25f, 1f, 1f, 1f)
+        },
+    )
+
+    private fun systemDuration(baseMillis: Int): Int =
+        (baseMillis * ThemeState.config.value.motion.factor).toInt()
+
+    fun systemPageForward(offsetPx: Int): ContentTransform = ContentTransform(
+        targetContentEnter = slideInHorizontally(
+            tween(systemDuration(450), easing = SystemEasing),
+        ) { offsetPx } + fadeIn(
+            tween(systemDuration(83), delayMillis = systemDuration(50), easing = LinearEasing),
+        ),
+        initialContentExit = slideOutHorizontally(
+            tween(systemDuration(450), easing = SystemEasing),
+        ) { -offsetPx },
+        targetContentZIndex = 1f,
+    )
+
+    /** 系统默认关闭转场：详情页右移 96dp、alpha 延迟 35ms 后 83ms 淡出；下层页从 -96dp 复位 */
+    fun systemPageBackward(offsetPx: Int): ContentTransform = ContentTransform(
+        targetContentEnter = slideInHorizontally(
+            tween(systemDuration(450), easing = SystemEasing),
+        ) { -offsetPx },
+        initialContentExit = slideOutHorizontally(
+            tween(systemDuration(450), easing = SystemEasing),
+        ) { offsetPx } + fadeOut(
+            tween(systemDuration(83), delayMillis = systemDuration(35), easing = LinearEasing),
+        ),
+        targetContentZIndex = -1f,
+    )
 
     /** 底部 tab 切换：淡出后淡入（Material fadeThrough），不左右滑 */
     fun tabSwitch(): ContentTransform =

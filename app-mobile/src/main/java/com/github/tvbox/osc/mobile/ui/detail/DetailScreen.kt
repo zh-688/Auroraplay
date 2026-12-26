@@ -167,6 +167,7 @@ import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.ui.home.PosterCard
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 import com.github.tvbox.osc.mobile.ui.image.rememberBackdropLightIcons
+import com.github.tvbox.osc.mobile.ui.theme.BlackStatusBar
 import com.github.tvbox.osc.mobile.ui.theme.SystemBarIconClaim
 import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -551,6 +552,17 @@ fun DetailScreen(
     }
 
     Box(Modifier.fillMaxSize().background(if (immersive) Color(0xFF0D1014) else scheme.background)) {
+        // 顶部状态栏纯黑沉浸：窗口色涂黑 + 白图标（导航栏图标仍跟背景），
+        // 与下方黑色视频连成一片；图文详情在上面提前返回，不受影响
+        BlackStatusBar()
+        SystemBarIconClaim(
+            lightStatusIcons = true,
+            lightNavigationIcons = when {
+                wallpaperActive -> wallpaper.useLightText
+                immersive -> ambientLightIcons
+                else -> scheme.background.isDarkTone()
+            },
+        )
         // 沉浸背景：开关模式用封面
         // 剧照 0.28 清晰层 + 0.74 模糊放大层 + 黑色遮罩组，12s 轮换、1800ms 淡入淡出
         if (immersive) {
@@ -810,6 +822,16 @@ fun DetailScreen(
                     .align(Alignment.TopCenter)
                     .offset(y = statusTop)
             },
+        )
+        // 状态栏纯黑带兜底：窗口色若被系统忽略，内容层这条仍是纯黑；
+        // 全屏播放器 zIndex 更高，盖住它不影响沉浸隐藏
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(statusTop)
+                .align(Alignment.TopCenter)
+                .background(Color.Black)
+                .zIndex(1f),
         )
     }
 

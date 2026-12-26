@@ -618,13 +618,19 @@ fun MobileRoot() {
         com.github.tvbox.osc.mobile.extension.LocalExtensionNavigator provides extensionNavigator,
     ) {
     Box(Modifier.fillMaxSize()) {
+        // 系统默认转场的 96dp 位移（按当前密度换算，详情进出专用）
+        val detailSystemOffsetPx = with(LocalDensity.current) { 96.dp.roundToPx() }
         AnimatedContent(
             targetState = page,
             transitionSpec = {
-                if (navForward) {
-                    AppMotion.pageForward()
-                } else {
-                    AppMotion.pageBackward()
+                when {
+                    // 进出详情页用系统默认 Activity 转场参数，其余页面保持自有整页滑
+                    targetState == Page.Detail && navForward ->
+                        AppMotion.systemPageForward(detailSystemOffsetPx)
+                    initialState == Page.Detail && !navForward ->
+                        AppMotion.systemPageBackward(detailSystemOffsetPx)
+                    navForward -> AppMotion.pageForward()
+                    else -> AppMotion.pageBackward()
                 }
             },
             label = "page",

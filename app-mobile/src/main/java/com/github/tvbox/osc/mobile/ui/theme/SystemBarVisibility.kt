@@ -24,13 +24,18 @@ private object SystemBarVisibilityRequests {
         val statusContrast = if (Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced else false
         val hidden = mutableSetOf<Any>()
         val transparentStatus = mutableSetOf<Any>()
+        val blackStatus = mutableSetOf<Any>()
     }
 
     private val windows = WeakHashMap<Window, Owners>()
 
-    fun acquire(window: Window, token: Any, transparentStatus: Boolean) {
+    fun acquire(window: Window, token: Any, transparentStatus: Boolean, blackStatus: Boolean = false) {
         val owners = windows.getOrPut(window) { Owners(window) }
-        (if (transparentStatus) owners.transparentStatus else owners.hidden).add(token)
+        when {
+            blackStatus -> owners.blackStatus.add(token)
+            transparentStatus -> owners.transparentStatus.add(token)
+            else -> owners.hidden.add(token)
+        }
         apply(window, owners)
     }
 
@@ -38,15 +43,25 @@ private object SystemBarVisibilityRequests {
         val owners = windows[window] ?: return
         owners.hidden.remove(token)
         owners.transparentStatus.remove(token)
+        owners.blackStatus.remove(token)
         apply(window, owners)
-        if (owners.hidden.isEmpty() && owners.transparentStatus.isEmpty()) windows.remove(window)
+        if (owners.hidden.isEmpty() && owners.transparentStatus.isEmpty() && owners.blackStatus.isEmpty()) {
+            windows.remove(window)
+        }
     }
 
     @Suppress("DEPRECATION")
     private fun apply(window: Window, owners: Owners) {
         val transparent = owners.transparentStatus.isNotEmpty()
-        window.statusBarColor = if (transparent) Color.TRANSPARENT else owners.statusColor
-        if (Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced = if (transparent) false else owners.statusContrast
+        val black = owners.blackStatus.isNotEmpty()
+        window.statusBarColor = when {
+            black -> Color.BLACK
+            transparent -> Color.TRANSPARENT
+            else -> owners.statusColor
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isStatusBarContrastEnforced = if (black || transparent) false else owners.statusContrast
+        }
         if (owners.hidden.isNotEmpty()) {
             owners.controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             owners.controller.hide(WindowInsetsCompat.Type.systemBars())
@@ -54,7 +69,7 @@ private object SystemBarVisibilityRequests {
         }
         owners.controller.systemBarsBehavior = owners.behavior
         with(owners.controller) {
-            if (transparent || owners.statusVisible) show(WindowInsetsCompat.Type.statusBars())
+            if (black || transparent || owners.statusVisible) show(WindowInsetsCompat.Type.statusBars())
             else hide(WindowInsetsCompat.Type.statusBars())
             if (owners.navigationVisible) show(WindowInsetsCompat.Type.navigationBars())
             else hide(WindowInsetsCompat.Type.navigationBars())
@@ -80,6 +95,17 @@ internal fun ShowTransparentStatusBar() {
     DisposableEffect(window) {
         val token = Any()
         SystemBarVisibilityRequests.acquire(window, token, transparentStatus = true)
+        onDispose { SystemBarVisibilityRequests.release(window, token) }
+    }
+}
+
+/** 详情页状态栏纯黑：窗口色直接涂黑与下方视频连成一片，释放后恢复透明；全屏隐藏仍优先。 */
+@Composable
+internal fun BlackStatusBar() {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window) {
+        val token = Any()
+        SystemBarVisibilityRequests.acquire(window, token, transparentStatus = false, blackStatus = true)
         onDispose { SystemBarVisibilityRequests.release(window, token) }
     }
 }
