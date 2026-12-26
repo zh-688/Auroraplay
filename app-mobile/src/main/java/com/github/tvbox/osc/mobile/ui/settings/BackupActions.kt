@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +46,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.github.tvbox.osc.mobile.data.LocalScriptSourceStore
 import com.github.tvbox.osc.mobile.data.backup.BackupSummary
 import com.github.tvbox.osc.mobile.data.backup.LocalBackupManager
 import java.text.SimpleDateFormat
@@ -153,10 +155,41 @@ fun rememberBackupActions(): BackupActions {
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(model::inspect)
     }
-    // 备份含本地 py/js 站源时恢复要写共享存储目录；全新安装后权限不在，
-    // 先去系统设置授权，回来已授权就直接继续恢复，不让用户重新选文件。
+    // 备份含本地 py/js 站源时恢复要写、导出要读共享存储目录；权限不在时先去
+    // 系统设置授权，回来已授权就自动继续刚才那一步，不让用户重新选文件/重选位置。
+    // 没授权就回来时弹窗原样保留，可以再点一次「去授权」或取消。
+    val pendingAfterGrant = remember { mutableStateOf<(() -> Unit)?>(null) }
+    val showExportPermission = remember { mutableStateOf(false) }
     val storageSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (Environment.isExternalStorageManager()) model.restore()
+        if (Environment.isExternalStorageManager()) {
+            val pending = pendingAfterGrant.value.also { pendingAfterGrant.value = null }
+            showExportPermission.value = false
+            pending?.invoke()
+        }
+    }
+    fun launchStorageSettings() {
+        runCatching {
+            storageSettings.launch(
+                Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:${context.packageName}"),
+                ),
+            )
+        }.recoverCatching {
+            storageSettings.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+        }.onFailure {
+            pendingAfterGrant.value = null
+            showExportPermission.value = false
+            model.storageSettingsUnavailable()
+        }
+    }
+    fun launchExportPicker() {
+        try {
+            val time = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            exportPicker.launch("拾光_$time.korebackup")
+        } catch (_: ActivityNotFoundException) {
+            model.pickerUnavailable()
+        }
     }
 
     if (state != BackupUiState.Idle) {
@@ -187,22 +220,17 @@ fun rememberBackupActions(): BackupActions {
                     confirmText = if (needsStoragePermission) "去授权并恢复" else "恢复并重启",
                     onConfirm = {
                         if (needsStoragePermission) {
-                            runCatching {
-                                storageSettings.launch(
-                                    Intent(
-                                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                        Uri.parse("package:${context.packageName}"),
-                                    ),
-                                )
-                            }.recoverCatching {
-                                storageSettings.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-                            }.onFailure { model.storageSettingsUnavailable() }
+                            pendingAfterGrant.value = { model.restore() }
+                            launchStorageSettings()
                         } else {
                             model.restore()
                         }
                     },
                     dismissText = "取消",
-                    onDismiss = model::dismiss,
+                    onDismiss = {
+                        pendingAfterGrant.value = null
+                        model.dismiss()
+                    },
                 ) {
                     BackupSummaryCard(current.summary)
                     SettingsFormHint(
@@ -268,14 +296,43 @@ fun rememberBackupActions(): BackupActions {
         }
     }
 
+    if (showExportPermission.value) {
+        SettingsFormDialog(
+            icon = Icons.Rounded.Backup,
+            iconColor = SettingsTint.Blue,
+            title = "需要文件访问权限",
+            subtitle = "本地 py/js 站源在共享存储目录",
+            confirmText = "去授权并导出",
+            onConfirm = {
+                pendingAfterGrant.value = { launchExportPicker() }
+                launchStorageSettings()
+            },
+            dismissText = "取消",
+            onDismiss = {
+                pendingAfterGrant.value = null
+                showExportPermission.value = false
+            },
+        ) {
+            SettingsFormHint(
+                "本地 py/js 站源在 Shiguang/peekpro_sources，需要先开启「所有文件访问」权限才能把它们一起备份。" +
+                    "点「去授权并导出」开启后会自动打开保存位置选择；不授权直接导出会失败或漏掉站源。",
+                icon = Icons.Rounded.ErrorOutline,
+                tags = listOf("需要授权"),
+            )
+        }
+    }
+
     return remember(model, exportPicker, importPicker) {
         BackupActions(
             backup = {
-                try {
-                    val time = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                    exportPicker.launch("拾光_$time.korebackup")
-                } catch (_: ActivityNotFoundException) {
-                    model.pickerUnavailable()
+                // 有本地站源且没权限：先引导授权，别等选完保存位置才报错。
+                // 没有站源照常导出，不打扰。
+                val hasLocalScripts = LocalScriptSourceStore.records().isNotEmpty() ||
+                    LocalScriptSourceStore.managedDirectory().exists()
+                if (hasLocalScripts && !Environment.isExternalStorageManager()) {
+                    showExportPermission.value = true
+                } else {
+                    launchExportPicker()
                 }
             },
             restore = {

@@ -11,6 +11,7 @@ import com.orhanobut.hawk.Hawk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -36,7 +37,11 @@ data class ApiLine(val name: String, val url: String, val raw: String) {
 class ApiConfigViewModel : ViewModel() {
     // Shared across page/view-model recreation. A late stop/rollback must never
     // tear down a service started by a subsequent selection.
-    companion object { private val activationMutex = Mutex() }
+    companion object {
+        private val activationMutex = Mutex()
+        const val ALL_FILES_ACCESS_MESSAGE =
+            "这个本地接口需要开启「所有文件访问」权限才能读取：系统设置 → 应用 → 拾光 → 权限 → 所有文件访问，开启后重新点选"
+    }
 
     private val _lines = MutableStateFlow<List<ApiLine>>(emptyList())
     val lines: StateFlow<List<ApiLine>> = _lines.asStateFlow()
@@ -46,6 +51,15 @@ class ApiConfigViewModel : ViewModel() {
 
     private val _status = MutableStateFlow<ApiStatus>(ApiStatus.Idle)
     val status: StateFlow<ApiStatus> = _status.asStateFlow()
+
+    /** 存储层已做权限守卫，这里再兜一层：写共享目录失败只报失败，不让异常冒泡崩掉。 */
+    private suspend fun <T> storeCall(fallback: T, block: () -> T): T = try {
+        withContext(Dispatchers.IO) { block() }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        fallback
+    }
 
     init {
         refresh()
@@ -65,7 +79,7 @@ class ApiConfigViewModel : ViewModel() {
         onDone: (Int) -> Unit = {},
     ) {
         viewModelScope.launch {
-            val count = withContext(Dispatchers.IO) {
+            val count = storeCall(0) {
                 LocalScriptSourceStore.importUris(activity.applicationContext, uris)
             }
             if (count <= 0) {
@@ -79,11 +93,16 @@ class ApiConfigViewModel : ViewModel() {
         }
     }
 
-    /** 清除聚合自定义站源及其接口记录。 */
-    fun removeCustomSources(activity: Activity, onDone: () -> Unit = {}) {
+    /** 清除聚合自定义站源及其接口记录；目录删不掉（如没权限）时保留原样并报失败。 */
+    fun removeCustomSources(activity: Activity, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
             val wasActive = _activeUrl.value == LocalScriptSourceStore.aggregateApi()
-            withContext(Dispatchers.IO) { LocalScriptSourceStore.deleteAll() }
+            val cleared = storeCall(false) { LocalScriptSourceStore.deleteAll() }
+            if (!cleared && LocalScriptSourceStore.records().isNotEmpty()) {
+                refresh()
+                onDone(false)
+                return@launch
+            }
             val remaining = readLines().filter {
                 HistoryHelper.getApiLineUrl(it) != LocalScriptSourceStore.aggregateApi()
             }
@@ -94,12 +113,12 @@ class ApiConfigViewModel : ViewModel() {
                 if (next.isNullOrBlank()) {
                     Hawk.put(HawkConfig.API_URL, "")
                     ApiConfig.get().clearAllSources()
-                    onDone()
+                    onDone(true)
                 } else {
-                    activate(activity, next, onDone)
+                    activate(activity, next) { onDone(true) }
                 }
             } else {
-                onDone()
+                onDone(true)
             }
         }
     }
@@ -115,7 +134,7 @@ class ApiConfigViewModel : ViewModel() {
         onDone: (Boolean) -> Unit = {},
     ) {
         viewModelScope.launch {
-            val added = withContext(Dispatchers.IO) {
+            val added = storeCall(false) {
                 LocalScriptSourceStore.addHttpSource(name, key, apiUrl, siteType, ext, header)
             }
             if (!added) {
@@ -135,7 +154,7 @@ class ApiConfigViewModel : ViewModel() {
         onDone: (Boolean) -> Unit = {},
     ) {
         viewModelScope.launch {
-            val updated = withContext(Dispatchers.IO) {
+            val updated = storeCall(false) {
                 LocalScriptSourceStore.updateRecord(record)
             }
             if (!updated) {
@@ -155,13 +174,13 @@ class ApiConfigViewModel : ViewModel() {
         onDone: (Boolean) -> Unit = {},
     ) {
         viewModelScope.launch {
-            val deleted = withContext(Dispatchers.IO) { LocalScriptSourceStore.deleteRecord(id) }
+            val deleted = storeCall(false) { LocalScriptSourceStore.deleteRecord(id) }
             if (!deleted) {
                 onDone(false)
                 return@launch
             }
             if (LocalScriptSourceStore.records().isEmpty()) {
-                removeCustomSources(activity) { onDone(true) }
+                removeCustomSources(activity) { cleared -> onDone(cleared) }
             } else {
                 ensureCustomSourceLine()
                 activate(activity, LocalScriptSourceStore.aggregateApi()) { onDone(true) }
@@ -174,7 +193,7 @@ class ApiConfigViewModel : ViewModel() {
         onDone: (Boolean) -> Unit = {},
     ) {
         viewModelScope.launch {
-            val changed = withContext(Dispatchers.IO) {
+            val changed = storeCall(false) {
                 LocalScriptSourceStore.reorderRecordsByKeys(orderedKeys)
             }
             if (changed && _activeUrl.value == LocalScriptSourceStore.aggregateApi()) {
@@ -270,6 +289,14 @@ class ApiConfigViewModel : ViewModel() {
 
     /** 切换到某条已保存的接口；force 用于失败后原地重试 */
     fun apply(line: ApiLine, activity: Activity, force: Boolean = false, onDone: () -> Unit) {
+        // 权限事后被关再点选本地接口：明确说清缺什么、去哪开，别只报含糊的加载失败。
+        // 界面层会先弹窗引导授权并自动重试，这里是绕过界面时的兜底。
+        if (LocalScriptSourceStore.needsAllFilesAccess(activity, line.url) &&
+            !LocalScriptSourceStore.hasAllFilesAccess()
+        ) {
+            _status.value = ApiStatus.Fail(ALL_FILES_ACCESS_MESSAGE)
+            return
+        }
         if (LocalScriptSourceStore.isAggregate(line.url)) {
             viewModelScope.launch {
                 val result = withContext(Dispatchers.IO) { LocalScriptSourceStore.syncDirectory() }
@@ -352,6 +379,12 @@ class ApiConfigViewModel : ViewModel() {
     }
 
     private fun activate(activity: Activity, target: String, onDone: () -> Unit) {
+        if (LocalScriptSourceStore.needsAllFilesAccess(activity, target) &&
+            !LocalScriptSourceStore.hasAllFilesAccess()
+        ) {
+            _status.value = ApiStatus.Fail(ALL_FILES_ACCESS_MESSAGE)
+            return
+        }
         viewModelScope.launch {
           withContext(NonCancellable) { activationMutex.withLock {
             val previous = Hawk.get(HawkConfig.API_URL, "").orEmpty().trim()

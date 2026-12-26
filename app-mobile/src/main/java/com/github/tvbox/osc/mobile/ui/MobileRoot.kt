@@ -25,9 +25,14 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
@@ -112,6 +117,8 @@ import com.github.tvbox.osc.mobile.data.HistoryResume
 import com.github.tvbox.osc.mobile.data.DetailViewModel
 import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.data.HomeViewModel
+import com.github.tvbox.osc.mobile.data.LocalScriptSourceStore
+import com.github.tvbox.osc.mobile.ui.local.LocalConfig
 import com.github.tvbox.osc.mobile.data.LoadPhase
 import com.github.tvbox.osc.mobile.ui.detail.DetailScreen
 import com.github.tvbox.osc.mobile.ui.glass.GlassSurface
@@ -257,6 +264,42 @@ fun MobileRoot() {
     val browseVm: com.github.tvbox.osc.mobile.data.FolderBrowseViewModel = viewModel()
     val browseState by browseVm.state.collectAsStateWithLifecycle()
 
+    // 「需要所有文件访问权限」统一引导：说明为什么、去授权、回来自动继续原操作。
+    // 待办操作（含外部打开暂存的 Uri）就存在弹窗状态的回调里。
+    var storagePrompt by remember { mutableStateOf<StoragePermissionPrompt?>(null) }
+    val storageSettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        val prompt = storagePrompt.also { storagePrompt = null }
+        if (LocalConfig.hasStoragePermission()) {
+            prompt?.onGranted?.invoke()
+        } else if (prompt != null) {
+            prompt.onCancelled()
+            AppToast.show(context, prompt.deniedMessage)
+        }
+    }
+    fun withStoragePermission(
+        message: String,
+        deniedMessage: String,
+        onCancelled: () -> Unit = {},
+        action: () -> Unit,
+    ) {
+        if (LocalConfig.hasStoragePermission()) {
+            action()
+        } else {
+            // 已有弹窗时把新操作排在后面，授权回来一起继续，不丢先到的那次。
+            val existing = storagePrompt
+            storagePrompt = if (existing == null) {
+                StoragePermissionPrompt(message, deniedMessage, action, onCancelled)
+            } else {
+                existing.copy(
+                    onGranted = { existing.onGranted(); action() },
+                    onCancelled = { existing.onCancelled(); onCancelled() },
+                )
+            }
+        }
+    }
+
     val navigationItems = Tab.all.map { entry ->
         NavigationItem(entry.key, entry.label, entry.icon, entry.activeIcon, true, null)
     } + com.github.tvbox.osc.mobile.ui.navigation.libraryNavigationItems()
@@ -282,9 +325,23 @@ fun MobileRoot() {
         val host = activity ?: return@LaunchedEffect
         MainActivity.externalScriptUris.collect { uris ->
             page = Page.ApiList
-            apiVm.importLocalScripts(host, uris) { count ->
-                if (count > 0) homeVm.load(host)
-                AppToast.show(context, if (count > 0) "已快速添加 $count 个自定义站源" else "未找到可导入的 .py/.js 文件")
+            // 没权限时先暂存这批 Uri 并弹窗引导，授权回来自动继续导入，
+            // 不再静默失败只报「未找到可导入文件」。
+            withStoragePermission(
+                message = "导入的 py/js 站源会写入共享存储的 Shiguang/peekpro_sources 目录，需要先开启「所有文件访问」权限。开启后会自动继续导入刚才的文件。",
+                deniedMessage = "未开启所有文件访问权限，未导入站源",
+            ) {
+                apiVm.importLocalScripts(host, uris) { count ->
+                    if (count > 0) homeVm.load(host)
+                    AppToast.show(
+                        context,
+                        when {
+                            count > 0 -> "已快速添加 $count 个自定义站源"
+                            !LocalConfig.hasStoragePermission() -> "未开启所有文件访问权限，未导入站源"
+                            else -> "未找到可导入的 .py/.js 文件"
+                        },
+                    )
+                }
             }
         }
     }
@@ -687,13 +744,28 @@ fun MobileRoot() {
                                 onLoadMore = homeVm::loadMore,
                                 onRefresh = homeVm::refresh,
                                 onSwitchSite = { key -> homeVm.switchSiteByKey(key) },
-                                onReorderSites = homeVm::reorderCustomSites,
-                                onPinSite = homeVm::pinCustomSite,
+                                onReorderSites = { keys ->
+                                    withStoragePermission(
+                                        message = "保存站源排序要重写共享存储 Shiguang/peekpro_sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
+                                        deniedMessage = "未开启所有文件访问权限，排序未保存",
+                                    ) { homeVm.reorderCustomSites(keys) }
+                                },
+                                onPinSite = { key ->
+                                    withStoragePermission(
+                                        message = "置顶站源要重写共享存储 Shiguang/peekpro_sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动继续置顶。",
+                                        deniedMessage = "未开启所有文件访问权限，未置顶站源",
+                                    ) { homeVm.pinCustomSite(key) }
+                                },
                                 onDeleteSite = { key, onEmptied ->
-                                    activity?.let { act ->
-                                        homeVm.deleteCustomSite(act, key) {
-                                            apiVm.refresh()
-                                            onEmptied()
+                                    withStoragePermission(
+                                        message = "删除站源要改共享存储 Shiguang/peekpro_sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续删除。",
+                                        deniedMessage = "未开启所有文件访问权限，未删除站源",
+                                    ) {
+                                        activity?.let { act ->
+                                            homeVm.deleteCustomSite(act, key) {
+                                                apiVm.refresh()
+                                                onEmptied()
+                                            }
                                         }
                                     }
                                 },
@@ -1132,11 +1204,21 @@ fun MobileRoot() {
             },
             onSwitch = { line ->
                 showApiPicker = false
-                activity?.let { act ->
-                    apiVm.apply(line, act) {
-                        homeVm.load(act)
-                        AppToast.show(context, "已切换到\"${line.name}\"")
+                val switch = {
+                    activity?.let { act ->
+                        apiVm.apply(line, act) {
+                            homeVm.load(act)
+                            AppToast.show(context, "已切换到\"${line.name}\"")
+                        }
                     }
+                }
+                if (LocalScriptSourceStore.needsAllFilesAccess(context, line.url)) {
+                    withStoragePermission(
+                        message = "这个本地接口在共享存储里，需要先开启「所有文件访问」权限才能读取。开启后会自动切换到「${line.name}」。",
+                        deniedMessage = "未开启所有文件访问权限，未切换接口",
+                    ) { switch() }
+                } else {
+                    switch()
                 }
             },
         )
@@ -1175,8 +1257,55 @@ fun MobileRoot() {
         )
     }
 
+    storagePrompt?.let { prompt ->
+        com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+            val dialogScheme = MaterialTheme.colorScheme
+            AlertDialog(
+                onDismissRequest = {
+                    storagePrompt = null
+                    prompt.onCancelled()
+                },
+                containerColor = dialogScheme.surface,
+                title = { Text("需要文件访问权限", color = dialogScheme.onSurface) },
+                text = { Text(prompt.message, color = dialogScheme.onSurfaceVariant) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        runCatching {
+                            storageSettingsLauncher.launch(
+                                Intent(
+                                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                    Uri.parse("package:${context.packageName}"),
+                                ),
+                            )
+                        }.recoverCatching {
+                            storageSettingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                        }.onFailure {
+                            storagePrompt = null
+                            prompt.onCancelled()
+                            AppToast.show(context, "无法打开权限设置页，请在系统设置中开启文件访问权限")
+                        }
+                    }) { Text("去授权") }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        storagePrompt = null
+                        prompt.onCancelled()
+                    }) { Text("取消") }
+                },
+            )
+        }
+    }
+
     com.github.tvbox.osc.mobile.ui.action.ActionDialogHost()
 }
+
+/** 一次「需要所有文件访问权限」的引导：说明为什么、去授权、回来自动继续原操作。 */
+private data class StoragePermissionPrompt(
+    val message: String,
+    val deniedMessage: String,
+    val onGranted: () -> Unit,
+    val onCancelled: () -> Unit = {},
+)
 
 @Composable
 private fun Placeholder(text: String) {

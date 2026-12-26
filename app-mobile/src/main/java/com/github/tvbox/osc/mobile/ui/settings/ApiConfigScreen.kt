@@ -104,6 +104,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 
+/** 一次「需要所有文件访问权限」的引导：说明为什么、去授权、回来自动继续原操作。 */
+private data class StoragePermissionPrompt(
+    val message: String,
+    val deniedMessage: String,
+    val onGranted: () -> Unit,
+    val onCancelled: () -> Unit = {},
+)
+
 /** 接口配置页，对应 T4ApiConfigPage */
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -131,8 +139,30 @@ fun ApiConfigScreen(
     var cardHeight by remember { mutableIntStateOf(0) }
     var showCustomSourceDialog by remember { mutableStateOf(false) }
     var showCustomSourcesDialog by remember { mutableStateOf(false) }
-    var showScriptStoragePermission by remember { mutableStateOf(false) }
-    var pendingScriptSyncCallback by remember { mutableStateOf<((LocalScriptSourceStore.SyncResult) -> Unit)?>(null) }
+    var storagePrompt by remember { mutableStateOf<StoragePermissionPrompt?>(null) }
+
+    /** 已授权直接做；未授权先弹窗说明，去授权回来自动继续，取消/没授权则回调收尾。 */
+    fun withStoragePermission(
+        message: String,
+        deniedMessage: String,
+        onCancelled: () -> Unit = {},
+        action: () -> Unit,
+    ) {
+        if (LocalConfig.hasStoragePermission()) {
+            action()
+        } else {
+            // 已有弹窗时把新操作排在后面，授权回来一起继续，不丢先到的那次。
+            val existing = storagePrompt
+            storagePrompt = if (existing == null) {
+                StoragePermissionPrompt(message, deniedMessage, action, onCancelled)
+            } else {
+                existing.copy(
+                    onGranted = { existing.onGranted(); action() },
+                    onCancelled = { existing.onCancelled(); onCancelled() },
+                )
+            }
+        }
+    }
 
     fun syncLocalScripts(
         activateIfAvailable: Boolean = true,
@@ -147,8 +177,11 @@ fun ApiConfigScreen(
             reloadIfActive = reloadIfActive,
         ) { result ->
             if (!result.readable && showFeedback) {
-                pendingScriptSyncCallback = onDone
-                showScriptStoragePermission = true
+                storagePrompt = StoragePermissionPrompt(
+                    message = "开启文件访问权限后，应用可直接扫描 ${LocalScriptSourceStore.managedDirectory().absolutePath} 中新增或删除的 .py/.js 站源。",
+                    deniedMessage = "未开启文件访问权限，无法扫描本地脚本目录",
+                    onGranted = { syncLocalScripts(onDone = onDone) },
+                )
                 return@syncLocalScriptSources
             }
             val isAggregateActive = vm.activeUrl.value == LocalScriptSourceStore.aggregateApi()
@@ -168,18 +201,25 @@ fun ApiConfigScreen(
     val storageSettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) {
-        showScriptStoragePermission = false
-        val callback = pendingScriptSyncCallback.also { pendingScriptSyncCallback = null }
+        val prompt = storagePrompt.also { storagePrompt = null }
         if (LocalConfig.hasStoragePermission()) {
-            syncLocalScripts(onDone = callback ?: {})
-        } else {
-            AppToast.show(context, "未开启文件访问权限，无法扫描本地脚本目录")
+            prompt?.onGranted?.invoke()
+        } else if (prompt != null) {
+            prompt.onCancelled()
+            if (prompt.deniedMessage.isNotBlank()) AppToast.show(context, prompt.deniedMessage)
         }
     }
     val pickLocalScripts = rememberLocalScriptMultiPicker { uris ->
         vm.importLocalScripts(activity, uris) { count ->
             if (count > 0) onApplied()
-            AppToast.show(context, if (count > 0) "已批量导入 $count 个自定义站源" else "未找到可导入的 .py/.js 文件")
+            AppToast.show(
+                context,
+                when {
+                    count > 0 -> "已批量导入 $count 个自定义站源"
+                    !LocalConfig.hasStoragePermission() -> "未开启所有文件访问权限，未导入站源"
+                    else -> "未找到可导入的 .py/.js 文件"
+                },
+            )
         }
     }
 
@@ -203,8 +243,18 @@ fun ApiConfigScreen(
     Column(Modifier.fillMaxSize().adaptivePage()) {
         SettingsTopBar(title = "接口配置", onBack = onBack) {
             SettingsTopIcon(Icons.Rounded.Refresh, "刷新本地 py/js 站源") { syncLocalScripts() }
-            SettingsTopIcon(Icons.Rounded.Link, "添加自定义站源") { showCustomSourceDialog = true }
-            SettingsTopIcon(Icons.Rounded.FolderOpen, "批量导入 py/js 站源", pickLocalScripts)
+            SettingsTopIcon(Icons.Rounded.Link, "添加自定义站源") {
+                withStoragePermission(
+                    message = "自定义站源保存在共享存储的 Shiguang/peekpro_sources 目录，添加站源要重写其中的 sources.json，需要先开启「所有文件访问」权限。开启后会自动打开添加窗口。",
+                    deniedMessage = "未开启所有文件访问权限，未添加站源",
+                ) { showCustomSourceDialog = true }
+            }
+            SettingsTopIcon(Icons.Rounded.FolderOpen, "批量导入 py/js 站源") {
+                withStoragePermission(
+                    message = "导入的 py/js 站源会写入共享存储的 Shiguang/peekpro_sources 目录，需要先开启「所有文件访问」权限。开启后会自动打开文件选择。",
+                    deniedMessage = "未开启所有文件访问权限，未导入站源",
+                ) { pickLocalScripts() }
+            }
             SettingsTopIcon(Icons.Rounded.Add, "新增接口") {
                 editing = null
                 showEdit = true
@@ -239,15 +289,25 @@ fun ApiConfigScreen(
                         line = line,
                         current = current,
                         onSelect = {
-                            failedUrl = line.url
-                            vm.apply(line, activity) {
-                                onApplied()
-                                val msg = if (LocalScriptSourceStore.isAggregate(line.url) && LocalScriptSourceStore.records().isEmpty()) {
-                                    "本地脚本目录已清空，已移除自定义站源"
-                                } else {
-                                    "已切换到\"${line.name}\""
+                            val select = {
+                                failedUrl = line.url
+                                vm.apply(line, activity) {
+                                    onApplied()
+                                    val msg = if (LocalScriptSourceStore.isAggregate(line.url) && LocalScriptSourceStore.records().isEmpty()) {
+                                        "本地脚本目录已清空，已移除自定义站源"
+                                    } else {
+                                        "已切换到\"${line.name}\""
+                                    }
+                                    AppToast.show(context, msg)
                                 }
-                                AppToast.show(context, msg)
+                            }
+                            if (LocalScriptSourceStore.needsAllFilesAccess(context, line.url)) {
+                                withStoragePermission(
+                                    message = "这个本地接口在共享存储里，需要先开启「所有文件访问」权限才能读取。开启后会自动切换到「${line.name}」。",
+                                    deniedMessage = "未开启所有文件访问权限，未切换接口",
+                                ) { select() }
+                            } else {
+                                select()
                             }
                         },
                         onEdit = {
@@ -265,9 +325,22 @@ fun ApiConfigScreen(
                         },
                         onDelete = {
                             if (LocalScriptSourceStore.isAggregate(line.url)) {
-                                vm.removeCustomSources(activity) {
-                                    onApplied()
-                                    AppToast.show(context, "已清除自定义站源")
+                                withStoragePermission(
+                                    message = "清除自定义站源要删除共享存储 Shiguang/peekpro_sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续清除。",
+                                    deniedMessage = "未开启所有文件访问权限，未清除自定义站源",
+                                ) {
+                                    vm.removeCustomSources(activity) { ok ->
+                                        if (ok) onApplied()
+                                        AppToast.show(
+                                            context,
+                                            when {
+                                                ok -> "已清除自定义站源"
+                                                !LocalConfig.hasStoragePermission() ->
+                                                    "未开启所有文件访问权限，未清除自定义站源"
+                                                else -> "清除自定义站源失败，请重试"
+                                            },
+                                        )
+                                    }
                                 }
                             } else {
                                 deleting = line
@@ -327,11 +400,24 @@ fun ApiConfigScreen(
             onDismiss = { showEdit = false },
             onConfirm = { name, url ->
                 val target = editing
-                showEdit = false
-                failedUrl = url
-                vm.save(target, name, url, activity) {
-                    onApplied()
-                    AppToast.show(context, if (target == null) "已添加接口" else "已更新接口")
+                val save = {
+                    showEdit = false
+                    failedUrl = url
+                    vm.save(target, name, url, activity) {
+                        onApplied()
+                        AppToast.show(context, if (target == null) "已添加接口" else "已更新接口")
+                    }
+                }
+                // 保存后会立刻切换的本地接口（共享存储原路径）先引导授权；
+                // 导入副本在应用专属目录、只改名字不切换的，都不用拦。
+                val willActivate = target == null || target.url == activeUrl
+                if (willActivate && LocalScriptSourceStore.needsAllFilesAccess(context, url)) {
+                    withStoragePermission(
+                        message = "这个本地接口在共享存储里，需要先开启「所有文件访问」权限才能读取。开启后会自动保存并切换。",
+                        deniedMessage = "未开启所有文件访问权限，未保存接口",
+                    ) { save() }
+                } else {
+                    save()
                 }
             },
         )
@@ -344,7 +430,14 @@ fun ApiConfigScreen(
                 showCustomSourceDialog = false
                 vm.addCustomHttpSource(activity, name, key, url, type, ext, header) { ok ->
                     if (ok) onApplied()
-                    AppToast.show(context, if (ok) "已添加自定义站源" else "自定义站源参数无效或已存在")
+                    AppToast.show(
+                        context,
+                        when {
+                            ok -> "已添加自定义站源"
+                            !LocalConfig.hasStoragePermission() -> "未开启所有文件访问权限，未添加站源"
+                            else -> "自定义站源参数无效或已存在"
+                        },
+                    )
                 }
             },
         )
@@ -362,41 +455,56 @@ fun ApiConfigScreen(
                 )
             },
             onUpdate = { record, done ->
-                vm.updateCustomSource(activity, record) { ok ->
-                    if (ok) onApplied()
-                    done(ok)
+                withStoragePermission(
+                    message = "编辑自定义站源要重写共享存储 Shiguang/peekpro_sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次编辑。",
+                    deniedMessage = "", // 管理器收到 done(false) 会自己提示，这里不重复弹
+                    onCancelled = { done(false) },
+                ) {
+                    vm.updateCustomSource(activity, record) { ok ->
+                        if (ok) onApplied()
+                        done(ok)
+                    }
                 }
             },
             onDelete = { record, done ->
-                vm.deleteCustomSource(activity, record.id) { ok ->
-                    if (ok) onApplied()
-                    done(ok)
+                withStoragePermission(
+                    message = "删除自定义站源要改共享存储 Shiguang/peekpro_sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续删除。",
+                    deniedMessage = "", // 同上，管理器自己提示
+                    onCancelled = { done(false) },
+                ) {
+                    vm.deleteCustomSource(activity, record.id) { ok ->
+                        if (ok) onApplied()
+                        done(ok)
+                    }
                 }
             },
             onReorder = { orderedKeys, done ->
-                vm.reorderCustomSources(orderedKeys) { ok ->
-                    if (ok && vm.activeUrl.value == LocalScriptSourceStore.aggregateApi()) onApplied()
-                    done(ok)
+                withStoragePermission(
+                    message = "保存站源排序要重写共享存储 Shiguang/peekpro_sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
+                    deniedMessage = "未开启所有文件访问权限，排序未保存",
+                    onCancelled = { done(false) },
+                ) {
+                    vm.reorderCustomSources(orderedKeys) { ok ->
+                        if (ok && vm.activeUrl.value == LocalScriptSourceStore.aggregateApi()) onApplied()
+                        done(ok)
+                    }
                 }
             },
         )
     }
 
-    if (showScriptStoragePermission) {
+    storagePrompt?.let { prompt ->
         BaseThemeOverlay {
             val dialogScheme = MaterialTheme.colorScheme
             AlertDialog(
                 onDismissRequest = {
-                    showScriptStoragePermission = false
-                    pendingScriptSyncCallback = null
+                    storagePrompt = null
+                    prompt.onCancelled()
                 },
                 containerColor = dialogScheme.surface,
                 title = { Text("需要文件访问权限", color = dialogScheme.onSurface) },
                 text = {
-                    Text(
-                        "开启文件访问权限后，应用可直接扫描 ${LocalScriptSourceStore.managedDirectory().absolutePath} 中新增或删除的 .py/.js 站源。",
-                        color = dialogScheme.onSurfaceVariant,
-                    )
+                    Text(prompt.message, color = dialogScheme.onSurfaceVariant)
                 },
                 confirmButton = {
                     TextButton(onClick = {
@@ -410,16 +518,16 @@ fun ApiConfigScreen(
                         }.recoverCatching {
                             storageSettingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
                         }.onFailure {
-                            showScriptStoragePermission = false
-                            pendingScriptSyncCallback = null
+                            storagePrompt = null
+                            prompt.onCancelled()
                             AppToast.show(context, "无法打开权限设置页，请在系统设置中开启文件访问权限")
                         }
                     }) { Text("去授权") }
                 },
                 dismissButton = {
                     TextButton(onClick = {
-                        showScriptStoragePermission = false
-                        pendingScriptSyncCallback = null
+                        storagePrompt = null
+                        prompt.onCancelled()
                     }) { Text("取消") }
                 },
             )
@@ -483,9 +591,19 @@ fun ApiConfigScreen(
                             val target = lines.firstOrNull { it.url == (failedUrl ?: activeUrl) }
                             failMessage = null
                             if (target != null) {
-                                vm.apply(target, activity, force = true) {
-                                    onApplied()
-                                    AppToast.show(context, "已切换到\"${target.name}\"")
+                                val retry = {
+                                    vm.apply(target, activity, force = true) {
+                                        onApplied()
+                                        AppToast.show(context, "已切换到\"${target.name}\"")
+                                    }
+                                }
+                                if (LocalScriptSourceStore.needsAllFilesAccess(context, target.url)) {
+                                    withStoragePermission(
+                                        message = "这个本地接口在共享存储里，需要先开启「所有文件访问」权限才能读取。开启后会自动重试切换到「${target.name}」。",
+                                        deniedMessage = "未开启所有文件访问权限，未切换接口",
+                                    ) { retry() }
+                                } else {
+                                    retry()
                                 }
                             }
                         },
@@ -813,7 +931,14 @@ private fun CustomSourcesManagerDialog(
                             editing = null
                             AppToast.show(context, "已更新自定义站源")
                         } else {
-                            AppToast.show(context, "保存失败，key 可能与其他站源重复")
+                            AppToast.show(
+                                context,
+                                if (LocalConfig.hasStoragePermission()) {
+                                    "保存失败，key 可能与其他站源重复"
+                                } else {
+                                    "未开启所有文件访问权限，未保存编辑"
+                                },
+                            )
                         }
                     }
                 },
@@ -833,6 +958,10 @@ private fun CustomSourcesManagerDialog(
                             if (ok) {
                                 records = LocalScriptSourceStore.records()
                                 AppToast.show(context, "已删除自定义站源")
+                            } else if (!LocalConfig.hasStoragePermission()) {
+                                AppToast.show(context, "未开启所有文件访问权限，未删除站源")
+                            } else {
+                                AppToast.show(context, "删除站源失败，请重试")
                             }
                         }
                     }) { Text("删除", color = scheme.error) }

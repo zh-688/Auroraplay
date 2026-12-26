@@ -306,13 +306,25 @@ class HomeViewModel : ViewModel() {
     /** 仅自定义站源：按新顺序原地重排内存站点并串行写盘，不中断当前首页内容。 */
     fun reorderCustomSites(orderedKeys: List<String>) {
         if (!canManageCustomSites() || orderedKeys.isEmpty()) return
+        if (!LocalScriptSourceStore.hasAllFilesAccess()) {
+            _actionMessage.value = "需要开启「所有文件访问」权限才能保存站源排序：系统设置 → 应用 → 拾光 → 权限 → 所有文件访问"
+            return
+        }
         if (!ApiConfig.get().reorderSources(orderedKeys)) return
         _state.update { it.copy(sites = sitesOf(), canManageSites = true) }
         val snapshotKeys = ApiConfig.get().getSwitchSourceBeanList().map { it.key }
         viewModelScope.launch {
-            customSitePersistMutex.withLock {
+            val saved = customSitePersistMutex.withLock {
                 withContext(Dispatchers.IO) {
                     LocalScriptSourceStore.reorderRecordsByKeys(snapshotKeys)
+                }
+            }
+            val recordKeys = LocalScriptSourceStore.records().map { it.key }
+            if (!saved && recordKeys != snapshotKeys && recordKeys.toSet() == snapshotKeys.toSet()) {
+                _actionMessage.value = if (LocalScriptSourceStore.hasAllFilesAccess()) {
+                    "站源排序保存失败，请重试"
+                } else {
+                    "需要开启「所有文件访问」权限才能保存站源排序：系统设置 → 应用 → 拾光 → 权限 → 所有文件访问"
                 }
             }
         }
@@ -321,6 +333,10 @@ class HomeViewModel : ViewModel() {
     /** 仅自定义站源：把指定站源置顶到首位。 */
     fun pinCustomSite(key: String) {
         if (!canManageCustomSites() || key.isBlank()) return
+        if (!LocalScriptSourceStore.hasAllFilesAccess()) {
+            _actionMessage.value = "需要开启「所有文件访问」权限才能置顶站源：系统设置 → 应用 → 拾光 → 权限 → 所有文件访问"
+            return
+        }
         val current = ApiConfig.get().getSwitchSourceBeanList().map { it.key }
         val index = current.indexOf(key)
         if (index <= 0) return
@@ -336,6 +352,10 @@ class HomeViewModel : ViewModel() {
     /** 仅自定义站源：删除指定站源及托管脚本；删掉当前源自动切到相邻源，删空自动切往其他接口。 */
     fun deleteCustomSite(activity: Activity, key: String, onEmptied: () -> Unit = {}) {
         if (!canManageCustomSites() || key.isBlank()) return
+        if (!LocalScriptSourceStore.hasAllFilesAccess()) {
+            _actionMessage.value = "需要开启「所有文件访问」权限才能删除站源：系统设置 → 应用 → 拾光 → 权限 → 所有文件访问"
+            return
+        }
         val currentSites = _state.value.sites
         val removedIndex = currentSites.indexOfFirst { it.key == key }
         val removedName = currentSites.getOrNull(removedIndex)?.name
@@ -356,7 +376,14 @@ class HomeViewModel : ViewModel() {
                     ok to LocalScriptSourceStore.records().size
                 }
             }
-            if (!deleted) return@launch
+            if (!deleted) {
+                _actionMessage.value = if (LocalScriptSourceStore.hasAllFilesAccess()) {
+                    "删除站源失败，请重试"
+                } else {
+                    "需要开启「所有文件访问」权限才能删除站源：系统设置 → 应用 → 拾光 → 权限 → 所有文件访问"
+                }
+                return@launch
+            }
 
             if (remainingCount == 0) {
                 val aggregateUrl = LocalScriptSourceStore.aggregateApi()
@@ -1440,10 +1467,23 @@ class HomeViewModel : ViewModel() {
         }
         if (LocalScriptSourceStore.isAggregate(apiUrl)) {
             val sync = withContext(Dispatchers.IO) { LocalScriptSourceStore.syncDirectory() }
+            if (!sync.readable && !LocalScriptSourceStore.hasAllFilesAccess()) {
+                // 权限事后被关：聚合目录读不到，明确说清缺什么、去哪开，
+                // 别让它一路走到含糊的「接口加载失败」。
+                initError = "自定义站源需要开启「所有文件访问」权限才能读取 " +
+                    "Shiguang/peekpro_sources：系统设置 → 应用 → 拾光 → 权限 → 所有文件访问，开启后下拉刷新或重启应用"
+                return false
+            }
             if (sync.readable && sync.total == 0) {
                 initError = "自定义站源目录中暂无可用的 .py/.js 站源"
                 return false
             }
+        } else if (LocalScriptSourceStore.needsAllFilesAccess(activity, apiUrl) &&
+            !LocalScriptSourceStore.hasAllFilesAccess()
+        ) {
+            initError = "这个本地接口在共享存储里，需要开启「所有文件访问」权限才能读取：" +
+                "系统设置 → 应用 → 拾光 → 权限 → 所有文件访问，开启后下拉刷新或重启应用"
+            return false
         }
         if (!loadConfig(activity, useCache)) return false
         val spider = ApiConfig.get().spider.orEmpty()

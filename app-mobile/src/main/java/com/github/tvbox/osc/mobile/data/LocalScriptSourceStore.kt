@@ -53,6 +53,57 @@ object LocalScriptSourceStore {
 
     fun managedDirectory(): File = File(Environment.getExternalStorageDirectory(), LocalConfigSources.SCRIPT_DIRECTORY)
 
+    /** 自定义站源目录在共享存储（Shiguang/peekpro_sources），读写都靠「所有文件访问」权限。 */
+    fun hasAllFilesAccess(): Boolean = Environment.isExternalStorageManager()
+
+    /**
+     * 这条接口地址是否需要「所有文件访问」权限才能读：
+     * 自定义站源聚合目录、共享存储里的原文件（关联原文件/手动输入的 clan://）需要；
+     * 导入副本在应用专属目录（Android/data/<包名>/files/local_configs）不需要，
+     * 在线接口也不需要。权限被关后点选前先用它判断，免得只报含糊的加载失败。
+     */
+    fun needsAllFilesAccess(context: Context, url: String): Boolean {
+        val clean = url.trim()
+        if (isAggregate(clean)) return true
+        val file = LocalConfig.fromApi(clean) ?: return false
+        val path = canonicalPathOf(file)
+        val appRoots = listOfNotNull(
+            context.filesDir,
+            context.cacheDir,
+            context.noBackupFilesDir,
+            context.codeCacheDir,
+            context.getExternalFilesDir(null),
+            context.externalCacheDir,
+        ) + context.getExternalMediaDirs().filterNotNull()
+        if (appRoots.any { root ->
+                val rootPath = canonicalPathOf(root)
+                path == rootPath || isInside(path, rootPath)
+            }
+        ) {
+            return false
+        }
+        val externalRoot = runCatching { Environment.getExternalStorageDirectory() }.getOrNull()
+            ?: return false
+        return isInside(path, canonicalPathOf(externalRoot))
+    }
+
+    /** 托管目录在共享存储且未授权时写不进去，提前明确失败，别让 writeText 抛 IOException。 */
+    private fun canWriteManagedDirectory(directory: File): Boolean =
+        !isUnderExternalStorage(directory) || hasAllFilesAccess()
+
+    private fun isUnderExternalStorage(file: File): Boolean {
+        val externalRoot = runCatching { Environment.getExternalStorageDirectory() }.getOrNull()
+            ?: return false
+        return isInside(canonicalPathOf(file), canonicalPathOf(externalRoot))
+    }
+
+    /** 先重建 sources.json 再存记录：写盘失败时记录保持原样，返回明确的失败。 */
+    private fun persist(items: List<Record>, directory: File = managedDirectory()): Boolean =
+        runCatching {
+            rebuildAggregate(items, directory)
+            saveRecords(items)
+        }.isSuccess
+
     fun records(): List<Record> {
         val raw = Hawk.get(STORAGE_KEY, "[]") ?: "[]"
         return runCatching {
@@ -145,6 +196,7 @@ object LocalScriptSourceStore {
 
     @Synchronized
     private fun <T> importSources(sources: List<T>, describe: (T) -> ScriptInput?): Int {
+        if (!canWriteManagedDirectory(managedDirectory())) return 0
         val directory = managedDirectory().apply { mkdirs() }
         syncDirectory(directory)
         val merged = records().toMutableList()
@@ -174,10 +226,7 @@ object LocalScriptSourceStore {
             if (index >= 0) merged[index] = record else merged.add(record)
             imported++
         }
-        if (imported > 0) {
-            saveRecords(merged)
-            rebuildAggregate(merged, directory)
-        }
+        if (imported > 0 && !persist(merged, directory)) return 0
         return imported
     }
 
@@ -192,6 +241,7 @@ object LocalScriptSourceStore {
     ): Boolean {
         val cleanUrl = apiUrl.trim()
         if (name.isBlank() || key.isBlank() || cleanUrl.isBlank()) return false
+        if (!canWriteManagedDirectory(managedDirectory())) return false
         val merged = records().toMutableList()
         val record = Record(
             id = digest("http|$cleanUrl|$key").take(16),
@@ -206,9 +256,7 @@ object LocalScriptSourceStore {
         )
         val index = merged.indexOfFirst { it.id == record.id || it.key == record.key || it.apiUrl == cleanUrl }
         if (index >= 0) merged[index] = record else merged += record
-        saveRecords(merged)
-        rebuildAggregate(merged)
-        return true
+        return persist(merged)
     }
 
     @Synchronized
@@ -218,6 +266,7 @@ object LocalScriptSourceStore {
         val cleanUrl = record.apiUrl?.trim().orEmpty()
         if (cleanName.isBlank() || cleanKey.isBlank()) return false
         if (record.path.isBlank() && cleanUrl.isBlank()) return false
+        if (!canWriteManagedDirectory(managedDirectory())) return false
         val merged = records().toMutableList()
         val index = merged.indexOfFirst { it.id == record.id }
         if (index < 0) return false
@@ -229,25 +278,23 @@ object LocalScriptSourceStore {
             ext = record.ext?.trim()?.takeIf { it.isNotBlank() },
             header = record.header?.trim()?.takeIf { it.isNotBlank() },
         )
-        saveRecords(merged)
-        rebuildAggregate(merged)
-        return true
+        return persist(merged)
     }
 
     @Synchronized
     fun deleteRecord(id: String, directory: File = managedDirectory()): Boolean {
+        if (!canWriteManagedDirectory(directory)) return false
         val current = records()
         val target = current.firstOrNull { it.id == id } ?: return false
         val merged = current.filterNot { it.id == id }
         deleteManagedScriptFile(target, merged, directory)
         if (merged.isEmpty()) {
+            val catalog = File(directory, LocalConfigSources.SCRIPT_CATALOG_NAME)
+            if (catalog.exists() && !catalog.delete()) return false
             Hawk.put(STORAGE_KEY, "[]")
-            File(directory, LocalConfigSources.SCRIPT_CATALOG_NAME).delete()
-        } else {
-            saveRecords(merged)
-            rebuildAggregate(merged, directory)
+            return true
         }
-        return true
+        return persist(merged, directory)
     }
 
     @Synchronized
@@ -262,32 +309,29 @@ object LocalScriptSourceStore {
 
     @Synchronized
     fun reorderRecordsByKeys(orderedKeys: List<String>, directory: File = managedDirectory()): Boolean {
+        if (!canWriteManagedDirectory(directory)) return false
         val current = records()
         val reordered = reorderByKeys(current, orderedKeys)
         if (reordered.map { it.id } == current.map { it.id }) return false
-        saveRecords(reordered)
-        rebuildAggregate(reordered, directory)
-        return true
+        return persist(reordered, directory)
     }
 
     @Synchronized
     fun pinRecordByKey(key: String, directory: File = managedDirectory()): Boolean {
+        if (!canWriteManagedDirectory(directory)) return false
         val current = records()
         val pinned = pinByKey(current, key)
         if (pinned.map { it.id } == current.map { it.id }) return false
-        saveRecords(pinned)
-        rebuildAggregate(pinned, directory)
-        return true
+        return persist(pinned, directory)
     }
 
     @Synchronized
     fun moveRecord(fromIndex: Int, toIndex: Int, directory: File = managedDirectory()): Boolean {
+        if (!canWriteManagedDirectory(directory)) return false
         val current = records()
         val moved = moveRecordAt(current, fromIndex, toIndex)
         if (moved.map { it.id } == current.map { it.id }) return false
-        saveRecords(moved)
-        rebuildAggregate(moved, directory)
-        return true
+        return persist(moved, directory)
     }
 
     internal fun reorderByKeys(current: List<Record>, orderedKeys: List<String>): List<Record> {
@@ -324,10 +368,15 @@ object LocalScriptSourceStore {
 
     @Synchronized
     fun deleteAll(): Boolean {
-        val changed = records().isNotEmpty() || managedDirectory().exists()
+        val directory = managedDirectory()
+        val changed = records().isNotEmpty() || directory.exists()
+        if (!changed) return false
+        // 没权限时目录删不掉：明确失败且保留记录，别清了记录却留一目录站源文件。
+        if (!canWriteManagedDirectory(directory)) return false
+        directory.deleteRecursively()
+        if (directory.exists()) return false
         Hawk.put(STORAGE_KEY, "[]")
-        managedDirectory().deleteRecursively()
-        return changed
+        return true
     }
 
     fun isAggregate(url: String): Boolean = LocalConfigSources.isScriptCatalogUrl(url.trim())
@@ -388,8 +437,8 @@ object LocalScriptSourceStore {
 
     private fun listReadableScripts(directory: File): List<File>? {
         val externalRoot = runCatching { Environment.getExternalStorageDirectory() }.getOrNull()
-        val underExternal = externalRoot != null && isInside(canonicalPathOf(directory), canonicalPathOf(externalRoot))
-        if (underExternal && !Environment.isExternalStorageManager()) {
+        val underExternal = isUnderExternalStorage(directory)
+        if (underExternal && !hasAllFilesAccess()) {
             // 未授予所有文件访问权限时，listFiles() 会隐藏其他应用放入的文件，必须视为不可读
             return null
         }
