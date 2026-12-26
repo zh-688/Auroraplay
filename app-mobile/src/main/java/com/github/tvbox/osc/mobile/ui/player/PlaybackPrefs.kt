@@ -39,37 +39,46 @@ object PlaybackPrefs {
     private const val KEY_CONTROL_STYLE = "mobile_player_style"
     private const val KEY_CHROME_HIDDEN = "mobile_chrome_hidden"
     private const val KEY_CHROME_ORDER = "mobile_chrome_order"
+    private const val KEY_CHROME_ZONES = "mobile_chrome_zones"
     private const val KEY_CHROME_TEXT_LABELS = "mobile_chrome_text_labels"
     private const val KEY_PARAMS_ON = "mobile_params_osd_on"
     private const val KEY_PARAMS_SHOWN = "mobile_params_osd_shown"
 
-    /** 播放界面可隐藏的按钮/元素，经典与影院共用同一套开关 */
-    enum class ChromeButton(val key: String, val label: String) {
-        URL("url", "播放地址"),
-        PARSE("parse", "解析线路"),
-        ENGINE("engine", "播放与解码"),
-        SETTINGS("settings", "高级设置"),
-        PIP("pip", "画中画"),
-        DANMAKU_TOGGLE("danmaku_toggle", "弹幕开关"),
-        DANMAKU_SETTINGS("danmaku_settings", "弹幕设置"),
-        DANMAKU_DELAY("danmaku_delay", "弹幕时延"),
-        DANMAKU_SEARCH("danmaku_search", "弹幕搜索"),
-        FULLSCREEN("fullscreen", "全屏"),
-        EPISODES("episodes", "选集"),
-        CHAPTERS("chapters", "章节"),
-        SKIP_INTRO("skip_intro", "设为片头"),
-        SKIP_OUTRO("skip_outro", "设为片尾"),
-        SPEED("speed", "倍速"),
-        SCALE("scale", "画面比例"),
-        LOCK("lock", "锁定控件"),
-        SCREENSHOT("screenshot", "截图"),
-        ROTATE("rotate", "切换方向"),
-        SIDE_TRANSPORT("side_transport", "上下集/快退快进"),
-        HEADER_INFO("header_info", "时钟/电量/网速"),
-        SNAPSHOT("snapshot", "源站快照卡"),
-        VIDEO_TRACK("video_track", "视轨"),
-        AUDIO_TRACK("audio_track", "音轨"),
-        SUBTITLE("subtitle", "字幕"),
+    /** 全屏播放界面四区：按钮拖到哪区就显示在哪个角，经典与影院共用 */
+    enum class ChromeZone(val key: String, val label: String) {
+        TOP_LEFT("tl", "左上"),
+        TOP_RIGHT("tr", "右上"),
+        BOTTOM_LEFT("bl", "左下"),
+        BOTTOM_RIGHT("br", "右下"),
+    }
+
+    /** 播放界面可隐藏的按钮/元素，经典与影院共用同一套开关；defaultZone 是首次打开时的默认分区 */
+    enum class ChromeButton(val key: String, val label: String, val defaultZone: ChromeZone) {
+        URL("url", "播放地址", ChromeZone.TOP_RIGHT),
+        PARSE("parse", "解析线路", ChromeZone.TOP_RIGHT),
+        ENGINE("engine", "播放与解码", ChromeZone.TOP_RIGHT),
+        SETTINGS("settings", "高级设置", ChromeZone.TOP_RIGHT),
+        PIP("pip", "画中画", ChromeZone.TOP_RIGHT),
+        DANMAKU_TOGGLE("danmaku_toggle", "弹幕开关", ChromeZone.TOP_RIGHT),
+        DANMAKU_SETTINGS("danmaku_settings", "弹幕设置", ChromeZone.TOP_RIGHT),
+        DANMAKU_DELAY("danmaku_delay", "弹幕时延", ChromeZone.BOTTOM_RIGHT),
+        DANMAKU_SEARCH("danmaku_search", "弹幕搜索", ChromeZone.BOTTOM_LEFT),
+        FULLSCREEN("fullscreen", "全屏", ChromeZone.BOTTOM_RIGHT),
+        EPISODES("episodes", "选集", ChromeZone.BOTTOM_RIGHT),
+        CHAPTERS("chapters", "章节", ChromeZone.BOTTOM_RIGHT),
+        SKIP_INTRO("skip_intro", "设为片头", ChromeZone.BOTTOM_RIGHT),
+        SKIP_OUTRO("skip_outro", "设为片尾", ChromeZone.BOTTOM_RIGHT),
+        SPEED("speed", "倍速", ChromeZone.BOTTOM_RIGHT),
+        SCALE("scale", "画面比例", ChromeZone.BOTTOM_RIGHT),
+        LOCK("lock", "锁定控件", ChromeZone.BOTTOM_LEFT),
+        SCREENSHOT("screenshot", "截图", ChromeZone.BOTTOM_RIGHT),
+        ROTATE("rotate", "切换方向", ChromeZone.BOTTOM_RIGHT),
+        SIDE_TRANSPORT("side_transport", "上下集/快退快进", ChromeZone.BOTTOM_LEFT),
+        HEADER_INFO("header_info", "时钟/电量/网速", ChromeZone.TOP_LEFT),
+        SNAPSHOT("snapshot", "源站快照卡", ChromeZone.BOTTOM_LEFT),
+        VIDEO_TRACK("video_track", "视轨", ChromeZone.BOTTOM_RIGHT),
+        AUDIO_TRACK("audio_track", "音轨", ChromeZone.BOTTOM_RIGHT),
+        SUBTITLE("subtitle", "字幕", ChromeZone.BOTTOM_RIGHT),
     }
 
     private val chromeHiddenState = mutableStateOf(
@@ -125,6 +134,30 @@ object PlaybackPrefs {
     /** 同一行/同一菜单里的按钮按用户顺序排 */
     fun chromeOrdered(buttons: List<ChromeButton>): List<ChromeButton> =
         buttons.sortedBy { chromeOrderState.value.indexOf(it) }
+
+    private val chromeZonesState = mutableStateOf(
+        Hawk.get(KEY_CHROME_ZONES, "").split(",").mapNotNull { entry ->
+            val parts = entry.split("=")
+            if (parts.size != 2) return@mapNotNull null
+            val button = ChromeButton.entries.firstOrNull { it.key == parts[0] } ?: return@mapNotNull null
+            val zone = ChromeZone.entries.firstOrNull { it.key == parts[1] } ?: return@mapNotNull null
+            button to zone
+        }.toMap()
+    )
+
+    /** 按钮当前所在分区，没拖动过用默认分区 */
+    fun chromeZone(button: ChromeButton): ChromeZone =
+        chromeZonesState.value[button] ?: button.defaultZone
+
+    /** 某区全部按钮，按用户拖动顺序（设置页分组与全屏角落行共用） */
+    fun chromeZoneButtons(zone: ChromeZone): List<ChromeButton> =
+        chromeOrderState.value.filter { chromeZone(it) == zone }
+
+    fun setChromeZone(button: ChromeButton, zone: ChromeZone) {
+        val next = chromeZonesState.value + (button to zone)
+        chromeZonesState.value = next
+        Hawk.put(KEY_CHROME_ZONES, next.entries.joinToString(",") { "${it.key.key}=${it.value.key}" })
+    }
 
     /** 播放参数 OSD 的每一行，逐项独立开关（像紫映）；defaultOn 是首次打开时默认显示的行 */
     enum class ParamRow(val key: String, val label: String, val defaultOn: Boolean) {
@@ -396,13 +429,14 @@ object PlaybackPrefs {
             KEY_NEXT_PRECACHE_LEVEL, KEY_NEXT_SEAMLESS,
             KEY_RESUME_PROGRESS, KEY_REMEMBER_SPEED,
             KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DANMAKU_TOAST, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
-            KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER, KEY_CHROME_TEXT_LABELS,
+            KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER, KEY_CHROME_ZONES, KEY_CHROME_TEXT_LABELS,
             KEY_PARAMS_ON, KEY_PARAMS_SHOWN,
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
         chromeHiddenState.value = emptySet()
         chromeTextLabelsState.value = false
         chromeOrderState.value = chromeDefaultOrder
+        chromeZonesState.value = emptyMap()
         paramsOnState.value = true
         paramsShownState.value = ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
         controlStyle = STYLE_CLASSIC

@@ -23,21 +23,83 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
-import kotlin.math.roundToInt
 
-/** 设置 → 播放设置 → 播放界面按钮：开关显隐 + 按住手柄拖动排序，播放界面同行按钮按此顺序显示 */
+/**
+ * 设置 → 播放设置 → 播放界面按钮：开关显隐 + 按住手柄拖动。
+ * 按全屏四区（左上/右上/左下/右下）小标题分组，拖过小标题即换区，
+ * 播放界面对应角落按组内顺序显示；非全屏保持原排布，只受开关和顺序影响。
+ */
 @Composable
 fun ChromeButtonSettingScreen(onBack: () -> Unit) {
     var order by remember { mutableStateOf(PlaybackPrefs.chromeOrder()) }
+    var zones by remember {
+        mutableStateOf(PlaybackPrefs.ChromeButton.entries.associateWith { PlaybackPrefs.chromeZone(it) })
+    }
     var hiddenTick by remember { mutableIntStateOf(0) }
     var draggingKey by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
-    var rowHeightPx by remember { mutableFloatStateOf(0f) }
+    var dragStartCenterY by remember { mutableFloatStateOf(0f) }
+    var dragStartTopY by remember { mutableFloatStateOf(0f) }
+    // 每个小标题/空区提示/按钮行在窗口中的纵向范围，拖动时按手指位置判定落点
+    val bounds = remember { mutableMapOf<String, ClosedFloatingPointRange<Float>>() }
+
+    fun zoneOf(button: PlaybackPrefs.ChromeButton) = zones[button] ?: button.defaultZone
+
+    fun move(button: PlaybackPrefs.ChromeButton, targetZone: PlaybackPrefs.ChromeZone, before: PlaybackPrefs.ChromeButton?) {
+        if (before == button) return
+        val nextOrder = order.toMutableList()
+        nextOrder.remove(button)
+        val insertAt = when {
+            before != null -> nextOrder.indexOf(before).coerceAtLeast(0)
+            else -> nextOrder.size
+        }
+        nextOrder.add(insertAt, button)
+        order = nextOrder
+        zones = zones + (button to targetZone)
+        PlaybackPrefs.setChromeOrder(nextOrder)
+        PlaybackPrefs.setChromeZone(button, targetZone)
+    }
+
+    fun onDragTo(button: PlaybackPrefs.ChromeButton, pointerY: Float) {
+        // 落在某个按钮行上：插到它前面并换成它所在的区；落在行下半部则插到它后面
+        for (other in order) {
+            if (other == button) continue
+            val range = bounds["btn:" + other.key] ?: continue
+            if (pointerY in range) {
+                val after = pointerY > (range.start + range.endInclusive) / 2f
+                if (after) {
+                    val zoneButtons = order.filter { zoneOf(it) == zoneOf(other) }
+                    val idx = zoneButtons.indexOf(other)
+                    val nextInZone = zoneButtons.getOrNull(idx + 1)
+                    if (nextInZone == button) return
+                    move(button, zoneOf(other), nextInZone)
+                } else {
+                    move(button, zoneOf(other), other)
+                }
+                return
+            }
+        }
+        // 落在小标题或空区提示上：进该区（小标题=区首，空区=该区唯一位置）
+        for (zone in PlaybackPrefs.ChromeZone.entries) {
+            val header = bounds["zone:" + zone.key]
+            if (header != null && pointerY in header) {
+                val firstInZone = order.firstOrNull { zoneOf(it) == zone && it != button }
+                if (firstInZone != null) move(button, zone, firstInZone) else move(button, zone, null)
+                return
+            }
+            val empty = bounds["empty:" + zone.key]
+            if (empty != null && pointerY in empty) {
+                move(button, zone, null)
+                return
+            }
+        }
+    }
 
     SettingsPage(title = "播放界面按钮", onBack = onBack) {
         SettingsGroup {
@@ -52,82 +114,111 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                 divider = false,
             )
         }
-        SettingsGroup(
-            footer = "关掉的按钮在播放界面不再显示，经典与影院共用；返回、播放/暂停、进度条始终保留。" +
-                "按住右侧手柄上下拖动排序，同一行里的按钮按这个顺序显示；锁定/截图等侧栏键位置固定，只受开关影响。",
-        ) {
-            order.forEachIndexed { index, button ->
-                val dragging = draggingKey == button.key
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .zIndex(if (dragging) 1f else 0f)
-                        .graphicsLayer { translationY = if (dragging) dragOffset else 0f }
-                        .onSizeChanged { if (rowHeightPx == 0f) rowHeightPx = it.height.toFloat() }
-                        .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+        PlaybackPrefs.ChromeZone.entries.forEach { zone ->
+            val zoneButtons = order.filter { zoneOf(it) == zone }
+            SettingsGroup(
+                title = zone.label,
+                footer = if (zone == PlaybackPrefs.ChromeZone.BOTTOM_RIGHT) {
+                    "按住右侧手柄上下拖动：组内拖动调顺序，拖过小标题换到对应角落，全屏经典与影院共用；" +
+                        "非全屏保持原排布。关掉的按钮不再显示，返回、播放/暂停、进度条始终保留。"
+                } else {
+                    null
+                },
+            ) {
+                // 小标题本身的落点范围由 SettingsGroup 渲染，这里用组内首行上方的一条感应带近似：
+                // 空区时整组只有提示行，拖到提示行即进该区。
+                if (zoneButtons.isEmpty()) {
                     Text(
-                        button.label,
-                        fontSize = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
+                        "暂无按钮，拖一个到这里",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { coords ->
+                                val top = coords.positionInWindow().y
+                                bounds["empty:" + zone.key] = top..(top + coords.size.height)
+                                bounds["zone:" + zone.key] = (top - 56f)..top
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                     )
-                    Switch(
-                        checked = PlaybackPrefs.chromeVisible(button).also { hiddenTick },
-                        onCheckedChange = {
-                            PlaybackPrefs.setChromeVisible(button, it)
-                            hiddenTick++
-                        },
-                        colors = settingsSwitchColors(),
-                    )
-                    Box(
-                        Modifier
-                            .size(40.dp)
-                            .pointerInput(button.key) {
-                                detectDragGestures(
-                                    onDragStart = {
-                                        draggingKey = button.key
-                                        dragOffset = 0f
-                                    },
-                                    onDrag = { change, amount ->
-                                        change.consume()
-                                        dragOffset += amount.y
-                                        if (rowHeightPx > 0f) {
-                                            val from = order.indexOf(button)
-                                            val target = (from + (dragOffset / rowHeightPx).roundToInt())
-                                                .coerceIn(0, order.lastIndex)
-                                            if (target != from) {
-                                                val next = order.toMutableList()
-                                                next.removeAt(from)
-                                                next.add(target, button)
-                                                order = next
-                                                dragOffset -= (target - from) * rowHeightPx
-                                                PlaybackPrefs.setChromeOrder(next)
-                                            }
-                                        }
-                                    },
-                                    onDragEnd = {
-                                        draggingKey = null
-                                        dragOffset = 0f
-                                    },
-                                    onDragCancel = {
-                                        draggingKey = null
-                                        dragOffset = 0f
-                                    },
-                                )
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Rounded.DragIndicator,
-                            contentDescription = "拖动排序",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
                 }
-                if (index != order.lastIndex) SettingsDivider()
+                zoneButtons.forEachIndexed { index, button ->
+                    val dragging = draggingKey == button.key
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .zIndex(if (dragging) 1f else 0f)
+                            .graphicsLayer {
+                                translationY = if (dragging) {
+                                    val currentTop = bounds["btn:" + button.key]?.start ?: dragStartTopY
+                                    dragOffset - (currentTop - dragStartTopY)
+                                } else {
+                                    0f
+                                }
+                            }
+                            .onGloballyPositioned { coords ->
+                                val top = coords.positionInWindow().y
+                                bounds["btn:" + button.key] = top..(top + coords.size.height)
+                                if (index == 0) {
+                                    bounds["zone:" + zone.key] = (top - 56f)..top
+                                }
+                            }
+                            .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            button.label,
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = PlaybackPrefs.chromeVisible(button).also { hiddenTick },
+                            onCheckedChange = {
+                                PlaybackPrefs.setChromeVisible(button, it)
+                                hiddenTick++
+                            },
+                            colors = settingsSwitchColors(),
+                        )
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .pointerInput(button.key) {
+                                    detectDragGestures(
+                                        onDragStart = {
+                                            draggingKey = button.key
+                                            dragOffset = 0f
+                                            val range = bounds["btn:" + button.key]
+                                            dragStartTopY = range?.start ?: 0f
+                                            dragStartCenterY = range?.let { (it.start + it.endInclusive) / 2f } ?: 0f
+                                        },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            dragOffset += amount.y
+                                            onDragTo(button, dragStartCenterY + dragOffset)
+                                        },
+                                        onDragEnd = {
+                                            draggingKey = null
+                                            dragOffset = 0f
+                                        },
+                                        onDragCancel = {
+                                            draggingKey = null
+                                            dragOffset = 0f
+                                        },
+                                    )
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Rounded.DragIndicator,
+                                contentDescription = "拖动排序或换区",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                    if (index != zoneButtons.lastIndex) SettingsDivider()
+                }
             }
         }
     }

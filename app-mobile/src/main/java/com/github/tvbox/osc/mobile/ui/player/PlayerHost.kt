@@ -437,6 +437,9 @@ fun PlayerHost(
                         onLock = { locked = true; controls = false },
                         onPip = enterPip,
                         onOpen = onOpenSheet,
+                        onDanmakuSearch = { onOpenSheet(PlayerSheet.DanmakuSearch) },
+                        onScreenshot = { session.screenshot() },
+                        onRotate = onToggleOrientation,
                         onMenuOpen = { chromeMenuOpen = it },
                     )
                 } else if (fullscreen) {
@@ -462,6 +465,9 @@ fun PlayerHost(
                         onLock = { locked = true; controls = false },
                         onPip = enterPip,
                         onOpen = onOpenSheet,
+                        onDanmakuSearch = { onOpenSheet(PlayerSheet.DanmakuSearch) },
+                        onScreenshot = { session.screenshot() },
+                        onRotate = onToggleOrientation,
                     )
                 } else if (cinema) {
                     CinemaInlineChrome(
@@ -506,33 +512,6 @@ fun PlayerHost(
                         onToggleFullscreen = onToggleFullscreen,
                         onPip = enterPip,
                         onOpen = onOpenSheet,
-                    )
-                }
-            }
-
-            // 侧栏与控件同进退：锁定时只剩锁键，解锁入口收起后一起隐藏
-            if (fullscreen && !pip) {
-                val toggleLock = {
-                    locked = !locked
-                    if (!locked) controls = true
-                }
-                if (cinema) {
-                    CinemaSideRails(
-                        visible = controls || lockUi,
-                        locked = locked,
-                        onToggleLock = toggleLock,
-                        onDanmakuSearch = { onOpenSheet(PlayerSheet.DanmakuSearch) },
-                        onScreenshot = { session.screenshot() },
-                        onRotate = onToggleOrientation,
-                    )
-                } else {
-                    SideRails(
-                        visible = controls || lockUi,
-                        locked = locked,
-                        onToggleLock = toggleLock,
-                        onDanmakuSearch = { onOpenSheet(PlayerSheet.DanmakuSearch) },
-                        onScreenshot = { session.screenshot() },
-                        onRotate = onToggleOrientation,
                     )
                 }
             }
@@ -1068,6 +1047,9 @@ private fun FullscreenChrome(
     onLock: () -> Unit,
     onPip: () -> Unit,
     onOpen: (PlayerSheet) -> Unit,
+    onDanmakuSearch: () -> Unit,
+    onScreenshot: () -> Unit,
+    onRotate: () -> Unit,
 ) {
     val shown = if (dragging >= 0f) dragging.toLong() else session.position
     val clock = rememberClock()
@@ -1076,8 +1058,9 @@ private fun FullscreenChrome(
     val compact = config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT ||
         config.screenWidthDp < 840
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        // 头部：状态行 + 标题行
+        // 头部：标题行（时钟/电量/网速在左上角区行里）
         Column(
             Modifier
                 .fillMaxWidth()
@@ -1090,25 +1073,6 @@ private fun FullscreenChrome(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .padding(start = 8.dp, end = 10.dp, top = statusTop + 8.dp, bottom = 12.dp),
         ) {
-            if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.HEADER_INFO)) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = clock,
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(start = 6.dp),
-                    style = TextStyle(shadow = textShadow()),
-                )
-                Text(
-                    text = formatHeaderSpeed(session.tcpSpeed).orEmpty(),
-                    color = Color.White.copy(alpha = 0.76f),
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(start = 10.dp),
-                    style = TextStyle(shadow = textShadow(0x80000000)),
-                )
-                Spacer(Modifier.weight(1f))
-                BatteryIndicator(level = battery)
-            }
-            Spacer(Modifier.height(5.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 OverlayCircle(Icons.AutoMirrored.Rounded.ArrowBack, "退出全屏", 36.dp, 21.dp, onClick = onBack)
                 Spacer(Modifier.width(10.dp))
@@ -1138,40 +1102,6 @@ private fun FullscreenChrome(
                             modifier = Modifier.padding(top = 3.dp),
                             style = TextStyle(shadow = textShadow(0x80000000)),
                         )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                Row(
-                    Modifier
-                        .widthIn(max = (config.screenWidthDp * 0.62f).coerceIn(160f, 360f).dp)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PlaybackPrefs.chromeOrdered(
-                        listOf(
-                            PlaybackPrefs.ChromeButton.PIP, PlaybackPrefs.ChromeButton.DANMAKU_TOGGLE,
-                            PlaybackPrefs.ChromeButton.ENGINE, PlaybackPrefs.ChromeButton.SETTINGS,
-                        ),
-                    ).forEach { button ->
-                        if (!PlaybackPrefs.chromeVisible(button)) return@forEach
-                        when (button) {
-                            PlaybackPrefs.ChromeButton.PIP -> OverlayCircle(Icons.Rounded.PictureInPicture, "画中画", 36.dp, 21.dp, onClick = onPip)
-                            PlaybackPrefs.ChromeButton.DANMAKU_TOGGLE -> OverlayCircleDm(
-                                danmakuOn = session.danmakuOn,
-                                size = 36.dp,
-                                iconSize = 21.dp,
-                                onClick = { session.toggleDanmaku() },
-                            )
-                            PlaybackPrefs.ChromeButton.ENGINE -> OverlayCircle(
-                                icon = Icons.Rounded.SurroundSound,
-                                label = "播放与解码",
-                                size = 36.dp,
-                                iconSize = 21.dp,
-                            ) { onOpen(PlayerSheet.Engine) }
-                            PlaybackPrefs.ChromeButton.SETTINGS -> OverlayCircle(Icons.Rounded.MoreHoriz, "高级设置", 36.dp, 21.dp) { onOpen(PlayerSheet.Settings) }
-                            else -> Unit
-                        }
                     }
                 }
             }
@@ -1226,95 +1156,229 @@ private fun FullscreenChrome(
                 Spacer(Modifier.width(10.dp))
                 TimeLabel(formatTime(session.duration), compact = true)
             }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                // 左下角：源站快照卡
-                val isPortraitFs = config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
-                val previewMaxWidth = (config.screenWidthDp * (if (isPortraitFs) 0.42f else 0.34f))
-                    .coerceIn(120f, if (isPortraitFs) 280f else 420f).dp
-                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SNAPSHOT)) DetailSnapshotCard(title = title, episode = episodeName, meta = meta)
-                Spacer(Modifier.weight(1f))
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PlaybackPrefs.chromeOrdered(
-                        listOf(
-                            PlaybackPrefs.ChromeButton.VIDEO_TRACK, PlaybackPrefs.ChromeButton.AUDIO_TRACK,
-                            PlaybackPrefs.ChromeButton.SUBTITLE, PlaybackPrefs.ChromeButton.CHAPTERS,
-                            PlaybackPrefs.ChromeButton.EPISODES, PlaybackPrefs.ChromeButton.PARSE,
-                            PlaybackPrefs.ChromeButton.DANMAKU_DELAY, PlaybackPrefs.ChromeButton.SKIP_INTRO,
-                            PlaybackPrefs.ChromeButton.SKIP_OUTRO, PlaybackPrefs.ChromeButton.SPEED,
-                            PlaybackPrefs.ChromeButton.SCALE, PlaybackPrefs.ChromeButton.FULLSCREEN,
-                        ),
-                    ).forEach { button ->
-                        if (!PlaybackPrefs.chromeVisible(button)) return@forEach
-                        when (button) {
-                        PlaybackPrefs.ChromeButton.VIDEO_TRACK -> DockIcon(Icons.Rounded.VideoSettings, "视轨", compact) { onOpen(PlayerSheet.VideoTrack) }
-                        PlaybackPrefs.ChromeButton.AUDIO_TRACK -> DockIcon(Icons.Rounded.Audiotrack, "音轨", compact) { onOpen(PlayerSheet.Audio) }
-                        PlaybackPrefs.ChromeButton.SUBTITLE -> DockIcon(Icons.Rounded.ClosedCaption, "字幕", compact) { onOpen(PlayerSheet.Subtitle) }
-                        PlaybackPrefs.ChromeButton.CHAPTERS -> if (session.discChapters.isNotEmpty() || session.discEditions.isNotEmpty()) {
-                            DockIcon(Icons.Rounded.Bookmarks, "章节", compact) { onOpen(PlayerSheet.Disc) }
-                        }
-                        PlaybackPrefs.ChromeButton.EPISODES -> DockIcon(Icons.Rounded.FormatListBulleted, "选集", compact) { onOpen(PlayerSheet.Episodes) }
-                        PlaybackPrefs.ChromeButton.PARSE -> if (session.canReparse) {
-                            DockIcon(Icons.AutoMirrored.Rounded.AltRoute, "解析线路", compact) { onOpen(PlayerSheet.Parse) }
-                        }
-                        PlaybackPrefs.ChromeButton.DANMAKU_DELAY -> if (session.hasDanmaku) {
-                            DockIcon(
-                                icon = Icons.Rounded.Timer,
-                                label = "弹幕时延 ${session.formatDanmakuOffset(session.danmakuOffsetMs)}",
-                                compact = compact,
-                                active = session.danmakuOffsetMs != 0L,
-                            ) { onOpen(PlayerSheet.DanmakuDelay) }
-                        }
-                        PlaybackPrefs.ChromeButton.SKIP_INTRO -> DockIcon(
-                            icon = Icons.Rounded.NorthEast,
-                            label = if (session.skipIntro > 0) "清除片头" else "设为片头",
-                            compact = compact,
-                            active = session.skipIntro > 0,
-                        ) {
-                            if (session.skipIntro > 0) {
-                                session.setSkip(0, session.skipOutro)
-                            } else {
-                                session.setSkip((session.position / 1000L).toInt(), session.skipOutro)
-                            }
-                        }
-                        PlaybackPrefs.ChromeButton.SKIP_OUTRO -> DockIcon(
-                            icon = Icons.Rounded.SouthEast,
-                            label = if (session.skipOutro > 0) "清除片尾" else "设为片尾",
-                            compact = compact,
-                            active = session.skipOutro > 0,
-                        ) {
-                            if (session.skipOutro > 0) {
-                                session.setSkip(session.skipIntro, 0)
-                            } else {
-                                val remain = ((session.duration - session.position) / 1000L).toInt()
-                                session.setSkip(session.skipIntro, remain)
-                            }
-                        }
-                        PlaybackPrefs.ChromeButton.SPEED -> DockIcon(
-                            icon = Icons.Rounded.Speed,
-                            label = "倍速 ${formatSpeedLabel(session.speed)}",
-                            compact = compact,
-                        ) { onOpen(PlayerSheet.Speed) }
-                        PlaybackPrefs.ChromeButton.SCALE -> DockIcon(
-                            icon = Icons.Rounded.AspectRatio,
-                            label = "画面 ${PlayerHelper.getScaleName(session.scale)}",
-                            compact = compact,
-                        ) { onOpen(PlayerSheet.Scale) }
-                        PlaybackPrefs.ChromeButton.FULLSCREEN -> DockIcon(Icons.Rounded.CloseFullscreen, "退出全屏", compact) { onToggleFullscreen() }
+        }
+    }
+        // 四区角落行：按钮拖到哪区显示在哪个角，组内按用户顺序，可横滑
+        val zoneMaxWidth = (config.screenWidthDp * 0.46f).coerceIn(150f, 460f).dp
+        ClassicZoneRow(
+            zone = PlaybackPrefs.ChromeZone.TOP_LEFT, session = session, compact = compact,
+            title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
+            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = statusTop + 72.dp).widthIn(max = zoneMaxWidth),
+        )
+        ClassicZoneRow(
+            zone = PlaybackPrefs.ChromeZone.TOP_RIGHT, session = session, compact = compact,
+            title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
+            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = statusTop + 72.dp).widthIn(max = zoneMaxWidth),
+        )
+        ClassicZoneRow(
+            zone = PlaybackPrefs.ChromeZone.BOTTOM_LEFT, session = session, compact = compact,
+            title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
+            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = navBottom + 64.dp).widthIn(max = zoneMaxWidth),
+        )
+        ClassicZoneRow(
+            zone = PlaybackPrefs.ChromeZone.BOTTOM_RIGHT, session = session, compact = compact,
+            title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
+            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = navBottom + 64.dp).widthIn(max = zoneMaxWidth),
+        )
+    }
+}
 
-                            else -> Unit
-                        }
-                    }                }
-            }
+
+/** 经典全屏四区角落行：一区一行横滑，按钮按设置页组内顺序 */
+@Composable
+private fun ClassicZoneRow(
+    zone: PlaybackPrefs.ChromeZone,
+    session: PlayerSession,
+    compact: Boolean,
+    title: String,
+    episodeName: String,
+    meta: String,
+    clock: String,
+    battery: Int,
+    hasPrev: Boolean,
+    hasNext: Boolean,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onToggleFullscreen: () -> Unit,
+    onLock: () -> Unit,
+    onPip: () -> Unit,
+    onOpen: (PlayerSheet) -> Unit,
+    onDanmakuSearch: () -> Unit,
+    onScreenshot: () -> Unit,
+    onRotate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val buttons = PlaybackPrefs.chromeZoneButtons(zone).filter { PlaybackPrefs.chromeVisible(it) }
+    if (buttons.isEmpty()) return
+    Row(
+        modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        buttons.forEach { button ->
+            ClassicZoneButton(
+                button = button, session = session, compact = compact,
+                title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
+                hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+                onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+                onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+            )
         }
     }
 }
 
-/** 全屏中央：两侧 42/23 + 主键 58 */
+/** 经典样式下任意按钮的统一渲染，拖到哪个角都长这样 */
+@Composable
+private fun ClassicZoneButton(
+    button: PlaybackPrefs.ChromeButton,
+    session: PlayerSession,
+    compact: Boolean,
+    title: String,
+    episodeName: String,
+    meta: String,
+    clock: String,
+    battery: Int,
+    hasPrev: Boolean,
+    hasNext: Boolean,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onToggleFullscreen: () -> Unit,
+    onLock: () -> Unit,
+    onPip: () -> Unit,
+    onOpen: (PlayerSheet) -> Unit,
+    onDanmakuSearch: () -> Unit,
+    onScreenshot: () -> Unit,
+    onRotate: () -> Unit,
+) {
+    when (button) {
+        PlaybackPrefs.ChromeButton.URL ->
+            DockIcon(Icons.Rounded.Link, "播放地址", compact) { onOpen(PlayerSheet.Url) }
+        PlaybackPrefs.ChromeButton.PARSE -> if (session.canReparse) {
+            DockIcon(Icons.AutoMirrored.Rounded.AltRoute, "解析线路", compact) { onOpen(PlayerSheet.Parse) }
+        }
+        PlaybackPrefs.ChromeButton.ENGINE ->
+            DockIcon(Icons.Rounded.SurroundSound, "播放与解码", compact) { onOpen(PlayerSheet.Engine) }
+        PlaybackPrefs.ChromeButton.SETTINGS ->
+            DockIcon(Icons.Rounded.Tune, "高级设置", compact) { onOpen(PlayerSheet.Settings) }
+        PlaybackPrefs.ChromeButton.PIP ->
+            DockIcon(Icons.Rounded.PictureInPicture, "画中画", compact, onClick = onPip)
+        PlaybackPrefs.ChromeButton.DANMAKU_TOGGLE -> OverlayCircleDm(
+            danmakuOn = session.danmakuOn,
+            size = if (compact) 40.dp else 44.dp,
+            iconSize = if (compact) 19.dp else 21.dp,
+            onClick = { session.toggleDanmaku() },
+        )
+        PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS ->
+            DockIcon(Icons.Rounded.Subtitles, "弹幕设置", compact) { onOpen(PlayerSheet.DanmakuSettings) }
+        PlaybackPrefs.ChromeButton.DANMAKU_DELAY -> if (session.hasDanmaku) {
+            DockIcon(
+                icon = Icons.Rounded.Timer,
+                label = "弹幕时延 ${session.formatDanmakuOffset(session.danmakuOffsetMs)}",
+                compact = compact,
+                active = session.danmakuOffsetMs != 0L,
+            ) { onOpen(PlayerSheet.DanmakuDelay) }
+        }
+        PlaybackPrefs.ChromeButton.DANMAKU_SEARCH ->
+            DockIcon(Icons.Rounded.ManageSearch, "弹幕搜索", compact, onClick = onDanmakuSearch)
+        PlaybackPrefs.ChromeButton.FULLSCREEN ->
+            DockIcon(Icons.Rounded.CloseFullscreen, "退出全屏", compact) { onToggleFullscreen() }
+        PlaybackPrefs.ChromeButton.EPISODES ->
+            DockIcon(Icons.Rounded.FormatListBulleted, "选集", compact) { onOpen(PlayerSheet.Episodes) }
+        PlaybackPrefs.ChromeButton.CHAPTERS ->
+            if (session.discChapters.isNotEmpty() || session.discEditions.isNotEmpty()) {
+                DockIcon(Icons.Rounded.Bookmarks, "章节", compact) { onOpen(PlayerSheet.Disc) }
+            }
+        PlaybackPrefs.ChromeButton.SKIP_INTRO -> DockIcon(
+            icon = Icons.Rounded.NorthEast,
+            label = if (session.skipIntro > 0) "清除片头" else "设为片头",
+            compact = compact,
+            active = session.skipIntro > 0,
+        ) {
+            if (session.skipIntro > 0) session.setSkip(0, session.skipOutro)
+            else session.setSkip((session.position / 1000L).toInt(), session.skipOutro)
+        }
+        PlaybackPrefs.ChromeButton.SKIP_OUTRO -> DockIcon(
+            icon = Icons.Rounded.SouthEast,
+            label = if (session.skipOutro > 0) "清除片尾" else "设为片尾",
+            compact = compact,
+            active = session.skipOutro > 0,
+        ) {
+            if (session.skipOutro > 0) session.setSkip(session.skipIntro, 0)
+            else session.setSkip(session.skipIntro, ((session.duration - session.position) / 1000L).toInt())
+        }
+        PlaybackPrefs.ChromeButton.SPEED -> DockIcon(
+            icon = Icons.Rounded.Speed,
+            label = "倍速 ${formatSpeedLabel(session.speed)}",
+            compact = compact,
+        ) { onOpen(PlayerSheet.Speed) }
+        PlaybackPrefs.ChromeButton.SCALE -> DockIcon(
+            icon = Icons.Rounded.AspectRatio,
+            label = "画面 ${PlayerHelper.getScaleName(session.scale)}",
+            compact = compact,
+        ) { onOpen(PlayerSheet.Scale) }
+        PlaybackPrefs.ChromeButton.LOCK ->
+            DockIcon(Icons.Rounded.LockOpen, "锁定控件", compact, onClick = onLock)
+        PlaybackPrefs.ChromeButton.SCREENSHOT ->
+            DockIcon(Icons.Rounded.PhotoCamera, "截图", compact, onClick = onScreenshot)
+        PlaybackPrefs.ChromeButton.ROTATE ->
+            DockIcon(Icons.Rounded.ScreenRotation, "切换全屏方向", compact, onClick = onRotate)
+        PlaybackPrefs.ChromeButton.SIDE_TRANSPORT -> {
+            DockIcon(
+                icon = if (hasPrev) Icons.Rounded.SkipPrevious else seekBackIcon(),
+                label = if (hasPrev) "上一集" else "后退 ${PlaybackPrefs.seekStep} 秒",
+                compact = compact,
+            ) { if (hasPrev) onPrev() else session.skipBack() }
+            DockIcon(
+                icon = if (hasNext) Icons.Rounded.SkipNext else seekForwardIcon(),
+                label = if (hasNext) "下一集" else "前进 ${PlaybackPrefs.seekStep} 秒",
+                compact = compact,
+            ) { if (hasNext) onNext() else session.skipForward() }
+        }
+        PlaybackPrefs.ChromeButton.HEADER_INFO -> Row(
+            Modifier
+                .height(if (compact) 40.dp else 44.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(ScrimBlack)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(clock, color = Color.White, fontSize = 13.sp, style = TextStyle(shadow = textShadow()))
+            formatHeaderSpeed(session.tcpSpeed)?.let {
+                Text(
+                    it,
+                    color = Color.White.copy(alpha = 0.76f),
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 10.dp),
+                    style = TextStyle(shadow = textShadow(0x80000000)),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            BatteryIndicator(level = battery)
+        }
+        PlaybackPrefs.ChromeButton.SNAPSHOT ->
+            DetailSnapshotCard(title = title, episode = episodeName, meta = meta)
+        PlaybackPrefs.ChromeButton.VIDEO_TRACK ->
+            DockIcon(Icons.Rounded.VideoSettings, "视轨", compact) { onOpen(PlayerSheet.VideoTrack) }
+        PlaybackPrefs.ChromeButton.AUDIO_TRACK ->
+            DockIcon(Icons.Rounded.Audiotrack, "音轨", compact) { onOpen(PlayerSheet.Audio) }
+        PlaybackPrefs.ChromeButton.SUBTITLE ->
+            DockIcon(Icons.Rounded.ClosedCaption, "字幕", compact) { onOpen(PlayerSheet.Subtitle) }
+    }
+}
+
+/** 全屏中央：主键 58（上下集/快退快进在四区行里） */
 @Composable
 private fun FullscreenTransport(
     session: PlayerSession,
@@ -1329,24 +1393,6 @@ private fun FullscreenTransport(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT)) Box(
-            Modifier
-                .size(if (hasPrev) 42.dp else 44.dp)
-                .clip(CircleShape)
-                .background(ScrimBlack)
-                .clickableNoRipple(enabled = hasPrev || session.duration > 0) {
-                    if (hasPrev) onPrev() else session.skipBack()
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = if (hasPrev) Icons.Rounded.SkipPrevious else seekBackIcon(),
-                contentDescription = if (hasPrev) "上一集" else "后退 ${PlaybackPrefs.seekStep} 秒",
-                tint = if (hasPrev || session.duration > 0) Color.White else Color(0x47FFFFFF),
-                modifier = Modifier.size(if (hasPrev) 23.dp else 24.dp),
-            )
-        }
-        Spacer(Modifier.width(12.dp))
         Box(
             Modifier
                 .peekTooltip(if (session.playing) "暂停" else "播放")
@@ -1371,151 +1417,7 @@ private fun FullscreenTransport(
                 )
             }
         }
-        Spacer(Modifier.width(12.dp))
-        if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT)) Box(
-            Modifier
-                .size(if (hasNext) 42.dp else 44.dp)
-                .clip(CircleShape)
-                .background(ScrimBlack)
-                .clickableNoRipple(enabled = hasNext || session.duration > 0) {
-                    if (hasNext) onNext() else session.skipForward()
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = if (hasNext) Icons.Rounded.SkipNext else seekForwardIcon(),
-                contentDescription = if (hasNext) "下一集" else "前进 ${PlaybackPrefs.seekStep} 秒",
-                tint = if (hasNext || session.duration > 0) Color.White else Color(0x47FFFFFF),
-                modifier = Modifier.size(if (hasNext) 23.dp else 24.dp),
-            )
-        }
     }
-}
-
-// ---------------------------------------------------------------- 侧栏
-
-/** 左右玻璃竖栏：左 = 锁定 + 弹幕搜索，右 = 截图 + 旋转（锁定时只留锁定） */
-@Composable
-private fun SideRails(
-    visible: Boolean,
-    locked: Boolean,
-    onToggleLock: () -> Unit,
-    onDanmakuSearch: () -> Unit,
-    onScreenshot: () -> Unit,
-    onRotate: () -> Unit,
-) {
-    // viewPadding.side > 0 ? side + 8 : 10 —— 横屏时避开挖孔/状态栏
-    val systemBars = WindowInsets.systemBars.asPaddingValues()
-    val cutout = WindowInsets.displayCutout.asPaddingValues()
-    val sysLeft = systemBars.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
-    val sysRight = systemBars.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
-    val cutLeft = cutout.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
-    val cutRight = cutout.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
-    val leftInset = maxOf(sysLeft, cutLeft).let { if (it > 0.dp) it + 8.dp else 10.dp }
-    val rightInset = maxOf(sysRight, cutRight).let { if (it > 0.dp) it + 8.dp else 10.dp }
-
-    androidx.compose.animation.AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
-        Box(Modifier.fillMaxSize()) {
-            // 左栏
-            if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.LOCK) || (!locked && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_SEARCH))) Column(
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = leftInset)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Brush.linearGradient(listOf(Color(0x5A404A54), Color(0x3020272E))))
-                    .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(24.dp))
-                    .padding(5.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.LOCK) || locked) RailButton(
-                    icon = if (locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                    label = if (locked) "解锁控件" else "锁定控件",
-                    active = locked,
-                    onClick = onToggleLock,
-                )
-                if (!locked && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_SEARCH)) {
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.LOCK)) RailDivider()
-                    RailButton(Icons.Rounded.ManageSearch, "弹幕搜索") { onDanmakuSearch() }
-                }
-            }
-            // 右栏
-            if (!locked && (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SCREENSHOT) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.ROTATE))) {
-                Column(
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = rightInset)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Brush.linearGradient(listOf(Color(0x5A404A54), Color(0x3020272E))))
-                        .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(24.dp))
-                        .padding(5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SCREENSHOT)) RailButton(Icons.Rounded.PhotoCamera, "截图") { onScreenshot() }
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SCREENSHOT) && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.ROTATE)) RailDivider()
-                    if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.ROTATE)) RailButton(Icons.Rounded.ScreenRotation, "切换全屏方向") { onRotate() }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RailButton(
-    icon: ImageVector,
-    label: String,
-    active: Boolean = false,
-    onClick: () -> Unit,
-) {
-    Box(
-        Modifier
-            .peekTooltip(label)
-            .height(38.dp)
-            .widthIn(min = 38.dp)
-            .clip(RoundedCornerShape(19.dp))
-            .background(
-                if (active) {
-                    Brush.linearGradient(listOf(Color(0x4A55B8FF), Color(0x268EC5FF)))
-                } else {
-                    Brush.linearGradient(listOf(Color(0x08FFFFFF), Color(0x08FFFFFF)))
-                },
-            )
-            .border(
-                1.dp,
-                if (active) Color(0x559ED1FF) else Color(0x14FFFFFF),
-                RoundedCornerShape(19.dp),
-            )
-            .clickableNoRipple(onClick = onClick)
-            .padding(horizontal = if (PlaybackPrefs.chromeTextLabels) 10.dp else 0.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (PlaybackPrefs.chromeTextLabels) {
-            Text(
-                label,
-                color = if (active) ActiveIconTint else Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
-        } else {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (active) ActiveIconTint else Color.White,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun RailDivider() {
-    Box(
-        Modifier
-            .padding(vertical = 3.dp)
-            .width(24.dp)
-            .height(1.dp)
-            .background(Color(0x14FFFFFF)),
-    )
 }
 
 /** 锁定态：左下角「已锁定」胶囊 */
