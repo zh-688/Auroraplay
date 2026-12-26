@@ -9,7 +9,7 @@ import com.github.tvbox.osc.util.HawkConfig
  * （备份是整 Hawk2 偏好文件导出，恢复后也按旧键名读）。
  * core 层的键在 [HawkConfig]；与 core 共用的 api_home_ 前缀只在
  * [HawkConfig.apiHome] 定义一份，这里转发，避免两处拼键漂移。
- * 已有本地常量体系（PlaybackPrefs、WallpaperStore、RfwThemeStore 内部键等）
+ * 已有本地常量体系（PlaybackPrefs、WallpaperStore 等）
  * 不搬进来，只收跨文件重复与裸字符串键。
  */
 object HawkKeys {
@@ -65,9 +65,6 @@ object HawkKeys {
 
     /** 在线字幕源开关，按字幕源 key 分开记。 */
     fun subtitleSource(key: String): String = "subtitle_source_$key"
-
-    /** RFW 主题皮肤选择，按主题 id 分开记。 */
-    fun rfwSkin(themeId: String): String = "home_rfw_skin_$themeId"
 
     /** 跳过片头秒数，按剧集/单集 key 分开记。 */
     fun skipIntro(key: String): String = "mobile_skip_intro_$key"

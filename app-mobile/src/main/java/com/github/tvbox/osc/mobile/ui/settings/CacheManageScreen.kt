@@ -131,8 +131,8 @@ private fun lookOf(kind: CacheKind): KindLook = when (kind) {
         "源脚本会重新下载，首页随后重新加载。")
     CacheKind.Network -> KindLook("网络请求", "接口响应和内置网页缓存", Icons.Rounded.Public, Color(0xFF6366F1),
         "接口和网页需要重新请求，可能稍慢一次。")
-    CacheKind.Temp -> KindLook("临时文件", "字幕、主题缩略图、下载与备份残留", Icons.Rounded.Folder, Color(0xFF94A3B8),
-        "主题缩略图会重新生成，其余都是可以放心删的残留。")
+    CacheKind.Temp -> KindLook("临时文件", "字幕、下载与备份残留", Icons.Rounded.Folder, Color(0xFF94A3B8),
+        "都是可以放心删的残留。")
     CacheKind.Wallpaper -> KindLook("壁纸", "正在用和历史壁纸，在壁纸设置里管理", Icons.Rounded.Wallpaper, Color(0xFFEC4899), "")
 }
 

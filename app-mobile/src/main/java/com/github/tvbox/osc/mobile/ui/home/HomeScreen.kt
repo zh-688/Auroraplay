@@ -8,10 +8,6 @@ import androidx.compose.material.icons.rounded.Movie
 
 import androidx.compose.material.icons.Icons
 
-import androidx.compose.ui.graphics.luminance
-
-import androidx.compose.runtime.collectAsState
-
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -77,7 +73,6 @@ import com.github.tvbox.osc.mobile.data.LoadPhase
 import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.ui.adaptive.bottomNavClearance
 import com.github.tvbox.osc.mobile.ui.adaptive.tabContentPadding
-import com.github.tvbox.osc.mobile.ui.adaptive.windowLayout
 import com.github.tvbox.osc.mobile.ui.component.StateHint
 import com.github.tvbox.osc.mobile.ui.theme.isModernUi
 import kotlin.math.abs
@@ -91,9 +86,6 @@ private val ContentPadding = 16.dp
 
 /** 网格/列表底部的留白，避开底部导航 */
 private val ListBottomPadding = 100.dp
-
-internal fun HomeUiState.shouldShowNativeCategory(): Boolean =
-    phase == LoadPhase.Ready && recommend.isEmpty() && classes.size == 1
 
 @Composable
 fun HomeScreen(
@@ -123,136 +115,6 @@ fun HomeScreen(
     onSubPageChanged: (Boolean) -> Unit = {},
 ) {
     var showStylePicker by remember { mutableStateOf(false) }
-    // 自定义 .rfwtxt 主题优先：按 DIY 里的规则（接口/站源/分类/横竖屏/设备/深浅色/时段）选出生效主题；
-    // 首次加载中也交给主题：喂一份占位数据，画成主题自己版式的骨架（见 RfwSkeleton）；出错、没配接口、主题解析失败仍走原生首页
-    val rfwContext = androidx.compose.ui.platform.LocalContext.current
-    val rfwRevision by com.github.tvbox.osc.mobile.ui.home.rfw.RfwThemeStore.revision.collectAsState()
-    val rfwLayout = windowLayout()
-    val rfwDark = androidx.compose.material3.MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    var rfwMinute by remember { mutableStateOf(com.github.tvbox.osc.mobile.ui.home.rfw.RfwContext.nowMinute()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            kotlinx.coroutines.delay(30_000)
-            rfwMinute = com.github.tvbox.osc.mobile.ui.home.rfw.RfwContext.nowMinute()
-        }
-    }
-    val rfwEnv = com.github.tvbox.osc.mobile.ui.home.rfw.RfwContext(
-        apiUrl = com.github.tvbox.osc.mobile.ui.home.rfw.RfwThemeStore.currentApiUrl(),
-        siteKey = state.sourceKey,
-        categoryName = state.classes.firstOrNull { it.id == state.selectedTypeId }?.name,
-        inFolder = state.canGoBack,
-        landscape = rfwLayout.landscape,
-        tablet = minOf(rfwLayout.widthDp, rfwLayout.heightDp) >= 600,
-        dark = rfwDark,
-        minuteOfDay = rfwMinute,
-    )
-    val rfwResolved = if (state.shouldShowNativeCategory()) null else remember(rfwRevision, rfwEnv) {
-        com.github.tvbox.osc.mobile.ui.home.rfw.RfwThemeStore.resolve(rfwContext, rfwEnv)?.let { (rule, theme) ->
-            com.github.tvbox.osc.mobile.ui.home.rfw.RfwThemeStore.compile(theme)?.let { rule to it }
-        }
-    }
-    if (state.phase == LoadPhase.Ready) {
-        androidx.compose.runtime.SideEffect { com.github.tvbox.osc.mobile.ui.home.rfw.RfwThemeStore.latestHomeState = state }
-    }
-    val rfwCompiled = rfwResolved?.second
-    if (rfwCompiled != null && (state.phase == LoadPhase.Ready || state.phase == LoadPhase.Loading)) {
-        val booting = state.phase == LoadPhase.Loading
-        val themeState = if (booting) {
-            remember(state.sourceKey, state.sourceName, state.apiLogo, state.classes, state.displayStyle, state.sites) {
-                com.github.tvbox.osc.mobile.ui.home.rfw.RfwSkeleton.state(state)
-            }
-        } else state
-        var rfwSites by remember { mutableStateOf(false) }
-        var rfwCategories by remember { mutableStateOf(false) }
-        var rfwFilterKey by remember { mutableStateOf<String?>(null) }
-        com.github.tvbox.osc.mobile.ui.home.rfw.RfwHomeContent(
-            compiled = rfwCompiled,
-            state = themeState,
-            callbacks = com.github.tvbox.osc.mobile.ui.home.rfw.RfwHomeCallbacks(
-                onOpenApi = onOpenApi,
-                onOpenSitePicker = { rfwSites = true },
-                // 骨架里的分类、条目、筛选都是占位，点了没有意义；换接口、换站源、搜索、历史这些照常能用
-                onOpenCategoryPicker = { if (!booting) rfwCategories = true },
-                onOpenFilterPicker = { key -> if (!booting) rfwFilterKey = key },
-                onSelectCategory = { if (!booting) onSelectCategory(it) },
-                onSelectFilter = { k, v -> if (!booting) onSelectFilter(k, v) },
-                onToggleFilters = { if (!booting) onToggleFilters() },
-                onCycleStyle = { if (!booting) showStylePicker = true },
-                onShowStylePicker = { if (!booting) showStylePicker = true },
-                onShowNativeAppBar = onOpenApi,
-                onLoadMore = { if (!booting) onLoadMore() },
-                onRefresh = { if (!booting) onRefresh() },
-                onOpenItem = { item ->
-                    if (!booting && !com.github.tvbox.osc.mobile.ui.home.rfw.RfwSkeleton.isPlaceholder(item)) {
-                        if (item.isCategoryEntry) onOpenFolder(item) else onOpenDetail(item)
-                    }
-                },
-                onLongPressItem = { item -> if (!booting && !com.github.tvbox.osc.mobile.ui.home.rfw.RfwSkeleton.isPlaceholder(item)) onItemLongPress(item) },
-                onFolderBack = onFolderBack,
-                onSearch = onSearch,
-                onHistory = onHistory,
-                onFavorite = onFavorite,
-                onEnsureSections = { if (!booting) onEnsureSections() },
-                onSubPage = onSubPageChanged,
-                onRefreshApi = onRefreshApi,
-            ),
-            modifier = Modifier.fillMaxSize(),
-            options = com.github.tvbox.osc.mobile.ui.home.rfw.RfwHostOptions(
-                lockedStyle = rfwResolved?.first?.lockedStyle,
-                barIcons = rfwResolved?.first?.barIcons ?: com.github.tvbox.osc.mobile.ui.home.rfw.RfwBarIcons.Auto,
-                booting = booting,
-            ),
-        )
-        if (rfwSites) {
-            SitePickerDialog(
-                sites = state.sites,
-                activeKey = state.sourceKey,
-                canManage = state.canManageSites,
-                onPick = { key ->
-                    rfwSites = false
-                    onSwitchSite(key)
-                },
-                onReorder = onReorderSites,
-                onPin = onPinSite,
-                onDelete = { key -> onDeleteSite(key) { rfwSites = false } },
-                onDismiss = { rfwSites = false },
-            )
-        }
-        if (rfwCategories) {
-            CategorySheet(
-                classes = state.classes,
-                selectedTypeId = state.selectedTypeId,
-                onPick = { typeId ->
-                    rfwCategories = false
-                    if (typeId != state.selectedTypeId) onSelectCategory(typeId)
-                },
-                onDismiss = { rfwCategories = false },
-            )
-        }
-        val filterGroup = rfwFilterKey?.let { key -> state.filters.firstOrNull { it.key == key } }
-        if (filterGroup != null) {
-            FilterGroupSheet(
-                group = filterGroup,
-                currentValue = state.selectedFilters[filterGroup.key].orEmpty(),
-                onPick = { value ->
-                    rfwFilterKey = null
-                    onSelectFilter(filterGroup.key, value)
-                },
-                onDismiss = { rfwFilterKey = null },
-            )
-        }
-        if (showStylePicker) {
-            DisplayStyleSheet(
-                selected = state.displayStyle,
-                onPick = { style ->
-                    showStylePicker = false
-                    onSelectStyle(style)
-                },
-                onDismiss = { showStylePicker = false },
-            )
-        }
-        return
-    }
     if (isModernUi()) {
         com.github.tvbox.osc.mobile.ui.modern.ModernHomeScreen(
             state = state,

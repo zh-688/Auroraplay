@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- shrinkResources 保留清单：启动图标各密度/自适应层按名字被桌面引用，显式保留。
-     主题 DIY 走 assets/home_themes，不在 res 内，不受资源收缩影响。 -->
+<!-- shrinkResources 保留清单：启动图标各密度/自适应层按名字被桌面引用，显式保留。 -->
 <resources xmlns:tools="http://schemas.android.com/tools"
     tools:keep="@mipmap/ic_launcher,@mipmap/ic_launcher_round,@drawable/ic_launcher_foreground,@drawable/ic_launcher_monochrome,@drawable/ic_launcher_background,@color/ic_launcher_background,@string/app_name" />

@@ -169,11 +169,11 @@ private class Tab private constructor(
     }
 }
 
-private enum class Page { Tabs, Detail, ApiList, ThemeSetting, RfwTheme, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, LibrarySetting, Changelog, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder }
+private enum class Page { Tabs, Detail, ApiList, ThemeSetting, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, LibrarySetting, Changelog, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder }
 
 /** 设置子页面：进出走「设置页」场景动画（接口配置也从设置进） */
 private val settingsPages = setOf(
-    Page.ApiList, Page.ThemeSetting, Page.RfwTheme, Page.NavigationSetting,
+    Page.ApiList, Page.ThemeSetting, Page.NavigationSetting,
     Page.DanmakuStyleSetting, Page.PlaybackSetting, Page.EpisodeRuleSetting,
     Page.ChromeButtonSetting, Page.PlaybackParamsSetting, Page.WallpaperSetting, Page.LibrarySetting,
     Page.WallpaperLibrary, Page.Changelog, Page.CacheManage, Page.LogSettings,
@@ -515,7 +515,7 @@ fun MobileRoot() {
                 page = Page.Tabs
             }
             page == Page.ApiList ||
-                page == Page.WallpaperSetting || page == Page.ThemeSetting || page == Page.RfwTheme || page == Page.DanmakuStyleSetting || page == Page.PlaybackSetting ||
+                page == Page.WallpaperSetting || page == Page.ThemeSetting || page == Page.DanmakuStyleSetting || page == Page.PlaybackSetting ||
                 page == Page.LibrarySetting || page == Page.Changelog || page == Page.CacheManage || page == Page.LogSettings || page == Page.LocalBackup ||
                 page == Page.Search || page == Page.Favorite || page == Page.History -> {
                 navForward = false
@@ -632,7 +632,6 @@ fun MobileRoot() {
                 }
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.github.tvbox.osc.mobile.ui.adaptive.LocalNavRailInset provides railInset,
-                    com.github.tvbox.osc.mobile.ui.home.rfw.LocalRfwHomeVisible provides (page == Page.Tabs && tab == Tab.Home),
                     LocalNavRailEndInset provides railEndInset,
                     LocalBottomNavigationInset provides bottomInset,
                     LocalSetAppNavigationHidden provides setAppNavigationHidden,
@@ -742,10 +741,6 @@ fun MobileRoot() {
                                 onThemeSetting = {
                                     navForward = true
                                     page = Page.ThemeSetting
-                                },
-                                onRfwTheme = {
-                                    navForward = true
-                                    page = Page.RfwTheme
                                 },
                                 onNavigationSetting = {
                                     navForward = true
@@ -923,17 +918,6 @@ fun MobileRoot() {
                     .background(MaterialTheme.colorScheme.background),
             ) {
                 com.github.tvbox.osc.mobile.ui.settings.ThemeSettingScreen(onBack = {
-                    navForward = false
-                    page = Page.Tabs
-                })
-            }
-
-            Page.RfwTheme -> Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background),
-            ) {
-                com.github.tvbox.osc.mobile.ui.home.RfwThemeScreen(onBack = {
                     navForward = false
                     page = Page.Tabs
                 })

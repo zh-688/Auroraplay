@@ -9,7 +9,6 @@ import com.github.tvbox.osc.mobile.ui.adaptive.readableWidth
 import com.github.tvbox.osc.mobile.ui.adaptive.tabContentPadding
 
 import androidx.compose.material.icons.rounded.CleaningServices
-import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Movie
@@ -67,7 +66,6 @@ fun SettingsScreen(
     onAbout: () -> Unit,
     onWallpaperSetting: () -> Unit = {},
     onThemeSetting: () -> Unit = {},
-    onRfwTheme: () -> Unit = {},
     onNavigationSetting: () -> Unit = {},
     onLibrarySetting: () -> Unit = {},
     onDanmakuStyleSetting: () -> Unit = {},
@@ -78,12 +76,6 @@ fun SettingsScreen(
     onLogSettings: () -> Unit = {},
     onLocalBackup: () -> Unit = {},
 ) {
-    // 首页DIY 的主题文件读取与解析提前在后台做掉，第一次点进去不用现场解析十几套主题
-    val rfwPrewarmContext = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(600)
-        com.github.tvbox.osc.mobile.ui.home.rfw.RfwThemeStore.prewarm(rfwPrewarmContext)
-    }
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -150,9 +142,6 @@ fun SettingsScreen(
         val otherGroups: @Composable () -> Unit = {
             SettingsGroup("个性化") {
                 SettingsRow(icon = Icons.Rounded.Palette, iconColor = SettingsTint.Purple, title = "主题与外观", value = themeSubtitle(themeConfig), onClick = onThemeSetting)
-                SettingsRow(icon = Icons.Rounded.DashboardCustomize, iconColor = SettingsTint.Pink, title = "首页DIY",
-                    onClick = onRfwTheme,
-                )
                 SettingsRow(icon = Icons.Rounded.ViewWeek, iconColor = SettingsTint.Teal, title = "底部导航栏",
                     value = if (themeConfig.navigation.enabled) {
                         "${themeConfig.navigation.layout.label} · ${themeConfig.navigation.material.label}"
