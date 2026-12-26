@@ -14,6 +14,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -143,21 +144,22 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                     )
                 }
                 zoneButtons.forEachIndexed { index, button ->
+                  key(button.key) {
                     val dragging = draggingKey == button.key
+                    val rowTranslation = if (dragging) {
+                        val slotTop = bounds["btn:" + button.key]?.start ?: dragStartTopY
+                        dragOffset - (slotTop - dragStartTopY)
+                    } else {
+                        0f
+                    }
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .zIndex(if (dragging) 1f else 0f)
-                            .graphicsLayer {
-                                translationY = if (dragging) {
-                                    val currentTop = bounds["btn:" + button.key]?.start ?: dragStartTopY
-                                    dragOffset - (currentTop - dragStartTopY)
-                                } else {
-                                    0f
-                                }
-                            }
+                            .graphicsLayer { translationY = rowTranslation }
                             .onGloballyPositioned { coords ->
-                                val top = coords.positionInWindow().y
+                                // positionInWindow 含 graphicsLayer 位移，减掉才是布局槽位
+                                val top = coords.positionInWindow().y - rowTranslation
                                 bounds["btn:" + button.key] = top..(top + coords.size.height)
                                 if (index == 0) {
                                     bounds["zone:" + zone.key] = (top - 56f)..top
@@ -198,12 +200,16 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                                             onDragTo(button, dragStartCenterY + dragOffset)
                                         },
                                         onDragEnd = {
-                                            draggingKey = null
-                                            dragOffset = 0f
+                                            if (draggingKey == button.key) {
+                                                draggingKey = null
+                                                dragOffset = 0f
+                                            }
                                         },
                                         onDragCancel = {
-                                            draggingKey = null
-                                            dragOffset = 0f
+                                            if (draggingKey == button.key) {
+                                                draggingKey = null
+                                                dragOffset = 0f
+                                            }
                                         },
                                     )
                                 },
@@ -218,6 +224,7 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                         }
                     }
                     if (index != zoneButtons.lastIndex) SettingsDivider()
+                  }
                 }
             }
         }
