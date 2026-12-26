@@ -551,7 +551,7 @@ object LocalScriptSourceStore {
         if (directory.exists()) return null
         val storageReadable = if (underExternal) {
             Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED &&
-                (directory.parentFile?.listFiles() != null || externalRoot.listFiles() != null)
+                (directory.parentFile?.listFiles() != null || externalRoot?.listFiles() != null)
         } else {
             directory.parentFile?.listFiles() != null
         }
