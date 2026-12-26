@@ -1,0 +1,44 @@
+// Baseline Profile 生成模块：只在连真机手动生成/基准时运行，不进正式包。
+// 插件会给 :app-mobile 派生 nonMinifiedRelease（未混淆、供采集）与
+// benchmarkRelease（混淆、供测量）两个 build type，正式 release 不受影响。
+apply plugin: 'com.android.test'
+apply plugin: 'androidx.baselineprofile'
+
+android {
+    namespace 'com.zh.auroraplay.baselineprofile'
+    compileSdk 37
+
+    defaultConfig {
+        // 与拾光正式包一致；采集设备需 Android 13+ 免 root（手机 17 / 平板 16 均可）
+        minSdk 30
+        targetSdk 36
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    // 镜像 :app-mobile 的 flavor 维度，生成任务才能对上 universalRelease variant
+    flavorDimensions 'mode'
+    productFlavors {
+        universal {
+            dimension 'mode'
+        }
+    }
+
+    targetProjectPath = ':app-mobile'
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+baselineProfile {
+    // 用 USB 连着的真机采集，不用模拟器/Gradle Managed Device
+    useConnectedDevices = true
+}
+
+dependencies {
+    implementation 'androidx.benchmark:benchmark-macro-junit4:1.5.0'
+    implementation 'androidx.test.ext:junit:1.3.0'
+    implementation 'androidx.test.uiautomator:uiautomator:2.4.0'
+    implementation 'androidx.test:runner:1.7.0'
+}

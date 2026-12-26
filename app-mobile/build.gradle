@@ -1,6 +1,7 @@
 apply plugin: 'com.android.application'
 // AGP 9 内置 Kotlin 支持，不再需要 org.jetbrains.kotlin.android
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+apply plugin: 'androidx.baselineprofile'
 
 // keystore.properties 不入库；release 使用正式发行签名（内嵌版，无封签/插件拆分）。
 def keystorePropsFile = rootProject.file('keystore.properties')
@@ -140,6 +141,13 @@ android {
     }
 }
 
+// Baseline Profile 只在连真机手动生成时跑；日常 release 编译不自动生成，
+// 避免没连手机时正式包编译被生成任务拖住。生成结果按 variant 存回 src。
+baselineProfile {
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
+}
+
 // AGP 9 的 Variant API：设置 APK 输出文件名
 androidComponents {
     onVariants(selector().all()) { variant ->
@@ -156,6 +164,10 @@ androidComponents {
 dependencies {
     testImplementation 'org.json:json:20160810'
     implementation project(":core")
+    // 侧载安装没有 Play 下发 profile，靠 ProfileInstaller 在首次启动时把包内
+    // baseline.prof 交给 ART；生成模块只在手动生成时参与，不进正式包。
+    implementation 'androidx.profileinstaller:profileinstaller:1.4.1'
+    baselineProfile project(':baselineprofile')
 
     implementation platform('androidx.compose:compose-bom:2026.09.00')
     implementation 'androidx.compose.ui:ui'
