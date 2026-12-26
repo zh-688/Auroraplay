@@ -1,0 +1,64 @@
+name: Apply cleanup (legacy launcher icon PNG removal)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete legacy launcher icon PNGs (20 files)
+        shell: bash
+        run: |
+          set -euo pipefail
+          deleted=0
+          missing=0
+          while IFS= read -r path; do
+            path="$(printf '%s' "$path" | sed 's/^ *//;s/ *$//')"
+            [ -z "$path" ] && continue
+            if [ -e "$path" ]; then
+              git rm -q -- "$path" || rm -f -- "$path"
+              deleted=$((deleted+1))
+            else
+              echo "MISSING (skip): $path"
+              missing=$((missing+1))
+            fi
+          done <<'PATHS'
+          app-mobile/src/main/res/mipmap-mdpi/ic_launcher.png
+          app-mobile/src/main/res/mipmap-mdpi/ic_launcher_foreground.png
+          app-mobile/src/main/res/mipmap-mdpi/ic_launcher_monochrome.png
+          app-mobile/src/main/res/mipmap-mdpi/ic_launcher_round.png
+          app-mobile/src/main/res/mipmap-hdpi/ic_launcher.png
+          app-mobile/src/main/res/mipmap-hdpi/ic_launcher_foreground.png
+          app-mobile/src/main/res/mipmap-hdpi/ic_launcher_monochrome.png
+          app-mobile/src/main/res/mipmap-hdpi/ic_launcher_round.png
+          app-mobile/src/main/res/mipmap-xhdpi/ic_launcher.png
+          app-mobile/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png
+          app-mobile/src/main/res/mipmap-xhdpi/ic_launcher_monochrome.png
+          app-mobile/src/main/res/mipmap-xhdpi/ic_launcher_round.png
+          app-mobile/src/main/res/mipmap-xxhdpi/ic_launcher.png
+          app-mobile/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png
+          app-mobile/src/main/res/mipmap-xxhdpi/ic_launcher_monochrome.png
+          app-mobile/src/main/res/mipmap-xxhdpi/ic_launcher_round.png
+          app-mobile/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          app-mobile/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
+          app-mobile/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome.png
+          app-mobile/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
+          PATHS
+          echo "deleted=$deleted missing=$missing expected=20"
+          if [ $((deleted + missing)) -ne 20 ]; then
+            echo "ERROR: path count mismatch"
+            exit 1
+          fi
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "拾光：删除旧启动图标PNG（20个密度图，自适应图标已走drawable矢量，minSdk30永不选密度图）"
+          git push
