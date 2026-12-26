@@ -749,8 +749,6 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         while (current != null) {
             if (current instanceof MergingMediaSource) {
                 current = ((MergingMediaSource) current).getPrimarySource();
-            } else if (current instanceof NextEpisodeMediaCache.RetainingMediaSource) {
-                current = ((NextEpisodeMediaCache.RetainingMediaSource) current).getChildSource();
             } else {
                 break;
             }

@@ -385,8 +385,7 @@ public final class ExoMediaSourceHelper {
                 if (TextUtils.isEmpty(key) || TextUtils.isEmpty(value)) {
                     continue;
                 }
-                if (HEADER_FORMAT.equalsIgnoreCase(key)
-                        || NextEpisodeMediaCache.HEADER_CACHE_KEY.equalsIgnoreCase(key)) {
+                if (HEADER_FORMAT.equalsIgnoreCase(key)) {
                     continue;
                 }
                 if ("User-Agent".equalsIgnoreCase(key)) {
