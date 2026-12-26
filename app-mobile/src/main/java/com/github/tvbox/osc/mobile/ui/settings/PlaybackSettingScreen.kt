@@ -206,6 +206,22 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
             }
         }
 
+        SettingsGroup(
+            "播放界面按钮",
+            footer = "关掉的按钮在播放界面不再显示，经典与影院共用；返回、播放/暂停、进度条始终保留。",
+        ) {
+            PlaybackPrefs.ChromeButton.entries.forEach { button ->
+                val visible = remember(resetKey, button) {
+                    Pref(PlaybackPrefs.chromeVisible(button)) { PlaybackPrefs.setChromeVisible(button, it) }
+                }
+                SettingsSwitchRow(
+                    title = button.label,
+                    checked = visible.value,
+                    onCheckedChange = visible::set,
+                )
+            }
+        }
+
         SettingsGroup("渲染与解码", footer = "渲染和缓冲在下次起播时生效。") {
             SettingsBlock(title = "Exo 渲染方式") {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

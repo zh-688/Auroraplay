@@ -37,6 +37,45 @@ object PlaybackPrefs {
     private const val KEY_GESTURE_SEEK = "mobile_gesture_seek"
     private const val KEY_GESTURE_LEVEL = "mobile_gesture_level"
     private const val KEY_CONTROL_STYLE = "mobile_player_style"
+    private const val KEY_CHROME_HIDDEN = "mobile_chrome_hidden"
+
+    /** 播放界面可隐藏的按钮/元素，经典与影院共用同一套开关 */
+    enum class ChromeButton(val key: String, val label: String) {
+        URL("url", "播放地址"),
+        PARSE("parse", "解析线路"),
+        ENGINE("engine", "播放与解码"),
+        SETTINGS("settings", "高级设置"),
+        PIP("pip", "画中画"),
+        DANMAKU_TOGGLE("danmaku_toggle", "弹幕开关"),
+        DANMAKU_SETTINGS("danmaku_settings", "弹幕设置"),
+        DANMAKU_DELAY("danmaku_delay", "弹幕时延"),
+        DANMAKU_SEARCH("danmaku_search", "弹幕搜索"),
+        FULLSCREEN("fullscreen", "全屏"),
+        EPISODES("episodes", "选集"),
+        CHAPTERS("chapters", "章节"),
+        SKIP_INTRO("skip_intro", "设为片头"),
+        SKIP_OUTRO("skip_outro", "设为片尾"),
+        SPEED("speed", "倍速"),
+        SCALE("scale", "画面比例"),
+        LOCK("lock", "锁定控件"),
+        SCREENSHOT("screenshot", "截图"),
+        ROTATE("rotate", "切换方向"),
+        SIDE_TRANSPORT("side_transport", "上下集/快退快进"),
+        HEADER_INFO("header_info", "时钟/电量/网速"),
+        SNAPSHOT("snapshot", "源站快照卡"),
+    }
+
+    private val chromeHiddenState = mutableStateOf(
+        Hawk.get(KEY_CHROME_HIDDEN, "").split(",").filter { it.isNotBlank() }.toSet()
+    )
+
+    fun chromeVisible(button: ChromeButton): Boolean = button.key !in chromeHiddenState.value
+
+    fun setChromeVisible(button: ChromeButton, visible: Boolean) {
+        val next = if (visible) chromeHiddenState.value - button.key else chromeHiddenState.value + button.key
+        chromeHiddenState.value = next
+        Hawk.put(KEY_CHROME_HIDDEN, next.joinToString(","))
+    }
 
     const val STYLE_CLASSIC = 0
     const val STYLE_CINEMA = 1
@@ -259,9 +298,10 @@ object PlaybackPrefs {
             KEY_NEXT_PRECACHE_LEVEL, KEY_NEXT_SEAMLESS,
             KEY_RESUME_PROGRESS, KEY_REMEMBER_SPEED,
             KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DANMAKU_TOAST, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
-            KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL,
+            KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN,
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
+        chromeHiddenState.value = emptySet()
         controlStyle = STYLE_CLASSIC
         render = 1
     }
