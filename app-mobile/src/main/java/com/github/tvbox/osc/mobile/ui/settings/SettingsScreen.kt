@@ -69,6 +69,7 @@ fun SettingsScreen(
     onThemeSetting: () -> Unit = {},
     onRfwTheme: () -> Unit = {},
     onNavigationSetting: () -> Unit = {},
+    onLibrarySetting: () -> Unit = {},
     onDanmakuStyleSetting: () -> Unit = {},
     onPlaybackSetting: () -> Unit = {},
     onChangelog: () -> Unit = {},
@@ -159,6 +160,9 @@ fun SettingsScreen(
                         "跟随主题"
                     },
                     onClick = onNavigationSetting,
+                )
+                SettingsRow(icon = Icons.Rounded.History, iconColor = SettingsTint.Cyan, title = "历史与收藏",
+                    value = LibraryDisplayPrefs.summary(), onClick = onLibrarySetting,
                 )
                 SettingsRow(icon = Icons.Rounded.Wallpaper, iconColor = SettingsTint.Indigo, title = "壁纸背景", value = wallpaperSubtitle(wallpaperState), onClick = onWallpaperSetting,
                     divider = false,

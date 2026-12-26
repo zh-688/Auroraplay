@@ -117,6 +117,7 @@ import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import com.github.tvbox.osc.mobile.ui.adaptive.windowLayout
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
+import com.github.tvbox.osc.mobile.ui.settings.LibraryDisplayPrefs
 import com.github.tvbox.osc.mobile.ui.settings.SettingsFormDialog
 import com.github.tvbox.osc.mobile.ui.settings.SettingsTint
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
@@ -177,7 +178,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onBack: () -> Unit, onOpe
     val searching = query.isNotBlank()
     val visible = remember(all, filter, query) { all.filter { filter.accept(it) && matches(it.vodInfo.name, query) } }
     val sections = remember(visible) { groupByDay(visible) { it.updateTime } }
-    val heroVisible = pool.isNotEmpty() && !searching
+    val heroVisible = LibraryDisplayPrefs.hero && pool.isNotEmpty() && !searching
     // 数据晚到 / 清空搜索后主视觉才插到最前面：列表会按 key 停在原来那一项，这里拉回顶部让主视觉露出来
     var heroShown by rememberSaveable { mutableStateOf(heroVisible) }
     LaunchedEffect(heroVisible) {
@@ -207,7 +208,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onBack: () -> Unit, onOpe
             all.isEmpty() -> "看过的影片会按时间排在这里"
             else -> "${all.size} 条记录 · ${watching.size} 部在看"
         },
-        ambient = if (heroVisible) pool[heroAt].vodInfo.pic else visible.firstOrNull()?.vodInfo?.pic,
+        ambient = if (!LibraryDisplayPrefs.ambient) null else if (heroVisible) pool[heroAt].vodInfo.pic else visible.firstOrNull()?.vodInfo?.pic,
         gridState = gridState,
         heroVisible = heroVisible,
         isEmpty = all.isEmpty(),
@@ -227,7 +228,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onBack: () -> Unit, onOpe
                 modifier = Modifier.horizontalSafePadding().padding(horizontal = 24.dp).verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                StatStrip(listOf("累计观看" to formatWatched(state.totalWatchedMs)))
+                if (LibraryDisplayPrefs.stats) StatStrip(listOf("累计观看" to formatWatched(state.totalWatchedMs)))
                 Spacer(Modifier.height(24.dp))
                 CinemaEmpty(Icons.Rounded.History, "还没有播放记录", "播放过的影片会出现在这里，\n下次一点就能从上次停下的地方接着看")
             }
@@ -248,7 +249,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onBack: () -> Unit, onOpe
                         gridState = gridState,
                         pool = pool,
                         index = heroAt,
-                        autoPlay = !editing,
+                        autoPlay = !editing && LibraryDisplayPrefs.heroAuto,
                         onIndex = { heroIndex = it },
                         keyOf = { it.key },
                         picOf = { it.vodInfo.pic },
@@ -260,7 +261,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onBack: () -> Unit, onOpe
                     }
                 }
             }
-            if (!searching && filter == HistoryFilter.All && watching.size >= 2) {
+            if (LibraryDisplayPrefs.shelf && !searching && filter == HistoryFilter.All && watching.size >= 2) {
                 item(key = "upnext", span = FullSpan, contentType = "shelf") {
                     Column(Modifier.bleed(m.gutter)) {
                         SectionHeader("继续观看", "还没看完的", "${watching.size} 部", Modifier.padding(horizontal = m.gutter), top = 6.dp)
@@ -277,7 +278,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onBack: () -> Unit, onOpe
                 }
             }
             item(key = "toolbar", span = FullSpan, contentType = "toolbar") {
-                val stats = remember(all, state.totalWatchedMs) {
+                val rawStats = remember(all, state.totalWatchedMs) {
                     val weekStart = System.currentTimeMillis() - 7 * 86_400_000L
                     val sourceCount = all.mapNotNull { it.sourceName?.takeIf { s -> s.isNotBlank() } }.distinct().size
                     listOfNotNull(
@@ -286,7 +287,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onBack: () -> Unit, onOpe
                         if (sourceCount > 0) "站源" to "$sourceCount 个" else null,
                     )
                 }
-                LibraryToolbar(m, top = if (heroVisible) 8.dp else 4.dp, stats = stats, showCompactStats = true) {
+                LibraryToolbar(m, top = if (heroVisible) 8.dp else 4.dp, stats = if (LibraryDisplayPrefs.stats) rawStats else emptyList(), showCompactStats = true) {
                     SegmentRow(HistoryFilter.entries.map { it to "${it.label}  ${all.count(it.accept)}" }, filter, { filter = it })
                 }
             }
@@ -403,7 +404,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onBack: () -> Unit, onOp
         all.take(3).filter { now - it.updateTime < 3 * 86_400_000L }.mapTo(HashSet()) { it.key }
     }
     val heroAt = if (pool.isEmpty()) 0 else heroIndex.mod(pool.size)
-    val heroVisible = pool.isNotEmpty() && !searching
+    val heroVisible = LibraryDisplayPrefs.hero && pool.isNotEmpty() && !searching
     // 数据晚到 / 清空搜索后主视觉才插到最前面：列表会按 key 停在原来那一项，这里拉回顶部让主视觉露出来
     var heroShown by rememberSaveable { mutableStateOf(heroVisible) }
     LaunchedEffect(heroVisible) {
@@ -433,7 +434,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onBack: () -> Unit, onOp
             all.isEmpty() -> "在详情页点按爱心，喜欢的影片会出现在这里"
             else -> "${all.size} 部影片 · 来自 ${sources.size} 个站源"
         },
-        ambient = if (heroVisible) pool[heroAt].pic else visible.firstOrNull()?.pic,
+        ambient = if (!LibraryDisplayPrefs.ambient) null else if (heroVisible) pool[heroAt].pic else visible.firstOrNull()?.pic,
         gridState = gridState,
         heroVisible = heroVisible,
         isEmpty = all.isEmpty(),
@@ -465,7 +466,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onBack: () -> Unit, onOp
                         gridState = gridState,
                         pool = pool,
                         index = heroAt,
-                        autoPlay = !editing,
+                        autoPlay = !editing && LibraryDisplayPrefs.heroAuto,
                         onIndex = { heroIndex = it },
                         keyOf = { it.key },
                         picOf = { it.pic },
@@ -477,7 +478,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onBack: () -> Unit, onOp
                     }
                 }
             }
-            if (!searching && sources.size >= 2) {
+            if (LibraryDisplayPrefs.shelf && !searching && sources.size >= 2) {
                 item(key = "sources", span = FullSpan, contentType = "shelf") {
                     Column(Modifier.bleed(m.gutter)) {
                         SectionHeader("片库", "按站源浏览", "${sources.size} 个站源", Modifier.padding(horizontal = m.gutter), top = 6.dp)
@@ -499,7 +500,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onBack: () -> Unit, onOp
                 }
             }
             item(key = "toolbar", span = FullSpan, contentType = "toolbar") {
-                val stats = remember(all, sources) {
+                val rawStats = remember(all, sources) {
                     val monthStart = System.currentTimeMillis() - 30 * 86_400_000L
                     listOf(
                         "收藏" to "${all.size} 部",
@@ -507,7 +508,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onBack: () -> Unit, onOp
                         "站源" to "${sources.count { it.name != "未知站源" }.coerceAtLeast(1)} 个",
                     )
                 }
-                LibraryToolbar(m, top = if (heroVisible) 8.dp else 4.dp, stats = stats) {
+                LibraryToolbar(m, top = if (heroVisible) 8.dp else 4.dp, stats = if (LibraryDisplayPrefs.stats) rawStats else emptyList()) {
                     SegmentRow(listOf(false to "最近添加", true to "按名称"), byName, { byName = it })
                     source?.let { s ->
                         Spacer(Modifier.width(12.dp))
