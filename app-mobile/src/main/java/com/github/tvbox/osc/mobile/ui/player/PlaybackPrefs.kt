@@ -40,6 +40,7 @@ object PlaybackPrefs {
     private const val KEY_DETAIL_CHROME_ORDER = "mobile_detail_chrome_order"
     private const val KEY_PARAMS_ON = "mobile_params_osd_on"
     private const val KEY_PARAMS_SHOWN = "mobile_params_osd_shown"
+    private const val KEY_PARAMS_DECODE_MODE_MIGRATED = "mobile_params_osd_decode_mode_migrated"
 
     /** 全屏播放界面六区：按钮拖到哪区就显示在哪个位置 */
     enum class ChromeZone(val key: String, val label: String) {
@@ -246,6 +247,7 @@ object PlaybackPrefs {
         FRAME_RATE("frame_rate", "帧率", true),
         BITRATE("bitrate", "码率", true),
         VIDEO_CODEC("video_codec", "视频编码", true),
+        DECODE_MODE("decode_mode", "解码方式", true),
         AUDIO_CODEC("audio_codec", "音频编码", false),
         AUDIO_SPEC("audio_spec", "音频规格", false),
         VIDEO_DECODER("video_decoder", "视频解码器", false),
@@ -276,11 +278,17 @@ object PlaybackPrefs {
             Hawk.put(KEY_PARAMS_ON, value)
         }
 
-    private val paramsShownState = mutableStateOf(
-        Hawk.get<String?>(KEY_PARAMS_SHOWN, null)
+    private val paramsShownState = mutableStateOf(loadParamsShown())
+
+    private fun loadParamsShown(): Set<String> {
+        val stored = Hawk.get<String?>(KEY_PARAMS_SHOWN, null)
             ?.split(",")?.filter { it.isNotBlank() }?.toSet()
-            ?: ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
-    )
+            ?: return ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
+        // 老用户已保存过显示行时，解码方式是新行，首次升级补入默认显示；
+        // 用户之后在设置里关掉会写迁移标记，不会每次启动又被加回来。
+        return if (Hawk.get(KEY_PARAMS_DECODE_MODE_MIGRATED, false)) stored
+        else stored + ParamRow.DECODE_MODE.key
+    }
 
     fun paramRowVisible(row: ParamRow): Boolean = row.key in paramsShownState.value
 
@@ -288,6 +296,7 @@ object PlaybackPrefs {
         val next = if (visible) paramsShownState.value + row.key else paramsShownState.value - row.key
         paramsShownState.value = next
         Hawk.put(KEY_PARAMS_SHOWN, next.joinToString(","))
+        Hawk.put(KEY_PARAMS_DECODE_MODE_MIGRATED, true)
     }
 
     /** 0 TextureView，1 SurfaceView（默认） */
@@ -447,7 +456,7 @@ object PlaybackPrefs {
             KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DANMAKU_TOAST, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
             KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER, KEY_CHROME_ZONES, KEY_CHROME_TEXT_LABELS,
             KEY_DETAIL_CHROME_HIDDEN, KEY_DETAIL_CHROME_ORDER,
-            KEY_PARAMS_ON, KEY_PARAMS_SHOWN,
+            KEY_PARAMS_ON, KEY_PARAMS_SHOWN, KEY_PARAMS_DECODE_MODE_MIGRATED,
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
         chromeHiddenState.value = emptySet()

@@ -189,8 +189,11 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
             if (spec.length() > 0) info.put("audio_spec", spec.toString());
         }
         Map<String, String> diag = mDiagnostics.snapshot(mInternalPlayer);
-        putIfPresent(info, "video_decoder", diag.get("视频解码器"));
-        putIfPresent(info, "audio_decoder", diag.get("音频解码器"));
+        putIfPresent(info, "decode_mode", diag.get("视频解码方式"));
+        putIfPresent(info, "video_decoder",
+                formatDecoder(diag.get("视频解码方式"), diag.get("视频解码器")));
+        putIfPresent(info, "audio_decoder",
+                formatDecoder(diag.get("音频解码方式"), diag.get("音频解码器")));
         putIfPresent(info, "dropped", diag.get("视频丢帧"));
         putIfPresent(info, "render_fps", diag.get("采样区间渲染帧率"));
         putIfPresent(info, "color", diag.get("色彩信息"));
@@ -209,7 +212,9 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
             }
             info.put("state", state);
         }
-        info.put("kernel", "EXO");
+        String decodeMode = diag.get("视频解码方式");
+        info.put("kernel", decodeMode == null || decodeMode.isEmpty()
+                ? "EXO" : "EXO · " + decodeMode);
         return info;
     }
 
@@ -223,6 +228,13 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
             }
         }
         return null;
+    }
+
+    @Nullable
+    private static String formatDecoder(@Nullable String mode, @Nullable String name) {
+        if (name == null || name.isEmpty()) return null;
+        if (mode == null || mode.isEmpty() || "等待初始化".equals(name)) return name;
+        return mode + " · " + name;
     }
 
     private static void putIfPresent(Map<String, String> info, String key, @Nullable String value) {

@@ -1,5 +1,7 @@
 package xyz.doikki.videoplayer.exo;
 
+import android.media.MediaCodecInfo;
+import android.media.MediaCodecList;
 import android.util.Log;
 import android.os.SystemClock;
 import androidx.annotation.Nullable;
@@ -14,6 +16,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.source.LoadEventInfo;
 import androidx.media3.exoplayer.source.MediaLoadData;
 import xyz.doikki.videoplayer.player.PlaybackEventLog;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -22,6 +25,9 @@ import java.util.Map;
 public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     private String videoDecoder = "等待初始化";
     private String audioDecoder = "等待初始化";
+    private String videoDecodeMode = "等待初始化";
+    private String audioDecodeMode = "等待初始化";
+    private final Map<String, String> decodeModeCache = new HashMap<>();
     private String error = "";
     private String recovery = "";
     private String audioTrackInfo = "未识别到音轨";
@@ -41,6 +47,7 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
 
     public void reset() {
         videoDecoder = audioDecoder = "等待初始化";
+        videoDecodeMode = audioDecodeMode = "等待初始化";
         error = recovery = "";
         audioTrackInfo = "未识别到音轨";
         droppedFrames = 0;
@@ -79,15 +86,77 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     @Override
     public void onVideoDecoderInitialized(EventTime time, String name, long at, long duration) {
         videoDecoder = name;
-        PlaybackEventLog.log("视频解码器初始化 " + name);
-        Log.i("Koreplay-decoder", "video=" + name);
+        videoDecodeMode = decodeMode(name);
+        PlaybackEventLog.log("视频解码器初始化 " + videoDecodeMode + " " + name);
+        Log.i("Koreplay-decoder", "video=" + name + " mode=" + videoDecodeMode);
+    }
+
+    @Override
+    public void onVideoDecoderReleased(EventTime time, String name) {
+        if (name != null && name.equals(videoDecoder)) {
+            videoDecoder = "等待初始化";
+            videoDecodeMode = "等待初始化";
+        }
     }
 
     @Override
     public void onAudioDecoderInitialized(EventTime time, String name, long at, long duration) {
         audioDecoder = name;
-        PlaybackEventLog.log("音频解码器初始化 " + name);
-        Log.i("Koreplay-decoder", "audio=" + name);
+        audioDecodeMode = decodeMode(name);
+        PlaybackEventLog.log("音频解码器初始化 " + audioDecodeMode + " " + name);
+        Log.i("Koreplay-decoder", "audio=" + name + " mode=" + audioDecodeMode);
+    }
+
+    @Override
+    public void onAudioDecoderReleased(EventTime time, String name) {
+        if (name != null && name.equals(audioDecoder)) {
+            audioDecoder = "等待初始化";
+            audioDecodeMode = "等待初始化";
+        }
+    }
+
+    /**
+     * 按实际初始化的 MediaCodec 判定软硬解，不看设置里的解码模式：
+     * 系统可能因编码规格回退到 c2.android / omx.google 软件解码器，
+     * 只显示设置会把这种慢播放误报成硬解。查不到的解码器不猜，显示未知。
+     */
+    private String decodeMode(String name) {
+        if (name == null || name.isBlank()) return "未知";
+        String cached = decodeModeCache.get(name);
+        if (cached != null) return cached;
+        String lower = name.toLowerCase(Locale.ROOT);
+        String mode;
+        if (lower.startsWith("c2.android.") || lower.startsWith("omx.google.")
+                || lower.contains("ffmpeg") || lower.contains("software")) {
+            mode = "软解";
+        } else {
+            mode = "未知";
+            try {
+                for (MediaCodecInfo info : new MediaCodecList(MediaCodecList.ALL_CODECS).getCodecInfos()) {
+                    if (info.isEncoder() || !matchesDecoder(info, name)) continue;
+                    mode = info.isHardwareAccelerated() && !info.isSoftwareOnly() ? "硬解" : "软解";
+                    break;
+                }
+            } catch (Throwable ignored) {
+                // 查询失败保持未知，不能把未知解码器猜成硬解。
+            }
+        }
+        decodeModeCache.put(name, mode);
+        return mode;
+    }
+
+    private static boolean matchesDecoder(MediaCodecInfo info, String name) {
+        if (name.equalsIgnoreCase(info.getName()) || name.equalsIgnoreCase(info.getCanonicalName())) {
+            return true;
+        }
+        for (String alias : info.getAliases()) {
+            if (name.equalsIgnoreCase(alias)) return true;
+        }
+        // 安全解码器名常带 .secure 后缀，系统列表里未必以同一名字出现。
+        String base = name.toLowerCase(Locale.ROOT).endsWith(".secure")
+                ? name.substring(0, name.length() - ".secure".length()) : null;
+        return base != null && (base.equalsIgnoreCase(info.getName())
+                || base.equalsIgnoreCase(info.getCanonicalName()));
     }
 
     @Override
@@ -242,7 +311,9 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     public Map<String, String> snapshot(@Nullable Player player) {
         Map<String, String> info = new LinkedHashMap<>();
         info.put("播放内核", "Media3 1.11.1 / FongMi 3c2cbe8 / Koreplay 1");
+        info.put("视频解码方式", videoDecodeMode);
         info.put("视频解码器", videoDecoder);
+        info.put("音频解码方式", audioDecodeMode);
         info.put("音频解码器", audioDecoder);
         info.put("音轨信息", audioTrackInfo);
         if (videoFormat != null) {
