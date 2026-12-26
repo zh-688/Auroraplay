@@ -81,12 +81,17 @@ private val BufferChoices = listOf(
     Choice(0, "标准"),
     Choice(1, "快速起播"),
     Choice(2, "流畅优先"),
+    Choice(3, "自定义"),
 )
 private val BufferHints = listOf(
     "Exo 默认参数，适合大多数线路",
     "攒够 1 秒就开播，切集更快；网络差时更容易卡",
     "预读最多 3 分钟，起播稍慢，弱网和高码率更稳",
+    "起播、重缓冲、向前缓冲、已播保留自己调，下次起播生效",
 )
+private fun formatBufferSeconds(ms: Int): String =
+    if (ms % 1_000 == 0) "${ms / 1_000} 秒" else "${ms / 1_000}.${(ms % 1_000) / 100} 秒"
+
 private val ScaleChoices = (0..5).map { Choice(it, PlayerHelper.getScaleName(it)) }
 private val SeekChoices = listOf(5, 10, 15, 30).map { Choice(it, "${it}秒") }
 private val LongPressChoices = listOf(2f, 3f, 4f).map { Choice(it, "${it.toInt()}.0x") }
@@ -115,6 +120,10 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
     val render = remember(resetKey) { Pref(PlaybackPrefs.render) { PlaybackPrefs.render = it } }
     val ffmpeg = remember(resetKey) { Pref(PlaybackPrefs.ffmpegAudio) { PlaybackPrefs.ffmpegAudio = it } }
     val buffer = remember(resetKey) { Pref(PlaybackPrefs.bufferMode) { PlaybackPrefs.bufferMode = it } }
+    val bufferStart = remember(resetKey) { Pref(PlaybackPrefs.bufferStartMs) { PlaybackPrefs.bufferStartMs = it } }
+    val bufferRebuffer = remember(resetKey) { Pref(PlaybackPrefs.bufferRebufferMs) { PlaybackPrefs.bufferRebufferMs = it } }
+    val bufferForward = remember(resetKey) { Pref(PlaybackPrefs.bufferForwardMs) { PlaybackPrefs.bufferForwardMs = it } }
+    val bufferBack = remember(resetKey) { Pref(PlaybackPrefs.bufferBackMs) { PlaybackPrefs.bufferBackMs = it } }
     val videoDecode = remember(resetKey) { Pref(PlaybackPrefs.videoDecode) { PlaybackPrefs.videoDecode = it } }
     val dvOutput = remember(resetKey) { Pref(PlaybackPrefs.dolbyVisionOutput) { PlaybackPrefs.dolbyVisionOutput = it } }
     val scale = remember(resetKey) { Pref(PlaybackPrefs.scale) { PlaybackPrefs.scale = it } }
@@ -231,7 +240,41 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 onCheckedChange = ffmpeg::set,
             )
             SettingsBlock(title = "缓冲策略", hint = BufferHints.getOrElse(buffer.value) { BufferHints[0] }) {
-                SettingsChoices(BufferChoices.map { it.value to it.label }, buffer.value, { buffer.set(it) })
+                SettingsChoices(BufferChoices.map { it.value to it.label }, buffer.value, { buffer.set(it) }, columns = 4)
+                if (buffer.value == 3) {
+                    SettingsSlider(
+                        title = "起播缓冲",
+                        valueLabel = formatBufferSeconds(bufferStart.value),
+                        value = bufferStart.value.toFloat(),
+                        onValueChange = { bufferStart.set((it / 500).toInt() * 500) },
+                        range = 500f..5_000f,
+                        steps = 8,
+                    )
+                    SettingsSlider(
+                        title = "重缓冲",
+                        valueLabel = formatBufferSeconds(bufferRebuffer.value),
+                        value = bufferRebuffer.value.toFloat(),
+                        onValueChange = { bufferRebuffer.set((it / 500).toInt() * 500) },
+                        range = 500f..10_000f,
+                        steps = 18,
+                    )
+                    SettingsSlider(
+                        title = "向前缓冲",
+                        valueLabel = "${bufferForward.value / 2_000}~${bufferForward.value / 1_000} 秒",
+                        value = bufferForward.value.toFloat(),
+                        onValueChange = { bufferForward.set((it / 5_000).toInt() * 5_000) },
+                        range = 10_000f..180_000f,
+                        steps = 33,
+                    )
+                    SettingsSlider(
+                        title = "已播数据保留",
+                        valueLabel = if (bufferBack.value == 0) "不保留" else "${bufferBack.value / 1_000} 秒",
+                        value = bufferBack.value.toFloat(),
+                        onValueChange = { bufferBack.set((it / 5_000).toInt() * 5_000) },
+                        range = 0f..60_000f,
+                        steps = 11,
+                    )
+                }
             }
             SettingsBlock(title = "默认画面比例", divider = false) {
                 SettingsChoices(ScaleChoices.map { it.value to it.label }, scale.value, { scale.set(it) }, columns = 3)

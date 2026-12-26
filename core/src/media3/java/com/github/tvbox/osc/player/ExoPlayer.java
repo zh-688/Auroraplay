@@ -42,6 +42,10 @@ public class ExoPlayer extends ExoMediaPlayer {
     public static final String VIDEO_DECODE_KEY = "mobile_exo_video_decode";
     public static final String AUDIO_DECODE_KEY = "mobile_exo_audio_decode";
     public static final String DV_OUTPUT_KEY = "mobile_exo_dv_output";
+    public static final String BUFFER_START_KEY = "mobile_exo_buffer_start_ms";
+    public static final String BUFFER_REBUFFER_KEY = "mobile_exo_buffer_rebuffer_ms";
+    public static final String BUFFER_FORWARD_KEY = "mobile_exo_buffer_forward_ms";
+    public static final String BUFFER_BACK_KEY = "mobile_exo_buffer_back_ms";
 
     private static AudioTrackMemory memory;
     private volatile long internalSubtitleDelayUs;
@@ -103,7 +107,7 @@ public class ExoPlayer extends ExoMediaPlayer {
         defaultSubtitleTrackSelectionClosed = false;
     }
 
-    /** 缓冲策略（EXO_BUFFER_MODE）：0 标准，1 快速起播，2 流畅优先 */
+    /** 缓冲策略（EXO_BUFFER_MODE）：0 标准，1 快速起播，2 流畅优先，3 自定义 */
     private static DefaultLoadControl buildLoadControl() {
         int mode = Hawk.get(HawkConfig.EXO_BUFFER_MODE, 0);
         DefaultLoadControl.Builder builder = new DefaultLoadControl.Builder();
@@ -112,9 +116,22 @@ public class ExoPlayer extends ExoMediaPlayer {
         } else if (mode == 2) {
             builder.setBufferDurationsMs(60_000, 180_000, 3_000, 6_000)
                     .setTargetBufferBytes(64 * 1024 * 1024);
+        } else if (mode == 3) {
+            int start = clamp(Hawk.get(BUFFER_START_KEY, 1_000), 500, 5_000);
+            int rebuffer = clamp(Hawk.get(BUFFER_REBUFFER_KEY, 2_000), 500, 10_000);
+            int forward = clamp(Hawk.get(BUFFER_FORWARD_KEY, 50_000), 10_000, 180_000);
+            int back = clamp(Hawk.get(BUFFER_BACK_KEY, 30_000), 0, 60_000);
+            int min = Math.max(forward / 2, Math.max(start, rebuffer));
+            builder.setBufferDurationsMs(min, Math.max(forward, min), start, rebuffer)
+                    .setBackBuffer(back, true);
         }
         return builder.build();
     }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
 
     private RenderersFactory buildRenderersFactory(Context context) {
         DefaultRenderersFactory factory = new DefaultRenderersFactory(context) {
