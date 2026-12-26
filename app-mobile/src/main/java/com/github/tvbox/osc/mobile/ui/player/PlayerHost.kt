@@ -1160,7 +1160,7 @@ private fun FullscreenChrome(
         }
     }
         // 六区分区行/列：按钮拖到哪区显示在哪，组内按用户顺序，四角横滑、两侧竖滑
-        val zoneMaxWidth = (config.screenWidthDp * 0.46f).coerceIn(150f, 460f).dp
+        val zoneMaxWidth = (config.screenWidthDp * 0.42f).coerceIn(150f, 420f).dp
         ClassicZoneRow(
             zone = PlaybackPrefs.ChromeZone.TOP_LEFT, session = session, compact = compact,
             title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
@@ -1184,7 +1184,7 @@ private fun FullscreenChrome(
             onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
             onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
             modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
-                .heightIn(max = (config.screenHeightDp * 0.52f).dp).widthIn(max = 160.dp),
+                .heightIn(max = (config.screenHeightDp * 0.40f).dp).widthIn(max = 140.dp),
         )
         ClassicZoneColumn(
             zone = PlaybackPrefs.ChromeZone.MID_RIGHT, session = session, compact = compact,
@@ -1193,7 +1193,7 @@ private fun FullscreenChrome(
             onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
             onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
             modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp)
-                .heightIn(max = (config.screenHeightDp * 0.52f).dp).widthIn(max = 160.dp),
+                .heightIn(max = (config.screenHeightDp * 0.40f).dp).widthIn(max = 140.dp),
         )
         ClassicZoneRow(
             zone = PlaybackPrefs.ChromeZone.BOTTOM_LEFT, session = session, compact = compact,
@@ -1201,7 +1201,7 @@ private fun FullscreenChrome(
             hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
             onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
             onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = navBottom + 64.dp).widthIn(max = zoneMaxWidth),
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = navBottom + 72.dp).widthIn(max = zoneMaxWidth),
         )
         ClassicZoneRow(
             zone = PlaybackPrefs.ChromeZone.BOTTOM_RIGHT, session = session, compact = compact,
@@ -1209,7 +1209,7 @@ private fun FullscreenChrome(
             hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
             onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
             onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = navBottom + 64.dp).widthIn(max = zoneMaxWidth),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = navBottom + 72.dp).widthIn(max = zoneMaxWidth),
         )
     }
 }
@@ -1241,8 +1241,11 @@ private fun ClassicZoneRow(
 ) {
     val buttons = PlaybackPrefs.chromeZoneButtons(zone).filter { PlaybackPrefs.chromeVisible(it) }
     if (buttons.isEmpty()) return
+    val anchorEnd = zone == PlaybackPrefs.ChromeZone.TOP_RIGHT ||
+        zone == PlaybackPrefs.ChromeZone.BOTTOM_RIGHT
     Row(
-        modifier.horizontalScroll(rememberScrollState()),
+        modifier.horizontalScroll(rememberScrollState(if (anchorEnd) Int.MAX_VALUE else 0))
+            .padding(horizontal = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1708,11 +1711,11 @@ private fun DockIcon(
 @Composable
 private fun DetailSnapshotCard(title: String, episode: String, meta: String) {    Row(
         Modifier
-            .widthIn(max = 300.dp)
-            .height(50.dp)
-            .clip(RoundedCornerShape(25.dp))
+            .widthIn(max = 230.dp)
+            .height(44.dp)
+            .clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(Color(0x331F252C), Color(0x22101317))))
-            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(25.dp))
+            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp))
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
