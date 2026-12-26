@@ -846,7 +846,7 @@ private fun InlineChrome(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PlaybackPrefs.chromeOrdered(
+                PlaybackPrefs.detailChromeOrdered(
                     listOf(
                         PlaybackPrefs.ChromeButton.URL, PlaybackPrefs.ChromeButton.PARSE,
                         PlaybackPrefs.ChromeButton.ENGINE, PlaybackPrefs.ChromeButton.VIDEO_TRACK,
@@ -854,7 +854,7 @@ private fun InlineChrome(
                         PlaybackPrefs.ChromeButton.SETTINGS,
                     ),
                 ).forEach { button ->
-                    if (!PlaybackPrefs.chromeVisible(button)) return@forEach
+                    if (!PlaybackPrefs.detailChromeVisible(button)) return@forEach
                     when (button) {
                         PlaybackPrefs.ChromeButton.URL -> ShadowIcon(Icons.Rounded.Link, "播放地址", 32.dp, 18.dp) { onOpen(PlayerSheet.Url) }
                         PlaybackPrefs.ChromeButton.PARSE -> if (session.canReparse) {
@@ -885,7 +885,7 @@ private fun InlineChrome(
         )
 
         // 画中画入口：非全屏中央右侧，按钮/图标尺寸为 38/22
-        if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.PIP)) Box(
+        if (PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.PIP)) Box(
             Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 12.dp)
@@ -932,14 +932,14 @@ private fun InlineChrome(
             )
             Spacer(Modifier.width(8.dp))
             TimeLabel(formatTime(session.duration), compact = false)
-            PlaybackPrefs.chromeOrdered(
+            PlaybackPrefs.detailChromeOrdered(
                 listOf(
                     PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS,
                     PlaybackPrefs.ChromeButton.DANMAKU_DELAY,
                     PlaybackPrefs.ChromeButton.FULLSCREEN,
                 ),
             ).forEach { button ->
-                if (!PlaybackPrefs.chromeVisible(button)) return@forEach
+                if (!PlaybackPrefs.detailChromeVisible(button)) return@forEach
                 Spacer(Modifier.width(10.dp))
                 when (button) {
                     PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS ->
@@ -974,7 +974,7 @@ private fun InlineTransport(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT)) FloatCircle(
+        if (PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT)) FloatCircle(
             icon = if (hasPrev) Icons.Rounded.SkipPrevious else seekBackIcon(),
             label = if (hasPrev) "上一集" else "后退 ${PlaybackPrefs.seekStep} 秒",
             enabled = hasPrev || session.duration > 0,
@@ -1009,7 +1009,7 @@ private fun InlineTransport(
             }
         }
         Spacer(Modifier.width(12.dp))
-        if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT)) FloatCircle(
+        if (PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT)) FloatCircle(
             icon = if (hasNext) Icons.Rounded.SkipNext else seekForwardIcon(),
             label = if (hasNext) "下一集" else "前进 ${PlaybackPrefs.seekStep} 秒",
             enabled = hasNext || session.duration > 0,

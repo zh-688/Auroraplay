@@ -169,13 +169,13 @@ private class Tab private constructor(
     }
 }
 
-private enum class Page { Tabs, Detail, ApiList, ThemeSetting, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, LibrarySetting, Changelog, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder }
+private enum class Page { Tabs, Detail, ApiList, ThemeSetting, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, DetailChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, LibrarySetting, Changelog, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder }
 
 /** 设置子页面：进出走「设置页」场景动画（接口配置也从设置进） */
 private val settingsPages = setOf(
     Page.ApiList, Page.ThemeSetting, Page.NavigationSetting,
     Page.DanmakuStyleSetting, Page.PlaybackSetting, Page.EpisodeRuleSetting,
-    Page.ChromeButtonSetting, Page.PlaybackParamsSetting, Page.WallpaperSetting, Page.LibrarySetting,
+    Page.ChromeButtonSetting, Page.DetailChromeButtonSetting, Page.PlaybackParamsSetting, Page.WallpaperSetting, Page.LibrarySetting,
     Page.WallpaperLibrary, Page.Changelog, Page.CacheManage, Page.LogSettings,
     Page.LocalBackup,
 )
@@ -506,7 +506,7 @@ fun MobileRoot() {
                 navForward = false
                 page = Page.WallpaperSetting
             }
-            page == Page.EpisodeRuleSetting || page == Page.ChromeButtonSetting || page == Page.PlaybackParamsSetting -> {
+            page == Page.EpisodeRuleSetting || page == Page.ChromeButtonSetting || page == Page.DetailChromeButtonSetting || page == Page.PlaybackParamsSetting -> {
                 navForward = false
                 page = Page.PlaybackSetting
             }
@@ -955,6 +955,10 @@ fun MobileRoot() {
                         navForward = true
                         page = Page.ChromeButtonSetting
                     },
+                    onOpenDetailChromeButtons = {
+                        navForward = true
+                        page = Page.DetailChromeButtonSetting
+                    },
                     onOpenPlaybackParams = {
                         navForward = true
                         page = Page.PlaybackParamsSetting
@@ -964,6 +968,13 @@ fun MobileRoot() {
 
             Page.ChromeButtonSetting -> WallpaperBackground(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.ChromeButtonSettingScreen(onBack = {
+                    navForward = false
+                    page = Page.PlaybackSetting
+                })
+            }
+
+            Page.DetailChromeButtonSetting -> WallpaperBackground(Modifier.fillMaxSize()) {
+                com.github.tvbox.osc.mobile.ui.settings.DetailChromeButtonSettingScreen(onBack = {
                     navForward = false
                     page = Page.PlaybackSetting
                 })

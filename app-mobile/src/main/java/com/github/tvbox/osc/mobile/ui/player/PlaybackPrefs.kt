@@ -38,6 +38,8 @@ object PlaybackPrefs {
     private const val KEY_CHROME_ORDER = "mobile_chrome_order"
     private const val KEY_CHROME_ZONES = "mobile_chrome_zones"
     private const val KEY_CHROME_TEXT_LABELS = "mobile_chrome_text_labels"
+    private const val KEY_DETAIL_CHROME_HIDDEN = "mobile_detail_chrome_hidden"
+    private const val KEY_DETAIL_CHROME_ORDER = "mobile_detail_chrome_order"
     private const val KEY_PARAMS_ON = "mobile_params_osd_on"
     private const val KEY_PARAMS_SHOWN = "mobile_params_osd_shown"
 
@@ -159,6 +161,62 @@ object PlaybackPrefs {
     /** 同一行/同一菜单里的按钮按用户顺序排 */
     fun chromeOrdered(buttons: List<ChromeButton>): List<ChromeButton> =
         buttons.sortedBy { chromeOrderState.value.indexOf(it) }
+
+    /**
+     * 详情页（非全屏）实际出现的按钮，经典与影院并集；选集/章节/倍速/锁定等
+     * 全屏独有项不在此列。详情页显隐与顺序独立于全屏，位置仍是原排布槽位，
+     * 排序只影响同一行/同一菜单内的先后。
+     */
+    val detailChromeButtons: List<ChromeButton> = listOf(
+        ChromeButton.URL, ChromeButton.PARSE, ChromeButton.ENGINE,
+        ChromeButton.VIDEO_TRACK, ChromeButton.AUDIO_TRACK, ChromeButton.SUBTITLE,
+        ChromeButton.SETTINGS, ChromeButton.PIP, ChromeButton.DANMAKU_TOGGLE,
+        ChromeButton.DANMAKU_SETTINGS, ChromeButton.DANMAKU_DELAY,
+        ChromeButton.FULLSCREEN, ChromeButton.SIDE_TRANSPORT,
+    )
+
+    // 首次升级还没有详情专属键时，从现有全局显隐/顺序播种，详情页保持升级前样子；
+    // 之后详情与全屏各存各的，互不影响。播种只在内存里，改动时才写新键。
+    private val detailChromeHiddenState = mutableStateOf(
+        Hawk.get<String?>(KEY_DETAIL_CHROME_HIDDEN, null)
+            ?.split(",")?.filter { it.isNotBlank() }?.toSet()
+            ?: chromeHiddenState.value.intersect(detailChromeButtons.map { it.key }.toSet())
+    )
+
+    fun detailChromeVisible(button: ChromeButton): Boolean =
+        button.key !in detailChromeHiddenState.value
+
+    fun setDetailChromeVisible(button: ChromeButton, visible: Boolean) {
+        val next = if (visible) {
+            detailChromeHiddenState.value - button.key
+        } else {
+            detailChromeHiddenState.value + button.key
+        }
+        detailChromeHiddenState.value = next
+        Hawk.put(KEY_DETAIL_CHROME_HIDDEN, next.joinToString(","))
+    }
+
+    private val detailChromeOrderState = mutableStateOf(
+        Hawk.get<String?>(KEY_DETAIL_CHROME_ORDER, null)
+            ?.split(",")?.mapNotNull { key ->
+                detailChromeButtons.firstOrNull { it.key == key }
+            }?.let { saved -> saved + detailChromeButtons.filter { it !in saved } }
+            ?: chromeOrderState.value.filter { it in detailChromeButtons }
+    )
+
+    /** 详情页按钮的当前顺序（详情页按钮设置页拖动排序用） */
+    fun detailChromeOrder(): List<ChromeButton> = detailChromeOrderState.value
+
+    fun setDetailChromeOrder(order: List<ChromeButton>) {
+        val full = order.filter { it in detailChromeButtons } +
+            detailChromeButtons.filter { it !in order }
+        detailChromeOrderState.value = full
+        Hawk.put(KEY_DETAIL_CHROME_ORDER, full.joinToString(",") { it.key })
+    }
+
+    /** 详情页同一行/同一菜单里的按钮按详情顺序排 */
+    fun detailChromeOrdered(buttons: List<ChromeButton>): List<ChromeButton> =
+        buttons.sortedBy { detailChromeOrderState.value.indexOf(it) }
 
     private val chromeZonesState = mutableStateOf(
         Hawk.get(KEY_CHROME_ZONES, "").split(",").mapNotNull { entry ->
@@ -412,6 +470,7 @@ object PlaybackPrefs {
             KEY_RESUME_PROGRESS, KEY_REMEMBER_SPEED,
             KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DANMAKU_TOAST, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
             KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER, KEY_CHROME_ZONES, KEY_CHROME_TEXT_LABELS,
+            KEY_DETAIL_CHROME_HIDDEN, KEY_DETAIL_CHROME_ORDER,
             KEY_PARAMS_ON, KEY_PARAMS_SHOWN,
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
@@ -419,6 +478,8 @@ object PlaybackPrefs {
         chromeTextLabelsState.value = false
         chromeOrderState.value = chromeDefaultOrder
         chromeZonesState.value = emptyMap()
+        detailChromeHiddenState.value = emptySet()
+        detailChromeOrderState.value = detailChromeButtons
         paramsOnState.value = true
         paramsShownState.value = ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
         controlStyle = STYLE_CLASSIC

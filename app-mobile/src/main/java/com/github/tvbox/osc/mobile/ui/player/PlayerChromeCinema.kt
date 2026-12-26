@@ -123,9 +123,9 @@ private class MenuEntry(
     val onClick: () -> Unit,
 )
 
-/** 菜单项按用户拖动顺序排 */
-private fun List<MenuEntry>.chromeSorted(): List<MenuEntry> =
-    sortedBy { entry -> entry.button?.let { PlaybackPrefs.chromeOrder().indexOf(it) } ?: Int.MAX_VALUE }
+/** 详情页「更多」菜单项按详情页按钮顺序排 */
+private fun List<MenuEntry>.detailChromeSorted(): List<MenuEntry> =
+    sortedBy { entry -> entry.button?.let { PlaybackPrefs.detailChromeOrder().indexOf(it) } ?: Int.MAX_VALUE }
 
 // ================================================================ 非全屏
 
@@ -194,14 +194,14 @@ internal fun CinemaInlineChrome(
                     )
                 }
             }
-            if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.PIP) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.VIDEO_TRACK) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.AUDIO_TRACK) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SUBTITLE) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SETTINGS) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.PARSE) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_DELAY)) GlassCapsule(height = 34.dp) {
-                PlaybackPrefs.chromeOrdered(
+            if (PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.PIP) || PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.VIDEO_TRACK) || PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.AUDIO_TRACK) || PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.SUBTITLE) || PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.SETTINGS) || PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.PARSE) || PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS) || PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_DELAY)) GlassCapsule(height = 34.dp) {
+                PlaybackPrefs.detailChromeOrdered(
                     listOf(
                         PlaybackPrefs.ChromeButton.PIP, PlaybackPrefs.ChromeButton.VIDEO_TRACK,
                         PlaybackPrefs.ChromeButton.AUDIO_TRACK, PlaybackPrefs.ChromeButton.SUBTITLE,
                     ),
                 ).forEach { button ->
-                    if (!PlaybackPrefs.chromeVisible(button)) return@forEach
+                    if (!PlaybackPrefs.detailChromeVisible(button)) return@forEach
                     when (button) {
                         PlaybackPrefs.ChromeButton.PIP -> Glyph(CinemaIcons.Pip, "画中画", box = 34.dp, icon = 18.dp, onClick = onPip)
                         PlaybackPrefs.ChromeButton.VIDEO_TRACK -> Glyph(CinemaIcons.VideoTrack, "视轨", box = 34.dp, icon = 19.dp) { onOpen(PlayerSheet.VideoTrack) }
@@ -210,7 +210,7 @@ internal fun CinemaInlineChrome(
                         else -> Unit
                     }
                 }
-                if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SETTINGS) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.PARSE) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS) || PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_DELAY)) Glyph(CinemaIcons.More, "更多", box = 34.dp, icon = 19.dp) { menu = !menu }
+                if (PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.SETTINGS) || PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.PARSE) || PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS) || PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_DELAY)) Glyph(CinemaIcons.More, "更多", box = 34.dp, icon = 19.dp) { menu = !menu }
             }
         }
 
@@ -223,6 +223,7 @@ internal fun CinemaInlineChrome(
             large = false,
             gap = 40.dp,
             modifier = Modifier.align(Alignment.Center),
+            inline = true,
         )
 
         Row(
@@ -246,10 +247,10 @@ internal fun CinemaInlineChrome(
             )
             TimeText(remainingLabel(shown, session.duration), White72, 11.sp, Modifier.widthIn(min = 44.dp), TextAlign.End)
             Spacer(Modifier.width(4.dp))
-            PlaybackPrefs.chromeOrdered(
+            PlaybackPrefs.detailChromeOrdered(
                 listOf(PlaybackPrefs.ChromeButton.DANMAKU_TOGGLE, PlaybackPrefs.ChromeButton.FULLSCREEN),
             ).forEach { button ->
-                if (!PlaybackPrefs.chromeVisible(button)) return@forEach
+                if (!PlaybackPrefs.detailChromeVisible(button)) return@forEach
                 when (button) {
                     PlaybackPrefs.ChromeButton.DANMAKU_TOGGLE -> if (showDanmaku) DanmakuGlyph(session, box = 34.dp, icon = 19.dp)
                     PlaybackPrefs.ChromeButton.FULLSCREEN -> Glyph(CinemaIcons.Fullscreen, "进入全屏", box = 34.dp, icon = 20.dp, onClick = onToggleFullscreen)
@@ -259,15 +260,15 @@ internal fun CinemaInlineChrome(
         }
 
         val entries = buildList {
-            if (session.canReparse && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.PARSE)) add(MenuEntry("解析线路", CinemaIcons.Parse, button = PlaybackPrefs.ChromeButton.PARSE) { onOpen(PlayerSheet.Parse) })
-            if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS)) add(MenuEntry("弹幕设置", CinemaIcons.Sliders, button = PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS) { onOpen(PlayerSheet.DanmakuSettings) })
-            if (session.hasDanmaku && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_DELAY)) add(delayEntry(session, onOpen))
-            if (PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SETTINGS)) add(MenuEntry("播放设置", CinemaIcons.Gear, button = PlaybackPrefs.ChromeButton.SETTINGS) { onOpen(PlayerSheet.Settings) })
+            if (session.canReparse && PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.PARSE)) add(MenuEntry("解析线路", CinemaIcons.Parse, button = PlaybackPrefs.ChromeButton.PARSE) { onOpen(PlayerSheet.Parse) })
+            if (PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS)) add(MenuEntry("弹幕设置", CinemaIcons.Sliders, button = PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS) { onOpen(PlayerSheet.DanmakuSettings) })
+            if (session.hasDanmaku && PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.DANMAKU_DELAY)) add(delayEntry(session, onOpen))
+            if (PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.SETTINGS)) add(MenuEntry("播放设置", CinemaIcons.Gear, button = PlaybackPrefs.ChromeButton.SETTINGS) { onOpen(PlayerSheet.Settings) })
         }
         ChromeMenu(
             visible = menu,
             onDismiss = { menu = false },
-            entries = entries.chromeSorted(),
+            entries = entries.detailChromeSorted(),
             maxHeight = maxHeight - 52.dp,
             modifier = Modifier.padding(top = 56.dp, end = 16.dp),
         )
@@ -830,16 +831,23 @@ private fun CenterTransport(
     gap: Dp,
     modifier: Modifier = Modifier,
     showSide: Boolean = true,
+    /** 详情页读详情专属显隐，全屏读全屏显隐 */
+    inline: Boolean = false,
 ) {
+    val sideVisible = showSide && if (inline) {
+        PlaybackPrefs.detailChromeVisible(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT)
+    } else {
+        PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT)
+    }
     val main = if (large) 52.dp else 40.dp
     val mainBox = if (large) 80.dp else 60.dp
     val side = if (large) 34.dp else 26.dp
     val sideBox = if (large) 64.dp else 48.dp
     val canSeek = session.duration > 0
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
-        if (showSide && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT) && hasPrev) {
+        if (sideVisible && hasPrev) {
             CenterGlyph(CinemaIcons.SkipPrevious, "上一集", side, sideBox, onClick = onPrev)
-        } else if (showSide && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT)) {
+        } else if (sideVisible) {
             CenterGlyph(CinemaIcons.Rewind, "后退 ${PlaybackPrefs.seekStep} 秒", side, sideBox, enabled = canSeek, seekLabel = true) {
                 session.skipBack()
             }
@@ -861,9 +869,9 @@ private fun CenterTransport(
                 ) { session.togglePlay() }
             }
         }
-        if (showSide && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT) && hasNext) {
+        if (sideVisible && hasNext) {
             CenterGlyph(CinemaIcons.SkipNext, "下一集", side, sideBox, onClick = onNext)
-        } else if (showSide && PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT)) {
+        } else if (sideVisible) {
             CenterGlyph(CinemaIcons.Forward, "前进 ${PlaybackPrefs.seekStep} 秒", side, sideBox, enabled = canSeek, seekLabel = true) {
                 session.skipForward()
             }

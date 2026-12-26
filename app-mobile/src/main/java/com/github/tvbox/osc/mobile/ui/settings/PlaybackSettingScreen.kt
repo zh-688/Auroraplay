@@ -111,7 +111,7 @@ private enum class PlaybackSection { Hub, Render, Buffer, Behavior, Gesture, Sub
  * 改动在下次起播时生效（手势、画中画开关即时生效）。
  */
 @Composable
-fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {}, onOpenChromeButtons: () -> Unit = {}, onOpenPlaybackParams: () -> Unit = {}) {
+fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {}, onOpenChromeButtons: () -> Unit = {}, onOpenDetailChromeButtons: () -> Unit = {}, onOpenPlaybackParams: () -> Unit = {}) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     var resetKey by remember { mutableIntStateOf(0) }
@@ -213,8 +213,22 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 title = "按钮显示与排序",
                 icon = Icons.Rounded.DashboardCustomize,
                 iconColor = SettingsTint.Blue,
-                subtitle = if (hiddenCount == 0) "全部显示，按住手柄拖动排序" else "已隐藏 $hiddenCount 项，按住手柄拖动排序",
+                subtitle = if (hiddenCount == 0) "全屏全部显示，按住手柄拖动排序" else "全屏已隐藏 $hiddenCount 项，按住手柄拖动排序",
                 onClick = onOpenChromeButtons,
+            )
+            val detailHiddenCount = PlaybackPrefs.detailChromeButtons.count {
+                !PlaybackPrefs.detailChromeVisible(it)
+            }
+            SettingsRow(
+                title = "详情页按钮",
+                icon = Icons.Rounded.PictureInPictureAlt,
+                iconColor = SettingsTint.Indigo,
+                subtitle = if (detailHiddenCount == 0) {
+                    "详情页全部显示，与全屏互不影响"
+                } else {
+                    "详情页已隐藏 $detailHiddenCount 项，与全屏互不影响"
+                },
+                onClick = onOpenDetailChromeButtons,
             )
             val shownCount = PlaybackPrefs.ParamRow.entries.count { PlaybackPrefs.paramRowVisible(it) }
             SettingsRow(
