@@ -2,4 +2,4 @@
 <!-- shrinkResources 保留清单：启动图标各密度/自适应层按名字被桌面引用，显式保留。
      主题 DIY 走 assets/home_themes，不在 res 内，不受资源收缩影响。 -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@mipmap/ic_launcher,@mipmap/ic_launcher_round,@mipmap/ic_launcher_foreground,@mipmap/ic_launcher_backdrop,@mipmap/ic_launcher_monochrome,@string/app_name" />
+    tools:keep="@mipmap/ic_launcher,@mipmap/ic_launcher_round,@drawable/ic_launcher_foreground,@drawable/ic_launcher_monochrome,@color/ic_launcher_background,@string/app_name" />
