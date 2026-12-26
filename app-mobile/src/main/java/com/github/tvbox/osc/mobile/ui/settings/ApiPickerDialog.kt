@@ -50,10 +50,6 @@ fun ApiPickerDialog(
     onManage: () -> Unit,
     onSwitch: (ApiLine) -> Unit,
 ) {
-    if (com.github.tvbox.osc.mobile.ui.theme.isModernUi()) {
-        com.github.tvbox.osc.mobile.ui.modern.ModernApiSheet(lines, activeUrl, onDismiss, onManage, onSwitch)
-        return
-    }
     val scheme = MaterialTheme.colorScheme
     Dialog(onDismissRequest = onDismiss) {
         Surface(

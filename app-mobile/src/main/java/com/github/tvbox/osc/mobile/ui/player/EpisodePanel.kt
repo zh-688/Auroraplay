@@ -72,7 +72,6 @@ import androidx.compose.ui.window.DialogProperties
 import com.github.tvbox.osc.mobile.data.Episode
 import com.github.tvbox.osc.mobile.data.EpisodeDisplayMode
 import com.github.tvbox.osc.mobile.data.episodeLabel
-import com.github.tvbox.osc.mobile.ui.modern.ModernIconButton
 import com.github.tvbox.osc.mobile.ui.detail.icon
 import com.orhanobut.hawk.Hawk
 import com.github.tvbox.osc.mobile.data.PlaySource
@@ -124,7 +123,6 @@ internal fun EpisodePanel(
     allowDisplayModeSwitch: Boolean = false,
     hasSheetHeader: Boolean = false,
 ) {
-    val modern = com.github.tvbox.osc.mobile.ui.theme.isModernUi()
     var preference by remember(allowDisplayModeSwitch) {
         mutableStateOf(if (allowDisplayModeSwitch) {
             val saved = Hawk.get<String?>(PANEL_DISPLAY_MODE_KEY, null)
@@ -140,20 +138,8 @@ internal fun EpisodePanel(
                 Hawk.put(PANEL_DISPLAY_MODE_KEY, next.name)
             }
             val label = "切换为${next.label}"
-            val icon = displayMode.icon(modern)
-            if (modern) {
-                ModernIconButton(icon, label, onClick = switch, size = 30.dp, iconSize = 15.dp)
-            } else {
-                ToolbarIcon(icon, label, onClick = switch)
-            }
+            ToolbarIcon(displayMode.icon(), label, onClick = switch)
         }
-    }
-    if (modern) {
-        ModernEpisodePanel(
-            sources, sourceIndex, episodeIndex, onSelectSource, onPickEpisode, onDismiss,
-            toolbarActions, qualities, qualityIndex, onSelectQuality, displayMode, modeButton,
-        )
-        return
     }
     val scheme = MaterialTheme.colorScheme
     // 长按集数看完整集名

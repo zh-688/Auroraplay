@@ -336,9 +336,9 @@ private fun NavigationRoot(
 ) {
     SettingsGroup(
         footer = if (c.enabled) {
-            "改动即时生效并自动保存；切换经典或现代界面都不会覆盖这里的设置。"
+            "改动即时生效并自动保存。"
         } else {
-            "关闭后跟随经典或现代界面，下面调过的参数会保留。"
+            "关闭后回到默认底栏，下面调过的参数会保留。"
         },
     ) {
         SettingsSwitchRow(
@@ -410,7 +410,7 @@ private fun NavigationPreviewDrawer(
     var before by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf(items.firstOrNull { it.available }?.key ?: "home") }
     val raw = if (before) original else current
-    val config = if (raw.enabled) raw else legacyNavigationConfig(theme.uiStyle, theme.navLabels)
+    val config = if (raw.enabled) raw else legacyNavigationConfig(theme.navLabels)
     LaunchedEffect(items, config.hidden, config.optionalItems) {
         val eligible = items.filter { it.available && it.isVisibleIn(config) }
         if (eligible.none { it.key == selected }) {
@@ -824,7 +824,7 @@ private fun NavigationImportDialog(initial: String, items: List<NavigationItem>,
                     Spacer(Modifier.height(6.dp))
                     NavigationPreviewCanvas(
                         items = items,
-                        config = if (parsed.enabled) parsed else legacyNavigationConfig(theme.uiStyle, theme.navLabels),
+                        config = if (parsed.enabled) parsed else legacyNavigationConfig(theme.navLabels),
                         theme = theme,
                         dark = dark,
                         vertical = false,

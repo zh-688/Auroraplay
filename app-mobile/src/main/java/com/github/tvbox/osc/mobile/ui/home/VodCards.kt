@@ -45,13 +45,6 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
 import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
-import com.github.tvbox.osc.mobile.ui.modern.ModernBannerCard
-import com.github.tvbox.osc.mobile.ui.modern.ModernCompactCard
-import com.github.tvbox.osc.mobile.ui.modern.ModernLargeCard
-import com.github.tvbox.osc.mobile.ui.modern.ModernListCard
-import com.github.tvbox.osc.mobile.ui.modern.ModernPosterCard
-import com.github.tvbox.osc.mobile.ui.modern.ModernTextCard
-import com.github.tvbox.osc.mobile.ui.theme.isModernUi
 
 /** 海报比例，与 T4Style 的默认 ratio 一致 */
 const val POSTER_RATIO = 0.75f
@@ -122,10 +115,6 @@ fun PosterCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    if (isModernUi()) {
-        ModernPosterCard(item, modifier, ratio = ratio, oval = oval, onClick = onClick, onLongClick = onLongClick)
-        return
-    }
     val scheme = MaterialTheme.colorScheme
     val shape = if (oval) CircleShape else themedShape(8.dp)
     Column(
@@ -194,10 +183,6 @@ fun BannerCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    if (isModernUi()) {
-        ModernBannerCard(item, modifier, onClick = onClick, onLongClick = onLongClick)
-        return
-    }
     val scheme = MaterialTheme.colorScheme
     Column(modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         Box(
@@ -259,10 +244,6 @@ fun ListCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    if (isModernUi()) {
-        ModernListCard(item, modifier, onClick = onClick, onLongClick = onLongClick)
-        return
-    }
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier
@@ -330,10 +311,6 @@ fun CompactCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    if (isModernUi()) {
-        ModernCompactCard(item, modifier, onClick = onClick, onLongClick = onLongClick)
-        return
-    }
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier
@@ -407,10 +384,6 @@ fun TextListCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    if (isModernUi()) {
-        ModernTextCard(item, modifier, onClick = onClick, onLongClick = onLongClick)
-        return
-    }
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier
@@ -477,10 +450,6 @@ fun LargeCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    if (isModernUi()) {
-        ModernLargeCard(item, modifier, onClick = onClick, onLongClick = onLongClick)
-        return
-    }
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier

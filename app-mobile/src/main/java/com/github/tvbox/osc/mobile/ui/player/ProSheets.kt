@@ -25,7 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,7 +57,7 @@ import kotlin.math.roundToInt
  * ProSettingRow/ProSettingSlider：弹幕设置面板的开关行和滑条行。
  */
 
-/** 播放弹窗统一深色玻璃外壳（大面板/小菜单/影院菜单共用）：暖金选中，与拾光图标同系 */
+/** 播放弹窗统一深色玻璃外壳（大面板/小菜单共用）：暖炭黑底 + 暖金选中，与拾光图标同系 */
 internal val PlayerGlassBg = Color(0xE61B1916)
 internal val PlayerGlassEdge = Color(0x24FFFFFF)
 internal val PlayerGlassSelected = Color(0xFFF0B860)
@@ -107,13 +106,12 @@ internal fun ProMenuPopover(
             exit = com.github.tvbox.osc.mobile.ui.anim.AppMotion.scrimExit(),
             modifier = Modifier.align(alignment),
         ) {
-        val cinema = PlaybackPrefs.iosPanels()
         Column(
             Modifier
                 .offset(y = offsetY)
                 .padding(horizontal = 16.dp)
                 .widthIn(
-                    min = if (wide) minOf(300.dp, screenW - 32.dp) else if (cinema) 188.dp else 168.dp,
+                    min = if (wide) minOf(300.dp, screenW - 32.dp) else 168.dp,
                     max = if (wide) minOf(380.dp, screenW - 32.dp) else 232.dp,
                 )
                 .heightIn(max = maxMenuH)
@@ -168,7 +166,6 @@ internal fun ProMenuPopover(
 
 @Composable
 private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier) {
-    val cinema = PlaybackPrefs.iosPanels()
     val selectedColor = PlayerGlassSelected
     Row(
         modifier
@@ -210,7 +207,7 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier) {
         if (item.selected) {
             Spacer(Modifier.width(6.dp))
             Icon(
-                if (cinema) Icons.Rounded.Check else Icons.Rounded.CheckCircle,
+                Icons.Rounded.CheckCircle,
                 contentDescription = null,
                 tint = selectedColor,
                 modifier = Modifier.size(18.dp),
@@ -236,14 +233,6 @@ internal fun ProSwitchRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    if (com.github.tvbox.osc.mobile.ui.theme.isModernUi()) {
-        val palette = com.github.tvbox.osc.mobile.ui.modern.modernPalette()
-        Row(Modifier.fillMaxWidth().height(50.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(text = title, color = palette.label, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            com.github.tvbox.osc.mobile.ui.modern.ModernSwitch(checked = checked, onCheckedChange = onChange)
-        }
-        return
-    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -282,41 +271,20 @@ internal fun ProSettingSlider(
     onCommit: (Float) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
-    val modern = com.github.tvbox.osc.mobile.ui.theme.isModernUi()
-    val palette = com.github.tvbox.osc.mobile.ui.modern.modernPalette()
-    val modernTrack = palette.fillStrong
-    val modernAccent = palette.accent
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (modern) {
-                // 现代：标题在左、当前值在右（次要色），「重置」是小胶囊
-                Text(label, color = palette.label, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                Text(valueLabel, color = palette.secondary, fontSize = 14.sp, modifier = Modifier.padding(end = 10.dp))
-                Text(
-                    "重置",
-                    color = palette.accent,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(palette.accentSoft)
-                        .clickable(onClick = onReset)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            } else {
-                Text(
-                    text = "$label $valueLabel",
-                    color = scheme.onSurface,
-                    fontSize = 14.sp,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = onReset,
-                    contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.height(28.dp),
-                ) {
-                    Text("重置", color = scheme.primary, fontSize = 12.sp)
-                }
+            Text(
+                text = "$label $valueLabel",
+                color = scheme.onSurface,
+                fontSize = 14.sp,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = onReset,
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.height(28.dp),
+            ) {
+                Text("重置", color = scheme.primary, fontSize = 12.sp)
             }
         }
         val fraction = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
@@ -364,17 +332,6 @@ internal fun ProSettingSlider(
                 },
         ) {
             val centerY = size.height / 2f
-            if (modern) {
-                // iOS 滑条：4 的细轨 + 带投影的白色圆钮
-                val track = 4.dp.toPx()
-                val knob = 12.dp.toPx()
-                val x = (size.width * fraction).coerceIn(knob, size.width - knob)
-                drawLine(modernTrack, Offset(0f, centerY), Offset(size.width, centerY), track, StrokeCap.Round)
-                drawLine(modernAccent, Offset(0f, centerY), Offset(x, centerY), track, StrokeCap.Round)
-                drawCircle(Color.Black.copy(alpha = 0.14f), knob + 1.dp.toPx(), Offset(x, centerY + 1.5.dp.toPx()))
-                drawCircle(Color.White, knob, Offset(x, centerY))
-                return@Canvas
-            }
             val track = 10.dp.toPx()
             val radius = 6.dp.toPx()
             drawLine(

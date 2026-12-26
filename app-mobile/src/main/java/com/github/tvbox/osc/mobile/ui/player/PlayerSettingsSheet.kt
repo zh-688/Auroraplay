@@ -18,7 +18,6 @@ import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LinearScale
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Repeat
@@ -44,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 
-internal enum class SettingsPage { Root, Sleep, Url, Repeat, Skip, LongPressSpeed, BottomProgress, PlayerInfo, Style }
+internal enum class SettingsPage { Root, Sleep, Url, Repeat, Skip, LongPressSpeed, BottomProgress, PlayerInfo }
 
 /**
  * 「更多设置」面板：子项在同一个面板里下钻，不再叠 alert。
@@ -74,17 +73,7 @@ internal fun PlayerSettingsPanel(
         label = "settingsDrill",
     ) { current ->
         when (current) {
-        SettingsPage.Root -> if (com.github.tvbox.osc.mobile.ui.theme.isModernUi()) {
-            ModernSettingsRoot(
-                session = session,
-                onOpen = onOpen,
-                onDismiss = onDismiss,
-                maxPanelHeight = maxPanelHeight,
-                anchorTop = anchorTop,
-                visible = visible,
-                go = { page = it },
-            )
-        } else PlayerPanel(
+        SettingsPage.Root -> PlayerPanel(
             maxPanelHeight = maxPanelHeight,
             anchorTop = anchorTop,
             title = "更多设置",
@@ -99,12 +88,6 @@ internal fun PlayerSettingsPanel(
             ) { page = SettingsPage.Sleep }
             PanelDivider()
             PanelRow("播放地址", icon = Icons.Rounded.Link) { page = SettingsPage.Url }
-            PanelDivider()
-            PanelRow(
-                title = "控件样式",
-                detail = if (PlaybackPrefs.cinema) "影院" else "经典",
-                icon = Icons.Rounded.Palette,
-            ) { page = SettingsPage.Style }
             PanelDivider()
             PanelRow("重载视频", icon = Icons.Rounded.Refresh) {
                 session.reload()
@@ -307,16 +290,6 @@ internal fun PlayerSettingsPanel(
             )
         }
 
-        SettingsPage.Style -> PlayerPanel("控件样式", subtitle = "切换后即时生效", maxPanelHeight = maxPanelHeight, anchorTop = anchorTop, visible = visible, onBack = back, onDismiss = onDismiss) {
-            val styles = listOf(PlaybackPrefs.STYLE_CLASSIC to "经典", PlaybackPrefs.STYLE_CINEMA to "影院")
-            styles.forEachIndexed { index, (style, label) ->
-                PanelRow(title = label, selected = PlaybackPrefs.controlStyle == style) {
-                    PlaybackPrefs.controlStyle = style
-                    page = SettingsPage.Root
-                }
-                if (index != styles.lastIndex) PanelDivider()
-            }
-        }
     }
     }
 }

@@ -2,7 +2,6 @@ package com.github.tvbox.osc.mobile.ui.player
 
 import com.github.tvbox.osc.mobile.data.HawkKeys
 
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.github.tvbox.osc.util.HawkConfig
 import com.orhanobut.hawk.Hawk
@@ -33,7 +32,6 @@ object PlaybackPrefs {
     private const val KEY_LONG_PRESS_SPEED = "mobile_long_press_speed"
     private const val KEY_GESTURE_SEEK = "mobile_gesture_seek"
     private const val KEY_GESTURE_LEVEL = "mobile_gesture_level"
-    private const val KEY_CONTROL_STYLE = "mobile_player_style"
     private const val KEY_CHROME_HIDDEN = "mobile_chrome_hidden"
     private const val KEY_CHROME_ORDER = "mobile_chrome_order"
     private const val KEY_CHROME_ZONES = "mobile_chrome_zones"
@@ -43,7 +41,7 @@ object PlaybackPrefs {
     private const val KEY_PARAMS_ON = "mobile_params_osd_on"
     private const val KEY_PARAMS_SHOWN = "mobile_params_osd_shown"
 
-    /** 全屏播放界面六区：按钮拖到哪区就显示在哪个位置，经典与影院共用 */
+    /** 全屏播放界面六区：按钮拖到哪区就显示在哪个位置 */
     enum class ChromeZone(val key: String, val label: String) {
         TOP_LEFT("tl", "左上"),
         TOP_RIGHT("tr", "右上"),
@@ -53,7 +51,7 @@ object PlaybackPrefs {
         BOTTOM_RIGHT("br", "右下"),
     }
 
-    /** 播放界面可隐藏的按钮/元素，经典与影院共用同一套开关；defaultZone 是首次打开时的默认分区 */
+    /** 播放界面可隐藏的按钮/元素；defaultZone 是首次打开时的默认分区 */
     enum class ChromeButton(val key: String, val label: String, val defaultZone: ChromeZone) {
         URL("url", "播放地址", ChromeZone.TOP_RIGHT),
         PARSE("parse", "解析线路", ChromeZone.TOP_RIGHT),
@@ -90,7 +88,7 @@ object PlaybackPrefs {
 
     private val chromeTextLabelsState = mutableStateOf(Hawk.get(KEY_CHROME_TEXT_LABELS, false))
 
-    /** 播放界面选项按钮显示文字不显示图标（经典与影院共用）；播放/暂停、上下集等走带键仍是图标 */
+    /** 播放界面选项按钮显示文字不显示图标；播放/暂停、上下集等走带键仍是图标 */
     var chromeTextLabels: Boolean
         get() = chromeTextLabelsState.value
         set(value) {
@@ -163,14 +161,14 @@ object PlaybackPrefs {
         buttons.sortedBy { chromeOrderState.value.indexOf(it) }
 
     /**
-     * 详情页（非全屏）实际出现的按钮，经典与影院并集；选集/章节/倍速/锁定等
+     * 详情页（非全屏）实际出现的按钮；选集/章节/倍速/锁定等
      * 全屏独有项不在此列。详情页显隐与顺序独立于全屏，位置仍是原排布槽位，
      * 排序只影响同一行/同一菜单内的先后。
      */
     val detailChromeButtons: List<ChromeButton> = listOf(
         ChromeButton.URL, ChromeButton.PARSE, ChromeButton.ENGINE,
         ChromeButton.VIDEO_TRACK, ChromeButton.AUDIO_TRACK, ChromeButton.SUBTITLE,
-        ChromeButton.SETTINGS, ChromeButton.PIP, ChromeButton.DANMAKU_TOGGLE,
+        ChromeButton.SETTINGS, ChromeButton.PIP,
         ChromeButton.DANMAKU_SETTINGS, ChromeButton.DANMAKU_DELAY,
         ChromeButton.FULLSCREEN, ChromeButton.SIDE_TRANSPORT,
     )
@@ -291,28 +289,6 @@ object PlaybackPrefs {
         paramsShownState.value = next
         Hawk.put(KEY_PARAMS_SHOWN, next.joinToString(","))
     }
-
-    const val STYLE_CLASSIC = 0
-    const val STYLE_CINEMA = 1
-
-    /** 播放器控件样式：0 经典（默认），1 影院；包一层 Compose 状态，改了正在播放的控件立即换 */
-    private val controlStyleState = mutableIntStateOf(Hawk.get(KEY_CONTROL_STYLE, STYLE_CLASSIC))
-
-    var controlStyle: Int
-        get() = controlStyleState.intValue
-        set(value) {
-            controlStyleState.intValue = value
-            Hawk.put(KEY_CONTROL_STYLE, value)
-        }
-
-    val cinema: Boolean get() = controlStyle == STYLE_CINEMA
-
-    /**
-     * 弹层（面板、下拉菜单）走 iOS 版式：影院控件，或主题里选了「现代」界面风格。
-     * 只影响弹层，屏幕上的控件布局和图标仍由 [controlStyle] 决定。
-     */
-    @androidx.compose.runtime.Composable
-    fun iosPanels(): Boolean = cinema || com.github.tvbox.osc.mobile.ui.theme.isModernUi()
 
     /** 0 TextureView，1 SurfaceView（默认） */
     var render: Int
@@ -482,7 +458,6 @@ object PlaybackPrefs {
         detailChromeOrderState.value = detailChromeButtons
         paramsOnState.value = true
         paramsShownState.value = ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
-        controlStyle = STYLE_CLASSIC
         render = 1
     }
 }

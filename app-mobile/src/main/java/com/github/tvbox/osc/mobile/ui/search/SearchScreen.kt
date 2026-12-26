@@ -144,10 +144,6 @@ fun SearchScreen(
     onBack: () -> Unit,
     onOpenItem: (VodItem) -> Unit,
 ) {
-    if (com.github.tvbox.osc.mobile.ui.theme.isModernUi()) {
-        com.github.tvbox.osc.mobile.ui.modern.ModernSearchScreen(vm, onBack, onOpenItem)
-        return
-    }
     val state by vm.state.collectAsState()
     val scheme = MaterialTheme.colorScheme
     // 按窗口宽高比判横屏：平板横放、折叠屏展开后的横向窗口都算

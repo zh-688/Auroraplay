@@ -194,8 +194,6 @@ fun PlayerHost(
     onBack: () -> Unit,
     /** 半屏顶栏是否带返回箭头（图文正文视频块内嵌时不带，避免误关详情页） */
     showInlineBack: Boolean = true,
-    /** 详情页页签自带弹幕开关，非全屏控件里不再重复放一个 */
-    showDanmakuToggle: Boolean = true,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onToggleFullscreen: () -> Unit,
@@ -308,11 +306,9 @@ fun PlayerHost(
     }
 
 
-    // 影院样式的 ⋯ 菜单打开期间不自动隐藏控件
-    var chromeMenuOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(session.playing, controls, dragging, fullscreen, locked, pip, chromeMenuOpen) {
+    LaunchedEffect(session.playing, controls, dragging, fullscreen, locked, pip) {
         // 暂停时也要自动隐藏
-        if (controls && !locked && dragging < 0f && !pip && !chromeMenuOpen) {
+        if (controls && !locked && dragging < 0f && !pip) {
             delay(HIDE_DELAY)
             controls = false
         }
@@ -405,45 +401,13 @@ fun PlayerHost(
             )
         }
 
-        // 控件样式：经典 / 影院，状态和回调两套共用，只换外观
-        val cinema = PlaybackPrefs.cinema
-        val density = androidx.compose.ui.platform.LocalDensity.current
-
         val chrome = remember { androidx.compose.animation.core.MutableTransitionState(false) }
         chrome.targetState = controls && !locked && !pip
-        hud?.let { if (cinema) CinemaHud(it) else GestureHudView(it) }
+        hud?.let { GestureHudView(it) }
 
         if (started) {
             AnimatedVisibility(visibleState = chrome, enter = fadeIn(), exit = fadeOut()) {
-                if (fullscreen && cinema) {
-                    CinemaFullscreenChrome(
-                        session = session,
-                        statusTop = statusTop,
-                        navBottom = navBottom,
-                        dragging = dragging,
-                        onDrag = { dragging = it },
-                        onSeekCommit = {
-                            session.seekTo(it)
-                            dragging = -1f
-                        },
-                        title = playerTitle,
-                        meta = meta,
-                        episodeName = episodeName,
-                        onBack = onBack,
-                        onPrev = onPrev,
-                        onNext = onNext,
-                        hasPrev = hasPrev,
-                        hasNext = hasNext,
-                        onToggleFullscreen = onToggleFullscreen,
-                        onLock = { locked = true; controls = false },
-                        onPip = enterPip,
-                        onOpen = onOpenSheet,
-                        onDanmakuSearch = { onOpenSheet(PlayerSheet.DanmakuSearch) },
-                        onScreenshot = { session.screenshot() },
-                        onRotate = onToggleOrientation,
-                        onMenuOpen = { chromeMenuOpen = it },
-                    )
-                } else if (fullscreen) {
+                if (fullscreen) {
                     FullscreenChrome(
                         session = session,
                         statusTop = statusTop,
@@ -469,29 +433,6 @@ fun PlayerHost(
                         onDanmakuSearch = { onOpenSheet(PlayerSheet.DanmakuSearch) },
                         onScreenshot = { session.screenshot() },
                         onRotate = onToggleOrientation,
-                    )
-                } else if (cinema) {
-                    CinemaInlineChrome(
-                        session = session,
-                        dragging = dragging,
-                        onDrag = { dragging = it },
-                        onSeekCommit = {
-                            session.seekTo(it)
-                            dragging = -1f
-                        },
-                        title = playerTitle,
-                        meta = meta,
-                        onBack = onBack,
-                        showBack = showInlineBack,
-                        onPrev = onPrev,
-                        onNext = onNext,
-                        hasPrev = hasPrev,
-                        hasNext = hasNext,
-                        onToggleFullscreen = onToggleFullscreen,
-                        onPip = enterPip,
-                        onOpen = onOpenSheet,
-                        onMenuOpen = { chromeMenuOpen = it },
-                        showDanmaku = showDanmakuToggle,
                     )
                 } else {
                     InlineChrome(
@@ -548,24 +489,14 @@ fun PlayerHost(
                 exit = fadeOut(androidx.compose.animation.core.tween(180)),
                 modifier = Modifier.align(Alignment.BottomStart),
             ) {
-                if (cinema) {
-                    CinemaLockPill(navBottom = navBottom, onClick = unlock)
-                } else {
-                    LockPill(navBottom = navBottom, onClick = unlock)
-                }
+                LockPill(navBottom = navBottom, onClick = unlock)
             }
         }
 
         // 长按控件的标题气泡
         PeekTooltipOverlay()
 
-        if (session.message.isNotBlank() && !pip && cinema) {
-            CinemaToast(
-                text = session.message,
-                top = statusTop + if (fullscreen) 72.dp else 52.dp,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-        } else if (session.message.isNotBlank() && !pip) {
+        if (session.message.isNotBlank() && !pip) {
             Text(
                 text = session.message,
                 color = Color.White,
@@ -1907,7 +1838,7 @@ internal fun textShadow(color: Long = 0x99000000, blur: Float = 10f): androidx.c
 
 /**
  * 分辨率显示：原样给出「宽×高」像素（如 1920×1080）；未知时显示「未知」。
- * 影院控件用它替代画质分级，让用户看到真实像素。
+ * 控件上用它替代画质分级，让用户看到真实像素。
  */
 internal fun resolutionLabel(videoSizeText: String): String =
     videoSizeText.trim().ifBlank { "未知" }.replace('x', '×').replace('X', '×')

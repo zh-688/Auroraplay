@@ -206,7 +206,7 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
         SettingsGroup {
             SettingsSwitchRow(
                 title = "文字按钮",
-                subtitle = "选项按钮显示文字不显示图标，经典与影院共用；播放/暂停、上下集仍是图标",
+                subtitle = "选项按钮显示文字不显示图标；播放/暂停、上下集仍是图标",
                 checked = PlaybackPrefs.chromeTextLabels.also { hiddenTick },
                 onCheckedChange = {
                     PlaybackPrefs.chromeTextLabels = it
@@ -221,7 +221,7 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                 title = zone.label,
                 footer = if (zone == PlaybackPrefs.ChromeZone.BOTTOM_RIGHT) {
                     "按住右侧手柄上下拖动：组内拖动调顺序，拖过小标题换到对应位置（左中/右中在屏幕两侧竖排），" +
-                        "拖到屏幕上下边缘会自动滚动，可一次拖到任意区，松手落位；只管全屏，经典与影院共用，" +
+                        "拖到屏幕上下边缘会自动滚动，可一次拖到任意区，松手落位；只管全屏，" +
                         "详情页按钮在播放设置的「详情页按钮」里单独设置。" +
                         "上下集默认在中央、时钟/源站卡默认在原位，拖到其它区才挪走。" +
                         "关掉的按钮不再显示，返回、播放/暂停、进度条始终保留。"
@@ -363,17 +363,9 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
     }
 }
 
-/** 详情页某个按钮只在一种版式出现时的标注 */
-private fun detailButtonNote(button: PlaybackPrefs.ChromeButton): String? = when (button) {
-    PlaybackPrefs.ChromeButton.URL,
-    PlaybackPrefs.ChromeButton.ENGINE -> "仅经典版式"
-    PlaybackPrefs.ChromeButton.DANMAKU_TOGGLE -> "仅影院版式"
-    else -> null
-}
-
 /**
  * 设置 → 播放设置 → 详情页按钮：只管详情页（非全屏）的按钮显隐与行内顺序，
- * 经典与影院共用这一套，与全屏的「按钮显示与排序」互不影响。
+ * 与全屏的「按钮显示与排序」互不影响。
  * 位置保持详情页原排布，拖动只调同一行/同一菜单内的先后（画中画、上下集位置固定）。
  * 拖动方式与全屏页一致：拖动中只显示落点线，松手落位，拖到边缘自动滚动。
  */
@@ -476,7 +468,7 @@ fun DetailChromeButtonSettingScreen(onBack: () -> Unit) {
     ) {
         SettingsGroup(
             title = "详情页（非全屏）",
-            footer = "只影响详情页里的播放器，经典与影院共用这一套；全屏按钮在「按钮显示与排序」里单独设置，两边互不影响。" +
+            footer = "只影响详情页里的播放器；全屏按钮在「按钮显示与排序」里单独设置，两边互不影响。" +
                 "关掉的按钮不再显示，返回、标题、播放/暂停、进度条始终保留。" +
                 "按住右侧手柄上下拖动调顺序，拖到屏幕上下边缘会自动滚动，松手落位；" +
                 "位置保持原排布，排序只影响同一行内的先后，画中画和上下集位置固定。" +
@@ -528,13 +520,6 @@ fun DetailChromeButtonSettingScreen(onBack: () -> Unit) {
                                 fontSize = 15.sp,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
-                            detailButtonNote(button)?.let { note ->
-                                Text(
-                                    note,
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
                         }
                         Switch(
                             checked = PlaybackPrefs.detailChromeVisible(button).also { hiddenTick },

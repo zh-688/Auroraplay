@@ -49,13 +49,10 @@ class FullscreenOverlayTest {
     private val enter = hasContentDescription("进入全屏")
     private val exit = hasContentDescription("退出全屏")
 
-    @Test fun cinemaControlsAndHiddenProgressOnRealVideo() = checkPlayback(mode = 0)
-    @Test fun hideProgressOnlyInFullscreen() = checkPlayback(mode = 1)
-    @Test fun hideProgressInBothOrientations() = checkPlayback(mode = 2)
-    @Test fun classicControlsUseTheSameMiniProgress() = checkPlayback(mode = 0, style = PlaybackPrefs.STYLE_CLASSIC)
+    @Test fun classicControlsUseTheSameMiniProgress() = checkPlayback(mode = 0)
 
-    @Test fun classicControlsWithMiniProgressHiddenInFullscreen() = checkPlayback(mode = 1, style = PlaybackPrefs.STYLE_CLASSIC)
-    @Test fun classicControlsWithMiniProgressAlwaysHidden() = checkPlayback(mode = 2, style = PlaybackPrefs.STYLE_CLASSIC)
+    @Test fun classicControlsWithMiniProgressHiddenInFullscreen() = checkPlayback(mode = 1)
+    @Test fun classicControlsWithMiniProgressAlwaysHidden() = checkPlayback(mode = 2)
 
     private fun nodes(matcher: SemanticsMatcher) =
         compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes()
@@ -88,7 +85,7 @@ class FullscreenOverlayTest {
                 abs(Color.blue(pixel) - Color.blue(expected)) <= 3)
     }
 
-    private fun checkPlayback(mode: Int, style: Int = PlaybackPrefs.STYLE_CINEMA) {
+    private fun checkPlayback(mode: Int) {
         val activity = compose.activity
         val clip = File.createTempFile("fullscreen-overlay", ".mp4", activity.cacheDir)
         val prefs = mapOf(
@@ -97,7 +94,6 @@ class FullscreenOverlayTest {
             "mobile_fullscreen_orientation" to "LANDSCAPE",
         )
         val originals = prefs.mapValues { Hawk.get<Any?>(it.key, null) }
-        val originalStyle = PlaybackPrefs.controlStyle
         val seed = mutableIntStateOf(if (mode == 1) AccentPresets.Amber.argb else AccentPresets.Default.argb)
         try {
             instrumentation.context.assets.open("drama-preload-test.mp4").use { input -> clip.outputStream().use(input::copyTo) }
@@ -110,7 +106,6 @@ class FullscreenOverlayTest {
                 episodeIndex = 0, inlinePlay = request,
             )
             compose.runOnUiThread {
-                PlaybackPrefs.controlStyle = style
                 activity.setContent {
                     KoreplayTheme(ThemeConfig(accent = seed.intValue)) {
                         DetailScreen(state, "overlay-test", onBack = {}, onRetry = {}, onSelectSource = {},
@@ -147,7 +142,7 @@ class FullscreenOverlayTest {
             val rect = nodes(fullBar).singleOrNull()?.boundsInWindow
             assertTrue("Fullscreen progress, mode=$mode", (rect != null) == (mode == 0))
             // 经典样式的返回键在第二行，第一行显示时间和电量。
-            val maxBackOffsetDp = if (style == PlaybackPrefs.STYLE_CLASSIC) 56f else 32f
+            val maxBackOffsetDp = 56f
             assertTrue("Top control should follow visible insets (top=$top, insets=$insets)",
                 top - host.top - insets.top in 0f..(maxBackOffsetDp * density))
             if (rect != null) {
@@ -161,7 +156,6 @@ class FullscreenOverlayTest {
         } finally {
             compose.runOnUiThread {
                 activity.setContent {}
-                PlaybackPrefs.controlStyle = originalStyle
                 activity.finishFromUserBack()
             }
             originals.forEach { (key, value) -> if (value == null) Hawk.delete(key) else Hawk.put(key, value) }

@@ -18,7 +18,7 @@ object HawkKeys {
     const val CACHE_VIDEO_MB = "kp_cache_video_mb"
     const val CACHE_VIDEO_DISK = "kp_cache_video_disk"
 
-    // 搜索 / 热门视图模式与并排样式（SearchViewModel、SearchScreen、ModernSearch 共用）
+    // 搜索 / 热门视图模式与并排样式（SearchViewModel、SearchScreen 共用）
     const val SEARCH_VIEW_MODE = "mobile_search_view_mode"
     const val TRENDING_VIEW_MODE = "mobile_trending_view_mode"
     const val SEARCH_SIDE_BY_SIDE = "mobile_search_side_by_side"
@@ -26,7 +26,7 @@ object HawkKeys {
     // 详情选集网格（旧键名，勿改）
     const val DETAIL_EPISODE_GRID = "detailEpisodeGrid"
 
-    // 站源弹窗（SitePickerDialog 与 ModernHomeSheets 共用同一份记忆）
+    // 站源弹窗（SitePickerDialog 的网格/标签记忆）
     const val SOURCE_DIALOG_GRID_MODE = "sourceDialogGridMode"
     const val SOURCE_DIALOG_SELECTED_TAG = "sourceDialogSelectedTag"
 

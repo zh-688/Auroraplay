@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * 经典模式统一空状态（与现代模式 ModernEmpty 同构，走 MaterialTheme 配色，
+ * 统一空状态（走 MaterialTheme 配色，
  * 深浅色与壁纸下都可读）：圆底图标 + 标题 + 说明 + 操作。
  * compact 用于弹窗/面板内的小空态。
  */

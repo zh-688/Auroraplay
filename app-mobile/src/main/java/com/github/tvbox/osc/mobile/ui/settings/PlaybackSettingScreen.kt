@@ -65,7 +65,6 @@ import com.github.tvbox.osc.util.PlayerHelper
 
 /** 设置页入口副标题：渲染 · 自动画中画 */
 fun playbackSubtitle(): String = buildList {
-    if (PlaybackPrefs.cinema) add("影院界面")
     add(PlayerHelper.getRenderName(PlaybackPrefs.render))
     add("EXO")
     if (PlaybackPrefs.autoPip) add("自动画中画")
@@ -164,7 +163,6 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
     val longPress = remember(resetKey) { Pref(PlaybackPrefs.longPressSpeed) { PlaybackPrefs.longPressSpeed = it } }
     val gestureSeek = remember(resetKey) { Pref(PlaybackPrefs.gestureSeek) { PlaybackPrefs.gestureSeek = it } }
     val gestureLevel = remember(resetKey) { Pref(PlaybackPrefs.gestureLevel) { PlaybackPrefs.gestureLevel = it } }
-    val controlStyle = remember(resetKey) { Pref(PlaybackPrefs.controlStyle) { PlaybackPrefs.controlStyle = it } }
 
     // 画中画能力：设备不支持 / 被用户在系统里关掉；从系统设置回来时重新检查
     val pipSupported = remember { PipController.isSupported(context) }
@@ -193,21 +191,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
             actions = { SettingsTopAction("恢复默认", onClick = { showReset = true }) },
             scrollState = hubScrollState,
         ) {
-        SettingsGroup(
-            "界面",
-            footer = if (controlStyle.value == PlaybackPrefs.STYLE_CINEMA) {
-                "影院：iOS 版式，中央大播放键 + 上下集，全宽进度条按住变粗、全屏标片头片尾；功能与经典相同。"
-            } else {
-                "经典：原有的控件布局。切换后正在播放的视频即时生效，播放器「更多设置」里也能切。"
-            },
-        ) {
-            SettingsBlock {
-                SettingsChoices(
-                    listOf(PlaybackPrefs.STYLE_CLASSIC to "经典", PlaybackPrefs.STYLE_CINEMA to "影院"),
-                    controlStyle.value,
-                    { controlStyle.set(it) },
-                )
-            }
+        SettingsGroup("界面") {
             val hiddenCount = PlaybackPrefs.ChromeButton.entries.count { !PlaybackPrefs.chromeVisible(it) }
             SettingsRow(
                 title = "按钮显示与排序",

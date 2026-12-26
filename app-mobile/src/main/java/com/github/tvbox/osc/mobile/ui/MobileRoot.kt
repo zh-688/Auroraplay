@@ -16,8 +16,6 @@ import com.github.tvbox.osc.mobile.ui.theme.NavMotion
 import com.github.tvbox.osc.mobile.ui.theme.MotionScene
 import com.github.tvbox.osc.mobile.ui.theme.MotionSpeed
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
-import com.github.tvbox.osc.mobile.ui.theme.UiStyle
-import com.github.tvbox.osc.mobile.ui.theme.WithUiStyle
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Offset
@@ -1202,10 +1200,6 @@ private fun BottomNavBar(
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val themeConfig = com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig.current
-    if (themeConfig.uiStyle == com.github.tvbox.osc.mobile.ui.theme.UiStyle.MODERN) {
-        ModernLiquidNavBar(hazeState, current, themeConfig.navLabels, onSelect, modifier)
-        return
-    }
     val shape = com.github.tvbox.osc.mobile.ui.theme.themedShape(30.dp)
     // 壁纸模式下玻璃胶囊配色随文字模式反切
     val wallpaperState by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state
@@ -1289,78 +1283,6 @@ private fun BottomNavBar(
     }
 }
 
-/**
- * 现代底栏：液态玻璃胶囊（折射 + 高光，Android 12 以下自动退成磨砂），
- * 选中项下面是一枚跟手滑动的强调色「镜片」（iOS 26 标签栏）。可见 tab 的筛选规则与经典底栏相同。
- */
-@Composable
-private fun ModernLiquidNavBar(
-    hazeState: HazeState,
-    current: Tab,
-    showLabels: Boolean,
-    onSelect: (Tab) -> Unit,
-    modifier: Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val tones = com.github.tvbox.osc.mobile.ui.theme.LocalAccentTones.current
-    val wallpaper by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state.collectAsStateWithLifecycle()
-    // 玻璃深浅：壁纸下随文字模式反切（浅字 → 白玻璃深图标），否则跟页面底色
-    val glassLight = if (wallpaper.isActive) wallpaper.useLightText else scheme.background.isLightTone()
-    val accent = if (glassLight) tones.light else tones.dark
-    val idle = if (glassLight) Color.Black.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.7f)
-    val shape = RoundedCornerShape(50)
-    val entries = visibleTabs()
-    val selectedIndex = entries.indexOf(current).coerceAtLeast(0)
-
-    com.github.tvbox.osc.mobile.ui.glass.LiquidGlass(
-        hazeState = hazeState,
-        shape = shape,
-        tint = if (glassLight) Color.White.copy(alpha = 0.5f) else Color(0xFF1C1C1E).copy(alpha = 0.42f),
-        specularIntensity = if (glassLight) 0.34f else 0.16f,
-        chromaticAberration = 0.12f,
-        ambientResponse = if (glassLight) 0.22f else 0.12f,
-        light = glassLight,
-        modifier = modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
-            .padding(start = 20.dp, end = 20.dp, bottom = 8.dp)
-            .height(if (showLabels) 60.dp else 52.dp)
-            .shadow(18.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.22f)),
-    ) {
-        // 高光描边由 LiquidGlass 画；内部留 4 给镜片
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(4.dp)) {
-            val itemWidth = maxWidth / entries.size.coerceAtLeast(1)
-            val lensX by androidx.compose.animation.core.animateDpAsState(
-                itemWidth * selectedIndex,
-                androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 380f),
-                label = "navLens",
-            )
-            Box(
-                Modifier
-                    .offset(x = lensX)
-                    .width(itemWidth)
-                    .fillMaxHeight()
-                    .clip(shape)
-                    .background(accent.copy(alpha = if (glassLight) 0.14f else 0.24f))
-                    .border(0.6.dp, Color.White.copy(alpha = if (glassLight) 0.6f else 0.16f), shape),
-            )
-            Row(Modifier.fillMaxSize()) {
-                entries.forEach { entry ->
-                    val selected = entry == current
-                    LiquidNavItem(
-                        entry = entry,
-                        selected = selected,
-                        tint = if (selected) accent else idle,
-                        showLabel = showLabels,
-                        onClick = { onSelect(entry) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-    }
-}
-
 private fun Color.isLightTone(): Boolean = (red + green + blue) / 3f >= 0.5f
 
 /** 横屏侧边导航宽度（不含左侧安全区） */
@@ -1370,8 +1292,8 @@ private val NavRailWidth = 76.dp
 private fun visibleTabs(): List<Tab> = Tab.all
 
 /**
- * 横屏导航：左侧竖向玻璃胶囊，项目和底栏一致。手机横放高度很矮，
- * 胶囊高度随内容、放不下时可滚动；配色规则沿用两套底栏（现代=液态玻璃，经典=磨砂玻璃）。
+ * 横屏导航：左侧竖向磨砂玻璃胶囊，项目和底栏一致。手机横放高度很矮，
+ * 胶囊高度随内容、放不下时可滚动；配色规则沿用底栏。
  */
 @Composable
 private fun SideNavRail(
@@ -1382,18 +1304,15 @@ private fun SideNavRail(
 ) {
     val scheme = MaterialTheme.colorScheme
     val themeConfig = com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig.current
-    val modern = themeConfig.uiStyle == com.github.tvbox.osc.mobile.ui.theme.UiStyle.MODERN
-    val tones = com.github.tvbox.osc.mobile.ui.theme.LocalAccentTones.current
     val wallpaper by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state.collectAsStateWithLifecycle()
     val entries = visibleTabs()
-    val shape = if (modern) RoundedCornerShape(50) else com.github.tvbox.osc.mobile.ui.theme.themedShape(30.dp)
+    val shape = com.github.tvbox.osc.mobile.ui.theme.themedShape(30.dp)
     val showLabels = themeConfig.navLabels
 
-    // 选中色/未选中色：现代按玻璃深浅取强调色，经典沿用底栏的壁纸反切规则
+    // 选中色/未选中色沿用底栏的壁纸反切规则；选中底色深浅随玻璃明暗
     val glassLight = if (wallpaper.isActive) wallpaper.useLightText else scheme.background.isLightTone()
-    val accent = if (modern) (if (glassLight) tones.light else tones.dark) else scheme.primary
+    val accent = scheme.primary
     val idle = when {
-        modern -> if (glassLight) Color.Black.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.7f)
         wallpaper.isActive -> if (wallpaper.useLightText) Color.Black.copy(alpha = 0.87f) else Color.White.copy(alpha = 0.7f)
         else -> scheme.onSurfaceVariant.copy(alpha = 0.6f)
     }
@@ -1420,7 +1339,7 @@ private fun SideNavRail(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(if (modern) 22.dp else 16.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(if (selected) accent.copy(alpha = if (glassLight) 0.14f else 0.22f) else Color.Transparent)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -1451,73 +1370,19 @@ private fun SideNavRail(
         }
     }
 
-    if (modern) {
-        com.github.tvbox.osc.mobile.ui.glass.LiquidGlass(
-            hazeState = hazeState,
-            shape = shape,
-            tint = if (glassLight) Color.White.copy(alpha = 0.5f) else Color(0xFF1C1C1E).copy(alpha = 0.42f),
-            specularIntensity = if (glassLight) 0.34f else 0.16f,
-            chromaticAberration = 0.12f,
-            ambientResponse = if (glassLight) 0.22f else 0.12f,
-            light = glassLight,
-            modifier = railModifier,
-        ) { items() }
+    val barTint = if (wallpaper.isActive) {
+        if (wallpaper.useLightText) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.21f)
     } else {
-        val barTint = if (wallpaper.isActive) {
-            if (wallpaper.useLightText) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.21f)
-        } else {
-            scheme.surface.copy(alpha = 0.70f)
-        }
-        GlassSurface(
-            hazeState = hazeState,
-            shape = shape,
-            radius = 25.dp,
-            tint = barTint,
-            modifier = railModifier,
-        ) {
-            Box(Modifier.border(1.dp, scheme.outlineVariant, shape)) { items() }
-        }
+        scheme.surface.copy(alpha = 0.70f)
     }
-}
-
-/** 底栏单项：图标 + 文字，点中时弹一下 */
-@Composable
-private fun LiquidNavItem(entry: Tab, selected: Boolean, tint: Color, showLabel: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val scale by androidx.compose.animation.core.animateFloatAsState(
-        if (selected) 1f else 0.92f,
-        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 420f),
-        label = "navScale",
-    )
-    Box(
-        modifier
-            .fillMaxHeight()
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center,
+    GlassSurface(
+        hazeState = hazeState,
+        shape = shape,
+        radius = 25.dp,
+        tint = barTint,
+        modifier = railModifier,
     ) {
-        Column(
-            Modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(
-                imageVector = if (selected) entry.activeIcon else entry.icon,
-                contentDescription = entry.label,
-                tint = tint,
-                modifier = Modifier.size(21.dp),
-            )
-            if (showLabel) {
-                Text(
-                    text = entry.label,
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = tint,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
+        Box(Modifier.border(1.dp, scheme.outlineVariant, shape)) { items() }
     }
 }
 

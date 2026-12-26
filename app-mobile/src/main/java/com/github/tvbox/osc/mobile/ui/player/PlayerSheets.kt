@@ -66,8 +66,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.github.tvbox.osc.mobile.data.PlaySource
 import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuEffectsSettings
-import com.github.tvbox.osc.mobile.ui.theme.UiStyle
-import com.github.tvbox.osc.mobile.ui.theme.WithUiStyle
 import com.github.tvbox.osc.player.TrackInfoBean
 import com.github.tvbox.osc.util.DanmuHelper
 import com.github.tvbox.osc.util.PlayerHelper
@@ -161,7 +159,7 @@ internal fun PlayerSheets(
     onDismiss: () -> Unit,
     visible: Boolean = true,
     sheetAnchorTop: Dp? = null,
-) = WithUiStyle(if (PlaybackPrefs.iosPanels()) UiStyle.MODERN else UiStyle.CLASSIC) {
+) {
     when (sheet) {
         PlayerSheet.None -> Unit
 
@@ -764,10 +762,6 @@ private fun DanmakuSettingsContent(session: PlayerSession, onOpenStyle: () -> Un
 /** 弹幕时延：提前/延后 + 分钟/秒微调 + 快捷档 */
 @Composable
 private fun DanmakuDelayContent(session: PlayerSession, onDismiss: () -> Unit) {
-    if (com.github.tvbox.osc.mobile.ui.theme.isModernUi()) {
-        ModernDanmakuDelay(session, onDismiss)
-        return
-    }
     val scheme = MaterialTheme.colorScheme
     val initial = session.danmakuOffsetMs
     var ahead by remember { mutableStateOf(initial >= 0) }

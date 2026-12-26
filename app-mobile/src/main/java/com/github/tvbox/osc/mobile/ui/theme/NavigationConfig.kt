@@ -202,8 +202,8 @@ fun normalizeNavigation(config: NavigationConfig): NavigationConfig {
 }
 
 /** Missing navigation data must preserve the user's pre-customization appearance. */
-internal fun legacyNavigationConfig(style: UiStyle, labels: Boolean): NavigationConfig =
-    NavigationConfig().withPreset(if (style == UiStyle.MODERN) NavigationPreset.LIQUID else NavigationPreset.CLASSIC)
+internal fun legacyNavigationConfig(labels: Boolean): NavigationConfig =
+    NavigationConfig().withPreset(NavigationPreset.CLASSIC)
         .copy(enabled = false, labels = if (labels) NavLabels.ALWAYS else NavLabels.NEVER)
 
 internal fun normalizeNavigationPresets(presets: List<SavedNavigationPreset>): List<SavedNavigationPreset> =

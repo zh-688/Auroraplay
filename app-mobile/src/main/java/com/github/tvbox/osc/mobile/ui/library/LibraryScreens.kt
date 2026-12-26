@@ -11,7 +11,7 @@ import com.github.tvbox.osc.mobile.data.VodItem
 
 /**
  * 收藏页，读取 Room 的 vodCollect 表（RoomDataManger）。
- * 横屏、竖屏、平板都走影院版式（LibraryWide.kt），经典、现代两种界面共用。
+ * 横屏、竖屏、平板都走海报墙版式（LibraryWide.kt）。
  */
 @Composable
 fun FavoriteScreen(
@@ -24,7 +24,7 @@ fun FavoriteScreen(
 
 /**
  * 历史页，读取 Room 的 vodRecord 表（VodRecord.dataJson = VodInfo，带播放进度）。
- * 横屏、竖屏、平板都走影院版式（LibraryWide.kt），经典、现代两种界面共用。
+ * 横屏、竖屏、平板都走海报墙版式（LibraryWide.kt）。
  */
 @Composable
 fun HistoryScreen(

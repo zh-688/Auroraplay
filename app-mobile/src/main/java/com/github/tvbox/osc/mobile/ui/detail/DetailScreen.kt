@@ -74,6 +74,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Subject
 import androidx.compose.material.icons.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Source
@@ -214,7 +216,6 @@ fun DetailScreen(
 ) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val modern = com.github.tvbox.osc.mobile.ui.theme.isModernUi()
     // 用户壁纸：有壁纸时海报沉浸背景让位
     val wallpaper by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state.collectAsStateWithLifecycle()
     val wallpaperActive = wallpaper.isActive
@@ -506,19 +507,7 @@ fun DetailScreen(
                 // 面板和页签内容是同一块区域的两种状态，面板压在页签上而不是浮在详情页上
                 Box(Modifier.weight(1f)) {
                 Column(Modifier.fillMaxSize()) {
-                if (modern) {
-                    ModernDetailTabRow(
-                        tabs = tabs,
-                        immersive = immersive,
-                        selected = 0,
-                        onSelect = {},
-                        danmakuOn = session.danmakuOn,
-                        onToggleDanmaku = { session.toggleDanmaku() },
-                        onDanmakuSearch = { playerSheet = PlayerSheet.DanmakuSearch },
-                        isFavorite = isFavorite,
-                        onToggleFavorite = onToggleFavorite,
-                    )
-                } else DetailTabRow(
+                DetailTabRow(
                     tabs = tabs,
                     immersive = immersive,
                     selected = 0,
@@ -544,16 +533,7 @@ fun DetailScreen(
                     when (state.phase) {
                     LoadPhase.Loading -> Box(Modifier.fillMaxSize())
 
-                    LoadPhase.Error -> if (modern) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            com.github.tvbox.osc.mobile.ui.modern.ModernEmpty(
-                                icon = com.github.tvbox.osc.mobile.ui.modern.ModernIcons.Refresh,
-                                title = "详情加载失败",
-                                message = state.message.ifBlank { null },
-                                actions = { com.github.tvbox.osc.mobile.ui.modern.ModernButton("重试", onClick = onRetry, height = 40.dp) },
-                            )
-                        }
-                    } else Column(
+                    LoadPhase.Error -> Column(
                         Modifier
                             .fillMaxSize()
                             .padding(24.dp),
@@ -679,8 +659,6 @@ fun DetailScreen(
                 null
             },
             inlinePanels = inlineHost,
-            // 页签行本来就有弹幕开关
-            showDanmakuToggle = false,
             modifier = when {
                 fullscreen || pip -> Modifier.fillMaxSize().zIndex(2f)
                 split -> Modifier
@@ -801,7 +779,6 @@ private fun IntroTab(
     val pageItems = paging.items
     val compact = mode == EpisodeDisplayMode.SHORT
     val limitGapPx = with(LocalDensity.current) { ItemTopGap.toPx() }
-    val modern = com.github.tvbox.osc.mobile.ui.theme.isModernUi()
     BoxWithConstraints(Modifier.fillMaxSize().testTag("detailIntroViewport")) {
         val viewportHeightPx = constraints.maxHeight
         // 横屏页签区很矮：选集视口不超过页签区高度，滚到限位后整块都在屏内
@@ -815,16 +792,7 @@ private fun IntroTab(
                 .onGloballyPositioned(gate::setContent),
             content = {
                 Box(Modifier.fillMaxWidth()) {
-                    if (modern) state.effectiveInfo?.let { info ->
-                        ModernIntroCard(
-                            info = info,
-                            loading = state.detailLoading,
-                            onToggle = onToggleSummary,
-                            onShowPoster = onShowPoster,
-                            onOpenLink = onOpenLink,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
-                        )
-                    } else state.effectiveInfo?.let { info ->
+                    state.effectiveInfo?.let { info ->
                         IntroCard(
                             info = info,
                             ambientActive = immersive,
@@ -832,57 +800,13 @@ private fun IntroTab(
                             onToggle = onToggleSummary,
                             onShowPoster = onShowPoster,
                             onOpenLink = onOpenLink,
-                            // 两套模式共用沉浸分支的边距 LTRB(8,6,8,4)
+                            // 沉浸分支的边距 LTRB(8,6,8,4)
                             modifier = Modifier.padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 4.dp),
                         )
                     }
                 }
                 Column(Modifier.fillMaxWidth()) {
-                    if (modern) {
-                        // 现代：边距放进横滑列表里，胶囊能滑到屏幕边；限位锚点仍是「线路」块顶部
-                        if (state.sources.isNotEmpty()) {
-                            ModernSourceSelector(
-                                sources = state.sources,
-                                selected = state.sourceIndex,
-                                onSelect = onSelectSource,
-                                modifier = Modifier.padding(top = ItemTopGap).onGloballyPositioned(gate::setLimit),
-                            )
-                        }
-                        if (state.qualities.size > 1) {
-                            ModernQualitySelector(
-                                qualities = state.qualities,
-                                selected = state.qualityIndex,
-                                onSelect = onSelectQuality,
-                                modifier = Modifier.padding(top = ItemTopGap),
-                            )
-                        }
-                        ModernEpisodeHeader(
-                            current = state.currentEpisode,
-                            reversed = state.reversed,
-                            mode = mode,
-                            nextMode = mode.next(),
-                            resolving = state.resolving,
-                            playing = playing,
-                            onToggleReversed = onToggleReversed,
-                            onToggleLayout = onToggleEpisodeLayout,
-                            onLocate = {
-                                if (paging.currentPosition >= 0) paging.jumpTo(paging.currentPosition)
-                            },
-                            modifier = Modifier
-                                .padding(start = 16.dp, end = 16.dp, top = ItemTopGap, bottom = 4.dp)
-                                .then(if (state.sources.isEmpty()) Modifier.onGloballyPositioned(gate::setLimit) else Modifier),
-                        )
-                        if (rawEpisodes.size > EpisodesPerPage) {
-                            ModernEpisodeRangeBar(
-                                pageCount = paging.pageCount,
-                                selectedPage = paging.page,
-                                totalCount = rawEpisodes.size,
-                                reversed = state.reversed,
-                                onSelectPage = { paging.jumpTo(it * EpisodesPerPage) },
-                                modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
-                            )
-                        }
-                    } else if (state.sources.isNotEmpty()) {
+                    if (state.sources.isNotEmpty()) {
                         SourceSelector(
                             immersive = immersive,
                             sources = state.sources,
@@ -894,7 +818,7 @@ private fun IntroTab(
                         )
                     }
                     // 画质行：播放源下面一行，多画质才显示
-                    if (!modern && state.qualities.size > 1) {
+                    if (state.qualities.size > 1) {
                         QualitySelector(
                             immersive = immersive,
                             qualities = state.qualities,
@@ -903,7 +827,7 @@ private fun IntroTab(
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = ItemTopGap),
                         )
                     }
-                    if (!modern) EpisodeHeader(
+                    EpisodeHeader(
                         immersive = immersive,
                         current = state.currentEpisode,
                         reversed = state.reversed,
@@ -925,7 +849,7 @@ private fun IntroTab(
                                 },
                             ),
                     )
-                    if (!modern && rawEpisodes.size > EpisodesPerPage) {
+                    if (rawEpisodes.size > EpisodesPerPage) {
                         EpisodeRangeBar(
                             pageCount = paging.pageCount,
                             selectedPage = paging.page,
@@ -969,15 +893,11 @@ private fun IntroTab(
                                     val selected = index == state.episodeIndex
                                     val pick = { onPlay(index) }
                                     val label = mode.episodeLabel(episode, index)
-                                    if (modern) {
-                                        ModernEpisodeCell(episode, index, label, selected, compact, playing, pick)
-                                    } else {
-                                        EpisodeCell(
-                                            episode = episode, index = index, label = label, selected = selected,
-                                            compact = compact, wallpaperActive = wallpaperActive,
-                                            wallpaperUseLightText = wallpaper.useLightText, onClick = pick,
-                                        )
-                                    }
+                                    EpisodeCell(
+                                        episode = episode, index = index, label = label, selected = selected,
+                                        compact = compact, wallpaperActive = wallpaperActive,
+                                        wallpaperUseLightText = wallpaper.useLightText, onClick = pick,
+                                    )
                                 }
                             }
                         } else {
@@ -1367,8 +1287,7 @@ private fun IntroDetailSheet(
 ) {
     com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
     val scheme = MaterialTheme.colorScheme
-    val modern = com.github.tvbox.osc.mobile.ui.theme.isModernUi()
-    val sheetRadius = if (modern) 22.dp else 16.dp
+    val sheetRadius = 16.dp
     if (inline) {
         Column(
             Modifier
@@ -1377,8 +1296,7 @@ private fun IntroDetailSheet(
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .testTag("detailIntroSheet"),
         ) {
-            if (modern) ModernIntroSheetContent(info, loading, onDismiss, onOpenLink, inline = true)
-            else IntroDetailSheetContent(info, loading, onDismiss, onOpenLink, scheme)
+            IntroDetailSheetContent(info, loading, onDismiss, onOpenLink, scheme)
         }
     } else if (anchorTop != null) {
         Dialog(
@@ -1413,8 +1331,7 @@ private fun IntroDetailSheet(
                             .testTag("detailIntroSheet")
                             .windowInsetsPadding(WindowInsets.navigationBars),
                     ) {
-                        if (modern) ModernIntroSheetContent(info, loading, onDismiss, onOpenLink)
-                        else IntroDetailSheetContent(info, loading, onDismiss, onOpenLink, scheme)
+                        IntroDetailSheetContent(info, loading, onDismiss, onOpenLink, scheme)
                     }
                 }
             }
@@ -1433,8 +1350,7 @@ private fun IntroDetailSheet(
                     .height(com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.7f))
                     .testTag("detailIntroSheet"),
             ) {
-                if (modern) ModernIntroSheetContent(info, loading, onDismiss, onOpenLink)
-                else IntroDetailSheetContent(info, loading, onDismiss, onOpenLink, scheme)
+                IntroDetailSheetContent(info, loading, onDismiss, onOpenLink, scheme)
             }
         }
     }
@@ -1665,6 +1581,12 @@ private class DetailScrollGate(
     }
 }
 
+/** 选集显示模式图标（详情页与播放器选集面板共用） */
+internal fun EpisodeDisplayMode.icon() = when (this) {
+    EpisodeDisplayMode.SHORT -> Icons.Rounded.GridView
+    EpisodeDisplayMode.SOURCE -> Icons.Rounded.Subject
+}
+
 @Composable
 private fun EpisodeHeader(
     current: Episode?,
@@ -1704,7 +1626,7 @@ private fun EpisodeHeader(
         }
         IconButton(onClick = onToggleLayout) {
             Icon(
-                imageVector = mode.icon(modern = false),
+                imageVector = mode.icon(),
                 contentDescription = "切换为${nextMode.label}",
                 tint = scheme.onSurfaceVariant,
                 modifier = Modifier.size(19.dp),

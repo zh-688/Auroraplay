@@ -8,14 +8,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NavigationConfigTest {
-    @Test fun oldThemesRetainTheirStyleAndHiddenLabelsWithoutEnablingCustomization() {
-        for (style in UiStyle.entries) {
-            val restored = requireNotNull(ThemeCodec.decode("""{"v":1,"accent":"#B9821A","uiStyle":"${style.name}","navLabels":false}"""))
-            assertEquals(style, restored.uiStyle)
+    @Test fun oldThemesIgnoreRemovedUiStyleAndKeepHiddenLabelsWithoutEnablingCustomization() {
+        for (style in listOf("CLASSIC", "MODERN")) {
+            val restored = requireNotNull(ThemeCodec.decode("""{"v":1,"accent":"#B9821A","uiStyle":"$style","navLabels":false}"""))
             assertFalse(restored.navLabels)
             assertFalse(restored.navigation.enabled)
             assertEquals(NavLabels.NEVER, restored.navigation.labels)
-            assertEquals(if (style == UiStyle.MODERN) NavMaterial.LIQUID else NavMaterial.FROSTED, restored.navigation.material)
+            assertEquals(NavMaterial.FROSTED, restored.navigation.material)
         }
     }
 

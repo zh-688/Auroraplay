@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.res.Configuration
-import com.github.tvbox.osc.mobile.ui.theme.isModernUi
 import kotlinx.coroutines.delay
 
 /** 面板与页面平级（详情页竖屏）：直角、无遮罩、铺满播放器下方整块区域 */
@@ -240,7 +239,7 @@ internal fun PlayerPanel(
             ),
           ) {
             Column(if (adaptiveBottom) Modifier else Modifier.fillMaxHeight()) {
-            // 抓手条：底部面板统一显示（经典/影院同），提示可下滑关闭区
+            // 抓手条：底部面板统一显示，提示可下滑关闭区
             if (useBottom) {
                 Box(
                     Modifier
@@ -290,7 +289,6 @@ internal fun PlayerPanel(
 
 @Composable
 private fun PanelHeader(title: String, subtitle: String?, onBack: (() -> Unit)?, onDismiss: () -> Unit) {
-    if (isModernUi()) return ModernPanelHeader(title, subtitle, onBack, onDismiss)
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
@@ -361,7 +359,6 @@ internal fun PanelRow(
     icon: ImageVector? = null,
     onClick: () -> Unit,
 ) {
-    if (isModernUi()) return ModernPanelRow(title, detail, selected, icon, onClick)
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
@@ -414,7 +411,6 @@ internal fun PanelRow(
 /** 行间分隔线，克制一点 */
 @Composable
 internal fun PanelDivider() {
-    if (isModernUi()) return ModernPanelDivider()
     Box(
         Modifier
             .fillMaxWidth()
@@ -426,7 +422,6 @@ internal fun PanelDivider() {
 
 @Composable
 internal fun PanelSection(title: String) {
-    if (isModernUi()) return ModernPanelSection(title)
     Text(
         text = title,
         fontSize = 12.sp,
@@ -444,7 +439,6 @@ internal fun PanelChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    if (isModernUi()) return ModernPanelChip(label, selected, modifier, onClick)
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier
@@ -470,7 +464,6 @@ internal fun PanelChip(
 /** 面板里的键值信息行 */
 @Composable
 internal fun PanelInfo(key: String, value: String) {
-    if (isModernUi()) return ModernPanelInfo(key, value)
     val scheme = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp)) {
         Text(
@@ -490,7 +483,6 @@ internal fun PanelInfo(key: String, value: String) {
 
 @Composable
 internal fun CopyablePanelInfo(key: String, value: String, onClick: () -> Unit) {
-    if (isModernUi()) return ModernPanelInfo(key, value, maxLines = 3, onClick = onClick)
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier

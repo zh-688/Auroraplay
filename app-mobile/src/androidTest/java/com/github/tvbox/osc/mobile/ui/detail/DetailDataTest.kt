@@ -5,7 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -24,7 +23,6 @@ import com.orhanobut.hawk.Hawk
 import com.github.tvbox.osc.mobile.data.EpisodeDisplayMode
 import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
-import com.github.tvbox.osc.mobile.ui.theme.UiStyle
 import com.github.tvbox.osc.viewmodel.SourceViewModel
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -43,7 +41,6 @@ import org.junit.Test
 class DetailDataTest {
     @get:Rule val compose = createComposeRule()
     private val store = ViewModelStore()
-    private val style = mutableStateOf(UiStyle.CLASSIC)
     private lateinit var vm: DetailViewModel
     private lateinit var server: FixtureServer
     private lateinit var sourceKey: String
@@ -86,7 +83,7 @@ class DetailDataTest {
         compose.setContent {
             val state by vm.state.collectAsState()
             MaterialTheme {
-                CompositionLocalProvider(LocalThemeConfig provides LocalThemeConfig.current.copy(uiStyle = style.value)) {
+                CompositionLocalProvider(LocalThemeConfig provides LocalThemeConfig.current) {
                     DetailScreen(
                         state = state, showKey = sourceKey, onBack = {}, onRetry = vm::retry,
                         onSelectSource = vm::selectSource, onSelectEpisode = vm::selectEpisode,
@@ -118,20 +115,17 @@ class DetailDataTest {
         verify()
     }
 
-    @Test fun episodeButtonCyclesTwoDisplaysInBothThemes() = withSeries {
+    @Test fun episodeButtonCyclesTwoDisplays() = withSeries {
         fun cell(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag("detailEpisodeViewport")))
         assertEquals("站源自己的简介", vm.state.value.currentSource!!.episodes.first().displaySubtitle)
-        for (theme in listOf(UiStyle.CLASSIC, UiStyle.MODERN)) {
-            compose.runOnIdle { style.value = theme }
-            cell("第1集").assertIsDisplayed().performClick()
-            cell("档案 S01E01 4K").assertDoesNotExist()
-            compose.onNodeWithContentDescription("切换为源集名").performClick()
-            cell("档案 S01E01 4K").assertIsDisplayed().performClick()
-            cell("第1集").assertDoesNotExist()
-            compose.onNodeWithContentDescription("切换为短集名").performClick()
-            cell("第1集").assertIsDisplayed()
-        }
-        assertEquals(List(4) { 0 }, pickedEpisodes)
+        cell("第1集").assertIsDisplayed().performClick()
+        cell("档案 S01E01 4K").assertDoesNotExist()
+        compose.onNodeWithContentDescription("切换为源集名").performClick()
+        cell("档案 S01E01 4K").assertIsDisplayed().performClick()
+        cell("第1集").assertDoesNotExist()
+        compose.onNodeWithContentDescription("切换为短集名").performClick()
+        cell("第1集").assertIsDisplayed()
+        assertEquals(List(2) { 0 }, pickedEpisodes)
     }
 
     @Test fun legacyGridAndListPreferencesKeepTheirDisplayOnUpgrade() {

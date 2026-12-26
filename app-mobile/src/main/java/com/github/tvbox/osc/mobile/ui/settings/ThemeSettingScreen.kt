@@ -86,7 +86,6 @@ import com.github.tvbox.osc.mobile.ui.theme.SceneMotion
 import com.github.tvbox.osc.mobile.ui.theme.ThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.ThemeMode
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
-import com.github.tvbox.osc.mobile.ui.theme.UiStyle
 import com.github.tvbox.osc.mobile.ui.theme.accentTones
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
 import com.github.tvbox.osc.mobile.ui.theme.toHexColor
@@ -98,8 +97,7 @@ fun themeSubtitle(config: ThemeConfig): String {
     } else {
         AccentPresets.nameOf(config.accent) ?: config.accent.toHexColor()
     }
-    val style = if (config.uiStyle == UiStyle.MODERN) " · 现代" else ""
-    return "$accent · ${config.mode.label}$style"
+    return "$accent · ${config.mode.label}"
 }
 
 /** 主题设置的二级页：枢纽页只放分组入口，细项都在各自页面里（同播放设置） */
@@ -117,7 +115,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val clipboard = LocalClipboardManager.current
     val config by ThemeState.config.collectAsStateWithLifecycle()
-    val detailTitleSize = config.detailTitleSizeSp ?: if (config.uiStyle == UiStyle.MODERN) 19 else 16
+    val detailTitleSize = config.detailTitleSizeSp ?: 16
     val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val dynamicOn = config.dynamicColor && dynamicSupported
 
@@ -156,10 +154,10 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         ) {
             SettingsGroup("外观") {
                 SettingsRow(
-                    title = "界面与外观模式",
+                    title = "外观模式",
                     icon = Icons.Rounded.Dashboard,
                     iconColor = SettingsTint.Blue,
-                    subtitle = config.uiStyle.label + " · " + config.mode.label +
+                    subtitle = config.mode.label +
                         (if (config.mode != ThemeMode.LIGHT) " · " + config.darkStyle.label else ""),
                     onClick = { section = ThemeSection.Appearance },
                 )
@@ -205,25 +203,10 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         }
 
         ThemeSection.Appearance -> SettingsPage(
-            title = "界面与外观模式",
+            title = "外观模式",
             onBack = { section = ThemeSection.Hub },
             aside = previewAside,
         ) {
-        SettingsGroup(
-            "界面风格",
-            footer = if (config.uiStyle == UiStyle.MODERN) {
-                "现代：首页、搜索、收藏与历史、播放详情页换成新版界面，操作方式不变；播放器不受影响。"
-            } else {
-                "经典：原有界面。切换即时生效。"
-            },
-        ) {
-            SettingsBlock(divider = false) {
-                SettingsChoices(UiStyle.entries.map { it to it.label }, config.uiStyle, { style ->
-                    ThemeState.update { it.copy(uiStyle = style) }
-                })
-            }
-        }
-
         SettingsGroup("外观模式") {
             SettingsBlock(divider = config.mode != ThemeMode.LIGHT) {
                 SettingsChoices(ThemeMode.entries.map { it to it.label }, config.mode, { mode ->

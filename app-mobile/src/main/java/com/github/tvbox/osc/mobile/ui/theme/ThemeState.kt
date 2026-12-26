@@ -86,15 +86,8 @@ data class SceneMotionConfig(
     }
 }
 
-/** 界面风格：经典 = 原有界面；现代 = 首页、搜索、收藏历史与播放详情页的新版界面，操作逻辑不变 */
-enum class UiStyle(val label: String) {
-    CLASSIC("经典"),
-    MODERN("现代"),
-}
-
 /** 主题与外观的全部设置 */
 data class ThemeConfig(
-    val uiStyle: UiStyle = UiStyle.CLASSIC,
     val mode: ThemeMode = ThemeMode.LIGHT,
     /** 强调色种子（ARGB），浅/深两套主色由它推导 */
     val accent: Int = AccentPresets.Default.argb,
@@ -161,7 +154,7 @@ object ThemeState {
 
     fun persistNavigation() = persistCurrent()
 
-    fun resetNavigation() = update { it.copy(navigation = legacyNavigationConfig(it.uiStyle, it.navLabels)) }
+    fun resetNavigation() = update { it.copy(navigation = legacyNavigationConfig(it.navLabels)) }
 
     fun saveNavigationPreset(name: String): Boolean {
         val current = _config.value
@@ -260,7 +253,6 @@ internal object ThemeCodec {
     fun encode(config: ThemeConfig): String = JsonObject().apply {
         val c = normalizeTheme(config)
         addProperty("v", 2)
-        addProperty("uiStyle", c.uiStyle.name)
         addProperty("mode", c.mode.name)
         addProperty("accent", c.accent.toHexColor())
         addProperty("dynamicColor", c.dynamicColor)
@@ -292,11 +284,10 @@ internal object ThemeCodec {
         val o = JsonParser.parseString(text.trim()).asJsonObject
         val accent = o.string("accent")?.let(::parseHexColor) ?: return null
         val d = ThemeConfig()
-        val style = o.enumOf("uiStyle", d.uiStyle)
+        // 旧主题代码里的 uiStyle 字段直接忽略：界面只剩经典一套，其余设置照常恢复
         val navLabels = o.bool("navLabels", d.navLabels)
-        val legacyNavigation = legacyNavigationConfig(style, navLabels)
+        val legacyNavigation = legacyNavigationConfig(navLabels)
         normalizeTheme(ThemeConfig(
-            uiStyle = style,
             mode = o.enumOf("mode", d.mode),
             accent = accent,
             dynamicColor = o.bool("dynamicColor", d.dynamicColor),

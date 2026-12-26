@@ -74,7 +74,6 @@ import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.ui.adaptive.bottomNavClearance
 import com.github.tvbox.osc.mobile.ui.adaptive.tabContentPadding
 import com.github.tvbox.osc.mobile.ui.component.StateHint
-import com.github.tvbox.osc.mobile.ui.theme.isModernUi
 import kotlin.math.abs
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -115,42 +114,6 @@ fun HomeScreen(
     onSubPageChanged: (Boolean) -> Unit = {},
 ) {
     var showStylePicker by remember { mutableStateOf(false) }
-    if (isModernUi()) {
-        com.github.tvbox.osc.mobile.ui.modern.ModernHomeScreen(
-            state = state,
-            onRetry = onRetry,
-            onGoSettings = onGoSettings,
-            onOpenApi = onOpenApi,
-            onRefreshApi = onRefreshApi,
-            onFolderBack = onFolderBack,
-            onOpenDetail = onOpenDetail,
-            onItemLongPress = onItemLongPress,
-            onSelectCategory = onSelectCategory,
-            onSelectFilter = onSelectFilter,
-            onToggleFilters = onToggleFilters,
-            onCycleStyle = { showStylePicker = true },
-            onLoadMore = onLoadMore,
-            onRefresh = onRefresh,
-            onSwitchSite = onSwitchSite,
-            onReorderSites = onReorderSites,
-            onPinSite = onPinSite,
-            onDeleteSite = onDeleteSite,
-            onSearch = onSearch,
-            onHistory = onHistory,
-            onFavorite = onFavorite,
-        )
-        if (showStylePicker) {
-            DisplayStyleSheet(
-                selected = state.displayStyle,
-                onPick = { style ->
-                    showStylePicker = false
-                    onSelectStyle(style)
-                },
-                onDismiss = { showStylePicker = false },
-            )
-        }
-        return
-    }
     val scheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
     var showSites by remember { mutableStateOf(false) }
@@ -377,7 +340,7 @@ private fun HomeBody(
     }
 }
 
-/** 列表本体：按站源/用户样式排版，滚动位移回报给顶栏收起逻辑（经典与现代首页共用） */
+/** 列表本体：按站源/用户样式排版，滚动位移回报给顶栏收起逻辑 */
 @Composable
 internal fun HomeItemList(
     state: HomeUiState,
@@ -492,7 +455,6 @@ private fun PosterGrid(
     onItemTap: (VodItem) -> Unit,
     onItemLongPress: (VodItem) -> Unit,
 ) {
-    val modern = isModernUi()
     LoadMoreEffect(
         state = state,
         lastVisibleIndex = { gridState.lastVisibleIndex() },
@@ -501,7 +463,7 @@ private fun PosterGrid(
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
     // 按实际可用宽度算列数：横屏/平板自动加列，侧边导航让出的宽度不算
     val columns = gridColumns(
-        screenWidthDp = listWidthDp(maxWidth, modern),
+        screenWidthDp = listWidthDp(maxWidth),
         style = if (isLarge) ListDisplayStyle.LargeGrid else ListDisplayStyle.Grid,
         isWide = ratio > 1.2f,
     )
@@ -509,10 +471,9 @@ private fun PosterGrid(
         state = gridState,
         columns = GridCells.Fixed(columns),
         modifier = Modifier.fillMaxSize(),
-        // 现代首页外层不加左右边距，边距放进列表里，滚动时内容贴边更通透
-        contentPadding = PaddingValues(start = modernInset(modern), end = modernInset(modern), top = 8.dp, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
+        contentPadding = PaddingValues(top = 8.dp, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(if (modern) 16.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         gridItemsIndexed(state.items, key = { _, it -> uniqueKeyOf(state.items, it) }) { index, item ->
             val itemOval = item.style?.type.equals("oval", true) ||
@@ -543,21 +504,20 @@ private fun BannerGrid(
     onItemTap: (VodItem) -> Unit,
     onItemLongPress: (VodItem) -> Unit,
 ) {
-    val modern = isModernUi()
     LoadMoreEffect(
         state = state,
         lastVisibleIndex = { gridState.lastVisibleIndex() },
         onLoadMore = onLoadMore,
     )
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-    val columns = gridColumns(listWidthDp(maxWidth, modern), ListDisplayStyle.Banner)
+    val columns = gridColumns(listWidthDp(maxWidth), ListDisplayStyle.Banner)
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Fixed(columns),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = modernInset(modern), end = modernInset(modern), top = 8.dp, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
-        horizontalArrangement = Arrangement.spacedBy(if (modern) 12.dp else 8.dp),
-        verticalArrangement = Arrangement.spacedBy(if (modern) 14.dp else 2.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         gridItemsIndexed(state.items, key = { _, it -> uniqueKeyOf(state.items, it) }) { index, item ->
             RefreshEntrance(index, columns, gridState) {
@@ -585,15 +545,14 @@ private fun CardList(
         lastVisibleIndex = { gridState.lastVisibleIndex() },
         onLoadMore = onLoadMore,
     )
-    val modern = isModernUi()
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        val inner = maxWidth - modernInset(modern) * 2
+        val inner = maxWidth
         val columns = if (maxWidth < 600.dp) 1 else com.github.tvbox.osc.mobile.ui.adaptive.adaptiveColumns(inner, minCardWidth, 12.dp, max = 4)
         LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = modernInset(modern), end = modernInset(modern), top = 8.dp, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
+            contentPadding = PaddingValues(top = 8.dp, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             gridItemsIndexed(state.items, key = { _, it -> uniqueKeyOf(state.items, it) }) { index, item ->
@@ -606,18 +565,12 @@ private fun CardList(
     }
 }
 
-/** 网格列数用的「屏宽」：经典首页外层已有左右 16 边距，现代首页边距在列表里 */
-private fun listWidthDp(maxWidth: androidx.compose.ui.unit.Dp, modern: Boolean): Int =
-    (maxWidth.value + if (modern) 0f else 32f).toInt()
-
-private fun modernInset(modern: Boolean) = if (modern) ContentPadding else 0.dp
+/** 网格列数用的「屏宽」：首页外层已有左右 16 边距，列数按整屏宽算 */
+private fun listWidthDp(maxWidth: androidx.compose.ui.unit.Dp): Int =
+    (maxWidth.value + 32f).toInt()
 
 @Composable
 private fun LoadingMoreRow() {
-    if (isModernUi()) {
-        com.github.tvbox.osc.mobile.ui.modern.ModernLoadingMore()
-        return
-    }
     Box(
         Modifier
             .fillMaxWidth()
