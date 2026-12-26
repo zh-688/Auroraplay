@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
 import com.github.tvbox.osc.mobile.data.Episode
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.github.tvbox.osc.mobile.data.PlaySource
 import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuEffectsSettings
 import com.github.tvbox.osc.mobile.ui.theme.UiStyle
@@ -437,6 +440,7 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit) 
             if (index != tracks.lastIndex) PanelDivider()
         }
     }
+    OnlineSubtitleSection(session, onDismiss)
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         ProSettingSlider(
             label = "字幕字号",
@@ -476,6 +480,96 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit) 
     ) {
         listOf(-1000 to "-1s", -500 to "-0.5s", 500 to "+0.5s", 1000 to "+1s")
             .forEach { (ms, label) -> PanelChip(label, selected = false) { session.shiftSubtitle(ms.toLong()) } }
+    }
+}
+
+/** 在线字幕：六源搜索（射手网/高清字幕/迅雷/开放字幕/射手影音/字幕猫），点选下载后直接挂载。 */
+@Composable
+private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var keyword by remember(session.title) { mutableStateOf(session.title) }
+    var searching by remember { mutableStateOf(false) }
+    var searched by remember { mutableStateOf(false) }
+    var results by remember { mutableStateOf<List<com.github.tvbox.osc.mobile.data.OnlineSubtitles.Candidate>>(emptyList()) }
+    var downloadingId by remember { mutableStateOf<String?>(null) }
+    var token by remember { mutableStateOf(com.github.tvbox.osc.mobile.data.OnlineSubtitles.assrtToken()) }
+    PanelSection("在线字幕")
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = keyword,
+                onValueChange = { keyword = it },
+                singleLine = true,
+                label = { Text("片名") },
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(
+                enabled = !searching && keyword.isNotBlank(),
+                onClick = {
+                    searching = true
+                    searched = false
+                    scope.launch {
+                        results = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.github.tvbox.osc.mobile.data.OnlineSubtitles.search(
+                                context, keyword.trim(), session.episodeTitle,
+                            )
+                        }
+                        searching = false
+                        searched = true
+                    }
+                },
+            ) { Text(if (searching) "搜索中" else "搜索") }
+        }
+        if (searching) {
+            Row(
+                Modifier.padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("正在逐源搜索…", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else if (searched && results.isEmpty()) {
+            Text(
+                "没搜到字幕，换个片名再试（射手影音按文件哈希匹配，流媒体通常无结果）",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 10.dp),
+            )
+        }
+        results.forEach { candidate ->
+            PanelRow(
+                title = candidate.label(),
+                selected = downloadingId == candidate.source.key + candidate.id,
+            ) {
+                if (downloadingId != null) return@PanelRow
+                downloadingId = candidate.source.key + candidate.id
+                scope.launch {
+                    val path = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.github.tvbox.osc.mobile.data.OnlineSubtitles.resolve(context, candidate)
+                    }
+                    downloadingId = null
+                    if (path.isNotBlank()) {
+                        session.selectExternalSubtitle(path)
+                        onDismiss()
+                    } else {
+                        Toast.makeText(context, "字幕下载失败，换一条试试", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+        OutlinedTextField(
+            value = token,
+            onValueChange = {
+                token = it
+                com.github.tvbox.osc.mobile.data.OnlineSubtitles.setAssrtToken(it)
+            },
+            singleLine = true,
+            label = { Text("射手网 token（可选，填了才搜射手网）") },
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        )
     }
 }
 

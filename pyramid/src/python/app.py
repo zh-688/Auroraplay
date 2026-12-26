@@ -270,3 +270,20 @@ def run():
 
 if __name__ == '__main__':
     run()
+
+def subtitleCall(fileName, method, requestJson, configJson):
+    # 内置在线字幕源（紫映六源同协议）：Spider.init(config)/search(request)/resolve(request)
+    # 每次调用独立加载模块，不进 SpiderList，避免与站源同名冲突；下载落盘路径由源自己决定
+    # （源文件同目录），调用方把源文件放在可写目录。
+    name = 'subtitle_' + os.path.splitext(os.path.basename(fileName))[0]
+    sys.modules.pop(name, None)
+    spider = SourceFileLoader(name, fileName).load_module().Spider()
+    try:
+        spider.init(json.loads(configJson) if configJson else {})
+        result = getattr(spider, method)(json.loads(requestJson) if requestJson else {})
+        return json.dumps(result, ensure_ascii=False)
+    finally:
+        try:
+            spider.destroy()
+        except Exception:
+            pass

@@ -131,6 +131,14 @@ public class PythonLoader {
         return cache;
     }
 
+    /** 内置在线字幕源调用：走现有 Chaquopy 运行时，返回源的 JSON 字符串。 */
+    public synchronized String callSubtitleSource(Application app, String filePath, String method,
+                                                  String requestJson, String configJson) {
+        setApplication(app);
+        PyObject result = pyApp.callAttr("subtitleCall", filePath, method, requestJson, configJson);
+        return result == null ? "" : result.toString();
+    }
+
     public String getUrlByApi(String api) {
         String key = "";
         String url = "";
