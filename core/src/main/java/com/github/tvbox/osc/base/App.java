@@ -1,8 +1,7 @@
 package com.github.tvbox.osc.base;
 
 import android.app.Activity;
-
-import androidx.multidex.MultiDexApplication;
+import android.app.Application;
 
 import com.github.tvbox.osc.bean.VodInfo;
 import com.github.tvbox.osc.data.AppDataManager;
@@ -24,7 +23,8 @@ import com.github.catvod.crawler.JsLoader;
  * @date :2020/12/17
  * @description:
  */
-public class App extends MultiDexApplication {
+// minSdk 26 原生多 dex，不再需要 MultiDexApplication
+public class App extends Application {
     private static App instance;
 
     public static String burl;

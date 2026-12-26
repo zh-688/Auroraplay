@@ -40,6 +40,8 @@ android {
         def embeddedExtensions = (extensionRoot.listFiles()?.findAll { it.isDirectory() && new File(it, 'PluginEntry.kt').isFile() }*.name ?: []).sort().join(',')
         buildConfigField 'String', 'DEBUG_EXTENSIONS', '"' + embeddedExtensions + '"'
         multiDexEnabled true
+        // 只保留中英文资源，砍掉 media3/appcompat/material 自带的几十种语言包
+        resConfigs 'en', 'zh-rCN', 'zh-rTW', 'zh-rHK'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // 外部回调链接 koreplay://（OAuthCallbackActivity）；debug 包用 koreplay-debug，和正式包同时安装不冲突
         manifestPlaceholders = [deepLinkScheme: 'koreplay']
@@ -155,7 +157,6 @@ dependencies {
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.compose.material:material-icons-extended'
     implementation 'androidx.activity:activity-compose:1.13.0'
-    implementation 'androidx.navigation:navigation-compose:2.10.2'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.0'
 
