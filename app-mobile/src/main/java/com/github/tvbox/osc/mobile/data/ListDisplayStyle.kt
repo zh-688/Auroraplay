@@ -1,6 +1,6 @@
 package com.github.tvbox.osc.mobile.data
 
-/** 首页列表样式，枚举顺序即点击样式按钮时循环的顺序 */
+/** 首页列表样式，枚举顺序即样式选择弹窗里的排列顺序 */
 enum class ListDisplayStyle(val key: String, val label: String, val toastLabel: String) {
     Grid("grid", "海报网格", "网格"),
     LargeGrid("largeGrid", "大海报", "大网格"),

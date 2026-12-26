@@ -103,7 +103,7 @@ fun HomeScreen(
     onSelectCategory: (String) -> Unit,
     onSelectFilter: (String, String) -> Unit,
     onToggleFilters: () -> Unit,
-    onCycleStyle: () -> Unit,
+    onSelectStyle: (ListDisplayStyle) -> Unit,
     onLoadMore: () -> Unit,
     onRefresh: () -> Unit,
     onSwitchSite: (String) -> Unit,
@@ -116,6 +116,7 @@ fun HomeScreen(
     onEnsureSections: () -> Unit = {},
     onSubPageChanged: (Boolean) -> Unit = {},
 ) {
+    var showStylePicker by remember { mutableStateOf(false) }
     // 自定义 .rfwtxt 主题优先：按 DIY 里的规则（接口/站源/分类/横竖屏/设备/深浅色/时段）选出生效主题；
     // 首次加载中也交给主题：喂一份占位数据，画成主题自己版式的骨架（见 RfwSkeleton）；出错、没配接口、主题解析失败仍走原生首页
     val rfwContext = androidx.compose.ui.platform.LocalContext.current
@@ -170,8 +171,8 @@ fun HomeScreen(
                 onSelectCategory = { if (!booting) onSelectCategory(it) },
                 onSelectFilter = { k, v -> if (!booting) onSelectFilter(k, v) },
                 onToggleFilters = { if (!booting) onToggleFilters() },
-                onCycleStyle = { if (!booting) onCycleStyle() },
-                onShowStylePicker = { if (!booting) onCycleStyle() },
+                onCycleStyle = { if (!booting) showStylePicker = true },
+                onShowStylePicker = { if (!booting) showStylePicker = true },
                 onShowNativeAppBar = onOpenApi,
                 onLoadMore = { if (!booting) onLoadMore() },
                 onRefresh = { if (!booting) onRefresh() },
@@ -234,6 +235,16 @@ fun HomeScreen(
                 onDismiss = { rfwFilterKey = null },
             )
         }
+        if (showStylePicker) {
+            DisplayStyleSheet(
+                selected = state.displayStyle,
+                onPick = { style ->
+                    showStylePicker = false
+                    onSelectStyle(style)
+                },
+                onDismiss = { showStylePicker = false },
+            )
+        }
         return
     }
     if (isModernUi()) {
@@ -249,7 +260,7 @@ fun HomeScreen(
             onSelectCategory = onSelectCategory,
             onSelectFilter = onSelectFilter,
             onToggleFilters = onToggleFilters,
-            onCycleStyle = onCycleStyle,
+            onCycleStyle = { showStylePicker = true },
             onLoadMore = onLoadMore,
             onRefresh = onRefresh,
             onSwitchSite = onSwitchSite,
@@ -260,6 +271,16 @@ fun HomeScreen(
             onHistory = onHistory,
             onFavorite = onFavorite,
         )
+        if (showStylePicker) {
+            DisplayStyleSheet(
+                selected = state.displayStyle,
+                onPick = { style ->
+                    showStylePicker = false
+                    onSelectStyle(style)
+                },
+                onDismiss = { showStylePicker = false },
+            )
+        }
         return
     }
     val scheme = MaterialTheme.colorScheme
@@ -333,7 +354,7 @@ fun HomeScreen(
                 onSelectCategory = onSelectCategory,
                 onSelectFilter = onSelectFilter,
                 onToggleFilters = onToggleFilters,
-                onCycleStyle = onCycleStyle,
+                onCycleStyle = { showStylePicker = true },
                 onLoadMore = onLoadMore,
                 onRefresh = onRefresh,
                 onOpenCategories = { showCategories = true },
@@ -378,6 +399,17 @@ fun HomeScreen(
                 if (typeId != state.selectedTypeId) onSelectCategory(typeId)
             },
             onDismiss = { showCategories = false },
+        )
+    }
+
+    if (showStylePicker) {
+        DisplayStyleSheet(
+            selected = state.displayStyle,
+            onPick = { style ->
+                showStylePicker = false
+                onSelectStyle(style)
+            },
+            onDismiss = { showStylePicker = false },
         )
     }
 }

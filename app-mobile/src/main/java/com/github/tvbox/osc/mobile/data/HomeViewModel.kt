@@ -269,13 +269,6 @@ class HomeViewModel : ViewModel() {
         if (key.isNotEmpty()) Hawk.put(showFiltersKey(key), next)
     }
 
-    /** 点样式按钮：按枚举顺序切到下一个 */
-    fun cycleDisplayStyle() {
-        val styles = ListDisplayStyle.entries
-        val next = styles[(styles.indexOf(_state.value.displayStyle) + 1) % styles.size]
-        setDisplayStyle(next)
-    }
-
     /** 手动切样式只记到当前站源身上，换源回各自上次的选择 */
     fun setDisplayStyle(style: ListDisplayStyle) {
         _state.update { it.copy(displayStyle = style, manualStyle = true) }

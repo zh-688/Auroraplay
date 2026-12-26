@@ -686,14 +686,7 @@ fun MobileRoot() {
                                 onSelectCategory = homeVm::selectCategory,
                                 onSelectFilter = homeVm::selectFilter,
                                 onToggleFilters = homeVm::toggleFilters,
-                                onCycleStyle = {
-                                    homeVm.cycleDisplayStyle()
-                                    Toast.makeText(
-                                        context,
-                                        "切换显示样式: ${homeVm.state.value.displayStyle.toastLabel}",
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                },
+                                onSelectStyle = homeVm::setDisplayStyle,
                                 onLoadMore = homeVm::loadMore,
                                 onRefresh = homeVm::refresh,
                                 onSwitchSite = { key -> homeVm.switchSiteByKey(key) },
