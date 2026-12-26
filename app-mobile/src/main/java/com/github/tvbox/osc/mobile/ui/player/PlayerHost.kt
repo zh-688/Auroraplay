@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.AltRoute
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -1158,7 +1159,7 @@ private fun FullscreenChrome(
             }
         }
     }
-        // 四区角落行：按钮拖到哪区显示在哪个角，组内按用户顺序，可横滑
+        // 六区分区行/列：按钮拖到哪区显示在哪，组内按用户顺序，四角横滑、两侧竖滑
         val zoneMaxWidth = (config.screenWidthDp * 0.46f).coerceIn(150f, 460f).dp
         ClassicZoneRow(
             zone = PlaybackPrefs.ChromeZone.TOP_LEFT, session = session, compact = compact,
@@ -1175,6 +1176,24 @@ private fun FullscreenChrome(
             onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
             onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = statusTop + 72.dp).widthIn(max = zoneMaxWidth),
+        )
+        ClassicZoneColumn(
+            zone = PlaybackPrefs.ChromeZone.MID_LEFT, session = session, compact = compact,
+            title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
+            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp)
+                .heightIn(max = (config.screenHeightDp * 0.52f).dp).widthIn(max = 160.dp),
+        )
+        ClassicZoneColumn(
+            zone = PlaybackPrefs.ChromeZone.MID_RIGHT, session = session, compact = compact,
+            title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
+            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp)
+                .heightIn(max = (config.screenHeightDp * 0.52f).dp).widthIn(max = 160.dp),
         )
         ClassicZoneRow(
             zone = PlaybackPrefs.ChromeZone.BOTTOM_LEFT, session = session, compact = compact,
@@ -1196,7 +1215,7 @@ private fun FullscreenChrome(
 }
 
 
-/** 经典全屏四区角落行：一区一行横滑，按钮按设置页组内顺序 */
+/** 经典全屏四角分区行：一区一行横滑，按钮按设置页组内顺序 */
 @Composable
 private fun ClassicZoneRow(
     zone: PlaybackPrefs.ChromeZone,
@@ -1239,7 +1258,50 @@ private fun ClassicZoneRow(
     }
 }
 
-/** 经典样式下任意按钮的统一渲染，拖到哪个角都长这样 */
+/** 经典全屏左中/右中分区列：屏幕两侧居中竖列，可竖滑，按钮按设置页组内顺序 */
+@Composable
+private fun ClassicZoneColumn(
+    zone: PlaybackPrefs.ChromeZone,
+    session: PlayerSession,
+    compact: Boolean,
+    title: String,
+    episodeName: String,
+    meta: String,
+    clock: String,
+    battery: Int,
+    hasPrev: Boolean,
+    hasNext: Boolean,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onToggleFullscreen: () -> Unit,
+    onLock: () -> Unit,
+    onPip: () -> Unit,
+    onOpen: (PlayerSheet) -> Unit,
+    onDanmakuSearch: () -> Unit,
+    onScreenshot: () -> Unit,
+    onRotate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val buttons = PlaybackPrefs.chromeZoneButtons(zone).filter { PlaybackPrefs.chromeVisible(it) }
+    if (buttons.isEmpty()) return
+    Column(
+        modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        buttons.forEach { button ->
+            ClassicZoneButton(
+                button = button, session = session, compact = compact,
+                title = title, episodeName = episodeName, meta = meta, clock = clock, battery = battery,
+                hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+                onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+                onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+            )
+        }
+    }
+}
+
+/** 经典样式下任意按钮的统一渲染，拖到哪区都长这样 */
 @Composable
 private fun ClassicZoneButton(
     button: PlaybackPrefs.ChromeButton,
@@ -1378,7 +1440,7 @@ private fun ClassicZoneButton(
     }
 }
 
-/** 全屏中央：主键 58（上下集/快退快进在四区行里） */
+/** 全屏中央：主键 58（上下集/快退快进在分区行/列里） */
 @Composable
 private fun FullscreenTransport(
     session: PlayerSession,

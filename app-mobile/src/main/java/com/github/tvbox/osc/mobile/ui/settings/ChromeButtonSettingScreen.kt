@@ -32,8 +32,8 @@ import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
 
 /**
  * 设置 → 播放设置 → 播放界面按钮：开关显隐 + 按住手柄拖动。
- * 按全屏四区（左上/右上/左下/右下）小标题分组，拖过小标题即换区，
- * 播放界面对应角落按组内顺序显示；非全屏保持原排布，只受开关和顺序影响。
+ * 按全屏六区（左上/右上/左中/右中/左下/右下）小标题分组，拖过小标题即换区，
+ * 播放界面对应位置按组内顺序显示（左中/右中是两侧竖列）；非全屏保持原排布，只受开关和顺序影响。
  */
 @Composable
 fun ChromeButtonSettingScreen(onBack: () -> Unit) {
@@ -119,7 +119,7 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
             SettingsGroup(
                 title = zone.label,
                 footer = if (zone == PlaybackPrefs.ChromeZone.BOTTOM_RIGHT) {
-                    "按住右侧手柄上下拖动：组内拖动调顺序，拖过小标题换到对应角落，全屏经典与影院共用；" +
+                    "按住右侧手柄上下拖动：组内拖动调顺序，拖过小标题换到对应位置（左中/右中在屏幕两侧竖排），全屏经典与影院共用；" +
                         "非全屏保持原排布。关掉的按钮不再显示，返回、播放/暂停、进度条始终保留。"
                 } else {
                     null

@@ -393,7 +393,7 @@ internal fun CinemaFullscreenChrome(
             }
         }
 
-        // 四区角落行：按钮拖到哪区显示在哪个角，组内按用户顺序，可横滑
+        // 六区分区行/列：按钮拖到哪区显示在哪，组内按用户顺序，四角横滑、两侧竖滑
         val zoneMaxWidth = (config.screenWidthDp * 0.46f).coerceIn(150f, 460f).dp
         CinemaZoneRow(
             zone = PlaybackPrefs.ChromeZone.TOP_LEFT, session = session,
@@ -410,6 +410,24 @@ internal fun CinemaFullscreenChrome(
             onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
             onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
             modifier = Modifier.align(Alignment.TopEnd).padding(end = side, top = barTop + 52.dp).widthIn(max = zoneMaxWidth),
+        )
+        CinemaZoneColumn(
+            zone = PlaybackPrefs.ChromeZone.MID_LEFT, session = session,
+            title = title, episodeName = episodeName, meta = meta,
+            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = side)
+                .heightIn(max = (config.screenHeightDp * 0.52f).dp).widthIn(max = 160.dp),
+        )
+        CinemaZoneColumn(
+            zone = PlaybackPrefs.ChromeZone.MID_RIGHT, session = session,
+            title = title, episodeName = episodeName, meta = meta,
+            hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+            onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+            onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = side)
+                .heightIn(max = (config.screenHeightDp * 0.52f).dp).widthIn(max = 160.dp),
         )
         CinemaZoneRow(
             zone = PlaybackPrefs.ChromeZone.BOTTOM_LEFT, session = session,
@@ -431,7 +449,7 @@ internal fun CinemaFullscreenChrome(
 }
 
 
-/** 影院全屏四区角落行：一区一玻璃胶囊横滑，按钮按设置页组内顺序 */
+/** 影院全屏四角分区行：一区一玻璃胶囊横滑，按钮按设置页组内顺序 */
 @Composable
 private fun CinemaZoneRow(
     zone: PlaybackPrefs.ChromeZone,
@@ -474,7 +492,53 @@ private fun CinemaZoneRow(
     }
 }
 
-/** 影院样式下任意按钮的统一渲染，拖到哪个角都长这样 */
+/** 影院全屏左中/右中分区列：屏幕两侧居中一玻璃胶囊竖列，可竖滑，按钮按设置页组内顺序 */
+@Composable
+private fun CinemaZoneColumn(
+    zone: PlaybackPrefs.ChromeZone,
+    session: PlayerSession,
+    title: String,
+    episodeName: String,
+    meta: String,
+    hasPrev: Boolean,
+    hasNext: Boolean,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onToggleFullscreen: () -> Unit,
+    onLock: () -> Unit,
+    onPip: () -> Unit,
+    onOpen: (PlayerSheet) -> Unit,
+    onDanmakuSearch: () -> Unit,
+    onScreenshot: () -> Unit,
+    onRotate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val buttons = PlaybackPrefs.chromeZoneButtons(zone).filter { PlaybackPrefs.chromeVisible(it) }
+    if (buttons.isEmpty()) return
+    Box(modifier) {
+        Column(
+            Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(GlassFill)
+                .border(0.5.dp, GlassEdge, RoundedCornerShape(999.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            buttons.forEach { button ->
+                CinemaZoneButton(
+                    button = button, session = session,
+                    title = title, episodeName = episodeName, meta = meta,
+                    hasPrev = hasPrev, hasNext = hasNext, onPrev = onPrev, onNext = onNext,
+                    onToggleFullscreen = onToggleFullscreen, onLock = onLock, onPip = onPip, onOpen = onOpen,
+                    onDanmakuSearch = onDanmakuSearch, onScreenshot = onScreenshot, onRotate = onRotate,
+                )
+            }
+        }
+    }
+}
+
+/** 影院样式下任意按钮的统一渲染，拖到哪区都长这样 */
 @Composable
 private fun CinemaZoneButton(
     button: PlaybackPrefs.ChromeButton,

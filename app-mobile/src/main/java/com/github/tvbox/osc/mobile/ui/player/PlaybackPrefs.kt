@@ -44,10 +44,12 @@ object PlaybackPrefs {
     private const val KEY_PARAMS_ON = "mobile_params_osd_on"
     private const val KEY_PARAMS_SHOWN = "mobile_params_osd_shown"
 
-    /** 全屏播放界面四区：按钮拖到哪区就显示在哪个角，经典与影院共用 */
+    /** 全屏播放界面六区：按钮拖到哪区就显示在哪个位置，经典与影院共用 */
     enum class ChromeZone(val key: String, val label: String) {
         TOP_LEFT("tl", "左上"),
         TOP_RIGHT("tr", "右上"),
+        MID_LEFT("ml", "左中"),
+        MID_RIGHT("mr", "右中"),
         BOTTOM_LEFT("bl", "左下"),
         BOTTOM_RIGHT("br", "右下"),
     }
