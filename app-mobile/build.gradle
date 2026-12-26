@@ -32,7 +32,8 @@ android {
     defaultConfig {
         missingDimensionStrategy 'playbackEngine', 'media3'
         applicationId 'com.zh.auroraplay'
-        targetSdk 28
+        // targetSdk 36 测试批（2026-12-26）：由 28 一次跨到 36 验证，37 的局域网权限单独一批；回滚 revert 本提交即可
+        targetSdk 36
         versionName '1.0.0'
         versionCode productPackageVersionCode(versionName)
         multiDexEnabled true

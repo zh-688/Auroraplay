@@ -10,6 +10,17 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- targetSdk 33+ 通知是运行时权限；后台播放开时才申请，拒绝也照常后台播，只是通知栏不显示 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- targetSdk 30+ 包可见性：第三方播放器探测（PlayerHelper/MX/VLC/Kodi/Reex）不声明就查不到已装的播放器 -->
+    <queries>
+        <package android:name="com.mxtech.videoplayer.pro" />
+        <package android:name="com.mxtech.videoplayer.ad" />
+        <package android:name="org.videolan.vlc" />
+        <package android:name="org.xbmc.kodi" />
+        <package android:name="xyz.re.player.ex" />
+    </queries>
 
     <application
         android:name=".MobileApp"

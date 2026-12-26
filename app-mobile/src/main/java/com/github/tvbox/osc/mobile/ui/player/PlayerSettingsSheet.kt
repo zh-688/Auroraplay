@@ -4,8 +4,14 @@ import com.github.tvbox.osc.mobile.ui.AppToast
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -62,6 +68,11 @@ internal fun PlayerSettingsPanel(
     visible: Boolean = true,
 ) {
     var page by remember { mutableStateOf(SettingsPage.Root) }
+    val panelContext = LocalContext.current
+    // targetSdk 33+ 通知运行时权限：开后台播放时申请；拒绝不拦后台播放，只是通知栏不显示媒体通知
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
     val back: (() -> Unit)? = if (page == SettingsPage.Root) null else ({ page = SettingsPage.Root })
 
     // 子页下钻：与页面推入同一规范的方向性滑动
@@ -102,7 +113,16 @@ internal fun PlayerSettingsPanel(
                 if (session.canMirror) PanelChip("左右翻转", session.mirrored) { session.toggleMirror() }
                 if (session.canMirror) PanelChip("上下翻转", session.flipY) { session.toggleFlipY() }
                 PanelChip("听视频", session.audioOnly) { session.toggleAudioOnly() }
-                PanelChip("后台播放", session.backgroundPlayback) { session.toggleBackgroundPlayback() }
+                PanelChip("后台播放", session.backgroundPlayback) {
+                    if (!session.backgroundPlayback &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(panelContext, Manifest.permission.POST_NOTIFICATIONS) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    session.toggleBackgroundPlayback()
+                }
             }
 
             PanelRow("播放顺序", detail = session.repeat.label, icon = Icons.Rounded.Repeat) {
