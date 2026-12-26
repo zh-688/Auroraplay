@@ -65,8 +65,7 @@ public class ExoPlayer extends ExoMediaPlayer {
     @Override
     public void initPlayer() {
         com.github.tvbox.osc.security.ExecutionGuard.require("media3");
-        setDecodeModes(Hawk.get(AUDIO_DECODE_KEY, Hawk.get(HawkConfig.EXO_FFMPEG_AUDIO, false)
-                        ? MobileDecodeTrackSelector.SOFTWARE : MobileDecodeTrackSelector.AUTO),
+        setDecodeModes(Hawk.get(AUDIO_DECODE_KEY, MobileDecodeTrackSelector.AUTO),
                 Hawk.get(VIDEO_DECODE_KEY, MobileDecodeTrackSelector.AUTO));
         super.initPlayer();
         mInternalPlayer.setTextOffsetMs(internalSubtitleDelayUs / 1000);
