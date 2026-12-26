@@ -1,7 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.theme
 
 import android.view.Window
-import android.os.Build
 import android.graphics.Color
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
@@ -21,7 +20,7 @@ private object SystemBarVisibilityRequests {
         val navigationVisible = insets?.isVisible(WindowInsetsCompat.Type.navigationBars()) ?: true
         val behavior = controller.systemBarsBehavior
         @Suppress("DEPRECATION") val statusColor = window.statusBarColor
-        val statusContrast = if (Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced else false
+        val statusContrast = window.isStatusBarContrastEnforced
         val hidden = mutableSetOf<Any>()
         val transparentStatus = mutableSetOf<Any>()
     }
@@ -48,9 +47,7 @@ private object SystemBarVisibilityRequests {
     private fun apply(window: Window, owners: Owners) {
         val transparent = owners.transparentStatus.isNotEmpty()
         window.statusBarColor = if (transparent) Color.TRANSPARENT else owners.statusColor
-        if (Build.VERSION.SDK_INT >= 29) {
-            window.isStatusBarContrastEnforced = if (transparent) false else owners.statusContrast
-        }
+        window.isStatusBarContrastEnforced = if (transparent) false else owners.statusContrast
         if (owners.hidden.isNotEmpty()) {
             owners.controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             owners.controller.hide(WindowInsetsCompat.Type.systemBars())

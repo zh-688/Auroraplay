@@ -265,11 +265,7 @@ public final class DiagnosticLogger {
     }
 
     private static long versionCodeOf(PackageInfo info) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            return info.getLongVersionCode();
-        }
-        //noinspection deprecation
-        return info.versionCode;
+        return info.getLongVersionCode();
     }
 
     private static void purgeOldCrashLogsQuietly() {

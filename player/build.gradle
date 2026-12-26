@@ -6,7 +6,8 @@ android {
     compileSdk 37
     namespace 'com.github.tvbox.osc.player'
     defaultConfig {
-        minSdk 19
+        // 与 app 统一 minSdk 29（Android 10）
+        minSdk 29
         targetSdk 36
     }
 
@@ -14,7 +15,6 @@ android {
     productFlavors {
         media3 {
             dimension "playbackEngine"
-            minSdk 23
         }
     }
 

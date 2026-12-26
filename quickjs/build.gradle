@@ -10,7 +10,8 @@ android {
     }
 
     defaultConfig {
-        minSdk 19
+        // 与 app 统一 minSdk 29（Android 10）
+        minSdk 29
         targetSdk 36
     }
 

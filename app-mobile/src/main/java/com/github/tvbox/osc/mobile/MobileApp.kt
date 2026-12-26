@@ -58,13 +58,9 @@ class MobileApp : App() {
                     add(OkHttpNetworkFetcherFactory(callFactory = { OkHttpImageCallFactory }))
                     // assets 里的 SVG 直接按原文件渲染
                     add(coil3.svg.SvgDecoder.Factory())
-                    // Android 9+ 的 GIF / 动图 WebP 用系统解码器。不能先注册 GifDecoder：
+                    // GIF / 动图 WebP 用系统解码器（minSdk 29 恒可用）。不能先注册 GifDecoder：
                     // 它会抢先接管 GIF，MovieDrawable 在极小绘制边界下可能创建出 0 尺寸位图。
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-                        add(coil3.gif.AnimatedImageDecoder.Factory())
-                    } else {
-                        add(coil3.gif.GifDecoder.Factory())
-                    }
+                    add(coil3.gif.AnimatedImageDecoder.Factory())
                 }
                 .build()
         }

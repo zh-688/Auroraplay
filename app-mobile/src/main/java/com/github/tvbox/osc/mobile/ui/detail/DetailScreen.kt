@@ -1309,9 +1309,7 @@ private fun IntroDetailSheet(
                 dialogWindow?.let { window ->
                     @Suppress("DEPRECATION")
                     window.navigationBarColor = android.graphics.Color.TRANSPARENT
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                        window.isNavigationBarContrastEnforced = false
-                    }
+                    window.isNavigationBarContrastEnforced = false
                     WindowCompat.getInsetsController(window, window.decorView)
                         .isAppearanceLightNavigationBars = !scheme.surface.isDarkTone()
                 }

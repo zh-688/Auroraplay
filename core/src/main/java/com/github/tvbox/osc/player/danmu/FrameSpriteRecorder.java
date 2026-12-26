@@ -7,14 +7,11 @@ import android.graphics.Paint;
 import android.graphics.RecordingCanvas;
 import android.graphics.Rect;
 import android.graphics.RenderNode;
-import android.os.Build;
 import android.text.TextPaint;
 
-import androidx.annotation.RequiresApi;
-
 /**
- * 测量并录制弹幕：一条弹幕的字、描边、配色和特效底板画一次，存成 RenderNode（Android 10+，
- * 合成层由 GPU 按亚像素平移）或开了过滤的位图（更低版本）。
+ * 测量并录制弹幕：一条弹幕的字、描边、配色和特效底板画一次，存成 RenderNode
+ * （合成层由 GPU 按亚像素平移）；画布非硬件加速时退回开了过滤的位图。
  *
  * 只在当前宿主的引擎线程使用。
  */
@@ -37,12 +34,11 @@ final class FrameSpriteRecorder {
     private final long maxReplacementPixels = Math.max(maxRecordedPixels,
             Math.min(16L * 1024L * 1024L, Runtime.getRuntime().maxMemory() / 16L));
     private long recordedPixels;
-    private boolean useNodes;
+    private boolean useNodes = true;
 
     FrameSpriteRecorder(float density) {
         // 与旧解析器一致：字号 × max(1, density - 0.6)
         sizeFactor = Math.max(1.0f, density - 0.6f);
-        useNodes = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
     }
 
     boolean usesNodes() {
@@ -161,7 +157,7 @@ final class FrameSpriteRecorder {
         s.contentHeight = h;
         try {
             if (useNodes) {
-                s.node = Api29.record(this, s, config, w, h, w <= MAX_LAYER_SIZE);
+                s.node = NodeOps.record(this, s, config, w, h, w <= MAX_LAYER_SIZE);
             } else {
                 s.bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
                 // 录制尺寸已经是画布像素，避免宿主 density 不同时 drawBitmap 再缩放一次。
@@ -181,8 +177,8 @@ final class FrameSpriteRecorder {
 
     void release(FrameSprite s) {
         if (s.recorded) recordedPixels -= pixelCost(s);
-        if (s.node != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            Api29.discard(s.node);
+        if (s.node != null) {
+            NodeOps.discard(s.node);
         }
         s.node = null;
         if (s.bitmap != null) {
@@ -301,8 +297,7 @@ final class FrameSpriteRecorder {
         return Color.rgb(r / n, g / n, b / n);
     }
 
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private static final class Api29 {
+    private static final class NodeOps {
         static Object record(FrameSpriteRecorder recorder, FrameSprite s, FrameConfig config,
                              int w, int h, boolean layer) {
             RenderNode node = new RenderNode("danmaku");
@@ -339,6 +334,6 @@ final class FrameSpriteRecorder {
     }
 
     static void drawNode(Canvas canvas, Object node, float alpha) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Api29.draw(canvas, node, alpha);
+        NodeOps.draw(canvas, node, alpha);
     }
 }

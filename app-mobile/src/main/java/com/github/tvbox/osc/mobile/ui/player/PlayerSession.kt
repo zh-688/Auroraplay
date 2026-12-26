@@ -1444,12 +1444,10 @@ class PlayerSession(context: Context) {
         val values = android.content.ContentValues().apply {
             put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
             put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                put(
-                    android.provider.MediaStore.Images.Media.RELATIVE_PATH,
-                    android.os.Environment.DIRECTORY_PICTURES + "/拾光",
-                )
-            }
+            put(
+                android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+                android.os.Environment.DIRECTORY_PICTURES + "/拾光",
+            )
         }
         val uri = appContext.contentResolver.insert(
             android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,

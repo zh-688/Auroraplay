@@ -431,7 +431,7 @@ fun ApiConfigScreen(
                             }
                         } else {
                             storagePermissionsLauncher.launch(
-                                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE),
                             )
                         }
                     }) { Text("去授权") }

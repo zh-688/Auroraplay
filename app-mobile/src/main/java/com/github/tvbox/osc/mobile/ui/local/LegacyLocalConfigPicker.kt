@@ -172,7 +172,7 @@ internal fun rememberLegacyLocalConfigPicker(
                             }
                         } else {
                             runCatching {
-                                permissions.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
+                                permissions.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE))
                             }.onFailure {
                                 permissionError = "无法请求存储权限，请到系统设置中为此应用开启存储权限。"
                             }

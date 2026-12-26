@@ -11,7 +11,8 @@ android {
     }
 
     defaultConfig {
-        minSdk 19
+        // 与 app 统一 minSdk 29（Android 10）
+        minSdk 29
         targetSdk 36
         multiDexEnabled true
         //设置room的Schema的位置
@@ -26,11 +27,9 @@ android {
     productFlavors {
         media3 {
             dimension "playbackEngine"
-            minSdk 23
         }
         universal {
             dimension "mode"
-            minSdk 24
             ndk {
                 // Build Python and native runtime plugins for both ARM ABIs.
                 abiFilters 'arm64-v8a'
