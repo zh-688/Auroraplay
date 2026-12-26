@@ -424,16 +424,7 @@ public class ExoPlayer extends ExoMediaPlayer {
             channelLabel = fmt.channelCount + " \u58f0\u9053";
         }
 
-        String codec = "";
-        if (fmt.codecs != null && !fmt.codecs.isEmpty()) {
-            codec = fmt.codecs.toUpperCase();
-        }
-        if (fmt.sampleMimeType != null && fmt.sampleMimeType.contains("/")) {
-            String mime = fmt.sampleMimeType.substring(fmt.sampleMimeType.indexOf('/') + 1);
-            if (codec.isEmpty()) {
-                codec = mime.toUpperCase();
-            }
-        }
+        String codec = shortCodecLabel(fmt);
         StringBuilder builder = new StringBuilder();
         appendPart(builder, fmt.label);
         appendPart(builder, codec);
@@ -448,13 +439,21 @@ public class ExoPlayer extends ExoMediaPlayer {
         if (fmt.width > 0 && fmt.height > 0) {
             appendPart(builder, fmt.width + "x" + fmt.height);
         }
-        if (fmt.codecs != null && !fmt.codecs.isEmpty()) {
-            appendPart(builder, fmt.codecs.toUpperCase());
-        } else if (fmt.sampleMimeType != null && fmt.sampleMimeType.contains("/")) {
-            appendPart(builder, fmt.sampleMimeType.substring(fmt.sampleMimeType.indexOf('/') + 1).toUpperCase());
-        }
-        appendPart(builder, bitrateLabel(fmt));
+        appendPart(builder, shortCodecLabel(fmt));
+        appendPart(builder, videoBitrateLabel(fmt));
         return builder.toString();
+    }
+
+    /** 视轨码率：声明值优先；无声明时当前选中轨用分片实测兜底并标注。 */
+    private String videoBitrateLabel(Format fmt) {
+        String declared = bitrateLabel(fmt);
+        if (!declared.isEmpty()) return declared;
+        if (!isCurrentTrackSelected(fmt, C.TRACK_TYPE_VIDEO)) return "";
+        long measured = measuredBitrateBps();
+        if (measured <= 0) return "";
+        return measured >= 1_000_000
+                ? String.format(java.util.Locale.ROOT, "%.2f Mbps（实测）", measured / 1_000_000d)
+                : (measured / 1000) + " Kbps（实测）";
     }
 
     private static String bitrateLabel(Format fmt) {

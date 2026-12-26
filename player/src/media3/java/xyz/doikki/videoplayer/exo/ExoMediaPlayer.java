@@ -250,11 +250,32 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         if (value != null && !value.isEmpty()) info.put(key, value);
     }
 
+    /** 分片实测码率，供视轨名在无声明值时兜底（仅当前选中轨有样本）。 */
+    protected final long measuredBitrateBps() { return mDiagnostics.measuredBitrateBps(); }
+
     private static String codecLabel(Format format) {
-        String mime = format.sampleMimeType;
-        String name = mime == null ? "未知"
-                : mime.substring(mime.indexOf('/') + 1).toUpperCase(java.util.Locale.ROOT);
-        return format.codecs == null ? name : name + " (" + format.codecs + ")";
+        String name = shortCodecLabel(format);
+        return name.isEmpty() ? "未知" : name;
+    }
+
+    /** 编码短名：avc1.640028→AVC、mp4a.40.2→AAC，不带 profile 长串。 */
+    public static String shortCodecLabel(Format format) {
+        String raw = format.codecs != null && !format.codecs.isEmpty() ? format.codecs
+                : format.sampleMimeType == null ? ""
+                : format.sampleMimeType.substring(format.sampleMimeType.indexOf('/') + 1);
+        String c = raw.trim().toLowerCase(java.util.Locale.ROOT);
+        if (c.isEmpty()) return "";
+        if (c.startsWith("avc")) return "AVC";
+        if (c.startsWith("hev") || c.startsWith("hvc")) return "HEVC";
+        if (c.startsWith("vp09") || c.startsWith("vp9")) return "VP9";
+        if (c.startsWith("vp08") || c.startsWith("vp8")) return "VP8";
+        if (c.startsWith("av01") || c.equals("av1")) return "AV1";
+        if (c.startsWith("mp4a")) return "AAC";
+        if (c.startsWith("ec-3") || c.startsWith("eac3")) return "E-AC3";
+        if (c.startsWith("ac-3") || c.startsWith("ac3")) return "AC3";
+        if (c.startsWith("mp4v")) return "MPEG-4";
+        int dot = c.indexOf('.');
+        return (dot > 0 ? c.substring(0, dot) : c).toUpperCase(java.util.Locale.ROOT);
     }
 
     private static String trimNumber(float value) {
