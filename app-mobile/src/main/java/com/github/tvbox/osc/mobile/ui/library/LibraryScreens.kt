@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.library
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.github.tvbox.osc.cache.RoomDataManger
@@ -33,6 +34,8 @@ fun HistoryScreen(
     historyApi: String = RoomDataManger.currentHistoryApi(),
 ) {
     val state by vm.state.collectAsState()
+    // 历史改为进页面才订阅（冷启动不预加载）；接口切换时这里按新接口重新订阅。
+    LaunchedEffect(historyApi) { vm.loadHistory(historyApi) }
     if (state.historyApi == historyApi) CinemaHistoryScreen(vm, onBack, onOpenHistory)
 }
 

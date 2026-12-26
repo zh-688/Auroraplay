@@ -114,6 +114,8 @@ class SearchViewModel : ViewModel() {
 
     private var suggestJob: kotlinx.coroutines.Job? = null
     private var trendingJob: kotlinx.coroutines.Job? = null
+    private var trendingLoadingCat: Int? = null
+    private var trendingLoadedCat: Int? = null
     private val resultOrder = HashMap<String, Int>()
     private val orderCounter = AtomicInteger(0)
     private val trendingCache = HashMap<Int, List<TrendingGroup>>()
@@ -147,7 +149,8 @@ class SearchViewModel : ViewModel() {
                 onlyDefaultSource = Hawk.get(ONLY_DEFAULT_KEY, false),
             )
         }
-        loadTrending()
+        // 热榜不在 init 拉：这个 ViewModel 根部一启动就建，提前拉会和首页抢网络。
+        // 进搜索页时由 MobileRoot 调 ensureTrendingLoaded()。
     }
 
     // ---- 输入与建议 ----
@@ -631,46 +634,68 @@ class SearchViewModel : ViewModel() {
         _state.update { it.copy(trendingGroupKey = key) }
     }
 
+    /** 进搜索页时调用：当前分类已拉到或正在拉就不重复请求。 */
+    fun ensureTrendingLoaded() {
+        val cat = _state.value.trendingCat
+        if (trendingLoadedCat == cat && _state.value.trending.groups.any { it.items.isNotEmpty() }) return
+        loadTrending()
+    }
+
     fun loadTrending(forceRefresh: Boolean = false) {
         val cat = _state.value.trendingCat
+        if (!forceRefresh && trendingJob?.isActive == true && trendingLoadingCat == cat) return
         trendingJob?.cancel()
-        val hasData = _state.value.trending.groups.any { it.items.isNotEmpty() }
+        trendingLoadingCat = cat
+        val hasData = trendingLoadedCat == cat && _state.value.trending.groups.any { it.items.isNotEmpty() }
         trendingJob = viewModelScope.launch {
-            _state.update { it.copy(trending = it.trending.copy(loading = !hasData, error = false), trendingSwitching = hasData) }
-            val groups = withContext(Dispatchers.IO) {
-                trendingCache[cat]?.takeIf { !forceRefresh } ?: run {
+            try {
+                _state.update { it.copy(trending = it.trending.copy(loading = !hasData, error = false), trendingSwitching = hasData) }
+                val cached = trendingCache[cat]?.takeIf { groups -> groups.any { it.items.isNotEmpty() } }
+                val groups = if (cached != null && !forceRefresh) {
+                    cached
+                } else {
                     val fetched = fetchTrending(cat)
-                    trendingCache[cat] = fetched
-                    fetched
+                    if (fetched.any { it.items.isNotEmpty() }) {
+                        // 只缓存非空结果：一次失败/空榜不能把这个分类永久钉成空的，
+                        // 下次进搜索页还要能重试。
+                        trendingCache[cat] = fetched
+                        fetched
+                    } else {
+                        // 强制刷新失败时保留旧榜，不把用户正在看的内容清掉。
+                        cached ?: fetched
+                    }
                 }
-            }
-            val visible = groups.filter { it.items.isNotEmpty() }
-            _state.update {
-                val keepGroup = visible.any { g -> g.key == it.trendingGroupKey }
-                it.copy(
-                    trending = TrendingState(loading = false, error = visible.isEmpty(), groups = visible),
-                    trendingGroupKey = when {
-                        keepGroup -> it.trendingGroupKey
-                        visible.isNotEmpty() -> visible.first().key
-                        else -> ""
-                    },
-                    trendingSwitching = false,
-                )
+                val visible = groups.filter { it.items.isNotEmpty() }
+                if (visible.isNotEmpty()) trendingLoadedCat = cat
+                _state.update {
+                    // 切分类后旧请求迟到返回，不能覆盖当前分类
+                    if (it.trendingCat != cat) return@update it
+                    val keepGroup = visible.any { g -> g.key == it.trendingGroupKey }
+                    it.copy(
+                        trending = TrendingState(loading = false, error = visible.isEmpty(), groups = visible),
+                        trendingGroupKey = when {
+                            keepGroup -> it.trendingGroupKey
+                            visible.isNotEmpty() -> visible.first().key
+                            else -> ""
+                        },
+                        trendingSwitching = false,
+                    )
+                }
+            } finally {
+                if (trendingLoadingCat == cat) trendingLoadingCat = null
             }
         }
     }
 
-    private fun fetchTrending(cat: Int): List<TrendingGroup> = runCatching {
-        val tasks = listOf(
-            "alpha" to { fetchKomectTrending(cat) },
-            "gamma" to { fetchQuarkTrending(cat) },
-        )
-        val labels = mapOf("alpha" to "榜单A", "gamma" to "榜单C")
-        tasks.mapNotNull { (key, fetch) ->
-            val items = runCatching(fetch).getOrDefault(emptyList())
-            if (items.isEmpty()) null else TrendingGroup(key, labels[key] ?: key, items.take(60))
-        }
-    }.getOrDefault(emptyList())
+    /** 两个榜单源并行拉（以前串行，慢的那个要等快的先超时/返回），顺序仍是 A 在前、C 在后。 */
+    private suspend fun fetchTrending(cat: Int): List<TrendingGroup> = coroutineScope {
+        val alpha = async(Dispatchers.IO) { runCatching { fetchKomectTrending(cat) }.getOrDefault(emptyList()) }
+        val gamma = async(Dispatchers.IO) { runCatching { fetchQuarkTrending(cat) }.getOrDefault(emptyList()) }
+        listOf(
+            TrendingGroup("alpha", "榜单A", alpha.await().take(60)),
+            TrendingGroup("gamma", "榜单C", gamma.await().take(60)),
+        ).filter { it.items.isNotEmpty() }
+    }
 
     private fun fetchKomectTrending(cat: Int): List<TrendingItem> {
         val contentType = when (cat) {

@@ -252,7 +252,7 @@ fun MobileRoot() {
     val activeApiUrl by apiVm.activeUrl.collectAsStateWithLifecycle()
     val searchVm: com.github.tvbox.osc.mobile.data.SearchViewModel = viewModel()
     val libraryVm: com.github.tvbox.osc.mobile.data.LibraryViewModel = viewModel()
-    LaunchedEffect(activeApiUrl) { libraryVm.loadHistory(activeApiUrl.trim()) }
+    // 历史/收藏不在根部预加载：进对应页面时才订阅 Room，冷启动先把资源留给首页。
     val vodLinkVm: com.github.tvbox.osc.mobile.data.VodLinkCategoryViewModel = viewModel()
     val vodLinkState by vodLinkVm.state.collectAsStateWithLifecycle()
     val browseVm: com.github.tvbox.osc.mobile.data.FolderBrowseViewModel = viewModel()
@@ -320,7 +320,11 @@ fun MobileRoot() {
 
     // 搜索只在搜索页跑：进详情/离开就暂停，回来续跑
     LaunchedEffect(page) {
-        if (page == Page.Search) searchVm.resumeSearch() else searchVm.pauseSearch()
+        if (page == Page.Search) {
+            // 热榜进搜索页才拉，冷启动不和首页抢网络；已拉到则直接用缓存。
+            searchVm.ensureTrendingLoaded()
+            searchVm.resumeSearch()
+        } else searchVm.pauseSearch()
     }
 
     val openVodDetail: (VodItem) -> Unit = { item ->

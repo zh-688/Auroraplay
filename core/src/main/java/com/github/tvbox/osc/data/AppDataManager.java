@@ -7,10 +7,6 @@ import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
 import com.github.tvbox.osc.base.App;
-import com.github.tvbox.osc.util.FileUtils;
-
-import java.io.File;
-import java.io.IOException;
 
 
 /**
@@ -60,7 +56,10 @@ public class AppDataManager {
         synchronized (AppDataManager.class) {
             if (dbInstance == null)
                 dbInstance = Room.databaseBuilder(App.getInstance(), AppDataBase.class, dbPath())
-                    .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+                    // WAL：播放 checkpoint 写历史时不阻塞历史/收藏的读，写也少 fsync。
+                    // 本地备份走事务内 JSON 导出/恢复（LocalBackupManager），不复制数据库
+                    // 文件，所以 WAL 里未 checkpoint 的数据不会漏备份。
+                    .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                     .addMigrations(MIGRATION_1_2)
                     .addCallback(new RoomDatabase.Callback() {
                         @Override
@@ -74,40 +73,12 @@ public class AppDataManager {
                             super.onOpen(db);
 //                        LOG.i("数据库打开成功");
                         }
-                        }).allowMainThreadQueries()//可以在主线程操作
+                        // 暂时保留：播放器 ProgressManager 是同步接口（起播取进度、暂停存
+                        // 进度都在主线程按主键查/写一行 cache），直接删掉会崩。历史/收藏/
+                        // 详情的读写已在 IO 线程；等 ProgressManager 改异步预加载再移除。
+                        }).allowMainThreadQueries()
                         .build();
             return dbInstance;
         }
-    }
-
-    public static boolean backup(File path) throws IOException {
-        if (dbInstance != null && dbInstance.isOpen()) {
-            dbInstance.close();
-        }
-        // 关掉后置空，下次 get() 重建，不把已关闭的实例再发出去
-        dbInstance = null;
-        File db = App.getInstance().getDatabasePath(dbPath());
-        if (db.exists()) {
-            FileUtils.copyFile(db, path);
-            return true;
-        } else {
-            return false;
-        }
-    }
-
-    public static boolean restore(File path) throws IOException {
-        if (dbInstance != null && dbInstance.isOpen()) {
-            dbInstance.close();
-        }
-        // 关掉后置空，下次 get() 重建，不把已关闭的实例再发出去
-        dbInstance = null;
-        File db = App.getInstance().getDatabasePath(dbPath());
-        if (db.exists()) {
-            db.delete();
-        }
-        if (!db.getParentFile().exists())
-            db.getParentFile().mkdirs();
-        FileUtils.copyFile(path, db);
-        return true;
     }
 }

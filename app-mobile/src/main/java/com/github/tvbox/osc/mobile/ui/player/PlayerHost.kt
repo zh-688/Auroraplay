@@ -2615,8 +2615,12 @@ internal fun rememberClock(withSeconds: Boolean = false): String {
     LaunchedEffect(withSeconds) {
         val format = SimpleDateFormat(if (withSeconds) "HH:mm:ss" else "HH:mm", Locale.getDefault())
         while (true) {
-            text = format.format(Date())
-            delay(if (withSeconds) 500 else 1000)
+            val now = System.currentTimeMillis()
+            text = format.format(Date(now))
+            // 对齐到下一秒/下一分钟再醒：不带秒的时钟以前每秒醒一次只为显示 HH:mm，
+            // 现在每分钟醒一次；带秒的也从半秒一醒降到一秒一醒且不跳秒。
+            val period = if (withSeconds) 1_000L else 60_000L
+            delay(period - now % period + 20L)
         }
     }
     return text
