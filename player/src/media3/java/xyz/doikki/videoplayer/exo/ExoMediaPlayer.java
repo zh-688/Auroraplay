@@ -52,7 +52,6 @@ import java.util.concurrent.Executors;
 import xyz.doikki.videoplayer.player.AbstractPlayer;
 import xyz.doikki.videoplayer.player.PlaybackEventLog;
 import xyz.doikki.videoplayer.player.VideoViewManager;
-import xyz.doikki.videoplayer.util.PlayerUtils;
 
 public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
 
@@ -685,7 +684,7 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
 
     @Override
     public long getTcpSpeed() {
-        return PlayerUtils.getNetSpeed(mAppContext);
+        return PlaybackDownloadSpeed.INSTANCE.bytesPerSecond();
     }
 
     @Override

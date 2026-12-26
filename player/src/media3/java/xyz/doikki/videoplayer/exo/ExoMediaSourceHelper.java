@@ -416,6 +416,7 @@ public final class ExoMediaSourceHelper {
     // A factory belongs to one MediaSource. Share connections, never mutable source headers.
     OkHttpDataSource.Factory getHttpDataSourceFactory(Map<String, String> headers) {
         OkHttpDataSource.Factory factory = new OkHttpDataSource.Factory(getOkClient());
+        factory.setTransferListener(PlaybackDownloadSpeed.INSTANCE);
         Map<String, String> requestHeaders = new HashMap<>();
         String userAgent = null;
         if (headers != null && headers.size() > 0) {
