@@ -72,7 +72,9 @@ import com.github.tvbox.osc.mobile.ui.theme.CornerStyle
 import com.github.tvbox.osc.mobile.ui.theme.DarkStyle
 import com.github.tvbox.osc.mobile.ui.theme.FontScale
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
+import com.github.tvbox.osc.mobile.ui.theme.MotionScene
 import com.github.tvbox.osc.mobile.ui.theme.MotionSpeed
+import com.github.tvbox.osc.mobile.ui.theme.SceneMotion
 import com.github.tvbox.osc.mobile.ui.theme.ThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.ThemeMode
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
@@ -110,6 +112,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
     val dynamicOn = config.dynamicColor && dynamicSupported
 
     var pickerInitial by remember { mutableStateOf<Int?>(null) }
+    var scenePicker by remember { mutableStateOf<MotionScene?>(null) }
     var showImport by remember { mutableStateOf(false) }
     var showReset by remember { mutableStateOf(false) }
 
@@ -283,11 +286,19 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             }
         }
 
-        SettingsGroup("动效与反馈") {
-            SettingsBlock(title = "界面切换动画", hint = "页面、面板和标签页的切换速度") {
+        SettingsGroup("动效与反馈", footer = "各场景可单独选动画，点开一次选完；速度关掉时全部无动画。") {
+            SettingsBlock(title = "界面切换速度", hint = "页面、面板和标签页的切换速度") {
                 SettingsChoices(MotionSpeed.entries.map { it to it.label }, config.motion, { speed ->
                     ThemeState.update { it.copy(motion = speed) }
                 })
+            }
+            MotionScene.entries.forEach { scene ->
+                SettingsRow(
+                    title = "${scene.title}动画",
+                    subtitle = scene.subtitle,
+                    value = config.sceneMotion[scene].label,
+                    onClick = { scenePicker = scene },
+                )
             }
             SettingsSwitchRow(
                 title = "触感反馈",
@@ -324,6 +335,38 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                 iconColor = SettingsTint.Green,
                 onClick = { showImport = true },
                 divider = false,
+            )
+        }
+    }
+
+    scenePicker?.let { scene ->
+        com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+            val scheme = MaterialTheme.colorScheme
+            AlertDialog(
+                onDismissRequest = { scenePicker = null },
+                containerColor = scheme.surface,
+                title = { Text("${scene.title}动画", color = scheme.onSurface) },
+                text = {
+                    Column {
+                        SceneMotion.entries.forEachIndexed { index, style ->
+                            SettingsRadioRow(
+                                title = style.label,
+                                subtitle = style.hint,
+                                selected = config.sceneMotion[scene] == style,
+                                divider = index != SceneMotion.entries.lastIndex,
+                                onClick = {
+                                    ThemeState.update {
+                                        it.copy(sceneMotion = it.sceneMotion.with(scene, style))
+                                    }
+                                    scenePicker = null
+                                },
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { scenePicker = null }) { Text("取消") }
+                },
             )
         }
     }

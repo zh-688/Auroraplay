@@ -11,6 +11,7 @@ import com.github.tvbox.osc.mobile.ui.theme.NavPosition
 import com.github.tvbox.osc.mobile.ui.theme.NavLayout
 import com.github.tvbox.osc.mobile.ui.theme.NavQuickAction
 import com.github.tvbox.osc.mobile.ui.theme.NavMotion
+import com.github.tvbox.osc.mobile.ui.theme.MotionScene
 import com.github.tvbox.osc.mobile.ui.theme.MotionSpeed
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.isDarkTone
@@ -184,6 +185,15 @@ private class Tab private constructor(
 }
 
 private enum class Page { Tabs, Detail, ApiList, Extension, ThemeSetting, RfwTheme, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, Changelog, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder }
+
+/** 设置子页面：进出走「设置页」场景动画（接口配置也从设置进） */
+private val settingsPages = setOf(
+    Page.ApiList, Page.ThemeSetting, Page.RfwTheme, Page.NavigationSetting,
+    Page.DanmakuStyleSetting, Page.PlaybackSetting, Page.EpisodeRuleSetting,
+    Page.ChromeButtonSetting, Page.PlaybackParamsSetting, Page.WallpaperSetting,
+    Page.WallpaperLibrary, Page.Changelog, Page.CacheManage, Page.LogSettings,
+    Page.LocalBackup,
+)
 
 @Composable
 fun MobileRoot() {
@@ -618,20 +628,19 @@ fun MobileRoot() {
         com.github.tvbox.osc.mobile.extension.LocalExtensionNavigator provides extensionNavigator,
     ) {
     Box(Modifier.fillMaxSize()) {
-        // 系统默认转场的 96dp 位移（按当前密度换算，详情进出专用）
+        // 系统转场的 96dp 位移（按当前密度换算）
         val detailSystemOffsetPx = with(LocalDensity.current) { 96.dp.roundToPx() }
+        // 分场景动画：详情 / 设置子页 / 其余二级页各选各的，默认与原来一致
+        val sceneMotion = LocalThemeConfig.current.sceneMotion
         AnimatedContent(
             targetState = page,
             transitionSpec = {
-                when {
-                    // 进出详情页用系统默认 Activity 转场参数，其余页面保持自有整页滑
-                    targetState == Page.Detail && navForward ->
-                        AppMotion.systemPageForward(detailSystemOffsetPx)
-                    initialState == Page.Detail && !navForward ->
-                        AppMotion.systemPageBackward(detailSystemOffsetPx)
-                    navForward -> AppMotion.pageForward()
-                    else -> AppMotion.pageBackward()
+                val scene = when {
+                    targetState == Page.Detail || initialState == Page.Detail -> MotionScene.DETAIL
+                    targetState in settingsPages || initialState in settingsPages -> MotionScene.SETTINGS
+                    else -> MotionScene.SECONDARY
                 }
+                AppMotion.scene(sceneMotion[scene], navForward, detailSystemOffsetPx)
             },
             label = "page",
         ) { current ->
@@ -725,7 +734,14 @@ fun MobileRoot() {
                     Box(Modifier.weight(1f)) {
                         AnimatedContent(
                             targetState = tab,
-                            transitionSpec = { AppMotion.tabSwitch() },
+                            transitionSpec = {
+                                AppMotion.scene(
+                                    sceneMotion[MotionScene.BOTTOM_NAV],
+                                    forward = targetState.order >= initialState.order,
+                                    systemOffsetPx = detailSystemOffsetPx,
+                                    tab = true,
+                                )
+                            },
                             label = "tab",
                         ) { current ->
                         tabStateHolder.SaveableStateProvider(current.key) {

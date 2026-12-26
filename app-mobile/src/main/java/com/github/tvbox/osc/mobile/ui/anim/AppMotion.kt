@@ -6,6 +6,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -19,6 +21,7 @@ import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Path
+import com.github.tvbox.osc.mobile.ui.theme.SceneMotion
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
 
 /**
@@ -123,4 +126,28 @@ object AppMotion {
 
     /** 纯淡入淡出（海报查看、覆盖内容互换） */
     fun softFade(): ContentTransform = fadeIn(spec()) togetherWith fadeOut(spec())
+
+    /** 缩放淡入：新页从 96% 放大落位，旧页缩到 98% 淡出 */
+    fun scaleFade(): ContentTransform =
+        (fadeIn(spec()) + scaleIn(spec(), initialScale = 0.96f)) togetherWith
+            (fadeOut(spec()) + scaleOut(spec(), targetScale = 0.98f))
+
+    /**
+     * 按分场景设置选转场。[forward] 是前进方向，[systemOffsetPx] 是系统转场的
+     * 96dp 位移（像素）。[tab] 为底部导航切换：纯淡入沿用原有的淡出后淡入，
+     * 其余场景纯淡入是同时淡入淡出。关闭 = 无动画直接切换。
+     */
+    fun scene(
+        style: SceneMotion,
+        forward: Boolean,
+        systemOffsetPx: Int,
+        tab: Boolean = false,
+    ): ContentTransform = when (style) {
+        SceneMotion.SYSTEM ->
+            if (forward) systemPageForward(systemOffsetPx) else systemPageBackward(systemOffsetPx)
+        SceneMotion.SLIDE -> if (forward) pageForward() else pageBackward()
+        SceneMotion.FADE -> if (tab) tabSwitch() else softFade()
+        SceneMotion.SCALE_FADE -> scaleFade()
+        SceneMotion.OFF -> ContentTransform(EnterTransition.None, ExitTransition.None)
+    }
 }

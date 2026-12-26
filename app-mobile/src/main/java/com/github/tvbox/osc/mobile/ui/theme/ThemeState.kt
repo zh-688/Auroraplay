@@ -44,6 +44,48 @@ enum class MotionSpeed(val label: String, val factor: Float) {
     RELAXED("舒缓", 1.4f),
 }
 
+/** 分场景页面转场样式；弹窗里一次列全，时长仍由 [MotionSpeed] 缩放 */
+enum class SceneMotion(val label: String, val hint: String) {
+    SYSTEM("系统", "系统默认转场，轻移加淡入"),
+    SLIDE("滑动", "整页左右滑动"),
+    FADE("纯淡入", "只淡入淡出，不位移"),
+    SCALE_FADE("缩放淡入", "轻微缩放加淡入淡出"),
+    OFF("关闭", "直接切换，无动画"),
+}
+
+/** 可单独选动画的场景 */
+enum class MotionScene(val title: String, val subtitle: String) {
+    SECONDARY("二级页", "搜索、收藏、历史等页面进出"),
+    DETAIL("详情页", "进入和退出播放详情"),
+    BOTTOM_NAV("底部导航", "首页、设置等标签切换"),
+    SETTINGS("设置页", "设置子页面进出"),
+}
+
+/**
+ * 各场景的转场样式。默认保持原有样子：详情系统转场、二级页与设置页整页滑、
+ * 底部导航淡入淡出；恢复默认外观时一并回到这组默认值。
+ */
+data class SceneMotionConfig(
+    val secondary: SceneMotion = SceneMotion.SLIDE,
+    val detail: SceneMotion = SceneMotion.SYSTEM,
+    val bottomNav: SceneMotion = SceneMotion.FADE,
+    val settings: SceneMotion = SceneMotion.SLIDE,
+) {
+    operator fun get(scene: MotionScene): SceneMotion = when (scene) {
+        MotionScene.SECONDARY -> secondary
+        MotionScene.DETAIL -> detail
+        MotionScene.BOTTOM_NAV -> bottomNav
+        MotionScene.SETTINGS -> settings
+    }
+
+    fun with(scene: MotionScene, style: SceneMotion): SceneMotionConfig = when (scene) {
+        MotionScene.SECONDARY -> copy(secondary = style)
+        MotionScene.DETAIL -> copy(detail = style)
+        MotionScene.BOTTOM_NAV -> copy(bottomNav = style)
+        MotionScene.SETTINGS -> copy(settings = style)
+    }
+}
+
 /** 界面风格：经典 = 原有界面；现代 = 首页、搜索、收藏历史与播放详情页的新版界面，操作逻辑不变 */
 enum class UiStyle(val label: String) {
     CLASSIC("经典"),
@@ -68,6 +110,7 @@ data class ThemeConfig(
     val filterItemSpacingDp: Int = 8,
     val corner: CornerStyle = CornerStyle.STANDARD,
     val motion: MotionSpeed = MotionSpeed.NORMAL,
+    val sceneMotion: SceneMotionConfig = SceneMotionConfig(),
     val haptics: Boolean = true,
     val navLabels: Boolean = true,
     val navigation: NavigationConfig = NavigationConfig(),
@@ -229,6 +272,12 @@ internal object ThemeCodec {
         addProperty("filterItemSpacingDp", c.filterItemSpacingDp)
         addProperty("corner", c.corner.name)
         addProperty("motion", c.motion.name)
+        add("sceneMotion", JsonObject().apply {
+            addProperty("secondary", c.sceneMotion.secondary.name)
+            addProperty("detail", c.sceneMotion.detail.name)
+            addProperty("bottomNav", c.sceneMotion.bottomNav.name)
+            addProperty("settings", c.sceneMotion.settings.name)
+        })
         addProperty("haptics", c.haptics)
         addProperty("navLabels", c.navLabels)
         add("navigation", NavigationCodec.encodeObject(c.navigation))
@@ -262,6 +311,14 @@ internal object ThemeCodec {
                 .coerceIn(ThemeConfig.ITEM_SPACING_RANGE),
             corner = o.enumOf("corner", d.corner),
             motion = o.enumOf("motion", d.motion),
+            sceneMotion = o.get("sceneMotion")?.takeIf { it.isJsonObject }?.asJsonObject?.let { s ->
+                SceneMotionConfig(
+                    secondary = s.enumOf("secondary", d.sceneMotion.secondary),
+                    detail = s.enumOf("detail", d.sceneMotion.detail),
+                    bottomNav = s.enumOf("bottomNav", d.sceneMotion.bottomNav),
+                    settings = s.enumOf("settings", d.sceneMotion.settings),
+                )
+            } ?: d.sceneMotion,
             haptics = o.bool("haptics", d.haptics),
             navLabels = navLabels,
             navigation = o.get("navigation")?.takeIf { it.isJsonObject }?.asJsonObject
