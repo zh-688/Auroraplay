@@ -108,7 +108,6 @@ private val White50 = Color(0x80FFFFFF)
 private val Lit = Color(0xFF64B5FF)
 private val GlassFill = Color(0x75161618)
 private val GlassEdge = Color(0x29FFFFFF)
-private val MenuFill = PlayerGlassBg
 private val MenuLine = PlayerGlassEdge
 private val PopupFill = Color(0xC71C1C1E)
 private val TextShade = Shadow(Color(0x73000000), Offset(0f, 1f), 8f)
@@ -270,7 +269,7 @@ internal fun CinemaInlineChrome(
             onDismiss = { menu = false },
             entries = entries.chromeSorted(),
             maxHeight = maxHeight - 52.dp,
-            modifier = Modifier.padding(top = 52.dp, end = 8.dp),
+            modifier = Modifier.padding(top = 56.dp, end = 16.dp),
         )
     }
 }
@@ -1153,25 +1152,27 @@ private fun BoxScope.ChromeMenu(
     ) {
         Column(
             Modifier
-                .width(240.dp)
+                .width(252.dp)
                 .heightIn(max = maxHeight.coerceAtLeast(88.dp))
-                .shadow(24.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                .shadow(20.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(shape)
-                .background(MenuFill)
+                .background(PlayerGlassBrush)
                 .border(0.5.dp, MenuLine, shape)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(6.dp),
         ) {
             entries.forEachIndexed { index, entry ->
-                if (index > 0) Box(Modifier.fillMaxWidth().height(0.5.dp).background(MenuLine))
+                if (index > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.5.dp).background(Color.White.copy(alpha = 0.07f)))
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable {
                             onDismiss()
                             entry.onClick()
                         }
-                        .padding(start = 10.dp, end = 14.dp),
+                        .padding(start = 8.dp, end = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.width(22.dp)) {
@@ -1181,8 +1182,8 @@ private fun BoxScope.ChromeMenu(
                     }
                     Text(
                         entry.label,
-                        color = Color.White,
-                        fontSize = 15.sp,
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 14.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),

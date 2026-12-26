@@ -39,6 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -57,10 +59,14 @@ import kotlin.math.roundToInt
  */
 
 /** 播放弹窗统一深色玻璃外壳（大面板/小菜单/影院菜单共用）：暖金选中，与拾光图标同系 */
-internal val PlayerGlassBg = Color(0xF2181613)
-internal val PlayerGlassEdge = Color(0x1FFFFFFF)
+internal val PlayerGlassBg = Color(0xE61B1916)
+internal val PlayerGlassEdge = Color(0x24FFFFFF)
 internal val PlayerGlassSelected = Color(0xFFF0B860)
-internal val PlayerGlassRadius = 20.dp
+internal val PlayerGlassRadius = 18.dp
+internal val PlayerPanelRadius = 22.dp
+internal val PlayerGlassBrush = Brush.verticalGradient(
+    listOf(Color(0xF226221C), Color(0xE6151310)),
+)
 
 /**
  * 最小弹出菜单：不占满屏、不带遮罩，点空白处关闭，采用深色、圆角 18。
@@ -82,7 +88,7 @@ internal fun ProMenuPopover(
     val screenH = configuration.screenHeightDp.dp
     val screenW = configuration.screenWidthDp.dp
     // 菜单底边留 offsetY 的空间，顶上再留 24dp，超出的部分内部滚动
-    val maxMenuH = (screenH - 140.dp).coerceAtLeast(160.dp)
+    val maxMenuH = (screenH - 112.dp).coerceAtLeast(160.dp)
     val twoColumns = !wide && items.size > 5 && screenW >= 420.dp
 
     Box(Modifier.fillMaxSize()) {
@@ -105,23 +111,43 @@ internal fun ProMenuPopover(
         Column(
             Modifier
                 .offset(y = offsetY)
-                .padding(horizontal = 12.dp)
-                .widthIn(min = if (wide) 280.dp else if (cinema) 180.dp else 148.dp, max = if (wide) minOf(440.dp, screenW - 24.dp) else 260.dp)
+                .padding(horizontal = 16.dp)
+                .widthIn(
+                    min = if (wide) minOf(300.dp, screenW - 32.dp) else if (cinema) 188.dp else 168.dp,
+                    max = if (wide) minOf(380.dp, screenW - 32.dp) else 232.dp,
+                )
                 .heightIn(max = maxMenuH)
+                .shadow(20.dp, RoundedCornerShape(PlayerGlassRadius), ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(RoundedCornerShape(PlayerGlassRadius))
-                .background(PlayerGlassBg)
+                .background(PlayerGlassBrush)
                 .border(0.5.dp, PlayerGlassEdge, RoundedCornerShape(PlayerGlassRadius))
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = if (cinema) 0.dp else 6.dp),
+                .padding(6.dp),
         ) {
             if (title != null) {
-                Text(
-                    text = title,
-                    color = Color.White.copy(alpha = 0.55f),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 4.dp),
-                )
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = title,
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "${items.size} 项",
+                        color = Color.White.copy(alpha = 0.55f),
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+                Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(0.5.dp).background(Color.White.copy(alpha = 0.08f)))
+                Spacer(Modifier.height(4.dp))
             }
             if (twoColumns) {
                 items.chunked(2).forEach { rowItems ->
@@ -133,13 +159,7 @@ internal fun ProMenuPopover(
                     }
                 }
             } else {
-                items.forEachIndexed { index, item ->
-                    // 影院样式：iOS 菜单行间细分隔线
-                    if (cinema && index > 0) {
-                        Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(0.5.dp).background(Color(0x1FFFFFFF)))
-                    }
-                    ProMenuCell(item)
-                }
+                items.forEach { item -> ProMenuCell(item) }
             }
         }
         }
@@ -153,16 +173,11 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 6.dp)
+            .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (item.selected) selectedColor.copy(alpha = 0.14f) else Color.Transparent)
+            .background(if (item.selected) selectedColor.copy(alpha = 0.13f) else Color.Transparent)
             .clickable { item.onClick() }
-            .padding(
-                start = 14.dp,
-                end = 12.dp,
-                top = if (cinema) 12.dp else 9.dp,
-                bottom = if (cinema) 12.dp else 9.dp,
-            ),
+            .padding(start = 12.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         item.icon?.let { icon ->
@@ -177,10 +192,10 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier) {
         Column(Modifier.weight(1f)) {
             Text(
                 text = item.title,
-                color = if (item.selected) selectedColor else Color.White,
-                fontSize = if (cinema) 15.sp else 13.5.sp,
+                color = if (item.selected) selectedColor else Color.White.copy(alpha = 0.92f),
+                fontSize = 14.sp,
                 fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Normal,
-                lineHeight = if (cinema) 20.sp else 18.sp,
+                lineHeight = 19.sp,
             )
             if (!item.detail.isNullOrBlank()) {
                 Text(

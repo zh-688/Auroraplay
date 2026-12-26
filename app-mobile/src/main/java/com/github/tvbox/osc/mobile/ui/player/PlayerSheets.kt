@@ -129,8 +129,8 @@ private fun playerMaxHeight(): Dp? {
 /** 小菜单跟随触发按钮所在区弹出：按钮拖到哪区，菜单就从哪边冒出 */
 private fun menuAnchor(button: PlaybackPrefs.ChromeButton, bottomOffset: Dp): Pair<Alignment, Dp> =
     when (PlaybackPrefs.chromeZone(button)) {
-        PlaybackPrefs.ChromeZone.TOP_LEFT -> Alignment.TopStart to 64.dp
-        PlaybackPrefs.ChromeZone.TOP_RIGHT -> Alignment.TopEnd to 64.dp
+        PlaybackPrefs.ChromeZone.TOP_LEFT -> Alignment.TopStart to 58.dp
+        PlaybackPrefs.ChromeZone.TOP_RIGHT -> Alignment.TopEnd to 58.dp
         PlaybackPrefs.ChromeZone.MID_LEFT -> Alignment.CenterStart to 0.dp
         PlaybackPrefs.ChromeZone.MID_RIGHT -> Alignment.CenterEnd to 0.dp
         PlaybackPrefs.ChromeZone.BOTTOM_LEFT -> Alignment.BottomStart to bottomOffset
@@ -165,8 +165,8 @@ internal fun PlayerSheets(
         PlayerSheet.None -> Unit
 
         PlayerSheet.Speed -> ProMenuPopover(
-            alignment = menuAnchor(PlaybackPrefs.ChromeButton.SPEED, (-84).dp).first,
-            offsetY = menuAnchor(PlaybackPrefs.ChromeButton.SPEED, (-84).dp).second,
+            alignment = menuAnchor(PlaybackPrefs.ChromeButton.SPEED, (-80).dp).first,
+            offsetY = menuAnchor(PlaybackPrefs.ChromeButton.SPEED, (-80).dp).second,
             visible = visible,
             onDismiss = onDismiss,
             items = SpeedOptions.map { value ->
@@ -277,8 +277,8 @@ internal fun PlayerSheets(
         }
 
         PlayerSheet.Scale -> ProMenuPopover(
-            alignment = menuAnchor(PlaybackPrefs.ChromeButton.SCALE, (-84).dp).first,
-            offsetY = menuAnchor(PlaybackPrefs.ChromeButton.SCALE, (-84).dp).second,
+            alignment = menuAnchor(PlaybackPrefs.ChromeButton.SCALE, (-80).dp).first,
+            offsetY = menuAnchor(PlaybackPrefs.ChromeButton.SCALE, (-80).dp).second,
             visible = visible,
             onDismiss = onDismiss,
             items = ScaleOptions.map { value ->
@@ -398,8 +398,8 @@ private fun TrackPopover(
 ) {
     // 与倍速/画面同一套深色玻璃菜单：加宽单列，轨道名换行显示全，不截断
     ProMenuPopover(
-        alignment = menuAnchor(button, (-92).dp).first,
-        offsetY = menuAnchor(button, (-92).dp).second,
+        alignment = menuAnchor(button, (-80).dp).first,
+        offsetY = menuAnchor(button, (-80).dp).second,
         visible = visible,
         onDismiss = onDismiss,
         title = title,

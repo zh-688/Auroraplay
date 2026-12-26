@@ -52,7 +52,7 @@ internal fun tileColorOf(title: String) = TileColors[(title.hashCode() and 0x7ff
 internal fun ModernPanelHeader(title: String, subtitle: String?, onBack: (() -> Unit)?, onDismiss: () -> Unit) {
     val palette = modernPalette()
     Row(
-        Modifier.fillMaxWidth().padding(start = if (onBack != null) 10.dp else 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().padding(start = if (onBack != null) 10.dp else 18.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -60,7 +60,7 @@ internal fun ModernPanelHeader(title: String, subtitle: String?, onBack: (() -> 
             Spacer(Modifier.width(8.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, color = palette.label, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = palette.label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) {
                 Text(subtitle, color = palette.secondary, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
             }
@@ -75,24 +75,28 @@ internal fun ModernPanelRow(title: String, detail: String?, selected: Boolean, i
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
             .rowClick(onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(tileColorOf(title)), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Box(
+                Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))
+                    .background(if (selected) PlayerGlassSelected.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.08f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = if (selected) PlayerGlassSelected else Color.White.copy(alpha = 0.85f), modifier = Modifier.size(17.dp))
             }
             Spacer(Modifier.width(12.dp))
         }
         Text(
             title,
             color = if (selected && icon == null) palette.accent else palette.label,
-            fontSize = 16.sp,
+            fontSize = 15.sp,
             fontWeight = if (selected && icon == null) FontWeight.SemiBold else FontWeight.Normal,
-            lineHeight = 21.sp,
+            lineHeight = 20.sp,
             modifier = Modifier.weight(1f),
         )
         if (!detail.isNullOrBlank()) {
