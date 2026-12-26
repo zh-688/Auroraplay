@@ -10,4 +10,5 @@ public class TrackInfoBean {
     public int index;
     public boolean selected;
     public boolean bitmapSubtitle;
+    public int bitrate;
 }

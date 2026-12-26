@@ -13,6 +13,8 @@ import androidx.media3.decoder.ffmpeg.FfmpegLibrary;
 import androidx.media3.exoplayer.DecoderCounters;
 import androidx.media3.exoplayer.DecoderReuseEvaluation;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
+import androidx.media3.exoplayer.source.LoadEventInfo;
+import androidx.media3.exoplayer.source.MediaLoadData;
 import xyz.doikki.videoplayer.player.PlaybackEventLog;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -34,6 +36,10 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     private int latestRenderedFps;
     @Nullable private Format videoFormat;
     @Nullable private DecoderCounters videoDecoderCounters;
+    private final long[] measuredBytes = new long[8];
+    private final long[] measuredDurationMs = new long[8];
+    private int measuredIndex;
+    private int measuredCount;
 
     public void reset() {
         videoDecoder = audioDecoder = "等待初始化";
@@ -48,6 +54,8 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
         latestRenderedFps = 0;
         videoFormat = null;
         videoDecoderCounters = null;
+        measuredIndex = 0;
+        measuredCount = 0;
         PlaybackEventLog.clear();
     }
 
@@ -184,6 +192,28 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     }
 
     @Nullable public Format getVideoFormat() { return videoFormat; }
+
+    @Override
+    public void onLoadCompleted(EventTime time, LoadEventInfo loadEventInfo, MediaLoadData mediaLoadData) {
+        if (mediaLoadData.dataType != C.DATA_TYPE_MEDIA) return;
+        long durationMs = mediaLoadData.mediaEndTimeMs - mediaLoadData.mediaStartTimeMs;
+        if (durationMs <= 0 || loadEventInfo.bytesLoaded <= 0) return;
+        measuredBytes[measuredIndex] = loadEventInfo.bytesLoaded;
+        measuredDurationMs[measuredIndex] = durationMs;
+        measuredIndex = (measuredIndex + 1) % measuredBytes.length;
+        if (measuredCount < measuredBytes.length) measuredCount++;
+    }
+
+    /** 分片实测码率（字节÷媒体时长，近 8 片平均），无样本返回 0。 */
+    public long measuredBitrateBps() {
+        long bytes = 0;
+        long durationMs = 0;
+        for (int i = 0; i < measuredCount; i++) {
+            bytes += measuredBytes[i];
+            durationMs += measuredDurationMs[i];
+        }
+        return durationMs <= 0 ? 0 : bytes * 8000L / durationMs;
+    }
 
     private static String describeFormat(Format format) {
         if (format == null) return "未知";

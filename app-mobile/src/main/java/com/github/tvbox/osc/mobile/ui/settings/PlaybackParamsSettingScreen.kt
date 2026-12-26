@@ -20,7 +20,7 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
     SettingsPage(title = "播放参数", onBack = onBack) {
         SettingsGroup(
             footer = "播放时在画面左上角显示选中的参数，控件显隐时都显示；" +
-                "播放器「更多设置 → 屏显」里也能开关总开关。码率只报轨道声明值，没有就显示未知，不估算。",
+                "播放器「更多设置 → 屏显」里也能开关总开关。码率优先轨道声明值，无声明时分片实测兜底。",
         ) {
             SettingsSwitchRow(
                 title = "显示播放参数",

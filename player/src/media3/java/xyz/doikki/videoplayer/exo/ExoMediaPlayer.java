@@ -173,7 +173,7 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
 
     /**
      * 播放参数 OSD 用：当前选中轨道的格式与实时状态，键与移动端 ParamRow.key 对应。
-     * 码率只报轨道声明值（bitrate/averageBitrate），不做估算；没有就报「未知」。
+     * 码率优先轨道声明值；无声明（单清单源）用分片实测兜底并标注。
      */
     public final Map<String, String> getPlaybackParams() {
         Map<String, String> info = new java.util.LinkedHashMap<>();
@@ -186,9 +186,14 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
             info.put("frame_rate", trimNumber(video.frameRate) + " fps");
         }
         int bitrate = video == null ? 0 : (video.bitrate > 0 ? video.bitrate : video.averageBitrate);
-        info.put("bitrate", bitrate > 0
-                ? String.format(java.util.Locale.ROOT, "%.2f Mbps", bitrate / 1_000_000d)
-                : "未知");
+        if (bitrate > 0) {
+            info.put("bitrate", String.format(java.util.Locale.ROOT, "%.2f Mbps", bitrate / 1_000_000d));
+        } else {
+            long measured = mDiagnostics.measuredBitrateBps();
+            info.put("bitrate", measured > 0
+                    ? String.format(java.util.Locale.ROOT, "%.2f Mbps（实测）", measured / 1_000_000d)
+                    : "未知");
+        }
         if (video != null) info.put("video_codec", codecLabel(video));
         if (audio != null) {
             info.put("audio_codec", codecLabel(audio));

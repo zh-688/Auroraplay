@@ -194,6 +194,7 @@ public class ExoPlayer extends ExoMediaPlayer {
                     bean.index = trackIndex;
                     bean.selected = isCurrentTrackSelected(fmt, type);
                     bean.bitmapSubtitle = type == C.TRACK_TYPE_TEXT && isBitmapSubtitle(fmt);
+                    bean.bitrate = fmt.bitrate > 0 ? fmt.bitrate : fmt.averageBitrate;
 
                     if (type == C.TRACK_TYPE_AUDIO) {
                         data.addAudio(bean);
@@ -437,6 +438,7 @@ public class ExoPlayer extends ExoMediaPlayer {
         appendPart(builder, fmt.label);
         appendPart(builder, codec);
         appendPart(builder, channelLabel);
+        appendPart(builder, bitrateLabel(fmt));
         return builder.toString();
     }
 
@@ -451,7 +453,16 @@ public class ExoPlayer extends ExoMediaPlayer {
         } else if (fmt.sampleMimeType != null && fmt.sampleMimeType.contains("/")) {
             appendPart(builder, fmt.sampleMimeType.substring(fmt.sampleMimeType.indexOf('/') + 1).toUpperCase());
         }
+        appendPart(builder, bitrateLabel(fmt));
         return builder.toString();
+    }
+
+    private static String bitrateLabel(Format fmt) {
+        int bitrate = fmt.bitrate > 0 ? fmt.bitrate : fmt.averageBitrate;
+        if (bitrate <= 0) return "";
+        return bitrate >= 1_000_000
+                ? String.format(java.util.Locale.ROOT, "%.2f Mbps", bitrate / 1_000_000d)
+                : (bitrate / 1000) + " Kbps";
     }
 
     private String buildDisplayName(String prefix, int number, String language, String detail) {
