@@ -11,7 +11,6 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.github.tvbox.osc.mobile.ui.local.LocalConfig
-import com.github.tvbox.osc.util.HawkConfig
 import com.github.tvbox.osc.util.LocalConfigSources
 import com.github.tvbox.osc.util.MD5
 import com.orhanobut.hawk.Hawk
@@ -55,9 +54,6 @@ object LocalScriptSourceStore {
 
     fun managedDirectory(): File = File(Environment.getExternalStorageDirectory(), LocalConfigSources.SCRIPT_DIRECTORY)
 
-    private fun legacyDirectory(): File =
-        File(Environment.getExternalStorageDirectory(), LocalConfigSources.LEGACY_SCRIPT_DIRECTORY)
-
     fun records(): List<Record> {
         val raw = Hawk.get(STORAGE_KEY, "[]") ?: "[]"
         return runCatching {
@@ -74,7 +70,6 @@ object LocalScriptSourceStore {
      */
     @Synchronized
     fun syncDirectory(directory: File = managedDirectory()): SyncResult {
-        if (canonicalPathOf(directory) == canonicalPathOf(managedDirectory())) migrateLegacyDirectory()
         val current = records()
         val diskFiles = listReadableScripts(directory)
             ?: return SyncResult(readable = false, total = current.size)
@@ -330,69 +325,10 @@ object LocalScriptSourceStore {
 
     @Synchronized
     fun deleteAll(): Boolean {
-        val changed = records().isNotEmpty() || managedDirectory().exists() || legacyDirectory().exists()
+        val changed = records().isNotEmpty() || managedDirectory().exists()
         Hawk.put(STORAGE_KEY, "[]")
         managedDirectory().deleteRecursively()
-        legacyDirectory().deleteRecursively()
         return changed
-    }
-
-    /**
-     * 一次性迁移：根目录 Koreplay/ 改 Shiguang/ 后，首次同步把旧站源文件搬到新目录，
-     * 并改写记录路径与已保存的聚合接口地址。无文件访问权限时旧目录列不出来，
-     * 直接跳过，下次同步再试；旧目录不存在时零开销。
-     */
-    @Synchronized
-    fun migrateLegacyDirectory() {
-        val legacy = legacyDirectory()
-        val directory = managedDirectory()
-        val moved = HashMap<String, String>()
-        for (file in legacy.listFiles().orEmpty()) {
-            if (!directory.isDirectory && !directory.mkdirs()) break
-            if (!file.isFile || file.name == LocalConfigSources.SCRIPT_CATALOG_NAME) continue
-            val target = File(directory, file.name)
-            val destination = when {
-                !target.exists() -> target
-                target.length() == file.length() && MD5.getFileMd5(target).let {
-                    it.isNotEmpty() && it == MD5.getFileMd5(file)
-                } -> target
-                else -> File(directory, uniqueFileName(directory, file.name))
-            }
-            val done = runCatching {
-                if (destination == target && target.exists()) file.delete()
-                else Files.move(file.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE)
-                true
-            }.getOrDefault(false)
-            if (done) moved[canonicalPathOf(file)] = destination.absolutePath
-        }
-        // 记录路径改指新目录：本次搬走的按映射，备份恢复回来的旧路径按同名文件对上
-        val legacyRoot = canonicalPathOf(legacy)
-        val current = records()
-        if (moved.isNotEmpty() || current.any { isInside(canonicalPathOf(File(it.path)), legacyRoot) }) {
-            val remapped = current.map { record ->
-                val canonical = canonicalPathOf(File(record.path))
-                val path = moved[canonical] ?: if (isInside(canonical, legacyRoot)) {
-                    File(directory, canonical.removePrefix(legacyRoot + File.separatorChar))
-                        .takeIf { it.isFile }?.absolutePath
-                } else null
-                if (path != null && path != record.path) record.copy(path = path) else record
-            }
-            if (remapped != current) saveRecords(remapped)
-        }
-        // 已保存的聚合接口地址（含当前接口与首页源选择）改指新目录
-        val legacyUrl = LocalConfigSources.LEGACY_SCRIPT_CATALOG_URL
-        if (Hawk.get(HawkConfig.API_URL, "") == legacyUrl) {
-            Hawk.put(HawkConfig.API_URL, aggregateApi())
-            val home = Hawk.get("api_home_${md5Hex(legacyUrl)}", "")
-            if (home.isNotEmpty()) Hawk.put("api_home_${md5Hex(aggregateApi())}", home)
-        }
-        val lines = Hawk.get(HawkConfig.API_LINE_LIST, ArrayList<String>())
-        if (lines.any { it.contains(legacyUrl) }) {
-            Hawk.put(HawkConfig.API_LINE_LIST, ArrayList(lines.map { it.replace(legacyUrl, aggregateApi()) }))
-        }
-        File(legacy, LocalConfigSources.SCRIPT_CATALOG_NAME).delete()
-        legacy.delete()
-        legacy.parentFile?.delete()
     }
 
     fun isAggregate(url: String): Boolean = LocalConfigSources.isScriptCatalogUrl(url.trim())

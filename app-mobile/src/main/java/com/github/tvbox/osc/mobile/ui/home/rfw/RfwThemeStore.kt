@@ -55,14 +55,13 @@ data class RfwTheme(
  * 主题仓库与启用规则。
  *  - 内置：assets/home_themes，只读（内容与 PeekPro 1.6.3 逐字一致）
  *  - 我的：应用私有目录 files/home_themes，可编辑；导入、新建、复制都存在这里
- *  - 外部：/sdcard/Shiguang/home_themes，只读扫描，方便电脑上改完直接丢进去（旧 Koreplay 目录首次扫描时一次性迁移）
+ *  - 外部：/sdcard/Shiguang/home_themes，只读扫描，方便电脑上改完直接丢进去
  * 规则列表按顺序比较，第一条命中的主题生效；总开关关掉时一律用壳子自带首页。
  */
 object RfwThemeStore {
 
     private const val ASSET_DIR = "home_themes"
     private const val EXTERNAL_DIR = "Shiguang/home_themes"
-    private const val LEGACY_EXTERNAL_DIR = "Koreplay/home_themes"
     private const val USER_DIR = "home_themes"
     private const val KEY_LEGACY_ACTIVE = "home_rfw_theme"
     private const val KEY_RULES = "home_rfw_rules"
@@ -163,26 +162,7 @@ object RfwThemeStore {
             .sortedByDescending { it.updatedAt }
     }
 
-    /** 一次性迁移：旧 Koreplay/home_themes 的主题文件搬到 Shiguang/home_themes，同名不覆盖。 */
-    private fun migrateLegacyExternal() {
-        val legacy = File(Environment.getExternalStorageDirectory(), LEGACY_EXTERNAL_DIR)
-        val files = legacy.listFiles() ?: return
-        val directory = externalDirectory()
-        if (!directory.isDirectory && !directory.mkdirs()) return
-        for (file in files) {
-            if (!file.isFile) continue
-            val target = File(directory, file.name)
-            runCatching {
-                if (!target.exists()) file.renameTo(target)
-                else if (target.length() == file.length() && target.readText() == file.readText()) file.delete()
-            }
-        }
-        legacy.delete()
-        legacy.parentFile?.delete()
-    }
-
     private fun external(): List<RfwTheme> {
-        migrateLegacyExternal()
         return runCatching { externalDirectory().listFiles().orEmpty() }.getOrDefault(emptyArray())
             .filter { it.isFile && (it.name.endsWith(".rfwtxt", true) || it.name.endsWith(".peeklayout", true)) }
             .sortedBy { it.name }

@@ -8,7 +8,6 @@ import androidx.annotation.WorkerThread
 import androidx.room.RoomDatabase
 import com.github.tvbox.osc.data.AppDataManager
 import com.github.tvbox.osc.mobile.BuildConfig
-import com.github.tvbox.osc.mobile.data.LocalScriptSourceStore
 import com.github.tvbox.osc.mobile.ui.local.LocalConfigImporter
 import com.github.tvbox.osc.util.LocalConfigSources
 import com.orhanobut.hawk.DefaultHawkFacade
@@ -520,8 +519,6 @@ internal class BackupStore(
 
     companion object {
         fun create(context: Context): BackupStore {
-            // 备份/恢复前先把旧 Koreplay 目录迁到 Shiguang，避免旧站源漏备或恢复错位
-            LocalScriptSourceStore.migrateLegacyDirectory()
             val app = context.applicationContext
             val directory = File(app.applicationInfo.dataDir, "shared_prefs")
             return BackupStore(app, AppDataManager.get(), {
