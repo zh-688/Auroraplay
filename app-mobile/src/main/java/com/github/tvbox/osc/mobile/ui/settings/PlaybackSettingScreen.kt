@@ -2,6 +2,7 @@ package com.github.tvbox.osc.mobile.ui.settings
 
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -171,6 +173,9 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
     }
 
     var section by remember { mutableStateOf(PlaybackSection.Hub) }
+    // 枢纽页滚动位置上提到这一层：进二级页（内部 section 或按钮/参数/集号外部页）再返回不回顶部。
+    // rememberSaveable 配合 MobileRoot 的 SaveableStateProvider，外部页返回时也能恢复。
+    val hubScrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     androidx.activity.compose.BackHandler(enabled = section != PlaybackSection.Hub) {
         section = PlaybackSection.Hub
     }
@@ -180,6 +185,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
             title = "播放设置",
             onBack = onBack,
             actions = { SettingsTopAction("恢复默认", onClick = { showReset = true }) },
+            scrollState = hubScrollState,
         ) {
         SettingsGroup(
             "界面",

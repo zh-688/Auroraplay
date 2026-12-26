@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -224,8 +225,12 @@ fun SettingsPage(
     bottomBar: (@Composable () -> Unit)? = null,
     aside: (@Composable ColumnScope.() -> Unit)? = null,
     columns: Boolean = true,
+    // 调用方上提的滚动状态：进二级页再返回时保持位置；不传则页内自记
+    scrollState: ScrollState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val ownScrollState = rememberScrollState()
+    val pageScrollState = scrollState ?: ownScrollState
     val wide = settingsWide()
     val maxWidth = if (wide) SettingsWideWidth else ReadableWidth
     // 有底部按钮时键盘高度由底部栏让出来，内容区再垫一次会把滚动区挤成 0
@@ -254,7 +259,7 @@ fun SettingsPage(
                         .weight(0.56f)
                         .fillMaxHeight()
                         .then(insets)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(pageScrollState)
                         .padding(bottom = 28.dp),
                 ) {
                     if (intro != null) SettingsIntro(intro)
@@ -265,7 +270,7 @@ fun SettingsPage(
                 Modifier
                     .weight(1f)
                     .then(insets)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(pageScrollState)
                     .readableWidth(maxWidth)
                     .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
             ) {
@@ -277,7 +282,7 @@ fun SettingsPage(
                 Modifier
                     .weight(1f)
                     .then(insets)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(pageScrollState)
                     .readableWidth(maxWidth)
                     .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
             ) {
