@@ -125,7 +125,6 @@ private fun playerMaxHeight(): Dp? {
     return config.screenWidthDp.dp * 9f / 16f
 }
 
-@Composable
 /** 小菜单跟随触发按钮所在区弹出：按钮拖到哪区，菜单就从哪边冒出 */
 private fun menuAnchor(button: PlaybackPrefs.ChromeButton, bottomOffset: Dp): Pair<Alignment, Dp> =
     when (PlaybackPrefs.chromeZone(button)) {
@@ -137,6 +136,7 @@ private fun menuAnchor(button: PlaybackPrefs.ChromeButton, bottomOffset: Dp): Pa
         PlaybackPrefs.ChromeZone.BOTTOM_RIGHT -> Alignment.BottomEnd to bottomOffset
     }
 
+@Composable
 internal fun PlayerSheets(
     sheet: PlayerSheet,
     session: PlayerSession,
