@@ -253,7 +253,7 @@ fun PlayerHost(
                     locked = false
                 }
             }
-            delay(300)
+            delay(1000)
         }
     }
 

@@ -2,6 +2,8 @@ package com.github.tvbox.osc.cache;
 
 import android.text.TextUtils;
 
+import androidx.annotation.WorkerThread;
+
 import com.github.tvbox.osc.bean.VodInfo;
 import com.github.tvbox.osc.data.AppDataBase;
 import com.github.tvbox.osc.data.AppDataManager;
@@ -51,10 +53,12 @@ public class RoomDataManger {
         return Hawk.get(HawkConfig.API_URL, "").trim();
     }
 
+    @WorkerThread
     public static void insertVodRecord(String sourceKey, VodInfo vodInfo) {
         insertVodRecord(currentHistoryApi(), sourceKey, vodInfo);
     }
 
+    @WorkerThread
     public static void insertVodRecord(String apiUrl, String sourceKey, VodInfo vodInfo) {
         AppDataBase database = AppDataManager.get();
         database.runInTransaction(() -> saveHistory(database.getVodRecordDao(), apiUrl, sourceKey, vodInfo));
@@ -76,10 +80,12 @@ public class RoomDataManger {
         dao.insert(record);
     }
 
+    @WorkerThread
     public static VodInfo getVodInfo(String sourceKey, String vodId) {
         return getVodInfo(currentHistoryApi(), sourceKey, vodId);
     }
 
+    @WorkerThread
     public static VodInfo getVodInfo(String apiUrl, String sourceKey, String vodId) {
         VodRecord record = AppDataManager.get().getVodRecordDao().getVodRecord(apiUrl, sourceKey, vodId);
         try {
@@ -96,10 +102,12 @@ public class RoomDataManger {
         return null;
     }
 
+    @WorkerThread
     public static void deleteVodRecord(String sourceKey, VodInfo vodInfo) {
         AppDataManager.get().getVodRecordDao().delete(currentHistoryApi(), sourceKey, vodInfo.id);
     }
 
+    @WorkerThread
     public static List<VodInfo> getAllVodRecord(int limit) {
         VodRecordDao dao = AppDataManager.get().getVodRecordDao();
         String apiUrl = currentHistoryApi();
@@ -160,6 +168,7 @@ public class RoomDataManger {
         return vodInfo == null || vodInfo.name == null ? "" : vodInfo.name.trim();
     }
 
+    @WorkerThread
     public static void setVodCollect(String sourceKey, VodInfo info, boolean saved) {
         AppDataManager.get().runInTransaction(() -> {
             if (saved) insertVodCollect(sourceKey, info);
@@ -167,6 +176,7 @@ public class RoomDataManger {
         });
     }
 
+    @WorkerThread
     public static void insertVodCollect(String sourceKey, VodInfo vodInfo) {
         VodCollect record = AppDataManager.get().getVodCollectDao().getVodCollect(sourceKey, vodInfo.id);
         if (record != null) {
@@ -181,10 +191,12 @@ public class RoomDataManger {
         AppDataManager.get().getVodCollectDao().insert(record);
     }
 
+    @WorkerThread
     public static void deleteVodCollect(int id) {
         AppDataManager.get().getVodCollectDao().delete(id);
     }
 
+    @WorkerThread
     public static void deleteVodCollect(String sourceKey, VodInfo vodInfo) {
         VodCollect record = AppDataManager.get().getVodCollectDao().getVodCollect(sourceKey, vodInfo.id);
         if (record != null) {
@@ -192,19 +204,23 @@ public class RoomDataManger {
         }
     }
     
+    @WorkerThread
     public static void deleteVodCollectAll() {
         AppDataManager.get().getVodCollectDao().deleteAll();
     }
 
+    @WorkerThread
     public static void deleteVodRecordAll() {
         AppDataManager.get().getVodRecordDao().deleteAll(currentHistoryApi());
     }
 
+    @WorkerThread
     public static boolean isVodCollect(String sourceKey, String vodId) {
         VodCollect record = AppDataManager.get().getVodCollectDao().getVodCollect(sourceKey, vodId);
         return record != null;
     }
 
+    @WorkerThread
     public static List<VodCollect> getAllVodCollect() {
         return AppDataManager.get().getVodCollectDao().getAll();
     }

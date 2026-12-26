@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Environment
 import androidx.annotation.WorkerThread
 import androidx.room.RoomDatabase
+import com.github.tvbox.osc.cache.CacheManager
 import com.github.tvbox.osc.data.AppDataManager
 import com.github.tvbox.osc.mobile.BuildConfig
 import com.github.tvbox.osc.mobile.ui.local.LocalConfigImporter
@@ -90,6 +91,7 @@ object LocalBackupManager {
     }
 
     internal fun exportToFile(store: BackupStore, archive: File): BackupSummary = guarded("备份失败") {
+        CacheManager.flushWrites()
         withWorkspace(store.context) { workspace ->
             // SAF reads can block. Complete linked-source snapshots outside the publication lock;
             // COPY packages keep their current cached bytes until explicitly refreshed by the user.
@@ -144,6 +146,7 @@ object LocalBackupManager {
     }
 
     internal fun restoreFile(store: BackupStore, archive: File): BackupSummary = guarded("恢复失败") {
+        CacheManager.flushWrites()
         withWorkspace(store.context) { workspace ->
             val backup = validate(store, archive, workspace)
             val beforePreferences = snapshotPreferences(store)

@@ -73,10 +73,10 @@ public class AppDataManager {
                             super.onOpen(db);
 //                        LOG.i("数据库打开成功");
                         }
-                        // 暂时保留：播放器 ProgressManager 是同步接口（起播取进度、暂停存
-                        // 进度都在主线程按主键查/写一行 cache），直接删掉会崩。历史/收藏/
-                        // 详情的读写已在 IO 线程；等 ProgressManager 改异步预加载再移除。
-                        }).allowMainThreadQueries()
+                        })
+                        // 不放行主线程查询：播放进度走 CacheManager 内存+异步写，
+                        // 历史/收藏/详情/备份的同步 DAO 都在 IO 线程，观察流由 Room
+                        // 自己的查询线程执行。
                         .build();
             return dbInstance;
         }
