@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.data.HawkKeys
+
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import android.content.BroadcastReceiver
@@ -208,17 +210,17 @@ class PlayerSession(context: Context) {
         private set
     var discEditions by mutableStateOf<List<MediaEdition>>(emptyList())
         private set
-    var subtitlePosition by mutableIntStateOf(Hawk.get<Int>("mobile_sub_pos", 0))
+    var subtitlePosition by mutableIntStateOf(Hawk.get<Int>(HawkKeys.SUB_POS, 0))
         private set
     var subtitleOffsetPercent by mutableIntStateOf(
-        Hawk.get<Int>("mobile_sub_offset_percent", (subtitleLift(subtitlePosition) * 100).toInt()).coerceIn(0, 60),
+        Hawk.get<Int>(HawkKeys.SUB_OFFSET_PERCENT, (subtitleLift(subtitlePosition) * 100).toInt()).coerceIn(0, 60),
     )
         private set
-    var subtitleSize by mutableIntStateOf(Hawk.get<Int>("mobile_sub_text_size", 24).coerceIn(12, 72))
+    var subtitleSize by mutableIntStateOf(Hawk.get<Int>(HawkKeys.SUB_TEXT_SIZE, 24).coerceIn(12, 72))
         private set
-    var subtitleColor by mutableIntStateOf(Hawk.get<Int>("mobile_sub_color", 0))
+    var subtitleColor by mutableIntStateOf(Hawk.get<Int>(HawkKeys.SUB_COLOR, 0))
         private set
-    var subtitleStroke by mutableStateOf(Hawk.get<Boolean>("mobile_sub_stroke", false))
+    var subtitleStroke by mutableStateOf(Hawk.get<Boolean>(HawkKeys.SUB_STROKE, false))
         private set
     var danmakuLines by mutableIntStateOf(DanmuHelper.getMaxLine())
         private set
@@ -257,7 +259,7 @@ class PlayerSession(context: Context) {
         private set
     var nextLyric by mutableStateOf("")
         private set
-    var backgroundPlayback by mutableStateOf(Hawk.get<Boolean>("mobile_bg_play", false))
+    var backgroundPlayback by mutableStateOf(Hawk.get<Boolean>(HawkKeys.BG_PLAY, false))
         private set
     var sleepMinutes by mutableIntStateOf(0)
         private set
@@ -271,18 +273,18 @@ class PlayerSession(context: Context) {
         private set
     var boostActive by mutableStateOf(false)
         private set
-    var osdTime by mutableStateOf(Hawk.get<Boolean>("mobile_osd_time", true))
+    var osdTime by mutableStateOf(Hawk.get<Boolean>(HawkKeys.OSD_TIME, true))
         private set
-    var osdSpeed by mutableStateOf(Hawk.get<Boolean>("mobile_osd_speed", true))
+    var osdSpeed by mutableStateOf(Hawk.get<Boolean>(HawkKeys.OSD_SPEED, true))
         private set
-    var osdProgress by mutableStateOf(Hawk.get<Boolean>("mobile_osd_progress", true))
+    var osdProgress by mutableStateOf(Hawk.get<Boolean>(HawkKeys.OSD_PROGRESS, true))
         private set
-    var osdTitle by mutableStateOf(Hawk.get<Boolean>("mobile_osd_title", true))
+    var osdTitle by mutableStateOf(Hawk.get<Boolean>(HawkKeys.OSD_TITLE, true))
         private set
-    var osdFontSize by mutableIntStateOf(Hawk.get<Int>("mobile_osd_font", 12))
+    var osdFontSize by mutableIntStateOf(Hawk.get<Int>(HawkKeys.OSD_FONT, 12))
         private set
     /** 0 总是显示，1 仅非全屏，2 总是隐藏 */
-    var bottomProgress by mutableIntStateOf(Hawk.get<Int>("mobile_btm_progress", 0))
+    var bottomProgress by mutableIntStateOf(Hawk.get<Int>(HawkKeys.BOTTOM_PROGRESS, 0))
         private set
     private var sleepTask: Runnable = Runnable { }
     private var introApplied = false
@@ -606,16 +608,16 @@ class PlayerSession(context: Context) {
         introApplied = false
         outroStopped = false
         val key = skipKey(request.title)
-        skipIntro = Hawk.get<Int>("mobile_skip_intro_$key", 0)
-        skipOutro = Hawk.get<Int>("mobile_skip_outro_$key", 0)
+        skipIntro = Hawk.get<Int>(HawkKeys.skipIntro(key), 0)
+        skipOutro = Hawk.get<Int>(HawkKeys.skipOutro(key), 0)
         if (skipIntro == 0 && skipOutro == 0) {
             // 旧版按「剧名 · 集名」存
             val episodeKey = request.title.ifBlank { request.url }
-            skipIntro = Hawk.get<Int>("mobile_skip_intro_$episodeKey", 0)
-            skipOutro = Hawk.get<Int>("mobile_skip_outro_$episodeKey", 0)
+            skipIntro = Hawk.get<Int>(HawkKeys.skipIntro(episodeKey), 0)
+            skipOutro = Hawk.get<Int>(HawkKeys.skipOutro(episodeKey), 0)
         }
         repeat = runCatching {
-            RepeatMode.valueOf(Hawk.get<String>("mobile_play_repeat", RepeatMode.Order.name))
+            RepeatMode.valueOf(Hawk.get<String>(HawkKeys.PLAY_REPEAT, RepeatMode.Order.name))
         }.getOrDefault(RepeatMode.Order)
         main.removeCallbacks(ticker)
         main.post(ticker)
@@ -850,7 +852,7 @@ class PlayerSession(context: Context) {
         subtitleSize = size.coerceIn(12, 72)
         subtitleView.setTextSize(subtitleSize.toFloat())
         exoSubtitleView.setSubtitleSize(subtitleSize)
-        if (persist) Hawk.put("mobile_sub_text_size", subtitleSize)
+        if (persist) Hawk.put(HawkKeys.SUB_TEXT_SIZE, subtitleSize)
     }
 
     /**
@@ -860,14 +862,14 @@ class PlayerSession(context: Context) {
      */
     fun applySubtitlePosition(level: Int) {
         subtitlePosition = level.coerceIn(0, 2)
-        Hawk.put("mobile_sub_pos", subtitlePosition)
+        Hawk.put(HawkKeys.SUB_POS, subtitlePosition)
         applySubtitleOffset((subtitleLift(subtitlePosition) * 100).toInt())
     }
 
     /** Relative to the original cue position; legacy low/middle/high map to 0/10/20%. */
     fun applySubtitleOffset(percent: Int, persist: Boolean = true) {
         subtitleOffsetPercent = percent.coerceIn(0, 60)
-        if (persist) Hawk.put("mobile_sub_offset_percent", subtitleOffsetPercent)
+        if (persist) Hawk.put(HawkKeys.SUB_OFFSET_PERCENT, subtitleOffsetPercent)
         layoutExternalSubtitle()
         exoSubtitleView.setSubtitleOffset(subtitleOffsetPercent)
     }
@@ -881,7 +883,7 @@ class PlayerSession(context: Context) {
     /** 字幕颜色，0 白 / 1 黄 / 2 粉 */
     fun applySubtitleColor(style: Int) {
         subtitleColor = style.coerceIn(0, 2)
-        Hawk.put("mobile_sub_color", subtitleColor)
+        Hawk.put(HawkKeys.SUB_COLOR, subtitleColor)
         val color = when (subtitleColor) {
             1 -> android.graphics.Color.parseColor("#FFE873")
             2 -> android.graphics.Color.parseColor("#FFB6C1")
@@ -895,7 +897,7 @@ class PlayerSession(context: Context) {
     /** 字幕描边（用阴影近似） */
     fun toggleSubtitleStroke() {
         subtitleStroke = !subtitleStroke
-        Hawk.put("mobile_sub_stroke", subtitleStroke)
+        Hawk.put(HawkKeys.SUB_STROKE, subtitleStroke)
         exoSubtitleView.setSubtitleStyle(subtitleColorValue, subtitleStroke)
         if (subtitleStroke) {
             subtitleView.setShadowLayer(3f, 0f, 0f, android.graphics.Color.BLACK)
@@ -1099,12 +1101,12 @@ class PlayerSession(context: Context) {
     }
 
     /** 弹幕时延，毫秒；正值提前，负值延后 */
-    var danmakuOffsetMs by mutableLongStateOf(Hawk.get<Long>("mobile_danmaku_offset", 0L))
+    var danmakuOffsetMs by mutableLongStateOf(Hawk.get<Long>(HawkKeys.DANMAKU_OFFSET, 0L))
         private set
 
     fun setDanmakuOffset(ms: Long) {
         danmakuOffsetMs = ms.coerceIn(-7_200_000L, 7_200_000L)
-        Hawk.put("mobile_danmaku_offset", danmakuOffsetMs)
+        Hawk.put(HawkKeys.DANMAKU_OFFSET, danmakuOffsetMs)
         request?.danmaku?.let { xml ->
             // WS 实时弹幕没有 XML 时间轴可平移，时延不适用
             if (xml.isNotBlank() && !xml.startsWith("http") && !DanmuLoadController.isWsDanmakuUrl(xml)) {
@@ -1645,8 +1647,8 @@ class PlayerSession(context: Context) {
         skipOutro = outroSeconds.coerceIn(0, 600)
         val key = skipKey(title)
         if (key.isNotBlank()) {
-            Hawk.put("mobile_skip_intro_$key", skipIntro)
-            Hawk.put("mobile_skip_outro_$key", skipOutro)
+            Hawk.put(HawkKeys.skipIntro(key), skipIntro)
+            Hawk.put(HawkKeys.skipOutro(key), skipOutro)
         }
         // 改完重判一次：片头还没过就跳过去，片尾已经在区间里算触发过
         introApplied = false
@@ -1656,7 +1658,7 @@ class PlayerSession(context: Context) {
 
     fun updateRepeat(mode: RepeatMode) {
         repeat = mode
-        Hawk.put("mobile_play_repeat", mode.name)
+        Hawk.put(HawkKeys.PLAY_REPEAT, mode.name)
     }
 
     fun updateLongPressSpeed(value: Float) {
@@ -1673,20 +1675,20 @@ class PlayerSession(context: Context) {
     }
 
     fun setOsd(time: Boolean? = null, speed: Boolean? = null, progress: Boolean? = null, title: Boolean? = null) {
-        time?.let { osdTime = it; Hawk.put("mobile_osd_time", it) }
-        speed?.let { osdSpeed = it; Hawk.put("mobile_osd_speed", it) }
-        progress?.let { osdProgress = it; Hawk.put("mobile_osd_progress", it) }
-        title?.let { osdTitle = it; Hawk.put("mobile_osd_title", it) }
+        time?.let { osdTime = it; Hawk.put(HawkKeys.OSD_TIME, it) }
+        speed?.let { osdSpeed = it; Hawk.put(HawkKeys.OSD_SPEED, it) }
+        progress?.let { osdProgress = it; Hawk.put(HawkKeys.OSD_PROGRESS, it) }
+        title?.let { osdTitle = it; Hawk.put(HawkKeys.OSD_TITLE, it) }
     }
 
     fun updateOsdFontSize(size: Int) {
         osdFontSize = size.coerceIn(8, 24)
-        Hawk.put("mobile_osd_font", osdFontSize)
+        Hawk.put(HawkKeys.OSD_FONT, osdFontSize)
     }
 
     fun updateBottomProgress(mode: Int) {
         bottomProgress = mode.coerceIn(0, 2)
-        Hawk.put("mobile_btm_progress", bottomProgress)
+        Hawk.put(HawkKeys.BOTTOM_PROGRESS, bottomProgress)
     }
 
     /**

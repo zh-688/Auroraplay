@@ -62,7 +62,7 @@ class DetailViewModel : ViewModel() {
     private fun savedEpisodeMode(): EpisodeDisplayMode {
         val saved = Hawk.get<String?>(EPISODE_DISPLAY_MODE_KEY, null)
         return EpisodeDisplayMode.entries.firstOrNull { it.name == saved }
-            ?: if (Hawk.get("detailEpisodeGrid", true)) EpisodeDisplayMode.SHORT else EpisodeDisplayMode.SOURCE
+            ?: if (Hawk.get(HawkKeys.DETAIL_EPISODE_GRID, true)) EpisodeDisplayMode.SHORT else EpisodeDisplayMode.SOURCE
     }
 
     private val _state = MutableStateFlow(DetailUiState(episodeDisplayMode = savedEpisodeMode()))

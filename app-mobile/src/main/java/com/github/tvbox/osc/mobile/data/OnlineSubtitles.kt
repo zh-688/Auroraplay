@@ -38,10 +38,10 @@ object OnlineSubtitles {
         }
     }
 
-    fun enabled(source: Source): Boolean = Hawk.get("subtitle_source_" + source.key, true) ?: true
+    fun enabled(source: Source): Boolean = Hawk.get(HawkKeys.subtitleSource(source.key), true) ?: true
 
     fun setEnabled(source: Source, on: Boolean) {
-        Hawk.put("subtitle_source_" + source.key, on)
+        Hawk.put(HawkKeys.subtitleSource(source.key), on)
     }
 
     private fun sourceFile(context: Context, source: Source): File {

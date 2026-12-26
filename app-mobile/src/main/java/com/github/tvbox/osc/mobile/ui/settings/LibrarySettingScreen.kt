@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.data.HawkKeys
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -13,20 +15,20 @@ import com.orhanobut.hawk.Hawk
  */
 object LibraryDisplayPrefs {
     var hero: Boolean
-        get() = Hawk.get("library_hero", true)
-        set(value) { Hawk.put("library_hero", value) }
+        get() = Hawk.get(HawkKeys.LIBRARY_HERO, true)
+        set(value) { Hawk.put(HawkKeys.LIBRARY_HERO, value) }
     var heroAuto: Boolean
-        get() = Hawk.get("library_hero_auto", true)
-        set(value) { Hawk.put("library_hero_auto", value) }
+        get() = Hawk.get(HawkKeys.LIBRARY_HERO_AUTO, true)
+        set(value) { Hawk.put(HawkKeys.LIBRARY_HERO_AUTO, value) }
     var shelf: Boolean
-        get() = Hawk.get("library_shelf", true)
-        set(value) { Hawk.put("library_shelf", value) }
+        get() = Hawk.get(HawkKeys.LIBRARY_SHELF, true)
+        set(value) { Hawk.put(HawkKeys.LIBRARY_SHELF, value) }
     var stats: Boolean
-        get() = Hawk.get("library_stats", true)
-        set(value) { Hawk.put("library_stats", value) }
+        get() = Hawk.get(HawkKeys.LIBRARY_STATS, true)
+        set(value) { Hawk.put(HawkKeys.LIBRARY_STATS, value) }
     var ambient: Boolean
-        get() = Hawk.get("library_ambient", true)
-        set(value) { Hawk.put("library_ambient", value) }
+        get() = Hawk.get(HawkKeys.LIBRARY_AMBIENT, true)
+        set(value) { Hawk.put(HawkKeys.LIBRARY_AMBIENT, value) }
 
     fun summary(): String {
         val on = listOf(hero, heroAuto, shelf, stats, ambient).count { it }

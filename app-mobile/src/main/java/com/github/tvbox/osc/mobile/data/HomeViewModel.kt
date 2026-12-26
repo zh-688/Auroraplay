@@ -391,7 +391,7 @@ class HomeViewModel : ViewModel() {
                     Hawk.put(HawkConfig.API_URL, nextUrl)
                     Hawk.put(
                         HawkConfig.HOME_API,
-                        Hawk.get("api_home_${md5Hex(nextUrl)}", ""),
+                        Hawk.get(HawkKeys.apiHome(md5Hex(nextUrl)), ""),
                     )
                     _actionMessage.value = "已删除「$removedName」，已切换到其他接口"
                     load(activity, force = true)
@@ -1378,7 +1378,7 @@ class HomeViewModel : ViewModel() {
 
     private fun showFiltersKey(sourceKey: String) = "t4ProShowFilters_$sourceKey"
 
-    private fun displayStyleKey(sourceKey: String) = "t4ProDisplayStyle_" + sourceKey
+    private fun displayStyleKey(sourceKey: String) = HawkKeys.displayStyle(sourceKey)
     private fun styleOf(sourceKey: String): ListDisplayStyle =
         ListDisplayStyle.of(Hawk.get(displayStyleKey(sourceKey), "grid"))
     /** 该站源有没有手动切过样式（没切过就让源声明的 style 生效） */

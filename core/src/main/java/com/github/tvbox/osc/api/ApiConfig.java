@@ -1204,7 +1204,7 @@ public class ApiConfig {
         Hawk.put(HawkConfig.HOME_API, sourceBean.getKey());
         String config = Hawk.get(HawkConfig.API_URL, "");
         if (config != null && !config.isEmpty()) {
-            Hawk.put("api_home_" + MD5.string2MD5(config), sourceBean.getKey());
+            Hawk.put(HawkConfig.apiHome(MD5.string2MD5(config)), sourceBean.getKey());
         }
     }
 

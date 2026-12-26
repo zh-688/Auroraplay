@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.data.HawkKeys
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,8 +78,6 @@ import com.github.tvbox.osc.mobile.ui.component.reorderDragHandle
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 import com.orhanobut.hawk.Hawk
 
-private const val KEY_GRID_MODE = "sourceDialogGridMode"
-private const val KEY_TAG = "sourceDialogSelectedTag"
 
 /** 站源弹窗：搜索 + TAG 归类 + 单列/双列切换；自定义本地站源额外支持管理排序、置顶与删除。 */
 @Composable
@@ -92,7 +92,7 @@ fun SitePickerDialog(
     onDismiss: () -> Unit,
 ) {
     var keyword by remember { mutableStateOf("") }
-    var gridMode by remember { mutableStateOf(Hawk.get<Boolean>(KEY_GRID_MODE, false)) }
+    var gridMode by remember { mutableStateOf(Hawk.get<Boolean>(HawkKeys.SOURCE_DIALOG_GRID_MODE, false)) }
     var manageMode by remember(canManage) { mutableStateOf(false) }
     var actionSite by remember { mutableStateOf<SiteItem?>(null) }
     var deletingSite by remember { mutableStateOf<SiteItem?>(null) }
@@ -101,7 +101,7 @@ fun SitePickerDialog(
     // 标签记忆只在它存在于当前接口时才沿用；换接口后旧标签不在新接口里会过滤出
     // 0 个站源导致弹窗空白，此时回退"全部"
     var tag by remember(tags) {
-        val saved = Hawk.get<String>(KEY_TAG, "").orEmpty()
+        val saved = Hawk.get<String>(HawkKeys.SOURCE_DIALOG_SELECTED_TAG, "").orEmpty()
         mutableStateOf(if (saved.isEmpty() || saved in tags) saved else "")
     }
     val shown = remember(sites, tag, keyword) { SiteFilter.apply(sites, tag, keyword) }
@@ -154,7 +154,7 @@ fun SitePickerDialog(
                             IconButton(
                                 onClick = {
                                     gridMode = !gridMode
-                                    Hawk.put(KEY_GRID_MODE, gridMode)
+                                    Hawk.put(HawkKeys.SOURCE_DIALOG_GRID_MODE, gridMode)
                                 },
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                                     containerColor = scheme.surfaceVariant,
@@ -226,7 +226,7 @@ fun SitePickerDialog(
                                     selected = tag.isEmpty(),
                                     onClick = {
                                         tag = ""
-                                        Hawk.put(KEY_TAG, "")
+                                        Hawk.put(HawkKeys.SOURCE_DIALOG_SELECTED_TAG, "")
                                     },
                                 )
                             }
@@ -236,7 +236,7 @@ fun SitePickerDialog(
                                     selected = tag == item,
                                     onClick = {
                                         tag = item
-                                        Hawk.put(KEY_TAG, item)
+                                        Hawk.put(HawkKeys.SOURCE_DIALOG_SELECTED_TAG, item)
                                     },
                                 )
                             }
@@ -273,7 +273,7 @@ fun SitePickerDialog(
                                     modifier = Modifier.clickable {
                                         keyword = ""
                                         tag = ""
-                                        Hawk.put(KEY_TAG, "")
+                                        Hawk.put(HawkKeys.SOURCE_DIALOG_SELECTED_TAG, "")
                                     },
                                 )
                             }
@@ -364,7 +364,7 @@ fun SitePickerDialog(
                                 actionSite = null
                                 keyword = ""
                                 tag = ""
-                                Hawk.put(KEY_TAG, "")
+                                Hawk.put(HawkKeys.SOURCE_DIALOG_SELECTED_TAG, "")
                                 manageMode = true
                             },
                         )

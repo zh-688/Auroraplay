@@ -408,11 +408,11 @@ class ApiConfigViewModel : ViewModel() {
     }
 
     private fun rememberHome(url: String) {
-        if (url.isNotEmpty()) Hawk.put("api_home_${md5Hex(url)}", Hawk.get(HawkConfig.HOME_API, ""))
+        if (url.isNotEmpty()) Hawk.put(HawkKeys.apiHome(md5Hex(url)), Hawk.get(HawkConfig.HOME_API, ""))
     }
 
     private fun restoreHome(url: String) {
-        Hawk.put(HawkConfig.HOME_API, Hawk.get("api_home_${md5Hex(url)}", ""))
+        Hawk.put(HawkConfig.HOME_API, Hawk.get(HawkKeys.apiHome(md5Hex(url)), ""))
     }
 
     /** 切换失败：把当前接口恢复成上一个。 */

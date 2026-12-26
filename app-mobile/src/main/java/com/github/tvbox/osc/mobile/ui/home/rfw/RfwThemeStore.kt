@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.home.rfw
 
+import com.github.tvbox.osc.mobile.data.HawkKeys
+
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Environment
@@ -243,9 +245,9 @@ object RfwThemeStore {
     // ------------------------------------------------------------ 多风格
 
     /** 主题里选中的风格 id；没选过是空串（用第一套） */
-    fun skin(themeId: String): String = Hawk.get("home_rfw_skin_$themeId", "").orEmpty()
+    fun skin(themeId: String): String = Hawk.get(HawkKeys.rfwSkin(themeId), "").orEmpty()
 
-    fun setSkin(themeId: String, skinId: String) = Hawk.put("home_rfw_skin_$themeId", skinId)
+    fun setSkin(themeId: String, skinId: String) = Hawk.put(HawkKeys.rfwSkin(themeId), skinId)
 
     /** 规则命中的主题 id（[themes] 里找不到的忽略） */
     fun activeIds(): Set<String> = rules().filter { it.enabled }.map { it.themeId }.toSet()

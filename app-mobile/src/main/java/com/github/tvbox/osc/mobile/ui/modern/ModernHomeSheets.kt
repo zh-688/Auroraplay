@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.modern
 
+import com.github.tvbox.osc.mobile.data.HawkKeys
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,8 +60,6 @@ import com.github.tvbox.osc.mobile.ui.component.reorderDragHandle
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 import com.orhanobut.hawk.Hawk
 
-private const val KeyGridMode = "sourceDialogGridMode"
-private const val KeyTag = "sourceDialogSelectedTag"
 private val DestructiveRed = Color(0xFFFF3B30)
 
 /** 换站源：搜索框 + TAG 胶囊 + 单列/双列（记忆项与经典弹窗共用）；自定义站源支持排序、置顶与删除。 */
@@ -75,7 +75,7 @@ internal fun ModernSiteSheet(
     onDismiss: () -> Unit,
 ) {
     var keyword by remember { mutableStateOf("") }
-    var gridMode by remember { mutableStateOf(Hawk.get<Boolean>(KeyGridMode, false)) }
+    var gridMode by remember { mutableStateOf(Hawk.get<Boolean>(HawkKeys.SOURCE_DIALOG_GRID_MODE, false)) }
     var manageMode by remember(canManage) { mutableStateOf(false) }
     var actionSite by remember { mutableStateOf<SiteItem?>(null) }
     var deletingSite by remember { mutableStateOf<SiteItem?>(null) }
@@ -83,7 +83,7 @@ internal fun ModernSiteSheet(
     val tags = remember(sites) { SiteFilter.tags(sites) }
     // 旧接口记下的标签在新接口里不存在时回退「全部」，免得过滤成空白
     var tag by remember(tags) {
-        val saved = Hawk.get<String>(KeyTag, "").orEmpty()
+        val saved = Hawk.get<String>(HawkKeys.SOURCE_DIALOG_SELECTED_TAG, "").orEmpty()
         mutableStateOf(if (saved.isEmpty() || saved in tags) saved else "")
     }
     val shown = remember(sites, tag, keyword) { SiteFilter.apply(sites, tag, keyword) }
@@ -108,7 +108,7 @@ internal fun ModernSiteSheet(
                     if (gridMode) "切换单列" else "切换双列",
                     onClick = {
                         gridMode = !gridMode
-                        Hawk.put(KeyGridMode, gridMode)
+                        Hawk.put(HawkKeys.SOURCE_DIALOG_GRID_MODE, gridMode)
                     },
                     size = 30.dp,
                     iconSize = 15.dp,
@@ -143,9 +143,9 @@ internal fun ModernSiteSheet(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                item { ModernChip("全部", tag.isEmpty(), onClick = { tag = ""; Hawk.put(KeyTag, "") }) }
+                item { ModernChip("全部", tag.isEmpty(), onClick = { tag = ""; Hawk.put(HawkKeys.SOURCE_DIALOG_SELECTED_TAG, "") }) }
                 itemsIndexed(tags, key = { index, item -> "$item#$index" }) { _, item ->
-                    ModernChip(item, tag == item, onClick = { tag = item; Hawk.put(KeyTag, item) })
+                    ModernChip(item, tag == item, onClick = { tag = item; Hawk.put(HawkKeys.SOURCE_DIALOG_SELECTED_TAG, item) })
                 }
             }
         }
@@ -173,7 +173,7 @@ internal fun ModernSiteSheet(
                     modifier = Modifier.clickable {
                         keyword = ""
                         tag = ""
-                        Hawk.put(KeyTag, "")
+                        Hawk.put(HawkKeys.SOURCE_DIALOG_SELECTED_TAG, "")
                     },
                 )
             }
@@ -228,7 +228,7 @@ internal fun ModernSiteSheet(
                 actionSite = null
                 keyword = ""
                 tag = ""
-                Hawk.put(KeyTag, "")
+                Hawk.put(HawkKeys.SOURCE_DIALOG_SELECTED_TAG, "")
                 manageMode = true
             },
             onDelete = {

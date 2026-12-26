@@ -1,0 +1,83 @@
+package com.github.tvbox.osc.mobile.data
+
+import com.github.tvbox.osc.util.HawkConfig
+
+/**
+ * app-mobile 层 Hawk 存储键的单一定义处。
+ *
+ * 键名字符串与历史版本逐字一致，绝不能改名——改名等于用户设置丢失
+ * （备份是整 Hawk2 偏好文件导出，恢复后也按旧键名读）。
+ * core 层的键在 [HawkConfig]；与 core 共用的 api_home_ 前缀只在
+ * [HawkConfig.apiHome] 定义一份，这里转发，避免两处拼键漂移。
+ * 已有本地常量体系（PlaybackPrefs、WallpaperStore、RfwThemeStore 内部键等）
+ * 不搬进来，只收跨文件重复与裸字符串键。
+ */
+object HawkKeys {
+    // 缓存（CachePrefs 的 KEY_* 指向这里；MobileApp 启动时也读同一份）
+    const val CACHE_IMAGE_MB = "kp_cache_image_mb"
+    const val CACHE_VIDEO_MB = "kp_cache_video_mb"
+    const val CACHE_VIDEO_DISK = "kp_cache_video_disk"
+
+    // 搜索 / 热门视图模式与并排样式（SearchViewModel、SearchScreen、ModernSearch 共用）
+    const val SEARCH_VIEW_MODE = "mobile_search_view_mode"
+    const val TRENDING_VIEW_MODE = "mobile_trending_view_mode"
+    const val SEARCH_SIDE_BY_SIDE = "mobile_search_side_by_side"
+
+    // 详情选集网格（旧键名，勿改）
+    const val DETAIL_EPISODE_GRID = "detailEpisodeGrid"
+
+    // 站源弹窗（SitePickerDialog 与 ModernHomeSheets 共用同一份记忆）
+    const val SOURCE_DIALOG_GRID_MODE = "sourceDialogGridMode"
+    const val SOURCE_DIALOG_SELECTED_TAG = "sourceDialogSelectedTag"
+
+    // 底部导航上次页签
+    const val NAVIGATION_LAST_TAB = "navigationLastTab"
+
+    // 资料库首页开关（LibrarySettingScreen）
+    const val LIBRARY_HERO = "library_hero"
+    const val LIBRARY_HERO_AUTO = "library_hero_auto"
+    const val LIBRARY_SHELF = "library_shelf"
+    const val LIBRARY_STATS = "library_stats"
+    const val LIBRARY_AMBIENT = "library_ambient"
+
+    // 字幕样式（PlayerSession）
+    const val SUB_POS = "mobile_sub_pos"
+    const val SUB_OFFSET_PERCENT = "mobile_sub_offset_percent"
+    const val SUB_TEXT_SIZE = "mobile_sub_text_size"
+    const val SUB_COLOR = "mobile_sub_color"
+    const val SUB_STROKE = "mobile_sub_stroke"
+
+    // 后台播放（PlaybackPrefs 的 KEY_BG_PLAY 指向这里，PlayerSession 同读）
+    const val BG_PLAY = "mobile_bg_play"
+
+    // 播放参数 OSD（PlayerSession 与 PlaybackParamsSettingScreen 共用字号键）
+    const val OSD_TIME = "mobile_osd_time"
+    const val OSD_SPEED = "mobile_osd_speed"
+    const val OSD_PROGRESS = "mobile_osd_progress"
+    const val OSD_TITLE = "mobile_osd_title"
+    const val OSD_FONT = "mobile_osd_font"
+    const val BOTTOM_PROGRESS = "mobile_btm_progress"
+
+    // 播放模式 / 弹幕偏移 / 壳子弹幕地址
+    const val PLAY_REPEAT = "mobile_play_repeat"
+    const val DANMAKU_OFFSET = "mobile_danmaku_offset"
+    const val DANMAKU_URL = "t4_danmaku_url"
+
+    /** 在线字幕源开关，按字幕源 key 分开记。 */
+    fun subtitleSource(key: String): String = "subtitle_source_$key"
+
+    /** RFW 主题皮肤选择，按主题 id 分开记。 */
+    fun rfwSkin(themeId: String): String = "home_rfw_skin_$themeId"
+
+    /** 跳过片头秒数，按剧集/单集 key 分开记。 */
+    fun skipIntro(key: String): String = "mobile_skip_intro_$key"
+
+    /** 跳过片尾秒数，按剧集/单集 key 分开记。 */
+    fun skipOutro(key: String): String = "mobile_skip_outro_$key"
+
+    /** 首页列表展示样式，按站源 key 分开记。 */
+    fun displayStyle(sourceKey: String): String = "t4ProDisplayStyle_$sourceKey"
+
+    /** 每个接口地址记住的首页站源；拼键只在 core 的 [HawkConfig.apiHome] 定义。 */
+    fun apiHome(md5: String): String = HawkConfig.apiHome(md5)
+}

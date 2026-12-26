@@ -83,9 +83,9 @@ data class SearchUiState(
     /** 搜索历史，使用 Hawk SEARCH_HISTORY，由 HistoryHelper 维护 */
     val history: List<String> = emptyList(),
     /** 0 网格 / 1 列表 */
-    val resultViewMode: Int = Hawk.get("mobile_search_view_mode", 0),
+    val resultViewMode: Int = Hawk.get(HawkKeys.SEARCH_VIEW_MODE, 0),
     /** 热榜显示样式：0 网格 / 1 列表 / 2 紧凑 / 3 仅标题 */
-    val trendingViewMode: Int = Hawk.get("mobile_trending_view_mode", 0),
+    val trendingViewMode: Int = Hawk.get(HawkKeys.TRENDING_VIEW_MODE, 0),
     val trendingCat: Int = 1,
     val trendingGroupKey: String = "",
     val trendingSwitching: Boolean = false,
@@ -591,7 +591,7 @@ class SearchViewModel : ViewModel() {
 
     fun toggleResultViewMode() {
         val mode = if (_state.value.resultViewMode == 0) 1 else 0
-        Hawk.put("mobile_search_view_mode", mode)
+        Hawk.put(HawkKeys.SEARCH_VIEW_MODE, mode)
         _state.update { it.copy(resultViewMode = mode) }
     }
 
@@ -600,7 +600,7 @@ class SearchViewModel : ViewModel() {
     }
 
     fun setTrendingViewMode(mode: Int) {
-        Hawk.put("mobile_trending_view_mode", mode)
+        Hawk.put(HawkKeys.TRENDING_VIEW_MODE, mode)
         _state.update { it.copy(trendingViewMode = mode) }
     }
 

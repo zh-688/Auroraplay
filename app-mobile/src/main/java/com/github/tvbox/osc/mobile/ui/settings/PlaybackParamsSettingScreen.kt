@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.data.HawkKeys
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -15,7 +17,7 @@ import com.orhanobut.hawk.Hawk
 @Composable
 fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
     var tick by remember { mutableIntStateOf(0) }
-    var fontSize by remember { mutableIntStateOf(Hawk.get<Int>("mobile_osd_font", 12).coerceIn(8, 24)) }
+    var fontSize by remember { mutableIntStateOf(Hawk.get<Int>(HawkKeys.OSD_FONT, 12).coerceIn(8, 24)) }
 
     SettingsPage(title = "播放参数", onBack = onBack) {
         SettingsGroup(
@@ -57,7 +59,7 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
                     value = fontSize.toFloat(),
                     onValueChange = {
                         fontSize = ((it / 2).toInt() * 2).coerceIn(8, 24)
-                        Hawk.put("mobile_osd_font", fontSize)
+                        Hawk.put(HawkKeys.OSD_FONT, fontSize)
                     },
                     range = 8f..24f,
                     steps = 7,

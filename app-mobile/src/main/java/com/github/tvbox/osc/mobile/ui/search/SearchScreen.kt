@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.search
 
+import com.github.tvbox.osc.mobile.data.HawkKeys
+
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
@@ -243,7 +245,7 @@ private fun SearchTopBar(
     onToggleViewMode: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    var sideBySide by remember { mutableStateOf(Hawk.get("mobile_search_side_by_side", false)) }
+    var sideBySide by remember { mutableStateOf(Hawk.get(HawkKeys.SEARCH_SIDE_BY_SIDE, false)) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -318,7 +320,7 @@ private fun SearchTopBar(
                 ToolbarIconButton(
                     onClick = {
                         sideBySide = !sideBySide
-                        Hawk.put("mobile_search_side_by_side", sideBySide)
+                        Hawk.put(HawkKeys.SEARCH_SIDE_BY_SIDE, sideBySide)
                     },
                 ) {
                     Icon(
@@ -1542,7 +1544,7 @@ private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOp
         EmptyResultsView("暂无搜索结果")
         return
     }
-    val sideBySide = Hawk.get("mobile_search_side_by_side", false)
+    val sideBySide = Hawk.get(HawkKeys.SEARCH_SIDE_BY_SIDE, false)
     if (sideBySide) {
         Row(Modifier.fillMaxSize()) {
             SourceRail(state, vm, modifier = Modifier.width(120.dp))

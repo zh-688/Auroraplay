@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.modern
 
+import com.github.tvbox.osc.mobile.data.HawkKeys
+
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import android.content.res.Configuration
 import androidx.compose.foundation.background
@@ -50,7 +52,6 @@ import com.github.tvbox.osc.mobile.data.SearchViewModel
 import com.github.tvbox.osc.mobile.data.VodItem
 import com.orhanobut.hawk.Hawk
 
-internal const val KeySideBySide = "mobile_search_side_by_side"
 
 /**
  * 现代搜索页：圆角搜索框 + 文字「搜索」按钮，热搜是带名次的排行榜，结果页左侧站源栏是胶囊选中。
@@ -64,7 +65,7 @@ fun ModernSearchScreen(vm: SearchViewModel, onBack: () -> Unit, onOpenItem: (Vod
     val landscape = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape
     var showFilter by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
-    var sideBySide by remember { mutableStateOf(Hawk.get(KeySideBySide, false)) }
+    var sideBySide by remember { mutableStateOf(Hawk.get(HawkKeys.SEARCH_SIDE_BY_SIDE, false)) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -123,7 +124,7 @@ fun ModernSearchScreen(vm: SearchViewModel, onBack: () -> Unit, onOpenItem: (Vod
                         if (sideBySide) "切换到上下布局" else "切换到左右布局",
                         onClick = {
                             sideBySide = !sideBySide
-                            Hawk.put(KeySideBySide, sideBySide)
+                            Hawk.put(HawkKeys.SEARCH_SIDE_BY_SIDE, sideBySide)
                         },
                         filled = false,
                         iconSize = 20.dp,

@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.data.HawkKeys
+
 import com.github.tvbox.osc.mobile.ui.EmptyState
 
 import com.github.tvbox.osc.mobile.ui.AppToast
@@ -580,7 +582,7 @@ internal fun DanmakuSearchSheet(
                 val xml = ShellDanmakuApi.danmakuXml(episode.url)
                 // 把弹幕地址存进设置（t4DanmakuUrl）
                 Hawk.put(
-                    "t4_danmaku_url",
+                    HawkKeys.DANMAKU_URL,
                     "${com.github.tvbox.osc.mobile.ui.settings.DanmakuServiceConfig.danmakuShellBase}/dm?url=" +
                         java.net.URLEncoder.encode(episode.url, "UTF-8") + "&format=xml",
                 )

@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.data.HawkKeys
+
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.github.tvbox.osc.util.HawkConfig
@@ -14,7 +16,7 @@ object PlaybackPrefs {
     private const val KEY_AUTO_PIP = "mobile_auto_pip"
     private const val KEY_PIP_ACTIONS = "mobile_pip_actions"
     private const val KEY_PIP_HIDE_DANMAKU = "mobile_pip_hide_danmaku"
-    private const val KEY_BG_PLAY = "mobile_bg_play"
+    private const val KEY_BG_PLAY = HawkKeys.BG_PLAY
     private const val KEY_AUDIO_FOCUS = "mobile_audio_focus"
     private const val KEY_NOISY_PAUSE = "mobile_noisy_pause"
     private const val KEY_AUTO_PLAY = "mobile_auto_play"

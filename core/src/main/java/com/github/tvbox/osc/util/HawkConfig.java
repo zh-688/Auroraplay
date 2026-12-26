@@ -76,4 +76,14 @@ public class HawkConfig {
     /** 悬浮实时日志球：开启后常驻在 App 最上层，可拖动，点开看滚动日志，不用跳回设置页 */
     public static final String DIAGNOSTIC_LOG_FLOATING_OVERLAY = "diagnostic_log_floating_overlay";
     public static boolean hotVodDelete;
+
+    /** 每个接口地址记住的首页站源：api_home_ + 接口地址 MD5。键名逐字不变，改名等于设置丢失。 */
+    public static String apiHome(String md5) {
+        return "api_home_" + md5;
+    }
+
+    /** JS 运行时 local 存储：jsRuntime_ + 命名空间 + "_" + 键。键名逐字不变。 */
+    public static String jsRuntime(String namespace, String key) {
+        return "jsRuntime_" + namespace + "_" + key;
+    }
 }

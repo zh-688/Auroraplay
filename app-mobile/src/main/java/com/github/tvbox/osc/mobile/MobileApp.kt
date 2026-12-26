@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile
 
+import com.github.tvbox.osc.mobile.data.HawkKeys
+
 import android.util.Log
 import android.webkit.WebView
 import coil3.ImageLoader
@@ -28,10 +30,10 @@ class MobileApp : App() {
         // 视频磁盘缓存上限与开关和设置页共用同一个键，播放前注入；
         // 上限重启生效，开关在设置页切换时即时注入、重新进入播放生效。
         runCatching {
-            val mb = Hawk.get("kp_cache_video_mb", 512).coerceIn(64, 4096)
+            val mb = Hawk.get(HawkKeys.CACHE_VIDEO_MB, 512).coerceIn(64, 4096)
             xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.setDiskCacheMaxBytes(mb * 1024L * 1024L)
             xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.setDiskCacheEnabled(
-                Hawk.get("kp_cache_video_disk", true)
+                Hawk.get(HawkKeys.CACHE_VIDEO_DISK, true)
             )
         }
         // 调试包打开 WebView DevTools（chrome://inspect / adb forward）
@@ -42,9 +44,9 @@ class MobileApp : App() {
         SingletonImageLoader.setSafe { context ->
             ImageLoader.Builder(context)
                 // 目录沿用 Coil 默认的 coil3_disk_cache，旧图不丢；上限由「存储与缓存」页设置（默认 512MB，重启生效）。
-                // MobileApp 属于本体，不能引用界面插件里的 CachePrefs，按同一个键名读。
+                // 键名与设置页共用 HawkKeys 单一定义。
                 .diskCache {
-                    val mb = runCatching { Hawk.get("kp_cache_image_mb", 512) }.getOrNull() ?: 512
+                    val mb = runCatching { Hawk.get(HawkKeys.CACHE_IMAGE_MB, 512) }.getOrNull() ?: 512
                     coil3.disk.DiskCache.Builder()
                         .directory(java.io.File(context.cacheDir, "coil3_disk_cache").absolutePath.toPath())
                         .maxSizeBytes(mb.coerceIn(64, 4096) * 1024L * 1024L)

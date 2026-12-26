@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.cache
 
+import com.github.tvbox.osc.mobile.data.HawkKeys
+
 import android.content.Context
 import com.orhanobut.hawk.Hawk
 import org.json.JSONObject
@@ -13,12 +15,12 @@ object KpCacheDirs {
 
 /** 缓存策略。频繁读的值在内存里留一份，Hawk 每次读都要反序列化。 */
 object CachePrefs {
-    /** 图片缓存上限；MobileApp 属于本体、不能引用这里，用同一个字面量读，改名要两边一起改 */
-    const val KEY_IMAGE_MB = "kp_cache_image_mb"
-    /** 视频缓存上限；MobileApp 启动时按同一个字面量读并注入播放器，改名要两边一起改 */
-    const val KEY_VIDEO_MB = "kp_cache_video_mb"
-    /** 视频磁盘缓存开关；MobileApp 启动时按同一个字面量读并注入播放器，改名要两边一起改 */
-    const val KEY_VIDEO_DISK = "kp_cache_video_disk"
+    /** 图片缓存上限；键名单一定义在 HawkKeys，MobileApp 启动时读同一份 */
+    const val KEY_IMAGE_MB = HawkKeys.CACHE_IMAGE_MB
+    /** 视频缓存上限；键名单一定义在 HawkKeys，MobileApp 启动时读同一份并注入播放器 */
+    const val KEY_VIDEO_MB = HawkKeys.CACHE_VIDEO_MB
+    /** 视频磁盘缓存开关；键名单一定义在 HawkKeys，MobileApp 启动时读同一份并注入播放器 */
+    const val KEY_VIDEO_DISK = HawkKeys.CACHE_VIDEO_DISK
     private const val KEY_HOME_INSTANT = "kp_cache_home_instant"
     private const val KEY_AUTO_MAINTAIN = "kp_cache_auto_maintain"
     private const val KEY_LAST_MAINTAIN = "kp_cache_last_maintain"
