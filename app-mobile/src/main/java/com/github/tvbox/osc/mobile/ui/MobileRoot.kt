@@ -122,7 +122,6 @@ import com.github.tvbox.osc.mobile.ui.detail.DetailScreen
 import com.github.tvbox.osc.mobile.ui.glass.GlassSurface
 import com.github.tvbox.osc.mobile.ui.home.HomeScreen
 import com.github.tvbox.osc.mobile.ui.home.OpenSourceEnvelopeDialog
-import com.github.tvbox.osc.mobile.ui.home.OpenSourceLetterPrefs
 import com.github.tvbox.osc.mobile.ui.settings.ApiConfigScreen
 import com.github.tvbox.osc.mobile.ui.settings.ApiPickerDialog
 import com.github.tvbox.osc.mobile.ui.settings.AboutDialog
@@ -225,15 +224,6 @@ fun MobileRoot() {
     var homeSubPage by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showOpenSourceLetter by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(tab) {
-        if (tab == Tab.Home && OpenSourceLetterPrefs.shouldAutoShow()) {
-            kotlinx.coroutines.delay(450)
-            if (tab == Tab.Home && OpenSourceLetterPrefs.shouldAutoShow()) {
-                OpenSourceLetterPrefs.markAutoShownThisSession()
-                showOpenSourceLetter = true
-            }
-        }
-    }
     var showApiPicker by remember { mutableStateOf(false) }
     var detailItem by remember { mutableStateOf<VodItem?>(null) }
     // 详情页的来路：从搜索结果/收藏/历史点进去的，返回时回那一页
@@ -1265,14 +1255,8 @@ fun MobileRoot() {
 
     if (showOpenSourceLetter) {
         OpenSourceEnvelopeDialog(
-            onKeepForLater = {
-                OpenSourceLetterPrefs.markAutoShownThisSession()
-                showOpenSourceLetter = false
-            },
-            onDestroyForever = {
-                OpenSourceLetterPrefs.markDestroyed()
-                showOpenSourceLetter = false
-            },
+            onKeepForLater = { showOpenSourceLetter = false },
+            onDestroyForever = { showOpenSourceLetter = false },
         )
     }
 

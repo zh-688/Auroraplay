@@ -104,7 +104,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.zIndex
-import com.orhanobut.hawk.Hawk
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -138,28 +137,6 @@ private val FlameCore = Color(0xFFFFFDE0)
 private val FlameAmber = Color(0xFFFFAB2E)
 private val FlameOrange = Color(0xFFFF5722)
 private val FlameRed = Color(0xFFE53935)
-
-/** 记录首页千星开源信封是否已被用户「阅后即焚」 */
-object OpenSourceLetterPrefs {
-    private const val KEY_DESTROYED = "koreplay_open_source_letter_destroyed_v1"
-
-    /** 本次进程内是否已自动弹出过，避免同一会话切换底部标签重复打扰 */
-    @Volatile
-    private var autoShownThisSession = false
-
-    fun isDestroyed(): Boolean = runCatching { Hawk.get(KEY_DESTROYED, false) }.getOrDefault(false)
-
-    fun shouldAutoShow(): Boolean = !autoShownThisSession && !isDestroyed()
-
-    fun markAutoShownThisSession() {
-        autoShownThisSession = true
-    }
-
-    fun markDestroyed() {
-        autoShownThisSession = true
-        runCatching { Hawk.put(KEY_DESTROYED, true) }
-    }
-}
 
 private enum class EnvelopeStage { Sealed, Opening, Opened, Burning }
 
