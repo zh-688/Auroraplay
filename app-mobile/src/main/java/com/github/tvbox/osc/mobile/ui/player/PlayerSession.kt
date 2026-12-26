@@ -121,6 +121,13 @@ class PlayerSession(context: Context) {
             return (fromRequest + addedExternalSubtitles).distinctBy { it.url }
         }
     private var audioModeOverridden = false
+    /**
+     * 最低码率视轨锁定：新集/新片起播默认锁最低轨，用户手动选视轨后解锁。
+     * 只存会话内存、不落 Hawk，手动选择不带到下一集；同集重载（软硬解/DV/换解析/
+     * 换线路/直播刷新）按集标识保留解锁，切集/换片标识变化自动重新锁定。
+     */
+    private var manualVideoTrackUnlocked = false
+    private var manualVideoTrackEpisodeKey: String? = null
     private var subtitleColorValue = android.graphics.Color.WHITE
     private var boundSubtitlePlayer: Any? = null
     private var danmuController: DanmuController? = null
@@ -500,6 +507,14 @@ class PlayerSession(context: Context) {
         discChapters = emptyList()
         discEditions = emptyList()
         val previous = this.request
+        // 集标识：同一详情页内标题含集名，换线路/重载不变，切集/换片必变。
+        val episodeKey = request.historyApi + "\u0000" + request.title
+        val retainVideoTrackUnlock = manualVideoTrackUnlocked &&
+            manualVideoTrackEpisodeKey == episodeKey
+        if (!retainVideoTrackUnlock) {
+            manualVideoTrackUnlocked = false
+            manualVideoTrackEpisodeKey = episodeKey
+        }
         val continuingLiveRecovery = pendingLiveRefresh?.title == request.title
         pendingLiveRefresh = null
         if (!continuingLiveRecovery) liveRecoveryAttempted = false
@@ -579,6 +594,11 @@ class PlayerSession(context: Context) {
         val playHeaders = HashMap(request.headers)
         videoView.setUrl(request.url, playHeaders)
         videoView.start()
+        // 新播放器默认锁定最低码率视轨；同集重载且此前已手动选轨时显式解锁，
+        // 恢复自适应/手动选择语义，不重新锁回最低。精确视轨本就不跨重载保留。
+        if (retainVideoTrackUnlock) {
+            videoView.mediaPlayer.installedExo()?.unlockLowestVideoBitrate()
+        }
         // start() 已创建视频层，按实际渲染方式选择弹幕绘制线程。
         (danmakuView as? FrameDanmakuView)?.setSurfaceMode(videoView.surfaceView != null)
         // release 之后画面层是新建的，纯音频状态要再套一次
@@ -818,7 +838,17 @@ class PlayerSession(context: Context) {
         updateWatchTime(playing = false)
         player.pause()
         when {
-            player is ExoPlayer -> player.setTrack(bean, key)
+            // 只有视轨菜单手动选轨才解除最低码率锁定；手动音轨/字幕、
+            // 字幕开关自动选首条字幕都不解锁。
+            player is ExoPlayer -> {
+                val applied = player.setTrack(bean, key, kind == TrackKind.Video)
+                if (applied && kind == TrackKind.Video) {
+                    manualVideoTrackUnlocked = true
+                    manualVideoTrackEpisodeKey = request?.let {
+                        it.historyApi + "\u0000" + it.title
+                    }
+                }
+            }
         }
         if (kind == TrackKind.Subtitle) {
             externalSubtitleUrl = ""

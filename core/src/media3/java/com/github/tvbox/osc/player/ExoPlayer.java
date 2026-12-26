@@ -212,38 +212,67 @@ public class ExoPlayer extends ExoMediaPlayer {
     }
 
     public void setTrack(TrackInfoBean track, String playKey) {
-        if (track == null) return;
-        setTrack(track.renderId, track.trackGroupId, track.trackId, playKey);
+        setTrack(track, playKey, false);
     }
 
-    private void setTrack(int rendererIndex, int groupIndex, int trackIndex, String playKey) {
+    /**
+     * @param manualVideoSelection true 仅当用户在视轨菜单手动选轨；
+     *        默认字幕/音轨记忆等程序选择传 false，不解除最低码率锁定。
+     * @return 是否成功应用选择
+     */
+    public boolean setTrack(TrackInfoBean track, String playKey, boolean manualVideoSelection) {
+        if (track == null) return false;
+        return setTrack(track.renderId, track.trackGroupId, track.trackId, playKey, manualVideoSelection);
+    }
+
+    /** 同集重载（软硬解/DV 等）保留已手动解锁状态：新播放器默认锁定，这里显式解除。 */
+    public void unlockLowestVideoBitrate() {
+        if (trackSelector instanceof MobileDecodeTrackSelector) {
+            ((MobileDecodeTrackSelector) trackSelector).unlockLowestVideoBitrate();
+        }
+    }
+
+    private boolean setTrack(int rendererIndex, int groupIndex, int trackIndex, String playKey) {
+        return setTrack(rendererIndex, groupIndex, trackIndex, playKey, false);
+    }
+
+    private boolean setTrack(int rendererIndex, int groupIndex, int trackIndex, String playKey,
+                             boolean manualVideoSelection) {
         try {
             MappingTrackSelector.MappedTrackInfo mappedInfo = trackSelector.getCurrentMappedTrackInfo();
             if (mappedInfo == null) {
                 LOG.i("echo-setTrack: MappedTrackInfo is null");
-                return;
+                return false;
             }
             if (rendererIndex == C.INDEX_UNSET || rendererIndex < 0 || rendererIndex >= mappedInfo.getRendererCount()) {
                 LOG.i("echo-setTrack: No renderer found");
-                return;
+                return false;
             }
 
             TrackGroupArray groups = mappedInfo.getTrackGroups(rendererIndex);
             if (!isTrackIndexValid(groups, groupIndex, trackIndex)) {
                 LOG.i("echo-setTrack: Invalid track index - group:" + groupIndex + ", track:" + trackIndex);
-                return;
+                return false;
             }
             DefaultTrackSelector.Parameters.Builder builder = trackSelector.buildUponParameters();
             builder.setRendererDisabled(rendererIndex, false);
-            builder.clearSelectionOverrides();
+            // 只清本渲染器的旧式覆盖；现代覆盖由 setOverrideForType 按同类型替换，
+            // 选音轨/字幕不会清掉已手动选的视轨覆盖，反之亦然。
+            builder.clearSelectionOverrides(rendererIndex);
             builder.setOverrideForType(new TrackSelectionOverride(groups.get(groupIndex), trackIndex));
             trackSelector.setParameters(builder.build());
 
+            if (manualVideoSelection
+                    && mappedInfo.getRendererType(rendererIndex) == C.TRACK_TYPE_VIDEO) {
+                unlockLowestVideoBitrate();
+            }
             if (mappedInfo.getRendererType(rendererIndex) == C.TRACK_TYPE_AUDIO && !playKey.isEmpty()) {
                 memory.save(playKey, groupIndex, trackIndex);
             }
+            return true;
         } catch (Exception e) {
             LOG.i("echo-setTrack error: " + e.getMessage());
+            return false;
         }
     }
 

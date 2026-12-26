@@ -1,12 +1,18 @@
 package xyz.doikki.videoplayer.exo;
 
 import android.content.Context;
+import android.util.Pair;
+import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.TrackGroup;
 import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.exoplayer.ExoPlaybackException;
 import androidx.media3.exoplayer.source.TrackGroupArray;
 import androidx.media3.exoplayer.RendererCapabilities;
+import androidx.media3.exoplayer.RendererCapabilities.AdaptiveSupport;
+import androidx.media3.exoplayer.RendererCapabilities.Capabilities;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection;
 
 /** Independent audio/video preferences; platform MediaCodec only (no FFmpeg extension). */
 public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
@@ -20,6 +26,13 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
 
     private int audioMode;
     private int videoMode;
+
+    /**
+     * 新起播默认锁定最低码率视轨：未手动选视轨前不自适应升档，省流量。
+     * 用户手动选任意视轨后由 {@link #unlockLowestVideoBitrate()} 解除；
+     * 选择器随播放器新建，切集/换片自动回到锁定，同集重载由上层显式解锁保留。
+     */
+    private boolean lowestVideoBitrateLocked = true;
 
     /** Per-source renderer decision log for the diagnostic report; reset on decode-mode change. */
     private final StringBuilder rendererDecisions = new StringBuilder();
@@ -51,6 +64,45 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
         }
         setParameters(builder.clearSelectionOverrides());
         invalidate(null);
+    }
+
+    /** 手动选视轨后解除最低码率锁定，并触发重新选轨让所选/自适应立即生效。 */
+    public void unlockLowestVideoBitrate() {
+        if (!lowestVideoBitrateLocked) return;
+        lowestVideoBitrateLocked = false;
+        invalidate(null);
+    }
+
+    public boolean isLowestVideoBitrateLocked() {
+        return lowestVideoBitrateLocked;
+    }
+
+    /**
+     * 只对视频选择强制最低码率：给 params 副本 setForceLowestBitrate(true)，
+     * 音频/字幕仍用原 params，音轨不会被一起降到最低。
+     * forceLowestBitrate 下 Media3 把视轨资格降为 FIXED 单轨，不再自适应升档；
+     * 不支持的轨资格为 NO 被排除，实际选的是可支持轨里码率最低的一条。
+     * 无声明码率（bitrate 为 NO_VALUE/0 且各轨相同）时码率比较打平，
+     * 排序退化到 HDR/分辨率等 Media3 默认规则，不保证最低分辨率。
+     */
+    @Nullable
+    @Override
+    protected Pair<ExoTrackSelection.Definition, Integer> selectVideoTrack(
+            MappedTrackInfo mappedTrackInfo,
+            @Capabilities int[][][] rendererFormatSupports,
+            @AdaptiveSupport int[] mixedMimeTypeSupports,
+            Parameters params,
+            @Nullable String selectedAudioLanguage)
+            throws ExoPlaybackException {
+        Parameters effective = lowestVideoBitrateLocked
+                ? params.buildUpon().setForceLowestBitrate(true).build()
+                : params;
+        return super.selectVideoTrack(
+                mappedTrackInfo,
+                rendererFormatSupports,
+                mixedMimeTypeSupports,
+                effective,
+                selectedAudioLanguage);
     }
 
     @Override
