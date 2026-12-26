@@ -76,7 +76,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -1110,9 +1109,6 @@ fun MobileRoot() {
             }
         }
 
-        // 顶部加载条：全 App 只此一条，挂在页面动画之外，不随页面滑动、不重复；
-        // 延迟 450ms 才出现，快加载（多数详情）根本不闪，慢加载才提示。
-        OpeningProgressBar(detailVm = detailVm, extraLoading = libraryRequest != null)
         // 悬浮实时日志球：挂在这个根 Box 的最后一个子项，保证盖在任意页面之上；
         // 开关关着时函数内部直接 return，不占用任何测量/绘制开销。
         com.github.tvbox.osc.mobile.ui.settings.FloatingLogOverlayHost(
@@ -1398,32 +1394,3 @@ private fun Context.findActivity(): Activity? {
 private fun versionName(context: Context): String = runCatching {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
 }.getOrDefault("")
-
-
-/** 顶部细加载条：详情打开/历史定位等短加载延迟显示，避免一闪而过的割裂感。 */
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.OpeningProgressBar(detailVm: DetailViewModel, extraLoading: Boolean) {
-    val openingItem by detailVm.openingItem.collectAsStateWithLifecycle()
-    val loading = openingItem != null || extraLoading
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(loading) {
-        if (loading) {
-            kotlinx.coroutines.delay(450)
-            visible = true
-        } else {
-            visible = false
-        }
-    }
-    AnimatedVisibility(
-        visible = visible,
-        modifier = Modifier.align(Alignment.TopCenter),
-        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)),
-        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)),
-    ) {
-        LinearProgressIndicator(
-            modifier = Modifier.fillMaxWidth().height(2.dp),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = Color.Transparent,
-        )
-    }
-}
