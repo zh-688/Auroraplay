@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -538,6 +539,14 @@ fun PlayerHost(
 
             if (!controls && !locked && !pip) {
                 OsdCorners(session = session, safeInsets = overlayInsets)
+            }
+            if (!locked && !pip) {
+                PlaybackParamsOsd(
+                    session = session,
+                    safeInsets = overlayInsets,
+                    controlsVisible = controls,
+                    modifier = Modifier.align(Alignment.TopStart),
+                )
             }
             if (showPlayerMiniProgress(session.bottomProgress, fullscreen, controls && !locked, pip, session.duration)) {
                 PlayerMiniProgress(
@@ -2329,6 +2338,55 @@ private fun GestureHudView(hud: GestureHud) {
 }
 
 // ---------------------------------------------------------------- 屏显
+
+/**
+ * 播放参数 OSD（紫映式）：左上角半透明小块，逐行开关在设置 → 播放设置 → 播放参数，
+ * 播放器「更多设置 → 屏显」里有总开关。控件显隐时都显示，顶距随控件避开顶栏。
+ */
+@Composable
+private fun PlaybackParamsOsd(
+    session: PlayerSession,
+    safeInsets: WindowInsets,
+    controlsVisible: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val rows = session.playbackParamRows()
+    if (rows.isEmpty()) return
+    val fontSize = (session.osdFontSize - 1).coerceAtLeast(8)
+    Column(
+        modifier
+            .windowInsetsPadding(safeInsets)
+            .padding(start = 12.dp, top = if (controlsVisible) 72.dp else 44.dp)
+            .widthIn(max = 340.dp)
+            .heightIn(max = 480.dp)
+            .clipToBounds()
+            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        rows.forEach { (label, value) ->
+            Row {
+                Text(
+                    text = label,
+                    color = Color.White.copy(alpha = 0.65f),
+                    fontSize = fontSize.sp,
+                    lineHeight = (fontSize + 5).sp,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = value,
+                    color = Color.White,
+                    fontSize = fontSize.sp,
+                    lineHeight = (fontSize + 5).sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun OsdCorners(session: PlayerSession, safeInsets: WindowInsets) {

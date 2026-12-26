@@ -171,6 +171,93 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
 
     public final Map<String, String> getPlaybackDiagnostics() { return mDiagnostics.snapshot(mInternalPlayer); }
 
+    /**
+     * 播放参数 OSD 用：当前选中轨道的格式与实时状态，键与移动端 ParamRow.key 对应。
+     * 码率只报轨道声明值（bitrate/averageBitrate），不做估算；没有就报「未知」。
+     */
+    public final Map<String, String> getPlaybackParams() {
+        Map<String, String> info = new java.util.LinkedHashMap<>();
+        Format video = selectedFormat(C.TRACK_TYPE_VIDEO);
+        Format audio = selectedFormat(C.TRACK_TYPE_AUDIO);
+        if (video != null && video.width > 0 && video.height > 0) {
+            info.put("resolution", video.width + "×" + video.height);
+        }
+        if (video != null && video.frameRate > 0) {
+            info.put("frame_rate", trimNumber(video.frameRate) + " fps");
+        }
+        int bitrate = video == null ? 0 : (video.bitrate > 0 ? video.bitrate : video.averageBitrate);
+        info.put("bitrate", bitrate > 0
+                ? String.format(java.util.Locale.ROOT, "%.2f Mbps", bitrate / 1_000_000d)
+                : "未知");
+        if (video != null) info.put("video_codec", codecLabel(video));
+        if (audio != null) {
+            info.put("audio_codec", codecLabel(audio));
+            StringBuilder spec = new StringBuilder();
+            if (audio.channelCount > 0) spec.append(audio.channelCount).append(" 声道");
+            if (audio.sampleRate > 0) {
+                if (spec.length() > 0) spec.append(" · ");
+                spec.append(audio.sampleRate).append(" Hz");
+            }
+            if (audio.language != null && !"und".equals(audio.language)) {
+                if (spec.length() > 0) spec.append(" · ");
+                spec.append(audio.language);
+            }
+            if (spec.length() > 0) info.put("audio_spec", spec.toString());
+        }
+        Map<String, String> diag = mDiagnostics.snapshot(mInternalPlayer);
+        putIfPresent(info, "video_decoder", diag.get("视频解码器"));
+        putIfPresent(info, "audio_decoder", diag.get("音频解码器"));
+        putIfPresent(info, "dropped", diag.get("视频丢帧"));
+        putIfPresent(info, "render_fps", diag.get("采样区间渲染帧率"));
+        putIfPresent(info, "color", diag.get("色彩信息"));
+        if (mInternalPlayer != null) {
+            long bufferedMs = Math.max(0L, mInternalPlayer.getTotalBufferedDuration());
+            info.put("buffered", String.format(java.util.Locale.ROOT, "%.1f 秒", bufferedMs / 1000d));
+            String state;
+            switch (mInternalPlayer.getPlaybackState()) {
+                case Player.STATE_BUFFERING: state = "缓冲中"; break;
+                case Player.STATE_READY: state = mInternalPlayer.isPlaying() ? "播放中" : "已暂停"; break;
+                case Player.STATE_ENDED: state = "已结束"; break;
+                default: state = "空闲"; break;
+            }
+            if (mInternalPlayer.isLoading() && mInternalPlayer.getPlaybackState() == Player.STATE_READY) {
+                state += " · 加载中";
+            }
+            info.put("state", state);
+        }
+        info.put("kernel", "EXO");
+        return info;
+    }
+
+    @Nullable
+    private Format selectedFormat(int trackType) {
+        if (mInternalPlayer == null) return null;
+        for (Tracks.Group group : mInternalPlayer.getCurrentTracks().getGroups()) {
+            if (group.getType() != trackType) continue;
+            for (int i = 0; i < group.length; i++) {
+                if (group.isTrackSelected(i)) return group.getTrackFormat(i);
+            }
+        }
+        return null;
+    }
+
+    private static void putIfPresent(Map<String, String> info, String key, @Nullable String value) {
+        if (value != null && !value.isEmpty()) info.put(key, value);
+    }
+
+    private static String codecLabel(Format format) {
+        String mime = format.sampleMimeType;
+        String name = mime == null ? "未知"
+                : mime.substring(mime.indexOf('/') + 1).toUpperCase(java.util.Locale.ROOT);
+        return format.codecs == null ? name : name + " (" + format.codecs + ")";
+    }
+
+    private static String trimNumber(float value) {
+        return value == Math.round(value)
+                ? String.valueOf(Math.round(value))
+                : String.format(java.util.Locale.ROOT, "%.2f", value);
+    }
+
     public final List<MediaChapter> getDiscChapters() {
         return mInternalPlayer == null ? Collections.emptyList() : mInternalPlayer.getCurrentMediaChapters();
     }

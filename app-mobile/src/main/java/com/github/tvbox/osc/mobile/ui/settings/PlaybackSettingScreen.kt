@@ -111,7 +111,7 @@ private val PrecacheLevelHints = listOf(
  * 改动在下次起播时生效（手势、画中画开关即时生效）。
  */
 @Composable
-fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {}, onOpenChromeButtons: () -> Unit = {}) {
+fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {}, onOpenChromeButtons: () -> Unit = {}, onOpenPlaybackParams: () -> Unit = {}) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     var resetKey by remember { mutableIntStateOf(0) }
@@ -212,6 +212,19 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 title = "按钮显示与排序",
                 subtitle = if (hiddenCount == 0) "全部显示，按住手柄拖动排序" else "已隐藏 $hiddenCount 项，按住手柄拖动排序",
                 onClick = onOpenChromeButtons,
+            )
+        }
+
+        SettingsGroup("播放参数") {
+            val shownCount = PlaybackPrefs.ParamRow.entries.count { PlaybackPrefs.paramRowVisible(it) }
+            SettingsRow(
+                title = "参数显示与逐行开关",
+                subtitle = if (PlaybackPrefs.paramsOsdOn) {
+                    "已开启，显示 $shownCount/${PlaybackPrefs.ParamRow.entries.size} 行"
+                } else {
+                    "已关闭，点开选要显示的行"
+                },
+                onClick = onOpenPlaybackParams,
             )
         }
 

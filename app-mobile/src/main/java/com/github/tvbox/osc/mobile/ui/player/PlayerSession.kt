@@ -1877,6 +1877,34 @@ class PlayerSession(context: Context) : SeamlessQueueDriver {
         Hawk.put("mobile_btm_progress", bottomProgress)
     }
 
+    /**
+     * 播放参数 OSD 的行：只返回总开关开着、且逐行开关选中的行，顺序固定。
+     * 格式/解码/缓冲来自内核，网速/进度/倍速/轨道名来自会话状态。
+     */
+    fun playbackParamRows(): List<Pair<String, String>> {
+        if (!PlaybackPrefs.paramsOsdOn) return emptyList()
+        val exo = videoView.mediaPlayer.installedExo()?.playbackParams.orEmpty()
+        fun selectedLabel(kind: TrackKind): String =
+            tracks(kind).firstOrNull { it.selected }?.label().orEmpty()
+        val values = HashMap(exo)
+        if (videoSizeText.isNotBlank()) values.putIfAbsent("resolution", videoSizeText)
+        values["buffer_percent"] = "$buffered%"
+        values["network"] = formatOsdSpeed(tcpSpeed)
+        values["position"] = "${formatTime(position)}/${formatTime(duration)}"
+        values["speed"] = formatSpeedLabel(speed)
+        selectedLabel(TrackKind.Video).takeIf { it.isNotBlank() }?.let { values["video_track"] = it }
+        selectedLabel(TrackKind.Audio).takeIf { it.isNotBlank() }?.let { values["audio_track"] = it }
+        values["subtitle"] = when {
+            !subtitleOn -> "关闭"
+            else -> selectedLabel(TrackKind.Subtitle).ifBlank {
+                if (externalSubtitleUrl.isNotBlank()) "外挂字幕" else "无"
+            }
+        }
+        return PlaybackPrefs.ParamRow.entries
+            .filter { PlaybackPrefs.paramRowVisible(it) }
+            .map { it.label to (values[it.key] ?: "未知") }
+    }
+
     /** 播放信息，设置面板用 */
     fun playerInfo(): List<Pair<String, String>> {
         val player = videoView.mediaPlayer

@@ -39,6 +39,8 @@ object PlaybackPrefs {
     private const val KEY_CONTROL_STYLE = "mobile_player_style"
     private const val KEY_CHROME_HIDDEN = "mobile_chrome_hidden"
     private const val KEY_CHROME_ORDER = "mobile_chrome_order"
+    private const val KEY_PARAMS_ON = "mobile_params_osd_on"
+    private const val KEY_PARAMS_SHOWN = "mobile_params_osd_shown"
 
     /** 播放界面可隐藏的按钮/元素，经典与影院共用同一套开关 */
     enum class ChromeButton(val key: String, val label: String) {
@@ -112,6 +114,55 @@ object PlaybackPrefs {
     /** 同一行/同一菜单里的按钮按用户顺序排 */
     fun chromeOrdered(buttons: List<ChromeButton>): List<ChromeButton> =
         buttons.sortedBy { chromeOrderState.value.indexOf(it) }
+
+    /** 播放参数 OSD 的每一行，逐项独立开关（像紫映）；defaultOn 是首次打开时默认显示的行 */
+    enum class ParamRow(val key: String, val label: String, val defaultOn: Boolean) {
+        RESOLUTION("resolution", "分辨率", true),
+        FRAME_RATE("frame_rate", "帧率", true),
+        BITRATE("bitrate", "码率", true),
+        VIDEO_CODEC("video_codec", "视频编码", true),
+        AUDIO_CODEC("audio_codec", "音频编码", false),
+        AUDIO_SPEC("audio_spec", "音频规格", false),
+        VIDEO_DECODER("video_decoder", "视频解码器", false),
+        AUDIO_DECODER("audio_decoder", "音频解码器", false),
+        BUFFERED("buffered", "缓冲时长", true),
+        BUFFER_PERCENT("buffer_percent", "缓冲进度", false),
+        NETWORK("network", "网速", true),
+        POSITION("position", "播放进度", false),
+        SPEED("speed", "倍速", false),
+        DROPPED("dropped", "丢帧", false),
+        RENDER_FPS("render_fps", "渲染帧率", false),
+        COLOR("color", "色彩信息", false),
+        VIDEO_TRACK("video_track", "视轨", false),
+        AUDIO_TRACK("audio_track", "音轨", false),
+        SUBTITLE("subtitle", "字幕", false),
+        STATE("state", "播放状态", false),
+        KERNEL("kernel", "内核", false),
+    }
+
+    private val paramsOnState = mutableStateOf(Hawk.get(KEY_PARAMS_ON, true))
+
+    /** 播放参数总开关；关掉整块不显示，逐行选择保留 */
+    var paramsOsdOn: Boolean
+        get() = paramsOnState.value
+        set(value) {
+            paramsOnState.value = value
+            Hawk.put(KEY_PARAMS_ON, value)
+        }
+
+    private val paramsShownState = mutableStateOf(
+        Hawk.get<String?>(KEY_PARAMS_SHOWN, null)
+            ?.split(",")?.filter { it.isNotBlank() }?.toSet()
+            ?: ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
+    )
+
+    fun paramRowVisible(row: ParamRow): Boolean = row.key in paramsShownState.value
+
+    fun setParamRowVisible(row: ParamRow, visible: Boolean) {
+        val next = if (visible) paramsShownState.value + row.key else paramsShownState.value - row.key
+        paramsShownState.value = next
+        Hawk.put(KEY_PARAMS_SHOWN, next.joinToString(","))
+    }
 
     const val STYLE_CLASSIC = 0
     const val STYLE_CINEMA = 1
@@ -335,10 +386,13 @@ object PlaybackPrefs {
             KEY_RESUME_PROGRESS, KEY_REMEMBER_SPEED,
             KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DANMAKU_TOAST, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
             KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER,
+            KEY_PARAMS_ON, KEY_PARAMS_SHOWN,
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
         chromeHiddenState.value = emptySet()
         chromeOrderState.value = chromeDefaultOrder
+        paramsOnState.value = true
+        paramsShownState.value = ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
         controlStyle = STYLE_CLASSIC
         render = 1
     }

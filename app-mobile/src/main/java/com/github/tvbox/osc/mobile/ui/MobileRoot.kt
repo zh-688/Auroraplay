@@ -183,7 +183,7 @@ private class Tab private constructor(
     }
 }
 
-private enum class Page { Tabs, Detail, ApiList, Extension, ThemeSetting, RfwTheme, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, WallpaperSetting, Changelog, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder }
+private enum class Page { Tabs, Detail, ApiList, Extension, ThemeSetting, RfwTheme, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, Changelog, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder }
 
 @Composable
 fun MobileRoot() {
@@ -580,7 +580,7 @@ fun MobileRoot() {
                 navForward = false
                 page = Page.WallpaperSetting
             }
-            page == Page.EpisodeRuleSetting || page == Page.ChromeButtonSetting -> {
+            page == Page.EpisodeRuleSetting || page == Page.ChromeButtonSetting || page == Page.PlaybackParamsSetting -> {
                 navForward = false
                 page = Page.PlaybackSetting
             }
@@ -1082,11 +1082,22 @@ fun MobileRoot() {
                         navForward = true
                         page = Page.ChromeButtonSetting
                     },
+                    onOpenPlaybackParams = {
+                        navForward = true
+                        page = Page.PlaybackParamsSetting
+                    },
                 )
             }
 
             Page.ChromeButtonSetting -> WallpaperBackground(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.ChromeButtonSettingScreen(onBack = {
+                    navForward = false
+                    page = Page.PlaybackSetting
+                })
+            }
+
+            Page.PlaybackParamsSetting -> WallpaperBackground(Modifier.fillMaxSize()) {
+                com.github.tvbox.osc.mobile.ui.settings.PlaybackParamsSettingScreen(onBack = {
                     navForward = false
                     page = Page.PlaybackSetting
                 })
