@@ -207,6 +207,26 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
             )
         }
 
+        SettingsGroup(
+            "在线字幕源",
+            footer = "共 4 个可直接用的源，关掉的不参与搜索。",
+        ) {
+            com.github.tvbox.osc.mobile.data.OnlineSubtitles.sources.forEach { source ->
+                var on by remember(resetKey, source.key) {
+                    mutableStateOf(com.github.tvbox.osc.mobile.data.OnlineSubtitles.enabled(source))
+                }
+                SettingsSwitchRow(
+                    title = source.name,
+                    subtitle = null,
+                    checked = on,
+                    onCheckedChange = {
+                        on = it
+                        com.github.tvbox.osc.mobile.data.OnlineSubtitles.setEnabled(source, it)
+                    },
+                )
+            }
+        }
+
         SettingsGroup("渲染与解码", footer = "渲染和缓冲在下次起播时生效。") {
             SettingsBlock(title = "Exo 渲染方式") {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

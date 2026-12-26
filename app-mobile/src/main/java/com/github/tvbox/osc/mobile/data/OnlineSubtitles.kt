@@ -8,23 +8,17 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * 在线字幕六源（搬自紫映内置字幕源，同 Spider 协议）：
- * 射手网 assrt（需 token）/ 高清字幕 subhd / 迅雷 xunlei /
- * 开放字幕 opensubtitles / 射手影音 shooter（按本地文件哈希匹配，流媒体无文件时无结果）/ 字幕猫 subtitlecat。
+ * 在线字幕四源（搬自紫映，只保留可直接用的）：高清字幕 subhd / 迅雷 xunlei / 开放字幕 opensubtitles / 字幕猫 subtitlecat。
  * 源文件在 assets/subtitle_sources，首次使用复制到 filesDir（源的下载落盘在源文件同目录，需可写）。
  */
 object OnlineSubtitles {
 
-    const val ASSRT_TOKEN_KEY = "subtitle_assrt_token"
-
     data class Source(val key: String, val name: String, val file: String)
 
     val sources = listOf(
-        Source("assrt", "射手网", "assrt.py"),
         Source("subhd", "高清字幕", "subhd.py"),
         Source("xunlei", "迅雷", "xunlei.py"),
         Source("opensubtitles", "开放字幕", "opensubtitles.py"),
-        Source("shooter", "射手影音", "shooter.py"),
         Source("subtitlecat", "字幕猫", "subtitlecat.py"),
     )
 
@@ -44,10 +38,10 @@ object OnlineSubtitles {
         }
     }
 
-    fun assrtToken(): String = Hawk.get(ASSRT_TOKEN_KEY, "")?.trim().orEmpty()
+    fun enabled(source: Source): Boolean = Hawk.get("subtitle_source_" + source.key, true) ?: true
 
-    fun setAssrtToken(token: String) {
-        Hawk.put(ASSRT_TOKEN_KEY, token.trim())
+    fun setEnabled(source: Source, on: Boolean) {
+        Hawk.put("subtitle_source_" + source.key, on)
     }
 
     private fun sourceFile(context: Context, source: Source): File {
@@ -62,7 +56,6 @@ object OnlineSubtitles {
 
     private fun call(context: Context, source: Source, method: String, request: JSONObject): JSONObject {
         val config = JSONObject()
-        if (source.key == "assrt") config.put("token", assrtToken())
         val app = context.applicationContext as Application
         val text = PythonLoader.getInstance().callSubtitleSource(
             app, sourceFile(context, source).absolutePath, method, request.toString(), config.toString(),
@@ -79,7 +72,7 @@ object OnlineSubtitles {
             .put("context", JSONObject().put("canonicalTitle", title).put("preferredLanguage", "zh"))
         val result = mutableListOf<Candidate>()
         for (source in sources) {
-            if (source.key == "assrt" && assrtToken().isBlank()) continue
+            if (!enabled(source)) continue
             runCatching {
                 val root = call(context, source, "search", request)
                 val items = root.optJSONObject("data")?.optJSONArray("items") ?: return@runCatching

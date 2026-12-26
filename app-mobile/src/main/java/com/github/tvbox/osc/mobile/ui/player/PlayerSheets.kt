@@ -41,6 +41,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.getValue
@@ -430,10 +431,19 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit) 
     val tracks = session.tracks(TrackKind.Subtitle)
     val external = session.externalTextTracks
     external.forEachIndexed { index, track ->
-        PanelRow(title = track.label.ifBlank { "外挂字幕 ${index + 1}" },
-            selected = session.subtitleOn && track.url == session.externalSubtitleUrl) {
-            session.selectExternalSubtitle(track.url)
-            onDismiss()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                PanelRow(title = track.label.ifBlank { "外挂字幕 ${index + 1}" },
+                    selected = session.subtitleOn && track.url == session.externalSubtitleUrl) {
+                    session.selectExternalSubtitle(track.url)
+                    onDismiss()
+                }
+            }
+            if (session.addedExternalSubtitles.any { it.url == track.url }) {
+                TextButton(onClick = { session.removeExternalSubtitle(track.url) }) {
+                    Text("删除", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                }
+            }
         }
         if (index != external.lastIndex || tracks.isNotEmpty()) PanelDivider()
     }
@@ -497,7 +507,7 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit) 
     }
 }
 
-/** 在线字幕：六源搜索（射手网/高清字幕/迅雷/开放字幕/射手影音/字幕猫），点选下载后直接挂载。 */
+/** 在线字幕：四源搜索（高清字幕/迅雷/开放字幕/字幕猫），多选添加。 */
 @Composable
 private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -506,8 +516,8 @@ private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit)
     var searching by remember { mutableStateOf(false) }
     var searched by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<com.github.tvbox.osc.mobile.data.OnlineSubtitles.Candidate>>(emptyList()) }
-    var downloadingId by remember { mutableStateOf<String?>(null) }
-    var token by remember { mutableStateOf(com.github.tvbox.osc.mobile.data.OnlineSubtitles.assrtToken()) }
+    var picked by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var adding by remember { mutableStateOf(false) }
     PanelSection("在线字幕")
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -530,6 +540,7 @@ private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit)
                                 context, keyword.trim(), session.episodeTitle,
                             )
                         }
+                        picked = emptySet()
                         searching = false
                         searched = true
                     }
@@ -547,43 +558,70 @@ private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit)
             }
         } else if (searched && results.isEmpty()) {
             Text(
-                "没搜到字幕，换个片名再试（射手影音按文件哈希匹配，流媒体通常无结果）",
+                "没搜到字幕，换个片名再试",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 10.dp),
             )
         }
+        if (results.isNotEmpty()) {
+            Text(
+                "点选多条，再点添加（第一条设为当前，其余可切换/删除）",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 6.dp),
+            )
+        }
         results.forEach { candidate ->
+            val key = candidate.source.key + "|" + candidate.id
             PanelRow(
-                title = candidate.label(),
-                selected = downloadingId == candidate.source.key + candidate.id,
+                title = candidate.name.ifBlank { candidate.id },
+                detail = listOfNotNull(
+                    "来源：" + candidate.source.name,
+                    candidate.format.takeIf { it.isNotBlank() }?.uppercase(),
+                    candidate.language.takeIf { it.isNotBlank() },
+                ).joinToString(" · "),
+                selected = key in picked,
             ) {
-                if (downloadingId != null) return@PanelRow
-                downloadingId = candidate.source.key + candidate.id
-                scope.launch {
-                    val path = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        com.github.tvbox.osc.mobile.data.OnlineSubtitles.resolve(context, candidate)
-                    }
-                    downloadingId = null
-                    if (path.isNotBlank()) {
-                        session.selectExternalSubtitle(path)
-                        onDismiss()
-                    } else {
-                        Toast.makeText(context, "字幕下载失败，换一条试试", Toast.LENGTH_SHORT).show()
-                    }
-                }
+                if (!adding) picked = if (key in picked) picked - key else picked + key
             }
         }
-        OutlinedTextField(
-            value = token,
-            onValueChange = {
-                token = it
-                com.github.tvbox.osc.mobile.data.OnlineSubtitles.setAssrtToken(it)
-            },
-            singleLine = true,
-            label = { Text("射手网 token（可选，填了才搜射手网）") },
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-        )
+        if (results.isNotEmpty()) {
+            Button(
+                enabled = picked.isNotEmpty() && !adding,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                onClick = {
+                    adding = true
+                    val chosen = results.filter { (it.source.key + "|" + it.id) in picked }
+                    scope.launch {
+                        val added = mutableListOf<com.github.tvbox.osc.mobile.data.ExternalSubtitle>()
+                        var failed = 0
+                        for (candidate in chosen) {
+                            val path = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                com.github.tvbox.osc.mobile.data.OnlineSubtitles.resolve(context, candidate)
+                            }
+                            if (path.isNotBlank()) {
+                                added += com.github.tvbox.osc.mobile.data.ExternalSubtitle(
+                                    path, candidate.name.ifBlank { candidate.id } + "（" + candidate.source.name + "）",
+                                )
+                            } else failed++
+                        }
+                        adding = false
+                        if (added.isNotEmpty()) {
+                            session.addExternalSubtitles(added)
+                            Toast.makeText(
+                                context,
+                                "已添加 ${added.size} 条" + if (failed > 0) "，$failed 条失败" else "",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            onDismiss()
+                        } else {
+                            Toast.makeText(context, "字幕下载失败，换一条试试", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+            ) { Text(if (adding) "添加中…" else "添加所选（${picked.size}）") }
+        }
     }
 }
 

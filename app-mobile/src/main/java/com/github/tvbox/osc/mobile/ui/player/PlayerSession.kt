@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
@@ -105,12 +106,17 @@ class PlayerSession(context: Context) {
     private var aiCueTranslated = false
     internal var externalSubtitleUrl by mutableStateOf("")
         private set
+    /** 在线字幕多选添加的（可删除），与源站外挂合并显示 */
+    internal val addedExternalSubtitles = mutableStateListOf<ExternalSubtitle>()
     internal val externalTextTracks: List<ExternalSubtitle>
-        get() = request?.let { active ->
-            active.externalSubtitles.ifEmpty {
-                if (active.subtitle.isBlank()) emptyList() else listOf(ExternalSubtitle(active.subtitle))
-            }.filterNot { isPgsSubtitle(it.url) }
-        }.orEmpty()
+        get() {
+            val fromRequest = request?.let { active ->
+                active.externalSubtitles.ifEmpty {
+                    if (active.subtitle.isBlank()) emptyList() else listOf(ExternalSubtitle(active.subtitle))
+                }.filterNot { isPgsSubtitle(it.url) }
+            }.orEmpty()
+            return (fromRequest + addedExternalSubtitles).distinctBy { it.url }
+        }
     private var audioModeOverridden = false
     private var subtitleColorValue = android.graphics.Color.WHITE
     private var boundSubtitlePlayer: Any? = null
@@ -1287,6 +1293,27 @@ class PlayerSession(context: Context) {
         updateSubtitleVisibility()
     }
 
+    /** 多选添加：全部入列，第一条设为当前，其余在字幕面板切换 */
+    internal fun addExternalSubtitles(items: List<ExternalSubtitle>) {
+        val fresh = items.filter { item -> addedExternalSubtitles.none { it.url == item.url } }
+        addedExternalSubtitles.addAll(fresh)
+        items.firstOrNull()?.let { selectExternalSubtitle(it.url) }
+    }
+
+    /** 删除已添加的在线字幕；删的是当前条则切到下一条，没有则关闭 */
+    internal fun removeExternalSubtitle(url: String) {
+        addedExternalSubtitles.removeAll { it.url == url }
+        if (externalSubtitleUrl == url) {
+            val next = externalTextTracks.firstOrNull()
+            if (next != null) selectExternalSubtitle(next.url) else {
+                externalSubtitleUrl = ""
+                subtitleView.reset()
+                subtitleOn = false
+                updateSubtitleVisibility()
+            }
+        }
+    }
+
     internal fun selectExternalSubtitle(url: String) {
         externalSubtitleUrl = url
         subtitleView.text = ""
@@ -1316,6 +1343,7 @@ class PlayerSession(context: Context) {
         subtitleGeneration++
         boundSubtitlePlayer = null
         externalSubtitleUrl = ""
+        addedExternalSubtitles.clear()
         subtitleOn = false
         subtitleView.reset()
         exoSubtitleView.clear()
