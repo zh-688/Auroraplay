@@ -189,7 +189,7 @@ public class ExoPlayer extends ExoMediaPlayer {
                     bean.trackId = trackIndex;
                     bean.groupIndex = groupIndex;
                     bean.index = trackIndex;
-                    bean.selected = isActualTrackSelected(rendererIndex, group, trackIndex);
+                    bean.selected = isActualTrackSelected(rendererIndex, group, trackIndex, type, fmt);
                     bean.bitmapSubtitle = type == C.TRACK_TYPE_TEXT && isBitmapSubtitle(fmt);
                     bean.bitrate = fmt.bitrate > 0 ? fmt.bitrate : fmt.averageBitrate;
 
@@ -232,6 +232,21 @@ public class ExoPlayer extends ExoMediaPlayer {
         }
     }
 
+    /** 同集重载恢复手动目标视轨；描述只存会话内存，不落盘。 */
+    public void restoreManualVideoTrack(
+            MobileDecodeTrackSelector.ManualVideoTrackDescriptor descriptor) {
+        if (trackSelector instanceof MobileDecodeTrackSelector) {
+            ((MobileDecodeTrackSelector) trackSelector).restoreManualVideoTrack(descriptor);
+        }
+    }
+
+    public MobileDecodeTrackSelector.ManualVideoTrackDescriptor getManualVideoTrackDescriptor() {
+        if (trackSelector instanceof MobileDecodeTrackSelector) {
+            return ((MobileDecodeTrackSelector) trackSelector).getManualVideoTrackDescriptor();
+        }
+        return null;
+    }
+
     private boolean setTrack(int rendererIndex, int groupIndex, int trackIndex, String playKey) {
         return setTrack(rendererIndex, groupIndex, trackIndex, playKey, false);
     }
@@ -253,6 +268,37 @@ public class ExoPlayer extends ExoMediaPlayer {
             if (!isTrackIndexValid(groups, groupIndex, trackIndex)) {
                 LOG.i("echo-setTrack: Invalid track index - group:" + groupIndex + ", track:" + trackIndex);
                 return false;
+            }
+            if (manualVideoSelection
+                    && mappedInfo.getRendererType(rendererIndex) == C.TRACK_TYPE_VIDEO
+                    && trackSelector instanceof MobileDecodeTrackSelector) {
+                MobileDecodeTrackSelector selector =
+                        (MobileDecodeTrackSelector) trackSelector;
+                TrackGroup group = groups.get(groupIndex);
+                TrackSelection currentSelection = null;
+                if (mInternalPlayer != null) {
+                    TrackSelectionArray selections =
+                            mInternalPlayer.getCurrentTrackSelections();
+                    if (rendererIndex < selections.length) {
+                        currentSelection = selections.get(rendererIndex);
+                    }
+                }
+                Format actualFormat =
+                        mInternalPlayer == null ? null : mInternalPlayer.getVideoFormat();
+                // 同一自适应 selection 内只改后续分片目标：不换 selection、
+                // 不 invalidate、不 seek，已缓冲旧轨播完再接目标轨。
+                if (selector.selectManualVideoTrack(
+                        currentSelection, group, trackIndex, actualFormat)) {
+                    return true;
+                }
+                // 上次 override 回退后目标仍在原正常视频组：清 override 重建
+                // 扩展 selection，这一次重置，之后手动切轨即可接续。
+                if (selector.clearManualFallbackOverride(group, trackIndex)) {
+                    return true;
+                }
+                // 目标在其它组/不支持等不在当前 selection 内：走下方 override 回退，
+                // 这一次会重置缓冲；先记住目标供同集重载恢复。
+                selector.markManualVideoTrack(group, trackIndex);
             }
             DefaultTrackSelector.Parameters.Builder builder = trackSelector.buildUponParameters();
             builder.setRendererDisabled(rendererIndex, false);
@@ -357,13 +403,18 @@ public class ExoPlayer extends ExoMediaPlayer {
     }
 
     /**
-     * 是否为当前实际播放的那条轨。自适应（ABR）选择里整组轨道都算「被选中」，
-     * 用 Tracks.Group.isTrackSelected 判断会全亮；实际在播的只有
-     * ExoTrackSelection.getSelectedIndexInTrackGroup() 指向的那一条。
-     * 手动固定选轨时它就是手动选的那条，语义不变。
+     * 是否为当前实际播放的那条轨。手动切轨接续时，selection 的目标已经是新轨，
+     * 但已缓冲旧轨还在播；菜单高亮必须认渲染器实际格式（getVideoFormat/getAudioFormat），
+     * 不能认后续分片目标。实际格式还没出来时才退回 selection 目标。
      */
-    private boolean isActualTrackSelected(int rendererIndex, TrackGroup group, int trackIndex) {
+    private boolean isActualTrackSelected(
+            int rendererIndex, TrackGroup group, int trackIndex, int trackType, Format format) {
         if (mInternalPlayer == null) return false;
+        Format actualFormat = actualRendererFormat(trackType);
+        if (actualFormat != null && (trackType == C.TRACK_TYPE_VIDEO
+                || trackType == C.TRACK_TYPE_AUDIO)) {
+            return MobileDecodeTrackSelector.matchesActualFormat(format, actualFormat);
+        }
         TrackSelectionArray selections = mInternalPlayer.getCurrentTrackSelections();
         if (rendererIndex < 0 || rendererIndex >= selections.length) return false;
         TrackSelection selection = selections.get(rendererIndex);
@@ -374,9 +425,13 @@ public class ExoPlayer extends ExoMediaPlayer {
         return selection.length() == 1 && selection.getIndexInTrackGroup(0) == trackIndex;
     }
 
-    /** 同上，按格式判断：只认实际在播格式，不认自适应整组。 */
+    /** 同上，按格式判断：只认实际在播格式，不认后续分片目标/自适应整组。 */
     private boolean isCurrentTrackSelected(Format format, int trackType) {
         if (mInternalPlayer == null || trackSelector == null) return false;
+        Format actualFormat = actualRendererFormat(trackType);
+        if (actualFormat != null) {
+            return MobileDecodeTrackSelector.matchesActualFormat(format, actualFormat);
+        }
         MappingTrackSelector.MappedTrackInfo mappedInfo = trackSelector.getCurrentMappedTrackInfo();
         if (mappedInfo == null) return false;
         TrackSelectionArray selections = mInternalPlayer.getCurrentTrackSelections();
@@ -384,18 +439,19 @@ public class ExoPlayer extends ExoMediaPlayer {
             if (mappedInfo.getRendererType(i) != trackType) continue;
             TrackSelection selection = selections.get(i);
             if (selection instanceof ExoTrackSelection
-                    && isSameFormat(format, ((ExoTrackSelection) selection).getSelectedFormat())) {
+                    && MobileDecodeTrackSelector.matchesActualFormat(
+                            format, ((ExoTrackSelection) selection).getSelectedFormat())) {
                 return true;
             }
         }
         return false;
     }
 
-    private boolean isSameFormat(Format a, Format b) {
-        if (a == b) return true;
-        if (a == null || b == null) return false;
-        if (a.id != null && b.id != null && a.id.equals(b.id)) return true;
-        return a.equals(b);
+    private Format actualRendererFormat(int trackType) {
+        if (mInternalPlayer == null) return null;
+        if (trackType == C.TRACK_TYPE_VIDEO) return mInternalPlayer.getVideoFormat();
+        if (trackType == C.TRACK_TYPE_AUDIO) return mInternalPlayer.getAudioFormat();
+        return null;
     }
 
     private static final Map<String, String> LANG_MAP = new HashMap<>();

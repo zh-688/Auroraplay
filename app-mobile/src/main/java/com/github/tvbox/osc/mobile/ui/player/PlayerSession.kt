@@ -128,6 +128,9 @@ class PlayerSession(context: Context) {
      */
     private var manualVideoTrackUnlocked = false
     private var manualVideoTrackEpisodeKey: String? = null
+    /** 同集重载恢复精确手动目标轨；只存会话内存，不落 Hawk。 */
+    private var manualVideoTrackDescriptor:
+        xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.ManualVideoTrackDescriptor? = null
     private var subtitleColorValue = android.graphics.Color.WHITE
     private var boundSubtitlePlayer: Any? = null
     private var danmuController: DanmuController? = null
@@ -514,6 +517,7 @@ class PlayerSession(context: Context) {
         if (!retainVideoTrackUnlock) {
             manualVideoTrackUnlocked = false
             manualVideoTrackEpisodeKey = episodeKey
+            manualVideoTrackDescriptor = null
         }
         val continuingLiveRecovery = pendingLiveRefresh?.title == request.title
         pendingLiveRefresh = null
@@ -594,10 +598,16 @@ class PlayerSession(context: Context) {
         val playHeaders = HashMap(request.headers)
         videoView.setUrl(request.url, playHeaders)
         videoView.start()
-        // 新播放器默认锁定最低码率视轨；同集重载且此前已手动选轨时显式解锁，
-        // 恢复自适应/手动选择语义，不重新锁回最低。精确视轨本就不跨重载保留。
+        // 新播放器默认锁定最低码率视轨；同集重载且此前已手动选轨时恢复精确目标轨，
+        // 没有目标描述时才退回自适应解锁，不重新锁回最低。
         if (retainVideoTrackUnlock) {
-            videoView.mediaPlayer.installedExo()?.unlockLowestVideoBitrate()
+            val exo = videoView.mediaPlayer.installedExo()
+            val descriptor = manualVideoTrackDescriptor
+            if (descriptor != null) {
+                exo?.restoreManualVideoTrack(descriptor)
+            } else {
+                exo?.unlockLowestVideoBitrate()
+            }
         }
         // start() 已创建视频层，按实际渲染方式选择弹幕绘制线程。
         (danmakuView as? FrameDanmakuView)?.setSurfaceMode(videoView.surfaceView != null)
@@ -829,26 +839,33 @@ class PlayerSession(context: Context) {
         }
     }
 
-    /** 切轨道后补一次 seek，回到原位置 */
+    /**
+     * 手动视轨接续：不 pause、不 seek，只改后续分片目标，已缓冲旧轨播完再接新轨；
+     * 目标不在当前 selection 内时由播放器 override 回退（那一次重置）。
+     * 音轨/字幕保持原行为：切轨后补一次 seek 回到原位置。
+     */
     fun selectTrack(kind: TrackKind, bean: TrackInfoBean) {
         val player = videoView.mediaPlayer ?: return
+        val key = MD5.string2MD5(request?.url.orEmpty())
+        if (kind == TrackKind.Video && player is ExoPlayer) {
+            updateWatchTime(playing = false)
+            val applied = player.setTrack(bean, key, true)
+            if (applied) {
+                manualVideoTrackUnlocked = true
+                manualVideoTrackEpisodeKey = request?.let {
+                    it.historyApi + "\u0000" + it.title
+                }
+                manualVideoTrackDescriptor = player.manualVideoTrackDescriptor
+            }
+            return
+        }
         val at = videoView.currentPosition
         val wasPlaying = videoView.isPlaying
-        val key = MD5.string2MD5(request?.url.orEmpty())
         updateWatchTime(playing = false)
         player.pause()
         when {
-            // 只有视轨菜单手动选轨才解除最低码率锁定；手动音轨/字幕、
-            // 字幕开关自动选首条字幕都不解锁。
-            player is ExoPlayer -> {
-                val applied = player.setTrack(bean, key, kind == TrackKind.Video)
-                if (applied && kind == TrackKind.Video) {
-                    manualVideoTrackUnlocked = true
-                    manualVideoTrackEpisodeKey = request?.let {
-                        it.historyApi + "\u0000" + it.title
-                    }
-                }
-            }
+            // 手动音轨/字幕、字幕开关自动选首条字幕都不解除视轨锁定。
+            player is ExoPlayer -> player.setTrack(bean, key, false)
         }
         if (kind == TrackKind.Subtitle) {
             externalSubtitleUrl = ""

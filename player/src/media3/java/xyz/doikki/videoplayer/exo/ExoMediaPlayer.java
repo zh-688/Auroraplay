@@ -227,13 +227,53 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         return info;
     }
 
+    /**
+     * 播放参数认渲染器实际正在播的格式。手动切轨接续时后续分片目标已是新轨，
+     * 但已缓冲旧轨还在播；用 Tracks.Group.isTrackSelected 会把自适应整组/目标轨
+     * 误报成实际轨。实际格式还没出来时才退回 selection 目标。
+     */
     @Nullable
     private Format selectedFormat(int trackType) {
         if (mInternalPlayer == null) return null;
+        Format actual = trackType == C.TRACK_TYPE_VIDEO
+                ? mInternalPlayer.getVideoFormat()
+                : trackType == C.TRACK_TYPE_AUDIO
+                        ? mInternalPlayer.getAudioFormat()
+                        : null;
+        if (actual != null) {
+            // 渲染器格式可能不带声明码率/分辨率细节，尽量映射回轨道格式再展示。
+            Format mapped = findTrackFormat(trackType, actual);
+            return mapped != null ? mapped : actual;
+        }
+        androidx.media3.exoplayer.trackselection.TrackSelectionArray selections =
+                mInternalPlayer.getCurrentTrackSelections();
+        for (int i = 0; i < selections.length; i++) {
+            androidx.media3.exoplayer.trackselection.TrackSelection selection =
+                    selections.get(i);
+            if (selection instanceof androidx.media3.exoplayer.trackselection.ExoTrackSelection
+                    && selection.getTrackGroup().type == trackType) {
+                return ((androidx.media3.exoplayer.trackselection.ExoTrackSelection) selection)
+                        .getSelectedFormat();
+            }
+        }
         for (Tracks.Group group : mInternalPlayer.getCurrentTracks().getGroups()) {
             if (group.getType() != trackType) continue;
             for (int i = 0; i < group.length; i++) {
                 if (group.isTrackSelected(i)) return group.getTrackFormat(i);
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private Format findTrackFormat(int trackType, Format actual) {
+        for (Tracks.Group group : mInternalPlayer.getCurrentTracks().getGroups()) {
+            if (group.getType() != trackType) continue;
+            for (int i = 0; i < group.length; i++) {
+                Format candidate = group.getTrackFormat(i);
+                if (MobileDecodeTrackSelector.matchesActualFormat(candidate, actual)) {
+                    return candidate;
+                }
             }
         }
         return null;

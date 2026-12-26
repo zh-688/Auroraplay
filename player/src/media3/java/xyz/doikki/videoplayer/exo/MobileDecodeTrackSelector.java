@@ -1,20 +1,41 @@
 package xyz.doikki.videoplayer.exo;
 
 import android.content.Context;
+import android.os.SystemClock;
 import android.util.Pair;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
+import androidx.media3.common.Format;
 import androidx.media3.common.TrackGroup;
 import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.util.Clock;
 import androidx.media3.exoplayer.ExoPlaybackException;
-import androidx.media3.exoplayer.source.TrackGroupArray;
 import androidx.media3.exoplayer.RendererCapabilities;
 import androidx.media3.exoplayer.RendererCapabilities.AdaptiveSupport;
 import androidx.media3.exoplayer.RendererCapabilities.Capabilities;
+import androidx.media3.exoplayer.source.TrackGroupArray;
+import androidx.media3.exoplayer.source.chunk.MediaChunk;
+import androidx.media3.exoplayer.source.chunk.MediaChunkIterator;
+import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.exoplayer.trackselection.ExoTrackSelection;
+import androidx.media3.exoplayer.trackselection.TrackSelection;
+import androidx.media3.exoplayer.upstream.BandwidthMeter;
+import java.util.Arrays;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
-/** Independent audio/video preferences; platform MediaCodec only (no FFmpeg extension). */
+/**
+ * Independent audio/video preferences; platform MediaCodec only (no FFmpeg extension).
+ *
+ * <p>视频从起播就使用同一个自适应选择对象：未手动选轨时只把后续分片目标定在最低码率轨，
+ * 手动选轨时只改后续分片目标，不换 selection 对象、不 invalidate、不 seek，因此已下载的
+ * 向前缓冲可以像自适应升档一样接续播放。缓冲超过 25 秒且手动升档时，只丢弃 25 秒后的
+ * 低清尾巴；手动降档保留全部已缓冲内容。
+ */
 public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
     public static final int AUTO = 0;
     /** 视频硬解（只用硬件 MediaCodec）；旧存档的「系统解码」1 落到这里，语义一致。 */
@@ -24,21 +45,20 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
     /** 音频旧档位名，值与 HARDWARE 相同，仅为兼容既有引用保留。 */
     public static final int PLATFORM = HARDWARE;
 
+    private final VideoTrackState videoState;
     private int audioMode;
     private int videoMode;
-
-    /**
-     * 新起播默认锁定最低码率视轨：未手动选视轨前不自适应升档，省流量。
-     * 用户手动选任意视轨后由 {@link #unlockLowestVideoBitrate()} 解除；
-     * 选择器随播放器新建，切集/换片自动回到锁定，同集重载由上层显式解锁保留。
-     */
-    private boolean lowestVideoBitrateLocked = true;
 
     /** Per-source renderer decision log for the diagnostic report; reset on decode-mode change. */
     private final StringBuilder rendererDecisions = new StringBuilder();
 
     public MobileDecodeTrackSelector(Context context) {
-        super(context);
+        this(context, new VideoTrackState());
+    }
+
+    private MobileDecodeTrackSelector(Context context, VideoTrackState videoState) {
+        super(context, new ManualVideoTrackSelectionFactory(videoState));
+        this.videoState = videoState;
     }
 
     public void setDecodeModes(int audioMode, int videoMode) {
@@ -66,24 +86,81 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
         invalidate(null);
     }
 
-    /** 手动选视轨后解除最低码率锁定，并触发重新选轨让所选/自适应立即生效。 */
+    /**
+     * 同集重载保留已手动解锁状态。若已有手动目标描述则继续按目标轨走，
+     * 否则恢复标准自适应（仍只在原 adaptive 子集内选轨）。
+     */
     public void unlockLowestVideoBitrate() {
-        if (!lowestVideoBitrateLocked) return;
-        lowestVideoBitrateLocked = false;
-        invalidate(null);
+        videoState.unlockAdaptive();
     }
 
     public boolean isLowestVideoBitrateLocked() {
-        return lowestVideoBitrateLocked;
+        return videoState.isLocked();
+    }
+
+    /** 同集重载恢复手动目标轨；状态只在内存中，不落盘。 */
+    public void restoreManualVideoTrack(@Nullable ManualVideoTrackDescriptor descriptor) {
+        if (descriptor != null) videoState.selectManual(descriptor);
+    }
+
+    @Nullable
+    public ManualVideoTrackDescriptor getManualVideoTrackDescriptor() {
+        return videoState.manualDescriptor();
     }
 
     /**
-     * 只对视频选择强制最低码率：给 params 副本 setForceLowestBitrate(true)，
-     * 音频/字幕仍用原 params，音轨不会被一起降到最低。
-     * forceLowestBitrate 下 Media3 把视轨资格降为 FIXED 单轨，不再自适应升档；
-     * 不支持的轨资格为 NO 被排除，实际选的是可支持轨里码率最低的一条。
-     * 无声明码率（bitrate 为 NO_VALUE/0 且各轨相同）时码率比较打平，
-     * 排序退化到 HDR/分辨率等 Media3 默认规则，不保证最低分辨率。
+     * 尝试在现有视频 selection 内接续手动选轨。成功时不改参数、不 invalidate、不 seek，
+     * 已缓冲旧轨播完后后续分片才切到目标轨；点当前实际轨也走这里，不重置缓冲。
+     *
+     * @return true 表示已接续应用；false 表示目标不在当前 selection 内，需上层 override 回退
+     */
+    public boolean selectManualVideoTrack(
+            @Nullable TrackSelection currentSelection,
+            TrackGroup group,
+            int trackIndex,
+            @Nullable Format actualFormat) {
+        if (group == null || trackIndex < 0 || trackIndex >= group.length) return false;
+        ManualVideoTrackDescriptor descriptor =
+                new ManualVideoTrackDescriptor(group, trackIndex);
+        if (currentSelection != null
+                && currentSelection.getTrackGroup() == group
+                && currentSelection.indexOf(trackIndex) != C.INDEX_UNSET
+                && (currentSelection instanceof ManualVideoTrackSelection
+                        || (currentSelection.length() == 1
+                                && currentSelection.getIndexInTrackGroup(0) == trackIndex)
+                        || matchesActualFormat(group.getFormat(trackIndex), actualFormat))) {
+            videoState.selectManual(descriptor);
+            return true;
+        }
+        return false;
+    }
+
+    /** override 回退时也记住手动目标，后续同集重载/清除 override 后仍按目标轨走。 */
+    public void markManualVideoTrack(TrackGroup group, int trackIndex) {
+        if (group == null || trackIndex < 0 || trackIndex >= group.length) return;
+        videoState.selectManual(new ManualVideoTrackDescriptor(group, trackIndex));
+    }
+
+    /**
+     * 上一次因目标不在 selection 内走了 override；若这次目标仍在原正常视频组内，
+     * 清掉 override 让选择器重建扩展 selection，之后手动切轨即可接续。
+     * 这一次会重置缓冲（和 override 回退一样），但不会每次都重置。
+     */
+    public boolean clearManualFallbackOverride(TrackGroup group, int trackIndex) {
+        if (group == null || trackIndex < 0 || trackIndex >= group.length) return false;
+        if (!getParameters().overrides.containsKey(group)) return false;
+        if (videoState.lastNormalVideoGroup() != group) return false;
+        videoState.selectManual(new ManualVideoTrackDescriptor(group, trackIndex));
+        setParameters(buildUponParameters().clearOverride(group));
+        return true;
+    }
+
+    /**
+     * 先让 Media3 按标准规则选出 adaptive 子集，再把同一组内可手动选择的轨
+     * （支持等级至少 FORMAT_EXCEEDS_CAPABILITIES、非 trick-play）并入同一个 selection。
+     * 这样 mixed mime / decoder support / constraints / 无码率声明而被标准 adaptive
+     * 排除的同组轨，手动选择时也能接续；恢复自适应时仍只在原 adaptive 子集内选，
+     * 不会因为扩展而跨 mime/解码器乱跳。目标在其它组或不支持时由上层 override 回退。
      */
     @Nullable
     @Override
@@ -94,15 +171,44 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
             Parameters params,
             @Nullable String selectedAudioLanguage)
             throws ExoPlaybackException {
-        Parameters effective = lowestVideoBitrateLocked
-                ? params.buildUpon().setForceLowestBitrate(true).build()
-                : params;
-        return super.selectVideoTrack(
+        Pair<ExoTrackSelection.Definition, Integer> normal = super.selectVideoTrack(
                 mappedTrackInfo,
                 rendererFormatSupports,
                 mixedMimeTypeSupports,
-                effective,
+                params,
                 selectedAudioLanguage);
+        if (normal == null) return null;
+        ExoTrackSelection.Definition definition = normal.first;
+        int rendererIndex = normal.second;
+        videoState.rememberNormalVideoSelection(definition.group, definition.tracks);
+
+        TrackGroupArray groups = mappedTrackInfo.getTrackGroups(rendererIndex);
+        int groupIndex = groups.indexOf(definition.group);
+        if (groupIndex == C.INDEX_UNSET) return normal;
+        LinkedHashSet<Integer> expanded = new LinkedHashSet<>();
+        for (int track : definition.tracks) expanded.add(track);
+        for (int i = 0; i < definition.group.length; i++) {
+            Format format = definition.group.getFormat(i);
+            if ((format.roleFlags & C.ROLE_FLAG_TRICK_PLAY) != 0) continue;
+            int support = mappedInfoTrackSupport(mappedTrackInfo, rendererIndex, groupIndex, i);
+            if (support >= C.FORMAT_EXCEEDS_CAPABILITIES) expanded.add(i);
+        }
+        if (expanded.size() == definition.tracks.length) return normal;
+        int[] tracks = new int[expanded.size()];
+        int pos = 0;
+        for (int track : expanded) tracks[pos++] = track;
+        return Pair.create(
+                new ExoTrackSelection.Definition(definition.group, tracks, definition.type),
+                rendererIndex);
+    }
+
+    private static int mappedInfoTrackSupport(
+            MappedTrackInfo mappedTrackInfo, int rendererIndex, int groupIndex, int trackIndex) {
+        try {
+            return mappedTrackInfo.getTrackSupport(rendererIndex, groupIndex, trackIndex);
+        } catch (RuntimeException ignored) {
+            return C.FORMAT_UNSUPPORTED_TYPE;
+        }
     }
 
     @Override
@@ -150,11 +256,6 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
         }
     }
 
-    /** Renderer decision log for the diagnostic report; empty when nothing was evaluated. */
-    public String describeRendererDecisions() {
-        return rendererDecisions.toString().trim();
-    }
-
     /** Clears the decision log; called per playback source so the report stays current. */
     public void resetDecisionLog() {
         rendererDecisions.setLength(0);
@@ -166,5 +267,500 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
 
     public boolean allowsRenderer(String name, int type) {
         return true;
+    }
+
+    /** 候选轨格式与渲染器实际正在播的格式是否同一条（id 优先，其次关键字段）。 */
+    public static boolean matchesActualFormat(@Nullable Format candidate, @Nullable Format actual) {
+        if (candidate == null || actual == null) return false;
+        if (candidate == actual) return true;
+        if (candidate.id != null && candidate.id.equals(actual.id)) return true;
+        if (candidate.equals(actual)) return true;
+        return Objects.equals(candidate.sampleMimeType, actual.sampleMimeType)
+                && Objects.equals(candidate.codecs, actual.codecs)
+                && candidate.width == actual.width
+                && candidate.height == actual.height
+                && effectiveBitrate(candidate) == effectiveBitrate(actual)
+                && effectiveBitrate(candidate) > 0;
+    }
+
+    static int effectiveBitrate(Format format) {
+        if (format == null) return 0;
+        if (format.bitrate > 0) return format.bitrate;
+        return Math.max(0, format.averageBitrate);
+    }
+
+    /** 手动目标轨描述：同集重载时按组/序号/格式特征重新匹配，不落盘。 */
+    public static final class ManualVideoTrackDescriptor {
+        public final String groupId;
+        public final int trackIndex;
+        public final @Nullable String formatId;
+        public final @Nullable String label;
+        public final @Nullable String language;
+        public final @Nullable String sampleMimeType;
+        public final @Nullable String codecs;
+        public final int bitrate;
+        public final int averageBitrate;
+        public final int width;
+        public final int height;
+        public final float frameRate;
+
+        ManualVideoTrackDescriptor(TrackGroup group, int trackIndex) {
+            Format format = group.getFormat(trackIndex);
+            this.groupId = group.id;
+            this.trackIndex = trackIndex;
+            this.formatId = format.id;
+            this.label = format.label;
+            this.language = format.language;
+            this.sampleMimeType = format.sampleMimeType;
+            this.codecs = format.codecs;
+            this.bitrate = format.bitrate;
+            this.averageBitrate = format.averageBitrate;
+            this.width = format.width;
+            this.height = format.height;
+            this.frameRate = format.frameRate;
+        }
+
+        int effectiveBitrate() {
+            return bitrate > 0 ? bitrate : Math.max(0, averageBitrate);
+        }
+    }
+
+    private enum VideoMode { LOCKED_LOWEST, MANUAL, ADAPTIVE }
+
+    private static final class VideoTrackState {
+        private VideoMode mode = VideoMode.LOCKED_LOWEST;
+        private @Nullable ManualVideoTrackDescriptor manualDescriptor;
+        private @Nullable TrackGroup lastNormalVideoGroup;
+        private final Map<TrackGroup, int[]> adaptiveAllowedByGroup = new IdentityHashMap<>();
+
+        synchronized void selectManual(ManualVideoTrackDescriptor descriptor) {
+            mode = VideoMode.MANUAL;
+            manualDescriptor = descriptor;
+        }
+
+        synchronized void unlockAdaptive() {
+            if (mode == VideoMode.LOCKED_LOWEST) mode = VideoMode.ADAPTIVE;
+        }
+
+        synchronized boolean isLocked() {
+            return mode == VideoMode.LOCKED_LOWEST;
+        }
+
+        synchronized @Nullable ManualVideoTrackDescriptor manualDescriptor() {
+            return manualDescriptor;
+        }
+
+        synchronized Snapshot snapshot() {
+            return new Snapshot(mode, manualDescriptor);
+        }
+
+        synchronized void rememberNormalVideoSelection(TrackGroup group, int[] tracks) {
+            lastNormalVideoGroup = group;
+            adaptiveAllowedByGroup.put(group, Arrays.copyOf(tracks, tracks.length));
+        }
+
+        synchronized @Nullable TrackGroup lastNormalVideoGroup() {
+            return lastNormalVideoGroup;
+        }
+
+        synchronized int[] adaptiveAllowedTracks(TrackGroup group, int[] fallback) {
+            int[] allowed = adaptiveAllowedByGroup.get(group);
+            return allowed == null ? fallback : Arrays.copyOf(allowed, allowed.length);
+        }
+
+        static final class Snapshot {
+            final VideoMode mode;
+            final @Nullable ManualVideoTrackDescriptor descriptor;
+
+            Snapshot(VideoMode mode, @Nullable ManualVideoTrackDescriptor descriptor) {
+                this.mode = mode;
+                this.descriptor = descriptor;
+            }
+        }
+    }
+
+    private static final class ManualVideoTrackSelectionFactory
+            extends AdaptiveTrackSelection.Factory {
+        private final VideoTrackState state;
+
+        ManualVideoTrackSelectionFactory(VideoTrackState state) {
+            this.state = state;
+        }
+
+        @Override
+        protected AdaptiveTrackSelection createAdaptiveTrackSelection(
+                TrackGroup group,
+                int[] tracks,
+                int type,
+                BandwidthMeter bandwidthMeter,
+                com.google.common.collect.ImmutableList<AdaptiveTrackSelection.AdaptationCheckpoint>
+                        adaptationCheckpoints) {
+            if (group.type != C.TRACK_TYPE_VIDEO) {
+                return super.createAdaptiveTrackSelection(
+                        group, tracks, type, bandwidthMeter, adaptationCheckpoints);
+            }
+            return new ManualVideoTrackSelection(
+                    group,
+                    tracks,
+                    type,
+                    bandwidthMeter,
+                    adaptationCheckpoints,
+                    state,
+                    state.adaptiveAllowedTracks(group, tracks));
+        }
+    }
+
+    /**
+     * 视频专用自适应选择：锁定/手动时只决定后续分片目标，不换 selection 对象；
+     * 已缓冲分片由 evaluateQueueSize 按自适应规则保留或只丢 25 秒后低清尾巴。
+     */
+    private static final class ManualVideoTrackSelection extends AdaptiveTrackSelection {
+        private static final long RETAIN_AFTER_DISCARD_US =
+                DEFAULT_MIN_DURATION_TO_RETAIN_AFTER_DISCARD_MS * 1000L;
+        private static final long QUALITY_INCREASE_MIN_BUFFER_US =
+                DEFAULT_MIN_DURATION_FOR_QUALITY_INCREASE_MS * 1000L;
+        private static final long QUALITY_DECREASE_MAX_BUFFER_US =
+                DEFAULT_MAX_DURATION_FOR_QUALITY_DECREASE_MS * 1000L;
+
+        private final VideoTrackState state;
+        private final BandwidthMeter bandwidthMeter;
+        private final int[] adaptiveAllowedTracks;
+        private float playbackSpeed = 1f;
+        private int adaptiveIndex = C.INDEX_UNSET;
+        private @C.SelectionReason int reason = C.SELECTION_REASON_INITIAL;
+
+        ManualVideoTrackSelection(
+                TrackGroup group,
+                int[] tracks,
+                int type,
+                BandwidthMeter bandwidthMeter,
+                List<AdaptationCheckpoint> adaptationCheckpoints,
+                VideoTrackState state,
+                int[] adaptiveAllowedTracks) {
+            super(
+                    group,
+                    tracks,
+                    type,
+                    bandwidthMeter,
+                    DEFAULT_MIN_DURATION_FOR_QUALITY_INCREASE_MS,
+                    DEFAULT_MAX_DURATION_FOR_QUALITY_DECREASE_MS,
+                    DEFAULT_MIN_DURATION_TO_RETAIN_AFTER_DISCARD_MS,
+                    DEFAULT_MAX_WIDTH_TO_DISCARD,
+                    DEFAULT_MAX_HEIGHT_TO_DISCARD,
+                    DEFAULT_BANDWIDTH_FRACTION,
+                    DEFAULT_BUFFERED_FRACTION_TO_LIVE_EDGE_FOR_QUALITY_INCREASE,
+                    adaptationCheckpoints,
+                    Clock.DEFAULT);
+            this.state = state;
+            this.bandwidthMeter = bandwidthMeter;
+            this.adaptiveAllowedTracks = adaptiveAllowedTracks;
+        }
+
+        @Override
+        public void onPlaybackSpeed(float playbackSpeed) {
+            this.playbackSpeed = playbackSpeed > 0 ? playbackSpeed : 1f;
+            super.onPlaybackSpeed(playbackSpeed);
+        }
+
+        @Override
+        public void updateSelectedTrack(
+                long playbackPositionUs,
+                long bufferedDurationUs,
+                long availableDurationUs,
+                List<? extends MediaChunk> queue,
+                MediaChunkIterator[] mediaChunkIterators) {
+            VideoTrackState.Snapshot snapshot = state.snapshot();
+            if (snapshot.mode == VideoMode.ADAPTIVE) {
+                super.updateSelectedTrack(
+                        playbackPositionUs,
+                        bufferedDurationUs,
+                        availableDurationUs,
+                        queue,
+                        mediaChunkIterators);
+                adaptiveIndex = clampAdaptiveIndex(
+                        super.getSelectedIndex(), bufferedDurationUs);
+                reason = super.getSelectionReason();
+            } else if (snapshot.mode == VideoMode.MANUAL
+                    && matchedManualIndex(snapshot.descriptor) == C.INDEX_UNSET) {
+                // 换线路后目标轨不在新组里：不重新锁最低，退回原 adaptive 子集。
+                adaptiveIndex = updateAdaptiveIndex(bufferedDurationUs);
+                reason = C.SELECTION_REASON_ADAPTIVE;
+            } else {
+                reason = snapshot.mode == VideoMode.MANUAL
+                        ? C.SELECTION_REASON_MANUAL
+                        : C.SELECTION_REASON_INITIAL;
+            }
+        }
+
+        @Override
+        public int getSelectedIndex() {
+            VideoTrackState.Snapshot snapshot = state.snapshot();
+            switch (snapshot.mode) {
+                case LOCKED_LOWEST:
+                    return lowestIndex();
+                case MANUAL:
+                    int manual = matchedManualIndex(snapshot.descriptor);
+                    if (manual != C.INDEX_UNSET) return manual;
+                    return adaptiveFallbackIndex();
+                case ADAPTIVE:
+                default:
+                    return adaptiveFallbackIndex();
+            }
+        }
+
+        @Override
+        public @C.SelectionReason int getSelectionReason() {
+            VideoTrackState.Snapshot snapshot = state.snapshot();
+            if (snapshot.mode == VideoMode.MANUAL
+                    && matchedManualIndex(snapshot.descriptor) != C.INDEX_UNSET) {
+                return C.SELECTION_REASON_MANUAL;
+            }
+            if (snapshot.mode == VideoMode.LOCKED_LOWEST) {
+                return C.SELECTION_REASON_INITIAL;
+            }
+            return reason;
+        }
+
+        @Override
+        public int evaluateQueueSize(long playbackPositionUs, List<? extends MediaChunk> queue) {
+            if (queue.isEmpty()) return 0;
+            VideoTrackState.Snapshot snapshot = state.snapshot();
+            if (snapshot.mode == VideoMode.LOCKED_LOWEST) return queue.size();
+            int targetIndex;
+            if (snapshot.mode == VideoMode.MANUAL) {
+                targetIndex = matchedManualIndex(snapshot.descriptor);
+                if (targetIndex == C.INDEX_UNSET) targetIndex = adaptiveFallbackIndex();
+            } else {
+                targetIndex = adaptiveFallbackIndex();
+            }
+            return discardLowQualityTail(playbackPositionUs, queue, getFormat(targetIndex));
+        }
+
+        @Override
+        public boolean shouldCancelChunkLoad(
+                long playbackPositionUs, androidx.media3.exoplayer.source.chunk.Chunk loadingChunk,
+                List<? extends MediaChunk> queue) {
+            // 接续播放：正在下载的旧轨分片不取消，下完播完后后续分片再切目标轨。
+            return false;
+        }
+
+        private int discardLowQualityTail(
+                long playbackPositionUs, List<? extends MediaChunk> queue, Format idealFormat) {
+            int queueSize = queue.size();
+            MediaChunk lastChunk = queue.get(queueSize - 1);
+            if (playoutDurationUs(lastChunk.startTimeUs - playbackPositionUs)
+                    < RETAIN_AFTER_DISCARD_US) {
+                return queueSize;
+            }
+            for (int i = 0; i < queueSize; i++) {
+                MediaChunk chunk = queue.get(i);
+                Format format = chunk.trackFormat;
+                if (playoutDurationUs(chunk.startTimeUs - playbackPositionUs)
+                                >= RETAIN_AFTER_DISCARD_US
+                        && effectiveBitrate(format) > 0
+                        && effectiveBitrate(format) < effectiveBitrate(idealFormat)
+                        && format.height != Format.NO_VALUE
+                        && format.height <= DEFAULT_MAX_HEIGHT_TO_DISCARD
+                        && format.width != Format.NO_VALUE
+                        && format.width <= DEFAULT_MAX_WIDTH_TO_DISCARD
+                        && idealFormat.height != Format.NO_VALUE
+                        && format.height < idealFormat.height) {
+                    return i;
+                }
+            }
+            return queueSize;
+        }
+
+        private long playoutDurationUs(long mediaDurationUs) {
+            if (mediaDurationUs <= 0) return mediaDurationUs;
+            return (long) (mediaDurationUs / playbackSpeed);
+        }
+
+        private int lowestIndex() {
+            int best = C.INDEX_UNSET;
+            for (int i = 0; i < length; i++) {
+                if (isTrackExcluded(i, SystemClock.elapsedRealtime())) continue;
+                if (best == C.INDEX_UNSET
+                        || compareQualityAscending(getFormat(i), getFormat(best)) < 0) {
+                    best = i;
+                }
+            }
+            if (best != C.INDEX_UNSET) return best;
+            best = 0;
+            for (int i = 1; i < length; i++) {
+                if (compareQualityAscending(getFormat(i), getFormat(best)) < 0) best = i;
+            }
+            return best;
+        }
+
+        private int matchedManualIndex(@Nullable ManualVideoTrackDescriptor descriptor) {
+            if (descriptor == null) return C.INDEX_UNSET;
+            int exact = C.INDEX_UNSET;
+            if (Objects.equals(descriptor.groupId, group.id)) {
+                int candidate = indexOf(descriptor.trackIndex);
+                // 同组同序号但格式 ID 已变（换线路轨道顺序变化）时不硬套旧序号。
+                if (candidate != C.INDEX_UNSET
+                        && (descriptor.formatId == null
+                                || descriptor.formatId.equals(getFormat(candidate).id))) {
+                    exact = candidate;
+                }
+            }
+            int matched = exact != C.INDEX_UNSET ? exact : nearestDescriptorIndex(descriptor);
+            if (matched == C.INDEX_UNSET) return C.INDEX_UNSET;
+            if (!isTrackExcluded(matched, SystemClock.elapsedRealtime())) return matched;
+            // 目标轨加载失败被临时排除时，先用不高于目标的最高可用轨，不黑屏、不反复撞同一轨。
+            int fallback = C.INDEX_UNSET;
+            for (int i = 0; i < length; i++) {
+                if (i == matched || isTrackExcluded(i, SystemClock.elapsedRealtime())) continue;
+                if (compareQualityAscending(getFormat(i), getFormat(matched)) <= 0
+                        && (fallback == C.INDEX_UNSET
+                                || compareQualityAscending(getFormat(i), getFormat(fallback)) > 0)) {
+                    fallback = i;
+                }
+            }
+            return fallback != C.INDEX_UNSET ? fallback : lowestIndex();
+        }
+
+        private int nearestDescriptorIndex(ManualVideoTrackDescriptor descriptor) {
+            int best = C.INDEX_UNSET;
+            long bestScore = Long.MAX_VALUE;
+            for (int i = 0; i < length; i++) {
+                Format format = getFormat(i);
+                long score = descriptorScore(descriptor, format);
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = i;
+                }
+            }
+            // 完全对不上（换线路轨道规格全变）时不硬套，退回 adaptive 子集。
+            return bestScore <= 1_000_000L ? best : C.INDEX_UNSET;
+        }
+
+        private static long descriptorScore(
+                ManualVideoTrackDescriptor descriptor, Format format) {
+            if (descriptor.formatId != null && descriptor.formatId.equals(format.id)) return 0;
+            long score = 0;
+            int descriptorBitrate = descriptor.effectiveBitrate();
+            int formatBitrate = effectiveBitrate(format);
+            if (descriptorBitrate > 0 && formatBitrate > 0) {
+                score += Math.abs((long) descriptorBitrate - formatBitrate);
+            } else if (descriptorBitrate > 0 || formatBitrate > 0) {
+                score += 500_000L;
+            }
+            if (descriptor.width > 0 && format.width > 0) {
+                score += Math.abs(descriptor.width - format.width) * 1000L;
+            } else if (descriptor.width > 0 || format.width > 0) {
+                score += 200_000L;
+            }
+            if (descriptor.height > 0 && format.height > 0) {
+                score += Math.abs(descriptor.height - format.height) * 1000L;
+            } else if (descriptor.height > 0 || format.height > 0) {
+                score += 200_000L;
+            }
+            if (!Objects.equals(descriptor.codecs, format.codecs)) score += 100_000L;
+            if (!Objects.equals(descriptor.sampleMimeType, format.sampleMimeType)) {
+                score += 100_000L;
+            }
+            if (!Objects.equals(descriptor.label, format.label)) score += 10_000L;
+            return score;
+        }
+
+        private int adaptiveFallbackIndex() {
+            if (adaptiveIndex != C.INDEX_UNSET
+                    && isAdaptiveAllowed(adaptiveIndex)
+                    && !isTrackExcluded(adaptiveIndex, SystemClock.elapsedRealtime())) {
+                return adaptiveIndex;
+            }
+            return idealAdaptiveIndex();
+        }
+
+        private int updateAdaptiveIndex(long bufferedDurationUs) {
+            int ideal = idealAdaptiveIndex();
+            if (adaptiveIndex == C.INDEX_UNSET
+                    || !isAdaptiveAllowed(adaptiveIndex)
+                    || isTrackExcluded(adaptiveIndex, SystemClock.elapsedRealtime())) {
+                adaptiveIndex = ideal;
+                return adaptiveIndex;
+            }
+            int qualityCompare = compareQualityAscending(
+                    getFormat(ideal), getFormat(adaptiveIndex));
+            if (qualityCompare > 0 && bufferedDurationUs < QUALITY_INCREASE_MIN_BUFFER_US) {
+                return adaptiveIndex;
+            }
+            if (qualityCompare < 0 && bufferedDurationUs >= QUALITY_DECREASE_MAX_BUFFER_US) {
+                return adaptiveIndex;
+            }
+            adaptiveIndex = ideal;
+            return adaptiveIndex;
+        }
+
+        private int clampAdaptiveIndex(int superIndex, long bufferedDurationUs) {
+            if (superIndex >= 0 && superIndex < length && isAdaptiveAllowed(superIndex)) {
+                adaptiveIndex = superIndex;
+                return adaptiveIndex;
+            }
+            return updateAdaptiveIndex(bufferedDurationUs);
+        }
+
+        private int idealAdaptiveIndex() {
+            long estimate = bandwidthMeter == null ? 0 : bandwidthMeter.getBitrateEstimate();
+            long effective = (long) (estimate * DEFAULT_BANDWIDTH_FRACTION / playbackSpeed);
+            int best = C.INDEX_UNSET;
+            int lowestAllowed = C.INDEX_UNSET;
+            for (int i = 0; i < length; i++) {
+                if (!isAdaptiveAllowed(i)
+                        || isTrackExcluded(i, SystemClock.elapsedRealtime())) {
+                    continue;
+                }
+                if (lowestAllowed == C.INDEX_UNSET
+                        || compareQualityAscending(getFormat(i), getFormat(lowestAllowed)) < 0) {
+                    lowestAllowed = i;
+                }
+                int bitrate = effectiveBitrate(getFormat(i));
+                if ((bitrate <= 0 || bitrate <= effective)
+                        && (best == C.INDEX_UNSET
+                                || compareQualityAscending(getFormat(i), getFormat(best)) > 0)) {
+                    best = i;
+                }
+            }
+            if (best != C.INDEX_UNSET) return best;
+            if (lowestAllowed != C.INDEX_UNSET) return lowestAllowed;
+            return lowestIndex();
+        }
+
+        private boolean isAdaptiveAllowed(int selectionIndex) {
+            if (selectionIndex < 0 || selectionIndex >= length) return false;
+            int trackIndex = getIndexInTrackGroup(selectionIndex);
+            for (int allowed : adaptiveAllowedTracks) {
+                if (allowed == trackIndex) return true;
+            }
+            return false;
+        }
+
+        private static int compareQualityAscending(Format a, Format b) {
+            int aBitrate = effectiveBitrate(a);
+            int bBitrate = effectiveBitrate(b);
+            if (aBitrate > 0 && bBitrate > 0 && aBitrate != bBitrate) {
+                return Integer.compare(aBitrate, bBitrate);
+            }
+            int aPixels = pixelCount(a);
+            int bPixels = pixelCount(b);
+            if (aPixels != bPixels) return Integer.compare(aPixels, bPixels);
+            if (aBitrate != bBitrate) {
+                // 无声明码率时不把未知当最低，优先有声明且较低的一条。
+                if (aBitrate <= 0) return 1;
+                if (bBitrate <= 0) return -1;
+                return Integer.compare(aBitrate, bBitrate);
+            }
+            return Float.compare(
+                    a.frameRate > 0 ? a.frameRate : Float.MAX_VALUE,
+                    b.frameRate > 0 ? b.frameRate : Float.MAX_VALUE);
+        }
+
+        private static int pixelCount(Format format) {
+            if (format.width <= 0 || format.height <= 0) return Integer.MAX_VALUE;
+            long pixels = (long) format.width * format.height;
+            return pixels > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) pixels;
+        }
     }
 }
