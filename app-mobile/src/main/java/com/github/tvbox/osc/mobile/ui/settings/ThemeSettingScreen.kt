@@ -3,6 +3,7 @@ package com.github.tvbox.osc.mobile.ui.settings
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,7 +30,12 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Gesture
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -46,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,10 +101,12 @@ fun themeSubtitle(config: ThemeConfig): String {
     return "$accent · ${config.mode.label}$style"
 }
 
+/** 主题设置的二级页：枢纽页只放分组入口，细项都在各自页面里（同播放设置） */
+private enum class ThemeSection { Hub, Appearance, Color, Layout, Motion, Share }
+
 /**
- * 主题与外观：外观模式 / 强调色（快捷色 + 取色盘 + 壁纸取色）/ 背景染色 /
- * 字号 / 圆角 / 底栏文字 / 动画速度 / 触感 / 模块品牌色 / 主题代码导入导出。
- * 所有改动即时生效，顶部预览卡同步展示。
+ * 主题与外观：枢纽（界面与外观 / 配色 / 字号与间距 / 动效与反馈 / 分享主题）+ 二级页。
+ * 所有改动即时生效，枢纽与宽屏二级页的预览卡同步展示。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -116,17 +125,89 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
     var showImport by remember { mutableStateOf(false) }
     var showReset by remember { mutableStateOf(false) }
 
-    SettingsPage(
-        title = "主题与外观",
-        onBack = onBack,
-        actions = { SettingsTopAction("恢复默认", onClick = { showReset = true }) },
-        // 宽屏：预览固定在左栏，右边改什么左边立刻看到；竖屏仍在最上面
-        aside = {
-            Spacer(Modifier.height(8.dp))
-            ThemePreviewCard()
-        },
-    ) {
+    var section by remember { mutableStateOf(ThemeSection.Hub) }
+    // 枢纽页滚动位置上提到这一层：进二级页再返回不回顶部（同播放设置）
+    val hubScrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
+    androidx.activity.compose.BackHandler(enabled = section != ThemeSection.Hub) {
+        section = ThemeSection.Hub
+    }
+    val accentLabel = if (dynamicOn) "壁纸取色" else AccentPresets.nameOf(config.accent) ?: config.accent.toHexColor()
+    // 宽屏二级页也留预览（左栏），竖屏二级页不顶着预览、直接是细项
+    val previewAside: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? =
+        if (settingsWide()) {
+            {
+                Spacer(Modifier.height(8.dp))
+                ThemePreviewCard()
+            }
+        } else null
 
+    when (section) {
+        ThemeSection.Hub -> SettingsPage(
+            title = "主题与外观",
+            onBack = onBack,
+            actions = { SettingsTopAction("恢复默认", onClick = { showReset = true }) },
+            // 宽屏：预览固定在左栏，右边改什么左边立刻看到；竖屏仍在最上面
+            aside = {
+                Spacer(Modifier.height(8.dp))
+                ThemePreviewCard()
+            },
+            scrollState = hubScrollState,
+        ) {
+            SettingsGroup("外观") {
+                SettingsRow(
+                    title = "界面与外观模式",
+                    icon = Icons.Rounded.Dashboard,
+                    iconColor = SettingsTint.Blue,
+                    subtitle = config.uiStyle.label + " · " + config.mode.label +
+                        (if (config.mode != ThemeMode.LIGHT) " · " + config.darkStyle.label else ""),
+                    onClick = { section = ThemeSection.Appearance },
+                )
+                SettingsRow(
+                    title = "配色",
+                    icon = Icons.Rounded.Palette,
+                    iconColor = SettingsTint.Purple,
+                    subtitle = accentLabel + " · 染色" +
+                        (if (config.tint <= 0f) "关闭" else "${(config.tint * 100).toInt()}%") +
+                        (if (config.brandColors) " · 保留品牌色" else " · 统一图标色"),
+                    onClick = { section = ThemeSection.Color },
+                    divider = false,
+                )
+            }
+            SettingsGroup("界面") {
+                SettingsRow(
+                    title = "字号与间距",
+                    icon = Icons.Rounded.TextFields,
+                    iconColor = SettingsTint.Teal,
+                    subtitle = "字体" + config.fontScale.label + " · 圆角" + config.corner.label +
+                        " · 详情标题" + detailTitleSize + "sp",
+                    onClick = { section = ThemeSection.Layout },
+                )
+                SettingsRow(
+                    title = "动效与反馈",
+                    icon = Icons.Rounded.Gesture,
+                    iconColor = SettingsTint.Orange,
+                    subtitle = "速度" + config.motion.label + " · 触感" + (if (config.haptics) "开" else "关"),
+                    onClick = { section = ThemeSection.Motion },
+                    divider = false,
+                )
+            }
+            SettingsGroup("其他") {
+                SettingsRow(
+                    title = "分享主题",
+                    icon = Icons.Rounded.Share,
+                    iconColor = SettingsTint.Green,
+                    subtitle = "导出或导入主题代码",
+                    onClick = { section = ThemeSection.Share },
+                    divider = false,
+                )
+            }
+        }
+
+        ThemeSection.Appearance -> SettingsPage(
+            title = "界面与外观模式",
+            onBack = { section = ThemeSection.Hub },
+            aside = previewAside,
+        ) {
         SettingsGroup(
             "界面风格",
             footer = if (config.uiStyle == UiStyle.MODERN) {
@@ -157,6 +238,13 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             }
         }
 
+        }
+
+        ThemeSection.Color -> SettingsPage(
+            title = "配色",
+            onBack = { section = ThemeSection.Hub },
+            aside = previewAside,
+        ) {
         SettingsGroup("强调色") {
             if (dynamicSupported) {
                 SettingsSwitchRow(
@@ -226,6 +314,23 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             }
         }
 
+        SettingsGroup("模块配色") {
+            SettingsSwitchRow(
+                title = "保留模块品牌色",
+                subtitle = "设置页彩色图标；关闭后统一使用强调色",
+                checked = config.brandColors,
+                onCheckedChange = { on -> ThemeState.update { it.copy(brandColors = on) } },
+                divider = false,
+            )
+        }
+
+        }
+
+        ThemeSection.Layout -> SettingsPage(
+            title = "字号与间距",
+            onBack = { section = ThemeSection.Hub },
+            aside = previewAside,
+        ) {
         SettingsGroup("界面") {
             SettingsBlock(title = "字体大小", hint = "叠加在系统字体大小之上；弹窗内的字号重启后同步") {
                 SettingsChoices(FontScale.entries.map { it to it.label }, config.fontScale, { scale ->
@@ -286,6 +391,13 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             }
         }
 
+        }
+
+        ThemeSection.Motion -> SettingsPage(
+            title = "动效与反馈",
+            onBack = { section = ThemeSection.Hub },
+            aside = previewAside,
+        ) {
         SettingsGroup("动效与反馈", footer = "各场景可单独选动画，点开一次选完；速度关掉时全部无动画。") {
             SettingsBlock(title = "界面切换速度", hint = "页面、面板和标签页的切换速度") {
                 SettingsChoices(MotionSpeed.entries.map { it to it.label }, config.motion, { speed ->
@@ -309,16 +421,13 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             )
         }
 
-        SettingsGroup("模块配色") {
-            SettingsSwitchRow(
-                title = "保留模块品牌色",
-                subtitle = "设置页彩色图标；关闭后统一使用强调色",
-                checked = config.brandColors,
-                onCheckedChange = { on -> ThemeState.update { it.copy(brandColors = on) } },
-                divider = false,
-            )
         }
 
+        ThemeSection.Share -> SettingsPage(
+            title = "分享主题",
+            onBack = { section = ThemeSection.Hub },
+            aside = previewAside,
+        ) {
         SettingsGroup("分享主题", footer = "把当前配置复制成主题代码发给别人，或导入别人的主题。") {
             SettingsRow(
                 title = "导出主题代码",
@@ -336,6 +445,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                 onClick = { showImport = true },
                 divider = false,
             )
+        }
         }
     }
 

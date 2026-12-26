@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
 import android.widget.Toast
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,7 +11,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +34,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuStyleEditor
+import com.github.tvbox.osc.mobile.ui.danmaku.danmakuStyleSubtitle
+import com.github.tvbox.osc.util.DanmuHelper
 import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuEffectsSettings
 import com.github.tvbox.osc.mobile.ui.danmaku.rememberDanmakuStyleState
 import kotlinx.coroutines.Dispatchers
@@ -38,28 +44,91 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** 设置 → 弹幕外观：配色、色池、渐变、字体；正在播放的弹幕下次重绘时生效。下方是壳子弹幕服务地址 */
+/** 弹幕外观的二级页：枢纽页只放分组入口，细项都在各自页面里（同播放设置） */
+private enum class DanmakuSection { Hub, Style, Effects, Service }
+
+/** 设置 → 弹幕外观：枢纽（弹幕样式 / 特效弹幕 / 弹幕服务）+ 二级页；正在播放的弹幕下次重绘时生效 */
 @Composable
 fun DanmakuStyleSettingScreen(onBack: () -> Unit) {
     val state = rememberDanmakuStyleState()
-    SettingsPage(
-        title = "弹幕外观",
-        onBack = onBack,
-        intro = "配色、色池、渐变、字体和描边；正在播放的弹幕下次重绘时生效，播放器弹幕面板里也能改。",
-        actions = { SettingsTopAction("恢复默认", onClick = { state.reset() }) },
-    ) {
+    var section by remember { mutableStateOf(DanmakuSection.Hub) }
+    // 枢纽页滚动位置上提到这一层：进二级页再返回不回顶部（同播放设置）
+    val hubScrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
+    androidx.activity.compose.BackHandler(enabled = section != DanmakuSection.Hub) {
+        section = DanmakuSection.Hub
+    }
+
+    when (section) {
+        DanmakuSection.Hub -> SettingsPage(
+            title = "弹幕外观",
+            onBack = onBack,
+            scrollState = hubScrollState,
+        ) {
+            SettingsGroup("外观") {
+                SettingsRow(
+                    title = "弹幕样式",
+                    icon = Icons.Rounded.TextFields,
+                    iconColor = SettingsTint.Pink,
+                    subtitle = danmakuStyleSubtitle(),
+                    onClick = { section = DanmakuSection.Style },
+                )
+                SettingsRow(
+                    title = "特效弹幕",
+                    icon = Icons.Rounded.AutoAwesome,
+                    iconColor = SettingsTint.Purple,
+                    subtitle = if (DanmuHelper.isEffectEnabled()) {
+                        "已开启 · 每${DanmuHelper.getEffectStep()}条挑1条带皮肤"
+                    } else {
+                        "已关闭"
+                    },
+                    onClick = { section = DanmakuSection.Effects },
+                    divider = false,
+                )
+            }
+            SettingsGroup("服务") {
+                SettingsRow(
+                    title = "弹幕服务",
+                    icon = Icons.Rounded.Link,
+                    iconColor = SettingsTint.Blue,
+                    subtitle = (if (DanmakuServiceConfig.danmakuShellAvailable) "壳子已填写" else "壳子未配置") +
+                        " · LogVar ${LogvarSources.load().size} 个地址",
+                    onClick = { section = DanmakuSection.Service },
+                    divider = false,
+                )
+            }
+        }
+
+        DanmakuSection.Style -> SettingsPage(
+            title = "弹幕样式",
+            onBack = { section = DanmakuSection.Hub },
+            intro = "配色、色池、渐变、字体和描边；正在播放的弹幕下次重绘时生效，播放器弹幕面板里也能改。",
+            actions = { SettingsTopAction("恢复默认", onClick = { state.reset() }) },
+        ) {
         SettingsGroup {
             SettingsBlock(divider = false) {
                 DanmakuStyleEditor(state, showReset = false)
             }
         }
+        }
+
+        DanmakuSection.Effects -> SettingsPage(
+            title = "特效弹幕",
+            onBack = { section = DanmakuSection.Hub },
+        ) {
         SettingsGroup("特效弹幕", footer = "特效就是普通的滚动弹幕，只是多了层皮肤：轨道、字号、速度和透明度都跟其他弹幕一致，按条数抽取。徽章用详情页已经缓存的演员头像。") {
             SettingsBlock(divider = false) {
                 DanmakuEffectsSettings(showReset = true)
             }
         }
-        DanmakuShellGroup()
-        LogvarSourceManager()
+        }
+
+        DanmakuSection.Service -> SettingsPage(
+            title = "弹幕服务",
+            onBack = { section = DanmakuSection.Hub },
+        ) {
+            DanmakuShellGroup()
+            LogvarSourceManager()
+        }
     }
 }
 

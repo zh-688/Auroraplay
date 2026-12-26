@@ -3,6 +3,7 @@ package com.github.tvbox.osc.mobile.ui.settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
@@ -45,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,9 +72,11 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperType
 import java.io.File
 import kotlinx.coroutines.launch
 
+/** 壁纸设置的二级页：枢纽页只放开关与分组入口，细项都在各自页面里（同播放设置） */
+private enum class WallpaperSection { Hub, Source, History, Effect }
+
 /**
- * 壁纸设置页：
- * 启用开关 / 壁纸库入口 / 历史壁纸 / 类型选择（本地·网络·渐变）/ 效果调整 / 文字颜色模式。
+ * 壁纸设置页：枢纽（启用开关 / 壁纸库 / 沉浸式详情 / 来源与图片 / 历史壁纸 / 效果与文字）+ 二级页。
  * 本页无壁纸背景，固定主题色；组件来自 SettingsKit。
  */
 @Composable
@@ -96,50 +102,258 @@ fun WallpaperSettingScreen(
         }
     }
 
-    SettingsPage(
-        title = "壁纸背景",
-        onBack = onBack,
-        actions = {
-            SettingsTopAction("重置", onClick = {
-                WallpaperStore.resetToDefault()
-                Toast.makeText(context, "已重置为默认设置", Toast.LENGTH_SHORT).show()
-            })
-        },
-    ) {
-        SettingsGroup(footer = "开启后首页、设置和各配置页铺上壁纸；本页固定使用主题底色，方便调整。") {
-            SettingsSwitchRow(
-                title = "启用壁纸背景",
-                icon = Icons.Rounded.Wallpaper,
-                iconColor = SettingsTint.Indigo,
-                checked = state.enabled,
-                onCheckedChange = { WallpaperStore.setEnabled(it) },
-            )
-            SettingsRow(
-                title = "壁纸库",
-                icon = Icons.Rounded.PhotoLibrary,
-                iconColor = SettingsTint.Pink,
-                subtitle = "精选、AI 绘画、电脑壁纸等在线壁纸，点一下设为背景",
-                onClick = onOpenLibrary,
-                divider = false,
-            )
-        }
+    var section by remember { mutableStateOf(WallpaperSection.Hub) }
+    // 枢纽页滚动位置上提到这一层：进二级页再返回不回顶部（同播放设置）
+    val hubScrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
+    androidx.activity.compose.BackHandler(enabled = section != WallpaperSection.Hub) {
+        section = WallpaperSection.Hub
+    }
 
-        SettingsGroup(
-            "详情页",
-            footer = "沉浸详情版式，背景图用详情页封面；启用壁纸时让位给壁纸。",
+    when (section) {
+        WallpaperSection.Hub -> SettingsPage(
+            title = "壁纸背景",
+            onBack = onBack,
+            actions = {
+                SettingsTopAction("重置", onClick = {
+                    WallpaperStore.resetToDefault()
+                    Toast.makeText(context, "已重置为默认设置", Toast.LENGTH_SHORT).show()
+                })
+            },
+            scrollState = hubScrollState,
         ) {
-            SettingsSwitchRow(
-                title = "沉浸式详情",
-                icon = Icons.Rounded.PhotoLibrary,
-                iconColor = SettingsTint.Teal,
-                subtitle = "详情页铺满封面大图 + 暗色玻璃版式，",
-                checked = com.github.tvbox.osc.mobile.ui.detail.DetailBackgroundPrefs.immersive,
-                onCheckedChange = { com.github.tvbox.osc.mobile.ui.detail.DetailBackgroundPrefs.immersive = it },
-                divider = false,
-            )
+            SettingsGroup(footer = "开启后首页、设置和各配置页铺上壁纸；本页固定使用主题底色，方便调整。") {
+                SettingsSwitchRow(
+                    title = "启用壁纸背景",
+                    icon = Icons.Rounded.Wallpaper,
+                    iconColor = SettingsTint.Indigo,
+                    checked = state.enabled,
+                    onCheckedChange = { WallpaperStore.setEnabled(it) },
+                )
+                SettingsRow(
+                    title = "壁纸库",
+                    icon = Icons.Rounded.PhotoLibrary,
+                    iconColor = SettingsTint.Pink,
+                    subtitle = "精选、AI 绘画、电脑壁纸等在线壁纸，点一下设为背景",
+                    onClick = onOpenLibrary,
+                    divider = false,
+                )
+            }
+
+            SettingsGroup(
+                "详情页",
+                footer = "沉浸详情版式，背景图用详情页封面；启用壁纸时让位给壁纸。",
+            ) {
+                SettingsSwitchRow(
+                    title = "沉浸式详情",
+                    icon = Icons.Rounded.PhotoLibrary,
+                    iconColor = SettingsTint.Teal,
+                    subtitle = "详情页铺满封面大图 + 暗色玻璃版式，",
+                    checked = com.github.tvbox.osc.mobile.ui.detail.DetailBackgroundPrefs.immersive,
+                    onCheckedChange = { com.github.tvbox.osc.mobile.ui.detail.DetailBackgroundPrefs.immersive = it },
+                    divider = false,
+                )
+            }
+
+            SettingsGroup("壁纸") {
+                SettingsRow(
+                    title = "来源与图片",
+                    icon = Icons.Rounded.Wallpaper,
+                    iconColor = SettingsTint.Indigo,
+                    subtitle = state.type.label + (if (state.enabled) "" else " · 未启用，可先选好再开启"),
+                    onClick = { section = WallpaperSection.Source },
+                )
+                if (state.history.isNotEmpty()) {
+                    SettingsRow(
+                        title = "历史壁纸",
+                        icon = Icons.Rounded.History,
+                        iconColor = SettingsTint.Cyan,
+                        subtitle = "${state.history.size} 张，点击切换、长按删除",
+                        onClick = { section = WallpaperSection.History },
+                    )
+                }
+                SettingsRow(
+                    title = "效果与文字",
+                    icon = Icons.Rounded.BlurOn,
+                    iconColor = SettingsTint.Purple,
+                    subtitle = "不透明度${(state.opacity * 100).toInt()}% · 模糊${state.blur.toInt()} · " +
+                        "遮罩${(state.darkOverlay * 100).toInt()}% · " +
+                        (if (state.textMode == 0) "浅色文字" else "深色文字"),
+                    onClick = { section = WallpaperSection.Effect },
+                    divider = false,
+                )
+            }
         }
 
-        if (state.history.isNotEmpty()) {
+        WallpaperSection.Source -> SettingsPage(
+            title = "来源与图片",
+            onBack = { section = WallpaperSection.Hub },
+        ) {
+        SettingsGroup("壁纸来源") {
+            SettingsBlock(divider = false) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WallpaperType.entries.forEach { type ->
+                        TypeChip(
+                            type = type,
+                            selected = state.type == type,
+                            modifier = Modifier.weight(1f),
+                            onClick = { WallpaperStore.setType(type) },
+                        )
+                    }
+                }
+            }
+        }
+
+        when (state.type) {
+            WallpaperType.LOCAL -> SettingsGroup("本地图片") {
+                if (state.localPath.isNotEmpty()) {
+                    CurrentImageRow(
+                        model = File(state.localPath).takeIf { it.exists() },
+                        title = state.localPath.substringAfterLast('/'),
+                        subtitle = "本地文件",
+                        onClear = { WallpaperStore.resetLocalPath() },
+                    )
+                }
+                SettingsBlock(divider = false) {
+                    SettingsSecondaryButton(
+                        text = if (state.localPath.isEmpty()) "选择图片" else "更换图片",
+                        icon = Icons.Rounded.AddPhotoAlternate,
+                        onClick = { pickImage.launch("image/*") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            WallpaperType.NETWORK -> SettingsGroup("网络图片") {
+                if (state.cachedNetworkPath.isNotEmpty() && File(state.cachedNetworkPath).exists()) {
+                    CurrentImageRow(
+                        model = File(state.cachedNetworkPath),
+                        title = "已缓存",
+                        subtitle = state.networkUrl,
+                        onClear = {
+                            urlInput = ""
+                            WallpaperStore.resetNetworkUrl()
+                        },
+                    )
+                }
+                SettingsBlock(title = "图片地址") {
+                    SettingsTextField(
+                        value = urlInput,
+                        onValueChange = { urlInput = it },
+                        placeholder = "输入图片 URL",
+                        leadingIcon = { Icon(Icons.Rounded.Link, null, modifier = Modifier.size(18.dp)) },
+                        trailingIcon = {
+                            if (state.isDownloading) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            } else {
+                                IconButton(onClick = {
+                                    val url = urlInput.trim()
+                                    if (url.isNotEmpty()) {
+                                        scope.launch {
+                                            WallpaperStore.setNetworkUrl(context, url)
+                                            Toast.makeText(context, "已设置壁纸", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }) {
+                                    Icon(Icons.Rounded.Check, "应用", modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        },
+                    )
+                }
+                SettingsBlock(title = "预设壁纸", divider = false) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        WallpaperPresets.networkWallpapers.forEach { preset ->
+                            SettingsChip(
+                                label = preset.name,
+                                selected = state.networkUrl == preset.url,
+                                onClick = {
+                                    scope.launch {
+                                        WallpaperStore.setNetworkUrl(context, preset.url, preset.name)
+                                        urlInput = preset.url
+                                        Toast.makeText(context, "已选择: ${preset.name}", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            WallpaperType.GRADIENT -> SettingsGroup("渐变色") {
+                SettingsBlock(title = "渐变方向") {
+                    SettingsChoices(
+                        options = GradientDirection.entries.map { it to it.label },
+                        selected = state.gradientDirection,
+                        onSelect = { WallpaperStore.setGradientDirection(it) },
+                        columns = 2,
+                    )
+                }
+                SettingsBlock(title = "预设渐变", divider = false) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        WallpaperPresets.gradients.forEach { preset ->
+                            val selected = state.gradientColors == preset.colors
+                            Box(
+                                Modifier
+                                    .width(80.dp)
+                                    .height(60.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        Brush.linearGradient(
+                                            0f to preset.colors[0],
+                                            0.5f to preset.colors[1],
+                                            1f to preset.colors[2],
+                                        ),
+                                    )
+                                    .then(
+                                        if (selected) {
+                                            Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .clickable {
+                                        WallpaperStore.setGradientColors(preset.colors)
+                                        Toast.makeText(context, "已选择: ${preset.name}", Toast.LENGTH_SHORT).show()
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    preset.name,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        }
+
+        WallpaperSection.History -> SettingsPage(
+            title = "历史壁纸",
+            onBack = { section = WallpaperSection.Hub },
+        ) {
+        if (state.history.isEmpty()) {
+            SettingsGroup {
+                SettingsBlock(divider = false) {
+                    Text("暂无历史壁纸，设置过的壁纸会出现在这里。", color = scheme.onSurfaceVariant)
+                }
+            }
+        } else {
             SettingsGroup(
                 "历史壁纸",
                 action = "清空",
@@ -168,212 +382,64 @@ fun WallpaperSettingScreen(
             }
         }
 
-        if (state.enabled) {
-            SettingsGroup("壁纸来源") {
-                SettingsBlock(divider = false) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WallpaperType.entries.forEach { type ->
-                            TypeChip(
-                                type = type,
-                                selected = state.type == type,
-                                modifier = Modifier.weight(1f),
-                                onClick = { WallpaperStore.setType(type) },
-                            )
-                        }
-                    }
-                }
+        }
+
+        WallpaperSection.Effect -> SettingsPage(
+            title = "效果与文字",
+            onBack = { section = WallpaperSection.Hub },
+        ) {
+        SettingsGroup("效果") {
+            SettingsBlock {
+                SettingsSlider(
+                    title = "壁纸不透明度",
+                    valueLabel = "${(state.opacity * 100).toInt()}%",
+                    value = state.opacity,
+                    range = 0.1f..1.0f,
+                    steps = 8,
+                    onValueChange = { WallpaperStore.setOpacity(it) },
+                )
+                SettingsSlider(
+                    title = "模糊程度",
+                    valueLabel = state.blur.toInt().toString(),
+                    value = state.blur,
+                    range = 0f..30f,
+                    steps = 29,
+                    onValueChange = { WallpaperStore.setBlur(it) },
+                )
+                SettingsSlider(
+                    title = "深色遮罩",
+                    valueLabel = "${(state.darkOverlay * 100).toInt()}%",
+                    value = state.darkOverlay,
+                    range = 0f..0.8f,
+                    steps = 7,
+                    onValueChange = { WallpaperStore.setDarkOverlay(it) },
+                )
             }
-
-            when (state.type) {
-                WallpaperType.LOCAL -> SettingsGroup("本地图片") {
-                    if (state.localPath.isNotEmpty()) {
-                        CurrentImageRow(
-                            model = File(state.localPath).takeIf { it.exists() },
-                            title = state.localPath.substringAfterLast('/'),
-                            subtitle = "本地文件",
-                            onClear = { WallpaperStore.resetLocalPath() },
-                        )
-                    }
-                    SettingsBlock(divider = false) {
-                        SettingsSecondaryButton(
-                            text = if (state.localPath.isEmpty()) "选择图片" else "更换图片",
-                            icon = Icons.Rounded.AddPhotoAlternate,
-                            onClick = { pickImage.launch("image/*") },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-
-                WallpaperType.NETWORK -> SettingsGroup("网络图片") {
-                    if (state.cachedNetworkPath.isNotEmpty() && File(state.cachedNetworkPath).exists()) {
-                        CurrentImageRow(
-                            model = File(state.cachedNetworkPath),
-                            title = "已缓存",
-                            subtitle = state.networkUrl,
-                            onClear = {
-                                urlInput = ""
-                                WallpaperStore.resetNetworkUrl()
-                            },
-                        )
-                    }
-                    SettingsBlock(title = "图片地址") {
-                        SettingsTextField(
-                            value = urlInput,
-                            onValueChange = { urlInput = it },
-                            placeholder = "输入图片 URL",
-                            leadingIcon = { Icon(Icons.Rounded.Link, null, modifier = Modifier.size(18.dp)) },
-                            trailingIcon = {
-                                if (state.isDownloading) {
-                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                } else {
-                                    IconButton(onClick = {
-                                        val url = urlInput.trim()
-                                        if (url.isNotEmpty()) {
-                                            scope.launch {
-                                                WallpaperStore.setNetworkUrl(context, url)
-                                                Toast.makeText(context, "已设置壁纸", Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
-                                    }) {
-                                        Icon(Icons.Rounded.Check, "应用", modifier = Modifier.size(20.dp))
-                                    }
-                                }
-                            },
-                        )
-                    }
-                    SettingsBlock(title = "预设壁纸", divider = false) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            WallpaperPresets.networkWallpapers.forEach { preset ->
-                                SettingsChip(
-                                    label = preset.name,
-                                    selected = state.networkUrl == preset.url,
-                                    onClick = {
-                                        scope.launch {
-                                            WallpaperStore.setNetworkUrl(context, preset.url, preset.name)
-                                            urlInput = preset.url
-                                            Toast.makeText(context, "已选择: ${preset.name}", Toast.LENGTH_SHORT).show()
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-
-                WallpaperType.GRADIENT -> SettingsGroup("渐变色") {
-                    SettingsBlock(title = "渐变方向") {
-                        SettingsChoices(
-                            options = GradientDirection.entries.map { it to it.label },
-                            selected = state.gradientDirection,
-                            onSelect = { WallpaperStore.setGradientDirection(it) },
-                            columns = 2,
-                        )
-                    }
-                    SettingsBlock(title = "预设渐变", divider = false) {
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            WallpaperPresets.gradients.forEach { preset ->
-                                val selected = state.gradientColors == preset.colors
-                                Box(
-                                    Modifier
-                                        .width(80.dp)
-                                        .height(60.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            Brush.linearGradient(
-                                                0f to preset.colors[0],
-                                                0.5f to preset.colors[1],
-                                                1f to preset.colors[2],
-                                            ),
-                                        )
-                                        .then(
-                                            if (selected) {
-                                                Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
-                                            } else {
-                                                Modifier
-                                            },
-                                        )
-                                        .clickable {
-                                            WallpaperStore.setGradientColors(preset.colors)
-                                            Toast.makeText(context, "已选择: ${preset.name}", Toast.LENGTH_SHORT).show()
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        preset.name,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            SettingsGroup("效果") {
-                SettingsBlock {
-                    SettingsSlider(
-                        title = "壁纸不透明度",
-                        valueLabel = "${(state.opacity * 100).toInt()}%",
-                        value = state.opacity,
-                        range = 0.1f..1.0f,
-                        steps = 8,
-                        onValueChange = { WallpaperStore.setOpacity(it) },
+            SettingsBlock(
+                title = "文字颜色",
+                hint = if (state.textMode == 0) "适合深色壁纸，文字和图标显示为白色" else "适合浅色壁纸，文字和图标显示为黑色",
+                divider = false,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextModeChip(
+                        label = "浅色文字",
+                        avatarBg = Color.Black.copy(alpha = 0.87f),
+                        avatarFg = Color.White,
+                        selected = state.textMode == 0,
+                        onClick = { WallpaperStore.setTextMode(0) },
+                        modifier = Modifier.weight(1f),
                     )
-                    SettingsSlider(
-                        title = "模糊程度",
-                        valueLabel = state.blur.toInt().toString(),
-                        value = state.blur,
-                        range = 0f..30f,
-                        steps = 29,
-                        onValueChange = { WallpaperStore.setBlur(it) },
-                    )
-                    SettingsSlider(
-                        title = "深色遮罩",
-                        valueLabel = "${(state.darkOverlay * 100).toInt()}%",
-                        value = state.darkOverlay,
-                        range = 0f..0.8f,
-                        steps = 7,
-                        onValueChange = { WallpaperStore.setDarkOverlay(it) },
+                    TextModeChip(
+                        label = "深色文字",
+                        avatarBg = Color(0xFFE0E0E0),
+                        avatarFg = Color.Black.copy(alpha = 0.87f),
+                        selected = state.textMode == 1,
+                        onClick = { WallpaperStore.setTextMode(1) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
-                SettingsBlock(
-                    title = "文字颜色",
-                    hint = if (state.textMode == 0) "适合深色壁纸，文字和图标显示为白色" else "适合浅色壁纸，文字和图标显示为黑色",
-                    divider = false,
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextModeChip(
-                            label = "浅色文字",
-                            avatarBg = Color.Black.copy(alpha = 0.87f),
-                            avatarFg = Color.White,
-                            selected = state.textMode == 0,
-                            onClick = { WallpaperStore.setTextMode(0) },
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextModeChip(
-                            label = "深色文字",
-                            avatarBg = Color(0xFFE0E0E0),
-                            avatarFg = Color.Black.copy(alpha = 0.87f),
-                            selected = state.textMode == 1,
-                            onClick = { WallpaperStore.setTextMode(1) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
             }
+        }
         }
     }
 
