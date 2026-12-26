@@ -4,13 +4,11 @@ import android.util.Log
 import android.webkit.WebView
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
-import coil3.network.ktor3.KtorNetworkFetcherFactory
+import coil3.network.NetworkFetcher
 import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.mobile.bootstrap.RestoreRestartActivity
 import com.github.tvbox.osc.util.HawkConfig
 import com.orhanobut.hawk.Hawk
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.android.Android
 import okio.Path.Companion.toPath
 
 class MobileApp : App() {
@@ -40,7 +38,7 @@ class MobileApp : App() {
         if (BuildConfig.DEBUG) {
             runCatching { WebView.setWebContentsDebuggingEnabled(true) }
         }
-        // 封面走 Ktor 引擎；OkGo 已删，Coil 切 OkHttp 共用代理/DNS 是下一批候选，先不动封面链路
+        // 封面走自有 OkHttp 媒体客户端（代理/DNS/宽松证书与播放一致），见 OkHttpImageNetworkClient
         SingletonImageLoader.setSafe { context ->
             ImageLoader.Builder(context)
                 // 目录沿用 Coil 默认的 coil3_disk_cache，旧图不丢；上限由「存储与缓存」页设置（默认 512MB，重启生效）。
@@ -55,7 +53,7 @@ class MobileApp : App() {
                 .components {
                     // 带时间戳/签名的海报地址按去掉这些参数后的地址做缓存键，见 StableImageKeys
                     add(StableImageKeys)
-                    add(KtorNetworkFetcherFactory(httpClient = { HttpClient(Android) }))
+                    add(NetworkFetcher.Factory(networkClient = { OkHttpImageNetworkClient }))
                     // assets 里的 SVG 直接按原文件渲染
                     add(coil3.svg.SvgDecoder.Factory())
                     // Android 9+ 的 GIF / 动图 WebP 用系统解码器。不能先注册 GifDecoder：

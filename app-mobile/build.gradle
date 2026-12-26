@@ -164,10 +164,10 @@ dependencies {
     implementation 'io.coil-kt.coil3:coil-compose:3.6.3'
     // 自定义首页主题的沉浸取色（与 PeekPro 的 palette_generator 同源算法）
     implementation 'androidx.palette:palette-ktx:1.0.0'
-    implementation 'io.coil-kt.coil3:coil-network-ktor3:3.6.3'
+    // 只用 network-core 的 NetworkClient 接口自接 OkHttp 媒体客户端；官方 coil-network-okhttp 会把 OkHttp 顶到 4.x
+    implementation 'io.coil-kt.coil3:coil-network-core:3.6.3'
     implementation 'io.coil-kt.coil3:coil-svg:3.6.3'
     implementation 'io.coil-kt.coil3:coil-gif:3.6.3'
-    implementation 'io.ktor:ktor-client-android:3.1.0'
     implementation 'com.google.zxing:core:3.3.0'
 
     debugImplementation 'androidx.compose.ui:ui-tooling'
