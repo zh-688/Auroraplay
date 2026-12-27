@@ -340,15 +340,15 @@ fun DetailScreen(
         prevVeilState[0] = fullscreen
         prevVeilState[1] = holdActive
         when {
-            // 退出保持期开始：幕布全不透明盖住整个转屏。系统默认转屏动画
+            // 退出保持期开始：幕布半透明压暗整个转屏。系统默认转屏动画
             // 截旧窗口快照缩放旋转再与新布局交叉淡化，长画幅视频在快照里
-            // 先缩成小窗再叠出落回布局，就是「缩小再扩大一下」；幕布在
-            // 方向请求（两帧后）之前盖满，快照只剩纯黑，叠化无从显形。
-            // 紫映没幕布靠退出同帧缩布局+独立窗口，单窗口照搬不了那一层，
-            // 用全黑盖住是等价替代，代价是转屏途中画面短暂全黑。
-            !prevHoldActive && holdActive && !pip -> veilAlpha.snapTo(1f)
-            // 保持期结束落回详情：幕布从全黑淡出
-            prevHoldActive && !holdActive && !pip -> fadeVeil(from = 1f)
+            // 先缩成小窗再叠出落回布局，就是「缩小再扩大一下」；幕布压暗
+            // 能削弱叠化显形。上一版全不透明盖满实测旋转动画整个看不见
+            // （快照纯黑转、落回才淡出，她反馈「没旋转动画啊」），改与
+            // 其他幕布同档 0.55：转屏动画透过压暗层可见，叠化只剩暗影。
+            !prevHoldActive && holdActive && !pip -> veilAlpha.snapTo(0.55f)
+            // 保持期结束落回详情：幕布从压暗淡出
+            prevHoldActive && !holdActive && !pip -> fadeVeil()
             // 横屏形态直接翻转（进全屏/横屏详情退出）：盖幕布；
             // 进保持期时 holdActive 为 true，不在此盖
             prevFullscreen != fullscreen && layout.landscape && !pip && !holdActive -> fadeVeil()
