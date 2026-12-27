@@ -1026,11 +1026,10 @@ private fun FullscreenChrome(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            // 集名不在顶栏重复显示（选集/详情里有），只留画质与倍速。
-            // 画质徽标不够 720P 时返回 null，用实际分辨率兜底（与详情页同一来源），
-            // 否则 640×360 这类低清源全屏副行整行消失、详情页却有。
+            // 集名不在顶栏重复显示（选集/详情里有），只留真实分辨率与倍速，
+            // 与详情页同一来源（session.videoSizeText，随实际轨道更新）。
             val metaLine = listOfNotNull(
-                qualityBadge(session.videoSizeText) ?: session.videoSizeText.ifBlank { null },
+                session.videoSizeText.ifBlank { null },
                 if (abs(session.speed - 1f) > 0.001f) formatSpeedLabel(session.speed) else null,
             ).joinToString("  ·  ")
             // 头部：状态行（左上区 + 电量）+ 标题行（标题 + 右上区）
@@ -1797,21 +1796,6 @@ internal fun textShadow(color: Long = 0x99000000, blur: Float = 10f): androidx.c
  */
 internal fun resolutionLabel(videoSizeText: String): String =
     videoSizeText.trim().ifBlank { "未知" }.replace('x', '×').replace('X', '×')
-
-/** "1920×1080" → "1080P"；不够 720P 返回 null */
-internal fun qualityBadge(videoSizeText: String): String? {
-    if (videoSizeText.isBlank()) return null
-    val numbers = videoSizeText.split("×", "x", "X").mapNotNull { it.trim().toIntOrNull() }
-    if (numbers.size < 2) return null
-    val longest = numbers.max()
-    return when {
-        longest >= 3840 -> "4K"
-        longest >= 2560 -> "2K"
-        longest >= 1920 -> "1080P"
-        longest >= 1280 -> "720P"
-        else -> null
-    }
-}
 
 // ---------------------------------------------------------------- 进度条
 
