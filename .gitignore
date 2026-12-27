@@ -125,3 +125,6 @@ app-mobile/src/androidTest/java/com/github/tvbox/osc/mobile/js/
 app-mobile/src/main/jniLibs/*/libmobile_guard.so
 !/docs/混淆与构建说明.md
 !/docs/player-plugin-release.md
+
+# versionCode 单调守卫（本机编译记录，不入库）
+/.shiguang-version-code
