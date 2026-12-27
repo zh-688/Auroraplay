@@ -158,7 +158,7 @@ private fun ArticleBlockView(
                     .padding(bottom = 12.dp)
                     .aspectRatio(ratio)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(scheme.surfaceContainerHighest.copy(alpha = 0.5f))
+                    .background(com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush(scheme.surfaceContainerHighest.copy(alpha = 0.5f)))
                     .clickable { onOpenImage(block.url, block.alt) },
             ) {
                 AsyncImage(

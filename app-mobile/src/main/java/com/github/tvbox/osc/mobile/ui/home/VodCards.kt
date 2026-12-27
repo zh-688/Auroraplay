@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
@@ -190,7 +191,7 @@ fun BannerCard(
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(themedShape(12.dp))
-                .background(scheme.surfaceContainerHighest.copy(alpha = 0.35f)),
+                .background(wallpaperGlassBrush(scheme.surfaceContainerHighest.copy(alpha = 0.35f))),
         ) {
             VodImage(item, Modifier.fillMaxSize())
             if (item.yearText.isNotBlank() || item.year > 0) {
@@ -390,7 +391,7 @@ fun TextListCard(
             .fillMaxWidth()
             .padding(bottom = 8.dp)
             .clip(themedShape(12.dp))
-            .background(scheme.surfaceContainer.copy(alpha = 0.72f))
+            .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.72f)))
             .border(0.8.dp, scheme.outlineVariant.copy(alpha = 0.35f), themedShape(12.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 12.dp, vertical = 11.dp),

@@ -119,6 +119,10 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
+import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
+import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush
 import com.github.tvbox.osc.mobile.ui.anim.AppBottomSheet
 import com.github.tvbox.osc.mobile.data.SearchUiState
 import com.github.tvbox.osc.mobile.data.SearchViewModel
@@ -553,6 +557,7 @@ private fun HistoryChipWrap(history: List<String>, onOpen: (String) -> Unit, onD
 @Composable
 private fun TrendingToolbar(state: SearchUiState, vm: SearchViewModel) {
     val scheme = MaterialTheme.colorScheme
+    val wallpaper by WallpaperStore.state.collectAsState()
     val borderColor = scheme.outlineVariant.copy(alpha = 0.14f)
     Column {
         Surface(
@@ -599,7 +604,11 @@ private fun TrendingToolbar(state: SearchUiState, vm: SearchViewModel) {
                 items(state.trending.groups) { group ->
                     val selected = state.trendingGroupKey == group.key
                     val bg by animateColorAsState(
-                        if (selected) scheme.secondaryContainer else scheme.surface.copy(alpha = 0.75f),
+                        when {
+                            selected -> scheme.secondaryContainer
+                            wallpaper.isActive -> if (wallpaper.useLightText) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.12f)
+                            else -> scheme.surface.copy(alpha = 0.75f)
+                        },
                         animationSpec = AppMotion.microSpec(),
                         label = "groupBg",
                     )
@@ -665,7 +674,7 @@ private fun TrendingContentSection(state: SearchUiState, vm: SearchViewModel) {
                 Row(
                     Modifier
                         .clip(RoundedCornerShape(14.dp))
-                        .background(scheme.surface.copy(alpha = 0.92f))
+                        .background(wallpaperGlassBrush(scheme.surface.copy(alpha = 0.92f)))
                         .border(1.dp, scheme.outlineVariant.copy(alpha = 0.2f), RoundedCornerShape(14.dp))
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,

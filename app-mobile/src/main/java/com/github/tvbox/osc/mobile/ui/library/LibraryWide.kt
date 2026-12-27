@@ -128,6 +128,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
 import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBorder
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassFg
 import com.github.tvbox.osc.mobile.ui.wallpaper.textColor
 import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
 import java.text.Collator
@@ -1734,7 +1737,15 @@ private fun CollectionCard(title: String, count: Int, pics: List<String>, select
     val accent = scheme.primary
     val shape = themedShape(22.dp)
     val h = if (compact) 108.dp else 128.dp
-    val bg by animateColorAsState(if (selected) accent.copy(alpha = 0.16f) else scheme.surfaceContainer.copy(alpha = 0.58f), AppMotion.microSpec(), label = "colBg")
+    val colWallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
+    val bg by animateColorAsState(
+        when {
+            selected -> accent.copy(alpha = 0.16f)
+            colWallpaper.isActive -> if (colWallpaper.useLightText) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.12f)
+            else -> scheme.surfaceContainer.copy(alpha = 0.58f)
+        },
+        AppMotion.microSpec(), label = "colBg",
+    )
     val ring by animateColorAsState(if (selected) accent.copy(alpha = 0.85f) else glassEdge(), AppMotion.microSpec(), label = "colRing")
     Row(
         Modifier
@@ -2149,12 +2160,12 @@ private fun GlassIconButton(icon: ImageVector, description: String, onClick: () 
         Modifier
             .size(size)
             .clip(CircleShape)
-            .background(scheme.surfaceContainer.copy(alpha = 0.66f))
-            .border(1.dp, glassEdge(), CircleShape)
+            .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.66f)))
+            .border(1.dp, wallpaperGlassBorder(glassEdge()), CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, description, tint = if (tint == Color.Unspecified) scheme.onSurface else tint, modifier = Modifier.size(size * 0.46f))
+        Icon(icon, description, tint = if (tint == Color.Unspecified) wallpaperGlassFg(scheme.onSurface) else tint, modifier = Modifier.size(size * 0.46f))
     }
 }
 
@@ -2164,7 +2175,7 @@ private enum class PillStyle { Glass, Filled, Danger, DangerGhost }
 private fun TextPill(text: String, onClick: () -> Unit, style: PillStyle, enabled: Boolean = true) {
     val scheme = MaterialTheme.colorScheme
     val (bg, fg) = when (style) {
-        PillStyle.Glass -> scheme.surfaceContainer.copy(alpha = 0.66f) to scheme.onSurface
+        PillStyle.Glass -> scheme.surfaceContainer.copy(alpha = 0.66f) to wallpaperGlassFg(scheme.onSurface)
         PillStyle.Filled -> scheme.onBackground to if (scheme.background.alpha == 0f) {
             if (scheme.onBackground.luminance() > 0.5f) Color.Black.copy(alpha = 0.87f) else Color.White
         } else scheme.background
@@ -2176,8 +2187,13 @@ private fun TextPill(text: String, onClick: () -> Unit, style: PillStyle, enable
             .height(44.dp)
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .clip(CircleShape)
-            .background(bg)
-            .then(if (style == PillStyle.Glass) Modifier.border(1.dp, glassEdge(), CircleShape) else Modifier)
+            .then(
+                if (style == PillStyle.Glass) {
+                    Modifier.background(wallpaperGlassBrush(bg)).border(1.dp, wallpaperGlassBorder(glassEdge()), CircleShape)
+                } else {
+                    Modifier.background(bg)
+                },
+            )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,
@@ -2203,20 +2219,20 @@ private fun SearchPill(
         modifier
             .height(44.dp)
             .clip(CircleShape)
-            .background(scheme.surfaceContainer.copy(alpha = 0.66f))
-            .border(1.dp, if (open) scheme.primary.copy(alpha = 0.6f) else glassEdge(), CircleShape)
+            .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.66f)))
+            .border(1.dp, if (open) scheme.primary.copy(alpha = 0.6f) else wallpaperGlassBorder(glassEdge()), CircleShape)
             .clickable(enabled = !open) { onOpen(true) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.width(12.dp))
-        Icon(Icons.Rounded.Search, "搜索", tint = scheme.onSurface, modifier = Modifier.size(20.dp))
+        Icon(Icons.Rounded.Search, "搜索", tint = wallpaperGlassFg(scheme.onSurface), modifier = Modifier.size(20.dp))
         if (open) {
             Spacer(Modifier.width(8.dp))
             BasicTextField(
                 value = query,
                 onValueChange = onQuery,
                 singleLine = true,
-                textStyle = TextStyle(color = scheme.onSurface, fontSize = 14.sp),
+                textStyle = TextStyle(color = wallpaperGlassFg(scheme.onSurface), fontSize = 14.sp),
                 cursorBrush = SolidColor(scheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),

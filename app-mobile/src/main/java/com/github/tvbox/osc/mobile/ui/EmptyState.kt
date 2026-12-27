@@ -48,7 +48,7 @@ fun EmptyState(
             Modifier
                 .size(if (compact) 52.dp else 72.dp)
                 .clip(CircleShape)
-                .background(scheme.surfaceVariant.copy(alpha = 0.55f)),
+                .background(com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.55f))),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

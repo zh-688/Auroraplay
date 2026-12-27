@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -208,6 +210,41 @@ fun BaseThemeOverlay(content: @Composable () -> Unit) {
 fun wallpaperSurface(fallback: Color): Color {
     val state by WallpaperStore.state.collectAsStateWithLifecycle()
     return if (state.isActive) Color.Transparent else fallback
+}
+
+/** 玻璃容器底：壁纸下与首页分类胶囊同数值（果冻渐变白22%→浅字20%/深字12%），
+ * 避免 surfaceContainer.copy(alpha) 泄出原主题 RGB 发白洗白；无壁纸用 fallback 实色 */
+@Composable
+fun wallpaperGlassBrush(fallback: Color): Brush {
+    val state by WallpaperStore.state.collectAsStateWithLifecycle()
+    return if (state.isActive) {
+        Brush.linearGradient(
+            colorStops = arrayOf(
+                0f to Color.White.copy(alpha = 0.22f),
+                0.7f to if (state.useLightText) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.12f),
+            ),
+            start = Offset.Zero,
+            end = Offset.Infinite,
+        )
+    } else {
+        Brush.linearGradient(listOf(fallback, fallback))
+    }
+}
+
+/** 玻璃容器描边：壁纸下白50%/35%，与分类胶囊一致 */
+@Composable
+fun wallpaperGlassBorder(fallback: Color): Color {
+    val state by WallpaperStore.state.collectAsStateWithLifecycle()
+    return if (state.isActive) {
+        if (state.useLightText) Color.White.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.35f)
+    } else fallback
+}
+
+/** 玻璃容器前景：壁纸下用壁纸文字色，避免 onSurface 与发白底同色看不清 */
+@Composable
+fun wallpaperGlassFg(fallback: Color): Color {
+    val state by WallpaperStore.state.collectAsStateWithLifecycle()
+    return if (state.isActive) state.textColor() else fallback
 }
 
 /** 卡片描边：有壁纸时按深浅切白/黑细边，无壁纸时无边 */
