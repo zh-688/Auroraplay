@@ -33,7 +33,7 @@ import com.github.tvbox.osc.mobile.security.ReleaseIntegrity
 import com.github.tvbox.osc.mobile.ui.KoreplayApp
 import com.github.tvbox.osc.mobile.ui.player.PipController
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
-import com.github.tvbox.osc.mobile.ui.theme.isDark
+import com.github.tvbox.osc.mobile.ui.theme.ThemeMode
 import com.github.tvbox.osc.util.AppManager
 import com.google.gson.JsonObject
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -135,7 +135,16 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
         // 对照紫映 BaseActivity.enableEdgeToEdge：风格按深浅模式选（浅色黑图标、
         // 深色白图标），不再恒为 light——恒 light 会把旧标志留在窗口上，
         // 转屏/恢复系统栏时系统按它把图标翻回深色。页面级声明在此之后覆盖。
-        val barStyle = if (ThemeState.config.value.isDark()) {
+        // isDark() 是 @Composable（跟随系统读 isSystemInDarkTheme），onCreate 里不能调，
+        // 这里按 mode + 系统 uiMode 等价判断。
+        val darkBars = when (ThemeState.config.value.mode) {
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+            ThemeMode.SYSTEM ->
+                (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+        }
+        val barStyle = if (darkBars) {
             SystemBarStyle.dark(Color.TRANSPARENT)
         } else {
             SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)

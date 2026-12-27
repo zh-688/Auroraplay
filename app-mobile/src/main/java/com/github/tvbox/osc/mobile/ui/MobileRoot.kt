@@ -39,6 +39,12 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.runtime.getValue
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,7 +93,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -635,9 +640,16 @@ fun MobileRoot() {
         val systemBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
         val actualBarHeight = navigationBarHeight(navigationConfig)
         val navigationBottomGap = if (navigationConfig.layout == NavLayout.DOCKED) 0.dp else navigationConfig.bottomGapDp.dp
-        val bottomInset = if (!customNav) null else if (!showNav || shellLandscape) {
+        val bottomInsetTarget = if (!customNav) null else if (!showNav || shellLandscape) {
             systemBottom + 16.dp
         } else actualBarHeight + navigationBottomGap + systemBottom + 16.dp
+        // 导航显隐/键盘弹出时内容让位平滑过渡，不瞬跳（与导航栏滑入滑出同时长同曲线）
+        val bottomInsetAnimated by animateDpAsState(
+            bottomInsetTarget ?: 0.dp, AppMotion.spec(), label = "bottomInset",
+        )
+        val bottomInset = if (bottomInsetTarget == null) null else bottomInsetAnimated
+        val railInsetAnimated by animateDpAsState(railInset, AppMotion.spec(), label = "railInset")
+        val railEndInsetAnimated by animateDpAsState(railEndInset, AppMotion.spec(), label = "railEndInset")
         var navScrolledAway by remember(tab.key, showNav, shellLandscape, navigationConfig.hideOnScroll) { mutableStateOf(false) }
         val touchExploration = (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)
             ?.isTouchExplorationEnabled == true
@@ -708,8 +720,8 @@ fun MobileRoot() {
                 hazeState = hazeState,
             ) {
                 androidx.compose.runtime.CompositionLocalProvider(
-                    com.github.tvbox.osc.mobile.ui.adaptive.LocalNavRailInset provides railInset,
-                    LocalNavRailEndInset provides railEndInset,
+                    com.github.tvbox.osc.mobile.ui.adaptive.LocalNavRailInset provides railInsetAnimated,
+                    LocalNavRailEndInset provides railEndInsetAnimated,
                     LocalBottomNavigationInset provides bottomInset,
                     LocalSetAppNavigationHidden provides setAppNavigationHidden,
                 ) {
@@ -1221,17 +1233,35 @@ fun MobileRoot() {
                 else Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(bottom = navigationBottomGap),
             )
             }
-        } else if (!customNav && showNav && shellLandscape) SideNavRail(
-            hazeState = hazeState,
-            current = tab,
-            onSelect = { startupNavigationResolved = true; if (page != Page.Tabs) navForward = false; tab = it; page = Page.Tabs },
-            modifier = Modifier.align(Alignment.CenterStart),
-        ) else if (!customNav && showNav) BottomNavBar(
-            hazeState = hazeState,
-            current = tab,
-            onSelect = { startupNavigationResolved = true; if (page != Page.Tabs) navForward = false; tab = it; page = Page.Tabs },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
+        } else if (!customNav) {
+            // 默认导航栏与自定义导航同款滑入滑出+淡入淡出：进详情/键盘弹出时
+            // 不再硬切消失（之前只有自定义导航有动画，默认栏瞬现瞬消）
+            AnimatedVisibility(
+                visible = showNav && shellLandscape,
+                modifier = Modifier.align(Alignment.CenterStart),
+                enter = slideInHorizontally(AppMotion.spec()) { -it } + fadeIn(AppMotion.spec()),
+                exit = slideOutHorizontally(AppMotion.spec()) { -it } + fadeOut(AppMotion.spec()),
+            ) {
+                SideNavRail(
+                    hazeState = hazeState,
+                    current = tab,
+                    onSelect = { startupNavigationResolved = true; if (page != Page.Tabs) navForward = false; tab = it; page = Page.Tabs },
+                    modifier = Modifier,
+                )
+            }
+            AnimatedVisibility(
+                visible = showNav && !shellLandscape,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(AppMotion.spec()) { it } + fadeIn(AppMotion.spec()),
+                exit = slideOutVertically(AppMotion.spec()) { it } + fadeOut(AppMotion.spec()),
+            ) {
+                BottomNavBar(
+                    hazeState = hazeState,
+                    current = tab,
+                    onSelect = { startupNavigationResolved = true; if (page != Page.Tabs) navForward = false; tab = it; page = Page.Tabs },
+                )
+            }
+        }
         // 悬浮实时日志球：挂在这个根 Box 的最后一个子项，保证盖在任意页面之上；
         // 开关关着时函数内部直接 return，不占用任何测量/绘制开销。
         com.github.tvbox.osc.mobile.ui.settings.FloatingLogOverlayHost(

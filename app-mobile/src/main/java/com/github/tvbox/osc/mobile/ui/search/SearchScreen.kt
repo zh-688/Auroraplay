@@ -6,6 +6,11 @@ import com.github.tvbox.osc.mobile.data.HawkKeys
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import com.github.tvbox.osc.mobile.ui.EmptyState
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.animation.core.animateDpAsState
@@ -190,7 +195,15 @@ fun SearchScreen(
                     isLandscape -> LandscapeResultsView(state, vm, onOpenItem)
                     else -> PortraitResultsView(state, vm, onOpenItem)
                 }
-                if (state.showSuggestions) {
+                // 联想浮层淡入+微升起，不再硬切出现/消失（打字频繁，用微交互时长）
+                AnimatedVisibility(
+                    visible = state.showSuggestions &&
+                        (state.suggestionsLoading || state.suggestions.isNotEmpty()),
+                    enter = fadeIn(com.github.tvbox.osc.mobile.ui.anim.AppMotion.microSpec()) +
+                        slideInVertically(com.github.tvbox.osc.mobile.ui.anim.AppMotion.microSpec()) { -it / 16 },
+                    exit = fadeOut(com.github.tvbox.osc.mobile.ui.anim.AppMotion.microSpec()) +
+                        slideOutVertically(com.github.tvbox.osc.mobile.ui.anim.AppMotion.microSpec()) { -it / 16 },
+                ) {
                     SuggestionsOverlay(state, vm)
                 }
             }

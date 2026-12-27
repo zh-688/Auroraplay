@@ -499,13 +499,17 @@ fun PlayerHost(
         // 长按控件的标题气泡
         PeekTooltipOverlay()
 
-        if (session.message.isNotBlank() && !pip) {
+        AnimatedVisibility(
+            visible = session.message.isNotBlank() && !pip,
+            enter = fadeIn(AppMotion.microSpec()),
+            exit = fadeOut(AppMotion.microSpec()),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
             Text(
                 text = session.message,
                 color = Color.White,
                 fontSize = 12.sp,
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
                     .padding(top = statusTop + 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color.Black.copy(alpha = 0.55f))
