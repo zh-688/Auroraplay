@@ -734,13 +734,15 @@ private fun InlineChrome(
                 .align(Alignment.TopCenter)
                 .padding(start = 12.dp, end = 14.dp, top = 8.dp)
                 .height(40.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            // 有副行时顶对齐，右侧选项与标题第一行同一水平线
+            verticalAlignment = if (subtitle.isNotBlank()) Alignment.Top else Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 Text(
                     text = title,
                     color = Color.White,
                     fontSize = 14.5.sp,
+                    lineHeight = 18.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.15).sp,
                     maxLines = 1,
@@ -752,6 +754,7 @@ private fun InlineChrome(
                         text = subtitle,
                         color = Color.White.copy(alpha = 0.66f),
                         fontSize = 10.5.sp,
+                        lineHeight = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -762,6 +765,8 @@ private fun InlineChrome(
             }
             Row(
                 Modifier
+                    // 图标热区40dp居中；上移使图标中心对齐标题行中心（行高18sp）
+                    .offset(y = if (subtitle.isNotBlank()) (-11).dp else 0.dp)
                     .widthIn(max = (chromeWidth * 0.52f).coerceIn(120.dp, 240.dp))
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1044,9 +1049,15 @@ private fun FullscreenChrome(
                     }
                 }
                 if (topLeftButtons.isNotEmpty()) Spacer(Modifier.height(5.dp))
+                // 集名不在顶栏重复显示（选集/详情里有），只留画质与倍速
+                val metaLine = listOfNotNull(
+                    qualityBadge(session.videoSizeText),
+                    if (abs(session.speed - 1f) > 0.001f) formatSpeedLabel(session.speed) else null,
+                ).joinToString("  ·  ")
                 Row(
                     Modifier.fillMaxWidth().height(if (compact) 40.dp else 44.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    // 有副行时整行顶对齐，右侧选项与标题第一行同一水平线，不再按两行块居中
+                    verticalAlignment = if (metaLine.isNotBlank()) Alignment.Top else Alignment.CenterVertically,
                 ) {
                     // 退出全屏只保留底栏右下「退出」（ChromeButton.FULLSCREEN），顶栏不再重复放
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
@@ -1054,23 +1065,19 @@ private fun FullscreenChrome(
                             text = title,
                             color = Color.White,
                             fontSize = 16.sp,
+                            lineHeight = 20.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.5).sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = TextStyle(shadow = textShadow(0xA6000000, 14f)),
                         )
-                        // 集名不在顶栏重复显示（选集/详情里有），只留画质与倍速，
-                        // 避免副标题行把标题顶高、与右侧选项错位
-                        val metaLine = listOfNotNull(
-                            qualityBadge(session.videoSizeText),
-                            if (abs(session.speed - 1f) > 0.001f) formatSpeedLabel(session.speed) else null,
-                        ).joinToString("  ·  ")
                         if (metaLine.isNotBlank()) {
                             Text(
                                 text = metaLine,
                                 color = Color.White.copy(alpha = 0.64f),
                                 fontSize = 11.sp,
+                                lineHeight = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(top = 3.dp),
@@ -1081,7 +1088,10 @@ private fun FullscreenChrome(
                     Spacer(Modifier.width(8.dp))
                     zoneRow(
                         PlaybackPrefs.ChromeZone.TOP_RIGHT,
-                        Modifier.widthIn(max = (config.screenWidthDp * 0.50f).coerceIn(150f, 420f).dp),
+                        Modifier
+                            // 按钮热区40/44dp、文字居中；上移使文字中心对齐标题行中心（行高20sp）
+                            .offset(y = if (metaLine.isNotBlank()) (if (compact) (-10).dp else (-12).dp) else 0.dp)
+                            .widthIn(max = (config.screenWidthDp * 0.50f).coerceIn(150f, 420f).dp),
                         emptySet(),
                     )
                 }

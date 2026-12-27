@@ -1288,9 +1288,11 @@ private fun ResultsContent(
             }
         }
         else -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-            // 与首页同一列数规则：按结果区实际内容宽算（竖屏左侧站源栏占宽，海报会比首页小）
+            // 搜索结果专用列数：比首页档少一列（竖屏结果区被站源栏挤压，2列海报才够大；
+            // 横屏结果区约580dp→3列，平板竖屏约680dp→4列，宽屏依次+1）
             val contentWidth = (maxWidth - SafeSpace * 2).value.toInt()
-            val columns = com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns(contentWidth)
+            val columns = (com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns(contentWidth) - 1)
+                .coerceAtLeast(2)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 contentPadding = PaddingValues(start = SafeSpace, end = SafeSpace, top = 12.dp, bottom = 108.dp),

@@ -467,7 +467,6 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit, 
         session.showSubtitle(false)
         onDismiss()
     }
-    PanelDivider()
     val tracks = session.tracks(TrackKind.Subtitle)
     val external = session.externalTextTracks
     external.forEachIndexed { index, track ->
