@@ -158,6 +158,15 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode =
                 android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            // 无缝转屏：默认 ROTATION_ANIMATION_ROTATE 会截取旧窗口画面缩放旋转
+            // 再与新布局交叉淡化——全屏返回详情时，长画幅视频在快照里先被缩放
+            // 成小窗、再与落回布局叠出「缩小再扩大一下」，状态栏也等转屏动画
+            // 结束才出现。前几轮改落回首帧尺寸/系统栏恢复时机都治不了这一层，
+            // 因为缩放发生在系统动画里、不在应用帧序里。SEAMLESS 不截快照，
+            // 内容直接按新方向重绘随屏幕转，状态栏与落回布局同帧出现；
+            // 本应用自己处理 configChanges、转屏只重组不重建，正适合无缝模式。
+            rotationAnimation =
+                android.view.WindowManager.LayoutParams.ROTATION_ANIMATION_SEAMLESS
         }
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = !darkBars
