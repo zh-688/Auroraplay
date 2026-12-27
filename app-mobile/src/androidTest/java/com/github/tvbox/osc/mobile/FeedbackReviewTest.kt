@@ -60,7 +60,7 @@ class FeedbackReviewTest {
             RoomDataManger.insertVodRecord(source, second)
             compose.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
             compose.mainClock.autoAdvance = false
-            compose.setContent { MaterialTheme { HistoryScreen(ViewModelProvider(compose.activity)[LibraryViewModel::class.java], {}, {}) } }
+            compose.setContent { MaterialTheme { HistoryScreen(ViewModelProvider(compose.activity)[LibraryViewModel::class.java], onOpenHistory = {}) } }
             compose.waitUntil(8000) { compose.mainClock.advanceTimeBy(32); compose.onAllNodesWithText("继续播放").fetchSemanticsNodes().isNotEmpty() }
             compose.mainClock.advanceTimeBy(600)
             val anchor = compose.onNode(hasText("继续播放") or hasText("再看一遍"))
