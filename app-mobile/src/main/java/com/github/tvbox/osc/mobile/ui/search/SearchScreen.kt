@@ -196,7 +196,7 @@ fun SearchScreen(
                     else -> PortraitResultsView(state, vm, onOpenItem)
                 }
                 // 联想浮层淡入+微升起，不再硬切出现/消失（打字频繁，用微交互时长）
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = state.showSuggestions &&
                         (state.suggestionsLoading || state.suggestions.isNotEmpty()),
                     enter = fadeIn(com.github.tvbox.osc.mobile.ui.anim.AppMotion.microSpec()) +

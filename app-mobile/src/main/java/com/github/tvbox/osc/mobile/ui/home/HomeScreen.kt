@@ -15,7 +15,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.graphicsLayer
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.WindowInsets
@@ -351,7 +351,7 @@ private fun HomeBody(
                 }
             }
             // 切分类小指示：不挡操作，告诉用户正在换新内容
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = state.listSwitching,
                 enter = fadeIn(AppMotion.microSpec()),
                 exit = fadeOut(AppMotion.microSpec()),
