@@ -33,7 +33,8 @@ internal enum class FullscreenOrientation(val label: String) {
  * [exiting] 是退出保持期：竖屏详情进的横屏全屏，退出时不立刻把方向交还传感器
  * （UNSPECIFIED 要等传感器判定，转屏起步慢且时机不定），而是像紫映
  * getExitFullscreenOrientation 那样明确请求 USER_PORTRAIT，系统转屏动画立刻起步；
- * 保持期内系统栏继续隐藏，播放器仍铺满窗口随系统动画转回竖屏，转完才落回
+ * 保持期前两帧系统栏继续隐藏，转屏放行同帧恢复（随转屏动画淡入），
+ * 播放器仍铺满窗口随系统动画转回竖屏，转完才落回
  * 详情布局。保持期结束本组合退出，onDispose 交还方向，用户之后可自由转屏。
  */
 @Composable
@@ -52,7 +53,12 @@ internal fun rememberFullscreenRotation(
     } else {
         orientation.requestedOrientation(videoAspect)
     }
-    HideSystemBars()
+    // 系统栏恢复时机与紫映对齐：紫映 exitFullscreen 同一调用里 showSystemUI
+    // 并请求转屏，状态栏在转屏动画途中就淡入、落回详情时已经在了，一体感
+    // 来自这里。拾光旧写法保持期全程隐藏、落回后 effect 清状态才恢复，
+    // 再叠系统 show 动画，落回后有一小段时间没时间/电量。改：退出转屏
+    // 一放行（exitRotate）就释放隐藏，与方向请求同帧，状态栏随转屏出现。
+    if (fullscreen || (exiting && !exitRotate)) HideSystemBars()
     DisposableEffect(activity) {
         onDispose {
             activity.releaseOrientation()

@@ -556,8 +556,15 @@ fun DetailScreen(
 
     // 横屏（平板/折叠屏横放、手机横放未全屏）：左边播放器 + 正在播信息，右边页签内容
     val split = layout.split
-    val startInset = com.github.tvbox.osc.mobile.ui.adaptive.safeStartInset()
-    val endInset = com.github.tvbox.osc.mobile.ui.adaptive.safeEndInset()
+    // 竖屏横向安全区恒为 0（挖孔在顶、导航在底），直接归零不用 inset 值：
+    // 转回竖屏的第一帧配置已竖，但 displayCutout/navigationBars 的横向
+    // inset 还带着横屏挖孔侧的值，下一帧才清零——小窗宽度先被它吃掉
+    // 一截、再扩大回来，就是「缩小到小窗再扩大一下」。归零后落回首帧
+    // 即最终宽度。横屏分栏仍用真实 inset 让开挖孔。
+    val rawStartInset = com.github.tvbox.osc.mobile.ui.adaptive.safeStartInset()
+    val rawEndInset = com.github.tvbox.osc.mobile.ui.adaptive.safeEndInset()
+    val startInset = if (layout.portrait) 0.dp else rawStartInset
+    val endInset = if (layout.portrait) 0.dp else rawEndInset
     val usableWidth = layout.widthDp.dp - startInset - endInset
     // 播放器宽：最多占 58%，且 16:9 的高度放得进状态栏以下
     val playerWidth = if (split) {
@@ -771,7 +778,10 @@ fun DetailScreen(
             }
             else -> {
                 playerTargetX = startInset; playerTargetY = statusTop
-                playerTargetW = usableWidth; playerTargetH = usableWidth * 9f / 16f
+                // 精确约束宽减安全区，与占位 Spacer 的实际宽一致；
+                // usableWidth 基于整数 widthDp，落回首帧与占位差几像素也会跳
+                playerTargetW = maxWidth - startInset - endInset
+                playerTargetH = playerTargetW * 9f / 16f
             }
         }
         // 幕布状态与触发在 holdActive 后统一定义（与图文详情共用）
