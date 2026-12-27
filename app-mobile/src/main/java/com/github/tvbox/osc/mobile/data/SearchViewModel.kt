@@ -25,9 +25,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONArray
 import org.json.JSONObject
-import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -51,25 +49,7 @@ data class SourceSearchEntry(
     val hasResults: Boolean get() = items.isNotEmpty()
 }
 
-/** 热榜条目 */
-data class TrendingItem(
-    val title: String,
-    val cover: String,
-    val pv: String,
-    val comment: String,
-    val upinfo: String,
-)
-
-data class TrendingGroup(val key: String, val label: String, val items: List<TrendingItem>)
-
-/** 热榜分类：1 电影 / 2 剧集 / 3 综艺 / 4 少儿 */
-data class TrendingState(
-    val loading: Boolean = true,
-    val error: Boolean = false,
-    val groups: List<TrendingGroup> = emptyList(),
-)
-
-/** 搜索页状态：未搜索时展示热搜，搜索后按站源分栏 */
+/** 搜索页状态：未搜索时展示搜索历史，搜索后按站源分栏 */
 data class SearchUiState(
     val input: String = "",
     val keyword: String = "",
@@ -83,12 +63,6 @@ data class SearchUiState(
     val history: List<String> = emptyList(),
     /** 0 网格 / 1 列表 */
     val resultViewMode: Int = Hawk.get(HawkKeys.SEARCH_VIEW_MODE, 0),
-    /** 热榜显示样式：0 网格 / 1 列表 / 2 紧凑 / 3 仅标题 */
-    val trendingViewMode: Int = Hawk.get(HawkKeys.TRENDING_VIEW_MODE, 0),
-    val trendingCat: Int = 1,
-    val trendingGroupKey: String = "",
-    val trendingSwitching: Boolean = false,
-    val trending: TrendingState = TrendingState(),
     val suggestions: List<String> = emptyList(),
     val suggestionsLoading: Boolean = false,
     val showSuggestions: Boolean = false,
@@ -112,12 +86,8 @@ class SearchViewModel : ViewModel() {
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
 
     private var suggestJob: kotlinx.coroutines.Job? = null
-    private var trendingJob: kotlinx.coroutines.Job? = null
-    private var trendingLoadingCat: Int? = null
-    private var trendingLoadedCat: Int? = null
     private val resultOrder = HashMap<String, Int>()
     private val orderCounter = AtomicInteger(0)
-    private val trendingCache = HashMap<Int, List<TrendingGroup>>()
 
     private var searchExecutor: ThreadPoolExecutor? = null
     private var searchDispatcher: ExecutorCoroutineDispatcher? = null
@@ -148,8 +118,6 @@ class SearchViewModel : ViewModel() {
                 onlyDefaultSource = Hawk.get(ONLY_DEFAULT_KEY, false),
             )
         }
-        // 热榜不在 init 拉：这个 ViewModel 根部一启动就建，提前拉会和首页抢网络。
-        // 进搜索页时由 MobileRoot 调 ensureTrendingLoaded()。
     }
 
     // ---- 输入与建议 ----
@@ -594,15 +562,6 @@ class SearchViewModel : ViewModel() {
         _state.update { it.copy(resultViewMode = mode) }
     }
 
-    fun cycleTrendingViewMode() {
-        setTrendingViewMode((_state.value.trendingViewMode + 1) % 4)
-    }
-
-    fun setTrendingViewMode(mode: Int) {
-        Hawk.put(HawkKeys.TRENDING_VIEW_MODE, mode)
-        _state.update { it.copy(trendingViewMode = mode) }
-    }
-
     // ---- 搜索历史（Hawk SEARCH_HISTORY） ----
 
     private fun searchHistory(): List<String> =
@@ -618,165 +577,6 @@ class SearchViewModel : ViewModel() {
     fun clearHistory() {
         HistoryHelper.clearSearchHistory()
         _state.update { it.copy(history = emptyList()) }
-    }
-
-    // ---- 热榜（公开源：komect/夸克 → 榜单A/C） ----
-
-    fun selectTrendingCat(cat: Int) {
-        if (_state.value.trendingCat == cat) return
-        _state.update { it.copy(trendingCat = cat, trendingGroupKey = "") }
-        loadTrending()
-    }
-
-    fun selectTrendingGroup(key: String) {
-        if (_state.value.trendingGroupKey == key) return
-        _state.update { it.copy(trendingGroupKey = key) }
-    }
-
-    /** 进搜索页时调用：当前分类已拉到或正在拉就不重复请求。 */
-    fun ensureTrendingLoaded() {
-        val cat = _state.value.trendingCat
-        if (trendingLoadedCat == cat && _state.value.trending.groups.any { it.items.isNotEmpty() }) return
-        loadTrending()
-    }
-
-    fun loadTrending(forceRefresh: Boolean = false) {
-        val cat = _state.value.trendingCat
-        if (!forceRefresh && trendingJob?.isActive == true && trendingLoadingCat == cat) return
-        trendingJob?.cancel()
-        trendingLoadingCat = cat
-        val hasData = trendingLoadedCat == cat && _state.value.trending.groups.any { it.items.isNotEmpty() }
-        trendingJob = viewModelScope.launch {
-            try {
-                _state.update { it.copy(trending = it.trending.copy(loading = !hasData, error = false), trendingSwitching = hasData) }
-                val cached = trendingCache[cat]?.takeIf { groups -> groups.any { it.items.isNotEmpty() } }
-                val groups = if (cached != null && !forceRefresh) {
-                    cached
-                } else {
-                    val fetched = fetchTrending(cat)
-                    if (fetched.any { it.items.isNotEmpty() }) {
-                        // 只缓存非空结果：一次失败/空榜不能把这个分类永久钉成空的，
-                        // 下次进搜索页还要能重试。
-                        trendingCache[cat] = fetched
-                        fetched
-                    } else {
-                        // 强制刷新失败时保留旧榜，不把用户正在看的内容清掉。
-                        cached ?: fetched
-                    }
-                }
-                val visible = groups.filter { it.items.isNotEmpty() }
-                if (visible.isNotEmpty()) trendingLoadedCat = cat
-                _state.update {
-                    // 切分类后旧请求迟到返回，不能覆盖当前分类
-                    if (it.trendingCat != cat) return@update it
-                    val keepGroup = visible.any { g -> g.key == it.trendingGroupKey }
-                    it.copy(
-                        trending = TrendingState(loading = false, error = visible.isEmpty(), groups = visible),
-                        trendingGroupKey = when {
-                            keepGroup -> it.trendingGroupKey
-                            visible.isNotEmpty() -> visible.first().key
-                            else -> ""
-                        },
-                        trendingSwitching = false,
-                    )
-                }
-            } finally {
-                if (trendingLoadingCat == cat) trendingLoadingCat = null
-            }
-        }
-    }
-
-    /** 两个榜单源并行拉（以前串行，慢的那个要等快的先超时/返回），顺序仍是 A 在前、C 在后。 */
-    private suspend fun fetchTrending(cat: Int): List<TrendingGroup> = coroutineScope {
-        val alpha = async(Dispatchers.IO) { runCatching { fetchKomectTrending(cat) }.getOrDefault(emptyList()) }
-        val gamma = async(Dispatchers.IO) { runCatching { fetchQuarkTrending(cat) }.getOrDefault(emptyList()) }
-        listOf(
-            TrendingGroup("alpha", "榜单A", alpha.await().take(60)),
-            TrendingGroup("gamma", "榜单C", gamma.await().take(60)),
-        ).filter { it.items.isNotEmpty() }
-    }
-
-    private fun fetchKomectTrending(cat: Int): List<TrendingItem> {
-        val contentType = when (cat) {
-            1 -> "电影"; 2 -> "电视剧"; 3 -> "综艺"; 4 -> "少儿"; else -> return emptyList()
-        }
-        val body = JSONObject().apply {
-            put("openId", "111")
-            put("provCode", "42")
-            put("licensedParty", "未来电视")
-            put("deviceType", "502090")
-            put("contentTypeIndexs", JSONArray().put(JSONObject().apply {
-                put("contentType", contentType)
-                put("pageNum", 1)
-                put("pageSize", 20)
-            }))
-        }
-        val json = httpPostJson(
-            "https://msi.nsoap.komect.com/msi/cbiz/dp/contentInfo/homePage/list",
-            body.toString(),
-            headers = mapOf(
-                "auth" to "3637df52d98ce8815fe47bbe49fe6459",
-                "Origin" to "https://msi.nsoap.komect.com",
-                "Referer" to "https://msi.nsoap.komect.com/minitvH5/index.html",
-                "channelId" to "H5",
-            ),
-        ) ?: return emptyList()
-        if (json.optInt("recode", 0) != 1) return emptyList()
-        val items = json.optJSONObject("data")
-            ?.optJSONArray("items")
-            ?.optJSONObject(0)
-            ?.optJSONArray("contentInfoList")
-            ?: return emptyList()
-        val catLabel = trendingCategoryLabel(cat)
-        return (0 until items.length()).mapNotNull { i ->
-            val raw = items.optJSONObject(i) ?: return@mapNotNull null
-            val title = raw.optString("dpContentName")
-            if (title.isEmpty()) return@mapNotNull null
-            TrendingItem(
-                title = title,
-                cover = raw.optString("dpContentPicUrl"),
-                pv = formatStat("播放", raw.optDouble("dpPlayCount", 0.0)),
-                comment = raw.optString("dpContentShortDesc"),
-                upinfo = "${catLabel}热榜",
-            )
-        }
-    }
-
-
-    private fun fetchQuarkTrending(cat: Int): List<TrendingItem> {
-        val channel = when (cat) {
-            1 -> "电影"; 2 -> "电视剧"; 3 -> "综艺"; else -> return emptyList()
-        }
-        val query = linkedMapOf(
-            "method" to "yingshi_list.getData",
-            "q" to "default",
-            "hit" to "20",
-            "fi_channel" to channel,
-            "vendor" to "100002",
-            "belong" to "other",
-            "start" to "1",
-            "fi_rank_type" to "最新",
-            "fi_cate" to "全部",
-            "fi_area" to "全部",
-            "fi_year" to "全部",
-            "second_tag" to "true",
-            "_" to System.currentTimeMillis().toString(),
-        ).entries.joinToString("&") { (k, v) -> "$k=${urlEncode(v)}" }
-        val json = httpGetJson("https://quark.sm.cn/api/rest?$query") ?: return emptyList()
-        val items = json.optJSONArray("item") ?: return emptyList()
-        val catLabel = trendingCategoryLabel(cat)
-        return (0 until items.length()).mapNotNull { i ->
-            val raw = items.optJSONObject(i) ?: return@mapNotNull null
-            val title = raw.optString("title")
-            if (title.isEmpty()) return@mapNotNull null
-            TrendingItem(
-                title = title,
-                cover = raw.optString("src"),
-                pv = formatStat("热度", raw.optDouble("hot_score", 0.0)),
-                comment = raw.optString("episode_count"),
-                upinfo = "${catLabel}热榜",
-            )
-        }
     }
 
     // ---- 指定搜索源 ----
@@ -827,26 +627,6 @@ class SearchViewModel : ViewModel() {
     private fun blockedSources(): Set<String> =
         Hawk.get<ArrayList<String>>(BLOCKED_SOURCES_KEY, ArrayList())?.toSet() ?: emptySet()
 
-    private fun trendingCategoryLabel(cat: Int) = when (cat) {
-        1 -> "电影"; 2 -> "剧集"; 3 -> "综艺"; 4 -> "少儿"; else -> ""
-    }
-
-    /** 「播放/热度 1.2万」 */
-    private fun formatStat(prefix: String, value: Double): String {
-        if (value <= 0.0) return ""
-        val text = when {
-            value >= 1e8 -> trimZeros(value / 1e8) + "亿"
-            value >= 1e4 -> trimZeros(value / 1e4) + "万"
-            else -> trimZeros(value)
-        }
-        return "$prefix $text"
-    }
-
-    private fun trimZeros(value: Double): String {
-        val rounded = kotlin.math.round(value * 10) / 10
-        return if (rounded == rounded.toLong().toDouble()) rounded.toLong().toString() else rounded.toString()
-    }
-
     /** 先注册观察者再发请求（core 的 LiveData 同步回包模式，DetailViewModel 同款） */
     private suspend fun <T> LiveData<T>.request(start: suspend () -> Unit): T? =
         withTimeoutOrNull(25_000L) {
@@ -876,7 +656,7 @@ class SearchViewModel : ViewModel() {
     }
 }
 
-// ---- 轻量 HTTP + JSON 工具（热搜/联想词用，主网络栈仍走 core） ----
+// ---- 轻量 HTTP + JSON 工具（联想词用，主网络栈仍走 core） ----
 
 internal fun urlEncode(value: String): String = URLEncoder.encode(value, "UTF-8")
 
@@ -895,21 +675,3 @@ internal fun httpGetJson(
     conn.inputStream.bufferedReader().use { it.readText() }.let { JSONObject(it) }
 }.getOrNull()
 
-internal fun httpPostJson(
-    url: String,
-    body: String,
-    headers: Map<String, String> = emptyMap(),
-    ua: String = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36",
-): JSONObject? = runCatching {
-    val conn = URL(url).openConnection() as HttpURLConnection
-    conn.connectTimeout = 5000
-    conn.readTimeout = 5000
-    conn.requestMethod = "POST"
-    conn.doOutput = true
-    conn.setRequestProperty("User-Agent", ua)
-    conn.setRequestProperty("Content-Type", "application/json")
-    headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
-    OutputStreamWriter(conn.outputStream).use { it.write(body) }
-    if (conn.responseCode !in 200..299) return null
-    conn.inputStream.bufferedReader().use { it.readText() }.let { JSONObject(it) }
-}.getOrNull()

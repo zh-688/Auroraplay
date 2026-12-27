@@ -393,8 +393,6 @@ fun MobileRoot() {
     // 搜索只在搜索页跑：进详情/离开就暂停，回来续跑
     LaunchedEffect(page) {
         if (page == Page.Search) {
-            // 热榜进搜索页才拉，冷启动不和首页抢网络；已拉到则直接用缓存。
-            searchVm.ensureTrendingLoaded()
             searchVm.resumeSearch()
         } else searchVm.pauseSearch()
     }
@@ -808,7 +806,7 @@ fun MobileRoot() {
                                     }
                                 },
                                 onSearch = {
-                                    // 每次进入搜索页时，清掉上一次的关键词，回到热搜视图
+                                    // 每次进入搜索页时，清掉上一次的关键词，回到历史视图
                                     searchVm.clearInput()
                                     navForward = true
                                     page = Page.Search

@@ -4,7 +4,6 @@ import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.data.HawkKeys
 
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
-import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -14,7 +13,6 @@ import androidx.compose.animation.slideOutVertically
 import com.github.tvbox.osc.mobile.ui.EmptyState
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,32 +53,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.CallMerge
-import androidx.compose.material.icons.rounded.Celebration
-import androidx.compose.material.icons.rounded.ChildCare
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ClearAll
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Source
-import androidx.compose.material.icons.rounded.Title
-import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material.icons.rounded.ViewCompact
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.automirrored.rounded.ViewSidebar
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -105,7 +93,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
@@ -119,14 +106,9 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
-import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
-import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
-import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
-import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush
 import com.github.tvbox.osc.mobile.ui.anim.AppBottomSheet
 import com.github.tvbox.osc.mobile.data.SearchUiState
 import com.github.tvbox.osc.mobile.data.SearchViewModel
-import com.github.tvbox.osc.mobile.data.TrendingItem
 import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.data.visibleSources
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
@@ -140,10 +122,8 @@ private val MdRadius = 12.dp
 // 历史词单个 chip 最大宽，超长片名省略
 private val HistoryChipMaxWidth = 220.dp
 
-private val TrendingCategories = listOf(1 to "电影", 2 to "剧集", 3 to "综艺", 4 to "少儿")
-
 /**
- * 搜索页：无关键词时展示搜索历史 + 热搜（榜单A/B/C）；
+ * 搜索页：无关键词时展示搜索历史；
  * 搜索后左右分栏（左站源/右结果）。
  */
 @Composable
@@ -189,13 +169,18 @@ fun SearchScreen(
                 onInput = vm::onInput,
                 onSubmit = { vm.hideSuggestions(); vm.search() },
                 onClear = vm::clearInput,
-                onOpenFilter = { showFilterSheet = true },
+                onOpenFilter = {
+                    // 先收键盘清焦点再开弹层：顶栏输入框还占着焦点时 Dialog 窗口抢焦点，
+                    // 输入法在两个窗口间反复切换，ime inset 振荡，弹层跟着快速闪跳
+                    keyboard?.hide()
+                    focusManager.clearFocus()
+                    showFilterSheet = true
+                },
                 onToggleViewMode = vm::toggleResultViewMode,
             )
             Box(Modifier.fillMaxSize()) {
                 when {
-                    !state.hasKeyword && isLandscape -> LandscapeTrendingView(state, vm, confirmClear = { confirmClearHistory = true })
-                    !state.hasKeyword -> PortraitTrendingView(state, vm, confirmClear = { confirmClearHistory = true })
+                    !state.hasKeyword -> HistoryView(state, vm, confirmClear = { confirmClearHistory = true })
                     isLandscape -> LandscapeResultsView(state, vm, onOpenItem)
                     else -> PortraitResultsView(state, vm, onOpenItem)
                 }
@@ -376,7 +361,7 @@ private fun ToolbarIconButton(onClick: () -> Unit, content: @Composable () -> Un
 @Composable
 private fun SuggestionsOverlay(state: SearchUiState, vm: SearchViewModel) {
     if (!state.suggestionsLoading && state.suggestions.isEmpty()) return
-    // 浮层要压住下面的历史卡/热搜，壁纸模式下也得实底：恢复原主题取色
+    // 浮层要压住下面的历史卡，壁纸模式下也得实底：恢复原主题取色
     BaseThemeOverlay {
     val scheme = MaterialTheme.colorScheme
     Box(
@@ -445,83 +430,53 @@ private fun SuggestionsOverlay(state: SearchUiState, vm: SearchViewModel) {
     }
 }
 
-// ---- 热搜（竖屏）：历史卡 + 分类分段 + 小类 chips + 内容 ----
+// ---- 未搜索：只展示搜索历史 ----
 
 @Composable
-private fun PortraitTrendingView(state: SearchUiState, vm: SearchViewModel, confirmClear: () -> Unit) {
+private fun HistoryView(state: SearchUiState, vm: SearchViewModel, confirmClear: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    // 历史区独立先渲染：热搜 loading/error 只占热搜区，不整页遮住历史
+    if (state.history.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            EmptyState(icon = Icons.Rounded.SearchOff, title = "暂无搜索历史")
+        }
+        return
+    }
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(SafeSpace),
     ) {
-        if (state.history.isNotEmpty()) {
-            Surface(
-                color = scheme.surfaceContainerHigh,
-                shape = themedShape(18.dp),
-                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.14f)),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(14.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("搜索历史", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .clickable(onClick = confirmClear),
-                        ) {
-                            Icon(
-                                Icons.Rounded.ClearAll,
-                                contentDescription = "清空",
-                                tint = scheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text("清空", fontSize = 14.sp, color = scheme.onSurfaceVariant)
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    HistoryChipWrap(history = state.history, onOpen = { vm.search(it) }, onDelete = { vm.deleteHistoryItem(it) })
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        Surface(
+            color = scheme.surfaceContainerHigh,
+            shape = themedShape(18.dp),
+            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.14f)),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("热搜", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            IconButton(onClick = vm::cycleTrendingViewMode) {
-                Icon(
-                    trendingViewIcon(state.trendingViewMode),
-                    contentDescription = trendingViewTooltip(state.trendingViewMode),
-                    tint = scheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        when {
-            state.trending.loading -> Box(
-                Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = scheme.onSurfaceVariant)
-            }
-            state.trending.error || state.trending.groups.isEmpty() -> TrendingFailureView(
-                onReload = { vm.loadTrending(forceRefresh = true) },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
-            )
-            else -> {
-                TrendingToolbar(state, vm)
-                Spacer(Modifier.height(14.dp))
-                TrendingContentSection(state, vm)
+            Column(Modifier.padding(14.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("搜索历史", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(onClick = confirmClear),
+                    ) {
+                        Icon(
+                            Icons.Rounded.ClearAll,
+                            contentDescription = "清空",
+                            tint = scheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text("清空", fontSize = 14.sp, color = scheme.onSurfaceVariant)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                HistoryChipWrap(history = state.history, onOpen = { vm.search(it) }, onDelete = { vm.deleteHistoryItem(it) })
             }
         }
         Spacer(Modifier.height(96.dp))
@@ -550,619 +505,6 @@ private fun HistoryChipWrap(history: List<String>, onOpen: (String) -> Unit, onD
                 Text(word, fontSize = 14.sp, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-    }
-}
-
-/** 分类分段条 + 小类 chips + 计数 */
-@Composable
-private fun TrendingToolbar(state: SearchUiState, vm: SearchViewModel) {
-    val scheme = MaterialTheme.colorScheme
-    val wallpaper by WallpaperStore.state.collectAsState()
-    val borderColor = scheme.outlineVariant.copy(alpha = 0.14f)
-    Column {
-        Surface(
-            color = scheme.surfaceVariant.copy(alpha = 0.28f),
-            shape = themedShape(16.dp),
-            border = BorderStroke(1.dp, borderColor.copy(alpha = 0.55f)),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(Modifier.padding(4.dp)) {
-                TrendingCategories.forEach { (cat, label) ->
-                    val selected = state.trendingCat == cat
-                    val bg by animateColorAsState(
-                        if (selected) scheme.primaryContainer else Color.Transparent,
-                        animationSpec = AppMotion.microSpec(),
-                        label = "catBg",
-                    )
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .padding(horizontal = 2.dp)
-                            .clip(themedShape(12.dp))
-                            .background(bg)
-                            .clickable { vm.selectTrendingCat(cat) }
-                            .padding(vertical = 9.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LazyRow(
-                Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(CardSpace),
-            ) {
-                items(state.trending.groups) { group ->
-                    val selected = state.trendingGroupKey == group.key
-                    val bg by animateColorAsState(
-                        when {
-                            selected -> scheme.secondaryContainer
-                            wallpaper.isActive -> if (wallpaper.useLightText) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.12f)
-                            else -> scheme.surface.copy(alpha = 0.75f)
-                        },
-                        animationSpec = AppMotion.microSpec(),
-                        label = "groupBg",
-                    )
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(bg)
-                            .border(
-                                1.dp,
-                                if (selected) scheme.secondary.copy(alpha = 0.22f) else borderColor.copy(alpha = 0.35f),
-                                RoundedCornerShape(999.dp),
-                            )
-                            .clickable { vm.selectTrendingGroup(group.key) }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                    ) {
-                        Text(
-                            group.label,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.width(10.dp))
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(scheme.surfaceVariant.copy(alpha = 0.2f))
-                    .border(1.dp, borderColor.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-            ) {
-                Text(
-                    "${currentTrendingItems(state).size} 项",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-private fun currentTrendingItems(state: SearchUiState): List<TrendingItem> {
-    val groups = state.trending.groups
-    if (groups.isEmpty()) return emptyList()
-    val key = state.trendingGroupKey
-    if (key.isEmpty()) return groups.first().items
-    return groups.firstOrNull { it.key == key }?.items ?: emptyList()
-}
-
-/** 切换分类时内容变暗 0.42 + 「正在切换分类」胶囊 */
-@Composable
-private fun TrendingContentSection(state: SearchUiState, vm: SearchViewModel) {
-    val scheme = MaterialTheme.colorScheme
-    Box {
-        val alpha by animateFloatAsState(if (state.trendingSwitching) 0.42f else 1f, animationSpec = AppMotion.spec(), label = "trendingAlpha")
-        Column(Modifier.fillMaxWidth().alpha(alpha)) {
-            TrendingContent(currentTrendingItems(state), vm, state.trendingViewMode)
-        }
-        if (state.trendingSwitching) {
-            Box(Modifier.fillMaxWidth().padding(vertical = 60.dp), contentAlignment = Alignment.Center) {
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(wallpaperGlassBrush(scheme.surface.copy(alpha = 0.92f)))
-                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.2f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text("正在切换分类", style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TrendingContent(items: List<TrendingItem>, vm: SearchViewModel, viewMode: Int) {
-    when (viewMode) {
-        0 -> TrendingGrid(items, vm)
-        1 -> Column { items.forEach { TrendingListCard(it, vm) } }
-        2 -> Column { items.forEach { TrendingCompactCard(it, vm) } }
-        else -> Column { items.forEach { TrendingTitleRow(it, vm) } }
-    }
-}
-
-private fun trendingViewIcon(mode: Int): ImageVector = when (mode) {
-    0 -> Icons.Rounded.GridView
-    1 -> Icons.AutoMirrored.Rounded.ViewList
-    2 -> Icons.Rounded.ViewCompact
-    else -> Icons.Rounded.Title
-}
-
-private fun trendingViewTooltip(mode: Int) = when (mode) {
-    0 -> "网格视图"; 1 -> "列表视图"; 2 -> "紧凑列表"; else -> "仅标题"
-}
-
-// ---- 热搜条目四种视图 ----
-
-/** 热搜网格：与首页同一列数规则（按内容宽），边距由外层 16、间距 12 */
-@Composable
-private fun TrendingGrid(items: List<TrendingItem>, vm: SearchViewModel) {
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns(maxWidth.value.toInt())
-        Column(verticalArrangement = Arrangement.spacedBy(CardSpace)) {
-            items.chunked(columns).forEach { rowItems ->
-                Row(horizontalArrangement = Arrangement.spacedBy(CardSpace)) {
-                    rowItems.forEach { item ->
-                        Box(Modifier.weight(1f)) { TrendingGridCard(item, vm) }
-                    }
-                    repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-    }
-}
-
-/** 热搜海报卡：与首页海报卡同一外观（0.75 图、圆角随风格、13sp 标题），热度行保留 */
-@Composable
-private fun TrendingGridCard(item: TrendingItem, vm: SearchViewModel) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable { vm.search(item.title) },
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(0.75f)
-                .clip(themedShape(8.dp))
-                .background(scheme.surfaceVariant),
-        ) {
-            if (item.cover.isNotEmpty()) {
-                AsyncImage(
-                    model = rememberPicModel(item.cover),
-                    contentDescription = item.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Box(
-                    Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.Movie,
-                        contentDescription = null,
-                        tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(32.dp),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            item.title,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = scheme.onSurface,
-        )
-        if (item.pv.isNotEmpty()) {
-            Spacer(Modifier.height(2.dp))
-            Text(item.pv, maxLines = 1, fontSize = 11.sp, color = scheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** 列表卡：80x100 封面 + 标题/短评/来源/热度 */
-@Composable
-private fun TrendingListCard(item: TrendingItem, vm: SearchViewModel) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(bottom = 12.dp)
-            .clip(themedShape(MdRadius))
-            .background(scheme.surfaceContainer)
-            .clickable { vm.search(item.title) },
-    ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
-            CoverBox(cover = item.cover, width = 80.dp, height = 100.dp, corner = 8.dp)
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (item.comment.isNotEmpty()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        item.comment,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (item.upinfo.isNotEmpty()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(item.upinfo, style = MaterialTheme.typography.bodySmall, color = scheme.primary)
-                }
-                if (item.pv.isNotEmpty()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(item.pv, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                }
-            }
-        }
-    }
-}
-
-/** 紧凑卡：48x64 封面 + 标题 + 热度 */
-@Composable
-private fun TrendingCompactCard(item: TrendingItem, vm: SearchViewModel) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(bottom = 6.dp)
-            .clip(themedShape(MdRadius))
-            .background(scheme.surfaceContainer)
-            .clickable { vm.search(item.title) },
-    ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            CoverBox(cover = item.cover, width = 48.dp, height = 64.dp, corner = 6.dp, iconSize = 20.dp)
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text(item.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (item.pv.isNotEmpty()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(item.pv, fontSize = 11.sp, color = scheme.onSurfaceVariant)
-                }
-            }
-        }
-    }
-}
-
-/** 仅标题行 */
-@Composable
-private fun TrendingTitleRow(item: TrendingItem, vm: SearchViewModel) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(bottom = 6.dp)
-            .clip(themedShape(MdRadius))
-            .background(scheme.surfaceContainer)
-            .clickable { vm.search(item.title) },
-    ) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                item.title,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (item.pv.isNotEmpty()) {
-                Spacer(Modifier.width(8.dp))
-                Text(item.pv, fontSize = 11.sp, color = scheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-/** 通用封面位：无图/加载失败用 surfaceVariant + 图标占位 */
-@Composable
-private fun CoverBox(
-    cover: String,
-    width: androidx.compose.ui.unit.Dp,
-    height: androidx.compose.ui.unit.Dp,
-    corner: androidx.compose.ui.unit.Dp,
-    iconSize: androidx.compose.ui.unit.Dp = 24.dp,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .size(width = width, height = height)
-            .clip(themedShape(corner))
-            .background(scheme.surfaceVariant),
-    ) {
-        if (cover.isNotEmpty()) {
-            AsyncImage(
-                model = rememberPicModel(cover),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Icon(
-                Icons.Rounded.LiveTv,
-                contentDescription = null,
-                tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(iconSize).align(Alignment.Center),
-            )
-        }
-    }
-}
-
-@Composable
-private fun TrendingFailureView(onReload: () -> Unit, modifier: Modifier = Modifier.fillMaxSize()) {
-    val scheme = MaterialTheme.colorScheme
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                Icons.Rounded.CloudOff,
-                contentDescription = null,
-                tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(64.dp),
-            )
-            Spacer(Modifier.height(16.dp))
-            Text("热搜加载失败", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
-            FilledTonalButton(onClick = onReload) { Text("重新加载") }
-        }
-    }
-}
-
-// ---- 热搜（横屏）：左 280dp 侧栏 + 右内容 ----
-
-@Composable
-private fun LandscapeTrendingView(state: SearchUiState, vm: SearchViewModel, confirmClear: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val borderColor = scheme.outlineVariant.copy(alpha = 0.1f)
-    // 左栏历史独立先渲染：热搜 loading/error 只占右栏内容区，不整页遮住历史
-    Row(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .width(280.dp)
-                .fillMaxHeight()
-                .background(scheme.surfaceVariant.copy(alpha = 0.2f))
-                .border(BorderStroke(1.dp, borderColor))
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-        ) {
-            if (state.history.isNotEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("搜索历史", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    IconButton(onClick = confirmClear, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            Icons.Rounded.ClearAll,
-                            contentDescription = "清空",
-                            tint = scheme.secondary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                LandscapeHistoryChips(state.history, vm)
-                Spacer(Modifier.height(24.dp))
-            }
-            SidebarCard(title = "大类") {
-                TrendingCategories.forEach { (cat, label) ->
-                    SidebarSelectorRow(
-                        label = label,
-                        icon = when (cat) {
-                            1 -> Icons.Rounded.Movie
-                            2 -> Icons.Rounded.Tv
-                            3 -> Icons.Rounded.Celebration
-                            else -> Icons.Rounded.ChildCare
-                        },
-                        selected = state.trendingCat == cat,
-                        onClick = { vm.selectTrendingCat(cat) },
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            SidebarCard(title = "小类") {
-                state.trending.groups.forEach { group ->
-                    SidebarSelectorRow(
-                        label = group.label,
-                        icon = Icons.Rounded.DashboardCustomize,
-                        selected = state.trendingGroupKey == group.key,
-                        onClick = { vm.selectTrendingGroup(group.key) },
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            SidebarCard(title = "视图模式") {
-                val chips = listOf(
-                    Triple(Icons.Rounded.GridView, "网格", 0),
-                    Triple(Icons.AutoMirrored.Rounded.ViewList, "列表", 1),
-                    Triple(Icons.Rounded.ViewCompact, "紧凑", 2),
-                    Triple(Icons.Rounded.Title, "标题", 3),
-                )
-                chips.chunked(2).forEach { rowChips ->
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(CardSpace),
-                        modifier = Modifier.padding(bottom = CardSpace),
-                    ) {
-                        rowChips.forEach { (icon, label, mode) ->
-                            ViewModeChip(icon, label, state.trendingViewMode == mode) { vm.setTrendingViewMode(mode) }
-                        }
-                    }
-                }
-            }
-        }
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-        ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("热搜", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "${currentTrendingItems(state).size} 个",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.height(20.dp))
-            when {
-                state.trending.loading -> Box(
-                    Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = scheme.onSurfaceVariant)
-                }
-                state.trending.error || state.trending.groups.isEmpty() -> TrendingFailureView(
-                    onReload = { vm.loadTrending(forceRefresh = true) },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
-                )
-                else -> TrendingContentSection(state, vm)
-            }
-        }
-    }
-}
-
-/** 横屏历史 chips：圆角 20 胶囊 */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun LandscapeHistoryChips(history: List<String>, vm: SearchViewModel) {
-    val scheme = MaterialTheme.colorScheme
-    FlowRow(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(CardSpace),
-        verticalArrangement = Arrangement.spacedBy(CardSpace),
-    ) {
-        history.forEach { word ->
-            Box(
-                Modifier
-                    .widthIn(max = HistoryChipMaxWidth)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(scheme.surfaceVariant.copy(alpha = 0.3f))
-                    .border(1.dp, scheme.outline.copy(alpha = 0.3f), RoundedCornerShape(20.dp))
-                    .combinedClickable(
-                        onClick = { vm.search(word) },
-                        onLongClick = { vm.deleteHistoryItem(word) },
-                    )
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            ) {
-                Text(word, fontSize = 13.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SidebarCard(title: String, content: @Composable () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        color = scheme.surfaceContainerHigh,
-        shape = themedShape(16.dp),
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.14f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(10.dp))
-            content()
-        }
-    }
-}
-
-@Composable
-private fun SidebarSelectorRow(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp)
-            .clip(themedShape(12.dp))
-            .background(if (selected) scheme.primaryContainer else Color.Transparent)
-            .border(
-                1.dp,
-                if (selected) scheme.primary.copy(alpha = 0.35f) else scheme.outlineVariant.copy(alpha = 0.08f),
-                themedShape(12.dp),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (selected) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(18.dp))
-        }
-    }
-}
-
-@Composable
-private fun ViewModeChip(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) scheme.primaryContainer else scheme.surfaceVariant.copy(alpha = 0.3f))
-            .border(
-                if (selected) BorderStroke(1.5.dp, scheme.primary) else BorderStroke(1.dp, Color.Transparent),
-                RoundedCornerShape(8.dp),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            label,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-        )
     }
 }
 
