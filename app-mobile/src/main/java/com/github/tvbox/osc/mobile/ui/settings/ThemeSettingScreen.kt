@@ -320,7 +320,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             }
             SettingsBlock(
                 title = "卡片圆角",
-                hint = if (config.navigation.enabled) "海报与列表卡片；导航圆角已独立设置" else "海报、列表卡片和底部导航栏",
+                hint = if (config.navigation.enabled) "海报、搜索/历史/收藏与设置分组卡片；导航圆角已独立设置" else "海报、搜索/历史/收藏、设置分组卡片和底部导航栏",
                 divider = false,
             ) {
                 SettingsChoices(CornerStyle.entries.map { it to it.label }, config.corner, { corner ->
@@ -516,9 +516,9 @@ private fun ThemePreviewCard() {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(themedShape(16.dp))
             .background(scheme.surfaceContainer)
-            .border(1.dp, settingsBorder(), RoundedCornerShape(16.dp))
+            .border(1.dp, settingsBorder(), themedShape(16.dp))
             .padding(16.dp),
     ) {
         Text("预览", fontSize = 12.sp, color = scheme.onSurfaceVariant)

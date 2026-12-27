@@ -124,7 +124,8 @@ fun HomeTopBar(
                 text = sourceName.ifBlank { "T4" },
                 style = MaterialTheme.typography.titleMedium,
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
+                // 与一级页标题同一字重；站源名是功能标题，字号保持 16 不挤图标
+                fontWeight = FontWeight.ExtraBold,
                 color = scheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

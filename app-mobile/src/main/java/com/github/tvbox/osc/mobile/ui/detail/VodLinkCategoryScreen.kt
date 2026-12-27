@@ -136,11 +136,11 @@ private fun LinkCategoryGrid(
             .distinctUntilChanged()
             .collect { last -> if (last >= 0 && last >= itemCount - 6) currentOnLoadMore() }
     }
-    // 竖屏三列，横屏/平板按宽度加列
+    // 与首页同一列数规则、边距 16、间距 12
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
     LazyVerticalGrid(
         state = gridState,
-        columns = GridCells.Fixed(com.github.tvbox.osc.mobile.ui.adaptive.posterColumns(maxWidth)),
+        columns = GridCells.Fixed(com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns((maxWidth - 32.dp).value.toInt())),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 40.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -115,6 +115,10 @@ import com.github.tvbox.osc.mobile.data.HistoryItem
 import com.github.tvbox.osc.mobile.data.LibraryViewModel
 import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
+import com.github.tvbox.osc.mobile.ui.adaptive.safeEndInset
+import com.github.tvbox.osc.mobile.ui.adaptive.safeStartInset
+import com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns
+import com.github.tvbox.osc.mobile.ui.theme.themedShape
 import com.github.tvbox.osc.mobile.ui.adaptive.windowLayout
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 import com.github.tvbox.osc.mobile.ui.settings.LibraryDisplayPrefs
@@ -247,11 +251,11 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
     ) { m ->
         LazyVerticalGrid(
             state = gridState,
-            columns = if (m.fixedColumns > 0) GridCells.Fixed(m.fixedColumns) else GridCells.Adaptive(m.cell),
+            columns = GridCells.Fixed(m.columns),
             modifier = Modifier.fillMaxSize().horizontalSafePadding(),
-            contentPadding = PaddingValues(start = m.gutter, end = m.gutter, top = if (heroVisible) 0.dp else m.topInset + 8.dp, bottom = m.bottom),
-            horizontalArrangement = Arrangement.spacedBy(m.cellGap),
-            verticalArrangement = Arrangement.spacedBy(m.rowGap),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (heroVisible) 0.dp else m.topInset + 8.dp, bottom = m.bottom),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (heroVisible) {
                 item(key = "hero", span = FullSpan, contentType = "hero") {
@@ -266,7 +270,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                         picOf = { it.vodInfo.pic },
                         nameOf = { it.vodInfo.name },
                         onOpenFront = { if (!editing) onOpenHistory(it) },
-                        modifier = Modifier.bleed(m.gutter),
+                        modifier = Modifier.bleed(16.dp),
                     ) { item ->
                         HistoryHeroInfo(item, m, onPlay = { onOpenHistory(item) }, onDelete = { pendingDelete = listOf(item) })
                     }
@@ -274,7 +278,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
             }
             if (LibraryDisplayPrefs.shelf && !searching && filter == HistoryFilter.All && watching.size >= 2) {
                 item(key = "upnext", span = FullSpan, contentType = "shelf") {
-                    Column(Modifier.bleed(m.gutter)) {
+                    Column(Modifier.bleed(16.dp)) {
                         SectionHeader("继续观看", "还没看完的", "${watching.size} 部", Modifier.padding(horizontal = m.gutter), top = 6.dp)
                         Spacer(Modifier.height(14.dp))
                         LazyRow(
@@ -472,11 +476,11 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
     ) { m ->
         LazyVerticalGrid(
             state = gridState,
-            columns = if (m.fixedColumns > 0) GridCells.Fixed(m.fixedColumns) else GridCells.Adaptive(m.cell),
+            columns = GridCells.Fixed(m.columns),
             modifier = Modifier.fillMaxSize().horizontalSafePadding(),
-            contentPadding = PaddingValues(start = m.gutter, end = m.gutter, top = if (heroVisible) 0.dp else m.topInset + 8.dp, bottom = m.bottom),
-            horizontalArrangement = Arrangement.spacedBy(m.cellGap),
-            verticalArrangement = Arrangement.spacedBy(m.rowGap),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (heroVisible) 0.dp else m.topInset + 8.dp, bottom = m.bottom),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (heroVisible) {
                 item(key = "hero", span = FullSpan, contentType = "hero") {
@@ -491,7 +495,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
                         picOf = { it.pic },
                         nameOf = { it.name },
                         onOpenFront = { if (!editing) open(it) },
-                        modifier = Modifier.bleed(m.gutter),
+                        modifier = Modifier.bleed(16.dp),
                     ) { item ->
                         FavoriteHeroInfo(item, all.size, m, onOpen = { open(item) }, onDelete = { pendingDelete = listOf(item) })
                     }
@@ -499,7 +503,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
             }
             if (LibraryDisplayPrefs.shelf && !searching && sources.size >= 2) {
                 item(key = "sources", span = FullSpan, contentType = "shelf") {
-                    Column(Modifier.bleed(m.gutter)) {
+                    Column(Modifier.bleed(16.dp)) {
                         SectionHeader("片库", "按站源浏览", "${sources.size} 个站源", Modifier.padding(horizontal = m.gutter), top = 6.dp)
                         Spacer(Modifier.height(14.dp))
                         LazyRow(
@@ -617,11 +621,8 @@ private data class CinemaMetrics(
     val portrait: Boolean,
     /** 竖屏封面流的海报高度（横屏按 heroHeight 算） */
     val posterHeight: Dp,
-    /** 海报墙固定列数，0 = 按 [cell] 自适应。手机被压到 360dp 宽，自适应只排得下两列，竖屏固定三列 */
-    val fixedColumns: Int,
-    val cell: Dp,
-    val cellGap: Dp,
-    val rowGap: Dp,
+    /** 海报墙列数：与首页同一规则（standardPosterColumns 按内容宽），边距 16、间距 12 全档一致 */
+    val columns: Int,
     val bottom: Dp,
 )
 
@@ -689,7 +690,9 @@ private fun CinemaScaffoldBody(
         BoxWithConstraints(Modifier.fillMaxSize().background(if (onWallpaper) Color.Transparent else scheme.background)) {
             val topInset = statusTop + TopBarHeight
             val portrait = maxHeight > maxWidth
-            val m = remember(topInset, maxWidth, maxHeight, navBottom) {
+            // 海报墙内容宽：扣掉左右安全区和统一的 16 边距，与首页同一列数规则
+            val gridContentWidth = (maxWidth - safeStartInset() - safeEndInset() - 32.dp).value.toInt().coerceAtLeast(0)
+            val m = remember(topInset, maxWidth, maxHeight, navBottom, gridContentWidth) {
                 if (portrait) {
                     // 竖屏：手机三列海报墙；平板竖放海报更大、列更多
                     val narrow = maxWidth < 600.dp
@@ -703,10 +706,7 @@ private fun CinemaScaffoldBody(
                         tall = false,
                         portrait = true,
                         posterHeight = poster,
-                        fixedColumns = if (narrow) 3 else 0,
-                        cell = if (narrow) 104.dp else 132.dp,
-                        cellGap = if (narrow) 12.dp else 18.dp,
-                        rowGap = if (narrow) 18.dp else 24.dp,
+                        columns = standardPosterColumns(gridContentWidth),
                         bottom = navBottom + 112.dp,
                     )
                 } else {
@@ -720,10 +720,7 @@ private fun CinemaScaffoldBody(
                         tall = hero >= 460.dp,
                         portrait = false,
                         posterHeight = hero * (if (compact) 0.74f else 0.72f),
-                        fixedColumns = 0,
-                        cell = if (compact) 118.dp else 148.dp,
-                        cellGap = if (compact) 14.dp else 22.dp,
-                        rowGap = if (compact) 20.dp else 26.dp,
+                        columns = standardPosterColumns(gridContentWidth),
                         bottom = navBottom + 112.dp,
                     )
                 }
@@ -915,7 +912,7 @@ private fun BoxScope.CinemaTopBar(
                 TextPill("管理", onToggleEdit, PillStyle.Glass)
             } else {
                 Column(Modifier.weight(1f)) {
-                    Text(title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onBackground, letterSpacing = (-0.3).sp, maxLines = 1)
+                    Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onBackground, letterSpacing = (-0.3).sp, maxLines = 1)
                     AnimatedContent(
                         targetState = subtitle,
                         transitionSpec = { AppMotion.softFade() },
@@ -1577,7 +1574,7 @@ private fun StackPoster(
     }
     val density = LocalDensity.current
     val wPx = with(density) { width.toPx() }
-    val shape = RoundedCornerShape(if (height > 280.dp) 22.dp else 16.dp)
+    val shape = themedShape(if (height > 280.dp) 22.dp else 16.dp)
     val pivotY = (height / (height + reflection + 8.dp)) * 0.5f
     Column(
         modifier
@@ -1656,7 +1653,7 @@ private fun PosterReflection(pic: String?, width: Dp, posterHeight: Dp, height: 
 private fun UpNextCard(item: HistoryItem, compact: Boolean, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val width = if (compact) 280.dp else 344.dp
-    val shape = RoundedCornerShape(20.dp)
+    val shape = themedShape(20.dp)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, AppMotion.microSpec(), label = "upNextPress")
@@ -1696,8 +1693,8 @@ private fun UpNextCard(item: HistoryItem, compact: Boolean, onClick: () -> Unit)
                 Modifier
                     .fillMaxHeight()
                     .aspectRatio(2f / 3f, matchHeightConstraintsFirst = true)
-                    .shadow(10.dp, RoundedCornerShape(12.dp))
-                    .clip(RoundedCornerShape(12.dp)),
+                    .shadow(10.dp, themedShape(12.dp))
+                    .clip(themedShape(12.dp)),
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 2.dp)) {
@@ -1732,7 +1729,7 @@ private fun UpNextCard(item: HistoryItem, compact: Boolean, onClick: () -> Unit)
 private fun CollectionCard(title: String, count: Int, pics: List<String>, selected: Boolean, compact: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val accent = scheme.primary
-    val shape = RoundedCornerShape(22.dp)
+    val shape = themedShape(22.dp)
     val h = if (compact) 108.dp else 128.dp
     val bg by animateColorAsState(if (selected) accent.copy(alpha = 0.16f) else scheme.surfaceContainer.copy(alpha = 0.58f), AppMotion.microSpec(), label = "colBg")
     val ring by animateColorAsState(if (selected) accent.copy(alpha = 0.85f) else glassEdge(), AppMotion.microSpec(), label = "colRing")
@@ -1767,7 +1764,7 @@ private fun MiniFan(pics: List<String>, height: Dp) {
     val step = w * 0.34f
     val shown = pics.filter { it.isNotBlank() }.take(3)
     if (shown.isEmpty()) {
-        PosterImage(null, null, Modifier.width(w).height(height).clip(RoundedCornerShape(10.dp)))
+        PosterImage(null, null, Modifier.width(w).height(height).clip(themedShape(10.dp)))
         return
     }
     Box(Modifier.width(w + step * (shown.size - 1)).height(height)) {
@@ -1783,8 +1780,8 @@ private fun MiniFan(pics: List<String>, height: Dp) {
                         scaleY = s
                         transformOrigin = TransformOrigin(1f, 0.5f)
                     }
-                    .shadow(6.dp, RoundedCornerShape(10.dp))
-                    .clip(RoundedCornerShape(10.dp)),
+                    .shadow(6.dp, themedShape(10.dp))
+                    .clip(themedShape(10.dp)),
             ) {
                 PosterImage(shown[j], null, Modifier.fillMaxSize())
                 if (j > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f * j)))
@@ -1821,19 +1818,20 @@ private fun PosterCard(
         AppMotion.microSpec(),
         label = "posterScale",
     )
-    val ring by animateColorAsState(if (selected && editing) accent else Color.White.copy(alpha = 0.10f), AppMotion.microSpec(), label = "posterRing")
-    val shape = RoundedCornerShape(14.dp)
+    val ring by animateColorAsState(if (selected && editing) accent else Color.Transparent, AppMotion.microSpec(), label = "posterRing")
+    // 与首页海报卡同一外观：0.75 图、圆角随圆角风格；进度/时间信息行保留
+    val shape = themedShape(8.dp)
     Column(
         modifier.combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick),
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f)
+                .aspectRatio(0.75f)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
-                .shadow(12.dp, shape, ambientColor = Color.Black.copy(alpha = 0.20f), spotColor = Color.Black.copy(alpha = 0.34f))
                 .clip(shape)
-                .border(if (selected && editing) 3.dp else 0.5.dp, ring, shape),
+                .background(scheme.surfaceVariant)
+                .border(if (selected && editing) 3.dp else 0.dp, ring, shape),
         ) {
             PosterImage(pic, name, Modifier.fillMaxSize())
             overlay()
@@ -1842,8 +1840,8 @@ private fun PosterCard(
                 CheckBadge(selected, Modifier.align(Alignment.TopEnd).padding(8.dp))
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = scheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(6.dp))
+        Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(2.dp))
         Text(meta, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

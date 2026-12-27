@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import com.github.tvbox.osc.mobile.ui.adaptive.readableWidth
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
+import com.github.tvbox.osc.mobile.ui.theme.themedShape
 import com.github.tvbox.osc.mobile.ui.wallpaper.LocalWallpaperBaseScheme
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperCardBorder
 import kotlin.math.roundToInt
@@ -131,7 +132,9 @@ internal fun settingsBorder(): Color = if (settingsOnWallpaper()) wallpaperCardB
 @Composable
 internal fun settingsIdleFill(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
 
-private val GroupShape = RoundedCornerShape(16.dp)
+/** 分组卡圆角随「卡片圆角」风格缩放（基准 16） */
+@Composable
+private fun groupShape() = themedShape(16.dp)
 
 // ---------------------------------------------------------------- 页面骨架
 
@@ -430,15 +433,16 @@ fun SettingsSurface(
 ) {
     val scheme = MaterialTheme.colorScheme
     val accent = settingsAccent()
+    val shape = groupShape()
     Column(
         modifier
             .fillMaxWidth()
-            .clip(GroupShape)
+            .clip(shape)
             .background(scheme.surfaceContainer)
             .border(
                 if (selected) 1.5.dp else 1.dp,
                 if (selected) accent else settingsBorder(),
-                GroupShape,
+                shape,
             )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         content = content,
@@ -464,7 +468,7 @@ fun SettingsFootnote(text: String) {
 fun Modifier.settingsGroupItem(first: Boolean, last: Boolean): Modifier = composed {
     val scheme = MaterialTheme.colorScheme
     val border = settingsBorder()
-    val radius = 16.dp
+    val radius = 16.dp * LocalThemeConfig.current.corner.factor
     val shape = RoundedCornerShape(
         topStart = if (first) radius else 0.dp,
         topEnd = if (first) radius else 0.dp,

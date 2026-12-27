@@ -103,7 +103,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
@@ -122,13 +121,13 @@ import com.github.tvbox.osc.mobile.data.TrendingItem
 import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.data.visibleSources
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
+import com.github.tvbox.osc.mobile.ui.theme.themedShape
 import com.orhanobut.hawk.Hawk
 
-/** 搜索页尺寸：safeSpace 12 / cardSpace 8 / mdRadius 12 / 卡片最大宽 240*0.6 */
-private val SafeSpace = 12.dp
-private val CardSpace = 8.dp
+/** 搜索页尺寸与首页海报网格同一档：边距 16 / 间距 12；列表卡圆角基准 12（随圆角风格缩放） */
+private val SafeSpace = 16.dp
+private val CardSpace = 12.dp
 private val MdRadius = 12.dp
-private const val CardMaxExtent = 144f
 // 历史词单个 chip 最大宽，超长片名省略
 private val HistoryChipMaxWidth = 220.dp
 
@@ -444,7 +443,7 @@ private fun PortraitTrendingView(state: SearchUiState, vm: SearchViewModel, conf
         if (state.history.isNotEmpty()) {
             Surface(
                 color = scheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(18.dp),
+                shape = themedShape(18.dp),
                 border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.14f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -505,7 +504,7 @@ private fun PortraitTrendingView(state: SearchUiState, vm: SearchViewModel, conf
             else -> {
                 TrendingToolbar(state, vm)
                 Spacer(Modifier.height(14.dp))
-                TrendingContentSection(state, vm, isLandscape = false)
+                TrendingContentSection(state, vm)
             }
         }
         Spacer(Modifier.height(96.dp))
@@ -545,7 +544,7 @@ private fun TrendingToolbar(state: SearchUiState, vm: SearchViewModel) {
     Column {
         Surface(
             color = scheme.surfaceVariant.copy(alpha = 0.28f),
-            shape = RoundedCornerShape(16.dp),
+            shape = themedShape(16.dp),
             border = BorderStroke(1.dp, borderColor.copy(alpha = 0.55f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -561,7 +560,7 @@ private fun TrendingToolbar(state: SearchUiState, vm: SearchViewModel) {
                         Modifier
                             .weight(1f)
                             .padding(horizontal = 2.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(themedShape(12.dp))
                             .background(bg)
                             .clickable { vm.selectTrendingCat(cat) }
                             .padding(vertical = 9.dp),
@@ -641,12 +640,12 @@ private fun currentTrendingItems(state: SearchUiState): List<TrendingItem> {
 
 /** 切换分类时内容变暗 0.42 + 「正在切换分类」胶囊 */
 @Composable
-private fun TrendingContentSection(state: SearchUiState, vm: SearchViewModel, isLandscape: Boolean) {
+private fun TrendingContentSection(state: SearchUiState, vm: SearchViewModel) {
     val scheme = MaterialTheme.colorScheme
     Box {
         val alpha by animateFloatAsState(if (state.trendingSwitching) 0.42f else 1f, animationSpec = AppMotion.spec(), label = "trendingAlpha")
         Column(Modifier.fillMaxWidth().alpha(alpha)) {
-            TrendingContent(currentTrendingItems(state), vm, state.trendingViewMode, isLandscape)
+            TrendingContent(currentTrendingItems(state), vm, state.trendingViewMode)
         }
         if (state.trendingSwitching) {
             Box(Modifier.fillMaxWidth().padding(vertical = 60.dp), contentAlignment = Alignment.Center) {
@@ -668,9 +667,9 @@ private fun TrendingContentSection(state: SearchUiState, vm: SearchViewModel, is
 }
 
 @Composable
-private fun TrendingContent(items: List<TrendingItem>, vm: SearchViewModel, viewMode: Int, isLandscape: Boolean) {
+private fun TrendingContent(items: List<TrendingItem>, vm: SearchViewModel, viewMode: Int) {
     when (viewMode) {
-        0 -> TrendingGrid(items, vm, isLandscape)
+        0 -> TrendingGrid(items, vm)
         1 -> Column { items.forEach { TrendingListCard(it, vm) } }
         2 -> Column { items.forEach { TrendingCompactCard(it, vm) } }
         else -> Column { items.forEach { TrendingTitleRow(it, vm) } }
@@ -690,89 +689,73 @@ private fun trendingViewTooltip(mode: Int) = when (mode) {
 
 // ---- 热搜条目四种视图 ----
 
-/** 热搜网格：floor(可用宽/144).coerceIn(2,4) 列，图 0.75 + 50dp 文字区 */
+/** 热搜网格：与首页同一列数规则（按内容宽），边距由外层 16、间距 12 */
 @Composable
-private fun TrendingGrid(items: List<TrendingItem>, vm: SearchViewModel, isLandscape: Boolean) {
-    val density = LocalDensity.current
-    val configuration = LocalConfiguration.current
-    val columns = with(density) {
-        val screenWidth = configuration.screenWidthDp.dp.toPx()
-        val available = if (isLandscape) {
-            screenWidth - 280.dp.toPx() - SafeSpace.toPx() * 2 - CardSpace.toPx()
-        } else {
-            screenWidth - SafeSpace.toPx() * 2
-        }
-        (available / CardMaxExtent.dp.toPx()).toInt().coerceIn(2, 4)
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(CardSpace)) {
-        items.chunked(columns).forEach { rowItems ->
-            Row(horizontalArrangement = Arrangement.spacedBy(CardSpace)) {
-                rowItems.forEach { item ->
-                    Box(Modifier.weight(1f)) { TrendingGridCard(item, vm) }
+private fun TrendingGrid(items: List<TrendingItem>, vm: SearchViewModel) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns(maxWidth.value.toInt())
+        Column(verticalArrangement = Arrangement.spacedBy(CardSpace)) {
+            items.chunked(columns).forEach { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(CardSpace)) {
+                    rowItems.forEach { item ->
+                        Box(Modifier.weight(1f)) { TrendingGridCard(item, vm) }
+                    }
+                    repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }
                 }
-                repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
 
+/** 热搜海报卡：与首页海报卡同一外观（0.75 图、圆角随风格、13sp 标题），热度行保留 */
 @Composable
 private fun TrendingGridCard(item: TrendingItem, vm: SearchViewModel) {
     val scheme = MaterialTheme.colorScheme
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(MdRadius))
             .clickable { vm.search(item.title) },
     ) {
-        Column {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(0.75f)
-                    .clip(RoundedCornerShape(topStart = MdRadius, topEnd = MdRadius)),
-            ) {
-                if (item.cover.isNotEmpty()) {
-                    AsyncImage(
-                        model = rememberPicModel(item.cover),
-                        contentDescription = item.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.75f)
+                .clip(themedShape(8.dp))
+                .background(scheme.surfaceVariant),
+        ) {
+            if (item.cover.isNotEmpty()) {
+                AsyncImage(
+                    model = rememberPicModel(item.cover),
+                    contentDescription = item.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.Movie,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(32.dp),
                     )
-                } else {
-                    Box(
-                        Modifier.fillMaxSize().background(scheme.surfaceVariant),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Rounded.Movie,
-                            contentDescription = null,
-                            tint = scheme.onSurfaceVariant,
-                            modifier = Modifier.size(32.dp),
-                        )
-                    }
                 }
             }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .padding(start = 4.dp, top = 5.dp, bottom = 3.dp),
-            ) {
-                Column {
-                    Text(
-                        item.title,
-                        letterSpacing = 0.3.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        fontSize = 14.sp,
-                    )
-                    if (item.pv.isNotEmpty()) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(item.pv, maxLines = 1, fontSize = 11.sp, color = scheme.outline)
-                    }
-                }
-            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            item.title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = scheme.onSurface,
+        )
+        if (item.pv.isNotEmpty()) {
+            Spacer(Modifier.height(2.dp))
+            Text(item.pv, maxLines = 1, fontSize = 11.sp, color = scheme.onSurfaceVariant)
         }
     }
 }
@@ -785,7 +768,7 @@ private fun TrendingListCard(item: TrendingItem, vm: SearchViewModel) {
         Modifier
             .fillMaxWidth()
             .padding(bottom = 12.dp)
-            .clip(RoundedCornerShape(MdRadius))
+            .clip(themedShape(MdRadius))
             .background(scheme.surfaceContainer)
             .clickable { vm.search(item.title) },
     ) {
@@ -825,7 +808,7 @@ private fun TrendingCompactCard(item: TrendingItem, vm: SearchViewModel) {
         Modifier
             .fillMaxWidth()
             .padding(bottom = 6.dp)
-            .clip(RoundedCornerShape(MdRadius))
+            .clip(themedShape(MdRadius))
             .background(scheme.surfaceContainer)
             .clickable { vm.search(item.title) },
     ) {
@@ -851,7 +834,7 @@ private fun TrendingTitleRow(item: TrendingItem, vm: SearchViewModel) {
         Modifier
             .fillMaxWidth()
             .padding(bottom = 6.dp)
-            .clip(RoundedCornerShape(MdRadius))
+            .clip(themedShape(MdRadius))
             .background(scheme.surfaceContainer)
             .clickable { vm.search(item.title) },
     ) {
@@ -887,7 +870,7 @@ private fun CoverBox(
     Box(
         Modifier
             .size(width = width, height = height)
-            .clip(RoundedCornerShape(corner))
+            .clip(themedShape(corner))
             .background(scheme.surfaceVariant),
     ) {
         if (cover.isNotEmpty()) {
@@ -1015,7 +998,7 @@ private fun LandscapeTrendingView(state: SearchUiState, vm: SearchViewModel, con
                 .weight(1f)
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
+                .padding(16.dp),
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -1041,7 +1024,7 @@ private fun LandscapeTrendingView(state: SearchUiState, vm: SearchViewModel, con
                     onReload = { vm.loadTrending(forceRefresh = true) },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
                 )
-                else -> TrendingContentSection(state, vm, isLandscape = true)
+                else -> TrendingContentSection(state, vm)
             }
         }
     }
@@ -1081,7 +1064,7 @@ private fun SidebarCard(title: String, content: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         color = scheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(16.dp),
+        shape = themedShape(16.dp),
         border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.14f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -1105,12 +1088,12 @@ private fun SidebarSelectorRow(
         Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(themedShape(12.dp))
             .background(if (selected) scheme.primaryContainer else Color.Transparent)
             .border(
                 1.dp,
                 if (selected) scheme.primary.copy(alpha = 0.35f) else scheme.outlineVariant.copy(alpha = 0.08f),
-                RoundedCornerShape(12.dp),
+                themedShape(12.dp),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1179,7 +1162,7 @@ private fun PortraitResultsView(state: SearchUiState, vm: SearchViewModel, onOpe
     Row(Modifier.fillMaxSize()) {
         SourceRail(state, vm, modifier = Modifier.width(120.dp))
         Box(Modifier.weight(1f)) {
-            ResultsContent(state, vm, onOpenItem, isLandscape = false)
+            ResultsContent(state, vm, onOpenItem)
         }
     }
 }
@@ -1269,7 +1252,6 @@ private fun ResultsContent(
     state: SearchUiState,
     vm: SearchViewModel,
     onOpenItem: (VodItem) -> Unit,
-    isLandscape: Boolean,
 ) {
     val scheme = MaterialTheme.colorScheme
     val tab = state.tabs.getOrNull(state.selectedTab)
@@ -1297,6 +1279,7 @@ private fun ResultsContent(
         }
         state.resultViewMode == 1 -> LazyColumn(
             contentPadding = PaddingValues(start = SafeSpace, end = SafeSpace, top = 12.dp, bottom = 108.dp),
+            verticalArrangement = Arrangement.spacedBy(CardSpace),
             modifier = Modifier.fillMaxSize(),
         ) {
             items(items.size) { index ->
@@ -1305,15 +1288,9 @@ private fun ResultsContent(
             }
         }
         else -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-            val window = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout()
+            // 与首页同一列数规则：按结果区实际内容宽算（竖屏左侧站源栏占宽，海报会比首页小）
             val contentWidth = (maxWidth - SafeSpace * 2).value.toInt()
-            val columns = when {
-                minOf(window.widthDp, window.heightDp) >= 600 ->
-                    com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns(contentWidth)
-                window.widthDp >= 1000 -> 4
-                isLandscape -> 3
-                else -> 2
-            }
+            val columns = com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns(contentWidth)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 contentPadding = PaddingValues(start = SafeSpace, end = SafeSpace, top = 12.dp, bottom = 108.dp),
@@ -1330,7 +1307,7 @@ private fun ResultsContent(
     }
 }
 
-/** 网格结果卡：图 0.75 + 50dp 文字，右上年份、底部备注渐变 */
+/** 网格结果卡：与首页海报卡同一外观（0.75 图、圆角随风格、13sp 标题），年份/备注/文件夹标识保留 */
 @Composable
 private fun ResultGridCard(
     item: VodItem,
@@ -1340,14 +1317,13 @@ private fun ResultGridCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onOpen),
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.75f)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(themedShape(8.dp))
                 .background(scheme.surfaceVariant),
         ) {
             if (item.pic.isNotEmpty()) {
@@ -1365,16 +1341,16 @@ private fun ResultGridCard(
                     modifier = Modifier.size(20.dp).align(Alignment.Center),
                 )
             }
-            if (item.year > 0) {
+            if (item.yearText.isNotBlank() || item.year > 0) {
                 Box(
                     Modifier
                         .align(Alignment.TopEnd)
                         .padding(4.dp)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(Color.Black.copy(alpha = 0.54f))
+                        .background(Color(0x8A000000))
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                 ) {
-                    Text("${item.year}", fontSize = 10.sp, color = Color.White)
+                    Text(item.yearText.ifBlank { "${item.year}" }, fontSize = 10.sp, color = Color.White)
                 }
             }
             if (item.note.isNotEmpty()) {
@@ -1417,17 +1393,14 @@ private fun ResultGridCard(
             }
         }
         Spacer(Modifier.height(6.dp))
-        Box(Modifier.height(44.dp)) {
-            Column {
-                Text(
-                    stripHtml(item.name),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        Text(
+            stripHtml(item.name),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -1440,17 +1413,17 @@ private fun ResultListCard(
     val scheme = MaterialTheme.colorScheme
     Surface(
         color = scheme.surfaceContainer,
-        shape = RoundedCornerShape(12.dp),
+        shape = themedShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(themedShape(12.dp))
             .clickable(onClick = onOpen),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
             Box(
                 Modifier
                     .size(width = 80.dp, height = 110.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(themedShape(8.dp))
                     .background(scheme.surfaceVariant),
             ) {
                 if (item.pic.isNotEmpty()) {
@@ -1539,7 +1512,7 @@ private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOp
     if (sideBySide) {
         Row(Modifier.fillMaxSize()) {
             SourceRail(state, vm, modifier = Modifier.width(120.dp))
-            Box(Modifier.weight(1f)) { ResultsContent(state, vm, onOpenItem, isLandscape = true) }
+            Box(Modifier.weight(1f)) { ResultsContent(state, vm, onOpenItem) }
         }
         return
     }
@@ -1621,7 +1594,7 @@ private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOp
             }
         }
         Box(Modifier.weight(1f)) {
-            ResultsContent(state, vm, onOpenItem, isLandscape = true)
+            ResultsContent(state, vm, onOpenItem)
         }
     }
 }
@@ -1742,9 +1715,9 @@ private fun SourceFilterSheet(
                         val enabled = searchable && key !in state.blockedSources
                         Row(
                             Modifier
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(themedShape(12.dp))
                                 .background(scheme.surfaceContainerHighest.copy(alpha = 0.3f))
-                                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.1f), themedShape(12.dp))
                                 .clickable(enabled = searchable) { onToggleSource(key) }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
