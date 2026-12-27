@@ -27,14 +27,30 @@ internal enum class FullscreenOrientation(val label: String) {
     }
 }
 
-/** 进入全屏时读取偏好；旋转按钮只覆盖本次全屏，退出后把方向交还给系统。 */
+/**
+ * 进入全屏时读取偏好；旋转按钮只覆盖本次全屏，退出后把方向交还给系统。
+ *
+ * [exiting] 是退出保持期：竖屏详情进的横屏全屏，退出时不立刻把方向交还传感器
+ * （UNSPECIFIED 要等传感器判定，转屏起步慢且时机不定），而是像紫映
+ * getExitFullscreenOrientation 那样明确请求 USER_PORTRAIT，系统转屏动画立刻起步；
+ * 保持期内系统栏继续隐藏，播放器仍铺满窗口随系统动画转回竖屏，转完才落回
+ * 详情布局。保持期结束本组合退出，onDispose 交还方向，用户之后可自由转屏。
+ */
 @Composable
-internal fun rememberFullscreenRotation(fullscreen: Boolean, videoAspect: Float): () -> Unit {
+internal fun rememberFullscreenRotation(
+    fullscreen: Boolean,
+    videoAspect: Float,
+    exiting: Boolean = false,
+): () -> Unit {
     val activity = LocalActivity.current
-    if (!fullscreen || activity == null) return {}
+    if ((!fullscreen && !exiting) || activity == null) return {}
 
     var orientation by remember { mutableStateOf(PlaybackPrefs.fullscreenOrientation) }
-    val requested = orientation.requestedOrientation(videoAspect)
+    val requested = if (exiting) {
+        ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+    } else {
+        orientation.requestedOrientation(videoAspect)
+    }
     HideSystemBars()
     DisposableEffect(activity) {
         onDispose {

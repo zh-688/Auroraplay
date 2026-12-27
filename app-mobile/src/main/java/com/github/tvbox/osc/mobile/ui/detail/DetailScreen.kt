@@ -265,6 +265,37 @@ fun DetailScreen(
     var fullscreen by remember { mutableStateOf(false) }
     // 画中画：进出由播放器回调，pip 中整页只留视频
     var pip by remember { mutableStateOf(false) }
+    // 窗口形状提前读：全屏切换入口（图文/普通两条路径）都要用
+    val layout = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout()
+    // 退出保持期：竖屏详情进的横屏全屏，退出时先不缩回详情布局——旧路径点退出
+    // 播放器先在横屏里瞬间缩小、分栏详情露出来，然后才转屏回竖、再重排一次，
+    // 两次跳变就是不顺的来源。保持期内播放器仍铺满窗口、全屏控件与隐藏系统栏
+    // 不变，明确请求竖屏让系统转屏动画带着整幅画面转；转到竖屏才落回详情
+    // 布局（幕布盖住落回那一下）。紫映退出靠独立窗口+系统动画天然如此，
+    // 单窗口要自己保持这一段。横屏详情/平板进的全屏退出不转屏，不走保持期。
+    var exitHold by remember { mutableStateOf(false) }
+    var enteredFromPortrait by remember { mutableStateOf(true) }
+    fun setFullscreen(value: Boolean) {
+        // 保持期转屏中忽略切换，等落回详情再响应
+        if (exitHold) return
+        if (value) {
+            enteredFromPortrait = layout.portrait
+            exitHold = false
+        } else if (fullscreen && layout.landscape && enteredFromPortrait && !pip) {
+            exitHold = true
+        }
+        fullscreen = value
+    }
+    // 转到竖屏即结束保持期；超时兜底（旋转锁定/系统不转时不能一直铺满）
+    LaunchedEffect(exitHold, layout.portrait, pip) {
+        if (exitHold && (layout.portrait || pip)) exitHold = false
+    }
+    LaunchedEffect(exitHold) {
+        if (exitHold) {
+            kotlinx.coroutines.delay(900)
+            exitHold = false
+        }
+    }
     // 播放器弹层：提升到这里，详情页 bar 的弹幕搜索按钮也能打开
     var playerSheet by remember { mutableStateOf(PlayerSheet.None) }
 
@@ -322,11 +353,12 @@ fun DetailScreen(
         }
     }
 
-    val rotateFullscreen = rememberFullscreenRotation(fullscreen, session.videoAspect)
+    val rotateFullscreen = rememberFullscreenRotation(fullscreen, session.videoAspect, exiting = exitHold)
 
     // 返回键由详情页自己收口：全屏先退全屏，再按一次才关详情（否则会被外层直接关页）
+    // 退出保持期（转屏中）吞掉返回，等落回详情再响应，免得转一半关页
     BackHandler(enabled = true) {
-        if (fullscreen) fullscreen = false else onBack()
+        if (exitHold) Unit else if (fullscreen) setFullscreen(false) else onBack()
     }
 
     LaunchedEffect(state.message) {
@@ -399,15 +431,15 @@ fun DetailScreen(
                 onOpenImage = { url, alt -> articleImage = url to alt },
                 onPlayVideo = { playArticleVideo(it) },
                 onOpenLink = onOpenVodLink,
-                activeVideoKey = articleVideoKey.takeIf { !fullscreen },
+                activeVideoKey = articleVideoKey.takeIf { !fullscreen && !exitHold },
                 onVideoBounds = { key, rect -> articleVideoRects[key] = rect },
             )
         }
         // 全文只存在这一个播放器实例：全屏时铺满，否则浮在选中块的位置上（换块只挪位置不重挂）
         val rect = articleVideoKey?.let { articleVideoRects[it] }
-        val playerVisible = fullscreen || (articleVideoKey != null && rect != null)
+        val playerVisible = fullscreen || exitHold || (articleVideoKey != null && rect != null)
         if (playerVisible) {
-            val playerModifier = if (fullscreen || rect == null) {
+            val playerModifier = if (fullscreen || exitHold || rect == null) {
                 Modifier.fillMaxSize().zIndex(3f)
             } else {
                 val density = androidx.compose.ui.platform.LocalDensity.current
@@ -420,7 +452,7 @@ fun DetailScreen(
             }
             PlayerHost(
                 session = session,
-                fullscreen = fullscreen,
+                fullscreen = fullscreen || exitHold,
                 poster = state.info?.pic.orEmpty(),
                 resolving = state.resolving,
                 canPlay = state.currentSource?.episodes.orEmpty().isNotEmpty(),
@@ -436,7 +468,7 @@ fun DetailScreen(
                 onPlay = { onPlay(state.episodeIndex.coerceAtLeast(0)) },
                 onPrev = {},
                 onNext = {},
-                onToggleFullscreen = { fullscreen = !fullscreen },
+                onToggleFullscreen = { setFullscreen(!fullscreen) },
                 onToggleOrientation = rotateFullscreen,
                 onSelectSource = onSelectSource,
                 onSelectEpisode = { index -> onPlay(index) },
@@ -459,7 +491,6 @@ fun DetailScreen(
     }
 
     // 横屏（平板/折叠屏横放、手机横放未全屏）：左边播放器 + 正在播信息，右边页签内容
-    val layout = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout()
     val split = layout.split
     val startInset = com.github.tvbox.osc.mobile.ui.adaptive.safeStartInset()
     val endInset = com.github.tvbox.osc.mobile.ui.adaptive.safeEndInset()
@@ -472,7 +503,7 @@ fun DetailScreen(
     }
 
     // 竖屏详情页：播放器下方那块区域在「页签 + 内容」和「面板」之间二选一
-    val inlineHost = !fullscreen && !pip && !split && layout.portrait
+    val inlineHost = !fullscreen && !exitHold && !pip && !split && layout.portrait
     val inlineSlot = when {
         !inlineHost -> DetailInlineSlot.Page
         playerSheet.isPagePanel() -> DetailInlineSlot.Panel(playerSheet)
@@ -604,7 +635,7 @@ fun DetailScreen(
                                     onSelectQuality = onSelectQuality,
                                     reversed = state.reversed,
                                     onToggleReversed = onToggleReversed,
-                                    onToggleFullscreen = { fullscreen = !fullscreen },
+                                    onToggleFullscreen = { setFullscreen(!fullscreen) },
                                     onToggleLock = {},
                                     onToggleOrientation = rotateFullscreen,
                                     onOpenSheet = { playerSheet = it },
@@ -641,7 +672,7 @@ fun DetailScreen(
         val playerTargetW: Dp
         val playerTargetH: Dp
         when {
-            fullscreen || pip -> {
+            fullscreen || pip || exitHold -> {
                 playerTargetX = 0.dp; playerTargetY = 0.dp
                 // 精确约束尺寸，不用 layout.widthDp/heightDp（整数 dp 截断，
                 // 播放器比窗口窄几像素，右缘露出浅色详情页背景成一条全高白线）
@@ -663,12 +694,13 @@ fun DetailScreen(
         // graphicsLayer 缩放模拟对默认 SurfaceView 不生效（镜像已验证），
         // 画面与控件会错位。幕布淡出只走 draw 阶段 alpha，GPU 合成零重组，
         // 是这套渲染栈下最顺的做法。竖屏进全屏靠系统转屏，不叠加。
+        // 退出保持期（竖屏详情进的横屏全屏）不在点退出时盖幕布：画面铺满随
+        // 系统转屏动画转，本身就是过渡；幕布改在保持期结束、落回详情布局
+        // 那一下盖，遮住最后的尺寸跳变。旧写法点退出就淡出，220ms 后转屏
+        // 还没完、落回那一下反而裸着。
         val veilAlpha = remember { Animatable(0f) }
         val prevFullscreen = remember { arrayOf(fullscreen) }
-        LaunchedEffect(fullscreen) {
-            if (prevFullscreen[0] == fullscreen) return@LaunchedEffect
-            prevFullscreen[0] = fullscreen
-            if (!layout.landscape || pip) return@LaunchedEffect
+        suspend fun fadeVeil() {
             veilAlpha.snapTo(0.55f)
             veilAlpha.animateTo(
                 0f,
@@ -678,10 +710,22 @@ fun DetailScreen(
                 ),
             )
         }
+        LaunchedEffect(fullscreen) {
+            if (prevFullscreen[0] == fullscreen) return@LaunchedEffect
+            prevFullscreen[0] = fullscreen
+            if (!layout.landscape || pip || exitHold) return@LaunchedEffect
+            fadeVeil()
+        }
+        val prevExitHold = remember { arrayOf(exitHold) }
+        LaunchedEffect(exitHold) {
+            val was = prevExitHold[0]
+            prevExitHold[0] = exitHold
+            if (was && !exitHold && !pip) fadeVeil()
+        }
 
         PlayerHost(
             session = session,
-            fullscreen = fullscreen || pip,
+            fullscreen = fullscreen || pip || exitHold,
             poster = state.effectiveInfo?.pic.orEmpty(),
             resolving = state.resolving,
             canPlay = state.currentSource?.episodes.orEmpty().isNotEmpty(),
@@ -700,7 +744,7 @@ fun DetailScreen(
             onPlay = { onPlay(state.episodeIndex.coerceAtLeast(0)) },
             onPrev = { playAdjacentEpisode(-1) },
             onNext = { playAdjacentEpisode(1) },
-            onToggleFullscreen = { fullscreen = !fullscreen },
+            onToggleFullscreen = { setFullscreen(!fullscreen) },
             onToggleOrientation = rotateFullscreen,
             onSelectSource = onSelectSource,
             onSelectEpisode = { index -> playEpisode(index) },
