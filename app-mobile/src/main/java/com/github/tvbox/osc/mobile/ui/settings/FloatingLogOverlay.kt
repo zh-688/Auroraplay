@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
 import androidx.activity.compose.BackHandler
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -211,7 +212,12 @@ fun FloatingLogOverlayHost(onOpenFullLog: () -> Unit) {
             },
         )
 
-        if (expanded) {
+        // 面板淡入淡出，不再直出直关；几何计算常驻，内容关闭动画后卸载、状态照旧重置
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            enter = androidx.compose.animation.fadeIn(AppMotion.spec()),
+            exit = androidx.compose.animation.fadeOut(AppMotion.spec()),
+        ) {
             // 真正的「悬浮小窗」要让屏幕两侧都留出对称的呼吸空间：面板宽度按两侧各留
             // marginDp 来算，定位时也用同一个 marginPx 做下限/上限夹紧——不管面板最终
             // 贴在球所在的哪一侧，两边的留白都一样多，不会一边贴到屏幕边缘、一边空出一大块。
@@ -421,8 +427,8 @@ private fun FloatingLogPanel(
 
             androidx.compose.animation.AnimatedVisibility(
                 visible = !pinnedToBottom && visible.isNotEmpty(),
-                enter = fadeIn() + scaleIn(initialScale = 0.85f),
-                exit = fadeOut() + scaleOut(targetScale = 0.85f),
+                enter = fadeIn(AppMotion.spec()) + scaleIn(AppMotion.spec(), initialScale = 0.85f),
+                exit = fadeOut(AppMotion.spec()) + scaleOut(AppMotion.spec(), targetScale = 0.85f),
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
             ) {
                 Row(

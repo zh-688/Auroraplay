@@ -3,14 +3,13 @@
 package com.github.tvbox.osc.mobile.ui.home
 
 import com.github.tvbox.osc.mobile.ui.EmptyState
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 
 import androidx.compose.material.icons.rounded.Movie
 
 import androidx.compose.material.icons.Icons
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.WindowInsets
@@ -123,7 +122,7 @@ fun HomeScreen(
     // 顶栏整块高度：展开是状态栏 + 56dp，收起只剩状态栏高度，和页签栏之间不留缝
     val topAreaHeight by animateDpAsState(
         targetValue = if (showTopBar) statusTop + TopBarHeight else statusTop,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        animationSpec = AppMotion.spec(),
         label = "topArea",
     )
 

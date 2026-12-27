@@ -53,6 +53,7 @@ fun FolderBrowseScreen(
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
     onOpenItem: (VodItem) -> Unit,
+    onItemLongPress: (VodItem) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().background(scheme.background).horizontalSafePadding()) {
@@ -94,7 +95,7 @@ fun FolderBrowseScreen(
                 }
             }
 
-            else -> FolderGrid(state, onLoadMore = onLoadMore, onOpenItem = onOpenItem)
+            else -> FolderGrid(state, onLoadMore = onLoadMore, onOpenItem = onOpenItem, onItemLongPress = onItemLongPress)
         }
     }
 }
@@ -104,6 +105,7 @@ private fun FolderGrid(
     state: FolderBrowseState,
     onLoadMore: () -> Unit,
     onOpenItem: (VodItem) -> Unit,
+    onItemLongPress: (VodItem) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val gridState = rememberLazyGridState()
@@ -128,7 +130,7 @@ private fun FolderGrid(
             PosterCard(
                 item = item,
                 onClick = { onOpenItem(item) },
-                onLongClick = {},
+                onLongClick = { onItemLongPress(item) },
             )
         }
         if (state.loadingMore) {

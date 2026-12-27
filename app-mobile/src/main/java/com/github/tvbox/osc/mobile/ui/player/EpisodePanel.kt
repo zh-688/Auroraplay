@@ -357,6 +357,10 @@ internal fun EpisodePanel(
                                 onPickEpisode(originalIndex)
                                 onDismiss()
                             },
+                            onLongClick = {
+                                fullName = "第 ${originalIndex + 1} 集" to
+                                    episode.name.ifBlank { "第${originalIndex + 1}集" }
+                            },
                         )
                         return@items
                     }
@@ -414,7 +418,7 @@ internal fun EpisodePanel(
             }
         }
     }
-    fullName?.let { (label, name) -> EpisodeNameCard(label, name, onDismiss = { fullName = null }) }
+    fullName?.let { (label, name) -> EpisodeNameCard(label, name, onDismiss = { fullName = null }, handleBack = true) }
     }
 }
 
@@ -525,7 +529,7 @@ private fun CompactEpisodeOptions(
 /** 长按集数：整条集名摊开看，网盘那种上百字也放得下，字可以选中复制。
  *  卡片自带实底配色，不吃当前主题——播放器面板里的主题是玻璃半透明的，跟着主题走会糊成一片。 */
 @Composable
-internal fun EpisodeNameCard(label: String, name: String, onDismiss: () -> Unit, closeSignal: Int = 0) {
+internal fun EpisodeNameCard(label: String, name: String, onDismiss: () -> Unit, closeSignal: Int = 0, handleBack: Boolean = false) {
     // 进出统一淡入淡出：关闭先播淡出再真正卸载（面板内/详情 Dialog 两处共用）
     var visible by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
@@ -543,6 +547,8 @@ internal fun EpisodeNameCard(label: String, name: String, onDismiss: () -> Unit,
     LaunchedEffect(closeSignal) {
         if (closeSignal > 0) closing = true
     }
+    // 面板内嵌时系统返回只关卡片，不连带关选集面板；Dialog 版由窗口自己处理返回
+    androidx.activity.compose.BackHandler(enabled = handleBack && !closing) { closing = true }
     AnimatedVisibility(
         visible = visible,
         enter = AppMotion.scrimEnter(),
@@ -623,6 +629,7 @@ private fun RichEpisodeCell(
     still: String,
     isCurrent: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -638,7 +645,7 @@ private fun RichEpisodeCell(
                 color = if (isCurrent) scheme.primary else scheme.outlineVariant.copy(alpha = 0.35f),
                 shape = RoundedCornerShape(10.dp),
             )
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

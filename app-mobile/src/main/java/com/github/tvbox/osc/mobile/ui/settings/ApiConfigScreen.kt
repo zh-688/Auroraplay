@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
+
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.AppDialog
 import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
@@ -100,7 +102,6 @@ import com.github.tvbox.osc.mobile.ui.local.LocalConfig
 import com.github.tvbox.osc.mobile.ui.local.rememberLocalScriptMultiPicker
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedTextField
 
 /** 一次「需要所有文件访问权限」的引导：说明为什么、去授权、回来自动继续原操作。 */
 private data class StoragePermissionPrompt(
@@ -927,7 +928,7 @@ private fun CustomSourcesManagerDialog(
                                 onDelete = { deleting = record },
                                 dragging = dragging,
                                 modifier = Modifier
-                                    .then(if (!dragging) Modifier.animateItem() else Modifier)
+                                    .then(if (!dragging) Modifier.animateItem(fadeInSpec = AppMotion.spec(), placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = AppMotion.spec()) else Modifier)
                                     .zIndex(if (dragging) 1f else 0f)
                                     .graphicsLayer {
                                         if (dragging) {
@@ -1380,15 +1381,14 @@ private fun SourceField(
             }
         }
         Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
+        SettingsTextField(
             value = value,
             onValueChange = onValueChange,
-            placeholder = { Text(placeholder, fontSize = 13.sp, color = scheme.onSurfaceVariant.copy(alpha = 0.6f)) },
+            placeholder = placeholder,
             readOnly = readOnly,
             singleLine = singleLine,
             minLines = minLines,
             maxLines = maxLines,
-            shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth(),
         )
     }

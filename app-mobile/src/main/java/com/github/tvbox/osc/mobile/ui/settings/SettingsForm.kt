@@ -3,7 +3,6 @@ package com.github.tvbox.osc.mobile.ui.settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -69,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.github.tvbox.osc.mobile.ui.anim.AppDialog
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 
 /*
  * 设置里的表单弹窗（新增接口……）：一套统一的高级感外观。
@@ -237,7 +237,7 @@ fun SettingsFormField(
             focused -> scheme.primary
             else -> scheme.outlineVariant.copy(alpha = 0.0f)
         },
-        tween(160), label = "fieldBorder",
+        AppMotion.microSpec(), label = "fieldBorder",
     )
     val fill = if (focused) scheme.primary.copy(alpha = 0.05f) else scheme.onSurface.copy(alpha = 0.05f)
     Column(modifier.fillMaxWidth()) {
@@ -285,7 +285,7 @@ fun SettingsFormField(
                 }
             },
         )
-        AnimatedVisibility(error != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+        AnimatedVisibility(error != null, enter = fadeIn(AppMotion.spec()) + expandVertically(AppMotion.spec()), exit = fadeOut(AppMotion.spec()) + shrinkVertically(AppMotion.spec())) {
             Row(Modifier.padding(start = 2.dp, top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.ErrorOutline, null, tint = scheme.error, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(5.dp))

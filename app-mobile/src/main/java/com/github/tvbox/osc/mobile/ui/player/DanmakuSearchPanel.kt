@@ -380,6 +380,7 @@ internal fun DanmakuSearchSheet(
     session: PlayerSession,
     showKey: String,
     onDismiss: () -> Unit,
+    visible: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -616,6 +617,16 @@ internal fun DanmakuSearchSheet(
 
     val results = if (selectedSource.isBlank()) allResults else allResults.filter { it.source == selectedSource }
     val selectingEpisode = if (shellTab) shellSelected != null else selectedItem != null
+    // 系统返回先退回搜索结果，不整层关面板（与详情内「搜索」返回按钮同一动作）
+    androidx.activity.compose.BackHandler(enabled = visible && selectingEpisode) {
+        if (shellTab) {
+            shellSelected = null
+            shellEpisodes = null
+        } else {
+            selectedItem = null
+            episodes = null
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         // Once a show is selected, give its episode list the panel height. The detail's

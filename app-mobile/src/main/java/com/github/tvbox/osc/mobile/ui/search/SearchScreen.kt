@@ -6,8 +6,10 @@ import com.github.tvbox.osc.mobile.data.HawkKeys
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
+import com.github.tvbox.osc.mobile.ui.EmptyState
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -551,7 +554,7 @@ private fun TrendingToolbar(state: SearchUiState, vm: SearchViewModel) {
                     val selected = state.trendingCat == cat
                     val bg by animateColorAsState(
                         if (selected) scheme.primaryContainer else Color.Transparent,
-                        animationSpec = tween(180),
+                        animationSpec = AppMotion.microSpec(),
                         label = "catBg",
                     )
                     Box(
@@ -585,7 +588,7 @@ private fun TrendingToolbar(state: SearchUiState, vm: SearchViewModel) {
                     val selected = state.trendingGroupKey == group.key
                     val bg by animateColorAsState(
                         if (selected) scheme.secondaryContainer else scheme.surface.copy(alpha = 0.75f),
-                        animationSpec = tween(180),
+                        animationSpec = AppMotion.microSpec(),
                         label = "groupBg",
                     )
                     Box(
@@ -641,7 +644,7 @@ private fun currentTrendingItems(state: SearchUiState): List<TrendingItem> {
 private fun TrendingContentSection(state: SearchUiState, vm: SearchViewModel, isLandscape: Boolean) {
     val scheme = MaterialTheme.colorScheme
     Box {
-        val alpha by animateFloatAsState(if (state.trendingSwitching) 0.42f else 1f, label = "trendingAlpha")
+        val alpha by animateFloatAsState(if (state.trendingSwitching) 0.42f else 1f, animationSpec = AppMotion.spec(), label = "trendingAlpha")
         Column(Modifier.fillMaxWidth().alpha(alpha)) {
             TrendingContent(currentTrendingItems(state), vm, state.trendingViewMode, isLandscape)
         }
@@ -1183,18 +1186,8 @@ private fun PortraitResultsView(state: SearchUiState, vm: SearchViewModel, onOpe
 
 @Composable
 private fun EmptyResultsView(message: String) {
-    val scheme = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                Icons.Rounded.SearchOff,
-                contentDescription = null,
-                tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(64.dp),
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(message, style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
-        }
+        EmptyState(icon = Icons.Rounded.SearchOff, title = message)
     }
 }
 
@@ -1282,7 +1275,7 @@ private fun ResultsContent(
     val tab = state.tabs.getOrNull(state.selectedTab)
     if (tab == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("请选择站源", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
+            EmptyState(icon = Icons.Outlined.Source, title = "请选择站源", compact = true)
         }
         return
     }
@@ -1296,18 +1289,11 @@ private fun ResultsContent(
             CircularProgressIndicator(color = scheme.onSurfaceVariant)
         }
         items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    Icons.Rounded.SearchOff,
-                    contentDescription = null,
-                    tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(64.dp),
-                )
-                Spacer(Modifier.height(16.dp))
-                Text("未找到相关视频", style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
-                FilledTonalButton(onClick = { vm.search() }) { Text("重试") }
-            }
+            EmptyState(
+                icon = Icons.Rounded.SearchOff,
+                title = "未找到相关视频",
+                actions = { FilledTonalButton(onClick = { vm.search() }) { Text("重试") } },
+            )
         }
         state.resultViewMode == 1 -> LazyColumn(
             contentPadding = PaddingValues(start = SafeSpace, end = SafeSpace, top = 12.dp, bottom = 108.dp),
@@ -1821,8 +1807,13 @@ private fun CompactSwitch(
     val scheme = MaterialTheme.colorScheme
     val track by animateColorAsState(
         if (checked) scheme.primary else scheme.surfaceVariant,
-        animationSpec = tween(160),
+        animationSpec = AppMotion.microSpec(),
         label = "switchTrack",
+    )
+    val dotX by animateDpAsState(
+        if (checked) 18.dp else 2.dp,
+        animationSpec = AppMotion.microSpec(),
+        label = "switchDot",
     )
     Box(
         Modifier
@@ -1830,11 +1821,11 @@ private fun CompactSwitch(
             .clip(RoundedCornerShape(10.dp))
             .background(if (enabled) track else scheme.surfaceVariant.copy(alpha = 0.5f))
             .clickable(enabled = enabled) { onCheckedChange(!checked) },
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+        contentAlignment = Alignment.CenterStart,
     ) {
         Box(
             Modifier
-                .padding(2.dp)
+                .offset(x = dotX)
                 .size(16.dp)
                 .clip(androidx.compose.foundation.shape.CircleShape)
                 .background(scheme.surface),

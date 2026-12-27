@@ -9,6 +9,7 @@ import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
@@ -403,7 +404,7 @@ fun PlayerHost(
         hud?.let { GestureHudView(it) }
 
         if (started) {
-            AnimatedVisibility(visibleState = chrome, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(visibleState = chrome, enter = fadeIn(AppMotion.spec()), exit = fadeOut(AppMotion.spec())) {
                 if (fullscreen) {
                     FullscreenChrome(
                         session = session,
@@ -479,8 +480,8 @@ fun PlayerHost(
             }
             AnimatedVisibility(
                 visible = locked && lockUi && !pip,
-                enter = fadeIn(androidx.compose.animation.core.tween(180)),
-                exit = fadeOut(androidx.compose.animation.core.tween(180)),
+                enter = fadeIn(AppMotion.microSpec()),
+                exit = fadeOut(AppMotion.microSpec()),
                 modifier = Modifier.align(Alignment.BottomStart),
             ) {
                 LockPill(navBottom = navBottom, onClick = unlock)
@@ -661,7 +662,7 @@ private fun AudioVisualLayer(
         if (lyric.isNotBlank() || nextLyric.isNotBlank()) {
             Crossfade(
                 targetState = lyric to nextLyric,
-                animationSpec = androidx.compose.animation.core.tween(180),
+                animationSpec = AppMotion.microSpec(),
                 label = "ktvLyrics",
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

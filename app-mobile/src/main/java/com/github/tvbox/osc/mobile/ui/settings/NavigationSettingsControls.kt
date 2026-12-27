@@ -138,14 +138,13 @@ internal fun NavRange(
             onDismissRequest = { editing = false },
             title = { Text(title) },
             text = {
-                OutlinedTextField(
+                SettingsTextField(
                     value = input, onValueChange = { input = it.take(16); error = false },
-                    singleLine = true, isError = error, label = { Text("数值（" + unit + "）") },
-                    supportingText = { Text(
+                    singleLine = true, isError = error, label = "数值（" + unit + "）",
+                    supporting =
                         (if (error) "请输入范围内的" + (if (integer) "整数：" else "数值：") else "可用范围：") +
                             shownRange.start.toString().removeSuffix(".0") + "–" +
                             shownRange.endInclusive.toString().removeSuffix(".0") + " " + unit,
-                    ) },
                     keyboardOptions = KeyboardOptions(keyboardType = if (integer) KeyboardType.Number else KeyboardType.Decimal, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
                     modifier = Modifier.fillMaxWidth().testTag("navNumericInput"),

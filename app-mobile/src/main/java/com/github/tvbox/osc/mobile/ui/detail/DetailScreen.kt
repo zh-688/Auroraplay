@@ -23,6 +23,7 @@ import com.github.tvbox.osc.mobile.ui.player.PlayerSession
 import com.github.tvbox.osc.mobile.ui.player.EpisodeNameOverlay
 import com.github.tvbox.osc.mobile.ui.player.LocalPlayerPanelInline
 import com.github.tvbox.osc.mobile.ui.player.isPagePanel
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -573,7 +574,14 @@ fun DetailScreen(
                         // 面板不跟壁纸配色走，实底
                         com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
                         CompositionLocalProvider(LocalPlayerPanelInline provides true) {
-                            when (val shown = shownInlineSlot) {
+                            // 面板↔简介互换淡入淡出；整块进出仍走 InlineDetailSlot 的展开/收回
+                            AnimatedContent(
+                                targetState = shownInlineSlot,
+                                transitionSpec = { AppMotion.softFade() },
+                                label = "inlineSlotSwap",
+                                modifier = Modifier.fillMaxSize(),
+                            ) { shown ->
+                            when (shown) {
                                 is DetailInlineSlot.Panel -> PlayerSheets(
                                     sheet = shown.sheet,
                                     session = session,
@@ -608,6 +616,7 @@ fun DetailScreen(
                                 }
 
                                 DetailInlineSlot.Page -> Unit
+                            }
                             }
                         }
                         }
@@ -926,11 +935,15 @@ private fun IntroTab(
                                 }
                             }
                         } else {
-                            Box(Modifier.fillMaxSize().padding(16.dp)) {
+                            Box(
+                                Modifier.fillMaxSize().padding(16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 Text(
                                     text = if (state.sources.isEmpty()) "" else "当前线路暂无剧集",
                                     fontSize = 13.sp,
                                     color = scheme.onSurfaceVariant,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 )
                             }
                         }

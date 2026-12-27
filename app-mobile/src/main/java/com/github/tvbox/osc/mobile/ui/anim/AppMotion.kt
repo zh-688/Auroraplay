@@ -15,11 +15,16 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.PathEasing
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Path
 import com.github.tvbox.osc.mobile.ui.theme.SceneMotion
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
@@ -42,6 +47,16 @@ object AppMotion {
     val Easing = CubicBezierEasing(0.20f, 0.0f, 0.0f, 1.0f)
 
     fun <T> spec(): TweenSpec<T> = tween(durationMillis = Duration, easing = Easing)
+
+    /** 微交互时长：选中色、按压缩放、开关、边框这类小反馈，160ms 随倍率缩放，关闭时为 0 */
+    val MicroDuration: Int get() = (160 * ThemeState.config.value.motion.factor).toInt()
+
+    fun <T> microSpec(): TweenSpec<T> = tween(durationMillis = MicroDuration, easing = Easing)
+
+    /** 列表 animateItem 的位移：保留默认弹簧手感，动画关闭时直接落位不滑 */
+    fun itemPlacementSpec(): FiniteAnimationSpec<IntOffset> =
+        if (Duration == 0) snap()
+        else spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
 
     /**
      * 页面前进：新页从右缘整幅滑入，旧页左移 1/4 视差。

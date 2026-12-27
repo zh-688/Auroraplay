@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -898,6 +899,14 @@ fun SettingsTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
+    label: String? = null,
+    supporting: String? = null,
+    isError: Boolean = false,
+    readOnly: Boolean = false,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    textStyle: androidx.compose.ui.text.TextStyle? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val accent = settingsAccent()
@@ -907,9 +916,16 @@ fun SettingsTextField(
         onValueChange = onValueChange,
         singleLine = singleLine,
         enabled = enabled,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
+        readOnly = readOnly,
+        isError = isError,
+        minLines = minLines,
+        maxLines = maxLines,
+        textStyle = textStyle ?: MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
+        label = label?.let { { Text(it) } },
+        supportingText = supporting?.let { { Text(it) } },
         placeholder = { Text(placeholder, fontSize = 14.sp, color = scheme.onSurfaceVariant.copy(alpha = 0.7f)) },
         keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         visualTransformation = visualTransformation,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
@@ -920,6 +936,8 @@ fun SettingsTextField(
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
             disabledIndicatorColor = Color.Transparent,
+            errorIndicatorColor = Color.Transparent,
+            errorContainerColor = fill,
             cursorColor = accent,
             focusedTextColor = scheme.onSurface,
             unfocusedTextColor = scheme.onSurface,
@@ -1032,7 +1050,7 @@ fun SettingsNotice(text: String, modifier: Modifier = Modifier, action: String? 
     }
 }
 
-/** 空状态：大图标 + 标题 + 说明 + 主按钮 */
+/** 空状态：统一走 EmptyState（圆底图标 + 标题 + 说明 + 主按钮），保留设置页的上下留白 */
 @Composable
 fun SettingsEmpty(
     icon: ImageVector,
@@ -1042,39 +1060,21 @@ fun SettingsEmpty(
     action: String? = null,
     onAction: () -> Unit = {},
 ) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier
-                .size(72.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(scheme.onSurface.copy(alpha = 0.06f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(34.dp))
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
-        if (detail != null) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                detail,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                color = scheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
-        if (action != null) {
-            Spacer(Modifier.height(20.dp))
-            Button(onClick = onAction, shape = RoundedCornerShape(999.dp)) {
-                Text(action, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    com.github.tvbox.osc.mobile.ui.EmptyState(
+        icon = icon,
+        title = title,
+        modifier = modifier.padding(vertical = 48.dp),
+        message = detail,
+        actions = if (action != null) {
+            {
+                Button(onClick = onAction, shape = RoundedCornerShape(999.dp)) {
+                    Text(action, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
-        }
-    }
+        } else {
+            null
+        },
+    )
 }
 
 /** 列表页（API）的外层：顶栏 + 自定义内容，内容自己负责滚动 */

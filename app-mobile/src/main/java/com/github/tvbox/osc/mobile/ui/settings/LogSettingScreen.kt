@@ -5,8 +5,8 @@ import com.github.tvbox.osc.mobile.ui.AppToast
 
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -238,8 +238,8 @@ fun LogSettingScreen(onBack: () -> Unit) {
                 targetState = selected,
                 transitionSpec = {
                     val toDetail = targetState != null
-                    val enter = slideInHorizontally(tween(220)) { w -> if (toDetail) w / 3 else -w / 3 } + fadeIn(tween(220))
-                    val exit = slideOutHorizontally(tween(200)) { w -> if (toDetail) -w / 3 else w / 3 } + fadeOut(tween(160))
+                    val enter = slideInHorizontally(AppMotion.spec()) { w -> if (toDetail) w / 3 else -w / 3 } + fadeIn(AppMotion.spec())
+                    val exit = slideOutHorizontally(AppMotion.spec()) { w -> if (toDetail) -w / 3 else w / 3 } + fadeOut(AppMotion.spec())
                     enter togetherWith exit
                 },
                 label = "log_master_detail",

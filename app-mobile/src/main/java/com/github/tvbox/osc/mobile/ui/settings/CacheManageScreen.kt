@@ -6,6 +6,7 @@ import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import androidx.compose.animation.AnimatedVisibility
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -279,7 +280,7 @@ fun CacheManageScreen(onBack: () -> Unit, onSpiderCleared: () -> Unit) {
                             Text(formatBytes(category.bytes), fontSize = 13.sp, color = scheme.onSurfaceVariant)
                         }
                     }
-                    AnimatedVisibility(CacheKind.Spider in picked, enter = fadeIn(), exit = fadeOut()) {
+                    AnimatedVisibility(CacheKind.Spider in picked, enter = fadeIn(AppMotion.spec()), exit = fadeOut(AppMotion.spec())) {
                         Text(
                             "爬虫包清理后会重新下载，首页随后重新加载。",
                             fontSize = 12.sp,

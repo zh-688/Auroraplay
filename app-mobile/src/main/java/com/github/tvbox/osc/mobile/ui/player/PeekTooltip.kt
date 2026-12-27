@@ -3,7 +3,9 @@ package com.github.tvbox.osc.mobile.ui.player
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -145,6 +148,12 @@ internal fun Modifier.peekTooltip(label: String): Modifier = composed {
 internal fun PeekTooltipOverlay() {
     val visible = PeekTooltipState.visible
     val text = PeekTooltipState.text
+    // 气泡淡入淡出走微交互规范；淡出期间保留最后一句文字，alpha 归零才卸载
+    val bubbleAlpha by animateFloatAsState(
+        if (visible) 1f else 0f,
+        animationSpec = AppMotion.microSpec(),
+        label = "peekTooltipAlpha",
+    )
     val anchor = PeekTooltipState.anchor
     var origin by remember { mutableStateOf(Offset.Zero) }
     Layout(
@@ -155,11 +164,12 @@ internal fun PeekTooltipOverlay() {
             .padding(8.dp)
             .onGloballyPositioned { origin = it.positionInRoot() },
         content = {
-            if (visible) Text(
+            if (bubbleAlpha > 0.01f) Text(
                 text = text,
                 color = Color.White,
                 fontSize = 12.sp,
                 modifier = Modifier
+                    .alpha(bubbleAlpha)
                     .clip(RoundedCornerShape(8.dp))
                     .background(Color(0xE614171B))
                     .padding(horizontal = 10.dp, vertical = 6.dp),

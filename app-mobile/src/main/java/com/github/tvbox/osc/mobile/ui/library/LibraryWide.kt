@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.library
 
 import androidx.activity.compose.BackHandler
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -321,7 +322,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                         selected = item.key in selected,
                         onClick = { if (editing) toggle(item) else onOpenHistory(item) },
                         onLongClick = { if (editing) toggle(item) else startEdit(item) },
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItem(fadeInSpec = AppMotion.spec(), placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = AppMotion.spec()),
                     ) {
                         if (finished) {
                             GlassBadge("已看完", Icons.Rounded.Check, Modifier.align(Alignment.TopStart).padding(8.dp))
@@ -557,7 +558,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
                         selected = item.key in selected,
                         onClick = { if (editing) toggle(item) else open(item) },
                         onLongClick = { if (editing) toggle(item) else startEdit(item) },
-                        modifier = Modifier.animateItem(),
+                        modifier = Modifier.animateItem(fadeInSpec = AppMotion.spec(), placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = AppMotion.spec()),
                     ) {
                         if (fresh && !editing) AccentBadge("新", Modifier.align(Alignment.TopStart).padding(8.dp))
                     }
@@ -903,7 +904,7 @@ private fun BoxScope.CinemaTopBar(
             var searchOpen by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
             val searchWidth by animateDpAsState(
                 if (searchOpen) (if (compact) 220.dp else 280.dp) else 44.dp,
-                tween(320, easing = FastOutSlowInEasing),
+                AppMotion.spec(),
                 label = "searchW",
             )
             // 竖屏屏宽不够：搜索展开时收起标题，输入框占满中间
@@ -917,7 +918,7 @@ private fun BoxScope.CinemaTopBar(
                     Text(title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onBackground, letterSpacing = (-0.3).sp, maxLines = 1)
                     AnimatedContent(
                         targetState = subtitle,
-                        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
+                        transitionSpec = { AppMotion.softFade() },
                         label = "subtitle",
                     ) { text ->
                         Text(text, fontSize = 12.5.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -926,7 +927,7 @@ private fun BoxScope.CinemaTopBar(
                 if (showTools) {
                     AnimatedContent(
                         targetState = editing,
-                        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
+                        transitionSpec = { AppMotion.softFade() },
                         label = "topTools",
                     ) { edit ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -954,8 +955,8 @@ private fun BoxScope.SelectionDock(visible: Boolean, count: Int, allVisibleSelec
     AnimatedVisibility(
         visible = visible,
         modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp),
-        enter = slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it * 2 } + fadeIn(tween(220)),
-        exit = slideOutVertically(tween(240)) { it * 2 } + fadeOut(tween(160)),
+        enter = slideInVertically(AppMotion.spec()) { it * 2 } + fadeIn(AppMotion.spec()),
+        exit = slideOutVertically(AppMotion.spec()) { it * 2 } + fadeOut(AppMotion.spec()),
     ) {
         Row(
             Modifier
@@ -966,7 +967,7 @@ private fun BoxScope.SelectionDock(visible: Boolean, count: Int, allVisibleSelec
                 .padding(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AnimatedContent(targetState = count, label = "dockCount") { c ->
+            AnimatedContent(targetState = count, transitionSpec = { AppMotion.softFade() }, label = "dockCount") { c ->
                 Text(
                     if (c == 0) "点选海报" else "已选 $c 项",
                     fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface,
@@ -1658,7 +1659,7 @@ private fun UpNextCard(item: HistoryItem, compact: Boolean, onClick: () -> Unit)
     val shape = RoundedCornerShape(20.dp)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, tween(140), label = "upNextPress")
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, AppMotion.microSpec(), label = "upNextPress")
     val pic = item.vodInfo.pic
     Box(
         Modifier
@@ -1733,8 +1734,8 @@ private fun CollectionCard(title: String, count: Int, pics: List<String>, select
     val accent = scheme.primary
     val shape = RoundedCornerShape(22.dp)
     val h = if (compact) 108.dp else 128.dp
-    val bg by animateColorAsState(if (selected) accent.copy(alpha = 0.16f) else scheme.surfaceContainer.copy(alpha = 0.58f), tween(240), label = "colBg")
-    val ring by animateColorAsState(if (selected) accent.copy(alpha = 0.85f) else glassEdge(), tween(240), label = "colRing")
+    val bg by animateColorAsState(if (selected) accent.copy(alpha = 0.16f) else scheme.surfaceContainer.copy(alpha = 0.58f), AppMotion.microSpec(), label = "colBg")
+    val ring by animateColorAsState(if (selected) accent.copy(alpha = 0.85f) else glassEdge(), AppMotion.microSpec(), label = "colRing")
     Row(
         Modifier
             .height(h)
@@ -1817,10 +1818,10 @@ private fun PosterCard(
             editing && selected -> 0.92f
             else -> 1f
         },
-        tween(180, easing = FastOutSlowInEasing),
+        AppMotion.microSpec(),
         label = "posterScale",
     )
-    val ring by animateColorAsState(if (selected && editing) accent else Color.White.copy(alpha = 0.10f), tween(200), label = "posterRing")
+    val ring by animateColorAsState(if (selected && editing) accent else Color.White.copy(alpha = 0.10f), AppMotion.microSpec(), label = "posterRing")
     val shape = RoundedCornerShape(14.dp)
     Column(
         modifier.combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick),
@@ -1851,7 +1852,7 @@ private fun PosterCard(
 @Composable
 private fun CheckBadge(selected: Boolean, modifier: Modifier) {
     val accent = MaterialTheme.colorScheme.primary
-    val bg by animateColorAsState(if (selected) accent else Color.Black.copy(alpha = 0.30f), tween(160), label = "checkBg")
+    val bg by animateColorAsState(if (selected) accent else Color.Black.copy(alpha = 0.30f), AppMotion.microSpec(), label = "checkBg")
     Box(
         modifier
             .size(26.dp)
@@ -2115,7 +2116,7 @@ private fun HeroPrimaryButton(icon: ImageVector, text: String, onClick: () -> Un
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, tween(120), label = "heroBtn")
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, AppMotion.microSpec(), label = "heroBtn")
     Row(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -2246,8 +2247,8 @@ private fun <T> SegmentRow(options: List<Pair<T, String>>, selected: T, onSelect
     ) {
         options.forEach { (value, label) ->
             val on = value == selected
-            val bg by animateColorAsState(if (on) scheme.onBackground else Color.Transparent, tween(220), label = "seg")
-            val fg by animateColorAsState(if (on) scheme.background else scheme.onSurfaceVariant, tween(220), label = "segFg")
+            val bg by animateColorAsState(if (on) scheme.onBackground else Color.Transparent, AppMotion.microSpec(), label = "seg")
+            val fg by animateColorAsState(if (on) scheme.background else scheme.onSurfaceVariant, AppMotion.microSpec(), label = "segFg")
             Text(
                 label,
                 fontSize = 13.5.sp,

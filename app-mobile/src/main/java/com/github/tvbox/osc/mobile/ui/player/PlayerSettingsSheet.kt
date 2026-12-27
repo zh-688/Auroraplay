@@ -8,6 +8,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -65,6 +66,8 @@ internal fun PlayerSettingsPanel(
     maxPanelHeight: Dp? = null,
     anchorTop: Dp? = null,
     visible: Boolean = true,
+    /** 面板互换淡出期间的旧面板不拦截返回键 */
+    backEnabled: Boolean = true,
 ) {
     var page by remember { mutableStateOf(SettingsPage.Root) }
     val panelContext = LocalContext.current
@@ -73,6 +76,9 @@ internal fun PlayerSettingsPanel(
         ActivityResultContracts.RequestPermission(),
     ) { }
     val back: (() -> Unit)? = if (page == SettingsPage.Root) null else ({ page = SettingsPage.Root })
+    // 系统返回先退回根页，不整层关面板；本 handler 在面板内层注册，优先于宿主的关面板 handler。
+    // visible=false 是关闭动画期间，此时不拦截，返回键照常退出详情。
+    BackHandler(enabled = visible && backEnabled && page != SettingsPage.Root) { page = SettingsPage.Root }
 
     // 子页下钻：与页面推入同一规范的方向性滑动
     AnimatedContent(

@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
+
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.AppDialog
 import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
@@ -653,7 +655,7 @@ private fun ManageableSiteList(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (!dragging) Modifier.animateItem() else Modifier)
+                    .then(if (!dragging) Modifier.animateItem(fadeInSpec = AppMotion.spec(), placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = AppMotion.spec()) else Modifier)
                     .zIndex(if (dragging) 1f else 0f)
                     .graphicsLayer {
                         if (dragging) {

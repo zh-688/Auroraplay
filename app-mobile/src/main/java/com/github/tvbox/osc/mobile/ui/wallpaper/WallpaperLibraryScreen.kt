@@ -241,9 +241,9 @@ fun WallpaperLibraryScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(Icons.Outlined.PhotoLibrary, null, tint = scheme.outline, modifier = Modifier.size(48.dp))
+                Icon(Icons.Outlined.PhotoLibrary, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(48.dp))
                 Spacer(Modifier.height(12.dp))
-                Text("暂无壁纸", color = scheme.outline)
+                Text("暂无壁纸", color = scheme.onSurfaceVariant)
             }
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(crossAxisCount),

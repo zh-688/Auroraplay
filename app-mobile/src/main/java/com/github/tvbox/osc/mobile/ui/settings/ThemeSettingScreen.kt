@@ -46,7 +46,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -749,11 +748,11 @@ private fun ImportThemeDialog(visible: Boolean, initial: String, onDismiss: () -
                 Column {
                     Text("粘贴别人分享的主题代码", fontSize = 13.sp, color = scheme.onSurfaceVariant)
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
+                    SettingsTextField(
                         value = code,
                         onValueChange = { code = it },
+                        singleLine = false,
                         textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, color = scheme.onSurface),
-                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 220.dp),
                     )
                 }

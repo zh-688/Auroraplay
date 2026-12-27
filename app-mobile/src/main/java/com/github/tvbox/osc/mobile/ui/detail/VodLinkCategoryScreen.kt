@@ -62,6 +62,7 @@ fun VodLinkCategoryScreen(
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
     onOpenItem: (VodItem) -> Unit,
+    onItemLongPress: (VodItem) -> Unit = {},
 ) {
     // 本页盖在沉浸详情页之上，返回键和系统栏图标都要自己声明，否则会被详情页的处理吃掉。
     // 整页透壁纸（与首页/设置同一张）：系统栏图标随壁纸文字模式，无壁纸随主题底色；
@@ -113,7 +114,7 @@ fun VodLinkCategoryScreen(
                     }
                 }
 
-                else -> LinkCategoryGrid(state, onLoadMore = onLoadMore, onOpenItem = onOpenItem)
+                else -> LinkCategoryGrid(state, onLoadMore = onLoadMore, onOpenItem = onOpenItem, onItemLongPress = onItemLongPress)
             }
         }
     }
@@ -124,6 +125,7 @@ private fun LinkCategoryGrid(
     state: VodLinkCategoryState,
     onLoadMore: () -> Unit,
     onOpenItem: (VodItem) -> Unit,
+    onItemLongPress: (VodItem) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val gridState = rememberLazyGridState()
@@ -148,7 +150,7 @@ private fun LinkCategoryGrid(
             PosterCard(
                 item = item,
                 onClick = { onOpenItem(item) },
-                onLongClick = {},
+                onLongClick = { onItemLongPress(item) },
             )
         }
         if (state.loadingMore) {

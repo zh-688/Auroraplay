@@ -1110,6 +1110,7 @@ fun MobileRoot() {
                         // 文件夹里的文件夹继续往下钻，别重开一层
                         openVodItem(item) { folderItem -> browseVm.openFolder(folderItem) }
                     },
+                    onItemLongPress = openQuickSearch,
                 )
             }
 
@@ -1160,10 +1161,10 @@ fun MobileRoot() {
                 modifier = Modifier.align(if (shellLandscape) {
                     if (endRail) Alignment.CenterEnd else Alignment.CenterStart
                 } else Alignment.BottomCenter),
-                enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(visibilityDuration)) { it } +
-                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(visibilityDuration)),
-                exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(visibilityDuration)) { it } +
-                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(visibilityDuration)),
+                enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(visibilityDuration, easing = AppMotion.Easing)) { it } +
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(visibilityDuration, easing = AppMotion.Easing)),
+                exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(visibilityDuration, easing = AppMotion.Easing)) { it } +
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(visibilityDuration, easing = AppMotion.Easing)),
             ) {
             SharedNavigationBar(
                 items = navigationItems,
@@ -1333,6 +1334,14 @@ fun MobileRoot() {
                             // 列表留着，详情退出时回到这里
                             vodLinkUnderDetail = true
                             openVodItem(item.copy(sourceKey = item.sourceKey.ifEmpty { sourceKey }))
+                        }
+                    },
+                    onItemLongPress = { item ->
+                        // 长按快搜：先收起分类列表层，搜索页才露得出来
+                        if (vodLinkCategory != null) {
+                            vodLinkCategory = null
+                            vodLinkUnderDetail = false
+                            openQuickSearch(item)
                         }
                     },
                 )

@@ -5,6 +5,7 @@ import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import androidx.activity.compose.BackHandler
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,11 +15,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -69,7 +67,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -428,19 +425,13 @@ private fun NavigationPreviewDrawer(
     // 固定曲线、不带回弹；高度和内容淡入淡出同步收尾，收起时不会突然顿一下
     val height by transition.animateDp(
         transitionSpec = {
-            tween(
-                durationMillis = if (targetState) 260 else 220,
-                easing = FastOutSlowInEasing,
-            )
+AppMotion.spec()
         },
         label = "navPreviewHeight",
     ) { open -> if (open) expandedHeight else headerHeight }
     val contentAlpha by transition.animateFloat(
         transitionSpec = {
-            tween(
-                durationMillis = if (targetState) 200 else 200,
-                easing = LinearOutSlowInEasing,
-            )
+AppMotion.spec()
         },
         label = "navPreviewContentAlpha",
     ) { open -> if (open) 1f else 0f }
@@ -797,9 +788,9 @@ private fun NavigationSaveDialog(visible: Boolean, onDismiss: () -> Unit, onSave
     var error by remember(epoch) { mutableStateOf(false) }
     BaseThemeOverlay {
         AppAlertDialog(visible = visible, onDismissRequest = onDismiss, title = { Text("保存导航预设") }, text = {
-            OutlinedTextField(value = name, onValueChange = { name = it.take(24); error = false }, label = { Text("预设名称") },
+            SettingsTextField(value = name, onValueChange = { name = it.take(24); error = false }, label = "预设名称",
                 singleLine = true, isError = error,
-                supportingText = { Text(if (error) "名称不能为空；最多保存 12 套，同名可覆盖" else "最多 24 个字符 · 同名保存更新原预设") })
+                supporting = if (error) "名称不能为空；最多保存 12 套，同名可覆盖" else "最多 24 个字符 · 同名保存更新原预设")
         }, confirmButton = { TextButton(onClick = { if (!onSave(name.trim())) error = true }) { Text("保存") } },
             dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })
     }
@@ -818,9 +809,9 @@ private fun NavigationImportDialog(visible: Boolean, initial: String, items: Lis
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                 Text("只替换导航配置。确认前先检查下面的预览；其他主题与我的预设保持不变。", fontSize = 12.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(value = text, onValueChange = { text = it.take(100_000); error = false },
-                    label = { Text("粘贴导航方案代码") }, minLines = 3, maxLines = 5, isError = error,
-                    supportingText = { if (error) Text("方案格式无效，请检查复制的内容") }, modifier = Modifier.fillMaxWidth())
+                SettingsTextField(value = text, onValueChange = { text = it.take(100_000); error = false },
+                    label = "粘贴导航方案代码", singleLine = false, minLines = 3, maxLines = 5, isError = error,
+                    supporting = if (error) "方案格式无效，请检查复制的内容" else null, modifier = Modifier.fillMaxWidth())
                 if (parsed != null) {
                     Spacer(Modifier.height(12.dp))
                     Text("导入预览", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)

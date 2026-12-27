@@ -5,7 +5,9 @@ import com.github.tvbox.osc.mobile.ui.AppToast
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ExperimentalFoundationApi
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,7 +44,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -170,7 +174,16 @@ internal fun PlayerSheets(
     visible: Boolean = true,
     sheetAnchorTop: Dp? = null,
 ) {
-    when (sheet) {
+    // 面板之间互换（设置→弹幕样式等）淡入淡出，不再硬切；进出场仍由各面板自己的
+    // sheetEnter/panelEnter 负责，AnimatedContent 首帧不播、只管互换。退出中的旧面板
+    // 在新面板下层，其遮罩点不到（新面板遮罩整幅盖在上面），状态随淡出结束卸载。
+    AnimatedContent(
+        targetState = sheet,
+        transitionSpec = { AppMotion.softFade() },
+        label = "playerSheetSwap",
+        modifier = Modifier.fillMaxSize(),
+    ) { current ->
+    when (current) {
         PlayerSheet.None -> Unit
 
         PlayerSheet.Speed -> ProMenuPopover(
@@ -264,7 +277,7 @@ internal fun PlayerSheets(
             visible = visible,
             onDismiss = onDismiss,
         ) {
-            DanmakuSearchSheet(session = session, showKey = showKey, onDismiss = onDismiss)
+            DanmakuSearchSheet(session = session, showKey = showKey, onDismiss = onDismiss, visible = visible && current == sheet)
         }
 
         PlayerSheet.DanmakuSettings -> PlayerPanel(
@@ -284,6 +297,10 @@ internal fun PlayerSheets(
             onBack = { onOpenSheet(PlayerSheet.DanmakuSettings) },
             onDismiss = onDismiss,
         ) {
+            // 系统返回先退回弹幕设置，不整层关面板（与标题栏返回同一动作）
+            androidx.activity.compose.BackHandler(enabled = visible && current == sheet) {
+                onOpenSheet(PlayerSheet.DanmakuSettings)
+            }
             val style = com.github.tvbox.osc.mobile.ui.danmaku.rememberDanmakuStyleState { session.refreshDanmakuStyle() }
             com.github.tvbox.osc.mobile.ui.danmaku.DanmakuStyleEditor(style, Modifier.padding(horizontal = 8.dp))
         }
@@ -391,6 +408,7 @@ internal fun PlayerSheets(
             maxPanelHeight = if (fullscreen) null else playerMaxHeight(),
             anchorTop = sheetAnchorTop,
             visible = visible,
+            backEnabled = current == sheet,
         )
 
         PlayerSheet.Parse -> PlayerParsePanel(
@@ -400,6 +418,7 @@ internal fun PlayerSheets(
             visible = visible,
             onDismiss = onDismiss,
         )
+    }
     }
 }
 
@@ -608,11 +627,19 @@ private fun OnlineSubtitleSection(session: PlayerSession, state: OnlineSubtitleS
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.bringIntoViewRequester(searchRowRequester),
         ) {
-            OutlinedTextField(
+            TextField(
                 value = state.keyword,
                 onValueChange = { state.keyword = it },
                 singleLine = true,
                 label = { Text("片名") },
+                shape = RoundedCornerShape(12.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                ),
                 modifier = Modifier.weight(1f).onFocusChanged { focusState ->
                     searchFocused = focusState.isFocused
                     if (focusState.isFocused) {
@@ -995,7 +1022,7 @@ private fun DelayAdjustCard(
                 Icon(Icons.Rounded.AddCircleOutline, contentDescription = "增加", modifier = Modifier.size(22.dp))
             }
         }
-        OutlinedTextField(
+        TextField(
             value = text,
             onValueChange = { value ->
                 text = value
@@ -1004,6 +1031,14 @@ private fun DelayAdjustCard(
             singleLine = true,
             placeholder = { Text(if (title == "分钟") "输入分钟数" else "输入秒数，可带小数", fontSize = 13.sp) },
             suffix = { Text(if (title == "分钟") "分" else "秒", fontSize = 13.sp) },
+            shape = RoundedCornerShape(12.dp),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+            ),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp),
             modifier = Modifier.fillMaxWidth().onFocusChanged { state ->
