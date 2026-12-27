@@ -2366,13 +2366,16 @@ private fun PlaybackParamsOsd(
     } else {
         (config.screenWidthDp - 24).dp
     }
-    // 固定锚点：菜单栏唤出/消失都不动。顶栏去掉集名副标题后变矮，全屏锚点 52dp；
-    // 详情小窗恢复原锚点 58dp 与原高度，不内部滚动（滚动会吃点击，溢出重叠可接受）。
-    val topPadding = if (fullscreen) 52.dp else 58.dp
+    // 固定锚点：菜单栏唤出/消失都不动，紧贴标题副行下方（间距约 3dp）：
+    // 全屏标题块底 statusTop+49dp，锚点 52dp；详情标题块底 44dp，锚点 47dp。
+    // 左缘与标题同一 x：全屏标题 inset+8dp，详情标题 12dp。
+    // 不内部滚动（滚动会吃点击，溢出重叠可接受）。
+    val topPadding = if (fullscreen) 52.dp else 47.dp
+    val startPadding = if (fullscreen) 8.dp else 12.dp
     Column(
         modifier
             .windowInsetsPadding(safeInsets)
-            .padding(start = 12.dp, top = topPadding, end = 12.dp)
+            .padding(start = startPadding, top = topPadding, end = 12.dp)
             .widthIn(max = maxWidth)
             .heightIn(max = 480.dp)
             .clipToBounds(),
