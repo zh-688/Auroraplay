@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -25,7 +26,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +44,11 @@ import com.github.tvbox.osc.mobile.data.VodLinkCategoryState
 import com.github.tvbox.osc.mobile.ui.home.PosterCard
 import com.github.tvbox.osc.mobile.ui.theme.SystemBarIconClaim
 import com.github.tvbox.osc.mobile.ui.theme.isDarkTone
+import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperBackground
+import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
+import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
+import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -58,26 +63,38 @@ fun VodLinkCategoryScreen(
     onLoadMore: () -> Unit,
     onOpenItem: (VodItem) -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    // 本页盖在沉浸详情页之上，返回键和系统栏图标都要自己声明，否则会被详情页的处理吃掉
+    // 本页盖在沉浸详情页之上，返回键和系统栏图标都要自己声明，否则会被详情页的处理吃掉。
+    // 整页透壁纸（与首页/设置同一张）：系统栏图标随壁纸文字模式，无壁纸随主题底色；
+    // 本页的 Page 级声明优先级高于壁纸层，必须给对值，不能再按主题 background 判。
     BackHandler { onBack() }
-    SystemBarIconClaim(lightIcons = scheme.background.isDarkTone())
-    Surface(Modifier.fillMaxSize(), color = scheme.background) {
+    val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
+    val baseScheme = MaterialTheme.colorScheme
+    SystemBarIconClaim(
+        lightIcons = if (wallpaper.isActive) wallpaper.useLightText else baseScheme.background.isDarkTone(),
+    )
+    WallpaperBackground(Modifier.fillMaxSize()) {
+        val scheme = MaterialTheme.colorScheme
         Column(Modifier.fillMaxSize().horizontalSafePadding()) {
             Row(
                 Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                    .height(56.dp)
+                    .padding(start = 4.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Rounded.ArrowBack, contentDescription = "返回", tint = scheme.onSurface)
+                    Icon(
+                        Icons.Rounded.ArrowBack,
+                        contentDescription = "返回",
+                        tint = scheme.onSurface,
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
                 Text(
                     text = state.title,
                     modifier = Modifier.weight(1f),
-                    fontSize = 16.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurface,
                     maxLines = 1,
@@ -123,8 +140,8 @@ private fun LinkCategoryGrid(
         state = gridState,
         columns = GridCells.Fixed(com.github.tvbox.osc.mobile.ui.adaptive.posterColumns(maxWidth)),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 40.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 40.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         itemsIndexed(state.items, key = { index, item -> "${item.sourceKey}#${item.id}#$index" }) { _, item ->

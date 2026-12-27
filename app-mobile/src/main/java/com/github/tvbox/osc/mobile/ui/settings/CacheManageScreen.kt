@@ -862,7 +862,7 @@ private fun HeroActions(report: CacheReport?, busy: String?, onSmart: () -> Unit
             enabled = enabled,
             shape = RoundedCornerShape(14.dp),
             contentPadding = PaddingValues(horizontal = 12.dp),
-            modifier = Modifier.weight(1.3f).height(50.dp),
+            modifier = Modifier.weight(1.3f).height(48.dp),
         ) {
             if (busy == "smart") {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = scheme.onPrimary)
@@ -879,7 +879,7 @@ private fun HeroActions(report: CacheReport?, busy: String?, onSmart: () -> Unit
             contentPadding = PaddingValues(horizontal = 12.dp),
             border = BorderStroke(1.dp, scheme.outlineVariant),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
-            modifier = Modifier.weight(1f).height(50.dp),
+            modifier = Modifier.weight(1f).height(48.dp),
         ) {
             if (busy == "custom") {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)

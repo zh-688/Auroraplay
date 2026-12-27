@@ -35,6 +35,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -225,6 +227,15 @@ fun MobileRoot() {
     var vodLinkCategory by remember { mutableStateOf<Pair<String, com.github.tvbox.osc.mobile.ui.detail.VodLinkSpan>?>(null) }
     // 从链接列表点进详情：详情盖在列表上，返回先回列表，不退到首页
     var vodLinkUnderDetail by remember { mutableStateOf(false) }
+    // 分类页覆盖层进出转场（两段式挂载，同底弹层）：打开按页面前进几何整幅滑入，
+    // 关闭按页面返回几何整幅滑出；点进详情时立即让位（详情自己的转场盖过来），
+    // 详情退出回列表时直接落位不重播滑入，保留「退详情回列表」的原有观感。
+    var vodLinkMounted by remember { mutableStateOf(false) }
+    var vodLinkVisible by remember { mutableStateOf(false) }
+    var vodLinkShown by remember {
+        mutableStateOf<Pair<String, com.github.tvbox.osc.mobile.ui.detail.VodLinkSpan>?>(null)
+    }
+    var vodLinkWasUnderDetail by remember { mutableStateOf(false) }
     // 文件夹浏览页（搜索结果里的文件夹等）：返回时回到来的那页
     var browseOrigin by remember { mutableStateOf(Page.Search) }
 
@@ -1264,18 +1275,70 @@ fun MobileRoot() {
     }
 
     // 简介超链接的分类列表
-    vodLinkCategory?.takeIf { !(vodLinkUnderDetail && page == Page.Detail) }?.let { (sourceKey, span) ->
-        com.github.tvbox.osc.mobile.ui.detail.VodLinkCategoryScreen(
-            state = vodLinkState,
-            onBack = { vodLinkCategory = null; vodLinkUnderDetail = false },
-            onRetry = vodLinkVm::retry,
-            onLoadMore = vodLinkVm::loadMore,
-            onOpenItem = { item ->
-                // 列表留着，详情退出时回到这里
-                vodLinkUnderDetail = true
-                openVodItem(item.copy(sourceKey = item.sourceKey.ifEmpty { sourceKey }))
-            },
-        )
+    val vodLinkOpen = vodLinkCategory != null && !(vodLinkUnderDetail && page == Page.Detail)
+    LaunchedEffect(vodLinkOpen, vodLinkCategory, vodLinkUnderDetail, page) {
+        when {
+            vodLinkOpen -> {
+                vodLinkShown = vodLinkCategory
+                if (!vodLinkMounted) {
+                    vodLinkMounted = true
+                    if (vodLinkWasUnderDetail) {
+                        // 详情退出回列表：直接落位，不重播滑入
+                        vodLinkVisible = true
+                    } else {
+                        vodLinkVisible = false
+                        androidx.compose.runtime.withFrameNanos { }
+                        vodLinkVisible = true
+                    }
+                } else {
+                    vodLinkVisible = true
+                }
+                vodLinkWasUnderDetail = false
+            }
+            vodLinkCategory == null && vodLinkMounted -> {
+                // 关闭：先播滑出再卸载（退出期间保留最后一份参数渲染）
+                vodLinkVisible = false
+                vodLinkWasUnderDetail = false
+                kotlinx.coroutines.delay(AppMotion.Duration.toLong())
+                vodLinkMounted = false
+                vodLinkShown = null
+            }
+            vodLinkUnderDetail && page == Page.Detail -> {
+                // 点进详情：列表立即让位，详情转场自己盖过来；参数保留，退详情时回到列表
+                vodLinkMounted = false
+                vodLinkVisible = false
+                vodLinkWasUnderDetail = true
+            }
+        }
+    }
+    if (vodLinkMounted) {
+        vodLinkShown?.let { (sourceKey, _) ->
+            AnimatedVisibility(
+                visible = vodLinkVisible,
+                enter = slideInHorizontally(AppMotion.spec()) { it },
+                exit = slideOutHorizontally(AppMotion.spec()) { it },
+            ) {
+                com.github.tvbox.osc.mobile.ui.detail.VodLinkCategoryScreen(
+                    state = vodLinkState,
+                    onBack = {
+                        if (vodLinkCategory != null) {
+                            vodLinkCategory = null
+                            vodLinkUnderDetail = false
+                        }
+                    },
+                    onRetry = vodLinkVm::retry,
+                    onLoadMore = vodLinkVm::loadMore,
+                    onOpenItem = { item ->
+                        // 退出动画期间不再响应点选，避免关一半又进详情
+                        if (vodLinkCategory != null) {
+                            // 列表留着，详情退出时回到这里
+                            vodLinkUnderDetail = true
+                            openVodItem(item.copy(sourceKey = item.sourceKey.ifEmpty { sourceKey }))
+                        }
+                    },
+                )
+            }
+        }
     }
 
     storagePrompt?.let { prompt ->

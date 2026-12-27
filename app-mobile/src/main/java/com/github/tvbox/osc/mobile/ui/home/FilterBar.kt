@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -32,14 +30,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +58,10 @@ import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.data.FilterGroup
 import com.github.tvbox.osc.mobile.data.FilterOption
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperSurface
+import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
+import com.github.tvbox.osc.mobile.ui.wallpaper.textColor
+import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** 选项超过这个数就在弹窗里选 */
 private const val EXPAND_OPTION_THRESHOLD = 5
@@ -195,19 +193,45 @@ private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(12.dp)
     val isLight = scheme.surface.luminance() > 0.5f
-    val jellyBg = if (selected) scheme.primary.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.12f)
-    val jellyBorder = if (selected) scheme.primary.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.32f)
+    // 壁纸下走半透明果冻底+描边（同 CategoryBar 分类 chip）：浅色主题壁纸下
+    // 原来 unselected 底是全透明，只剩描边浮在壁纸上，与分类 chip 不一致
+    val wallpaper by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state
+        .collectAsStateWithLifecycle()
+    val hasWallpaper = wallpaper.isActive
+    val useLightText = wallpaper.useLightText
+    val jellyBg = when {
+        hasWallpaper && selected ->
+            if (useLightText) Color.White.copy(alpha = 0.38f) else Color.Black.copy(alpha = 0.35f)
+        hasWallpaper ->
+            if (useLightText) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.12f)
+        selected -> scheme.primary.copy(alpha = 0.22f)
+        else -> Color.White.copy(alpha = 0.12f)
+    }
+    val jellyBorder = when {
+        hasWallpaper && selected ->
+            if (useLightText) Color.White.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.45f)
+        hasWallpaper ->
+            if (useLightText) Color.White.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.35f)
+        selected -> scheme.primary.copy(alpha = 0.55f)
+        else -> Color.White.copy(alpha = 0.32f)
+    }
     val topLight = Color.White.copy(alpha = if (selected) 0.32f else 0.2f)
+    val textColor = when {
+        hasWallpaper && selected -> if (useLightText) Color.Black.copy(alpha = 0.87f) else Color.White
+        hasWallpaper -> wallpaper.textColor()
+        selected -> scheme.onPrimaryContainer
+        else -> scheme.onSurface
+    }
     Box(
         Modifier
             .clip(shape)
             .then(
-                if (isLight) {
-                    Modifier.background(if (selected) scheme.primaryContainer else wallpaperSurface(scheme.surface))
+                if (!hasWallpaper && isLight) {
+                    Modifier.background(if (selected) scheme.primaryContainer else scheme.surface)
                 } else {
                     Modifier.background(
                         Brush.linearGradient(
-                            colors = listOf(topLight, jellyBg),
+                            colorStops = arrayOf(0f to topLight, 0.7f to jellyBg),
                             start = Offset.Zero,
                             end = Offset.Infinite,
                         ),
@@ -216,7 +240,7 @@ private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
             )
             .border(
                 width = if (selected) 1.dp else 0.8.dp,
-                color = if (isLight) {
+                color = if (!hasWallpaper && isLight) {
                     if (selected) scheme.primary else scheme.outlineVariant
                 } else {
                     jellyBorder
@@ -233,7 +257,7 @@ private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
             ),
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+            color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -241,7 +265,7 @@ private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 /** 单个筛选组的弹窗：流式排列，点中即选中并关闭 */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FilterGroupSheet(
     group: FilterGroup,
@@ -249,63 +273,15 @@ fun FilterGroupSheet(
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // 壁纸模式下页面的 surface 是透明的：面板要换回原主题配色，不然底色透明、字和壁纸叠在一起
-    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
-    val scheme = MaterialTheme.colorScheme
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = scheme.surface,
-        dragHandle = null,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-    ) {
+    // 壁纸模式下页面的 surface 是透明的：面板由 AppBottomSheet 恢复原主题实底
+    com.github.tvbox.osc.mobile.ui.anim.AppBottomSheet(onDismiss = onDismiss) { close ->
         Column(Modifier.fillMaxWidth()) {
-            Box(
-                Modifier
-                    .padding(vertical = 12.dp)
-                    .width(40.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(scheme.onSurfaceVariant.copy(alpha = 0.3f))
-                    .align(Alignment.CenterHorizontally),
-            )
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = group.name.ifEmpty { "全部筛选" },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = "共 ${group.options.size} 个",
-                    fontSize = 12.sp,
-                    color = scheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    Icons.Rounded.Close,
-                    contentDescription = "关闭",
-                    tint = scheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .size(22.dp)
-                        .clickable(onClick = onDismiss),
-                )
-            }
             BoxWithConstraints(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             ) {
                 val spacing = 10.dp
                 val columns = ((maxWidth + spacing) / 108.dp).toInt().coerceIn(2, 5)
@@ -324,13 +300,12 @@ fun FilterGroupSheet(
                             option = option,
                             selected = option.value == currentValue,
                             width = cellWidth,
-                            onClick = { onPick(option.value) },
+                            onClick = { close { onPick(option.value) } },
                         )
                     }
                 }
             }
         }
-    }
     }
 }
 

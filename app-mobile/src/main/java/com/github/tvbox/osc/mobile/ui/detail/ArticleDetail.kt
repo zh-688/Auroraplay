@@ -78,7 +78,8 @@ fun ArticleDetailPage(
             Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                .height(56.dp)
+                .padding(start = 4.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
@@ -86,13 +87,14 @@ fun ArticleDetailPage(
                     Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "返回",
                     tint = scheme.onSurface,
+                    modifier = Modifier.size(24.dp),
                 )
             }
             Text(
                 text = title,
                 modifier = Modifier.weight(1f),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

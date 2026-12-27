@@ -87,6 +87,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 
 /*
  * 设置 → 日志与诊断。
@@ -253,8 +254,10 @@ fun LogSettingScreen(onBack: () -> Unit) {
     }
 
     if (confirmClearAll) {
+        BaseThemeOverlay {
         AlertDialog(
             onDismissRequest = { confirmClearAll = false },
+            containerColor = MaterialTheme.colorScheme.surface,
             title = { Text("清空全部日志？") },
             text = { Text("崩溃日志和运行日志都会被删除，且无法恢复。", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
@@ -267,11 +270,14 @@ fun LogSettingScreen(onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { confirmClearAll = false }) { Text("取消") } },
         )
+        }
     }
 
     if (confirmDeleteSelected) {
+        BaseThemeOverlay {
         AlertDialog(
             onDismissRequest = { confirmDeleteSelected = false },
+            containerColor = MaterialTheme.colorScheme.surface,
             title = { Text("删除这份日志？") },
             text = { Text("删除后无法恢复，分享前请确认是否还需要它。", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
@@ -281,6 +287,7 @@ fun LogSettingScreen(onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { confirmDeleteSelected = false }) { Text("取消") } },
         )
+        }
     }
 }
 

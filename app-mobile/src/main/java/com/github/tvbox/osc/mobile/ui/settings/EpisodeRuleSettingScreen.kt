@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.data.EpisodeNumber
 import com.github.tvbox.osc.mobile.data.EpisodeRule
 import com.github.tvbox.osc.mobile.data.EpisodeRules
+import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 
 /** 集号匹配规则：上面是自定义规则（可无限添加），下面是预制规则和自动兜底的说明。 */
 @Composable
@@ -108,8 +109,10 @@ fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
             if (pattern.isBlank() || sample.isBlank()) null
             else EpisodeNumber.test(EpisodeRules.create(name, pattern.trim()), sample)
         }
+        BaseThemeOverlay {
         AlertDialog(
             onDismissRequest = { editorOpen = false },
+            containerColor = MaterialTheme.colorScheme.surface,
             title = { Text(if (original == null) "添加集号规则" else "编辑集号规则") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -154,5 +157,6 @@ fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
                 }) { Text("保存") }
             },
         )
+        }
     }
 }

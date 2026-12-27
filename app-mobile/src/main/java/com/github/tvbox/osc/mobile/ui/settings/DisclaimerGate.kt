@@ -105,7 +105,7 @@ fun DisclaimerGate(onAccept: () -> Unit, onDecline: () -> Unit) {
 private fun GateButtons(onAccept: () -> Unit, onDecline: () -> Unit, stacked: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val accept: @Composable (Modifier) -> Unit = { m ->
-        Button(onClick = onAccept, shape = RoundedCornerShape(16.dp), modifier = m.height(52.dp)) {
+        Button(onClick = onAccept, shape = RoundedCornerShape(16.dp), modifier = m.height(50.dp)) {
             Text("同意并继续", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
     }
@@ -115,7 +115,7 @@ private fun GateButtons(onAccept: () -> Unit, onDecline: () -> Unit, stacked: Bo
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(1.dp, scheme.outlineVariant),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.onSurface),
-            modifier = m.height(52.dp),
+            modifier = m.height(50.dp),
         ) { Text("不同意并退出", fontSize = 15.sp, fontWeight = FontWeight.Medium) }
     }
     if (stacked) {

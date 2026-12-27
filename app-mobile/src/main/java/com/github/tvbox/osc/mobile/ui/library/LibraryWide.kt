@@ -756,6 +756,7 @@ private fun CinemaScaffoldBody(
                 statusTop = statusTop,
                 onToggleEdit = onToggleEdit,
                 onClearAll = onClearAll,
+                onWallpaper = onWallpaper,
             )
             SelectionDock(
                 visible = editing && !isEmpty,
@@ -868,6 +869,7 @@ private fun BoxScope.CinemaTopBar(
     statusTop: Dp,
     onToggleEdit: () -> Unit,
     onClearAll: () -> Unit,
+    onWallpaper: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val bg = scheme.background
@@ -881,7 +883,9 @@ private fun BoxScope.CinemaTopBar(
                 // 底色连状态栏那一截一起盖住，滚上去的海报不会从状态栏底下透出来
                 val a = collapse.value
                 if (a > 0f) {
-                    drawRect(bg.copy(alpha = 0.97f * a))
+                    // 壁纸激活时不画实底（bg 的 RGB 保留、alpha 被 copy 拉回 0.97 会整块盖住壁纸），
+                    // 只留底部分隔线；无壁纸保持原实底
+                    if (!onWallpaper) drawRect(bg.copy(alpha = 0.97f * a))
                     drawRect(line.copy(alpha = 0.40f * a), topLeft = Offset(0f, size.height - 1f), size = Size(size.width, 1f))
                 }
             }

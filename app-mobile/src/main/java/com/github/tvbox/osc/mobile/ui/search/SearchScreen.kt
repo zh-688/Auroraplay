@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -45,39 +44,36 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.CallMerge
-import androidx.compose.material.icons.outlined.Celebration
-import androidx.compose.material.icons.outlined.ChildCare
-import androidx.compose.material.icons.outlined.Clear
-import androidx.compose.material.icons.outlined.ClearAll
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.DashboardCustomize
-import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.LiveTv
-import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SearchOff
-import androidx.compose.material.icons.outlined.Source
-import androidx.compose.material.icons.outlined.Title
-import androidx.compose.material.icons.outlined.Tv
-import androidx.compose.material.icons.outlined.ViewAgenda
-import androidx.compose.material.icons.outlined.ViewCompact
-import androidx.compose.material.icons.outlined.ViewList
-import androidx.compose.material.icons.outlined.ViewSidebar
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.CallMerge
+import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.ChildCare
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.ClearAll
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.DashboardCustomize
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Source
+import androidx.compose.material.icons.rounded.Title
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.ViewCompact
+import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.automirrored.rounded.ViewSidebar
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -116,6 +112,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.anim.AppBottomSheet
 import com.github.tvbox.osc.mobile.data.SearchUiState
 import com.github.tvbox.osc.mobile.data.SearchViewModel
 import com.github.tvbox.osc.mobile.data.TrendingItem
@@ -257,7 +254,7 @@ private fun SearchTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ToolbarIconButton(onClick = onBack) {
-            Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = scheme.onSurface, modifier = Modifier.size(22.dp))
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回", tint = scheme.onSurface, modifier = Modifier.size(22.dp))
         }
         Box(
             Modifier
@@ -295,7 +292,7 @@ private fun SearchTopBar(
                             Box(Modifier.align(Alignment.CenterEnd)) {
                                 ToolbarIconButton(onClick = onClear) {
                                     Icon(
-                                        Icons.Outlined.Clear,
+                                        Icons.Rounded.Clear,
                                         contentDescription = "清空",
                                         tint = scheme.onSurface,
                                         modifier = Modifier.size(20.dp),
@@ -311,10 +308,10 @@ private fun SearchTopBar(
             )
         }
         ToolbarIconButton(onClick = onOpenFilter) {
-            Icon(Icons.Outlined.FilterList, contentDescription = "指定搜索源", tint = scheme.onSurface, modifier = Modifier.size(21.dp))
+            Icon(Icons.Rounded.FilterList, contentDescription = "指定搜索源", tint = scheme.onSurface, modifier = Modifier.size(22.dp))
         }
         ToolbarIconButton(onClick = onSubmit) {
-            Icon(Icons.Outlined.Search, contentDescription = "搜索", tint = scheme.onSurface, modifier = Modifier.size(21.dp))
+            Icon(Icons.Rounded.Search, contentDescription = "搜索", tint = scheme.onSurface, modifier = Modifier.size(22.dp))
         }
         if (state.hasKeyword && state.tabs.isNotEmpty()) {
             if (isLandscape) {
@@ -325,19 +322,19 @@ private fun SearchTopBar(
                     },
                 ) {
                     Icon(
-                        if (sideBySide) Icons.Outlined.ViewAgenda else Icons.Outlined.ViewSidebar,
+                        if (sideBySide) Icons.Rounded.ViewAgenda else Icons.AutoMirrored.Rounded.ViewSidebar,
                         contentDescription = if (sideBySide) "切换到上下布局" else "切换到左右布局",
                         tint = scheme.onSurface,
-                        modifier = Modifier.size(21.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
             ToolbarIconButton(onClick = onToggleViewMode) {
                 Icon(
-                    if (state.resultViewMode == 0) Icons.Outlined.ViewList else Icons.Outlined.GridView,
+                    if (state.resultViewMode == 0) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
                     contentDescription = if (state.resultViewMode == 0) "切换到列表视图" else "切换到网格视图",
                     tint = scheme.onSurface,
-                    modifier = Modifier.size(21.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
         }
@@ -401,7 +398,7 @@ private fun SuggestionsOverlay(state: SearchUiState, vm: SearchViewModel) {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
-                                    Icons.Outlined.Search,
+                                    Icons.Rounded.Search,
                                     contentDescription = null,
                                     tint = scheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
@@ -415,7 +412,7 @@ private fun SuggestionsOverlay(state: SearchUiState, vm: SearchViewModel) {
                                     modifier = Modifier.weight(1f),
                                 )
                                 Icon(
-                                    Icons.Outlined.CallMerge,
+                                    Icons.AutoMirrored.Rounded.CallMerge,
                                     contentDescription = null,
                                     tint = scheme.onSurfaceVariant.copy(alpha = 0.5f),
                                     modifier = Modifier.size(16.dp).rotate(-45f),
@@ -463,7 +460,7 @@ private fun PortraitTrendingView(state: SearchUiState, vm: SearchViewModel, conf
                                 .clickable(onClick = confirmClear),
                         ) {
                             Icon(
-                                Icons.Outlined.ClearAll,
+                                Icons.Rounded.ClearAll,
                                 contentDescription = "清空",
                                 tint = scheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp),
@@ -679,10 +676,10 @@ private fun TrendingContent(items: List<TrendingItem>, vm: SearchViewModel, view
 }
 
 private fun trendingViewIcon(mode: Int): ImageVector = when (mode) {
-    0 -> Icons.Outlined.GridView
-    1 -> Icons.Outlined.ViewList
-    2 -> Icons.Outlined.ViewCompact
-    else -> Icons.Outlined.Title
+    0 -> Icons.Rounded.GridView
+    1 -> Icons.AutoMirrored.Rounded.ViewList
+    2 -> Icons.Rounded.ViewCompact
+    else -> Icons.Rounded.Title
 }
 
 private fun trendingViewTooltip(mode: Int) = when (mode) {
@@ -746,7 +743,7 @@ private fun TrendingGridCard(item: TrendingItem, vm: SearchViewModel) {
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Outlined.Movie,
+                            Icons.Rounded.Movie,
                             contentDescription = null,
                             tint = scheme.onSurfaceVariant,
                             modifier = Modifier.size(32.dp),
@@ -900,7 +897,7 @@ private fun CoverBox(
             )
         } else {
             Icon(
-                Icons.Outlined.LiveTv,
+                Icons.Rounded.LiveTv,
                 contentDescription = null,
                 tint = scheme.onSurfaceVariant,
                 modifier = Modifier.size(iconSize).align(Alignment.Center),
@@ -915,7 +912,7 @@ private fun TrendingFailureView(onReload: () -> Unit, modifier: Modifier = Modif
     Box(modifier, contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                Icons.Outlined.CloudOff,
+                Icons.Rounded.CloudOff,
                 contentDescription = null,
                 tint = scheme.onSurfaceVariant,
                 modifier = Modifier.size(64.dp),
@@ -954,7 +951,7 @@ private fun LandscapeTrendingView(state: SearchUiState, vm: SearchViewModel, con
                     Text("搜索历史", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     IconButton(onClick = confirmClear, modifier = Modifier.size(32.dp)) {
                         Icon(
-                            Icons.Outlined.ClearAll,
+                            Icons.Rounded.ClearAll,
                             contentDescription = "清空",
                             tint = scheme.secondary,
                             modifier = Modifier.size(20.dp),
@@ -970,10 +967,10 @@ private fun LandscapeTrendingView(state: SearchUiState, vm: SearchViewModel, con
                     SidebarSelectorRow(
                         label = label,
                         icon = when (cat) {
-                            1 -> Icons.Outlined.Movie
-                            2 -> Icons.Outlined.Tv
-                            3 -> Icons.Outlined.Celebration
-                            else -> Icons.Outlined.ChildCare
+                            1 -> Icons.Rounded.Movie
+                            2 -> Icons.Rounded.Tv
+                            3 -> Icons.Rounded.Celebration
+                            else -> Icons.Rounded.ChildCare
                         },
                         selected = state.trendingCat == cat,
                         onClick = { vm.selectTrendingCat(cat) },
@@ -985,7 +982,7 @@ private fun LandscapeTrendingView(state: SearchUiState, vm: SearchViewModel, con
                 state.trending.groups.forEach { group ->
                     SidebarSelectorRow(
                         label = group.label,
-                        icon = Icons.Outlined.DashboardCustomize,
+                        icon = Icons.Rounded.DashboardCustomize,
                         selected = state.trendingGroupKey == group.key,
                         onClick = { vm.selectTrendingGroup(group.key) },
                     )
@@ -994,10 +991,10 @@ private fun LandscapeTrendingView(state: SearchUiState, vm: SearchViewModel, con
             Spacer(Modifier.height(12.dp))
             SidebarCard(title = "视图模式") {
                 val chips = listOf(
-                    Triple(Icons.Outlined.GridView, "网格", 0),
-                    Triple(Icons.Outlined.ViewList, "列表", 1),
-                    Triple(Icons.Outlined.ViewCompact, "紧凑", 2),
-                    Triple(Icons.Outlined.Title, "标题", 3),
+                    Triple(Icons.Rounded.GridView, "网格", 0),
+                    Triple(Icons.AutoMirrored.Rounded.ViewList, "列表", 1),
+                    Triple(Icons.Rounded.ViewCompact, "紧凑", 2),
+                    Triple(Icons.Rounded.Title, "标题", 3),
                 )
                 chips.chunked(2).forEach { rowChips ->
                     Row(
@@ -1191,7 +1188,7 @@ private fun EmptyResultsView(message: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                Icons.Outlined.SearchOff,
+                Icons.Rounded.SearchOff,
                 contentDescription = null,
                 tint = scheme.onSurfaceVariant,
                 modifier = Modifier.size(64.dp),
@@ -1240,7 +1237,7 @@ private fun SourceRail(state: SearchUiState, vm: SearchViewModel, modifier: Modi
                     ) {
                         if (isAll) {
                             Icon(
-                                Icons.Outlined.Layers,
+                                Icons.Rounded.Layers,
                                 contentDescription = null,
                                 tint = if (selected) scheme.onPrimaryContainer else scheme.primary,
                                 modifier = Modifier.size(16.dp),
@@ -1302,7 +1299,7 @@ private fun ResultsContent(
         items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
-                    Icons.Outlined.SearchOff,
+                    Icons.Rounded.SearchOff,
                     contentDescription = null,
                     tint = scheme.onSurfaceVariant,
                     modifier = Modifier.size(64.dp),
@@ -1377,7 +1374,7 @@ private fun ResultGridCard(
                 )
             } else {
                 Icon(
-                    Icons.Outlined.Movie,
+                    Icons.Rounded.Movie,
                     contentDescription = null,
                     tint = scheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp).align(Alignment.Center),
@@ -1426,7 +1423,7 @@ private fun ResultGridCard(
                         .padding(4.dp),
                 ) {
                     Icon(
-                        Icons.Outlined.FolderOpen,
+                        Icons.Rounded.FolderOpen,
                         contentDescription = null,
                         tint = scheme.onPrimary,
                         modifier = Modifier.size(12.dp),
@@ -1480,7 +1477,7 @@ private fun ResultListCard(
                     )
                 } else {
                     Icon(
-                        Icons.Outlined.Movie,
+                        Icons.Rounded.Movie,
                         contentDescription = null,
                         tint = scheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Center),
@@ -1496,7 +1493,7 @@ private fun ResultListCard(
                             .padding(4.dp),
                     ) {
                         Icon(
-                            Icons.Outlined.FolderOpen,
+                            Icons.Rounded.FolderOpen,
                             contentDescription = null,
                             tint = scheme.onPrimary,
                             modifier = Modifier.size(12.dp),
@@ -1572,7 +1569,7 @@ private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOp
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.Source, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Source, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("站源", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(8.dp))
@@ -1607,7 +1604,7 @@ private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOp
                     ) {
                         if (isAll) {
                             Icon(
-                                Icons.Outlined.Layers,
+                                Icons.Rounded.Layers,
                                 contentDescription = null,
                                 tint = if (selected) scheme.onPrimaryContainer else scheme.primary,
                                 modifier = Modifier.size(16.dp),
@@ -1644,7 +1641,7 @@ private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOp
     }
 }
 
-// ---- 指定搜索源弹窗：自绘底部面板，0.78 屏高贴底 ----
+// ---- 指定搜索源弹窗：统一底弹层外壳（透明遮罩、无标题无叉），0.78 屏高贴底 ----
 
 @Composable
 private fun SourceFilterSheet(
@@ -1664,60 +1661,27 @@ private fun SourceFilterSheet(
     }
     val filtered = if (query.isBlank()) sources else sources.filter { it.second.contains(query, ignoreCase = true) }
 
-    androidx.activity.compose.BackHandler(enabled = true) { onDismiss() }
-
-    // 半透明遮罩 + 贴底面板
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.35f))
-            .clickable(
-                indication = null,
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-            ) { onDismiss() },
-    ) {
+    // 点空白/返回关闭（AppBottomSheet 自带），无下滑手势
+    AppBottomSheet(onDismiss = onDismiss) {
         Column(
             Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(sheetHeight)
-                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                .background(scheme.background)
-                .clickable(
-                    indication = null,
-                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                ) { /* 拦截点击，不透传到遮罩 */ },
+                .height(sheetHeight),
         ) {
-            // 拖动指示条
-            Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier
-                        .size(width = 40.dp, height = 4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(scheme.onSurfaceVariant.copy(alpha = 0.3f)),
-                )
-            }
-            // 标题栏
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "指定搜索源",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = "关闭")
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            // 全选 / 全不选
+            Spacer(Modifier.height(4.dp))
+            // 全选 / 全不选：填充式，不再描边
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                OutlinedButton(onClick = onSelectAll, modifier = Modifier.weight(1f)) { Text("全选") }
+                FilledTonalButton(
+                    onClick = onSelectAll,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                ) { Text("全选") }
                 Spacer(Modifier.width(12.dp))
-                OutlinedButton(onClick = onDeselectAll, modifier = Modifier.weight(1f)) { Text("全不选") }
+                FilledTonalButton(
+                    onClick = onDeselectAll,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                ) { Text("全不选") }
             }
             Spacer(Modifier.height(12.dp))
             // 源过滤输入框
@@ -1730,7 +1694,7 @@ private fun SourceFilterSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    Icons.Outlined.Search,
+                    Icons.Rounded.Search,
                     contentDescription = null,
                     tint = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 12.dp).size(20.dp),
@@ -1757,7 +1721,7 @@ private fun SourceFilterSheet(
                                 }
                                 if (query.isNotEmpty()) {
                                     Icon(
-                                        Icons.Outlined.Clear,
+                                        Icons.Rounded.Clear,
                                         contentDescription = "清空",
                                         tint = scheme.onSurfaceVariant,
                                         modifier = Modifier
@@ -1822,8 +1786,7 @@ private fun SourceFilterSheet(
                 Modifier
                     .fillMaxWidth()
                     .background(scheme.surfaceContainerHighest.copy(alpha = 0.3f))
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .navigationBarsPadding(),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {

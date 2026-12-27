@@ -26,8 +26,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
@@ -69,7 +69,7 @@ fun HomeTopBar(
             .background(wallpaperSurface(scheme.background))
             .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
             .height(TopBarHeight)
-            .padding(horizontal = 16.dp),
+            .padding(start = 16.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val hasLogo = logoUrl.isNotBlank()
@@ -131,33 +131,40 @@ fun HomeTopBar(
                 modifier = Modifier.basicMarquee(velocity = 30.dp),
             )
         }
-        Icon(
-            Icons.Rounded.Search,
-            contentDescription = "搜索",
-            tint = scheme.onSurfaceVariant,
-            modifier = Modifier
-                .size(24.dp)
-                .clickable(onClick = onSearch),
-        )
-        Spacer(Modifier.width(16.dp))
-        Icon(
-            Icons.Outlined.History,
-            contentDescription = "播放历史",
-            tint = scheme.onSurfaceVariant,
-            modifier = Modifier
-                .size(24.dp)
-                .clickable(onClick = onHistory),
-        )
-        Spacer(Modifier.width(16.dp))
-        Icon(
-            Icons.Outlined.FavoriteBorder,
-            contentDescription = "我的收藏",
-            tint = scheme.onSurfaceVariant,
-            modifier = Modifier
-                .size(24.dp)
-                .clickable(onClick = onFavorite),
-        )
-        Spacer(Modifier.width(4.dp))
+        // 三图标统一 40x40 点击区（图标 24 居中），中心距与原 24+16 间距一致
+        Box(
+            Modifier.size(40.dp).clickable(onClick = onSearch),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.Search,
+                contentDescription = "搜索",
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Box(
+            Modifier.size(40.dp).clickable(onClick = onHistory),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.History,
+                contentDescription = "播放历史",
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Box(
+            Modifier.size(40.dp).clickable(onClick = onFavorite),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.FavoriteBorder,
+                contentDescription = "我的收藏",
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+        }
     }
 }
 

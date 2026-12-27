@@ -101,6 +101,7 @@ private fun InputDialog(state: ActionDialogState) {
     LaunchedEffect(state.id) { MobileActionHandler.startPolling(state.id) }
 
     AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = {
             if (canceledOnTouchOutside) MobileActionHandler.cancel(state.id)
         },
@@ -248,6 +249,7 @@ private fun MultiInputDialog(state: ActionDialogState) {
     var dragFrom by remember { mutableFloatStateOf(0f) }
 
     AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = { MobileActionHandler.cancel(state.id) },
         title = { Text(title) },
         text = {
@@ -364,6 +366,7 @@ private fun MenuDialog(state: ActionDialogState) {
     val options = parseMenuOptions(config.getAsJsonArray("option"))
     var selected by remember(state.id) { mutableIntStateOf(config.int("selectedIndex", -1)) }
     AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = { MobileActionHandler.cancel(state.id) },
         title = { Text(config.str("title").ifEmpty { "选择" }) },
         text = {
@@ -413,6 +416,7 @@ private fun SelectDialog(state: ActionDialogState) {
         }
     }
     AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = { MobileActionHandler.cancel(state.id) },
         title = { Text(config.str("title").ifEmpty { "多选" }) },
         text = {
@@ -459,6 +463,7 @@ private fun MsgBoxDialog(state: ActionDialogState) {
     val imageUrl = config.str("imageUrl")
     val message = config.str("htmlMsg").replace(Regex("<[^>]*>"), "").ifEmpty { config.str("msg") }
     AlertDialog(
+        containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = { MobileActionHandler.cancel(state.id) },
         title = { Text(config.str("title").ifEmpty { "消息" }) },
         text = {

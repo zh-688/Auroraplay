@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -70,7 +68,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -86,6 +83,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.anim.AppBottomSheet
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Refresh
@@ -98,8 +96,6 @@ import com.github.tvbox.osc.mobile.ui.component.rememberReorderableLazyListState
 import com.github.tvbox.osc.mobile.ui.component.reorderDragHandle
 import com.github.tvbox.osc.mobile.ui.local.LocalConfig
 import com.github.tvbox.osc.mobile.ui.local.rememberLocalScriptMultiPicker
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
@@ -838,20 +834,12 @@ private fun CustomSourcesManagerDialog(
         onRefresh(false) { records = LocalScriptSourceStore.records() }
     }
 
-    BaseThemeOverlay {
+    // 标题含目录路径说明，保留标题文字；无关闭叉，点空白/返回/「完成」关闭，遮罩不压暗
+    AppBottomSheet(onDismiss = onDismiss) { close ->
         val scheme = MaterialTheme.colorScheme
-        val sheetColor = if (scheme.background.luminance() < 0.5f) scheme.surface else Color.White
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val maxSheetHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.85f)
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
-            containerColor = sheetColor,
-            // 默认 insets 会随面板位置增减顶部留白，高面板回弹时高度与锚点互相触发导致无限跳动
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        ) {
-            Column(Modifier.fillMaxWidth().heightIn(max = maxSheetHeight)) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(max = maxSheetHeight)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -901,7 +889,7 @@ private fun CustomSourcesManagerDialog(
                 }
                 if (records.isEmpty()) {
                     Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 40.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 40.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Icon(
@@ -919,7 +907,7 @@ private fun CustomSourcesManagerDialog(
                         modifier = Modifier
                             .weight(1f, fill = false)
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = 16.dp),
                         contentPadding = PaddingValues(bottom = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -950,19 +938,17 @@ private fun CustomSourcesManagerDialog(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.End,
                 ) {
                     Button(
-                        onClick = onDismiss,
-                        modifier = Modifier.height(46.dp).width(120.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        onClick = { close {} },
+                        modifier = Modifier.height(50.dp).width(120.dp),
+                        shape = RoundedCornerShape(16.dp),
                     ) {
                         Text("完成", fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
-            }
         }
 
         editing?.let { record ->
@@ -1303,20 +1289,13 @@ private fun SourceFormSheet(
     onConfirm: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    BaseThemeOverlay {
+    // 标题+副标题说明保留；无关闭叉，点空白/返回/「取消」关闭，遮罩不压暗。
+    // 确认成功由父级直接卸载（校验失败要留在面板里），不播退出动画，与原先一致。
+    AppBottomSheet(onDismiss = onDismiss) { close ->
         val scheme = MaterialTheme.colorScheme
-        val sheetColor = if (scheme.background.luminance() < 0.5f) scheme.surface else Color.White
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val maxSheetHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.85f)
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
-            containerColor = sheetColor,
-            // 默认 insets 会随面板位置增减顶部留白，高面板回弹时高度与锚点互相触发导致无限跳动
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        ) {
-            Column(Modifier.fillMaxWidth().heightIn(max = maxSheetHeight)) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(max = maxSheetHeight)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     Text(
                         title,
                         fontSize = 19.sp,
@@ -1331,7 +1310,7 @@ private fun SourceFormSheet(
                     Modifier
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     content()
@@ -1341,27 +1320,25 @@ private fun SourceFormSheet(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f).height(46.dp),
+                        onClick = { close {} },
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(16.dp),
                     ) {
                         Text("取消", fontSize = 14.sp, color = scheme.onSurfaceVariant)
                     }
                     Button(
                         onClick = onConfirm,
-                        modifier = Modifier.weight(1f).height(46.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).height(50.dp),
+                        shape = RoundedCornerShape(16.dp),
                     ) {
                         Text(confirmLabel, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
-            }
         }
     }
 }

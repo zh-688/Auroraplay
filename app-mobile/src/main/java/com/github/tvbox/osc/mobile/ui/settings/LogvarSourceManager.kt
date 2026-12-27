@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 
 /** 同一份管理界面用于设置页和搜索面板，保存后立即生效。 */
 @Composable
@@ -68,8 +69,10 @@ internal fun LogvarSourceManager(onChanged: () -> Unit = {}) {
         var name by remember(original) { mutableStateOf(original?.name.orEmpty()) }
         var url by remember(original) { mutableStateOf(original?.url.orEmpty()) }
         var error by remember { mutableStateOf<String?>(null) }
+        BaseThemeOverlay {
         AlertDialog(
             onDismissRequest = { editorOpen = false },
+            containerColor = MaterialTheme.colorScheme.surface,
             title = { Text(if (original == null) "添加 LogVar 地址" else "编辑 LogVar 地址") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -100,13 +103,16 @@ internal fun LogvarSourceManager(onChanged: () -> Unit = {}) {
                 }) { Text("保存") }
             },
         )
+        }
     }
 }
 
 @Composable
 internal fun LogvarSourceManageDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
+    BaseThemeOverlay {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = { Text("LogVar 弹幕接口管理") },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
@@ -115,4 +121,5 @@ internal fun LogvarSourceManageDialog(onChanged: () -> Unit, onDismiss: () -> Un
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("完成") } },
     )
+    }
 }
