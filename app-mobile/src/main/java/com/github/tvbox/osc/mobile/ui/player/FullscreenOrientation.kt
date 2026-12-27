@@ -41,6 +41,7 @@ internal fun rememberFullscreenRotation(
     fullscreen: Boolean,
     videoAspect: Float,
     exiting: Boolean = false,
+    exitRotate: Boolean = true,
 ): () -> Unit {
     val activity = LocalActivity.current
     if ((!fullscreen && !exiting) || activity == null) return {}
@@ -59,7 +60,9 @@ internal fun rememberFullscreenRotation(
     }
     // 对照紫映 enterFullscreen 里同步 setRequestedOrientation：SideEffect 在组合提交时
     // 立即写方向，不等 LaunchedEffect 的下一帧协程，转屏与隐藏系统栏同帧起步。
-    SideEffect { activity.requestedOrientation = requested }
+    // 退出保持期前两帧不写方向：等控件藏匿帧呈现后再请求竖屏，否则系统
+    // 转屏画面会把还画着的全屏按钮一起缩放旋转（见 DetailScreen exitRotate）
+    SideEffect { if (!exiting || exitRotate) activity.requestedOrientation = requested }
     return {
         orientation = if (activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
             FullscreenOrientation.LANDSCAPE

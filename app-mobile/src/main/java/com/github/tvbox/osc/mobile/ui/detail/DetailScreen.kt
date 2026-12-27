@@ -275,6 +275,14 @@ fun DetailScreen(
     // 布局（幕布盖住落回那一下）。紫映退出靠独立窗口+系统动画天然如此，
     // 单窗口要自己保持这一段。横屏详情/平板进的全屏退出不转屏，不走保持期。
     var exitHold by remember { mutableStateOf(false) }
+    // 退出转屏的起步开关：保持期先藏控件、等两帧画完才置 true 请求竖屏。
+    // 旧思路只治落回小窗那一帧，但保持期里全屏控件一直画着，系统转屏动画
+    // 带着整个窗口表面缩放旋转，按钮就在动画里随画面缩小——藏匿时序再准
+    // 也治不了已经画进转屏画面的按钮。紫映退出时 hideControl 与缩布局同
+    // 一调用完成，转屏画面里根本没有全屏按钮。拾光对应做法：点退出先
+    // snap 藏掉全部控件（chromeSuppressed），等两帧确认藏匿帧已呈现，
+    // 再请求方向，转屏画面只剩纯视频。
+    var exitRotate by remember { mutableStateOf(false) }
     var enteredFromPortrait by remember { mutableStateOf(true) }
     fun setFullscreen(value: Boolean) {
         // 保持期转屏中忽略切换，等落回详情再响应
@@ -293,8 +301,14 @@ fun DetailScreen(
     }
     LaunchedEffect(exitHold) {
         if (exitHold) {
+            // 等藏匿帧真正呈现两帧，再放行方向请求（见 exitRotate 说明）
+            androidx.compose.runtime.withFrameNanos { }
+            androidx.compose.runtime.withFrameNanos { }
+            exitRotate = true
             kotlinx.coroutines.delay(900)
             exitHold = false
+        } else {
+            exitRotate = false
         }
     }
     // 保持期的渲染判定必须同步：转回竖屏的第一帧若仍按 exitHold 渲染，
@@ -390,7 +404,7 @@ fun DetailScreen(
         }
     }
 
-    val rotateFullscreen = rememberFullscreenRotation(fullscreen, session.videoAspect, exiting = exitHold)
+    val rotateFullscreen = rememberFullscreenRotation(fullscreen, session.videoAspect, exiting = exitHold, exitRotate = exitRotate)
 
     // 返回键由详情页自己收口：全屏先退全屏，再按一次才关详情（否则会被外层直接关页）
     // 退出保持期（转屏中）吞掉返回，等落回详情再响应，免得转一半关页
@@ -494,6 +508,7 @@ fun DetailScreen(
             PlayerHost(
                 session = session,
                 fullscreen = fullscreen || holdActive,
+                chromeSuppressed = holdActive,
                 poster = state.info?.pic.orEmpty(),
                 resolving = state.resolving,
                 canPlay = state.currentSource?.episodes.orEmpty().isNotEmpty(),
@@ -763,6 +778,7 @@ fun DetailScreen(
         PlayerHost(
             session = session,
             fullscreen = fullscreen || pip || holdActive,
+            chromeSuppressed = holdActive,
             poster = state.effectiveInfo?.pic.orEmpty(),
             resolving = state.resolving,
             canPlay = state.currentSource?.episodes.orEmpty().isNotEmpty(),
