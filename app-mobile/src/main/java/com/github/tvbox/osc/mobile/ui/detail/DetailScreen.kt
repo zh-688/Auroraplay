@@ -299,19 +299,13 @@ fun DetailScreen(
     }
     LaunchedEffect(exitHold) {
         if (exitHold) {
-            // 状态栏先站稳再转屏：点退出同帧已释放系统栏隐藏（见
-            // rememberFullscreenRotation），但恢复走 DisposableEffect +
-            // 系统栏滑入动画（约两三百毫秒），旧写法两帧后就请求方向，
-            // 转屏快照里状态栏还没站稳，旋转完成才闪出来——同帧恢复
-            // 时序本身没错，错在转屏起步太早。等藏匿帧呈现两帧，再等
-            // 状态栏滑入动画走完，才放行方向请求，转屏画面里状态栏
-            // 一直在（紫映一体感的来源）。代价是点退出后约 0.3 秒才
-            // 开始转屏，期间状态栏先出现在全屏画面上。
+            // 等藏匿帧真正呈现两帧，再放行方向请求（见 exitRotate 说明）。
+            // 状态栏等滑入动画站稳再转屏的实验已回退：实测状态栏先冒出
+            // 又消失、转屏还迟到，比落回时闪出更差，恢复 08abe43 行为。
             androidx.compose.runtime.withFrameNanos { }
             androidx.compose.runtime.withFrameNanos { }
-            kotlinx.coroutines.delay(320)
             exitRotate = true
-            kotlinx.coroutines.delay(1200)
+            kotlinx.coroutines.delay(900)
             exitHold = false
         } else {
             exitRotate = false
@@ -523,15 +517,8 @@ fun DetailScreen(
 
     // 横屏（平板/折叠屏横放、手机横放未全屏）：左边播放器 + 正在播信息，右边页签内容
     val split = layout.split
-    // 竖屏横向安全区恒为 0（挖孔在顶、导航在底），直接归零不用 inset 值：
-    // 转回竖屏的第一帧配置已竖，但 displayCutout/navigationBars 的横向
-    // inset 还带着横屏挖孔侧的值，下一帧才清零——小窗宽度先被它吃掉
-    // 一截、再扩大回来，就是「缩小到小窗再扩大一下」。归零后落回首帧
-    // 即最终宽度。横屏分栏仍用真实 inset 让开挖孔。
-    val rawStartInset = com.github.tvbox.osc.mobile.ui.adaptive.safeStartInset()
-    val rawEndInset = com.github.tvbox.osc.mobile.ui.adaptive.safeEndInset()
-    val startInset = if (layout.portrait) 0.dp else rawStartInset
-    val endInset = if (layout.portrait) 0.dp else rawEndInset
+    val startInset = com.github.tvbox.osc.mobile.ui.adaptive.safeStartInset()
+    val endInset = com.github.tvbox.osc.mobile.ui.adaptive.safeEndInset()
     val usableWidth = layout.widthDp.dp - startInset - endInset
     // 播放器宽：最多占 58%，且 16:9 的高度放得进状态栏以下
     val playerWidth = if (split) {
@@ -745,10 +732,7 @@ fun DetailScreen(
             }
             else -> {
                 playerTargetX = startInset; playerTargetY = statusTop
-                // 精确约束宽减安全区，与占位 Spacer 的实际宽一致；
-                // usableWidth 基于整数 widthDp，落回首帧与占位差几像素也会跳
-                playerTargetW = maxWidth - startInset - endInset
-                playerTargetH = playerTargetW * 9f / 16f
+                playerTargetW = usableWidth; playerTargetH = usableWidth * 9f / 16f
             }
         }
         PlayerHost(

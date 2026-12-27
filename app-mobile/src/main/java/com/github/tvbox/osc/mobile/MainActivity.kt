@@ -158,12 +158,6 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
         window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode =
                 android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            // 不设 rotationAnimation：无缝模式（SEAMLESS）实测旋转动画整个
-            // 没了、状态栏进出全屏还闪，已回退系统默认转屏动画。紫映源码
-            // 核对过同样没设 rotationAnimation/windowAnimationStyle（详情
-            // 主题只把转场换回系统 Animation.Activity），一体感来自
-            // exitFullscreen 同帧时序，不是窗口动画设置。快照叠化改由
-            // 详情页半透明幕布压暗（见 DetailScreen 幕布说明）。
         }
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = !darkBars
