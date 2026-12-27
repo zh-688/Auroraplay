@@ -44,6 +44,7 @@ object PlaybackPrefs {
     private const val KEY_PARAMS_POSITION = "mobile_params_osd_position"
     private const val KEY_PARAMS_DECODE_MODE_MIGRATED = "mobile_params_osd_decode_mode_migrated"
     private const val KEY_OSD_POSITION = "mobile_osd_position"
+    private const val KEY_OSD_ITEM_POSITIONS = "mobile_osd_item_positions"
 
     /** 全屏播放界面六区：按钮拖到哪区就显示在哪个位置 */
     enum class ChromeZone(val key: String, val label: String) {
@@ -341,26 +342,52 @@ object PlaybackPrefs {
             Hawk.put(KEY_PARAMS_POSITION, value.key)
         }
 
-    /** 更多设置「屏显」（时间/网速/进度/标题）的位置；默认四角分散（原固定布局），选单角则已开启项在该角堆叠。与播放参数位置独立。 */
-    enum class OsdPosition(val key: String, val label: String) {
-        CORNERS("corners", "四角分散"),
+    /** 更多设置「屏显」四项各自锚定的角落；同角多项按标题/时间/进度/网速固定顺序堆叠。与播放参数位置独立。 */
+    enum class OsdCorner(val key: String, val label: String) {
         TOP_LEFT("tl", "左上"),
         TOP_RIGHT("tr", "右上"),
         BOTTOM_LEFT("bl", "左下"),
         BOTTOM_RIGHT("br", "右下"),
     }
 
-    private val osdPositionState = mutableStateOf(
-        OsdPosition.entries.firstOrNull { it.key == Hawk.get(KEY_OSD_POSITION, "") }
-            ?: OsdPosition.CORNERS
-    )
+    /** 屏显四项；defaultCorner 是原四角分散布局里各自的角（标题左上/时间右上/进度左下/网速右下） */
+    enum class OsdItem(val key: String, val label: String, val defaultCorner: OsdCorner) {
+        TITLE("title", "标题", OsdCorner.TOP_LEFT),
+        TIME("time", "时间", OsdCorner.TOP_RIGHT),
+        PROGRESS("progress", "进度", OsdCorner.BOTTOM_LEFT),
+        SPEED("speed", "网速", OsdCorner.BOTTOM_RIGHT),
+    }
 
-    var osdPosition: OsdPosition
-        get() = osdPositionState.value
-        set(value) {
-            osdPositionState.value = value
-            Hawk.put(KEY_OSD_POSITION, value.key)
+    // 首次升级还没有逐项位置键时，从旧的全局屏显位置播种：四角分散（或没存过）
+    // 各回默认角，旧单角则四项同角；播种只在内存里，改动时才写新键。
+    private val osdItemPositionsState = mutableStateOf(loadOsdItemPositions())
+
+    private fun loadOsdItemPositions(): Map<OsdItem, OsdCorner> {
+        val stored = Hawk.get<String?>(KEY_OSD_ITEM_POSITIONS, null)
+        if (stored != null) {
+            return stored.split(",").mapNotNull { entry ->
+                val parts = entry.split("=")
+                if (parts.size != 2) return@mapNotNull null
+                val item = OsdItem.entries.firstOrNull { it.key == parts[0] } ?: return@mapNotNull null
+                val corner = OsdCorner.entries.firstOrNull { it.key == parts[1] } ?: return@mapNotNull null
+                item to corner
+            }.toMap()
         }
+        val legacy = OsdCorner.entries.firstOrNull { it.key == Hawk.get(KEY_OSD_POSITION, "") }
+            ?: return emptyMap()
+        return OsdItem.entries.associateWith { legacy }
+    }
+
+    /** 某项当前所在角落，没单独设过用默认角 */
+    fun osdItemCorner(item: OsdItem): OsdCorner =
+        osdItemPositionsState.value[item] ?: item.defaultCorner
+
+    fun setOsdItemCorner(item: OsdItem, corner: OsdCorner) {
+        // 写全四项，把迁移播种的结果一并落盘，之后不再看旧全局键
+        val next = OsdItem.entries.associateWith { if (it == item) corner else osdItemCorner(it) }
+        osdItemPositionsState.value = next
+        Hawk.put(KEY_OSD_ITEM_POSITIONS, next.entries.joinToString(",") { "${it.key.key}=${it.value.key}" })
+    }
 
     /** 0 TextureView，1 SurfaceView（默认） */
     var render: Int
@@ -519,7 +546,7 @@ object PlaybackPrefs {
             KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DANMAKU_TOAST, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
             KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER, KEY_CHROME_ZONES, KEY_CHROME_TEXT_LABELS,
             KEY_DETAIL_CHROME_HIDDEN, KEY_DETAIL_CHROME_ORDER,
-            KEY_PARAMS_ON, KEY_PARAMS_SHOWN, KEY_PARAMS_ORDER, KEY_PARAMS_POSITION, KEY_PARAMS_DECODE_MODE_MIGRATED, KEY_OSD_POSITION,
+            KEY_PARAMS_ON, KEY_PARAMS_SHOWN, KEY_PARAMS_ORDER, KEY_PARAMS_POSITION, KEY_PARAMS_DECODE_MODE_MIGRATED, KEY_OSD_POSITION, KEY_OSD_ITEM_POSITIONS,
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
         chromeHiddenState.value = emptySet()
@@ -532,7 +559,7 @@ object PlaybackPrefs {
         paramsShownState.value = ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
         paramsOrderState.value = ParamRow.entries
         paramsPositionState.value = ParamsOsdPosition.TOP_LEFT
-        osdPositionState.value = OsdPosition.CORNERS
+        osdItemPositionsState.value = emptyMap()
         render = 1
     }
 }

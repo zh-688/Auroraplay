@@ -2462,153 +2462,88 @@ private fun OsdCorners(session: PlayerSession, safeInsets: WindowInsets) {
     val size = session.osdFontSize.sp
     val clock = rememberClock(withSeconds = true)
     val pad = 12.dp
-    val position = PlaybackPrefs.osdPosition
-    if (position != PlaybackPrefs.OsdPosition.CORNERS) {
-        // 单角堆叠：已开启项按标题/时间/进度/网速顺序排在所选角落，右角整块右对齐。
-        val alignRight = position == PlaybackPrefs.OsdPosition.TOP_RIGHT ||
-            position == PlaybackPrefs.OsdPosition.BOTTOM_RIGHT
-        val textAlign = if (alignRight) TextAlign.End else TextAlign.Start
-        Box(Modifier.fillMaxSize().windowInsetsPadding(safeInsets).clipToBounds().padding(pad)) {
+    // 四项各选角落（更多设置 → 屏显逐项设置）；同角多项按标题/时间/进度/网速
+    // 固定顺序堆叠，右角整块与文字都右对齐。默认即原四角分散布局。
+    val enabled = mapOf(
+        PlaybackPrefs.OsdItem.TITLE to session.osdTitle,
+        PlaybackPrefs.OsdItem.TIME to session.osdTime,
+        PlaybackPrefs.OsdItem.PROGRESS to session.osdProgress,
+        PlaybackPrefs.OsdItem.SPEED to session.osdSpeed,
+    )
+    Box(Modifier.fillMaxSize().windowInsetsPadding(safeInsets).clipToBounds().padding(pad)) {
+        PlaybackPrefs.OsdCorner.entries.forEach { corner ->
+            val items = PlaybackPrefs.OsdItem.entries.filter {
+                enabled[it] == true && PlaybackPrefs.osdItemCorner(it) == corner
+            }
+            if (items.isEmpty()) return@forEach
+            val alignRight = corner == PlaybackPrefs.OsdCorner.TOP_RIGHT ||
+                corner == PlaybackPrefs.OsdCorner.BOTTOM_RIGHT
+            val textAlign = if (alignRight) TextAlign.End else TextAlign.Start
             Column(
                 Modifier
                     .align(
-                        when (position) {
-                            PlaybackPrefs.OsdPosition.TOP_LEFT -> Alignment.TopStart
-                            PlaybackPrefs.OsdPosition.TOP_RIGHT -> Alignment.TopEnd
-                            PlaybackPrefs.OsdPosition.BOTTOM_LEFT -> Alignment.BottomStart
-                            else -> Alignment.BottomEnd
+                        when (corner) {
+                            PlaybackPrefs.OsdCorner.TOP_LEFT -> Alignment.TopStart
+                            PlaybackPrefs.OsdCorner.TOP_RIGHT -> Alignment.TopEnd
+                            PlaybackPrefs.OsdCorner.BOTTOM_LEFT -> Alignment.BottomStart
+                            PlaybackPrefs.OsdCorner.BOTTOM_RIGHT -> Alignment.BottomEnd
                         }
                     )
                     .widthIn(max = 480.dp)
                     .clipToBounds(),
                 horizontalAlignment = if (alignRight) Alignment.End else Alignment.Start,
             ) {
-                if (session.osdTitle) {
-                    Text(
-                        text = osdDisplayTitle(session.title),
-                        color = Color.White,
-                        fontSize = size,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = textAlign,
-                    )
-                    if (session.videoSizeText.isNotBlank()) {
-                        Text(
-                            text = session.videoSizeText,
+                items.forEach { item ->
+                    when (item) {
+                        PlaybackPrefs.OsdItem.TITLE -> {
+                            Text(
+                                text = osdDisplayTitle(session.title),
+                                color = Color.White,
+                                fontSize = size,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = textAlign,
+                            )
+                            if (session.videoSizeText.isNotBlank()) {
+                                Text(
+                                    text = session.videoSizeText,
+                                    color = Color.White,
+                                    fontSize = (session.osdFontSize - 1).coerceAtLeast(8).sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = textAlign,
+                                )
+                            }
+                        }
+                        PlaybackPrefs.OsdItem.TIME -> Text(
+                            text = clock,
                             color = Color.White,
-                            fontSize = (session.osdFontSize - 1).coerceAtLeast(8).sp,
+                            fontSize = size,
+                            maxLines = 1,
+                            softWrap = false,
+                            textAlign = textAlign,
+                        )
+                        PlaybackPrefs.OsdItem.PROGRESS -> Text(
+                            text = "${formatTime(session.position)}/${formatTime(session.duration)}",
+                            color = Color.White,
+                            fontSize = size,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = textAlign,
                         )
-                    }
-                }
-                if (session.osdTime) {
-                    Text(
-                        text = clock,
-                        color = Color.White,
-                        fontSize = size,
-                        maxLines = 1,
-                        softWrap = false,
-                        textAlign = textAlign,
-                    )
-                }
-                if (session.osdProgress) {
-                    Text(
-                        text = "${formatTime(session.position)}/${formatTime(session.duration)}",
-                        color = Color.White,
-                        fontSize = size,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = textAlign,
-                    )
-                }
-                if (session.osdSpeed) {
-                    Text(
-                        text = formatOsdSpeed(session.tcpSpeed),
-                        color = Color.White,
-                        fontSize = size,
-                        maxLines = 1,
-                        softWrap = false,
-                        textAlign = textAlign,
-                    )
-                }
-            }
-        }
-        return
-    }
-    // 四角分散（默认，原布局）：标题左上、时间右上、进度左下、网速右下。
-    // 上下两行各自分配宽度，右侧状态优先占位，长标题不能盖住时钟。
-    Box(Modifier.fillMaxSize().windowInsetsPadding(safeInsets).clipToBounds().padding(pad)) {
-        Row(
-            Modifier.fillMaxWidth().align(Alignment.TopCenter),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(
-                Modifier.weight(1f).clipToBounds(),
-            ) {
-                if (session.osdTitle) {
-                    Text(
-                        text = osdDisplayTitle(session.title),
-                        color = Color.White,
-                        fontSize = size,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (session.videoSizeText.isNotBlank()) {
-                        Text(
-                            text = session.videoSizeText,
+                        PlaybackPrefs.OsdItem.SPEED -> Text(
+                            text = formatOsdSpeed(session.tcpSpeed),
                             color = Color.White,
-                            fontSize = (session.osdFontSize - 1).coerceAtLeast(8).sp,
+                            fontSize = size,
                             maxLines = 1,
                             softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
+                            textAlign = textAlign,
                         )
                     }
                 }
-            }
-            if (session.osdTime) {
-                Text(
-                    text = clock,
-                    color = Color.White,
-                    fontSize = size,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().align(Alignment.BottomCenter),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (session.osdProgress) {
-                Text(
-                    text = "${formatTime(session.position)}/${formatTime(session.duration)}",
-                    color = Color.White,
-                    fontSize = size,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            if (session.osdSpeed) {
-                Text(
-                    text = formatOsdSpeed(session.tcpSpeed),
-                    color = Color.White,
-                    fontSize = size,
-                    maxLines = 1,
-                    softWrap = false,
-                )
             }
         }
     }

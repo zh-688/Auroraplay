@@ -14,8 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -56,7 +55,6 @@ internal enum class SettingsPage { Root, Sleep, Url, Repeat, Skip, LongPressSpee
 /**
  * 「更多设置」面板：子项在同一个面板里下钻，不再叠 alert。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PlayerSettingsPanel(
     session: PlayerSession,
@@ -73,6 +71,8 @@ internal fun PlayerSettingsPanel(
     backEnabled: Boolean = true,
 ) {
     var page by remember { mutableStateOf(SettingsPage.Root) }
+    // 屏显位置下钻页正在给哪一项选角
+    var osdPositionItem by remember { mutableStateOf(PlaybackPrefs.OsdItem.TITLE) }
     val panelContext = LocalContext.current
     // targetSdk 33+ 通知运行时权限：开后台播放时申请；拒绝不拦后台播放，只是通知栏不显示媒体通知
     val notificationPermission = rememberLauncherForActivityResult(
@@ -162,25 +162,38 @@ internal fun PlayerSettingsPanel(
             }
 
             PanelSection("屏显")
-            FlowRow(
-                Modifier.padding(horizontal = 8.dp),
+            // 每项一行：左开关、右位置，位置逐项单独选角；字号全局，单独一行不设位置。
+            val osdRows = listOf(
+                Triple(PlaybackPrefs.OsdItem.TIME, session.osdTime) { session.setOsd(time = !session.osdTime) },
+                Triple(PlaybackPrefs.OsdItem.SPEED, session.osdSpeed) { session.setOsd(speed = !session.osdSpeed) },
+                Triple(PlaybackPrefs.OsdItem.PROGRESS, session.osdProgress) { session.setOsd(progress = !session.osdProgress) },
+                Triple(PlaybackPrefs.OsdItem.TITLE, session.osdTitle) { session.setOsd(title = !session.osdTitle) },
+            )
+            osdRows.forEach { (item, on, toggle) ->
+                Row(
+                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PanelChip(item.label, on) { toggle() }
+                    Spacer(Modifier.weight(1f))
+                    PanelChip(PlaybackPrefs.osdItemCorner(item).label, selected = false) {
+                        osdPositionItem = item
+                        page = SettingsPage.OsdPosition
+                    }
+                }
+            }
+            Row(
+                Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                PanelChip("时间", session.osdTime) { session.setOsd(time = !session.osdTime) }
-                PanelChip("网速", session.osdSpeed) { session.setOsd(speed = !session.osdSpeed) }
-                PanelChip("进度", session.osdProgress) { session.setOsd(progress = !session.osdProgress) }
-                PanelChip("标题", session.osdTitle) { session.setOsd(title = !session.osdTitle) }
                 PanelChip("字号 ${session.osdFontSize}", selected = false) {
                     // 范围 8-24，以 2 为步长循环
                     val next = if (session.osdFontSize >= 24) 8 else session.osdFontSize + 2
                     session.updateOsdFontSize(next)
                 }
             }
-            PanelRow(
-                title = "屏显位置",
-                detail = PlaybackPrefs.osdPosition.label,
-            ) { page = SettingsPage.OsdPosition }
 
             PanelRow(
                 title = "迷你进度条展示",
@@ -291,13 +304,13 @@ internal fun PlayerSettingsPanel(
                 }
         }
 
-        SettingsPage.OsdPosition -> PlayerPanel("屏显位置", maxPanelHeight = maxPanelHeight, anchorTop = anchorTop, visible = visible, onBack = back, onDismiss = onDismiss) {
-            PlaybackPrefs.OsdPosition.entries.forEachIndexed { index, position ->
-                PanelRow(title = position.label, selected = PlaybackPrefs.osdPosition == position) {
-                    PlaybackPrefs.osdPosition = position
+        SettingsPage.OsdPosition -> PlayerPanel("${osdPositionItem.label}位置", maxPanelHeight = maxPanelHeight, anchorTop = anchorTop, visible = visible, onBack = back, onDismiss = onDismiss) {
+            PlaybackPrefs.OsdCorner.entries.forEachIndexed { index, corner ->
+                PanelRow(title = corner.label, selected = PlaybackPrefs.osdItemCorner(osdPositionItem) == corner) {
+                    PlaybackPrefs.setOsdItemCorner(osdPositionItem, corner)
                     page = SettingsPage.Root
                 }
-                if (index != PlaybackPrefs.OsdPosition.entries.lastIndex) PanelDivider()
+                if (index != PlaybackPrefs.OsdCorner.entries.lastIndex) PanelDivider()
             }
         }
 
