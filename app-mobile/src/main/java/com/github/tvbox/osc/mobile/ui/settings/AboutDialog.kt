@@ -23,7 +23,6 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.MarkEmailUnread
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Icon
@@ -57,7 +56,6 @@ private const val SiteUrl = "https://ingriddaleusag-dotcom.github.io/Koreplay-si
 internal fun AboutDialog(
     visible: Boolean,
     version: String,
-    onOpenLetter: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -89,10 +87,6 @@ internal fun AboutDialog(
             AboutLinkRow(Icons.Rounded.Public, SettingsTint.Teal, "上游官网（Koreplay）", SiteUrl.removePrefix("https://")) { openLink(SiteUrl) }
             SettingsDivider(start = 60.dp)
             AboutLinkRow(Icons.Rounded.Code, SettingsTint.Indigo, "上游项目（Koreplay）", "拾光基于 Koreplay 修改，AGPL-3.0 开源") { openLink(ProjectUrl) }
-            if (onOpenLetter != null) {
-                SettingsDivider(start = 60.dp)
-                AboutLinkRow(Icons.Rounded.MarkEmailUnread, SettingsTint.Amber, "千星开源公开信", "重新拆封阅读致同行者的一封信", onOpenLetter)
-            }
         }
 
         // 开源协议

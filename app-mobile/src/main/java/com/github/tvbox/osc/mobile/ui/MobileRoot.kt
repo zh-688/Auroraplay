@@ -131,7 +131,6 @@ import com.github.tvbox.osc.mobile.data.LoadPhase
 import com.github.tvbox.osc.mobile.ui.detail.DetailScreen
 import com.github.tvbox.osc.mobile.ui.glass.GlassSurface
 import com.github.tvbox.osc.mobile.ui.home.HomeScreen
-import com.github.tvbox.osc.mobile.ui.home.OpenSourceEnvelopeDialog
 import com.github.tvbox.osc.mobile.ui.settings.ApiConfigScreen
 import com.github.tvbox.osc.mobile.ui.settings.ApiPickerDialog
 import com.github.tvbox.osc.mobile.ui.settings.AboutDialog
@@ -221,7 +220,6 @@ fun MobileRoot() {
     /** 首页主题打开了二级分类页：这时不显示底部导航 */
     var homeSubPage by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
-    var showOpenSourceLetter by rememberSaveable { mutableStateOf(false) }
     var showApiPicker by remember { mutableStateOf(false) }
     var detailItem by remember { mutableStateOf<VodItem?>(null) }
     // 详情页的来路：从搜索结果/收藏/历史点进去的，返回时回那一页
@@ -1316,19 +1314,8 @@ fun MobileRoot() {
     AboutDialog(
         visible = showAbout,
         version = versionName(context),
-        onOpenLetter = {
-            showAbout = false
-            showOpenSourceLetter = true
-        },
         onDismiss = { showAbout = false },
     )
-
-    if (showOpenSourceLetter) {
-        OpenSourceEnvelopeDialog(
-            onKeepForLater = { showOpenSourceLetter = false },
-            onDestroyForever = { showOpenSourceLetter = false },
-        )
-    }
 
     // 简介超链接的分类列表
     val vodLinkOpen = vodLinkCategory != null && !(vodLinkUnderDetail && page == Page.Detail)
