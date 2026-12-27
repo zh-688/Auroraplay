@@ -1196,7 +1196,7 @@ private fun FullscreenChrome(
                     Spacer(Modifier.width(10.dp))
                     TimeLabel(formatTime(session.duration), compact = true)
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(1.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     // 上下集默认在中央三键（原位），拖到其它区才出现在那区
                     zoneRow(
@@ -1822,7 +1822,7 @@ private fun TimeLabel(text: String, compact: Boolean) {
     Text(
         text = text,
         color = Color.White.copy(alpha = if (compact) 0.74f else 0.72f),
-        fontSize = if (compact) 10.5.sp else 11.sp,
+        fontSize = if (compact) 12.sp else 11.sp,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         style = TextStyle(shadow = textShadow(0x99000000)),
