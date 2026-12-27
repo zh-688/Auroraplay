@@ -207,14 +207,28 @@ internal fun PlayerSheets(
             onDismiss = onDismiss,
         )
 
-        PlayerSheet.Subtitle -> PlayerPanel(
-            title = "字幕",
-            subtitle = if (session.subtitleOn) "已开启" else "已关闭",
-            anchorTop = sheetAnchorTop,
-            visible = visible,
-            onDismiss = onDismiss,
-        ) {
-            SubtitleSheetContent(session = session, onDismiss = onDismiss)
+        PlayerSheet.Subtitle -> {
+            // 在线字幕搜索状态上提到面板层：「添加所选」要固定在面板底部栏，
+            // 不随几十条结果列表滚动，选好直接点，不用滑到底
+            val onlineState = remember(session.title) {
+                OnlineSubtitleState().apply { keyword = session.title }
+            }
+            PlayerPanel(
+                title = "字幕",
+                subtitle = if (session.subtitleOn) "已开启" else "已关闭",
+                anchorTop = sheetAnchorTop,
+                visible = visible,
+                onDismiss = onDismiss,
+                // 无搜索结果时不显示底栏（与以前按钮只在有结果时出现一致）；
+                // 有结果但没选时按钮禁用显示「添加所选（0）」，语义不变
+                footer = if (onlineState.results.isNotEmpty()) {
+                    { OnlineSubtitleAddBar(session = session, state = onlineState, onDismiss = onDismiss) }
+                } else {
+                    null
+                },
+            ) {
+                SubtitleSheetContent(session = session, onDismiss = onDismiss, onlineState = onlineState)
+            }
         }
 
         PlayerSheet.Url -> PlayerPanel(
@@ -428,7 +442,7 @@ private fun TrackPopover(
 /** 字幕面板内容（沿用旧结构） */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit) {
+private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit, onlineState: OnlineSubtitleState) {
     PanelRow(title = "关闭字幕", selected = !session.subtitleOn) {
         session.showSubtitle(false)
         onDismiss()
@@ -470,7 +484,7 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit) 
             if (index != tracks.lastIndex) PanelDivider()
         }
     }
-    OnlineSubtitleSection(session, onDismiss)
+    OnlineSubtitleSection(session, onlineState)
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         ProSettingSlider(
             label = "字幕字号",
@@ -513,18 +527,68 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit) 
     }
 }
 
+/** 在线字幕搜索状态：上提到面板层，搜索区与固定底栏「添加所选」共用 */
+private class OnlineSubtitleState {
+    var keyword by mutableStateOf("")
+    var searching by mutableStateOf(false)
+    var searched by mutableStateOf(false)
+    var results by mutableStateOf<List<com.github.tvbox.osc.mobile.data.OnlineSubtitles.Candidate>>(emptyList())
+    var picked by mutableStateOf<Set<String>>(emptySet())
+    var adding by mutableStateOf(false)
+}
+
+/**
+ * 面板底部固定栏的「添加所选」：结果几十条时选好直接点，不用滑到列表底。
+ * 只在有搜索结果时由面板层挂上；没选时禁用、数量实时更新，语义与以前一致。
+ */
+@Composable
+private fun OnlineSubtitleAddBar(session: PlayerSession, state: OnlineSubtitleState, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+    )
+    Button(
+        enabled = state.picked.isNotEmpty() && !state.adding,
+        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 12.dp),
+        onClick = {
+            state.adding = true
+            val chosen = state.results.filter { (it.source.key + "|" + it.id) in state.picked }
+            scope.launch {
+                val added = mutableListOf<com.github.tvbox.osc.mobile.data.ExternalSubtitle>()
+                var failed = 0
+                for (candidate in chosen) {
+                    val path = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.github.tvbox.osc.mobile.data.OnlineSubtitles.resolve(context, candidate)
+                    }
+                    if (path.isNotBlank()) {
+                        added += com.github.tvbox.osc.mobile.data.ExternalSubtitle(
+                            path, candidate.name.ifBlank { candidate.id } + "（" + candidate.source.name + "）",
+                        )
+                    } else failed++
+                }
+                state.adding = false
+                if (added.isNotEmpty()) {
+                    session.addExternalSubtitles(added)
+                    AppToast.show(context, "已添加 ${added.size} 条" + if (failed > 0) "，$failed 条失败" else "")
+                    onDismiss()
+                } else {
+                    AppToast.show(context, "字幕下载失败，换一条试试")
+                }
+            }
+        },
+    ) { Text(if (state.adding) "添加中…" else "添加所选（${state.picked.size}）") }
+}
+
 /** 在线字幕：四源搜索（高清字幕/迅雷/开放字幕/字幕猫），多选添加。 */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit) {
+private fun OnlineSubtitleSection(session: PlayerSession, state: OnlineSubtitleState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var keyword by remember(session.title) { mutableStateOf(session.title) }
-    var searching by remember { mutableStateOf(false) }
-    var searched by remember { mutableStateOf(false) }
-    var results by remember { mutableStateOf<List<com.github.tvbox.osc.mobile.data.OnlineSubtitles.Candidate>>(emptyList()) }
-    var picked by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var adding by remember { mutableStateOf(false) }
     PanelSection("在线字幕")
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         // 点搜索框键盘弹起后，把整行（输入框+搜索按钮）自动滚到键盘上方，
@@ -544,13 +608,13 @@ private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit)
             modifier = Modifier.bringIntoViewRequester(searchRowRequester),
         ) {
             OutlinedTextField(
-                value = keyword,
-                onValueChange = { keyword = it },
+                value = state.keyword,
+                onValueChange = { state.keyword = it },
                 singleLine = true,
                 label = { Text("片名") },
-                modifier = Modifier.weight(1f).onFocusChanged { state ->
-                    searchFocused = state.isFocused
-                    if (state.isFocused) {
+                modifier = Modifier.weight(1f).onFocusChanged { focusState ->
+                    searchFocused = focusState.isFocused
+                    if (focusState.isFocused) {
                         scope.launch {
                             kotlinx.coroutines.delay(300)
                             runCatching { searchRowRequester.bringIntoView() }
@@ -560,26 +624,26 @@ private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit)
             )
             Spacer(Modifier.width(8.dp))
             Button(
-                enabled = !searching && keyword.isNotBlank(),
+                enabled = !state.searching && state.keyword.isNotBlank(),
                 onClick = {
                     // 收键盘让结果列表露出来，不用手动关
                     keyboard?.hide()
-                    searching = true
-                    searched = false
+                    state.searching = true
+                    state.searched = false
                     scope.launch {
-                        results = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        state.results = withContext(kotlinx.coroutines.Dispatchers.IO) {
                             com.github.tvbox.osc.mobile.data.OnlineSubtitles.search(
-                                context, keyword.trim(), session.episodeTitle,
+                                context, state.keyword.trim(), session.episodeTitle,
                             )
                         }
-                        picked = emptySet()
-                        searching = false
-                        searched = true
+                        state.picked = emptySet()
+                        state.searching = false
+                        state.searched = true
                     }
                 },
-            ) { Text(if (searching) "搜索中" else "搜索") }
+            ) { Text(if (state.searching) "搜索中" else "搜索") }
         }
-        if (searching) {
+        if (state.searching) {
             Row(
                 Modifier.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -588,7 +652,7 @@ private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit)
                 Spacer(Modifier.width(8.dp))
                 Text("正在逐源搜索…", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        } else if (searched && results.isEmpty()) {
+        } else if (state.searched && state.results.isEmpty()) {
             Text(
                 "没搜到字幕，换个片名再试",
                 fontSize = 12.sp,
@@ -596,7 +660,7 @@ private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit)
                 modifier = Modifier.padding(vertical = 10.dp),
             )
         }
-        if (results.isNotEmpty()) {
+        if (state.results.isNotEmpty()) {
             Text(
                 "点选多条，再点添加（第一条设为当前，其余可切换/删除）",
                 fontSize = 12.sp,
@@ -604,7 +668,7 @@ private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit)
                 modifier = Modifier.padding(vertical = 6.dp),
             )
         }
-        results.forEach { candidate ->
+        state.results.forEach { candidate ->
             val key = candidate.source.key + "|" + candidate.id
             PanelRow(
                 title = candidate.name.ifBlank { candidate.id },
@@ -613,42 +677,10 @@ private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit)
                     candidate.format.takeIf { it.isNotBlank() }?.uppercase(),
                     candidate.language.takeIf { it.isNotBlank() },
                 ).joinToString(" · "),
-                selected = key in picked,
+                selected = key in state.picked,
             ) {
-                if (!adding) picked = if (key in picked) picked - key else picked + key
+                if (!state.adding) state.picked = if (key in state.picked) state.picked - key else state.picked + key
             }
-        }
-        if (results.isNotEmpty()) {
-            Button(
-                enabled = picked.isNotEmpty() && !adding,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                onClick = {
-                    adding = true
-                    val chosen = results.filter { (it.source.key + "|" + it.id) in picked }
-                    scope.launch {
-                        val added = mutableListOf<com.github.tvbox.osc.mobile.data.ExternalSubtitle>()
-                        var failed = 0
-                        for (candidate in chosen) {
-                            val path = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                com.github.tvbox.osc.mobile.data.OnlineSubtitles.resolve(context, candidate)
-                            }
-                            if (path.isNotBlank()) {
-                                added += com.github.tvbox.osc.mobile.data.ExternalSubtitle(
-                                    path, candidate.name.ifBlank { candidate.id } + "（" + candidate.source.name + "）",
-                                )
-                            } else failed++
-                        }
-                        adding = false
-                        if (added.isNotEmpty()) {
-                            session.addExternalSubtitles(added)
-                            AppToast.show(context, "已添加 ${added.size} 条" + if (failed > 0) "，$failed 条失败" else "")
-                            onDismiss()
-                        } else {
-                            AppToast.show(context, "字幕下载失败，换一条试试")
-                        }
-                    }
-                },
-            ) { Text(if (adding) "添加中…" else "添加所选（${picked.size}）") }
         }
     }
 }

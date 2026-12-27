@@ -935,14 +935,13 @@ class PlayerSession(context: Context) {
     }
 
     private fun layoutExternalSubtitle() {
-        val safetyPx = (SubtitleBottomSafetyDp * host.resources.displayMetrics.density).toInt()
         val height = host.height.takeIf { it > 0 }
-            ?: return subtitleView.setPadding(48, 0, 48, safetyPx)
-        // 0% = 最低部（距视频底边只留 8dp 安全距），上移百分比按视频视口高线性叠加；
-        // 以前基础留白是 host 高度 6% 且锚 host 底，显示 0% 却不在最低部、黑边里更明显。
-        // 内挂字幕同一公式（bottomPaddingFraction=8dp/视口高 + bottomPosition=百分比）。
+            ?: return subtitleView.setPadding(48, 0, 48, 0)
+        // 0% = 最低部：字幕底边贴视频视口底边，不留手势条安全距；
+        // 上移百分比按视频视口高线性叠加。内挂字幕同一公式
+        //（bottomPaddingFraction=0 + bottomPosition=百分比）。
         val viewportHeight = exoSubtitleView.viewportHeightPx.takeIf { it > 0 } ?: height
-        val bottom = exoSubtitleView.viewportBottomGapPx(height) + safetyPx +
+        val bottom = exoSubtitleView.viewportBottomGapPx(height) +
             (viewportHeight * subtitleOffsetPercent / 100f).toInt()
         if (subtitleView.paddingBottom != bottom) subtitleView.setPadding(48, 0, 48, bottom)
     }

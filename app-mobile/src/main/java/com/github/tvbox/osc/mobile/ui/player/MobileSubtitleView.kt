@@ -21,6 +21,12 @@ internal class MobileSubtitleView(context: Context) : FrameLayout(context) {
         isClickable = false
         isFocusable = false
         output.isClickable = false
+        // 0% 就是最低部：不留手势条安全距，也不用 Media3 默认的
+        // bottomPaddingFraction 0.08（画面高度 8%，横屏约 29dp、竖屏约 64dp，
+        // 以前显示 0% 字幕却明显不在最低部）。字幕底边直接贴视频视口底边，
+        // 文字行高在底边之上，不会被裁切；上移百分比在此基础上线性叠加，
+        // 与外挂字幕 layoutExternalSubtitle 同一公式。
+        output.setBottomPaddingFraction(0f)
         addView(output)
     }
 
@@ -51,7 +57,6 @@ internal class MobileSubtitleView(context: Context) : FrameLayout(context) {
 
     fun setSubtitleOffset(percent: Int) {
         output.setBottomPosition(percent.coerceIn(0, 60) / 100f)
-        applyBottomSafetyPadding()
     }
 
     /** 视频视口高（px），外挂字幕百分比与内挂同一基数；未布局时 0 */
@@ -60,19 +65,6 @@ internal class MobileSubtitleView(context: Context) : FrameLayout(context) {
     /** 视频视口底边距 host 底边的黑边高（px），外挂字幕贴视频底而非 host 底 */
     internal fun viewportBottomGapPx(hostHeight: Int): Int =
         if (output.measuredHeight > 0) ((hostHeight - output.measuredHeight) / 2).coerceAtLeast(0) else 0
-
-    /**
-     * 0% 就是最低部：只留 8dp 手势条安全距，不再用 Media3 默认的
-     * bottomPaddingFraction 0.08（画面高度 8%，横屏约 29dp、竖屏约 64dp，
-     * 所以以前显示 0% 字幕却明显不在最低部）。上移百分比在此基础上线性叠加，
-     * 与外挂字幕 layoutExternalSubtitle 同一公式。
-     */
-    private fun applyBottomSafetyPadding() {
-        val height = output.height.takeIf { it > 0 } ?: measuredHeight
-        if (height <= 0) return
-        val safetyPx = SubtitleBottomSafetyDp * resources.displayMetrics.density
-        output.setBottomPaddingFraction((safetyPx / height).coerceIn(0f, 0.5f))
-    }
 
     fun setSubtitleStyle(color: Int, stroke: Boolean) {
         output.setStyle(CaptionStyleCompat(color, Color.TRANSPARENT, Color.TRANSPARENT,
@@ -94,8 +86,6 @@ internal class MobileSubtitleView(context: Context) : FrameLayout(context) {
         val x = (width - output.measuredWidth) / 2
         val y = (height - output.measuredHeight) / 2
         output.layout(x, y, x + output.measuredWidth, y + output.measuredHeight)
-        // 转屏/进出全屏高度变了，12dp 安全距对应的比例要重算
-        if (changed) applyBottomSafetyPadding()
     }
 }
 
@@ -105,6 +95,3 @@ internal fun subtitleLift(level: Int): Float = when (level) {
     2 -> 0.20f
     else -> 0f
 }
-
-/** 字幕上移 0% 时距视频底边的安全距（dp，手势条避让）；内挂/外挂共用，0% 即最低部 */
-internal const val SubtitleBottomSafetyDp = 8f

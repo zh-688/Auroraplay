@@ -83,6 +83,8 @@ internal fun PlayerPanel(
     visible: Boolean = true,
     onBack: (() -> Unit)? = null,
     onDismiss: () -> Unit,
+    /** 固定在面板底部的栏（不随内容滚动，如字幕「添加所选」）；null 时不占位 */
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // 按窗口宽高比判横屏：平板横放、折叠屏展开后的横向窗口都走右侧抽屉
@@ -127,6 +129,9 @@ internal fun PlayerPanel(
                     ),
                 content = content,
             )
+            // 固定底栏在滚动区之外，列表再长也始终可见；imePadding 已在外层，
+            // 键盘弹起时底栏随面板一起上移，不被键盘遮挡
+            footer?.invoke(this)
         }
         return
     }
@@ -273,7 +278,12 @@ internal fun PlayerPanel(
                             Modifier
                                 .then(
                                     if (adaptiveBottom) {
-                                        Modifier.heightIn(max = (bottomCap - 72.dp).coerceAtLeast(120.dp))
+                                        // 有固定底栏时给它留出高度，滚动区相应变矮，
+                                        // 面板总高仍不超过 bottomCap
+                                        val footerReserve = if (footer != null) 68.dp else 0.dp
+                                        Modifier.heightIn(
+                                            max = (bottomCap - 72.dp - footerReserve).coerceAtLeast(120.dp),
+                                        )
                                     } else {
                                         Modifier
                                     },
@@ -286,6 +296,9 @@ internal fun PlayerPanel(
                     ),
                 content = content,
             )
+            // 固定底栏在滚动区之外（横屏右抽屉/竖屏底部一致），列表最后一项
+            // 不会被它遮挡；面板外层 imePadding 让底栏随键盘上移
+            footer?.invoke(this)
             }
           }
         }
