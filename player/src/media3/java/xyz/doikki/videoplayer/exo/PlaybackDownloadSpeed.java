@@ -46,6 +46,11 @@ final class PlaybackDownloadSpeed implements TransferListener {
     public void onTransferEnd(DataSource source, DataSpec dataSpec, boolean isNetwork) {
     }
 
+    /** 进程内累计下载字节（只数网络，缓存命中不计）；本次播放流量用会话基线做差。 */
+    long totalBytes() {
+        return totalBytes.get();
+    }
+
     /** 近 3 秒平均下载速度（字节/秒）；采样不足或已停下载返回 0。 */
     synchronized long bytesPerSecond() {
         long now = SystemClock.elapsedRealtime();

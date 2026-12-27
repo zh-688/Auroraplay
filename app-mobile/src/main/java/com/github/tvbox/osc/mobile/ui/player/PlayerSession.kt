@@ -258,6 +258,11 @@ class PlayerSession(context: Context) {
     /** 实时网速，字节/秒 */
     var tcpSpeed by mutableLongStateOf(0L)
         private set
+    /** 本次播放已耗流量（字节）：当前一集起播以来播放器实际下载量，与网速同源计数，不估算 */
+    var sessionTrafficBytes by mutableLongStateOf(0L)
+        private set
+    private var trafficBaselineBytes = 0L
+    private var trafficEpisodeKey: String? = null
     var mirrored by mutableStateOf(false)
         private set
     var flipY by mutableStateOf(false)
@@ -600,6 +605,13 @@ class PlayerSession(context: Context) {
         history = PlaybackHistory.Session(request)
         videoView.setProgressKey(progressKey(request))
         android.util.Log.i("Tvbox-runtime", "echo-play-headers: " + request.headers)
+        // 本次流量口径：切集/换片/进详情播新一集时重置基线；同集换线路、重载、切画质、
+        // 切解码继续累加（流量确实花了）。基线在旧流已释放、新流未起播时记，不串集。
+        if (trafficEpisodeKey != episodeKey) {
+            trafficEpisodeKey = episodeKey
+            trafficBaselineBytes = xyz.doikki.videoplayer.exo.ExoMediaPlayer.downloadedBytesTotal()
+            sessionTrafficBytes = 0L
+        }
         val playHeaders = HashMap(request.headers)
         videoView.setUrl(request.url, playHeaders)
         videoView.start()
@@ -1308,6 +1320,8 @@ class PlayerSession(context: Context) {
         duration = 0L
         buffered = 0
         tcpSpeed = 0L
+        trafficEpisodeKey = null
+        sessionTrafficBytes = 0L
     }
 
     fun release() {
@@ -1888,6 +1902,7 @@ class PlayerSession(context: Context) {
         values["buffer_percent"] = "$buffered%"
         values["startup"] = xyz.doikki.videoplayer.player.StartupTiming.summary().ifBlank { "未知" }
         values["network"] = formatOsdSpeed(tcpSpeed)
+        values["traffic"] = formatTrafficBytes(sessionTrafficBytes)
         values["position"] = "${formatTime(position)}/${formatTime(duration)}"
         values["speed"] = formatSpeedLabel(speed)
         selectedLabel(TrackKind.Video).takeIf { it.isNotBlank() }?.let { values["video_track"] = it }
@@ -2013,6 +2028,9 @@ class PlayerSession(context: Context) {
         discEditions = exo?.discEditions.orEmpty()
         syncVideoSize()
         tcpSpeed = videoView.tcpSpeed.coerceAtLeast(0L)
+        if (trafficEpisodeKey != null) {
+            sessionTrafficBytes = (xyz.doikki.videoplayer.exo.ExoMediaPlayer.downloadedBytesTotal() - trafficBaselineBytes).coerceAtLeast(0L)
+        }
         duration = videoView.duration.coerceAtLeast(0L)
         position = videoView.currentPosition.coerceAtLeast(0L)
         if (playing) history?.checkpoint(position, duration)

@@ -2642,6 +2642,25 @@ internal fun formatOsdSpeed(bytesPerSecond: Long): String {
     return "$text${SpeedUnits[unit]}"
 }
 
+private val TrafficUnits = listOf("B", "KB", "MB", "GB", "TB")
+
+/** 本次流量：实际下载字节格式化，<10 两位小数、<100 一位、其余取整；0 显示 0B */
+internal fun formatTrafficBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0B"
+    var value = bytes.toFloat()
+    var unit = 0
+    while (value >= 1024f && unit < TrafficUnits.lastIndex) {
+        value /= 1024f
+        unit++
+    }
+    val text = when {
+        value < 10f -> "%.2f".format(value)
+        value < 100f -> "%.1f".format(value)
+        else -> "%.0f".format(value)
+    }
+    return "$text${TrafficUnits[unit]}"
+}
+
 internal fun Context.findActivity(): Activity? {
     var ctx: Context? = this
     while (ctx is ContextWrapper) {

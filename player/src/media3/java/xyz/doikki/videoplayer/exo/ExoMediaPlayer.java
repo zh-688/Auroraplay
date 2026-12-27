@@ -650,6 +650,11 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         return PlaybackDownloadSpeed.INSTANCE.bytesPerSecond();
     }
 
+    /** 进程内累计下载字节，与网速同源（只数播放器网络下载）；播放器未创建时也能读，供会话记基线。 */
+    public static long downloadedBytesTotal() {
+        return PlaybackDownloadSpeed.INSTANCE.totalBytes();
+    }
+
     @Override
     public void onPlaybackStateChanged(int playbackState) {
         PlaybackEventLog.log("播放状态 " + playbackStateName(playbackState)

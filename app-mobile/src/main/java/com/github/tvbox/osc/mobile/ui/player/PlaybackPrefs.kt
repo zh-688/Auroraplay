@@ -43,6 +43,7 @@ object PlaybackPrefs {
     private const val KEY_PARAMS_ORDER = "mobile_params_osd_order"
     private const val KEY_PARAMS_POSITION = "mobile_params_osd_position"
     private const val KEY_PARAMS_DECODE_MODE_MIGRATED = "mobile_params_osd_decode_mode_migrated"
+    private const val KEY_PARAMS_TRAFFIC_MIGRATED = "mobile_params_osd_traffic_migrated"
     private const val KEY_OSD_POSITION = "mobile_osd_position"
     private const val KEY_OSD_ITEM_POSITIONS = "mobile_osd_item_positions"
 
@@ -263,6 +264,7 @@ object PlaybackPrefs {
         BUFFERED("buffered", "缓冲时长", true),
         BUFFER_PERCENT("buffer_percent", "缓冲进度", false),
         NETWORK("network", "网速", true),
+        TRAFFIC("traffic", "本次流量", true),
         POSITION("position", "播放进度", false),
         SPEED("speed", "倍速", false),
         DROPPED("dropped", "丢帧", false),
@@ -292,10 +294,12 @@ object PlaybackPrefs {
         val stored = Hawk.get<String?>(KEY_PARAMS_SHOWN, null)
             ?.split(",")?.filter { it.isNotBlank() }?.toSet()
             ?: return ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
-        // 老用户已保存过显示行时，解码方式是新行，首次升级补入默认显示；
+        // 老用户已保存过显示行时，新行（解码方式、本次流量）首次升级补入默认显示；
         // 用户之后在设置里关掉会写迁移标记，不会每次启动又被加回来。
-        return if (Hawk.get(KEY_PARAMS_DECODE_MODE_MIGRATED, false)) stored
-        else stored + ParamRow.DECODE_MODE.key
+        var shown = stored
+        if (!Hawk.get(KEY_PARAMS_DECODE_MODE_MIGRATED, false)) shown += ParamRow.DECODE_MODE.key
+        if (!Hawk.get(KEY_PARAMS_TRAFFIC_MIGRATED, false)) shown += ParamRow.TRAFFIC.key
+        return shown
     }
 
     fun paramRowVisible(row: ParamRow): Boolean = row.key in paramsShownState.value
@@ -305,13 +309,20 @@ object PlaybackPrefs {
         paramsShownState.value = next
         Hawk.put(KEY_PARAMS_SHOWN, next.joinToString(","))
         Hawk.put(KEY_PARAMS_DECODE_MODE_MIGRATED, true)
+        Hawk.put(KEY_PARAMS_TRAFFIC_MIGRATED, true)
     }
 
-    /** 播放参数各行顺序，与逐行开关独立保存；没存过就是枚举默认顺序，新行自动补到末尾 */
+    /** 播放参数各行顺序，与逐行开关独立保存；没存过就是枚举默认顺序，新行自动补入（本次流量补在网速后，其余末尾） */
     private val paramsOrderState = mutableStateOf(
         Hawk.get(KEY_PARAMS_ORDER, "").split(",").mapNotNull { key ->
             ParamRow.entries.firstOrNull { it.key == key }
-        }.distinct().let { saved -> saved + ParamRow.entries.filter { it !in saved } }
+        }.distinct().let { saved ->
+            val missing = ParamRow.entries.filter { it !in saved }
+            val withTraffic = if (ParamRow.TRAFFIC in missing && ParamRow.NETWORK in saved) {
+                saved.toMutableList().apply { add(indexOf(ParamRow.NETWORK) + 1, ParamRow.TRAFFIC) }
+            } else saved
+            withTraffic + missing.filter { it !in withTraffic }
+        }
     )
 
     fun paramRowOrder(): List<ParamRow> = paramsOrderState.value
@@ -546,7 +557,7 @@ object PlaybackPrefs {
             KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DANMAKU_TOAST, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
             KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER, KEY_CHROME_ZONES, KEY_CHROME_TEXT_LABELS,
             KEY_DETAIL_CHROME_HIDDEN, KEY_DETAIL_CHROME_ORDER,
-            KEY_PARAMS_ON, KEY_PARAMS_SHOWN, KEY_PARAMS_ORDER, KEY_PARAMS_POSITION, KEY_PARAMS_DECODE_MODE_MIGRATED, KEY_OSD_POSITION, KEY_OSD_ITEM_POSITIONS,
+            KEY_PARAMS_ON, KEY_PARAMS_SHOWN, KEY_PARAMS_ORDER, KEY_PARAMS_POSITION, KEY_PARAMS_DECODE_MODE_MIGRATED, KEY_PARAMS_TRAFFIC_MIGRATED, KEY_OSD_POSITION, KEY_OSD_ITEM_POSITIONS,
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
         chromeHiddenState.value = emptySet()
