@@ -572,7 +572,30 @@ fun DetailScreen(
                 ) {
                 Box(Modifier.weight(1f)) {
                     when (state.phase) {
-                    LoadPhase.Loading -> Box(Modifier.fillMaxSize())
+                    // 加载期不整片空白：已知海报/标题先渲染简介卡，下方加载指示，
+                    // 完整数据到了切 IntroTab 原地填充（请求偶发慢几秒也不像卡死）。
+                    LoadPhase.Loading -> Column(Modifier.fillMaxSize()) {
+                        state.info?.let { info ->
+                            IntroCard(
+                                info = info,
+                                ambientActive = immersive,
+                                loading = true,
+                                onToggle = {},
+                                onShowPoster = { posterOpen = true },
+                                modifier = Modifier.padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 4.dp),
+                            )
+                        }
+                        Box(
+                            Modifier.fillMaxWidth().weight(1f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                CircularProgressIndicator()
+                                Spacer(Modifier.height(12.dp))
+                                Text("加载中", color = scheme.onSurfaceVariant)
+                            }
+                        }
+                    }
 
                     LoadPhase.Error -> Column(
                         Modifier

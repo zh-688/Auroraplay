@@ -112,9 +112,9 @@ class DetailViewModel : ViewModel() {
     }
 
     fun retry() {
-        // 秒进流程下失败时 info 还是空，用最近一次请求参数重试
+        // 秒进流程下失败时只有占位 info（无线路），用最近一次请求参数重试
         val last = lastRequest
-        if (_state.value.info == null && last != null) {
+        if (_state.value.sources.isEmpty() && last != null) {
             _state.update { it.copy(phase = LoadPhase.Loading, message = "", detailLoading = true) }
             fetch(last.first, last.second, last.third)
             return
@@ -147,6 +147,28 @@ class DetailViewModel : ViewModel() {
         _openingItem.value = openingItem
         if (openingItem != null) {
             lastRequest = Triple(sourceKey, vodId, sourceName)
+            // 先用列表已知信息（海报/标题/年份/备注）占位渲染简介卡：
+            // 详情请求偶发慢几秒时页面不再整片空白，完整数据到了原地替换。
+            _state.value = DetailUiState(
+                phase = LoadPhase.Loading,
+                detailLoading = true,
+                episodeDisplayMode = _state.value.episodeDisplayMode,
+                info = DetailInfo(
+                    id = openingItem.id,
+                    tid = "",
+                    name = openingItem.name,
+                    pic = openingItem.pic,
+                    year = openingItem.year,
+                    area = openingItem.area,
+                    type = openingItem.type,
+                    remarks = openingItem.note,
+                    actor = "",
+                    director = "",
+                    content = "",
+                    sourceKey = sourceKey,
+                    sourceName = sourceName,
+                ),
+            )
         }
         xyz.doikki.videoplayer.player.StartupTiming.begin("detail-enter")
         detailJob = viewModelScope.launch {
@@ -175,7 +197,9 @@ class DetailViewModel : ViewModel() {
                     else sourceNameOf(resolvedSourceKey).ifBlank { sourceName }
                 if (openingItem != null) {
                     playJob?.cancel()
-                    _state.value = DetailUiState(phase = LoadPhase.Ready, episodeDisplayMode = _state.value.episodeDisplayMode)
+                    // 只翻 phase，不清占位 info：完整 info 在下方同一次 update 里替换，
+                    // 中间解析/读历史的间隙简介卡保持显示，不闪空白。
+                    _state.update { it.copy(phase = LoadPhase.Ready) }
                 }
                 if (detailNotice != null) {
                     _state.update { it.copy(message = detailNotice) }
@@ -782,6 +806,8 @@ class DetailViewModel : ViewModel() {
     }
 
     fun toggleFavorite() {
+        // 加载期 info 是列表占位、lastVodInfo 可能还是上一条，完整数据到了再允许收藏
+        if (_state.value.detailLoading) return
         val info = _state.value.info ?: return
         val vodInfo = lastVodInfo ?: VodInfo().apply {
             id = info.id
