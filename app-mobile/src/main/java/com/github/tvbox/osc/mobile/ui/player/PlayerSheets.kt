@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.SmartDisplay
@@ -225,7 +226,7 @@ internal fun PlayerSheets(
             // 在线字幕搜索状态上提到面板层：「添加所选」要固定在面板底部栏，
             // 不随几十条结果列表滚动，选好直接点，不用滑到底
             val onlineState = remember(session.title) {
-                OnlineSubtitleState().apply { keyword = session.title }
+                OnlineSubtitleState().apply { keyword = subtitleSearchKeyword(session.title) }
             }
             PlayerPanel(
                 title = "字幕",
@@ -602,6 +603,29 @@ private fun OnlineSubtitleAddBar(session: PlayerSession, state: OnlineSubtitleSt
     ) { Text(if (state.adding) "添加中…" else "添加所选（${state.picked.size}）") }
 }
 
+/**
+ * 字幕搜索默认词智能缩短：长标题整串搜往往搜不到、手动删又慢。
+ * 规则：先提取番号（FC2-PPV-数字、字母-数字如 NPJS-296，丢弃 -ltx 等后缀）；
+ * 无番号则去集名后缀（" · 1"、第X集/EPx）、括号标签与画质词，保留核心片名；
+ * 提取结果为空时保留原标题。用户仍可在输入框里改。
+ */
+private fun subtitleSearchKeyword(title: String): String {
+    val raw = title.trim()
+    if (raw.isEmpty()) return raw
+    Regex("""(?i)FC2[-_ ]?(PPV[-_ ]?)?(\d{5,})""").find(raw)?.let { m ->
+        return if (m.groupValues[1].isNotEmpty()) "FC2-PPV-" + m.groupValues[2] else "FC2-" + m.groupValues[2]
+    }
+    Regex("""(?i)\b([A-Z]{2,6})-(\d{2,5})\b""").find(raw)?.let { m ->
+        return m.groupValues[1].uppercase() + "-" + m.groupValues[2]
+    }
+    var core = raw.substringBefore(" · ").trim()
+    core = core.replace(Regex("""[【\[(（][^】\])）]*[】\])）]"""), " ")
+    core = core.replace(Regex("""(?i)\b(1080p|720p|480p|2160p|4k|8k|hd|fhd|uhd)\b"""), " ")
+    core = core.replace(Regex("""\s*(第\s*\d+\s*[集话期]|EP\s*\d+|E\d{1,3})\s*$""", RegexOption.IGNORE_CASE), "")
+    core = core.replace(Regex("""\s+"""), " ").trim(' ', '-', '_', '·')
+    return core.ifBlank { raw }
+}
+
 /** 在线字幕：四源搜索（高清字幕/迅雷/开放字幕/字幕猫），多选添加。 */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -631,6 +655,20 @@ private fun OnlineSubtitleSection(session: PlayerSession, state: OnlineSubtitleS
                 onValueChange = { state.keyword = it },
                 singleLine = true,
                 label = { Text("片名") },
+                trailingIcon = if (state.keyword.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { state.keyword = "" }, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                Icons.Rounded.Clear,
+                                contentDescription = "清空片名",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
                 shape = RoundedCornerShape(12.dp),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
