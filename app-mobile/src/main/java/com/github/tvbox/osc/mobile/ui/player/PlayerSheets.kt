@@ -504,6 +504,28 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit, 
             if (index != tracks.lastIndex) PanelDivider()
         }
     }
+    PanelSection("副字幕")
+    PanelRow(title = "关闭副字幕", selected = session.secondarySubtitleUrl.isBlank()) {
+        session.selectSecondarySubtitle("")
+    }
+    if (external.isEmpty()) {
+        Text(
+            text = "副字幕从外挂/在线字幕里选，先在下方添加一条",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+        )
+    } else {
+        external.forEachIndexed { index, track ->
+            PanelRow(
+                title = track.label.ifBlank { "外挂字幕 ${index + 1}" },
+                selected = session.secondarySubtitleUrl == track.url,
+            ) {
+                session.selectSecondarySubtitle(track.url)
+            }
+            if (index != external.lastIndex) PanelDivider()
+        }
+    }
     OnlineSubtitleSection(session, onlineState)
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         ProSettingSlider(

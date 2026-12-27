@@ -101,6 +101,8 @@ class PlayerSession(context: Context) {
     private val danmakuView: android.view.View =
         if (frameDanmaku) FrameDanmakuView(context) else MobileDanmakuView(context)
     private val subtitleView = SimpleSubtitleView(context)
+    /** 副字幕：第二层外挂文本渲染，与主字幕同屏；内挂轨只有一条解码通道，不能作副字幕 */
+    private val secondarySubtitleView = SimpleSubtitleView(context)
     internal val exoSubtitleView = MobileSubtitleView(context)
     private var subtitleGeneration = 0
     private var aiCueJob: kotlinx.coroutines.Job? = null
@@ -108,6 +110,9 @@ class PlayerSession(context: Context) {
     private var aiCueKey: String? = null
     private var aiCueTranslated = false
     internal var externalSubtitleUrl by mutableStateOf("")
+        private set
+    /** 副字幕当前条（外挂/在线文本字幕），空 = 未开副字幕；切集清空需重选 */
+    internal var secondarySubtitleUrl by mutableStateOf("")
         private set
     /** 在线字幕多选添加的（可删除），与源站外挂合并显示 */
     internal val addedExternalSubtitles = mutableStateListOf<ExternalSubtitle>()
@@ -411,6 +416,15 @@ class PlayerSession(context: Context) {
         subtitleView.isClickable = false
         host.addView(
             subtitleView,
+            FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL),
+        )
+        secondarySubtitleView.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        secondarySubtitleView.setPadding(48, 0, 48, 72)
+        secondarySubtitleView.setTextSize(subtitleSize * 0.85f)
+        secondarySubtitleView.visibility = View.GONE
+        secondarySubtitleView.isClickable = false
+        host.addView(
+            secondarySubtitleView,
             FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL),
         )
         exoSubtitleView.visibility = View.GONE
@@ -923,6 +937,7 @@ class PlayerSession(context: Context) {
     fun setSubtitleTextSize(size: Int, persist: Boolean) {
         subtitleSize = size.coerceIn(12, 72)
         subtitleView.setTextSize(subtitleSize.toFloat())
+        secondarySubtitleView.setTextSize(subtitleSize * 0.85f)
         exoSubtitleView.setSubtitleSize(subtitleSize)
         if (persist) Hawk.put(HawkKeys.SUB_TEXT_SIZE, subtitleSize)
     }
@@ -956,6 +971,12 @@ class PlayerSession(context: Context) {
         val bottom = exoSubtitleView.viewportBottomGapPx(height) +
             (viewportHeight * subtitleOffsetPercent / 100f).toInt()
         if (subtitleView.paddingBottom != bottom) subtitleView.setPadding(48, 0, 48, bottom)
+        // 副字幕叠在主字幕上方：主字幕约两行高 + 间距，字号/上移跟随主字幕
+        val density = host.resources.displayMetrics.density
+        val secondaryBottom = bottom + (subtitleSize * 2.8f * density).toInt()
+        if (secondarySubtitleView.paddingBottom != secondaryBottom) {
+            secondarySubtitleView.setPadding(48, 0, 48, secondaryBottom)
+        }
     }
 
     /** 字幕颜色，0 白 / 1 黄 / 2 粉 */
@@ -968,6 +989,7 @@ class PlayerSession(context: Context) {
             else -> android.graphics.Color.WHITE
         }
         subtitleView.setTextColor(color)
+        secondarySubtitleView.setTextColor(color)
         subtitleColorValue = color
         exoSubtitleView.setSubtitleStyle(color, subtitleStroke)
     }
@@ -979,8 +1001,10 @@ class PlayerSession(context: Context) {
         exoSubtitleView.setSubtitleStyle(subtitleColorValue, subtitleStroke)
         if (subtitleStroke) {
             subtitleView.setShadowLayer(3f, 0f, 0f, android.graphics.Color.BLACK)
+            secondarySubtitleView.setShadowLayer(3f, 0f, 0f, android.graphics.Color.BLACK)
         } else {
             subtitleView.setShadowLayer(0f, 0f, 0f, android.graphics.Color.TRANSPARENT)
+            secondarySubtitleView.setShadowLayer(0f, 0f, 0f, android.graphics.Color.TRANSPARENT)
         }
     }
 
@@ -992,6 +1016,7 @@ class PlayerSession(context: Context) {
     fun shiftSubtitle(deltaMs: Long) {
         subtitleDelay = (subtitleDelay + deltaMs).coerceIn(-10_000L, 10_000L)
         subtitleView.setSubtitleDelay(subtitleDelay.toInt())
+        secondarySubtitleView.setSubtitleDelay(subtitleDelay.toInt())
         videoView.mediaPlayer.installedExo()?.setInternalSubtitleDelay(subtitleDelay.toInt())
     }
 
@@ -1338,6 +1363,7 @@ class PlayerSession(context: Context) {
         danmuController?.destroy()
         danmuController = null
         runCatching { subtitleView.destroy() }
+        runCatching { secondarySubtitleView.destroy() }
         releasePlayer()
     }
 
@@ -1348,6 +1374,7 @@ class PlayerSession(context: Context) {
         val firstBind = boundSubtitlePlayer !== player
         boundSubtitlePlayer = player
         subtitleView.bindToMediaPlayer(player)
+        secondarySubtitleView.bindToMediaPlayer(player)
         if (firstBind) {
             externalSubtitleUrl = request?.subtitle.orEmpty()
             // 源站没给外挂字幕时，恢复这一集之前添加的在线字幕（文件已落盘，只记选择）。
@@ -1450,6 +1477,7 @@ class PlayerSession(context: Context) {
     /** 删除已添加的在线字幕；删的是当前条则切到下一条，没有则关闭 */
     internal fun removeExternalSubtitle(url: String) {
         addedExternalSubtitles.removeAll { it.url == url }
+        if (secondarySubtitleUrl == url) selectSecondarySubtitle("")
         if (externalSubtitleUrl == url) {
             val next = externalTextTracks.firstOrNull()
             if (next != null) selectExternalSubtitle(next.url) else {
@@ -1475,6 +1503,8 @@ class PlayerSession(context: Context) {
     }
 
     internal fun selectExternalSubtitle(url: String) {
+        // 同一条不能既是主又是副
+        if (secondarySubtitleUrl == url) selectSecondarySubtitle("")
         externalSubtitleUrl = url
         subtitleView.text = ""
         subtitleView.setSubtitlePath(url)
@@ -1484,6 +1514,21 @@ class PlayerSession(context: Context) {
         if (addedExternalSubtitles.any { it.url == url }) {
             persistOnlineSubtitleChoice(mode = "online")
         }
+    }
+
+    /** 选副字幕（外挂/在线文本条），传空关闭副字幕；主字幕不受影响 */
+    internal fun selectSecondarySubtitle(url: String) {
+        if (url.isNotBlank() && url == externalSubtitleUrl) return
+        secondarySubtitleUrl = url
+        secondarySubtitleView.text = ""
+        if (url.isBlank()) {
+            secondarySubtitleView.reset()
+        } else {
+            secondarySubtitleView.setSubtitlePath(url)
+            secondarySubtitleView.setSubtitleDelay(subtitleDelay.toInt())
+            subtitleOn = true
+        }
+        updateSubtitleVisibility()
     }
 
     private fun handleInternalCues(cues: List<androidx.media3.common.text.Cue>, generation: Int) {
@@ -1501,6 +1546,8 @@ class PlayerSession(context: Context) {
             (externalSubtitleUrl.isBlank() || isPgsSubtitle(externalSubtitleUrl))
         exoSubtitleView.visibility = if (subtitleOn && useExo) View.VISIBLE else View.GONE
         subtitleView.visibility = if (subtitleOn && !useExo) View.VISIBLE else View.GONE
+        secondarySubtitleView.visibility =
+            if (subtitleOn && secondarySubtitleUrl.isNotBlank()) View.VISIBLE else View.GONE
     }
 
     private fun clearSubtitleOutput() {
@@ -1511,6 +1558,10 @@ class PlayerSession(context: Context) {
         restoredSubtitleMode = ""
         subtitleOn = false
         subtitleView.reset()
+        secondarySubtitleUrl = ""
+        secondarySubtitleView.reset()
+        secondarySubtitleView.text = ""
+        secondarySubtitleView.visibility = View.GONE
         exoSubtitleView.clear()
         exoSubtitleView.visibility = View.GONE
         subtitleView.text = ""
