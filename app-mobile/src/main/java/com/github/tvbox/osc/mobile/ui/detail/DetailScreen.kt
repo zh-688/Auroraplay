@@ -60,7 +60,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -239,7 +239,7 @@ fun DetailScreen(
     // 状态栏那一条占背景图高度的比例：图标只叠在背景顶部这一带
     val screenConfig = LocalConfiguration.current
     val statusBandFraction = with(LocalDensity.current) {
-        WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx() /
+        WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding().toPx() /
             screenConfig.screenHeightDp.dp.toPx().coerceAtLeast(1f)
     }
     // 导航栏图标跟随背景：壁纸=文字模式，沉浸=按顶部亮度取深浅，普通=主题基调。
@@ -372,8 +372,12 @@ fun DetailScreen(
         }
     }
 
-    // 状态栏高度：视频从状态栏下方开始
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // 状态栏高度：视频从状态栏下方开始。用 IgnoringVisibility 取恒定高度：
+    // 普通 statusBars inset 随系统栏显隐走 insets 动画（全屏 0 → 落回详情
+    // 涨回状态栏高），占位 Spacer 和播放器 offsetY 跟着长高，小窗下方
+    // 整块内容被推着向下滑动。恒定占位后落回时布局锚定不动，状态栏
+    // 只在预留的黑条里淡入。全屏时内容在播放器下层，占位不露。
+    val statusTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
 
     // 结构化图文详情：整页换成标题+内容块，不铺播放器
     val article = state.effectiveInfo?.article?.takeIf { it.isNotEmpty }
