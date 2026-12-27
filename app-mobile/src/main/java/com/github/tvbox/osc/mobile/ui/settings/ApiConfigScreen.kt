@@ -429,77 +429,77 @@ fun ApiConfigScreen(
             }
         },
     )
-}
 
-if (showCustomSourceDialog) {
-    CustomHttpSourceDialog(
-        onDismiss = { showCustomSourceDialog = false },
-        onConfirm = { name, key, url, type, ext, header ->
-            showCustomSourceDialog = false
-            vm.addCustomHttpSource(activity, name, key, url, type, ext, header) { ok ->
-                if (ok) onApplied()
-                AppToast.show(
-                    context,
-                    when {
-                        ok -> "已添加自定义站源"
-                        !LocalConfig.hasStoragePermission() -> "未开启所有文件访问权限，未添加站源"
-                        else -> "自定义站源参数无效或已存在"
-                    },
+    if (showCustomSourceDialog) {
+        CustomHttpSourceDialog(
+            onDismiss = { showCustomSourceDialog = false },
+            onConfirm = { name, key, url, type, ext, header ->
+                showCustomSourceDialog = false
+                vm.addCustomHttpSource(activity, name, key, url, type, ext, header) { ok ->
+                    if (ok) onApplied()
+                    AppToast.show(
+                        context,
+                        when {
+                            ok -> "已添加自定义站源"
+                            !LocalConfig.hasStoragePermission() -> "未开启所有文件访问权限，未添加站源"
+                            else -> "自定义站源参数无效或已存在"
+                        },
+                    )
+                }
+            },
+        )
+    }
+
+    if (showCustomSourcesDialog) {
+        CustomSourcesManagerDialog(
+            onDismiss = { showCustomSourcesDialog = false },
+            onRefresh = { showFeedback, done ->
+                syncLocalScripts(
+                    activateIfAvailable = showFeedback,
+                    reloadIfActive = showFeedback,
+                    showFeedback = showFeedback,
+                    force = showFeedback,
+                    onDone = done,
                 )
-            }
-        },
-    )
-}
-
-if (showCustomSourcesDialog) {
-    CustomSourcesManagerDialog(
-        onDismiss = { showCustomSourcesDialog = false },
-        onRefresh = { showFeedback, done ->
-            syncLocalScripts(
-                activateIfAvailable = showFeedback,
-                reloadIfActive = showFeedback,
-                showFeedback = showFeedback,
-                force = showFeedback,
-                onDone = done,
-            )
-        },
-        onUpdate = { record, done ->
-            withStoragePermission(
-                message = "编辑自定义站源要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次编辑。",
-                deniedMessage = "", // 管理器收到 done(false) 会自己提示，这里不重复弹
-                onCancelled = { done(false) },
-            ) {
-                vm.updateCustomSource(activity, record) { ok ->
-                    if (ok) onApplied()
-                    done(ok)
+            },
+            onUpdate = { record, done ->
+                withStoragePermission(
+                    message = "编辑自定义站源要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次编辑。",
+                    deniedMessage = "", // 管理器收到 done(false) 会自己提示，这里不重复弹
+                    onCancelled = { done(false) },
+                ) {
+                    vm.updateCustomSource(activity, record) { ok ->
+                        if (ok) onApplied()
+                        done(ok)
+                    }
                 }
-            }
-        },
-        onDelete = { record, done ->
-            withStoragePermission(
-                message = "删除自定义站源要改共享存储 Shiguang/sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续删除。",
-                deniedMessage = "", // 同上，管理器自己提示
-                onCancelled = { done(false) },
-            ) {
-                vm.deleteCustomSource(activity, record.id) { ok ->
-                    if (ok) onApplied()
-                    done(ok)
+            },
+            onDelete = { record, done ->
+                withStoragePermission(
+                    message = "删除自定义站源要改共享存储 Shiguang/sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续删除。",
+                    deniedMessage = "", // 同上，管理器自己提示
+                    onCancelled = { done(false) },
+                ) {
+                    vm.deleteCustomSource(activity, record.id) { ok ->
+                        if (ok) onApplied()
+                        done(ok)
+                    }
                 }
-            }
-        },
-        onReorder = { orderedKeys, done ->
-            withStoragePermission(
-                message = "保存站源排序要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
-                deniedMessage = "未开启所有文件访问权限，排序未保存",
-                onCancelled = { done(false) },
-            ) {
-                vm.reorderCustomSources(orderedKeys) { ok ->
-                    if (ok && vm.activeUrl.value == LocalScriptSourceStore.aggregateApi()) onApplied()
-                    done(ok)
+            },
+            onReorder = { orderedKeys, done ->
+                withStoragePermission(
+                    message = "保存站源排序要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
+                    deniedMessage = "未开启所有文件访问权限，排序未保存",
+                    onCancelled = { done(false) },
+                ) {
+                    vm.reorderCustomSources(orderedKeys) { ok ->
+                        if (ok && vm.activeUrl.value == LocalScriptSourceStore.aggregateApi()) onApplied()
+                        done(ok)
+                    }
                 }
-            }
-        },
-    )
+            },
+        )
+    }
 
     val prompt = rememberRetained(storagePrompt)
     if (prompt != null) {
