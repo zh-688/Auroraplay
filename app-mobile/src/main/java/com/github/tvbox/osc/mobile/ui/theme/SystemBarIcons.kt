@@ -10,7 +10,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 
 enum class SystemBarIconPriority { Wallpaper, Home, Page }
 
@@ -101,6 +105,12 @@ internal fun SystemBarIconApplier(
 ) {
     val currentDefault = rememberUpdatedState(defaultLightIcons)
     val currentApply = rememberUpdatedState(apply)
+    // 订阅方向与状态栏 inset：退出全屏时释放隐藏的刷新发生在转屏和系统栏恢复动画之前，
+    // 系统会在这段过程里按窗口默认样式（enableEdgeToEdge 的 light 风格=深色图标）重置明暗，
+    // 把刷新覆盖掉，结果黑条已显示但时间/电量是黑图标看不见。方向或 inset 变化触发重组，
+    // 下面的 SideEffect 在变化后的帧里按当前声明重写，盖过系统重置。
+    @Suppress("UNUSED_VARIABLE") val orientation = LocalConfiguration.current.orientation
+    @Suppress("UNUSED_VARIABLE") val statusBarTop = WindowInsets.statusBars.getTop(LocalDensity.current)
     val applyCurrent = remember {
         {
             val appearance = SystemBarIcons.effective

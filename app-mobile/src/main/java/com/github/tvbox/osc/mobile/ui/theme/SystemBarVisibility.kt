@@ -42,8 +42,13 @@ private object SystemBarVisibilityRequests {
         if (owners.hidden.isEmpty()) {
             // 隐藏/恢复系统栏与转屏可能让系统把图标明暗重置回窗口默认样式，
             // 而图标声明没有变化、根层不会重申，结果黑条上是黑图标看不见。
-            // 释放后强制按当前声明重写一遍。
+            // 但此刻刷新还太早：退出全屏的方向释放与系统栏恢复动画都是异步的，
+            // 系统在那之后才重置，会把这次刷新覆盖掉（上一版只刷这一次，所以没修好）。
+            // 三重重申：立即、下一帧、恢复动画结束后；根层 applier 还订阅了方向与
+            // 状态栏 inset 变化，在变化后的帧里再写一遍。
             SystemBarIcons.refresh()
+            window.decorView.post { SystemBarIcons.refresh() }
+            window.decorView.postDelayed({ SystemBarIcons.refresh() }, 450)
         }
         if (owners.hidden.isEmpty() && owners.transparentStatus.isEmpty()) {
             windows.remove(window)
