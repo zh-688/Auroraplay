@@ -274,18 +274,124 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
         return true;
     }
 
-    /** 候选轨格式与渲染器实际正在播的格式是否同一条（id 优先，其次关键字段）。 */
+    /**
+     * 候选轨格式与实际正在播的格式是否同一条。
+     *
+     * <p>实际格式可能来自 downstream 的 variant 格式（codecs 含音视频两串、
+     * sampleMimeType 为空、码率是 BANDWIDTH 峰值）或渲染器抽取器格式
+     * （codecs 是 SPS 串、码率只有 AVERAGE-BANDWIDTH 平均值），与菜单里
+     * 派生出的候选格式字段并不逐项相等：id 可能不同、codecs 串不同、
+     * 峰值/平均码率互换。旧的逐项相等匹配在 AV01 三轨上全部落空，
+     * 表现为视轨未知、菜单不高亮。改成评分匹配，组内取最高分一条，
+     * 保证只亮一条。
+     */
     public static boolean matchesActualFormat(@Nullable Format candidate, @Nullable Format actual) {
-        if (candidate == null || actual == null) return false;
-        if (candidate == actual) return true;
-        if (candidate.id != null && candidate.id.equals(actual.id)) return true;
-        if (candidate.equals(actual)) return true;
-        return Objects.equals(candidate.sampleMimeType, actual.sampleMimeType)
-                && Objects.equals(candidate.codecs, actual.codecs)
-                && candidate.width == actual.width
-                && candidate.height == actual.height
-                && effectiveBitrate(candidate) == effectiveBitrate(actual)
-                && effectiveBitrate(candidate) > 0;
+        return actualMatchScore(candidate, actual) >= 150;
+    }
+
+    /** 组内与实际格式最匹配的轨序号；无可信匹配返回 INDEX_UNSET。 */
+    public static int bestActualTrackIndex(
+            @Nullable TrackGroup group, @Nullable Format actual, int preferredIndex) {
+        if (group == null || actual == null || group.length == 0) return C.INDEX_UNSET;
+        if (group.length == 1) return 0;
+        int best = C.INDEX_UNSET;
+        int bestScore = Integer.MIN_VALUE;
+        for (int i = 0; i < group.length; i++) {
+            int score = actualMatchScore(group.getFormat(i), actual);
+            // 同分辨率无码率声明等完全同分时，selection 当前目标作平局裁决。
+            if (i == preferredIndex) score += 1;
+            if (score > bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+        return bestScore >= 150 ? best : C.INDEX_UNSET;
+    }
+
+    /** 候选与实际的匹配分：id/分辨率/编码族/跨字段码率接近度/音频参数。 */
+    public static int actualMatchScore(@Nullable Format candidate, @Nullable Format actual) {
+        if (candidate == null || actual == null) return Integer.MIN_VALUE / 2;
+        if (candidate == actual) return 10_000;
+        int score = 0;
+        boolean resolutionMismatch = candidate.width > 0 && candidate.height > 0
+                && actual.width > 0 && actual.height > 0
+                && (candidate.width != actual.width || candidate.height != actual.height);
+        // 抽取器轨 id（如 "1"）会与 variant 序号 id 碰撞，分辨率对不上时不认 id。
+        if (!resolutionMismatch && candidate.id != null && candidate.id.equals(actual.id)) {
+            score += 1000;
+        }
+        if (candidate.equals(actual)) score += 1000;
+        if (candidate.sampleMimeType != null
+                && candidate.sampleMimeType.equals(actual.sampleMimeType)) {
+            score += 100;
+        }
+        String candidateFamily = codecFamily(candidate);
+        String actualFamily = codecFamily(actual);
+        if (candidateFamily != null && candidateFamily.equals(actualFamily)) score += 80;
+        if (candidate.width > 0 && candidate.height > 0
+                && actual.width > 0 && actual.height > 0) {
+            score += candidate.width == actual.width && candidate.height == actual.height
+                    ? 300 : -300;
+        }
+        double bitrateRatio = closestBitrateRatio(candidate, actual);
+        if (bitrateRatio > 0) {
+            score += (int) Math.round(bitrateRatio * 200);
+            if (bitrateRatio < 0.4) score -= 200;
+        }
+        if (candidate.frameRate > 0 && actual.frameRate > 0
+                && Math.abs(candidate.frameRate - actual.frameRate) < 1f) {
+            score += 20;
+        }
+        if (candidate.channelCount > 0 && actual.channelCount > 0) {
+            score += candidate.channelCount == actual.channelCount ? 50 : -50;
+        }
+        if (candidate.sampleRate > 0 && actual.sampleRate > 0) {
+            score += candidate.sampleRate == actual.sampleRate ? 50 : -50;
+        }
+        if (candidate.language != null && candidate.language.equals(actual.language)) {
+            score += 30;
+        }
+        if (candidate.label != null && candidate.label.equals(actual.label)) score += 30;
+        return score;
+    }
+
+    /** 峰值/平均/声明码率跨字段取最接近的一对，返回 min/max 比值；无码率返回 0。 */
+    private static double closestBitrateRatio(Format candidate, Format actual) {
+        int[] candidateBitrates = {candidate.bitrate, candidate.averageBitrate, candidate.peakBitrate};
+        int[] actualBitrates = {actual.bitrate, actual.averageBitrate, actual.peakBitrate};
+        double best = 0;
+        for (int candidateBitrate : candidateBitrates) {
+            if (candidateBitrate <= 0) continue;
+            for (int actualBitrate : actualBitrates) {
+                if (actualBitrate <= 0) continue;
+                double ratio = (double) Math.min(candidateBitrate, actualBitrate)
+                        / Math.max(candidateBitrate, actualBitrate);
+                if (ratio > best) best = ratio;
+            }
+        }
+        return best;
+    }
+
+    /** 编码族：avc1.640028 与 avc1.64001f 同族，variant 的 avc+mp4a 串也能认出视频族。 */
+    @Nullable
+    private static String codecFamily(Format format) {
+        String codecs = format.codecs == null
+                ? "" : format.codecs.toLowerCase(java.util.Locale.ROOT);
+        String mime = format.sampleMimeType == null
+                ? "" : format.sampleMimeType.toLowerCase(java.util.Locale.ROOT);
+        String all = codecs + " " + mime;
+        if (all.contains("avc")) return "avc";
+        if (all.contains("hev") || all.contains("hvc")) return "hevc";
+        if (all.contains("vp09") || all.contains("vp9")) return "vp9";
+        if (all.contains("av01") || all.contains("/av1")) return "av1";
+        if (all.contains("mp4a") || all.contains("aac")) return "aac";
+        if (all.contains("ec-3") || all.contains("eac3")) return "eac3";
+        if (all.contains("ac-3") || all.contains("ac3")) return "ac3";
+        if (all.contains("opus")) return "opus";
+        if (all.contains("vorbis")) return "vorbis";
+        if (all.contains("flac")) return "flac";
+        int slash = mime.indexOf('/');
+        return slash >= 0 && slash + 1 < mime.length() ? mime.substring(slash + 1) : null;
     }
 
     static int effectiveBitrate(Format format) {

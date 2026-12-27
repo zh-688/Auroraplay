@@ -285,16 +285,22 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
 
     @Nullable
     private Format findTrackFormat(int trackType, Format actual) {
+        // 评分取最高分一条：实际格式与候选格式字段不逐项相等（见
+        // MobileDecodeTrackSelector.actualMatchScore），逐项匹配会全部落空。
+        Format best = null;
+        int bestScore = Integer.MIN_VALUE;
         for (Tracks.Group group : mInternalPlayer.getCurrentTracks().getGroups()) {
             if (group.getType() != trackType) continue;
             for (int i = 0; i < group.length; i++) {
                 Format candidate = group.getTrackFormat(i);
-                if (MobileDecodeTrackSelector.matchesActualFormat(candidate, actual)) {
-                    return candidate;
+                int score = MobileDecodeTrackSelector.actualMatchScore(candidate, actual);
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = candidate;
                 }
             }
         }
-        return null;
+        return bestScore >= 150 ? best : null;
     }
 
     @Nullable

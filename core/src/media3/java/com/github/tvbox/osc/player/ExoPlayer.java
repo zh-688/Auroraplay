@@ -284,7 +284,7 @@ public class ExoPlayer extends ExoMediaPlayer {
                     }
                 }
                 Format actualFormat =
-                        mInternalPlayer == null ? null : mInternalPlayer.getVideoFormat();
+                        mInternalPlayer == null ? null : actualTrackFormat(C.TRACK_TYPE_VIDEO);
                 // 同一自适应 selection 内只改后续分片目标：不换 selection、
                 // 不 invalidate、不 seek，已缓冲旧轨播完再接目标轨。
                 if (selector.selectManualVideoTrack(
@@ -410,14 +410,21 @@ public class ExoPlayer extends ExoMediaPlayer {
     private boolean isActualTrackSelected(
             int rendererIndex, TrackGroup group, int trackIndex, int trackType, Format format) {
         if (mInternalPlayer == null) return false;
+        TrackSelectionArray selections = mInternalPlayer.getCurrentTrackSelections();
+        TrackSelection selection = rendererIndex >= 0 && rendererIndex < selections.length
+                ? selections.get(rendererIndex) : null;
+        int preferredIndex = selection instanceof ExoTrackSelection
+                && selection.getTrackGroup() == group
+                ? ((ExoTrackSelection) selection).getSelectedIndexInTrackGroup()
+                : C.INDEX_UNSET;
         Format actualFormat = actualRendererFormat(trackType);
         if (actualFormat != null && (trackType == C.TRACK_TYPE_VIDEO
                 || trackType == C.TRACK_TYPE_AUDIO)) {
-            return MobileDecodeTrackSelector.matchesActualFormat(format, actualFormat);
+            // 组内评分取最高分一条，保证只亮一条；实际格式与候选字段不逐项相等。
+            int best = MobileDecodeTrackSelector.bestActualTrackIndex(
+                    group, actualFormat, preferredIndex);
+            if (best != C.INDEX_UNSET) return best == trackIndex;
         }
-        TrackSelectionArray selections = mInternalPlayer.getCurrentTrackSelections();
-        if (rendererIndex < 0 || rendererIndex >= selections.length) return false;
-        TrackSelection selection = selections.get(rendererIndex);
         if (selection == null || selection.getTrackGroup() != group) return false;
         if (selection instanceof ExoTrackSelection) {
             return ((ExoTrackSelection) selection).getSelectedIndexInTrackGroup() == trackIndex;
@@ -430,6 +437,23 @@ public class ExoPlayer extends ExoMediaPlayer {
         if (mInternalPlayer == null || trackSelector == null) return false;
         Format actualFormat = actualRendererFormat(trackType);
         if (actualFormat != null) {
+            // 与菜单高亮同一识别：组内最高分一条才算实际轨，实测标注只挂它。
+            MappingTrackSelector.MappedTrackInfo mapped = trackSelector.getCurrentMappedTrackInfo();
+            if (mapped != null) {
+                for (int r = 0; r < mapped.getRendererCount(); r++) {
+                    if (mapped.getRendererType(r) != trackType) continue;
+                    TrackGroupArray groups = mapped.getTrackGroups(r);
+                    for (int g = 0; g < groups.length; g++) {
+                        TrackGroup group = groups.get(g);
+                        int best = MobileDecodeTrackSelector.bestActualTrackIndex(
+                                group, actualFormat, C.INDEX_UNSET);
+                        if (best != C.INDEX_UNSET && group.getFormat(best) == format) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
             return MobileDecodeTrackSelector.matchesActualFormat(format, actualFormat);
         }
         MappingTrackSelector.MappedTrackInfo mappedInfo = trackSelector.getCurrentMappedTrackInfo();

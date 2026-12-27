@@ -75,12 +75,39 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
 
     @Override
     public void onDownstreamFormatChanged(EventTime eventTime, MediaLoadData mediaLoadData) {
-        if (mediaLoadData.trackFormat == null) return;
-        if (mediaLoadData.trackType == C.TRACK_TYPE_VIDEO) {
-            downstreamVideoFormat = mediaLoadData.trackFormat;
-        } else if (mediaLoadData.trackType == C.TRACK_TYPE_AUDIO) {
-            downstreamAudioFormat = mediaLoadData.trackFormat;
+        Format format = mediaLoadData.trackFormat;
+        if (format == null) return;
+        // HLS muxed variant 的 downstream 事件 trackType 是 wrapper 类型：
+        // 音视频混流时是 AUDIO、无 CODECS 时是 DEFAULT，都不是 VIDEO。
+        // 只按 trackType 存会永远存不到视频实际轨，所以再按格式本身判断：
+        // variant 格式带分辨率/视频编码即视频轨，带声道/音频编码即音轨，
+        // muxed 时同一份 variant 格式同时是两者的实际轨。
+        if (mediaLoadData.trackType == C.TRACK_TYPE_VIDEO || hasVideo(format)) {
+            downstreamVideoFormat = format;
         }
+        if (mediaLoadData.trackType == C.TRACK_TYPE_AUDIO || hasAudio(format)) {
+            downstreamAudioFormat = format;
+        }
+    }
+
+    private static boolean hasVideo(Format format) {
+        if (format.width > 0 && format.height > 0) return true;
+        if (format.sampleMimeType != null && format.sampleMimeType.startsWith("video/")) {
+            return true;
+        }
+        String codecs = format.codecs == null ? "" : format.codecs.toLowerCase(Locale.ROOT);
+        return codecs.contains("avc") || codecs.contains("hev") || codecs.contains("hvc")
+                || codecs.contains("vp09") || codecs.contains("vp9") || codecs.contains("av01");
+    }
+
+    private static boolean hasAudio(Format format) {
+        if (format.channelCount > 0 || format.sampleRate > 0) return true;
+        if (format.sampleMimeType != null && format.sampleMimeType.startsWith("audio/")) {
+            return true;
+        }
+        String codecs = format.codecs == null ? "" : format.codecs.toLowerCase(Locale.ROOT);
+        return codecs.contains("mp4a") || codecs.contains("ac-3") || codecs.contains("ec-3")
+                || codecs.contains("opus") || codecs.contains("vorbis");
     }
 
     /** 正在读的分片所属轨格式；渐进式单文件无 downstream 事件时为 null，调用方退回渲染器格式。 */
