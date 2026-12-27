@@ -520,7 +520,13 @@ fun PlayerHost(
     LaunchedEffect(hostSheet) {
         if (hostSheet != PlayerSheet.None) {
             shownSheet = hostSheet
-            sheetMounted = true
+            if (!sheetMounted) {
+                // 先以不可见挂载、下一帧再置 visible，AnimatedVisibility 才会播出现动画；
+                // 同帧 mounted+visible 时大面板瞬间出现、消失却有动画，与小菜单淡入不一致
+                sheetMounted = true
+                sheetVisible = false
+                androidx.compose.runtime.withFrameNanos { }
+            }
             sheetVisible = true
         } else if (sheetMounted) {
             sheetVisible = false

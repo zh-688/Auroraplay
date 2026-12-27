@@ -698,7 +698,12 @@ fun DetailScreen(
     var posterVisible by remember { mutableStateOf(false) }
     LaunchedEffect(posterOpen, pip) {
         if (posterOpen && !pip) {
-            posterMounted = true
+            if (!posterMounted) {
+                // 同播放器弹层：先不可见挂载、下一帧再 visible，淡入才播得出来
+                posterMounted = true
+                posterVisible = false
+                androidx.compose.runtime.withFrameNanos { }
+            }
             posterVisible = true
         } else if (posterMounted) {
             posterVisible = false
