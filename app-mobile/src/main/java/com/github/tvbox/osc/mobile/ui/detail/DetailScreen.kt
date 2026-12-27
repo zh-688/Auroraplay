@@ -487,7 +487,9 @@ fun DetailScreen(
         if (inlineSlot is DetailInlineSlot.Panel) playerSheet = PlayerSheet.None else onToggleSummary()
     }
 
-    Box(Modifier.fillMaxSize().background(if (immersive) Color(0xFF0D1014) else scheme.background)) {
+    // BoxWithConstraints 而非 Box：全屏目标尺寸要读约束的精确宽高（见下方 playerTargetW），
+    // screenWidthDp 是整数截断，换算回像素比窗口窄几像素，右缘会露出浅色详情页一条白线
+    BoxWithConstraints(Modifier.fillMaxSize().background(if (immersive) Color(0xFF0D1014) else scheme.background)) {
         // 沉浸背景：开关模式用封面
         // 剧照 0.28 清晰层 + 0.74 模糊放大层 + 黑色遮罩组，12s 轮换、1800ms 淡入淡出
         if (immersive) {
@@ -643,7 +645,9 @@ fun DetailScreen(
         when {
             fullscreen || pip -> {
                 playerTargetX = 0.dp; playerTargetY = 0.dp
-                playerTargetW = layout.widthDp.dp; playerTargetH = layout.heightDp.dp
+                // 精确约束尺寸，不用 layout.widthDp/heightDp（整数 dp 截断，
+                // 播放器比窗口窄几像素，右缘露出浅色详情页背景成一条全高白线）
+                playerTargetW = maxWidth; playerTargetH = maxHeight
             }
             split -> {
                 playerTargetX = startInset; playerTargetY = statusTop
