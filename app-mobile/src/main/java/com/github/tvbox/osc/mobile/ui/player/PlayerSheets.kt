@@ -213,7 +213,7 @@ internal fun PlayerSheets(
             }
             PlayerPanel(
                 title = "字幕",
-                subtitle = if (session.subtitleOn) "已开启" else "已关闭",
+                hideTitle = true,
                 anchorTop = sheetAnchorTop,
                 visible = visible,
                 onDismiss = onDismiss,

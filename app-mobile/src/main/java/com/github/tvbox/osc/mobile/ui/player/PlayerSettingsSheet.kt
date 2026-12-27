@@ -88,7 +88,7 @@ internal fun PlayerSettingsPanel(
             maxPanelHeight = maxPanelHeight,
             anchorTop = anchorTop,
             title = "更多设置",
-            subtitle = "播放、画面与高级选项",
+            hideTitle = true,
             visible = visible,
             onDismiss = onDismiss,
         ) {

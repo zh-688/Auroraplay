@@ -72,6 +72,8 @@ internal val LocalPlayerPanelInline = staticCompositionLocalOf { false }
 internal fun PlayerPanel(
     title: String? = null,
     subtitle: String? = null,
+    /** 只藏标题/副标题文字，保留右上角关闭 X（字幕、更多设置根页） */
+    hideTitle: Boolean = false,
     scrollable: Boolean = true,
     /** 面板最大高度；非全屏（播放器 16:9 内）时由调用方传入，防止面板越过播放器底边 */
     maxPanelHeight: Dp? = null,
@@ -112,7 +114,7 @@ internal fun PlayerPanel(
                 ),
         ) {
             if (title != null) {
-                PanelHeader(title = title, subtitle = subtitle, onBack = onBack, onDismiss = onDismiss)
+                PanelHeader(title = title, subtitle = subtitle, hideTitle = hideTitle, onBack = onBack, onDismiss = onDismiss)
             }
             Column(
                 Modifier
@@ -155,7 +157,7 @@ internal fun PlayerPanel(
             maxPanelHeight ?: screenH,
         )
         val adaptiveBottom = useBottom && scrollable && anchoredPanelHeight == null
-        // 遮罩：淡入淡出
+        // 空白层：透明不压暗画面（与视轨等小菜单一致），只负责点空白关闭
         AnimatedVisibility(
             visible = visible,
             enter = AppMotion.scrimEnter(),
@@ -169,7 +171,6 @@ internal fun PlayerPanel(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.18f))
                     .clickable(
                         enabled = scrimReady,
                         interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(),
@@ -265,6 +266,7 @@ internal fun PlayerPanel(
                 PanelHeader(
                     title = title,
                     subtitle = subtitle,
+                    hideTitle = hideTitle,
                     onBack = onBack,
                     onDismiss = onDismiss,
                 )
@@ -282,7 +284,7 @@ internal fun PlayerPanel(
                                         // 面板总高仍不超过 bottomCap
                                         val footerReserve = if (footer != null) 68.dp else 0.dp
                                         Modifier.heightIn(
-                                            max = (bottomCap - 72.dp - footerReserve).coerceAtLeast(120.dp),
+                                            max = (bottomCap - (if (hideTitle) 52.dp else 72.dp) - footerReserve).coerceAtLeast(120.dp),
                                         )
                                     } else {
                                         Modifier
@@ -307,12 +309,17 @@ internal fun PlayerPanel(
 }
 
 @Composable
-private fun PanelHeader(title: String, subtitle: String?, onBack: (() -> Unit)?, onDismiss: () -> Unit) {
+private fun PanelHeader(title: String, subtitle: String?, hideTitle: Boolean = false, onBack: (() -> Unit)?, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = if (onBack != null) 10.dp else 18.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            .padding(
+                start = if (onBack != null) 10.dp else 18.dp,
+                end = 12.dp,
+                top = 10.dp,
+                bottom = if (hideTitle) 2.dp else 10.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -333,7 +340,7 @@ private fun PanelHeader(title: String, subtitle: String?, onBack: (() -> Unit)?,
             Spacer(Modifier.width(4.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(
+            if (!hideTitle) Text(
                 text = title,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -341,7 +348,7 @@ private fun PanelHeader(title: String, subtitle: String?, onBack: (() -> Unit)?,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (!subtitle.isNullOrBlank()) {
+            if (!hideTitle && !subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
                     fontSize = 12.sp,
