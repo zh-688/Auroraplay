@@ -256,6 +256,11 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
         }
     }
 
+    /** Renderer decision log for the diagnostic report; empty when nothing was evaluated. */
+    public String describeRendererDecisions() {
+        return rendererDecisions.toString().trim();
+    }
+
     /** Clears the decision log; called per playback source so the report stays current. */
     public void resetDecisionLog() {
         rendererDecisions.setLength(0);
