@@ -100,7 +100,22 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
 
     /** 同集重载恢复手动目标轨；状态只在内存中，不落盘。 */
     public void restoreManualVideoTrack(@Nullable ManualVideoTrackDescriptor descriptor) {
-        if (descriptor != null) videoState.selectManual(descriptor);
+        if (descriptor != null) videoState.selectManual(descriptor, true);
+    }
+
+    /**
+     * 手动目标轨是否还没真正进入下载队列。
+     *
+     * <p>非独立分片的 HLS 切轨要重下与上一片重叠的分片；当向前缓冲上限小、
+     * 分片又长时，每次恢复下载时上一片的起点都已被渲染器读过，
+     * HlsChunkSource.shouldForceKeepCurrentTrackSelection 会一直强制保持旧轨，
+     * 表现为手动切轨等多久都不变、拖进度（队列清空）才切换。
+     * 待生效期间由加载控制临时放宽向前缓冲上限，让队列先长到
+     * 上一片起点位于已读位置之后，Media3 自己的重叠切换就能完成；
+     * 目标轨分片一进队列即清除，缓冲上限恢复用户设置。
+     */
+    public boolean isManualSwitchPending() {
+        return videoState.isManualSwitchPending();
     }
 
     @Nullable
@@ -129,7 +144,9 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
                         || (currentSelection.length() == 1
                                 && currentSelection.getIndexInTrackGroup(0) == trackIndex)
                         || matchesActualFormat(group.getFormat(trackIndex), actualFormat))) {
-            videoState.selectManual(descriptor);
+            boolean alreadyActual =
+                    matchesActualFormat(group.getFormat(trackIndex), actualFormat);
+            videoState.selectManual(descriptor, !alreadyActual);
             return true;
         }
         return false;
@@ -138,7 +155,8 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
     /** override 回退时也记住手动目标，后续同集重载/清除 override 后仍按目标轨走。 */
     public void markManualVideoTrack(TrackGroup group, int trackIndex) {
         if (group == null || trackIndex < 0 || trackIndex >= group.length) return;
-        videoState.selectManual(new ManualVideoTrackDescriptor(group, trackIndex));
+        // override 回退会重置队列并立即按目标轨下载，不需要待生效放宽。
+        videoState.selectManual(new ManualVideoTrackDescriptor(group, trackIndex), false);
     }
 
     /**
@@ -150,7 +168,7 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
         if (group == null || trackIndex < 0 || trackIndex >= group.length) return false;
         if (!getParameters().overrides.containsKey(group)) return false;
         if (videoState.lastNormalVideoGroup() != group) return false;
-        videoState.selectManual(new ManualVideoTrackDescriptor(group, trackIndex));
+        videoState.selectManual(new ManualVideoTrackDescriptor(group, trackIndex), false);
         setParameters(buildUponParameters().clearOverride(group));
         return true;
     }
@@ -439,18 +457,40 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
     private enum VideoMode { LOCKED_LOWEST, MANUAL, ADAPTIVE }
 
     private static final class VideoTrackState {
+        /** 待生效放宽的最长持续时间；目标轨一直下不来时不无限放宽缓冲。 */
+        private static final long MANUAL_SWITCH_PENDING_TIMEOUT_MS = 120_000L;
+
         private VideoMode mode = VideoMode.LOCKED_LOWEST;
         private @Nullable ManualVideoTrackDescriptor manualDescriptor;
         private @Nullable TrackGroup lastNormalVideoGroup;
+        private boolean manualSwitchPending;
+        private long manualSwitchPendingSinceMs;
         private final Map<TrackGroup, int[]> adaptiveAllowedByGroup = new IdentityHashMap<>();
 
-        synchronized void selectManual(ManualVideoTrackDescriptor descriptor) {
+        synchronized void selectManual(ManualVideoTrackDescriptor descriptor, boolean pending) {
             mode = VideoMode.MANUAL;
             manualDescriptor = descriptor;
+            manualSwitchPending = pending;
+            manualSwitchPendingSinceMs = SystemClock.elapsedRealtime();
+        }
+
+        synchronized void clearManualSwitchPending() {
+            manualSwitchPending = false;
+        }
+
+        synchronized boolean isManualSwitchPending() {
+            if (!manualSwitchPending || mode != VideoMode.MANUAL) return false;
+            if (SystemClock.elapsedRealtime() - manualSwitchPendingSinceMs
+                    > MANUAL_SWITCH_PENDING_TIMEOUT_MS) {
+                manualSwitchPending = false;
+                return false;
+            }
+            return true;
         }
 
         synchronized void unlockAdaptive() {
             if (mode == VideoMode.LOCKED_LOWEST) mode = VideoMode.ADAPTIVE;
+            manualSwitchPending = false;
         }
 
         synchronized boolean isLocked() {
@@ -581,6 +621,7 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
                 List<? extends MediaChunk> queue,
                 MediaChunkIterator[] mediaChunkIterators) {
             VideoTrackState.Snapshot snapshot = state.snapshot();
+            clearPendingIfTargetQueued(snapshot, queue);
             if (snapshot.mode == VideoMode.ADAPTIVE) {
                 super.updateSelectedTrack(
                         playbackPositionUs,
@@ -636,6 +677,7 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
         public int evaluateQueueSize(long playbackPositionUs, List<? extends MediaChunk> queue) {
             if (queue.isEmpty()) return 0;
             VideoTrackState.Snapshot snapshot = state.snapshot();
+            clearPendingIfTargetQueued(snapshot, queue);
             if (snapshot.mode == VideoMode.LOCKED_LOWEST) return queue.size();
             int targetIndex;
             if (snapshot.mode == VideoMode.MANUAL) {
@@ -653,6 +695,21 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
                 List<? extends MediaChunk> queue) {
             // 接续播放：正在下载的旧轨分片不取消，下完播完后后续分片再切目标轨。
             return false;
+        }
+
+        /** 队列最后一片已是手动目标轨：切换已进入下载队列，结束待生效放宽。 */
+        private void clearPendingIfTargetQueued(
+                VideoTrackState.Snapshot snapshot, List<? extends MediaChunk> queue) {
+            if (snapshot.mode != VideoMode.MANUAL || snapshot.descriptor == null
+                    || queue.isEmpty() || !state.isManualSwitchPending()) {
+                return;
+            }
+            Format lastChunkFormat = queue.get(queue.size() - 1).trackFormat;
+            int best = bestActualTrackIndex(
+                    group, lastChunkFormat, snapshot.descriptor.trackIndex);
+            if (best == snapshot.descriptor.trackIndex) {
+                state.clearManualSwitchPending();
+            }
         }
 
         private int discardLowQualityTail(

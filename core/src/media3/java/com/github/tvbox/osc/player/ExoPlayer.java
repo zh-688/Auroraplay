@@ -11,6 +11,9 @@ import androidx.media3.common.DolbyVisionOutputPolicy;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.LoadControl;
+import androidx.media3.exoplayer.analytics.PlayerId;
+import androidx.media3.exoplayer.upstream.Allocator;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.common.Format;
@@ -58,7 +61,7 @@ public class ExoPlayer extends ExoMediaPlayer {
 
     public ExoPlayer(Context context) {
         super(context);
-        setLoadControl(buildLoadControl());
+        setLoadControl(new ManualSwitchLoadControl(buildLoadControl(), this));
         dolbyVisionOutputPolicy = Hawk.get(DV_OUTPUT_KEY, DolbyVisionOutputPolicy.AUTO);
         setRenderersFactory(buildRenderersFactory(context));
         LOG.i("echo-exo-default-load-control");
@@ -126,6 +129,82 @@ public class ExoPlayer extends ExoMediaPlayer {
 
     private static int clamp(int value, int min, int max) {
         return Math.max(min, Math.min(max, value));
+    }
+
+    /**
+     * 手动切轨待生效期间临时放宽向前缓冲上限。
+     *
+     * <p>非独立分片 HLS 切轨要重下与上一片重叠的分片；向前缓冲上限小（如 5~10 秒）、
+     * 分片长时，每次恢复下载上一片起点都已被读过，Media3 会一直强制保持旧轨，
+     * 手动切轨永不生效（拖进度清空队列才切换）。待生效时允许继续下载到
+     * {@link #PENDING_SWITCH_MAX_BUFFER_US}，队列长到上一片起点位于已读位置之后，
+     * 重叠切换即可完成；目标轨分片进队列后待生效清除，恢复用户缓冲设置。
+     * 其余加载决策全部委托原策略，不改变起播/重缓冲/已播保留。
+     */
+    private static final class ManualSwitchLoadControl implements LoadControl {
+        private static final long PENDING_SWITCH_MAX_BUFFER_US = 45_000_000L;
+
+        private final DefaultLoadControl delegate;
+        private final ExoPlayer owner;
+
+        ManualSwitchLoadControl(DefaultLoadControl delegate, ExoPlayer owner) {
+            this.delegate = delegate;
+            this.owner = owner;
+        }
+
+        @Override
+        public boolean shouldContinueLoading(Parameters parameters) {
+            if (parameters.bufferedDurationUs < PENDING_SWITCH_MAX_BUFFER_US
+                    && owner.trackSelector instanceof MobileDecodeTrackSelector
+                    && ((MobileDecodeTrackSelector) owner.trackSelector)
+                            .isManualSwitchPending()) {
+                return true;
+            }
+            return delegate.shouldContinueLoading(parameters);
+        }
+
+        @Override
+        public void onPrepared(PlayerId playerId) {
+            delegate.onPrepared(playerId);
+        }
+
+        @Override
+        public void onTracksSelected(
+                Parameters parameters,
+                TrackGroupArray trackGroups,
+                ExoTrackSelection[] trackSelections) {
+            delegate.onTracksSelected(parameters, trackGroups, trackSelections);
+        }
+
+        @Override
+        public void onStopped(PlayerId playerId) {
+            delegate.onStopped(playerId);
+        }
+
+        @Override
+        public void onReleased(PlayerId playerId) {
+            delegate.onReleased(playerId);
+        }
+
+        @Override
+        public Allocator getAllocator(PlayerId playerId) {
+            return delegate.getAllocator(playerId);
+        }
+
+        @Override
+        public long getBackBufferDurationUs(PlayerId playerId) {
+            return delegate.getBackBufferDurationUs(playerId);
+        }
+
+        @Override
+        public boolean retainBackBufferFromKeyframe(PlayerId playerId) {
+            return delegate.retainBackBufferFromKeyframe(playerId);
+        }
+
+        @Override
+        public boolean shouldStartPlayback(Parameters parameters) {
+            return delegate.shouldStartPlayback(parameters);
+        }
     }
 
 
