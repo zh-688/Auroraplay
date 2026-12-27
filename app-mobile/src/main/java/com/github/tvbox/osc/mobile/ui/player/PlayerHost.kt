@@ -824,7 +824,7 @@ private fun InlineChrome(
             contentAlignment = Alignment.Center,
         ) {
             if (PlaybackPrefs.chromeTextLabels) {
-                Text("画中画", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, style = TextStyle(shadow = textShadow()))
+                Text("画中画", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, style = TextStyle(shadow = textShadow()))
             } else {
                 Icon(
                     Icons.Rounded.PictureInPictureAlt,
@@ -1539,7 +1539,7 @@ private fun LockPill(navBottom: Dp, onClick: () -> Unit, modifier: Modifier = Mo
             Icon(Icons.Rounded.LockOpen, contentDescription = "解锁", tint = Color.White, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text("已锁定", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, style = TextStyle(shadow = textShadow()))
+        Text("已锁定", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, style = TextStyle(shadow = textShadow()))
     }
 }
 
@@ -1568,13 +1568,13 @@ private fun ShadowIcon(
         contentAlignment = Alignment.Center,
     ) {
         if (textMode) {
-            Text(PlaybackPrefs.chromeShortLabel(label), color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, style = TextStyle(shadow = textShadow()))
+            Text(PlaybackPrefs.chromeShortLabel(label), color = tint, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, style = TextStyle(shadow = textShadow()))
         } else {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = tint,
-                modifier = Modifier.size(iconSize),
+                modifier = Modifier.size(iconSize + 1.dp),
             )
         }
     }
@@ -1605,7 +1605,7 @@ private fun OverlayCircle(
             Text(
                 PlaybackPrefs.chromeShortLabel(label),
                 color = if (active) ActiveIconTint else Color.White,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 style = TextStyle(shadow = textShadow()),
@@ -1615,7 +1615,7 @@ private fun OverlayCircle(
                 imageVector = icon,
                 contentDescription = label,
                 tint = if (active) ActiveIconTint else Color.White,
-                modifier = Modifier.size(iconSize),
+                modifier = Modifier.size(iconSize + 1.dp),
             )
         }
     }
@@ -1644,15 +1644,15 @@ private fun OverlayCircleDm(
             Text(
                 "弹幕",
                 color = if (danmakuOn) ActiveIconTint else Color.White,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 style = TextStyle(shadow = textShadow()),
             )
         } else if (danmakuOn) {
-            DmOnIcon(iconSize = iconSize, tint = ActiveIconTint)
+            DmOnIcon(iconSize = iconSize + 1.dp, tint = ActiveIconTint)
         } else {
-            DmOffIcon(iconSize = iconSize, tint = Color.White)
+            DmOffIcon(iconSize = iconSize + 1.dp, tint = Color.White)
         }
     }
 }
@@ -1678,7 +1678,7 @@ private fun FloatCircle(
             imageVector = icon,
             contentDescription = label,
             tint = if (enabled) Color.White else Color(0x57FFFFFF),
-            modifier = Modifier.size(iconSize),
+            modifier = Modifier.size(iconSize + 1.dp),
         )
     }
 }
@@ -1707,7 +1707,7 @@ private fun DockIcon(
             Text(
                 PlaybackPrefs.chromeShortLabel(label),
                 color = if (active) ActiveIconTint else Color(0xEBFFFFFF),
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 style = TextStyle(shadow = textShadow()),
@@ -1717,7 +1717,7 @@ private fun DockIcon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = if (active) ActiveIconTint else Color(0xEBFFFFFF),
-                modifier = Modifier.size(if (compact) 19.dp else 21.dp),
+                modifier = Modifier.size(if (compact) 20.dp else 22.dp),
             )
         }
     }

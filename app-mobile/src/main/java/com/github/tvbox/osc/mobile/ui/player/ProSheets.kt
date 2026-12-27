@@ -46,7 +46,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -94,21 +93,14 @@ internal fun ProMenuPopover(
     val twoColumns = !wide && items.size > 5 && screenW >= 420.dp
 
     // 不用 AnimatedVisibility：它会动画容器尺寸，底边对齐时高度从 0 长起，
-    // 看起来先弹出底下一半、再出现上面一半。改成整块 graphicsLayer 淡入+轻微缩放，
-    // 布局尺寸首帧就是完整的，进出同一套、缩放锚点贴触发按钮侧
+    // 看起来先弹出底下一半、再出现上面一半。改成整块 graphicsLayer 纯淡入淡出，
+    // 布局尺寸首帧就是完整的，进出同一套。
+    // offsetY 必须加在 graphicsLayer 外层：offset 不改变测量尺寸，若写在图层内部，
+    // 菜单上移的 80dp 会画到图层边界之外被裁掉，只露下半部分（2026-12-27 截图实证）
     val progress = remember { Animatable(0f) }
     val motion = com.github.tvbox.osc.mobile.ui.anim.AppMotion
     LaunchedEffect(visible) {
         progress.animateTo(if (visible) 1f else 0f, motion.spec())
-    }
-    val origin = when (alignment) {
-        Alignment.TopStart -> TransformOrigin(0f, 0f)
-        Alignment.TopEnd -> TransformOrigin(1f, 0f)
-        Alignment.CenterStart -> TransformOrigin(0f, 0.5f)
-        Alignment.CenterEnd -> TransformOrigin(1f, 0.5f)
-        Alignment.BottomStart -> TransformOrigin(0f, 1f)
-        Alignment.BottomEnd -> TransformOrigin(1f, 1f)
-        else -> TransformOrigin(0.5f, 0.5f)
     }
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -125,17 +117,11 @@ internal fun ProMenuPopover(
         Box(
             Modifier
                 .align(alignment)
-                .graphicsLayer {
-                    alpha = progress.value
-                    val scale = 0.96f + 0.04f * progress.value
-                    scaleX = scale
-                    scaleY = scale
-                    transformOrigin = origin
-                },
+                .offset(y = offsetY)
+                .graphicsLayer { alpha = progress.value },
         ) {
         Column(
             Modifier
-                .offset(y = offsetY)
                 .padding(horizontal = 16.dp)
                 .widthIn(
                     min = if (wide) minOf(320.dp, screenW - 32.dp) else 168.dp,
