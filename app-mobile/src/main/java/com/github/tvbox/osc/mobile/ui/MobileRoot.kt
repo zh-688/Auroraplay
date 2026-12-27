@@ -699,6 +699,14 @@ fun MobileRoot() {
         val detailSystemOffsetPx = with(LocalDensity.current) { 96.dp.roundToPx() }
         // 分场景动画：详情 / 设置子页 / 其余二级页各选各的，默认与原来一致
         val sceneMotion = LocalThemeConfig.current.sceneMotion
+        // 壁纸层只在根层挂一份常驻：页面/底栏切换时壁纸不动，只有内容转场，
+        // 不再每页各挂一份随动画滑动叠化（切换割裂、亮度叠加的来源）
+        WallpaperBackground(
+            Modifier.fillMaxSize(),
+            hazeState = hazeState,
+            claimSystemBarIcons = page != Page.ThemeSetting &&
+                page != Page.WallpaperSetting && page != Page.WallpaperLibrary,
+        ) {
         AnimatedContent(
             targetState = page,
             transitionSpec = {
@@ -715,10 +723,7 @@ fun MobileRoot() {
             pageStateHolder.SaveableStateProvider(current) {
             when (current) {
                 // 主壳子包壁纸层
-            Page.Tabs -> WallpaperBackground(
-                Modifier.fillMaxSize(),
-                hazeState = hazeState,
-            ) {
+            Page.Tabs -> Box(Modifier.fillMaxSize()) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.github.tvbox.osc.mobile.ui.adaptive.LocalNavRailInset provides railInsetAnimated,
                     LocalNavRailEndInset provides railEndInsetAnimated,
@@ -904,10 +909,7 @@ fun MobileRoot() {
                 } // LocalNavRailInset
             }
 
-            Page.Detail -> WallpaperBackground(
-                Modifier.fillMaxSize(),
-                hazeState = hazeState,
-            ) {
+            Page.Detail -> Box(Modifier.fillMaxSize()) {
                 val detailState by detailVm.state.collectAsStateWithLifecycle()
                 DetailScreen(
                     state = detailState,
@@ -936,7 +938,7 @@ fun MobileRoot() {
                 )
             }
 
-            Page.ApiList -> WallpaperBackground(Modifier.fillMaxSize()) {
+            Page.ApiList -> Box(Modifier.fillMaxSize()) {
                 ApiConfigScreen(
                     onBack = {
                         navForward = false
@@ -952,29 +954,31 @@ fun MobileRoot() {
             Page.ThemeSetting -> Box(
                 Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background),
+                    .background(com.github.tvbox.osc.mobile.ui.wallpaper.LocalWallpaperBaseScheme.current?.background ?: MaterialTheme.colorScheme.background),
             ) {
-                com.github.tvbox.osc.mobile.ui.settings.ThemeSettingScreen(onBack = {
-                    navForward = false
-                    page = Page.Tabs
-                })
+                com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+                    com.github.tvbox.osc.mobile.ui.settings.ThemeSettingScreen(onBack = {
+                        navForward = false
+                        page = Page.Tabs
+                    })
+                }
             }
 
-            Page.NavigationSetting -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            Page.NavigationSetting -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.NavigationSettingScreen(
                     items = navigationItems,
                     onBack = { navForward = false; page = Page.Tabs },
                 )
             }
 
-            Page.LibrarySetting -> WallpaperBackground(Modifier.fillMaxSize()) {
+            Page.LibrarySetting -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.LibrarySettingScreen(onBack = {
                     navForward = false
                     page = Page.Tabs
                 })
             }
 
-            Page.LocalBackup -> WallpaperBackground(Modifier.fillMaxSize()) {
+            Page.LocalBackup -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.LocalBackupScreen(
                     onBack = { navForward = false; page = Page.Tabs },
                     onLocalBackup = backupActions.backup,
@@ -982,7 +986,7 @@ fun MobileRoot() {
                 )
             }
 
-            Page.PlaybackSetting -> WallpaperBackground(Modifier.fillMaxSize()) {
+            Page.PlaybackSetting -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.PlaybackSettingScreen(
                     onBack = {
                         navForward = false
@@ -1007,35 +1011,35 @@ fun MobileRoot() {
                 )
             }
 
-            Page.ChromeButtonSetting -> WallpaperBackground(Modifier.fillMaxSize()) {
+            Page.ChromeButtonSetting -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.ChromeButtonSettingScreen(onBack = {
                     navForward = false
                     page = Page.PlaybackSetting
                 })
             }
 
-            Page.DetailChromeButtonSetting -> WallpaperBackground(Modifier.fillMaxSize()) {
+            Page.DetailChromeButtonSetting -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.DetailChromeButtonSettingScreen(onBack = {
                     navForward = false
                     page = Page.PlaybackSetting
                 })
             }
 
-            Page.PlaybackParamsSetting -> WallpaperBackground(Modifier.fillMaxSize()) {
+            Page.PlaybackParamsSetting -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.PlaybackParamsSettingScreen(onBack = {
                     navForward = false
                     page = Page.PlaybackSetting
                 })
             }
 
-            Page.EpisodeRuleSetting -> WallpaperBackground(Modifier.fillMaxSize()) {
+            Page.EpisodeRuleSetting -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.EpisodeRuleSettingScreen(onBack = {
                     navForward = false
                     page = Page.PlaybackSetting
                 })
             }
 
-            Page.CacheManage -> WallpaperBackground(Modifier.fillMaxSize()) {
+            Page.CacheManage -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.CacheManageScreen(
                     onBack = {
                         navForward = false
@@ -1046,21 +1050,21 @@ fun MobileRoot() {
                 )
             }
 
-            Page.LogSettings -> WallpaperBackground(Modifier.fillMaxSize()) {
+            Page.LogSettings -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.LogSettingScreen(onBack = {
                     navForward = false
                     page = Page.Tabs
                 })
             }
 
-            Page.Changelog -> WallpaperBackground(Modifier.fillMaxSize()) {
+            Page.Changelog -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.ChangelogScreen(onBack = {
                     navForward = false
                     page = Page.Tabs
                 })
             }
 
-            Page.DanmakuStyleSetting -> WallpaperBackground(Modifier.fillMaxSize()) {
+            Page.DanmakuStyleSetting -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.DanmakuStyleSettingScreen(onBack = {
                     navForward = false
                     page = Page.Tabs
@@ -1071,32 +1075,36 @@ fun MobileRoot() {
             Page.WallpaperSetting -> Box(
                 Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background),
+                    .background(com.github.tvbox.osc.mobile.ui.wallpaper.LocalWallpaperBaseScheme.current?.background ?: MaterialTheme.colorScheme.background),
             ) {
-                com.github.tvbox.osc.mobile.ui.settings.WallpaperSettingScreen(
-                    onBack = {
-                        navForward = false
-                        page = Page.Tabs
-                    },
-                    onOpenLibrary = {
-                        navForward = true
-                        page = Page.WallpaperLibrary
-                    },
-                )
+                com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+                    com.github.tvbox.osc.mobile.ui.settings.WallpaperSettingScreen(
+                        onBack = {
+                            navForward = false
+                            page = Page.Tabs
+                        },
+                        onOpenLibrary = {
+                            navForward = true
+                            page = Page.WallpaperLibrary
+                        },
+                    )
+                }
             }
 
             Page.WallpaperLibrary -> Box(
                 Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background),
+                    .background(com.github.tvbox.osc.mobile.ui.wallpaper.LocalWallpaperBaseScheme.current?.background ?: MaterialTheme.colorScheme.background),
             ) {
-                com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperLibraryScreen(onBack = {
-                    navForward = false
-                    page = Page.WallpaperSetting
-                })
+                com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+                    com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperLibraryScreen(onBack = {
+                        navForward = false
+                        page = Page.WallpaperSetting
+                    })
+                }
             }
 
-            Page.Search -> WallpaperBackground(Modifier.fillMaxSize()) {
+            Page.Search -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.search.SearchScreen(
                     vm = searchVm,
                     onBack = {
@@ -1107,7 +1115,7 @@ fun MobileRoot() {
                 )
             }
 
-            Page.SourceFolder -> WallpaperBackground(Modifier.fillMaxSize()) {
+            Page.SourceFolder -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.search.FolderBrowseScreen(
                     state = browseState,
                     onBack = {
@@ -1126,7 +1134,7 @@ fun MobileRoot() {
                 )
             }
 
-            Page.Favorite -> WallpaperBackground(Modifier.fillMaxSize(), hazeState = hazeState) {
+            Page.Favorite -> Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -1141,7 +1149,7 @@ fun MobileRoot() {
             }
 
             Page.History -> androidx.compose.runtime.key(activeApiUrl) {
-                WallpaperBackground(Modifier.fillMaxSize(), hazeState = hazeState) {
+                Box(Modifier.fillMaxSize()) {
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -1159,6 +1167,7 @@ fun MobileRoot() {
         }
             }
         }
+        } // 根层壁纸
 
         // 详情页状态栏全黑沉浸：由目标路由在根层驱动，不挂在详情页组合里。
         // AnimatedContent 退出时旧页会保留到转场结束，黑条/图标声明若写在详情页内，

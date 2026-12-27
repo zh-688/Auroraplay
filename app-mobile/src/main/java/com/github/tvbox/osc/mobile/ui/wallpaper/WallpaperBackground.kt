@@ -40,6 +40,8 @@ import dev.chrisbanes.haze.hazeSource
 fun WallpaperBackground(
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
+    // 实底页（主题/壁纸设置）盖住壁纸时传 false，状态栏图标不随壁纸文字模式
+    claimSystemBarIcons: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val state by WallpaperStore.state.collectAsStateWithLifecycle()
@@ -51,7 +53,7 @@ fun WallpaperBackground(
     }
 
     // 有壁纸时状态栏/导航栏图标深浅随文字模式
-    SystemBarIconClaim(
+    if (claimSystemBarIcons) SystemBarIconClaim(
         lightStatusIcons = state.useLightText,
         lightNavigationIcons = state.useLightText,
         priority = SystemBarIconPriority.Wallpaper,
