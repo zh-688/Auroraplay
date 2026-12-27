@@ -732,7 +732,7 @@ private fun InlineChrome(
             Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .padding(start = 12.dp, end = 14.dp, top = 8.dp)
+                .padding(start = 12.dp, end = 14.dp, top = if (subtitle.isNotBlank()) 11.dp else 0.dp)
                 .height(40.dp),
             // 有副行时顶对齐，右侧选项与标题第一行同一水平线
             verticalAlignment = if (subtitle.isNotBlank()) Alignment.Top else Alignment.CenterVertically,
@@ -837,7 +837,7 @@ private fun InlineChrome(
             Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+                .padding(start = 12.dp, end = 12.dp, bottom = 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TimeLabel(formatTime(shown), compact = false)
@@ -1026,6 +1026,11 @@ private fun FullscreenChrome(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
+            // 集名不在顶栏重复显示（选集/详情里有），只留画质与倍速
+            val metaLine = listOfNotNull(
+                qualityBadge(session.videoSizeText),
+                if (abs(session.speed - 1f) > 0.001f) formatSpeedLabel(session.speed) else null,
+            ).joinToString("  ·  ")
             // 头部：状态行（左上区 + 电量）+ 标题行（标题 + 右上区）
             Column(
                 Modifier
@@ -1037,7 +1042,7 @@ private fun FullscreenChrome(
                         ),
                     )
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(start = 8.dp, end = 10.dp, top = statusTop + 4.dp, bottom = 6.dp),
+                    .padding(start = 8.dp, end = 10.dp, top = statusTop + if (metaLine.isNotBlank() && topLeftButtons.isEmpty()) 12.dp else 0.dp, bottom = 6.dp),
             ) {
                 if (topLeftButtons.isNotEmpty()) Row(
                     Modifier.fillMaxWidth(),
@@ -1049,11 +1054,6 @@ private fun FullscreenChrome(
                     }
                 }
                 if (topLeftButtons.isNotEmpty()) Spacer(Modifier.height(5.dp))
-                // 集名不在顶栏重复显示（选集/详情里有），只留画质与倍速
-                val metaLine = listOfNotNull(
-                    qualityBadge(session.videoSizeText),
-                    if (abs(session.speed - 1f) > 0.001f) formatSpeedLabel(session.speed) else null,
-                ).joinToString("  ·  ")
                 Row(
                     Modifier.fillMaxWidth().height(if (compact) 40.dp else 44.dp),
                     // 有副行时整行顶对齐，右侧选项与标题第一行同一水平线，不再按两行块居中
@@ -1123,7 +1123,7 @@ private fun FullscreenChrome(
                         start = 10.dp,
                         end = 10.dp,
                         top = 2.dp,
-                        bottom = if (navBottom > 0.dp) navBottom + 2.dp else 8.dp,
+                        bottom = navBottom,
                     ),
             ) {
                 Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
