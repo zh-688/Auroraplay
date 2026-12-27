@@ -470,7 +470,6 @@ fun PlayerHost(
                             dragging = -1f
                         },
                         title = playerTitle,
-                        meta = meta,
                         onPrev = onPrev,
                         onNext = onNext,
                         hasPrev = hasPrev,
@@ -752,7 +751,6 @@ private fun InlineChrome(
     onDrag: (Float) -> Unit,
     onSeekCommit: (Long) -> Unit,
     title: String,
-    meta: String,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     hasPrev: Boolean,
@@ -762,7 +760,9 @@ private fun InlineChrome(
     onOpen: (PlayerSheet) -> Unit,
 ) {
     val shown = if (dragging >= 0f) dragging.toLong() else session.position
-    val subtitle = session.videoSizeText.ifBlank { meta }
+    // 小窗副行只显示真实分辨率：未起播/暂停在 00:00 时分辨率为空就不显示，
+    // 不回退备注/导演/演员（那是详情简介卡和全屏快照卡的内容，顶栏出现看着像残留）
+    val subtitle = session.videoSizeText
 
     // 操作条宽度按播放器自身宽度算：横屏分栏时播放器只占左栏，不能按屏宽
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
