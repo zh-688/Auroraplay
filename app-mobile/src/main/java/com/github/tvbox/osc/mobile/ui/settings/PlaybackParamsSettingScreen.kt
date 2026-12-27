@@ -1,6 +1,8 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
 import com.github.tvbox.osc.mobile.data.HawkKeys
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -19,6 +21,7 @@ import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,14 +48,15 @@ import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
 import com.orhanobut.hawk.Hawk
 
 /**
- * 设置 → 播放设置 → 播放参数：总开关 + 每一行独立开关 + 按住手柄拖动排序。
- * 顺序与开关独立保存，改动即时生效，正在播放的画面左上角参数块随之增减/换序。
+ * 设置 → 播放设置 → 播放参数：总开关 + 显示位置（四角）+ 每一行独立开关 + 按住手柄拖动排序。
+ * 顺序与开关独立保存，改动即时生效，正在播放的画面参数块随之增减/换序/换角。
  * 拖拽交互与按钮排序页同一套：拖动中只显示落点线、松手落位，拖到上下边缘自动滚动。
  */
 @Composable
 fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
     var tick by remember { mutableIntStateOf(0) }
     var fontSize by remember { mutableIntStateOf(Hawk.get<Int>(HawkKeys.OSD_FONT, 12).coerceIn(8, 24)) }
+    var showPositionPicker by remember { mutableStateOf(false) }
     var order by remember { mutableStateOf(PlaybackPrefs.paramRowOrder()) }
     var draggingKey by remember { mutableStateOf<String?>(null) }
     var pointerY by remember { mutableFloatStateOf(0f) }
@@ -148,7 +152,7 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
         },
     ) {
         SettingsGroup(
-            footer = "播放时在画面左上角显示选中的参数，控件显隐时都显示；" +
+            footer = "播放时在画面所选角落显示选中的参数，控件显隐时都显示；" +
                 "播放界面底部「参数」按钮也能开关总开关。码率优先轨道声明值，无声明时分片实测兜底。",
         ) {
             SettingsSwitchRow(
@@ -159,6 +163,12 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
                     PlaybackPrefs.paramsOsdOn = it
                     tick++
                 },
+            )
+            SettingsRow(
+                title = "显示位置",
+                subtitle = "参数块锚定的角落，全屏与详情小窗一致",
+                value = PlaybackPrefs.paramsOsdPosition.label.also { tick },
+                onClick = { showPositionPicker = true },
                 divider = false,
             )
         }
@@ -288,6 +298,34 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
                 )
             }
         }
+    }
+    BaseThemeOverlay {
+        val scheme = MaterialTheme.colorScheme
+        AppAlertDialog(
+            visible = showPositionPicker,
+            onDismissRequest = { showPositionPicker = false },
+            containerColor = scheme.surface,
+            title = { Text("显示位置", color = scheme.onSurface) },
+            text = {
+                Column {
+                    PlaybackPrefs.ParamsOsdPosition.entries.forEachIndexed { index, position ->
+                        SettingsRadioRow(
+                            title = position.label,
+                            selected = PlaybackPrefs.paramsOsdPosition == position,
+                            divider = index != PlaybackPrefs.ParamsOsdPosition.entries.lastIndex,
+                            onClick = {
+                                PlaybackPrefs.paramsOsdPosition = position
+                                tick++
+                                showPositionPicker = false
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPositionPicker = false }) { Text("取消") }
+            },
+        )
     }
 }
 

@@ -134,6 +134,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -461,7 +462,14 @@ fun PlayerHost(
                     session = session,
                     safeInsets = overlayInsets,
                     fullscreen = fullscreen,
-                    modifier = Modifier.align(Alignment.TopStart),
+                    modifier = Modifier.align(
+                        when (PlaybackPrefs.paramsOsdPosition) {
+                            PlaybackPrefs.ParamsOsdPosition.TOP_LEFT -> Alignment.TopStart
+                            PlaybackPrefs.ParamsOsdPosition.TOP_RIGHT -> Alignment.TopEnd
+                            PlaybackPrefs.ParamsOsdPosition.BOTTOM_LEFT -> Alignment.BottomStart
+                            PlaybackPrefs.ParamsOsdPosition.BOTTOM_RIGHT -> Alignment.BottomEnd
+                        }
+                    ),
                 )
             }
             if (showPlayerMiniProgress(session.bottomProgress, fullscreen, controls && !locked, pip, session.duration)) {
@@ -2341,8 +2349,8 @@ private fun GestureHudView(hud: GestureHud) {
 // ---------------------------------------------------------------- 屏显
 
 /**
- * 播放参数 OSD（紫映式）：左上角纯文字，逐行开关在设置 → 播放设置 → 播放参数，
- * 播放界面底部「参数」按钮开关总开关。位置固定不随菜单栏显隐移动，
+ * 播放参数 OSD（紫映式）：纯文字，逐行开关与显示位置（四角）在设置 → 播放设置 → 播放参数，
+ * 播放界面底部「参数」按钮开关总开关。锚定所选角落固定不随菜单栏显隐移动，
  * 无背景遮罩，靠文字阴影保证亮画面下可读。
  */
 @Composable
@@ -2362,19 +2370,30 @@ private fun PlaybackParamsOsd(
     } else {
         (config.screenWidthDp - 24).dp
     }
-    // 固定锚点：菜单栏唤出/消失都不动，紧贴标题副行下方（间距约 3dp）：
-    // 全屏标题块底 statusTop+49dp，锚点 52dp；详情标题块底 44dp，锚点 47dp。
-    // 左缘与标题同一 x：全屏标题 inset+8dp，详情标题 12dp。
+    // 四角固定锚点：菜单栏唤出/消失都不动。
+    // 上角紧贴标题副行下方（间距约 3dp）：全屏标题块底 statusTop+49dp，锚点 52dp；
+    // 详情标题块底 44dp，锚点 47dp。左缘与标题同一 x：全屏 inset+8dp，详情 12dp；右缘 12dp。
+    // 下角避开底栏与进度条：全屏底栏（进度行+按钮行）约 86dp，锚点距底 92dp；
+    // 详情底行 36dp，锚点距底 42dp。右对齐时整块与文字都靠右。
     // 不内部滚动（滚动会吃点击，溢出重叠可接受）。
-    val topPadding = if (fullscreen) 52.dp else 47.dp
-    val startPadding = if (fullscreen) 8.dp else 12.dp
+    val position = PlaybackPrefs.paramsOsdPosition
+    val alignRight = position == PlaybackPrefs.ParamsOsdPosition.TOP_RIGHT ||
+        position == PlaybackPrefs.ParamsOsdPosition.BOTTOM_RIGHT
+    val alignBottom = position == PlaybackPrefs.ParamsOsdPosition.BOTTOM_LEFT ||
+        position == PlaybackPrefs.ParamsOsdPosition.BOTTOM_RIGHT
     Column(
         modifier
             .windowInsetsPadding(safeInsets)
-            .padding(start = startPadding, top = topPadding, end = 12.dp)
+            .padding(
+                start = if (alignRight) 12.dp else if (fullscreen) 8.dp else 12.dp,
+                top = if (alignBottom) 12.dp else if (fullscreen) 52.dp else 47.dp,
+                end = 12.dp,
+                bottom = if (alignBottom) (if (fullscreen) 92.dp else 42.dp) else 12.dp,
+            )
             .widthIn(max = maxWidth)
             .heightIn(max = 480.dp)
             .clipToBounds(),
+        horizontalAlignment = if (alignRight) Alignment.End else Alignment.Start,
     ) {
         rows.forEach { (label, value) ->
             Row {
@@ -2395,6 +2414,7 @@ private fun PlaybackParamsOsd(
                     lineHeight = (fontSize + 5).sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    textAlign = if (alignRight) TextAlign.End else TextAlign.Start,
                     style = TextStyle(shadow = textShadow()),
                     modifier = Modifier.weight(1f, fill = false),
                 )

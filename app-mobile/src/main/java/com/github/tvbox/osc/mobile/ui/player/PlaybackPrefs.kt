@@ -41,6 +41,7 @@ object PlaybackPrefs {
     private const val KEY_PARAMS_ON = "mobile_params_osd_on"
     private const val KEY_PARAMS_SHOWN = "mobile_params_osd_shown"
     private const val KEY_PARAMS_ORDER = "mobile_params_osd_order"
+    private const val KEY_PARAMS_POSITION = "mobile_params_osd_position"
     private const val KEY_PARAMS_DECODE_MODE_MIGRATED = "mobile_params_osd_decode_mode_migrated"
 
     /** 全屏播放界面六区：按钮拖到哪区就显示在哪个位置 */
@@ -319,6 +320,26 @@ object PlaybackPrefs {
         Hawk.put(KEY_PARAMS_ORDER, full.joinToString(",") { it.key })
     }
 
+    /** 播放参数屏显锚定的角落；默认左上（原固定位置） */
+    enum class ParamsOsdPosition(val key: String, val label: String) {
+        TOP_LEFT("tl", "左上"),
+        TOP_RIGHT("tr", "右上"),
+        BOTTOM_LEFT("bl", "左下"),
+        BOTTOM_RIGHT("br", "右下"),
+    }
+
+    private val paramsPositionState = mutableStateOf(
+        ParamsOsdPosition.entries.firstOrNull { it.key == Hawk.get(KEY_PARAMS_POSITION, "") }
+            ?: ParamsOsdPosition.TOP_LEFT
+    )
+
+    var paramsOsdPosition: ParamsOsdPosition
+        get() = paramsPositionState.value
+        set(value) {
+            paramsPositionState.value = value
+            Hawk.put(KEY_PARAMS_POSITION, value.key)
+        }
+
     /** 0 TextureView，1 SurfaceView（默认） */
     var render: Int
         get() = Hawk.get(HawkConfig.PLAY_RENDER, 1)
@@ -476,7 +497,7 @@ object PlaybackPrefs {
             KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DANMAKU_TOAST, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
             KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER, KEY_CHROME_ZONES, KEY_CHROME_TEXT_LABELS,
             KEY_DETAIL_CHROME_HIDDEN, KEY_DETAIL_CHROME_ORDER,
-            KEY_PARAMS_ON, KEY_PARAMS_SHOWN, KEY_PARAMS_ORDER, KEY_PARAMS_DECODE_MODE_MIGRATED,
+            KEY_PARAMS_ON, KEY_PARAMS_SHOWN, KEY_PARAMS_ORDER, KEY_PARAMS_POSITION, KEY_PARAMS_DECODE_MODE_MIGRATED,
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
         chromeHiddenState.value = emptySet()
@@ -488,6 +509,7 @@ object PlaybackPrefs {
         paramsOnState.value = true
         paramsShownState.value = ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
         paramsOrderState.value = ParamRow.entries
+        paramsPositionState.value = ParamsOsdPosition.TOP_LEFT
         render = 1
     }
 }
