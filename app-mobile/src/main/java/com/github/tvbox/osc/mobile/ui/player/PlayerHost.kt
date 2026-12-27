@@ -309,8 +309,11 @@ fun PlayerHost(
 
 
     LaunchedEffect(session.playing, controls, dragging, fullscreen, locked, pip) {
-        // 暂停时也要自动隐藏
-        if (controls && !locked && dragging < 0f && !pip) {
+        // 只有全屏自动隐藏（暂停时也要）；详情小窗按钮常显，
+        // 只靠点视频区域手动开关（GestureLayer onToggleControls），
+        // 播放/暂停状态不影响。落回详情时下方形态落定 effect 会把
+        // controls 置回 true 恢复常显。
+        if (fullscreen && controls && !locked && dragging < 0f && !pip) {
             delay(HIDE_DELAY)
             controls = false
         }
