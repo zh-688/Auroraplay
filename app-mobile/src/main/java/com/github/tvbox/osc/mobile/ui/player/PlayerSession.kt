@@ -1899,7 +1899,6 @@ class PlayerSession(context: Context) {
             tracks(kind).firstOrNull { it.selected }?.label().orEmpty()
         val values = HashMap(exo)
         if (videoSizeText.isNotBlank()) values.putIfAbsent("resolution", videoSizeText)
-        values["buffer_percent"] = "$buffered%"
         values["startup"] = xyz.doikki.videoplayer.player.StartupTiming.summary().ifBlank { "未知" }
         values["network"] = formatOsdSpeed(tcpSpeed)
         values["traffic"] = formatTrafficBytes(sessionTrafficBytes)

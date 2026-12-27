@@ -262,7 +262,6 @@ object PlaybackPrefs {
         VIDEO_DECODER("video_decoder", "视频解码器", false),
         AUDIO_DECODER("audio_decoder", "音频解码器", false),
         BUFFERED("buffered", "缓冲时长", true),
-        BUFFER_PERCENT("buffer_percent", "缓冲进度", false),
         NETWORK("network", "网速", true),
         TRAFFIC("traffic", "本次流量", true),
         POSITION("position", "播放进度", false),
@@ -274,7 +273,6 @@ object PlaybackPrefs {
         AUDIO_TRACK("audio_track", "音轨", false),
         SUBTITLE("subtitle", "字幕", false),
         STATE("state", "播放状态", false),
-        KERNEL("kernel", "内核", false),
         STARTUP("startup", "起播", false),
     }
 
@@ -448,6 +446,17 @@ object PlaybackPrefs {
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_BACK_KEY, 30_000).coerceIn(0, 60_000)
         set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.BUFFER_BACK_KEY, value.coerceIn(0, 60_000)) }
 
+    /** 自定义缓冲：内存占用上限 MB，0 不限（默认，保持原行为）；档位 32/64/128/256/512 */
+    var bufferMemoryMb: Int
+        get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_MEMORY_KEY, 0)
+            .let { if (it in listOf(0, 32, 64, 128, 256, 512)) it else 0 }
+        set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.BUFFER_MEMORY_KEY, value) }
+
+    /** 自定义缓冲优先级：0 时间优先（默认），1 内存优先 */
+    var bufferPriority: Int
+        get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_PRIORITY_KEY, 0).coerceIn(0, 1)
+        set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.BUFFER_PRIORITY_KEY, value.coerceIn(0, 1)) }
+
     var autoPip: Boolean
         get() = Hawk.get(KEY_AUTO_PIP, false)
         set(value) { Hawk.put(KEY_AUTO_PIP, value) }
@@ -549,6 +558,8 @@ object PlaybackPrefs {
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_REBUFFER_KEY)
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_KEY)
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_BACK_KEY)
+        Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_MEMORY_KEY)
+        Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_PRIORITY_KEY)
         listOf(
             HawkConfig.PLAY_SCALE, HawkConfig.EXO_BUFFER_MODE,
             KEY_AUTO_PIP, KEY_PIP_ACTIONS, KEY_PIP_HIDE_DANMAKU, KEY_BG_PLAY, KEY_AUDIO_FOCUS,

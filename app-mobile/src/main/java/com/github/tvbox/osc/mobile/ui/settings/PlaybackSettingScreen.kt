@@ -98,8 +98,10 @@ private val BufferHints = listOf(
     "Exo 默认参数，适合大多数线路",
     "攒够 1 秒就开播，切集更快；网络差时更容易卡",
     "预读最多 3 分钟，起播稍慢，弱网和高码率更稳",
-    "起播、重缓冲、向前缓冲、已播保留自己调，下次起播生效",
+    "起播、重缓冲、向前缓冲、已播保留、内存上限自己调，下次起播生效",
 )
+/** 内存占用上限档位 MB，0 不限 */
+private val BufferMemoryTiers = listOf(0, 32, 64, 128, 256, 512)
 private fun formatBufferSeconds(ms: Int): String =
     if (ms % 1_000 == 0) "${ms / 1_000} 秒" else "${ms / 1_000}.${(ms % 1_000) / 100} 秒"
 
@@ -130,6 +132,8 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
     val bufferRebuffer = remember(resetKey) { Pref(PlaybackPrefs.bufferRebufferMs) { PlaybackPrefs.bufferRebufferMs = it } }
     val bufferForward = remember(resetKey) { Pref(PlaybackPrefs.bufferForwardMs) { PlaybackPrefs.bufferForwardMs = it } }
     val bufferBack = remember(resetKey) { Pref(PlaybackPrefs.bufferBackMs) { PlaybackPrefs.bufferBackMs = it } }
+    val bufferMemory = remember(resetKey) { Pref(PlaybackPrefs.bufferMemoryMb) { PlaybackPrefs.bufferMemoryMb = it } }
+    val bufferPriority = remember(resetKey) { Pref(PlaybackPrefs.bufferPriority) { PlaybackPrefs.bufferPriority = it } }
     val diskCache = remember(resetKey) {
         Pref(com.github.tvbox.osc.mobile.cache.CachePrefs.videoDiskCache) {
             com.github.tvbox.osc.mobile.cache.CachePrefs.videoDiskCache = it
@@ -404,6 +408,34 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                         range = 10_000f..180_000f,
                         steps = 33,
                     )
+                    SettingsSlider(
+                        title = "内存占用上限",
+                        valueLabel = if (bufferMemory.value == 0) "不限" else "${bufferMemory.value} MB",
+                        value = BufferMemoryTiers.indexOf(bufferMemory.value).coerceAtLeast(0).toFloat(),
+                        onValueChange = {
+                            bufferMemory.set(BufferMemoryTiers[it.toInt().coerceIn(0, BufferMemoryTiers.lastIndex)])
+                        },
+                        range = 0f..BufferMemoryTiers.lastIndex.toFloat(),
+                        steps = BufferMemoryTiers.size - 2,
+                    )
+                    if (bufferMemory.value > 0) {
+                        SettingsBlock(
+                            title = "时间与内存谁优先",
+                            hint = if (bufferPriority.value == 0) {
+                                "时间优先：先攒够向前缓冲下限时长，之后时长和内存谁先到顶停谁，起播更稳"
+                            } else {
+                                "内存优先：内存到顶立即停下载，哪怕时长还没攒够，省内存但弱网更容易卡"
+                            },
+                            divider = false,
+                        ) {
+                            SettingsChoices(
+                                listOf(0 to "时间优先", 1 to "内存优先"),
+                                bufferPriority.value,
+                                { bufferPriority.set(it) },
+                                columns = 2,
+                            )
+                        }
+                    }
                     SettingsSlider(
                         title = "已播数据保留",
                         valueLabel = if (bufferBack.value == 0) "不保留" else "${bufferBack.value / 1_000} 秒",

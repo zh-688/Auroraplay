@@ -221,9 +221,6 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
             }
             info.put("state", state);
         }
-        String decodeMode = diag.get("视频解码方式");
-        info.put("kernel", decodeMode == null || decodeMode.isEmpty()
-                ? "EXO" : "EXO · " + decodeMode);
         return info;
     }
 
