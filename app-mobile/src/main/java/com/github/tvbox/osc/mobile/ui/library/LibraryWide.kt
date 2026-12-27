@@ -128,6 +128,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
 import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
+import com.github.tvbox.osc.mobile.ui.wallpaper.textColor
+import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
 import java.text.Collator
 import java.util.Calendar
 import java.util.Locale
@@ -2109,6 +2111,12 @@ private fun PosterImage(pic: String?, name: String?, modifier: Modifier) {
     }
 }
 
+// 实心胶囊字色：壁纸 scheme 的 background 透明，须取不透明反色，否则字隐形
+private fun filledFg(scheme: androidx.compose.material3.ColorScheme): Color =
+    if (scheme.background.alpha == 0f) {
+        if (scheme.onBackground.luminance() > 0.5f) Color.Black.copy(alpha = 0.87f) else Color.White
+    } else scheme.background
+
 /** 主操作：单色实心大胶囊（深色主题白底黑字，浅色主题黑底白字） */
 @Composable
 private fun HeroPrimaryButton(icon: ImageVector, text: String, onClick: () -> Unit, compact: Boolean, modifier: Modifier = Modifier) {
@@ -2128,9 +2136,9 @@ private fun HeroPrimaryButton(icon: ImageVector, text: String, onClick: () -> Un
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = scheme.background, modifier = Modifier.size(if (compact) 22.dp else 27.dp))
+        Icon(icon, null, tint = filledFg(scheme), modifier = Modifier.size(if (compact) 22.dp else 27.dp))
         Spacer(Modifier.width(8.dp))
-        Text(text, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Bold, color = scheme.background, maxLines = 1)
+        Text(text, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Bold, color = filledFg(scheme), maxLines = 1)
     }
 }
 
@@ -2157,7 +2165,9 @@ private fun TextPill(text: String, onClick: () -> Unit, style: PillStyle, enable
     val scheme = MaterialTheme.colorScheme
     val (bg, fg) = when (style) {
         PillStyle.Glass -> scheme.surfaceContainer.copy(alpha = 0.66f) to scheme.onSurface
-        PillStyle.Filled -> scheme.onBackground to scheme.background
+        PillStyle.Filled -> scheme.onBackground to if (scheme.background.alpha == 0f) {
+            if (scheme.onBackground.luminance() > 0.5f) Color.Black.copy(alpha = 0.87f) else Color.White
+        } else scheme.background
         PillStyle.Danger -> SettingsTint.Red to Color.White
         PillStyle.DangerGhost -> SettingsTint.Red.copy(alpha = 0.12f) to SettingsTint.Red
     }
@@ -2237,22 +2247,65 @@ private fun SearchPill(
 @Composable
 private fun <T> SegmentRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    // 壁纸模式与首页分类胶囊同数值：壁纸 scheme 的 background/surface 是透明色，
+    // 原写法选中底 onBackground 纯白、字色 background 透明，字直接隐形且整条发白洗白
+    val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
+    val hasWallpaper = wallpaper.isActive
+    val lightText = wallpaper.useLightText
+    val containerBg = if (hasWallpaper) {
+        Brush.linearGradient(
+            colorStops = arrayOf(
+                0f to Color.White.copy(alpha = 0.22f),
+                0.7f to if (lightText) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.12f),
+            ),
+            start = Offset.Zero,
+            end = Offset.Infinite,
+        )
+    } else {
+        Brush.linearGradient(listOf(scheme.surfaceContainer.copy(alpha = 0.66f), scheme.surfaceContainer.copy(alpha = 0.66f)))
+    }
+    val containerBorder = if (hasWallpaper) {
+        if (lightText) Color.White.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.35f)
+    } else {
+        glassEdge()
+    }
     Row(
         Modifier
             .clip(CircleShape)
-            .background(scheme.surfaceContainer.copy(alpha = 0.66f))
-            .border(1.dp, glassEdge(), CircleShape)
+            .background(containerBg)
+            .border(1.dp, containerBorder, CircleShape)
             .padding(4.dp),
     ) {
         options.forEach { (value, label) ->
             val on = value == selected
-            val bg by animateColorAsState(if (on) scheme.onBackground else Color.Transparent, AppMotion.microSpec(), label = "seg")
-            val fg by animateColorAsState(if (on) scheme.background else scheme.onSurfaceVariant, AppMotion.microSpec(), label = "segFg")
+            val bgTarget = when {
+                hasWallpaper && on -> if (lightText) Color.White.copy(alpha = 0.38f) else Color.Black.copy(alpha = 0.35f)
+                on -> scheme.onBackground
+                else -> Color.Transparent
+            }
+            val fgTarget = when {
+                hasWallpaper && on -> if (lightText) Color.Black.copy(alpha = 0.87f) else Color.White
+                hasWallpaper -> wallpaper.textColor()
+                on -> scheme.background
+                else -> scheme.onSurfaceVariant
+            }
+            val bg by animateColorAsState(bgTarget, AppMotion.microSpec(), label = "seg")
+            val fg by animateColorAsState(fgTarget, AppMotion.microSpec(), label = "segFg")
             Text(
                 label,
                 fontSize = 13.5.sp,
                 fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                 color = fg,
+                // 壁纸白字加轻阴影，与分类胶囊一致，浅色区域也清晰
+                style = TextStyle(
+                    shadow = if (hasWallpaper && lightText && !on) {
+                        androidx.compose.ui.graphics.Shadow(
+                            color = Color.Black.copy(alpha = 0.26f),
+                            blurRadius = 1.5f,
+                            offset = Offset(0f, 0.5f),
+                        )
+                    } else null,
+                ),
                 maxLines = 1,
                 modifier = Modifier
                     .clip(CircleShape)
