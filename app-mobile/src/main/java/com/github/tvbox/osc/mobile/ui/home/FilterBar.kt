@@ -179,8 +179,8 @@ fun FilterBar(
         FilterGroupSheet(
             group = group,
             currentValue = selected[group.key].orEmpty(),
+            // 不在这里关弹窗：点选立即生效，退出动画播完由 onDismiss 关闭
             onPick = { value ->
-                sheetGroup = null
                 if (value != selected[group.key].orEmpty()) onSelect(group.key, value)
             },
             onDismiss = { sheetGroup = null },

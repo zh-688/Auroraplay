@@ -68,8 +68,9 @@ import kotlinx.coroutines.launch
  * 代价是没有下拉拖拽关闭。容器实底 scheme.surface（壁纸下由 BaseThemeOverlay
  * 恢复原主题），顶部保留 40x4 拖拽柄图样与既有面板对齐，内容边距由各面板按 16dp 给。
  *
- * [content] 收到 close：close { 动作 } 先播退出动画再执行动作并回调 [onDismiss]，
- * 点选即关的面板用它，退出动画才播得出来；直接改父级状态卸载则无退出动画。
+ * [content] 收到 close：close { 动作 } 立即执行动作（点选即刻生效，不等动画），
+ * 退出动画照常播，播完才回调 [onDismiss] 卸载；宿主 onPick 里不要再顺手关弹窗，
+ * 否则提前卸载掐掉退出动画，关闭交给 [onDismiss]。
  * 父级程序化关闭（校验通过后卸载等）同样无退出动画，与原 ModalBottomSheet 一致。
  */
 @Composable
@@ -92,9 +93,11 @@ fun AppBottomSheet(
             if (!closing) {
                 closing = true
                 visible = false
+                // 点选动作立即生效（样式/分类/筛选切换不等 320ms 退出动画），
+                // 只延迟卸载让滑出动画播完；动作改的父级状态不卸载本弹层
+                after()
                 scope.launch {
                     delay(AppMotion.Duration.toLong())
-                    after()
                     onDismiss()
                 }
             }

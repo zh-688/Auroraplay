@@ -227,8 +227,8 @@ fun HomeScreen(
         CategorySheet(
             classes = state.classes,
             selectedTypeId = state.selectedTypeId,
+            // 不在这里关弹窗：点选立即切分类，退出动画播完由 onDismiss 关闭
             onPick = { typeId ->
-                showCategories = false
                 if (typeId != state.selectedTypeId) onSelectCategory(typeId)
             },
             onDismiss = { showCategories = false },
@@ -238,10 +238,8 @@ fun HomeScreen(
     if (showStylePicker) {
         DisplayStyleSheet(
             selected = state.displayStyle,
-            onPick = { style ->
-                showStylePicker = false
-                onSelectStyle(style)
-            },
+            // 不在这里关弹窗：点选立即换样式，退出动画播完由 onDismiss 关闭
+            onPick = { style -> onSelectStyle(style) },
             onDismiss = { showStylePicker = false },
         )
     }
