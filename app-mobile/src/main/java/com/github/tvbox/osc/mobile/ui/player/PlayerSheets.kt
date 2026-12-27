@@ -486,146 +486,175 @@ private fun SubtitleSheetContent(
     onlineState: OnlineSubtitleState,
     onViewContent: (com.github.tvbox.osc.mobile.data.ExternalSubtitle, Boolean) -> Unit,
 ) {
-    PanelRow(title = "关闭字幕", selected = !session.subtitleOn) {
-        session.showSubtitle(false)
-        onDismiss()
+    // 顶部四页签：功能越加越多，长条滚动找起来费劲；在线搜索常用，放「字幕」页签顶部显眼处
+    var tab by remember { mutableStateOf(0) }
+    val tabs = listOf("字幕", "副字幕", "样式", "延时")
+    SingleChoiceSegmentedButtonRow(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+    ) {
+        tabs.forEachIndexed { index, label ->
+            SegmentedButton(
+                selected = tab == index,
+                onClick = { tab = index },
+                shape = SegmentedButtonDefaults.itemShape(index, tabs.size),
+            ) { Text(label, fontSize = 13.sp) }
+        }
     }
     val tracks = session.tracks(TrackKind.Subtitle)
     val external = session.externalTextTracks
-    external.forEachIndexed { index, track ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                PanelRow(title = track.label.ifBlank { "外挂字幕 ${index + 1}" },
-                    selected = session.subtitleOn && track.url == session.externalSubtitleUrl) {
-                    session.selectExternalSubtitle(track.url)
-                    onDismiss()
-                }
-            }
-            TextButton(onClick = { onViewContent(track, false) }) {
-                Text("内容", fontSize = 12.sp)
-            }
-            if (session.addedExternalSubtitles.any { it.url == track.url }) {
-                TextButton(onClick = { session.removeExternalSubtitle(track.url) }) {
-                    Text("删除", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-                }
-            }
+    when (tab) {
+        // 字幕：在线搜索在顶部（常用），下面是主字幕选择（关闭/外挂/内挂+内容）
+        0 -> {
+            OnlineSubtitleSection(session, onlineState)
+            PanelSection("主字幕")
+        PanelRow(title = "关闭字幕", selected = !session.subtitleOn) {
+            session.showSubtitle(false)
+            onDismiss()
         }
-        if (index != external.lastIndex || tracks.isNotEmpty()) PanelDivider()
-    }
-    if (tracks.isEmpty() && external.isEmpty()) {
-        Text(
-            text = "这个视频没有内挂字幕",
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-        )
-    } else {
-        tracks.forEachIndexed { index, track ->
-            PanelRow(title = track.label(), selected = track.selected && session.subtitleOn &&
-                external.none { it.url == session.externalSubtitleUrl }) {
-                session.selectTrack(TrackKind.Subtitle, track)
-                onDismiss()
-            }
-            if (index != tracks.lastIndex) PanelDivider()
-        }
-        Text(
-            text = "内挂字幕是流内轨道，不能查看全文；外挂/在线字幕点「内容」看整表",
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-        )
-    }
-    PanelSection("副字幕")
-    PanelRow(title = "关闭副字幕", selected = session.secondarySubtitleUrl.isBlank()) {
-        session.selectSecondarySubtitle("")
-    }
-    if (external.isEmpty()) {
-        Text(
-            text = "副字幕从外挂/在线字幕里选，先在下方添加一条",
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-        )
-    } else {
         external.forEachIndexed { index, track ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    PanelRow(
-                        title = track.label.ifBlank { "外挂字幕 ${index + 1}" },
-                        selected = session.secondarySubtitleUrl == track.url,
-                    ) {
-                        session.selectSecondarySubtitle(track.url)
+                    PanelRow(title = track.label.ifBlank { "外挂字幕 ${index + 1}" },
+                        selected = session.subtitleOn && track.url == session.externalSubtitleUrl) {
+                        session.selectExternalSubtitle(track.url)
+                        onDismiss()
                     }
                 }
-                TextButton(onClick = { onViewContent(track, true) }) {
+                TextButton(onClick = { onViewContent(track, false) }) {
                     Text("内容", fontSize = 12.sp)
                 }
+                if (session.addedExternalSubtitles.any { it.url == track.url }) {
+                    TextButton(onClick = { session.removeExternalSubtitle(track.url) }) {
+                        Text("删除", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    }
+                }
             }
-            if (index != external.lastIndex) PanelDivider()
+            if (index != external.lastIndex || tracks.isNotEmpty()) PanelDivider()
         }
-    }
-    OnlineSubtitleSection(session, onlineState)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-        ProSettingSlider(
-            label = "字幕字号",
-            value = session.subtitleSize.toFloat(),
-            range = 12f..72f,
-            valueLabel = "${session.subtitleSize}",
-            onReset = { session.setSubtitleTextSize(24) },
-            onChange = { session.setSubtitleTextSize(it.toInt(), persist = false) },
-            onCommit = { session.setSubtitleTextSize(it.toInt()) },
-        )
-        ProSettingSlider(
-            label = "字幕上移",
-            value = session.subtitleOffsetPercent.toFloat(),
-            range = 0f..60f,
-            valueLabel = "${session.subtitleOffsetPercent}%",
-            onReset = { session.applySubtitleOffset(0) },
-            onChange = { session.applySubtitleOffset(it.toInt(), persist = false) },
-            onCommit = { session.applySubtitleOffset(it.toInt()) },
-        )
-    }
-    PanelSection("样式")
-    FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        listOf(0 to "白", 1 to "黄", 2 to "粉").forEach { (style, label) ->
-            PanelChip(label, session.subtitleColor == style) { session.applySubtitleColor(style) }
+        if (tracks.isEmpty() && external.isEmpty()) {
+            Text(
+                text = "这个视频没有内挂字幕",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+            )
+        } else {
+            tracks.forEachIndexed { index, track ->
+                PanelRow(title = track.label(), selected = track.selected && session.subtitleOn &&
+                    external.none { it.url == session.externalSubtitleUrl }) {
+                    session.selectTrack(TrackKind.Subtitle, track)
+                    onDismiss()
+                }
+                if (index != tracks.lastIndex) PanelDivider()
+            }
+            Text(
+                text = "内挂字幕是流内轨道，不能查看全文；外挂/在线字幕点「内容」看整表",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            )
         }
-        PanelChip("描边", session.subtitleStroke) { session.toggleSubtitleStroke() }
-    }
-    PanelSection("时间轴 · 主字幕 ${formatDelay(session.subtitleDelay)}")
-    FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        listOf(-1000 to "-1s", -500 to "-0.5s", 500 to "+0.5s", 1000 to "+1s")
-            .forEach { (ms, label) -> PanelChip(label, selected = false) { session.shiftSubtitle(ms.toLong()) } }
-        PanelChip("归零", selected = session.subtitleDelay == 0L) {
-            session.shiftSubtitle(-session.subtitleDelay)
         }
-    }
-    PanelSection("时间轴 · 副字幕 ${formatDelay(session.secondarySubtitleDelay)}")
-    if (session.secondarySubtitleUrl.isBlank()) {
-        Text(
-            text = "先在上方选一条副字幕，再调它的延时（与主字幕分别控制）",
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-    }
-    FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        listOf(-1000 to "-1s", -500 to "-0.5s", 500 to "+0.5s", 1000 to "+1s")
-            .forEach { (ms, label) -> PanelChip(label, selected = false) { session.shiftSecondarySubtitle(ms.toLong()) } }
-        PanelChip("归零", selected = session.secondarySubtitleDelay == 0L) {
-            session.shiftSecondarySubtitle(-session.secondarySubtitleDelay)
+        // 副字幕：副选择+内容
+        1 -> {
+        PanelSection("副字幕")
+        PanelRow(title = "关闭副字幕", selected = session.secondarySubtitleUrl.isBlank()) {
+            session.selectSecondarySubtitle("")
+        }
+        if (external.isEmpty()) {
+            Text(
+                text = "副字幕从外挂/在线字幕里选，先在「字幕」页签在线搜索添加一条",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            )
+        } else {
+            external.forEachIndexed { index, track ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        PanelRow(
+                            title = track.label.ifBlank { "外挂字幕 ${index + 1}" },
+                            selected = session.secondarySubtitleUrl == track.url,
+                        ) {
+                            session.selectSecondarySubtitle(track.url)
+                        }
+                    }
+                    TextButton(onClick = { onViewContent(track, true) }) {
+                        Text("内容", fontSize = 12.sp)
+                    }
+                }
+                if (index != external.lastIndex) PanelDivider()
+            }
+        }
+        }
+        // 样式：字号/上移滑轨+颜色/描边
+        2 -> {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            ProSettingSlider(
+                label = "字幕字号",
+                value = session.subtitleSize.toFloat(),
+                range = 12f..72f,
+                valueLabel = "${session.subtitleSize}",
+                onReset = { session.setSubtitleTextSize(24) },
+                onChange = { session.setSubtitleTextSize(it.toInt(), persist = false) },
+                onCommit = { session.setSubtitleTextSize(it.toInt()) },
+            )
+            ProSettingSlider(
+                label = "字幕上移",
+                value = session.subtitleOffsetPercent.toFloat(),
+                range = 0f..60f,
+                valueLabel = "${session.subtitleOffsetPercent}%",
+                onReset = { session.applySubtitleOffset(0) },
+                onChange = { session.applySubtitleOffset(it.toInt(), persist = false) },
+                onCommit = { session.applySubtitleOffset(it.toInt()) },
+            )
+        }
+        PanelSection("样式")
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(0 to "白", 1 to "黄", 2 to "粉").forEach { (style, label) ->
+                PanelChip(label, session.subtitleColor == style) { session.applySubtitleColor(style) }
+            }
+            PanelChip("描边", session.subtitleStroke) { session.toggleSubtitleStroke() }
+        }
+        }
+        // 延时：主副两区分别控制
+        else -> {
+        PanelSection("时间轴 · 主字幕 ${formatDelay(session.subtitleDelay)}")
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(-1000 to "-1s", -500 to "-0.5s", 500 to "+0.5s", 1000 to "+1s")
+                .forEach { (ms, label) -> PanelChip(label, selected = false) { session.shiftSubtitle(ms.toLong()) } }
+            PanelChip("归零", selected = session.subtitleDelay == 0L) {
+                session.shiftSubtitle(-session.subtitleDelay)
+            }
+        }
+        PanelSection("时间轴 · 副字幕 ${formatDelay(session.secondarySubtitleDelay)}")
+        if (session.secondarySubtitleUrl.isBlank()) {
+            Text(
+                text = "先在「副字幕」页签选一条副字幕，再调它的延时（与主字幕分别控制）",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(-1000 to "-1s", -500 to "-0.5s", 500 to "+0.5s", 1000 to "+1s")
+                .forEach { (ms, label) -> PanelChip(label, selected = false) { session.shiftSecondarySubtitle(ms.toLong()) } }
+            PanelChip("归零", selected = session.secondarySubtitleDelay == 0L) {
+                session.shiftSecondarySubtitle(-session.secondarySubtitleDelay)
+            }
+        }
         }
     }
 }
