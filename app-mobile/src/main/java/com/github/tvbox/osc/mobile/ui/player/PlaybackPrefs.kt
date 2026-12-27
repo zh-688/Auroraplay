@@ -43,6 +43,7 @@ object PlaybackPrefs {
     private const val KEY_PARAMS_ORDER = "mobile_params_osd_order"
     private const val KEY_PARAMS_POSITION = "mobile_params_osd_position"
     private const val KEY_PARAMS_DECODE_MODE_MIGRATED = "mobile_params_osd_decode_mode_migrated"
+    private const val KEY_OSD_POSITION = "mobile_osd_position"
 
     /** 全屏播放界面六区：按钮拖到哪区就显示在哪个位置 */
     enum class ChromeZone(val key: String, val label: String) {
@@ -340,6 +341,27 @@ object PlaybackPrefs {
             Hawk.put(KEY_PARAMS_POSITION, value.key)
         }
 
+    /** 更多设置「屏显」（时间/网速/进度/标题）的位置；默认四角分散（原固定布局），选单角则已开启项在该角堆叠。与播放参数位置独立。 */
+    enum class OsdPosition(val key: String, val label: String) {
+        CORNERS("corners", "四角分散"),
+        TOP_LEFT("tl", "左上"),
+        TOP_RIGHT("tr", "右上"),
+        BOTTOM_LEFT("bl", "左下"),
+        BOTTOM_RIGHT("br", "右下"),
+    }
+
+    private val osdPositionState = mutableStateOf(
+        OsdPosition.entries.firstOrNull { it.key == Hawk.get(KEY_OSD_POSITION, "") }
+            ?: OsdPosition.CORNERS
+    )
+
+    var osdPosition: OsdPosition
+        get() = osdPositionState.value
+        set(value) {
+            osdPositionState.value = value
+            Hawk.put(KEY_OSD_POSITION, value.key)
+        }
+
     /** 0 TextureView，1 SurfaceView（默认） */
     var render: Int
         get() = Hawk.get(HawkConfig.PLAY_RENDER, 1)
@@ -497,7 +519,7 @@ object PlaybackPrefs {
             KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DANMAKU_TOAST, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
             KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER, KEY_CHROME_ZONES, KEY_CHROME_TEXT_LABELS,
             KEY_DETAIL_CHROME_HIDDEN, KEY_DETAIL_CHROME_ORDER,
-            KEY_PARAMS_ON, KEY_PARAMS_SHOWN, KEY_PARAMS_ORDER, KEY_PARAMS_POSITION, KEY_PARAMS_DECODE_MODE_MIGRATED,
+            KEY_PARAMS_ON, KEY_PARAMS_SHOWN, KEY_PARAMS_ORDER, KEY_PARAMS_POSITION, KEY_PARAMS_DECODE_MODE_MIGRATED, KEY_OSD_POSITION,
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
         chromeHiddenState.value = emptySet()
@@ -510,6 +532,7 @@ object PlaybackPrefs {
         paramsShownState.value = ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
         paramsOrderState.value = ParamRow.entries
         paramsPositionState.value = ParamsOsdPosition.TOP_LEFT
+        osdPositionState.value = OsdPosition.CORNERS
         render = 1
     }
 }

@@ -14,6 +14,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -49,11 +51,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 
-internal enum class SettingsPage { Root, Sleep, Url, Repeat, Skip, LongPressSpeed, BottomProgress, PlayerInfo }
+internal enum class SettingsPage { Root, Sleep, Url, Repeat, Skip, LongPressSpeed, BottomProgress, PlayerInfo, OsdPosition }
 
 /**
  * 「更多设置」面板：子项在同一个面板里下钻，不再叠 alert。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PlayerSettingsPanel(
     session: PlayerSession,
@@ -159,10 +162,10 @@ internal fun PlayerSettingsPanel(
             }
 
             PanelSection("屏显")
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+            FlowRow(
+                Modifier.padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PanelChip("时间", session.osdTime) { session.setOsd(time = !session.osdTime) }
                 PanelChip("网速", session.osdSpeed) { session.setOsd(speed = !session.osdSpeed) }
@@ -174,6 +177,10 @@ internal fun PlayerSettingsPanel(
                     session.updateOsdFontSize(next)
                 }
             }
+            PanelRow(
+                title = "屏显位置",
+                detail = PlaybackPrefs.osdPosition.label,
+            ) { page = SettingsPage.OsdPosition }
 
             PanelRow(
                 title = "迷你进度条展示",
@@ -282,6 +289,16 @@ internal fun PlayerSettingsPanel(
                     }
                     if (index != 2) PanelDivider()
                 }
+        }
+
+        SettingsPage.OsdPosition -> PlayerPanel("屏显位置", maxPanelHeight = maxPanelHeight, anchorTop = anchorTop, visible = visible, onBack = back, onDismiss = onDismiss) {
+            PlaybackPrefs.OsdPosition.entries.forEachIndexed { index, position ->
+                PanelRow(title = position.label, selected = PlaybackPrefs.osdPosition == position) {
+                    PlaybackPrefs.osdPosition = position
+                    page = SettingsPage.Root
+                }
+                if (index != PlaybackPrefs.OsdPosition.entries.lastIndex) PanelDivider()
+            }
         }
 
         SettingsPage.PlayerInfo -> PlayerPanel("播放信息", maxPanelHeight = maxPanelHeight, anchorTop = anchorTop, visible = visible, onBack = back, onDismiss = onDismiss) {
