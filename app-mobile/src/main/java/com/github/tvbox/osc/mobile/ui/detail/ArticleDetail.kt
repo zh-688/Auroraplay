@@ -2,6 +2,7 @@ package com.github.tvbox.osc.mobile.ui.detail
 
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import com.github.tvbox.osc.mobile.ui.adaptive.readableWidth
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +51,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.rememberAsyncImagePainter
 import com.github.tvbox.osc.mobile.data.DetailArticle
 import com.github.tvbox.osc.mobile.data.DetailArticleBlock
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 
 /** 图文视频块定位键：源 + 播放地址 */
@@ -242,15 +249,34 @@ private fun ArticleBlockView(
 /** 正文配图整屏查看 */
 @Composable
 fun ArticleImageViewer(url: String, alt: String, onDismiss: () -> Unit) {
+    // 进出统一淡入淡出（同海报查看）：关闭先播淡出再真正卸载
+    var visible by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        if (!closing) visible = true
+    }
+    LaunchedEffect(closing) {
+        if (closing) {
+            visible = false
+            kotlinx.coroutines.delay(AppMotion.Duration.toLong())
+            onDismiss()
+        }
+    }
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { closing = true },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = AppMotion.scrimEnter(),
+            exit = AppMotion.scrimExit(),
+        ) {
         Box(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black)
-                .clickable { onDismiss() },
+                .clickable { closing = true },
             contentAlignment = Alignment.Center,
         ) {
             AsyncImage(
@@ -259,6 +285,7 @@ fun ArticleImageViewer(url: String, alt: String, onDismiss: () -> Unit) {
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
+        }
         }
     }
 }

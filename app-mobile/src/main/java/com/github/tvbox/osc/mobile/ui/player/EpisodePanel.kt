@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import com.github.tvbox.osc.mobile.ui.EmptyState
 
 import androidx.compose.foundation.background
@@ -45,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -523,7 +525,29 @@ private fun CompactEpisodeOptions(
 /** 长按集数：整条集名摊开看，网盘那种上百字也放得下，字可以选中复制。
  *  卡片自带实底配色，不吃当前主题——播放器面板里的主题是玻璃半透明的，跟着主题走会糊成一片。 */
 @Composable
-internal fun EpisodeNameCard(label: String, name: String, onDismiss: () -> Unit) {
+internal fun EpisodeNameCard(label: String, name: String, onDismiss: () -> Unit, closeSignal: Int = 0) {
+    // 进出统一淡入淡出：关闭先播淡出再真正卸载（面板内/详情 Dialog 两处共用）
+    var visible by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        if (!closing) visible = true
+    }
+    LaunchedEffect(closing) {
+        if (closing) {
+            visible = false
+            kotlinx.coroutines.delay(AppMotion.Duration.toLong())
+            onDismiss()
+        }
+    }
+    LaunchedEffect(closeSignal) {
+        if (closeSignal > 0) closing = true
+    }
+    AnimatedVisibility(
+        visible = visible,
+        enter = AppMotion.scrimEnter(),
+        exit = AppMotion.scrimExit(),
+    ) {
     val cardBg = Color(0xFF23262C)
     val labelColor = Color(0xFF9AA0AB)
     val bodyColor = Color(0xFFF3F4F6)
@@ -534,7 +558,7 @@ internal fun EpisodeNameCard(label: String, name: String, onDismiss: () -> Unit)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onDismiss,
+                onClick = { closing = true },
             )
             .padding(24.dp),
         contentAlignment = Alignment.Center,
@@ -562,16 +586,19 @@ internal fun EpisodeNameCard(label: String, name: String, onDismiss: () -> Unit)
             Text("点空白处关闭", fontSize = 11.sp, color = labelColor.copy(alpha = 0.8f))
         }
     }
+    }
 }
 
 /** 面板之外的长按（详情页集卡）：卡片放进独立窗口 */
 @Composable
 internal fun EpisodeNameOverlay(label: String, name: String, onDismiss: () -> Unit) {
+    // 返回键也要先播淡出：Dialog 的 onDismissRequest 转成卡片的关闭信号
+    var closeSignal by remember { mutableIntStateOf(0) }
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { closeSignal++ },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        EpisodeNameCard(label, name, onDismiss)
+        EpisodeNameCard(label, name, onDismiss, closeSignal)
     }
 }
 

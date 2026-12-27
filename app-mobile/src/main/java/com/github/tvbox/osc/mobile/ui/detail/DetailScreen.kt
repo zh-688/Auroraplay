@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
@@ -87,9 +88,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -677,7 +675,26 @@ fun DetailScreen(
         )
     }
 
-    if (state.summaryExpanded && !pip && !inlineHost) {
+    // 简介弹窗两段式关闭（同海报查看）：summaryExpanded 关掉后先播退出动画再卸载 Dialog
+    var introMounted by remember { mutableStateOf(false) }
+    var introVisible by remember { mutableStateOf(false) }
+    val introOpen = state.summaryExpanded && !pip && !inlineHost && state.effectiveInfo != null
+    LaunchedEffect(introOpen) {
+        if (introOpen) {
+            if (!introMounted) {
+                // 先不可见挂载、下一帧再 visible，出现动画才播得出来
+                introMounted = true
+                introVisible = false
+                androidx.compose.runtime.withFrameNanos { }
+            }
+            introVisible = true
+        } else if (introMounted) {
+            introVisible = false
+            kotlinx.coroutines.delay(AppMotion.Duration.toLong())
+            introMounted = false
+        }
+    }
+    if (introMounted) {
         state.effectiveInfo?.let {
             // 非全屏：顶边贴住播放器底边，底边由弹窗的实际布局空间决定。
             val config = LocalConfiguration.current
@@ -689,6 +706,7 @@ fun DetailScreen(
                 onOpenLink = onOpenVodLink,
                 // 分栏/横屏时播放器不在顶部整宽，简介面板按普通底部弹层显示
                 anchorTop = if (fullscreen || split || layout.landscape) null else playerBottom,
+                visible = introVisible,
             )
         }
     }
@@ -1279,7 +1297,6 @@ private fun IntroCard(
 
 /** T4IntroDetailPanel：全屏时默认 70% 屏高，非全屏时从播放器底边铺到窗口底部。
  *  详情正文独立滚动，不改变外层限位。 */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IntroDetailSheet(
     info: DetailInfo,
@@ -1289,7 +1306,11 @@ private fun IntroDetailSheet(
     anchorTop: Dp? = null,
     /** 与播放器平级：直接铺在播放器下方那块区域里，不弹窗、不遮罩、不圆角 */
     inline: Boolean = false,
+    /** 非内嵌形态的进出动画开关：调用方两段式关闭时先置 false 播退出、再卸载 */
+    visible: Boolean = true,
 ) {
+    // onDismiss 是 toggle：退出动画期间再点空白/关闭/返回会把 summaryExpanded 重新打开，必须拦住
+    val dismiss = { if (visible) onDismiss() }
     com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
     val scheme = MaterialTheme.colorScheme
     val sheetRadius = 16.dp
@@ -1305,7 +1326,7 @@ private fun IntroDetailSheet(
         }
     } else if (anchorTop != null) {
         Dialog(
-            onDismissRequest = onDismiss,
+            onDismissRequest = dismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
             // 弹窗有独立 Window，底部图标应跟随面板底色，而不是后面的沉浸播放页。
@@ -1320,10 +1341,16 @@ private fun IntroDetailSheet(
                 }
             }
             Box(Modifier.fillMaxSize()) {
+                // 遮罩透明不压暗（同大面板 afcef97），只保留点空白关闭
                 Box(
-                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).clickable(onClick = onDismiss),
+                    Modifier.fillMaxSize().clickable(onClick = dismiss),
                 )
-                Box(Modifier.fillMaxSize().padding(top = anchorTop)) {
+                AnimatedVisibility(
+                    visible = visible,
+                    enter = AppMotion.sheetEnter(),
+                    exit = AppMotion.sheetExit(),
+                    modifier = Modifier.fillMaxSize().padding(top = anchorTop),
+                ) {
                     Column(
                         Modifier
                             // Dialog 是 edge-to-edge，配置中的 screenHeightDp 可能不含系统栏，
@@ -1334,26 +1361,42 @@ private fun IntroDetailSheet(
                             .testTag("detailIntroSheet")
                             .windowInsetsPadding(WindowInsets.navigationBars),
                     ) {
-                        IntroDetailSheetContent(info, loading, onDismiss, onOpenLink, scheme)
+                        IntroDetailSheetContent(info, loading, dismiss, onOpenLink, scheme)
                     }
                 }
             }
         }
     } else {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            dragHandle = null,
-            shape = RoundedCornerShape(topStart = sheetRadius, topEnd = sheetRadius),
-            containerColor = scheme.surface,
+        // 与锚定形态同一套：Dialog + 底部升起淡入淡出、遮罩透明不压暗；
+        // 不再用 ModalBottomSheet（Material 自带动画时长/遮罩与 AppMotion 对不上），
+        // 代价是没有下拉拖拽关闭，点空白/返回/关闭叉照常。
+        Dialog(
+            onDismissRequest = dismiss,
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .height(com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.7f))
-                    .testTag("detailIntroSheet"),
-            ) {
-                IntroDetailSheetContent(info, loading, onDismiss, onOpenLink, scheme)
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier.fillMaxSize().clickable(onClick = dismiss),
+                )
+                AnimatedVisibility(
+                    visible = visible,
+                    enter = AppMotion.sheetEnter(),
+                    exit = AppMotion.sheetExit(),
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    Column(
+                        Modifier
+                            .widthIn(max = 640.dp)
+                            .fillMaxWidth()
+                            .height(com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.7f))
+                            .clip(RoundedCornerShape(topStart = sheetRadius, topEnd = sheetRadius))
+                            .background(scheme.surface)
+                            .testTag("detailIntroSheet")
+                            .windowInsetsPadding(WindowInsets.navigationBars),
+                    ) {
+                        IntroDetailSheetContent(info, loading, dismiss, onOpenLink, scheme)
+                    }
+                }
             }
         }
     }
