@@ -47,6 +47,8 @@ import com.github.tvbox.osc.mobile.ui.navigation.NavigationItem
 import com.github.tvbox.osc.mobile.ui.navigation.isVisibleIn
 import com.github.tvbox.osc.mobile.ui.navigation.withOverride
 import com.github.tvbox.osc.mobile.ui.theme.*
+import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenu
+import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenuItem
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 import kotlinx.coroutines.launch
 
@@ -476,12 +478,12 @@ private fun IconExportMenu(
     onShare: () -> Unit,
     onRemove: (() -> Unit)?,
 ) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuItem(text = { Text("复制图标代码") }, onClick = onCopy)
-        DropdownMenuItem(text = { Text("分享图标代码") }, onClick = onShare)
+    AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        AppDropdownMenuItem(text = { Text("复制图标代码") }, onClick = onCopy)
+        AppDropdownMenuItem(text = { Text("分享图标代码") }, onClick = onShare)
         onRemove?.let {
             HorizontalDivider()
-            DropdownMenuItem(text = { Text("从最近用过里移除") }, onClick = it)
+            AppDropdownMenuItem(text = { Text("从最近用过里移除") }, onClick = it)
         }
     }
 }

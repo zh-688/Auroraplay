@@ -20,9 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -56,6 +53,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.github.tvbox.osc.mobile.data.action.ActionDialogState
 import com.github.tvbox.osc.mobile.data.action.MobileActionHandler
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
+import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenu
+import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenuItem
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.zxing.BarcodeFormat
@@ -64,25 +65,39 @@ import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.min
 
+/**
+ * 源站脚本弹窗宿主（批次B 迁统一外壳）：五种弹窗原是原生 AlertDialog，
+ * 直出直关、遮罩瞬间变暗，与确认/表单弹窗的 AppAlertDialog 不一致，现收口。
+ * 串行化评估：MobileActionHandler 是单 StateFlow，present() 原子替换、
+ * confirm/cancel 先 dismiss 再异步 submit，下一层弹窗可能在退出动画中途
+ * 到达。rememberRetained 保留退出中的旧内容播完动画；新弹窗中途到达时
+ * visible 回 true、内容按新 id 切换（内部状态都 remember(state.id)，
+ * AppDialog 的代次 key 同步重置），旧回调由 handler 按 id 守卫
+ * （confirm/cancel/dismiss 都先核对 _dialog.id），不会误触发到新弹窗；
+ * 退出期间 AppDialog 整层拦截点击，防重复确认。keep=true 的输入框不
+ * dismiss，visible 不变，行为与从前一致。标题文字保留作语义，变暗走
+ * 外壳 0→0.32 渐变（她确认保留标题与变暗）。
+ */
 @Composable
 fun ActionDialogHost() {
     val state by MobileActionHandler.dialog.collectAsStateWithLifecycle()
-    state?.let { ActionDialogView(it) }
+    val retained = rememberRetained(state)
+    retained?.let { ActionDialogView(it, visible = state?.id == it.id) }
 }
 
 @Composable
-private fun ActionDialogView(state: ActionDialogState) {
+private fun ActionDialogView(state: ActionDialogState, visible: Boolean) {
     when (state.type) {
-        "multiInput", "multiInputX" -> MultiInputDialog(state)
-        "menu" -> MenuDialog(state)
-        "select" -> SelectDialog(state)
-        "msgbox" -> MsgBoxDialog(state)
-        else -> InputDialog(state)
+        "multiInput", "multiInputX" -> MultiInputDialog(state, visible)
+        "menu" -> MenuDialog(state, visible)
+        "select" -> SelectDialog(state, visible)
+        "msgbox" -> MsgBoxDialog(state, visible)
+        else -> InputDialog(state, visible)
     }
 }
 
 @Composable
-private fun InputDialog(state: ActionDialogState) {
+private fun InputDialog(state: ActionDialogState, visible: Boolean) {
     val config = state.config
     val title = config.str("title").ifEmpty { "输入" }
     val tip = config.str("tip").ifEmpty { "请输入" }
@@ -100,7 +115,8 @@ private fun InputDialog(state: ActionDialogState) {
 
     LaunchedEffect(state.id) { MobileActionHandler.startPolling(state.id) }
 
-    AlertDialog(
+    AppAlertDialog(
+        visible = visible,
         containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = {
             if (canceledOnTouchOutside) MobileActionHandler.cancel(state.id)
@@ -154,9 +170,10 @@ private fun InputDialog(state: ActionDialogState) {
                         OutlinedButton(onClick = { selectOpen = true }, modifier = Modifier.fillMaxWidth()) {
                             Text(selectedName.ifEmpty { "快速选择" }, fontSize = 13.sp)
                         }
-                        DropdownMenu(expanded = selectOpen, onDismissRequest = { selectOpen = false }) {
+                        AppDropdownMenu(expanded = selectOpen, onDismissRequest = { selectOpen = false }) {
                             options.forEach { option ->
-                                DropdownMenuItem(
+                                AppDropdownMenuItem(
+                                    selected = option.value == text,
                                     text = { Text(option.name, fontSize = 13.sp) },
                                     onClick = {
                                         selectedName = option.name
@@ -204,7 +221,7 @@ private fun InputDialog(state: ActionDialogState) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MultiInputDialog(state: ActionDialogState) {
+private fun MultiInputDialog(state: ActionDialogState, visible: Boolean) {
     val config = state.config
     val title = config.str("title").ifEmpty { "输入" }
     val message = config.str("msg")
@@ -248,7 +265,8 @@ private fun MultiInputDialog(state: ActionDialogState) {
     var dragStart by remember { mutableStateOf<Float?>(null) }
     var dragFrom by remember { mutableFloatStateOf(0f) }
 
-    AlertDialog(
+    AppAlertDialog(
+        visible = visible,
         containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = { MobileActionHandler.cancel(state.id) },
         title = { Text(title) },
@@ -361,11 +379,12 @@ private fun MultiInputDialog(state: ActionDialogState) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MenuDialog(state: ActionDialogState) {
+private fun MenuDialog(state: ActionDialogState, visible: Boolean) {
     val config = state.config
     val options = parseMenuOptions(config.getAsJsonArray("option"))
     var selected by remember(state.id) { mutableIntStateOf(config.int("selectedIndex", -1)) }
-    AlertDialog(
+    AppAlertDialog(
+        visible = visible,
         containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = { MobileActionHandler.cancel(state.id) },
         title = { Text(config.str("title").ifEmpty { "选择" }) },
@@ -407,7 +426,7 @@ private fun MenuDialog(state: ActionDialogState) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SelectDialog(state: ActionDialogState) {
+private fun SelectDialog(state: ActionDialogState, visible: Boolean) {
     val config = state.config
     val options = parseMenuOptions(config.getAsJsonArray("option"))
     val selected = remember(state.id) {
@@ -415,7 +434,8 @@ private fun SelectDialog(state: ActionDialogState) {
             options.forEachIndexed { index, option -> if (option.selected) add(index) }
         }
     }
-    AlertDialog(
+    AppAlertDialog(
+        visible = visible,
         containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = { MobileActionHandler.cancel(state.id) },
         title = { Text(config.str("title").ifEmpty { "多选" }) },
@@ -458,11 +478,12 @@ private fun SelectDialog(state: ActionDialogState) {
 }
 
 @Composable
-private fun MsgBoxDialog(state: ActionDialogState) {
+private fun MsgBoxDialog(state: ActionDialogState, visible: Boolean) {
     val config = state.config
     val imageUrl = config.str("imageUrl")
     val message = config.str("htmlMsg").replace(Regex("<[^>]*>"), "").ifEmpty { config.str("msg") }
-    AlertDialog(
+    AppAlertDialog(
+        visible = visible,
         containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = { MobileActionHandler.cancel(state.id) },
         title = { Text(config.str("title").ifEmpty { "消息" }) },

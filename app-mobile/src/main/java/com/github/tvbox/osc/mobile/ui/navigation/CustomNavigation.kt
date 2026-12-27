@@ -41,8 +41,6 @@ import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -90,6 +88,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.tvbox.osc.mobile.ui.theme.*
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
+import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenu
+import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenuItem
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
 import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
@@ -582,13 +582,15 @@ private fun SlidingLens(selectedIndex: Int, weights: List<Float>, config: Naviga
 private fun NavigationOverflow(expanded: Boolean, items: List<NavigationItem>, selectedKey: String,
     onDismiss: () -> Unit, onSelect: (String) -> Unit,
     quickAction: NavQuickAction? = null, onQuickAction: (NavQuickAction) -> Unit = {}) {
-    // Wallpaper content deliberately has transparent surfaces; popup menus need the base theme.
+    // AppDropdownMenu 内部已包 BaseThemeOverlay（壁纸下恢复原主题）
     BaseThemeOverlay {
-        DropdownMenu(expanded, onDismissRequest = onDismiss,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        val scheme = MaterialTheme.colorScheme
+        AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss,
             modifier = Modifier.heightIn(max = 420.dp)) {
             items.forEach { item ->
-                DropdownMenuItem(text = { Column { Text(item.label, fontWeight = if (item.key == selectedKey) FontWeight.Bold else FontWeight.Normal)
+                AppDropdownMenuItem(selected = item.key == selectedKey,
+                    text = { Column { Text(item.label, fontWeight = if (item.key == selectedKey) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (item.key == selectedKey) scheme.primary else scheme.onSurface)
                     if (!item.available) Text(item.unavailableReason ?: "暂不可用", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                     leadingIcon = {
                         val model = item.imageModel
@@ -602,7 +604,7 @@ private fun NavigationOverflow(expanded: Boolean, items: List<NavigationItem>, s
                     enabled = item.available, onClick = { onSelect(item.key) })
             }
             quickAction?.let { action ->
-                DropdownMenuItem(text = { Text(action.label) }, leadingIcon = { Icon(quickItem(action).icon, null) }, onClick = { onQuickAction(action) })
+                AppDropdownMenuItem(text = { Text(action.label) }, leadingIcon = { Icon(quickItem(action).icon, null) }, onClick = { onQuickAction(action) })
             }
         }
     }

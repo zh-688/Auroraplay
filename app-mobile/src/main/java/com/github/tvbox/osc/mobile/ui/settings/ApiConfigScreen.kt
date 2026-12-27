@@ -52,8 +52,6 @@ import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +94,8 @@ import com.github.tvbox.osc.mobile.data.ApiLine
 import com.github.tvbox.osc.mobile.data.ApiStatus
 import kotlin.math.roundToInt
 import com.github.tvbox.osc.mobile.data.LocalScriptSourceStore
+import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenu
+import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenuItem
 import com.github.tvbox.osc.mobile.ui.component.rememberReorderableLazyListState
 import com.github.tvbox.osc.mobile.ui.component.reorderDragHandle
 import com.github.tvbox.osc.mobile.ui.local.LocalConfig
@@ -771,27 +771,26 @@ private fun ApiConfigCard(
                 }
                 BaseThemeOverlay {
                     val scheme = MaterialTheme.colorScheme
-                    DropdownMenu(
+                    AppDropdownMenu(
                         expanded = menu,
                         onDismissRequest = { menu = false },
-                        containerColor = scheme.surfaceContainerHigh,
                     ) {
-                        if (aggregate) DropdownMenuItem(
+                        if (aggregate) AppDropdownMenuItem(
                             text = { Text("刷新本地脚本", color = scheme.onSurface) },
                             leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null, tint = scheme.onSurfaceVariant) },
                             onClick = { menu = false; onRefreshScripts() },
                         )
-                        DropdownMenuItem(
+                        AppDropdownMenuItem(
                             text = { Text("编辑", color = scheme.onSurface) },
                             leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null, tint = scheme.onSurfaceVariant) },
                             onClick = { menu = false; onEdit() },
                         )
-                        DropdownMenuItem(
+                        AppDropdownMenuItem(
                             text = { Text("复制链接", color = scheme.onSurface) },
                             leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = scheme.onSurfaceVariant) },
                             onClick = { menu = false; onCopy() },
                         )
-                        DropdownMenuItem(
+                        AppDropdownMenuItem(
                             text = { Text("删除", color = scheme.error) },
                             leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = scheme.error) },
                             onClick = { menu = false; onDelete() },

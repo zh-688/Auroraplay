@@ -61,8 +61,6 @@ import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material.icons.rounded.ViewWeek
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -119,6 +117,8 @@ import com.github.tvbox.osc.mobile.ui.theme.ThemeState
 import com.github.tvbox.osc.mobile.ui.theme.legacyNavigationConfig
 import com.github.tvbox.osc.mobile.ui.theme.isDark
 import com.github.tvbox.osc.mobile.ui.theme.withPreset
+import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenu
+import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenuItem
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -200,12 +200,12 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
                 }
                 Box {
                     SettingsTopIcon(Icons.Rounded.MoreVert, "更多导航操作", { showMenu = true })
-                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                        DropdownMenuItem(text = { Text("保存为我的预设") }, onClick = { showMenu = false; saveDialog = true })
-                        DropdownMenuItem(text = { Text("复制导航方案") }, onClick = { showMenu = false; export() })
-                        DropdownMenuItem(text = { Text("导入导航方案") }, onClick = { showMenu = false; importDialog = true })
+                    AppDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                        AppDropdownMenuItem(text = { Text("保存为我的预设") }, onClick = { showMenu = false; saveDialog = true })
+                        AppDropdownMenuItem(text = { Text("复制导航方案") }, onClick = { showMenu = false; export() })
+                        AppDropdownMenuItem(text = { Text("导入导航方案") }, onClick = { showMenu = false; importDialog = true })
                         HorizontalDivider()
-                        DropdownMenuItem(text = { Text("仅恢复导航默认值") }, onClick = { showMenu = false; resetDialog = true })
+                        AppDropdownMenuItem(text = { Text("仅恢复导航默认值") }, onClick = { showMenu = false; resetDialog = true })
                     }
                 }
             }
