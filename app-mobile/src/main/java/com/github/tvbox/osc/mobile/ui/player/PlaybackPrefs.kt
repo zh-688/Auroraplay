@@ -77,7 +77,7 @@ object PlaybackPrefs {
         SCREENSHOT("screenshot", "截图", ChromeZone.MID_RIGHT),
         ROTATE("rotate", "切换方向", ChromeZone.MID_RIGHT),
         SIDE_TRANSPORT("side_transport", "上下集/快退快进", ChromeZone.BOTTOM_LEFT),
-        HEADER_INFO("header_info", "时钟/电量/网速", ChromeZone.TOP_LEFT),
+        HEADER_INFO("header_info", "时钟/电量/网速", ChromeZone.TOP_RIGHT),
         SNAPSHOT("snapshot", "源站快照卡", ChromeZone.BOTTOM_LEFT),
         VIDEO_TRACK("video_track", "视轨", ChromeZone.BOTTOM_RIGHT),
         AUDIO_TRACK("audio_track", "音轨", ChromeZone.BOTTOM_RIGHT),

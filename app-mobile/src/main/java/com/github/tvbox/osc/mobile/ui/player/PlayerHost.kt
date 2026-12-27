@@ -169,7 +169,7 @@ internal data class GestureHud(val icon: ImageVector, val label: String, val pro
 /**
  * 播放器宿主：内嵌和全屏共用同一个 [PlayerSession]。
  * 非全屏 = 图标行内按钮 + 悬浮中央键；
- * 全屏 = 双行头部（时钟/网速/电量 + 标题/操作条）、玻璃侧栏、进度行 + 影片快照卡 + dock 图标组，锁定时只留左下「已锁定」胶囊（几秒后自动收起，点屏幕唤出）。
+ * 全屏 = 单行头部（标题/操作条，右端紧凑时钟电量）、玻璃侧栏、进度行 + 影片快照卡 + dock 图标组，锁定时只留左下「已锁定」胶囊（几秒后自动收起，点屏幕唤出）。
  */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
@@ -997,8 +997,8 @@ private fun FullscreenChrome(
     val config = LocalConfiguration.current
     val compact = config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT ||
         config.screenWidthDp < 840
-    // 原排版骨架（状态行+标题行 / 中央 / 进度行+源站卡与 dock 行）入流排版，
-    // 六区按钮嵌进原槽位：左上=状态行、右上=标题行右侧、左下/右下=进度下方左右行，
+    // 原排版骨架（标题行 / 中央 / 进度行+源站卡与 dock 行）入流排版，
+    // 六区按钮嵌进原槽位：左上=标题行上方（有按钮才占行）、右上=标题行右侧、左下/右下=进度下方左右行，
     // 左中/右中=两侧竖栏。行内横滑+宽度上限，互不重叠。
     val zoneRow: @Composable (PlaybackPrefs.ChromeZone, Modifier, Set<PlaybackPrefs.ChromeButton>) -> Unit =
         { zone, modifier, exclude ->
@@ -1021,8 +1021,13 @@ private fun FullscreenChrome(
             modifier = modifier,
         )
     }
+    // 时钟/电量/网速不再单独占状态行：默认在左上或被拖到右上时，
+    // 都收进标题行右端的紧凑簇（电池含百分比、时间在下）；拖到其它区才在那区渲染。
+    val headerInfoAtTop = PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.HEADER_INFO) &&
+        PlaybackPrefs.chromeZone(PlaybackPrefs.ChromeButton.HEADER_INFO) in
+        setOf(PlaybackPrefs.ChromeZone.TOP_LEFT, PlaybackPrefs.ChromeZone.TOP_RIGHT)
     val topLeftButtons = PlaybackPrefs.chromeZoneButtons(PlaybackPrefs.ChromeZone.TOP_LEFT)
-        .filter { PlaybackPrefs.chromeVisible(it) }
+        .filter { PlaybackPrefs.chromeVisible(it) && it != PlaybackPrefs.ChromeButton.HEADER_INFO }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -1032,7 +1037,7 @@ private fun FullscreenChrome(
                 session.videoSizeText.ifBlank { null },
                 if (abs(session.speed - 1f) > 0.001f) formatSpeedLabel(session.speed) else null,
             ).joinToString("  ·  ")
-            // 头部：状态行（左上区 + 电量）+ 标题行（标题 + 右上区）
+            // 头部：左上区（有其它按钮才占一行）+ 标题行（标题 + 右上区 + 时钟电量簇）
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -1050,9 +1055,6 @@ private fun FullscreenChrome(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     zoneRow(PlaybackPrefs.ChromeZone.TOP_LEFT, Modifier.weight(1f), emptySet())
-                    if (PlaybackPrefs.ChromeButton.HEADER_INFO in topLeftButtons) {
-                        BatteryIndicator(level = battery)
-                    }
                 }
                 if (topLeftButtons.isNotEmpty()) Spacer(Modifier.height(5.dp))
                 Row(
@@ -1093,8 +1095,12 @@ private fun FullscreenChrome(
                             // 按钮热区40/44dp、文字居中；上移使文字中心对齐标题行中心（行高20sp）
                             .offset(y = if (metaLine.isNotBlank()) (if (compact) (-10).dp else (-12).dp) else 0.dp)
                             .widthIn(max = (config.screenWidthDp * 0.50f).coerceIn(150f, 420f).dp),
-                        emptySet(),
+                        setOf(PlaybackPrefs.ChromeButton.HEADER_INFO),
                     )
+                    if (headerInfoAtTop) {
+                        Spacer(Modifier.width(10.dp))
+                        HeaderInfoCluster(clock = clock, battery = battery, speed = session.tcpSpeed)
+                    }
                 }
             }
 
@@ -1404,43 +1410,8 @@ private fun ClassicZoneButton(
                 compact = compact,
             ) { if (hasNext) onNext() else session.skipForward() }
         }
-        PlaybackPrefs.ChromeButton.HEADER_INFO -> if (zone == PlaybackPrefs.ChromeZone.TOP_LEFT) {
-            // 原位：状态行纯文字（时钟+网速），电量在行尾单独渲染
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = clock,
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(start = 6.dp),
-                    style = TextStyle(shadow = textShadow()),
-                )
-                Text(
-                    text = formatHeaderSpeed(session.tcpSpeed).orEmpty(),
-                    color = Color.White.copy(alpha = 0.76f),
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(start = 10.dp),
-                    style = TextStyle(shadow = textShadow(0x80000000)),
-                )
-            }
-        } else Row(
-            Modifier
-                .height(if (compact) 40.dp else 44.dp)
-                .padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(clock, color = Color.White, fontSize = 13.sp, style = TextStyle(shadow = textShadow()))
-            formatHeaderSpeed(session.tcpSpeed)?.let {
-                Text(
-                    it,
-                    color = Color.White.copy(alpha = 0.76f),
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(start = 10.dp),
-                    style = TextStyle(shadow = textShadow(0x80000000)),
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            BatteryIndicator(level = battery)
-        }
+        PlaybackPrefs.ChromeButton.HEADER_INFO ->
+            HeaderInfoCluster(clock = clock, battery = battery, speed = session.tcpSpeed)
         PlaybackPrefs.ChromeButton.SNAPSHOT ->
             DetailSnapshotCard(title = title, episode = episodeName, meta = meta)
         PlaybackPrefs.ChromeButton.VIDEO_TRACK ->
@@ -1736,37 +1707,75 @@ private fun DetailSnapshotCard(title: String, episode: String, meta: String) {  
     }
 }
 
-/** 自绘电量指示：百分比 + 电池框 */
+/**
+ * 紧凑时钟电量簇（像紫映右上角）：电池框内含百分比、时间在电池下方，
+ * 网速有值时在电池左侧小字。不单独占一行，高度约 32dp 塞进标题行。
+ */
+@Composable
+private fun HeaderInfoCluster(clock: String, battery: Int, speed: Long) {
+    Column(horizontalAlignment = Alignment.End) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            formatHeaderSpeed(speed)?.let {
+                Text(
+                    text = it,
+                    color = Color.White.copy(alpha = 0.76f),
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    maxLines = 1,
+                    modifier = Modifier.padding(end = 8.dp),
+                    style = TextStyle(shadow = textShadow(0x80000000)),
+                )
+            }
+            BatteryIndicator(level = battery)
+        }
+        Text(
+            text = clock,
+            color = Color.White.copy(alpha = 0.92f),
+            fontSize = 11.sp,
+            lineHeight = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier.padding(top = 2.dp),
+            style = TextStyle(shadow = textShadow()),
+        )
+    }
+}
+
+/** 自绘电池：百分比数字在框内，填充为半透明电量条，低电量变红 */
 @Composable
 private fun BatteryIndicator(level: Int) {
     val isLow = level in 1..19
-    val color = if (isLow) Color(0xFFFF3B30) else Color.White.copy(alpha = 0.92f)
+    val color = if (isLow) Color(0xFFFF453A) else Color.White
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = "$level%",
-            color = color,
-            fontSize = 11.sp,
-            style = TextStyle(shadow = textShadow(0x80000000)),
-        )
-        Spacer(Modifier.width(6.dp))
         Box(
             Modifier
-                .size(width = 24.dp, height = 12.dp)
-                .border(1.4.dp, color.copy(alpha = 0.85f), RoundedCornerShape(3.dp))
-                .padding(1.4.dp),
+                .size(width = 34.dp, height = 17.dp)
+                .border(1.4.dp, color.copy(alpha = 0.9f), RoundedCornerShape(4.5.dp))
+                .padding(1.6.dp),
+            contentAlignment = Alignment.Center,
         ) {
             Box(
                 Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(level.coerceIn(0, 100) / 100f)
-                    .background(color, RoundedCornerShape(1.2.dp)),
+                    .align(Alignment.CenterStart)
+                    .background(color.copy(alpha = 0.38f), RoundedCornerShape(2.5.dp)),
+            )
+            Text(
+                text = "$level%",
+                color = Color.White,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                style = TextStyle(shadow = textShadow(0xCC000000, 6f)),
             )
         }
         Box(
             Modifier
                 .padding(start = 2.dp)
-                .size(width = 2.dp, height = 6.dp)
-                .background(color.copy(alpha = 0.85f), RoundedCornerShape(999.dp)),
+                .size(width = 2.5.dp, height = 7.dp)
+                .background(color.copy(alpha = 0.9f), RoundedCornerShape(999.dp)),
         )
     }
 }
@@ -2521,7 +2530,7 @@ internal fun rememberBatteryLevel(): Int {
             val raw = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
             val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
             if (raw >= 0 && scale > 0) level = raw * 100 / scale
-            delay(20_000)
+            delay(60_000)
         }
     }
     return if (level < 0) 0 else level
