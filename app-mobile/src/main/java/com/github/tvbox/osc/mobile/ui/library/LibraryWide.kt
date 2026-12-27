@@ -701,7 +701,7 @@ private fun CinemaScaffoldBody(
                     CinemaMetrics(
                         topInset = topInset,
                         heroHeight = poster + 300.dp,
-                        gutter = if (narrow) 20.dp else 32.dp,
+                        gutter = if (narrow) 16.dp else 32.dp,
                         compact = narrow,
                         tall = false,
                         portrait = true,
@@ -911,7 +911,8 @@ private fun BoxScope.CinemaTopBar(
                 Spacer(Modifier.width(10.dp))
                 TextPill("管理", onToggleEdit, PillStyle.Glass)
             } else {
-                Column(Modifier.weight(1f)) {
+                // 标题顶对齐状态栏下 12dp，与设置页一级标题同一距离（原两行块居中约 10dp）
+                Column(Modifier.weight(1f).align(Alignment.Top).padding(top = 12.dp)) {
                     Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onBackground, letterSpacing = (-0.3).sp, maxLines = 1)
                     AnimatedContent(
                         targetState = subtitle,

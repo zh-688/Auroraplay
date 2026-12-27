@@ -115,14 +115,14 @@ fun SettingsScreen(
             )
             .then(if (twoColumns) Modifier else Modifier.readableWidth()),
     ) {
-        // 一级页标题与历史/收藏取齐：24sp ExtraBold
+        // 一级页标题与历史/收藏取齐：24sp ExtraBold，状态栏下 12dp（列 top 8 + 此处 4）、左缘 16dp
         Text(
             "设置",
             fontSize = 24.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-0.3).sp,
             color = scheme.onSurface,
-            modifier = Modifier.padding(top = 12.dp),
+            modifier = Modifier.padding(top = 4.dp),
         )
 
         val contentGroups: @Composable () -> Unit = {
