@@ -27,8 +27,17 @@ def productPackageVersionCode = { String productVersion ->
 }
 def debugPackageVersionCode = providers.gradleProperty('mobileVersionCode').map { it.toInteger() }.orElse(19)
 
+// release 显示版本后缀：构建日期（上海时区）MMdd，如 .1227；只作显示，不参与版本比较
+def buildDateSuffix = {
+    def fmt = new java.text.SimpleDateFormat('MMdd')
+    fmt.timeZone = java.util.TimeZone.getTimeZone('Asia/Shanghai')
+    '.' + fmt.format(new java.util.Date())
+}
+
 // 每次编译 versionCode 自动递增（2026-12-27）：此前一直 1006001 同号覆盖、内容却每次都变，
-// 荣耀安装器报毒（误报）怀疑与此有关，改成单调递增试一试。versionName 保持 1.0.0 不动。
+// 荣耀安装器报毒（误报）怀疑与此有关，改成单调递增试一试。
+// versionName 基线保持字面量 1.0.0（发版脚本 grep 解析它），release 再加构建日期后缀，
+// 显示为 1.0.0.1227 这类，用户能看出是哪天编的包；同日多次编译靠 versionCode 区分。
 // 规则：versionName 推导的基数 + 自 2026-01-01T00:00Z 起的分钟数（现在约 152 万量级，
 // 每分钟 +1，上限 2100000000 要四千年才碰到）。同分钟重编、电脑时钟回拨时靠项目根目录的
 // .shiguang-version-code 守卫文件取 max(时间码, 上次+1)，保证这台机器上出的包只增不减；
@@ -151,6 +160,8 @@ android {
             manifestPlaceholders.deepLinkScheme = 'koreplay-debug'
         }
         release {
+            // 显示版本 = 1.0.0 + 构建日期后缀（如 1.0.0.1227），每次编译自动更新
+            versionNameSuffix buildDateSuffix()
             // 内嵌版：ui/media3/python/java/quickjs 全部进正式包，R8 保留
             minifyEnabled true
             vcsInfo.include = false
