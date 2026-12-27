@@ -109,8 +109,8 @@ internal fun ProMenuPopover(
                 .offset(y = offsetY)
                 .padding(horizontal = 16.dp)
                 .widthIn(
-                    min = if (wide) minOf(340.dp, screenW - 32.dp) else 168.dp,
-                    max = if (wide) minOf(440.dp, screenW - 32.dp) else 232.dp,
+                    min = if (wide) minOf(320.dp, screenW - 32.dp) else 168.dp,
+                    max = if (wide) minOf(400.dp, screenW - 32.dp) else 232.dp,
                 )
                 .heightIn(max = maxMenuH)
                 .shadow(20.dp, RoundedCornerShape(PlayerGlassRadius), ambientColor = Color.Black, spotColor = Color.Black)
@@ -118,7 +118,7 @@ internal fun ProMenuPopover(
                 .background(PlayerGlassBrush)
                 .border(0.5.dp, PlayerGlassEdge, RoundedCornerShape(PlayerGlassRadius))
                 .verticalScroll(rememberScrollState())
-                .padding(if (wide) 8.dp else 6.dp),
+                .padding(if (wide) 7.dp else 6.dp),
         ) {
             if (twoColumns) {
                 items.chunked(2).forEach { rowItems ->
@@ -143,15 +143,15 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier, large: B
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = if (large) 56.dp else 44.dp)
-            .clip(RoundedCornerShape(if (large) 14.dp else 12.dp))
+            .heightIn(min = if (large) 50.dp else 44.dp)
+            .clip(RoundedCornerShape(if (large) 13.dp else 12.dp))
             .background(if (item.selected) selectedColor.copy(alpha = 0.13f) else Color.Transparent)
             .clickable { item.onClick() }
             .padding(
-                start = if (large) 16.dp else 12.dp,
-                end = if (large) 14.dp else 10.dp,
-                top = if (large) 12.dp else 9.dp,
-                bottom = if (large) 12.dp else 9.dp,
+                start = if (large) 14.dp else 12.dp,
+                end = if (large) 12.dp else 10.dp,
+                top = if (large) 10.dp else 9.dp,
+                bottom = if (large) 10.dp else 9.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -168,16 +168,16 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier, large: B
             Text(
                 text = item.title,
                 color = if (item.selected) selectedColor else Color.White.copy(alpha = 0.92f),
-                fontSize = if (large) 16.sp else 14.sp,
+                fontSize = if (large) 15.sp else 14.sp,
                 fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Normal,
-                lineHeight = if (large) 22.sp else 19.sp,
+                lineHeight = if (large) 20.sp else 19.sp,
             )
             if (!item.detail.isNullOrBlank()) {
                 Text(
                     text = item.detail,
                     color = Color.White.copy(alpha = 0.55f),
-                    fontSize = if (large) 12.5.sp else 11.5.sp,
-                    lineHeight = if (large) 17.sp else 15.sp,
+                    fontSize = if (large) 12.sp else 11.5.sp,
+                    lineHeight = if (large) 16.sp else 15.sp,
                     modifier = Modifier.padding(top = 1.dp),
                 )
             }
@@ -188,7 +188,7 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier, large: B
                 Icons.Rounded.CheckCircle,
                 contentDescription = null,
                 tint = selectedColor,
-                modifier = Modifier.size(if (large) 20.dp else 18.dp),
+                modifier = Modifier.size(if (large) 19.dp else 18.dp),
             )
         }
     }

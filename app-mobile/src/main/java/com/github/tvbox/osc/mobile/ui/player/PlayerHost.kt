@@ -503,7 +503,7 @@ fun PlayerHost(
                 fontSize = 12.sp,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = statusTop + 56.dp)
+                    .padding(top = statusTop + 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color.Black.copy(alpha = 0.55f))
                     .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -733,7 +733,7 @@ private fun InlineChrome(
             Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .padding(start = 14.dp, end = 14.dp, top = 12.dp),
+                .padding(start = 14.dp, end = 14.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showBack) {
@@ -844,7 +844,7 @@ private fun InlineChrome(
             Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                .padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TimeLabel(formatTime(shown), compact = false)
@@ -1047,7 +1047,7 @@ private fun FullscreenChrome(
                         ),
                     )
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(start = 8.dp, end = 10.dp, top = statusTop + 8.dp, bottom = 12.dp),
+                    .padding(start = 8.dp, end = 10.dp, top = statusTop + 4.dp, bottom = 6.dp),
             ) {
                 if (topLeftButtons.isNotEmpty()) Row(
                     Modifier.fillMaxWidth(),
@@ -1058,7 +1058,7 @@ private fun FullscreenChrome(
                         BatteryIndicator(level = battery)
                     }
                 }
-                Spacer(Modifier.height(5.dp))
+                if (topLeftButtons.isNotEmpty()) Spacer(Modifier.height(5.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     OverlayCircle(Icons.AutoMirrored.Rounded.ArrowBack, "退出全屏", 36.dp, 21.dp, onClick = onBack)
                     Spacer(Modifier.width(10.dp))
@@ -1124,8 +1124,8 @@ private fun FullscreenChrome(
                     .padding(
                         start = 10.dp,
                         end = 10.dp,
-                        top = 8.dp,
-                        bottom = if (navBottom > 0.dp) navBottom + 6.dp else 14.dp,
+                        top = 2.dp,
+                        bottom = if (navBottom > 0.dp) navBottom + 2.dp else 8.dp,
                     ),
             ) {
                 Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1148,7 +1148,7 @@ private fun FullscreenChrome(
                     Spacer(Modifier.width(10.dp))
                     TimeLabel(formatTime(session.duration), compact = true)
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     // 上下集默认在中央三键（原位），拖到其它区才出现在那区
                     zoneRow(
@@ -1544,7 +1544,7 @@ private fun FullscreenTransport(
 private fun LockPill(navBottom: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
-            .padding(start = 16.dp, end = 16.dp, bottom = navBottom + 18.dp)
+            .padding(start = 16.dp, end = 16.dp, bottom = navBottom + 10.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(ScrimBlack)
             .clickableNoRipple(onClick = onClick)
@@ -2461,7 +2461,7 @@ private fun PlaybackParamsOsd(
         modifier
             .windowInsetsPadding(safeInsets)
             // 固定锚点：菜单栏唤出/消失都不动，不再下移避让再上移
-            .padding(start = 12.dp, top = 72.dp, end = 12.dp)
+            .padding(start = 12.dp, top = 58.dp, end = 12.dp)
             .widthIn(max = maxWidth)
             .heightIn(max = 480.dp)
             .clipToBounds(),
