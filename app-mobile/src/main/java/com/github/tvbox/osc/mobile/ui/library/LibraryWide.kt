@@ -108,6 +108,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.compose.AsyncImage
+import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.data.FavoriteItem
 import com.github.tvbox.osc.mobile.data.HistoryItem
 import com.github.tvbox.osc.mobile.data.LibraryViewModel
@@ -346,23 +347,23 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
         }
     }
 
-    if (confirmClear) {
+    ConfirmWide(
+        visible = confirmClear,
+        title = "清空播放历史",
+        message = "当前接口的 ${all.size} 条记录都会删除，续播位置也一起清掉。此操作不能撤销。",
+        confirm = "全部清空",
+        onDismiss = { confirmClear = false },
+        onConfirm = {
+            confirmClear = false
+            editing = false
+            selected = emptySet()
+            vm.clearHistory()
+        },
+    )
+    val targets = rememberRetained(pendingDelete.takeIf { it.isNotEmpty() })
+    if (targets != null) {
         ConfirmWide(
-            title = "清空播放历史",
-            message = "当前接口的 ${all.size} 条记录都会删除，续播位置也一起清掉。此操作不能撤销。",
-            confirm = "全部清空",
-            onDismiss = { confirmClear = false },
-            onConfirm = {
-                confirmClear = false
-                editing = false
-                selected = emptySet()
-                vm.clearHistory()
-            },
-        )
-    }
-    if (pendingDelete.isNotEmpty()) {
-        val targets = pendingDelete
-        ConfirmWide(
+            visible = pendingDelete.isNotEmpty(),
             title = if (targets.size == 1) "删除这条记录" else "删除 ${targets.size} 条记录",
             message = if (targets.size == 1) "「${clean(targets[0].vodInfo.name)}」的播放记录和续播位置会一起删除。"
             else "选中的 ${targets.size} 条播放记录和续播位置会一起删除。",
@@ -565,23 +566,23 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
         }
     }
 
-    if (confirmClear) {
+    ConfirmWide(
+        visible = confirmClear,
+        title = "清空收藏",
+        message = "全部 ${all.size} 部收藏都会移除。此操作不能撤销。",
+        confirm = "全部清空",
+        onDismiss = { confirmClear = false },
+        onConfirm = {
+            confirmClear = false
+            editing = false
+            selected = emptySet()
+            vm.clearFavorites()
+        },
+    )
+    val targets = rememberRetained(pendingDelete.takeIf { it.isNotEmpty() })
+    if (targets != null) {
         ConfirmWide(
-            title = "清空收藏",
-            message = "全部 ${all.size} 部收藏都会移除。此操作不能撤销。",
-            confirm = "全部清空",
-            onDismiss = { confirmClear = false },
-            onConfirm = {
-                confirmClear = false
-                editing = false
-                selected = emptySet()
-                vm.clearFavorites()
-            },
-        )
-    }
-    if (pendingDelete.isNotEmpty()) {
-        val targets = pendingDelete
-        ConfirmWide(
+            visible = pendingDelete.isNotEmpty(),
             title = if (targets.size == 1) "取消收藏" else "移除 ${targets.size} 部收藏",
             message = if (targets.size == 1) "把「${clean(targets[0].name)}」从收藏里移除？" else "选中的 ${targets.size} 部影片会从收藏里移除。",
             confirm = "移除",
@@ -2319,16 +2320,20 @@ private fun CinemaEmpty(icon: ImageVector, title: String, message: String) {
 }
 
 @Composable
-private fun ConfirmWide(title: String, message: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+private fun ConfirmWide(visible: Boolean, title: String, message: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    // 清空后条数立刻变 0，退出动画里文案保持关闭前那份
+    val shownTitle = rememberRetained(if (visible) title else null) ?: title
+    val shownMessage = rememberRetained(if (visible) message else null) ?: message
     SettingsFormDialog(
+        visible = visible,
         icon = Icons.Rounded.DeleteOutline,
         iconColor = SettingsTint.Red,
-        title = title,
+        title = shownTitle,
         confirmText = confirm,
         onConfirm = onConfirm,
         onDismiss = onDismiss,
     ) {
-        Text(message, fontSize = 14.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(shownMessage, fontSize = 14.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

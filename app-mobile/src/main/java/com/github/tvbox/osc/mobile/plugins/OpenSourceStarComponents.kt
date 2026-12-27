@@ -33,8 +33,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.github.tvbox.osc.mobile.ui.anim.AppDialog
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
 import java.text.NumberFormat
 import java.util.Locale
@@ -295,13 +295,13 @@ internal fun OpenSourceStarStartupDialog(
     onDismissOnce: () -> Unit,
     onNeverRemind: () -> Unit,
 ) {
-    if (!state.showStartupPrompt) return
     val colors = MaterialTheme.colorScheme
     val dark = pluginUiDark()
     val context = LocalContext.current
     val accent = if (state.unlocked) toneColor(PluginTone.Success) else StarAmber
 
-    Dialog(
+    AppDialog(
+        visible = state.showStartupPrompt,
         onDismissRequest = onDismissOnce,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {

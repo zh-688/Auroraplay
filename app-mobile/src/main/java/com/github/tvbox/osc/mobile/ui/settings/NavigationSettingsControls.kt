@@ -24,6 +24,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.component.ColorPickerDialog
 import com.github.tvbox.osc.mobile.ui.theme.*
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
@@ -111,47 +113,47 @@ internal fun NavRange(
                 }),
         )
     }
-    if (editing) {
-        val multiplier = if (unit == "%" && !integer) 100f else 1f
-        val shownRange = range.start * multiplier..range.endInclusive * multiplier
-        var input by remember { mutableStateOf(
-            if (integer) value.roundToInt().toString()
-            else "%.2f".format(java.util.Locale.ROOT, value * multiplier).trimEnd('0').trimEnd('.'),
-        ) }
-        var error by remember { mutableStateOf(false) }
-        fun submit() {
-            val parsed = input.trim().replace(',', '.').toFloatOrNull()
-            if (parsed == null || !parsed.isFinite() || parsed !in shownRange ||
-                (integer && parsed != parsed.roundToInt().toFloat())) {
-                error = true
-                return
-            }
-            onChange(parsed / multiplier)
-            ThemeState.persistNavigation()
-            editing = false
+    val multiplier = if (unit == "%" && !integer) 100f else 1f
+    val shownRange = range.start * multiplier..range.endInclusive * multiplier
+    val epoch = rememberOpenEpoch(editing)
+    var input by remember(epoch) { mutableStateOf(
+        if (integer) value.roundToInt().toString()
+        else "%.2f".format(java.util.Locale.ROOT, value * multiplier).trimEnd('0').trimEnd('.'),
+    ) }
+    var error by remember(epoch) { mutableStateOf(false) }
+    fun submit() {
+        val parsed = input.trim().replace(',', '.').toFloatOrNull()
+        if (parsed == null || !parsed.isFinite() || parsed !in shownRange ||
+            (integer && parsed != parsed.roundToInt().toFloat())) {
+            error = true
+            return
         }
-        BaseThemeOverlay {
-            AlertDialog(
-                onDismissRequest = { editing = false },
-                title = { Text(title) },
-                text = {
-                    OutlinedTextField(
-                        value = input, onValueChange = { input = it.take(16); error = false },
-                        singleLine = true, isError = error, label = { Text("数值（" + unit + "）") },
-                        supportingText = { Text(
-                            (if (error) "请输入范围内的" + (if (integer) "整数：" else "数值：") else "可用范围：") +
-                                shownRange.start.toString().removeSuffix(".0") + "–" +
-                                shownRange.endInclusive.toString().removeSuffix(".0") + " " + unit,
-                        ) },
-                        keyboardOptions = KeyboardOptions(keyboardType = if (integer) KeyboardType.Number else KeyboardType.Decimal, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { submit() }),
-                        modifier = Modifier.fillMaxWidth().testTag("navNumericInput"),
-                    )
-                },
-                confirmButton = { TextButton(onClick = { submit() }) { Text("应用") } },
-                dismissButton = { TextButton(onClick = { editing = false }) { Text("取消") } },
-            )
-        }
+        onChange(parsed / multiplier)
+        ThemeState.persistNavigation()
+        editing = false
+    }
+    BaseThemeOverlay {
+        AppAlertDialog(
+            visible = editing,
+            onDismissRequest = { editing = false },
+            title = { Text(title) },
+            text = {
+                OutlinedTextField(
+                    value = input, onValueChange = { input = it.take(16); error = false },
+                    singleLine = true, isError = error, label = { Text("数值（" + unit + "）") },
+                    supportingText = { Text(
+                        (if (error) "请输入范围内的" + (if (integer) "整数：" else "数值：") else "可用范围：") +
+                            shownRange.start.toString().removeSuffix(".0") + "–" +
+                            shownRange.endInclusive.toString().removeSuffix(".0") + " " + unit,
+                    ) },
+                    keyboardOptions = KeyboardOptions(keyboardType = if (integer) KeyboardType.Number else KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    modifier = Modifier.fillMaxWidth().testTag("navNumericInput"),
+                )
+            },
+            confirmButton = { TextButton(onClick = { submit() }) { Text("应用") } },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text("取消") } },
+        )
     }
 }
 
@@ -189,7 +191,8 @@ internal fun NavColorRow(title: String, color: Int?, fallback: Color, divider: B
             Box(Modifier.size(28.dp).clip(CircleShape).background(color?.let(::Color) ?: fallback)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
         })
-    if (picker) ColorPickerDialog(
+    ColorPickerDialog(
+        visible = picker,
         initial = color ?: fallback.toArgb(), title = title,
         onDismiss = { picker = false },
         onConfirm = { onChange(it); picker = false },

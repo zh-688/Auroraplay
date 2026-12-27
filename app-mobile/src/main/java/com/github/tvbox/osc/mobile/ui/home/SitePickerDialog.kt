@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.AppDialog
+import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
+import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.data.HawkKeys
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -40,7 +44,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerticalAlignTop
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,7 +71,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import com.github.tvbox.osc.mobile.data.LocalScriptSourceStore
 import com.github.tvbox.osc.mobile.data.SiteFilter
@@ -82,6 +84,7 @@ import com.orhanobut.hawk.Hawk
 /** 站源弹窗：搜索 + TAG 归类 + 单列/双列切换；自定义本地站源额外支持管理排序、置顶与删除。 */
 @Composable
 fun SitePickerDialog(
+    visible: Boolean,
     sites: List<SiteItem>,
     activeKey: String,
     canManage: Boolean = false,
@@ -91,11 +94,12 @@ fun SitePickerDialog(
     onDelete: (String) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
-    var keyword by remember { mutableStateOf("") }
+    val epoch = rememberOpenEpoch(visible)
+    var keyword by remember(epoch) { mutableStateOf("") }
     var gridMode by remember { mutableStateOf(Hawk.get<Boolean>(HawkKeys.SOURCE_DIALOG_GRID_MODE, false)) }
-    var manageMode by remember(canManage) { mutableStateOf(false) }
-    var actionSite by remember { mutableStateOf<SiteItem?>(null) }
-    var deletingSite by remember { mutableStateOf<SiteItem?>(null) }
+    var manageMode by remember(epoch, canManage) { mutableStateOf(false) }
+    var actionSite by remember(epoch) { mutableStateOf<SiteItem?>(null) }
+    var deletingSite by remember(epoch) { mutableStateOf<SiteItem?>(null) }
 
     val tags = remember(sites) { SiteFilter.tags(sites) }
     // 标签记忆只在它存在于当前接口时才沿用；换接口后旧标签不在新接口里会过滤出
@@ -110,7 +114,7 @@ fun SitePickerDialog(
 
     BaseThemeOverlay {
         val scheme = MaterialTheme.colorScheme
-        Dialog(onDismissRequest = onDismiss) {
+        AppDialog(visible = visible, onDismissRequest = onDismiss) {
             Surface(
                 color = scheme.surface,
                 shape = RoundedCornerShape(16.dp),
@@ -328,9 +332,11 @@ fun SitePickerDialog(
             }
         }
 
-        actionSite?.let { site ->
+        val site = rememberRetained(actionSite)
+        if (site != null) {
             val isFirst = site.key == firstSiteKey
-            AlertDialog(
+            AppAlertDialog(
+                visible = actionSite != null,
                 onDismissRequest = { actionSite = null },
                 containerColor = scheme.surface,
                 title = {
@@ -390,7 +396,8 @@ fun SitePickerDialog(
             )
         }
 
-        deletingSite?.let { target ->
+        val target = rememberRetained(deletingSite)
+        if (target != null) {
             val isLocalScript = remember(target.key) { LocalScriptSourceStore.isLocalScriptByKey(target.key) }
             val isActive = target.key == activeKey
             val detail = buildString {
@@ -404,7 +411,8 @@ fun SitePickerDialog(
                     append("\n删除当前站源后，将自动切换到相邻站源。")
                 }
             }
-            AlertDialog(
+            AppAlertDialog(
+                visible = deletingSite != null,
                 onDismissRequest = { deletingSite = null },
                 containerColor = scheme.surface,
                 title = { Text("删除自定义站源", color = scheme.onSurface) },

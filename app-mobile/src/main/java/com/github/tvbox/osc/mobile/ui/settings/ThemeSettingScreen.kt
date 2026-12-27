@@ -1,5 +1,8 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
+import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -39,7 +42,6 @@ import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -429,24 +431,25 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         }
     }
 
-    scenePicker?.let { scene ->
-        com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+    val scene = rememberRetained(scenePicker)
+    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
             val scheme = MaterialTheme.colorScheme
-            AlertDialog(
+            AppAlertDialog(
+                visible = scenePicker != null,
                 onDismissRequest = { scenePicker = null },
                 containerColor = scheme.surface,
-                title = { Text("${scene.title}动画", color = scheme.onSurface) },
+                title = { Text("${scene?.title}动画", color = scheme.onSurface) },
                 text = {
                     Column {
                         SceneMotion.entries.forEachIndexed { index, style ->
                             SettingsRadioRow(
                                 title = style.label,
                                 subtitle = style.hint,
-                                selected = config.sceneMotion[scene] == style,
+                                selected = scene?.let { config.sceneMotion[it] } == style,
                                 divider = index != SceneMotion.entries.lastIndex,
                                 onClick = {
                                     ThemeState.update {
-                                        it.copy(sceneMotion = it.sceneMotion.with(scene, style))
+                                        scene?.let { sc -> it.copy(sceneMotion = it.sceneMotion.with(sc, style)) } ?: it
                                     }
                                     scenePicker = null
                                 },
@@ -458,41 +461,39 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     TextButton(onClick = { scenePicker = null }) { Text("取消") }
                 },
             )
-        }
     }
 
-    pickerInitial?.let { initial ->
-        ColorPickerDialog(
-            initial = initial,
-            title = "自定义强调色",
-            onDismiss = { pickerInitial = null },
-            onConfirm = { argb ->
-                pickerInitial = null
-                ThemeState.setAccent(argb, remember = AccentPresets.nameOf(argb) == null)
-            },
-            preview = { color -> AccentTonePreview(color) },
-        )
-    }
+    val pickerColor = rememberRetained(pickerInitial)
+    ColorPickerDialog(
+        visible = pickerInitial != null,
+        initial = pickerColor ?: 0,
+        title = "自定义强调色",
+        onDismiss = { pickerInitial = null },
+        onConfirm = { argb ->
+            pickerInitial = null
+            ThemeState.setAccent(argb, remember = AccentPresets.nameOf(argb) == null)
+        },
+        preview = { color -> AccentTonePreview(color) },
+    )
 
-    if (showImport) {
-        ImportThemeDialog(
-            initial = clipboard.getText()?.text?.trim()?.takeIf { it.startsWith("{") }.orEmpty(),
-            onDismiss = { showImport = false },
-            onImport = { code ->
-                if (ThemeState.importCode(context, code)) {
-                    showImport = false
-                    AppToast.show(context, "已应用主题")
-                } else {
-                    AppToast.show(context, "主题代码无效")
-                }
-            },
-        )
-    }
+    ImportThemeDialog(
+        visible = showImport,
+        initial = if (showImport) clipboard.getText()?.text?.trim()?.takeIf { it.startsWith("{") }.orEmpty() else "",
+        onDismiss = { showImport = false },
+        onImport = { code ->
+            if (ThemeState.importCode(context, code)) {
+                showImport = false
+                AppToast.show(context, "已应用主题")
+            } else {
+                AppToast.show(context, "主题代码无效")
+            }
+        },
+    )
 
-    if (showReset) {
-        com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
         val scheme = MaterialTheme.colorScheme
-            AlertDialog(
+            AppAlertDialog(
+                visible = showReset,
                 onDismissRequest = { showReset = false },
                 containerColor = scheme.surface,
                 title = { Text("恢复默认外观", color = scheme.onSurface) },
@@ -505,7 +506,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                 },
                 dismissButton = { TextButton(onClick = { showReset = false }) { Text("取消") } },
             )
-        }
     }
 }
 
@@ -734,12 +734,14 @@ private fun ToneSample(label: String, canvas: Color, accent: Color, onAccent: Co
 }
 
 @Composable
-private fun ImportThemeDialog(initial: String, onDismiss: () -> Unit, onImport: (String) -> Unit) {
+private fun ImportThemeDialog(visible: Boolean, initial: String, onDismiss: () -> Unit, onImport: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    var code by remember { mutableStateOf(initial) }
+    val epoch = rememberOpenEpoch(visible)
+    var code by remember(epoch) { mutableStateOf(initial) }
     com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
     val scheme = MaterialTheme.colorScheme
-        AlertDialog(
+        AppAlertDialog(
+            visible = visible,
             onDismissRequest = onDismiss,
             containerColor = scheme.surface,
             title = { Text("导入主题", color = scheme.onSurface) },

@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import androidx.activity.compose.BackHandler
@@ -61,7 +63,6 @@ import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material.icons.rounded.ViewWeek
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -302,15 +303,16 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
         }
     }
 
-    if (saveDialog) NavigationSaveDialog(onDismiss = { saveDialog = false }, onSave = { name ->
+    NavigationSaveDialog(visible = saveDialog, onDismiss = { saveDialog = false }, onSave = { name ->
         if (ThemeState.saveNavigationPreset(name)) {
             saveDialog = false
             AppToast.show(context, "导航预设已保存")
             true
         } else false
     })
-    if (importDialog) NavigationImportDialog(
-        initial = clipboard.getText()?.text.orEmpty(),
+    NavigationImportDialog(
+        visible = importDialog,
+        initial = if (importDialog) clipboard.getText()?.text.orEmpty() else "",
         items = items, theme = theme,
         onDismiss = { importDialog = false },
         onImport = { code ->
@@ -321,9 +323,9 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
             } else false
         },
     )
-    if (resetDialog) NavigationConfirmDialog("恢复导航默认值", "导航栏将重新跟随整体界面。其他主题设置和我的预设会保留。",
+    NavigationConfirmDialog(visible = resetDialog, title = "恢复导航默认值", body = "导航栏将重新跟随整体界面。其他主题设置和我的预设会保留。",
         confirm = "恢复", onDismiss = { resetDialog = false }, onConfirm = { ThemeState.resetNavigation(); resetDialog = false })
-    if (undoDialog) NavigationConfirmDialog("撤销本次导航修改", "恢复进入本页时的导航配置。已保存的个人预设不受影响。",
+    NavigationConfirmDialog(visible = undoDialog, title = "撤销本次导航修改", body = "恢复进入本页时的导航配置。已保存的个人预设不受影响。",
         confirm = "撤销", onDismiss = { undoDialog = false }, onConfirm = { ThemeState.updateNavigation { initial }; undoDialog = false })
 }
 
@@ -744,15 +746,14 @@ private fun NavigationSavedPanel(
                         }
                     },
                 )
-                if (delete) {
-                    NavigationConfirmDialog(
-                        "删除预设",
-                        "删除“" + preset.name + "”？当前导航外观不会改变。",
-                        confirm = "删除",
-                        onDismiss = { delete = false },
-                        onConfirm = { ThemeState.deleteNavigationPreset(preset.id); delete = false },
-                    )
-                }
+                NavigationConfirmDialog(
+                    visible = delete,
+                    title = "删除预设",
+                    body = "删除“" + preset.name + "”？当前导航外观不会改变。",
+                    confirm = "删除",
+                    onDismiss = { delete = false },
+                    onConfirm = { ThemeState.deleteNavigationPreset(preset.id); delete = false },
+                )
             }
         }
     }
@@ -790,11 +791,12 @@ private fun NavigationSavedPanel(
 }
 
 @Composable
-private fun NavigationSaveDialog(onDismiss: () -> Unit, onSave: (String) -> Boolean) {
-    var name by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf(false) }
+private fun NavigationSaveDialog(visible: Boolean, onDismiss: () -> Unit, onSave: (String) -> Boolean) {
+    val epoch = rememberOpenEpoch(visible)
+    var name by remember(epoch) { mutableStateOf("") }
+    var error by remember(epoch) { mutableStateOf(false) }
     BaseThemeOverlay {
-        AlertDialog(onDismissRequest = onDismiss, title = { Text("保存导航预设") }, text = {
+        AppAlertDialog(visible = visible, onDismissRequest = onDismiss, title = { Text("保存导航预设") }, text = {
             OutlinedTextField(value = name, onValueChange = { name = it.take(24); error = false }, label = { Text("预设名称") },
                 singleLine = true, isError = error,
                 supportingText = { Text(if (error) "名称不能为空；最多保存 12 套，同名可覆盖" else "最多 24 个字符 · 同名保存更新原预设") })
@@ -804,14 +806,15 @@ private fun NavigationSaveDialog(onDismiss: () -> Unit, onSave: (String) -> Bool
 }
 
 @Composable
-private fun NavigationImportDialog(initial: String, items: List<NavigationItem>, theme: ThemeConfig, onDismiss: () -> Unit, onImport: (String) -> Boolean) {
-    var text by remember { mutableStateOf(initial.takeIf { it.trim().startsWith("{") }.orEmpty().take(100_000)) }
-    var error by remember { mutableStateOf(false) }
+private fun NavigationImportDialog(visible: Boolean, initial: String, items: List<NavigationItem>, theme: ThemeConfig, onDismiss: () -> Unit, onImport: (String) -> Boolean) {
+    val epoch = rememberOpenEpoch(visible)
+    var text by remember(epoch) { mutableStateOf(initial.takeIf { it.trim().startsWith("{") }.orEmpty().take(100_000)) }
+    var error by remember(epoch) { mutableStateOf(false) }
     var dark by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf(items.firstOrNull { it.available }?.key ?: "home") }
     val parsed = remember(text) { NavigationCodec.decode(text) }
     BaseThemeOverlay {
-        AlertDialog(onDismissRequest = onDismiss, title = { Text("导入导航方案") }, text = {
+        AppAlertDialog(visible = visible, onDismissRequest = onDismiss, title = { Text("导入导航方案") }, text = {
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                 Text("只替换导航配置。确认前先检查下面的预览；其他主题与我的预设保持不变。", fontSize = 12.sp, lineHeight = 18.sp)
                 Spacer(Modifier.height(10.dp))
@@ -841,9 +844,9 @@ private fun NavigationImportDialog(initial: String, items: List<NavigationItem>,
 }
 
 @Composable
-internal fun NavigationConfirmDialog(title: String, body: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun NavigationConfirmDialog(visible: Boolean, title: String, body: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     BaseThemeOverlay {
-        AlertDialog(onDismissRequest = onDismiss, title = { Text(title) }, text = { Text(body) },
+        AppAlertDialog(visible = visible, onDismissRequest = onDismiss, title = { Text(title) }, text = { Text(body) },
             confirmButton = { TextButton(onClick = onConfirm) { Text(confirm) } },
             dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })
     }

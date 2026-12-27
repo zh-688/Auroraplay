@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -37,6 +36,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.theme.parseHexColor
 import com.github.tvbox.osc.mobile.ui.theme.toHexColor
 import com.github.tvbox.osc.mobile.ui.theme.toHsv
@@ -52,6 +53,7 @@ val HueStops = listOf(
  */
 @Composable
 fun ColorPickerDialog(
+    visible: Boolean,
     initial: Int,
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit,
@@ -60,16 +62,18 @@ fun ColorPickerDialog(
     preview: @Composable (Color) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
-    val start = remember(initial) { Color(initial).toHsv() }
-    var hue by remember { mutableFloatStateOf(start.first) }
-    var sat by remember { mutableFloatStateOf(start.second) }
-    var value by remember { mutableFloatStateOf(start.third) }
-    var hex by remember { mutableStateOf(initial.toHexColor()) }
+    val epoch = rememberOpenEpoch(visible)
+    val start = remember(epoch, initial) { Color(initial).toHsv() }
+    var hue by remember(epoch) { mutableFloatStateOf(start.first) }
+    var sat by remember(epoch) { mutableFloatStateOf(start.second) }
+    var value by remember(epoch) { mutableFloatStateOf(start.third) }
+    var hex by remember(epoch) { mutableStateOf(initial.toHexColor()) }
     val color = Color.hsv(hue, sat, value)
 
     com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
     val scheme = MaterialTheme.colorScheme
-        AlertDialog(
+        AppAlertDialog(
+            visible = visible,
             onDismissRequest = onDismiss,
             containerColor = scheme.surface,
             title = { Text(title, color = scheme.onSurface) },

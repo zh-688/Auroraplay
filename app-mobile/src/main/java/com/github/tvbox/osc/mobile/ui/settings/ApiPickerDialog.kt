@@ -38,12 +38,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.github.tvbox.osc.mobile.ui.anim.AppDialog
 import com.github.tvbox.osc.mobile.data.ApiLine
 
 /** 切换接口弹窗，对应 _ApiConfigSelectorDialog */
 @Composable
 fun ApiPickerDialog(
+    visible: Boolean,
     lines: List<ApiLine>,
     activeUrl: String,
     onDismiss: () -> Unit,
@@ -51,7 +52,7 @@ fun ApiPickerDialog(
     onSwitch: (ApiLine) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Dialog(onDismissRequest = onDismiss) {
+    AppDialog(visible = visible, onDismissRequest = onDismiss) {
         Surface(
             color = scheme.surface,
             shape = RoundedCornerShape(16.dp),

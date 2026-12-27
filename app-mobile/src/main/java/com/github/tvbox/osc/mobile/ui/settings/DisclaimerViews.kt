@@ -121,8 +121,9 @@ private fun DisclaimerFooterNote() {
 
 /** 设置页里的免责声明弹窗 */
 @Composable
-internal fun DisclaimerDialog(onDismiss: () -> Unit) {
+internal fun DisclaimerDialog(visible: Boolean, onDismiss: () -> Unit) {
     SettingsFormDialog(
+        visible = visible,
         icon = Icons.Rounded.Gavel,
         iconColor = SettingsTint.Brown,
         title = Disclaimer.TITLE,

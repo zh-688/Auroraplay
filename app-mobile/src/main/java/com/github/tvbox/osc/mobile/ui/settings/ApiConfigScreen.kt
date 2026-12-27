@@ -1,5 +1,8 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.AppDialog
+import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import com.github.tvbox.osc.mobile.ui.adaptive.adaptivePage
@@ -46,7 +49,6 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -399,110 +401,111 @@ fun ApiConfigScreen(
         }
     }
 
-    if (showEdit) {
-        ApiEditDialog(
-            original = editing,
-            onDismiss = { showEdit = false },
-            onConfirm = { name, url ->
-                val target = editing
-                val save = {
-                    showEdit = false
-                    failedUrl = url
-                    vm.save(target, name, url, activity) {
-                        onApplied()
-                        AppToast.show(context, if (target == null) "已添加接口" else "已更新接口")
-                    }
+    ApiEditDialog(
+        visible = showEdit,
+        original = editing,
+        onDismiss = { showEdit = false },
+        onConfirm = { name, url ->
+            val target = editing
+            val save = {
+                showEdit = false
+                failedUrl = url
+                vm.save(target, name, url, activity) {
+                    onApplied()
+                    AppToast.show(context, if (target == null) "已添加接口" else "已更新接口")
                 }
-                // 保存后会立刻切换的本地接口（共享存储原路径）先引导授权；
-                // 导入副本在应用专属目录、只改名字不切换的，都不用拦。
-                val willActivate = target == null || target.url == activeUrl
-                if (willActivate && LocalScriptSourceStore.needsAllFilesAccess(context, url)) {
-                    withStoragePermission(
-                        message = "这个本地接口在共享存储里，需要先开启「所有文件访问」权限才能读取。开启后会自动保存并切换。",
-                        deniedMessage = "未开启所有文件访问权限，未保存接口",
-                    ) { save() }
-                } else {
-                    save()
-                }
-            },
-        )
-    }
+            }
+            // 保存后会立刻切换的本地接口（共享存储原路径）先引导授权；
+            // 导入副本在应用专属目录、只改名字不切换的，都不用拦。
+            val willActivate = target == null || target.url == activeUrl
+            if (willActivate && LocalScriptSourceStore.needsAllFilesAccess(context, url)) {
+                withStoragePermission(
+                    message = "这个本地接口在共享存储里，需要先开启「所有文件访问」权限才能读取。开启后会自动保存并切换。",
+                    deniedMessage = "未开启所有文件访问权限，未保存接口",
+                ) { save() }
+            } else {
+                save()
+            }
+        },
+    )
+}
 
-    if (showCustomSourceDialog) {
-        CustomHttpSourceDialog(
-            onDismiss = { showCustomSourceDialog = false },
-            onConfirm = { name, key, url, type, ext, header ->
-                showCustomSourceDialog = false
-                vm.addCustomHttpSource(activity, name, key, url, type, ext, header) { ok ->
-                    if (ok) onApplied()
-                    AppToast.show(
-                        context,
-                        when {
-                            ok -> "已添加自定义站源"
-                            !LocalConfig.hasStoragePermission() -> "未开启所有文件访问权限，未添加站源"
-                            else -> "自定义站源参数无效或已存在"
-                        },
-                    )
-                }
-            },
-        )
-    }
-
-    if (showCustomSourcesDialog) {
-        CustomSourcesManagerDialog(
-            onDismiss = { showCustomSourcesDialog = false },
-            onRefresh = { showFeedback, done ->
-                syncLocalScripts(
-                    activateIfAvailable = showFeedback,
-                    reloadIfActive = showFeedback,
-                    showFeedback = showFeedback,
-                    force = showFeedback,
-                    onDone = done,
+if (showCustomSourceDialog) {
+    CustomHttpSourceDialog(
+        onDismiss = { showCustomSourceDialog = false },
+        onConfirm = { name, key, url, type, ext, header ->
+            showCustomSourceDialog = false
+            vm.addCustomHttpSource(activity, name, key, url, type, ext, header) { ok ->
+                if (ok) onApplied()
+                AppToast.show(
+                    context,
+                    when {
+                        ok -> "已添加自定义站源"
+                        !LocalConfig.hasStoragePermission() -> "未开启所有文件访问权限，未添加站源"
+                        else -> "自定义站源参数无效或已存在"
+                    },
                 )
-            },
-            onUpdate = { record, done ->
-                withStoragePermission(
-                    message = "编辑自定义站源要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次编辑。",
-                    deniedMessage = "", // 管理器收到 done(false) 会自己提示，这里不重复弹
-                    onCancelled = { done(false) },
-                ) {
-                    vm.updateCustomSource(activity, record) { ok ->
-                        if (ok) onApplied()
-                        done(ok)
-                    }
-                }
-            },
-            onDelete = { record, done ->
-                withStoragePermission(
-                    message = "删除自定义站源要改共享存储 Shiguang/sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续删除。",
-                    deniedMessage = "", // 同上，管理器自己提示
-                    onCancelled = { done(false) },
-                ) {
-                    vm.deleteCustomSource(activity, record.id) { ok ->
-                        if (ok) onApplied()
-                        done(ok)
-                    }
-                }
-            },
-            onReorder = { orderedKeys, done ->
-                withStoragePermission(
-                    message = "保存站源排序要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
-                    deniedMessage = "未开启所有文件访问权限，排序未保存",
-                    onCancelled = { done(false) },
-                ) {
-                    vm.reorderCustomSources(orderedKeys) { ok ->
-                        if (ok && vm.activeUrl.value == LocalScriptSourceStore.aggregateApi()) onApplied()
-                        done(ok)
-                    }
-                }
-            },
-        )
-    }
+            }
+        },
+    )
+}
 
-    storagePrompt?.let { prompt ->
+if (showCustomSourcesDialog) {
+    CustomSourcesManagerDialog(
+        onDismiss = { showCustomSourcesDialog = false },
+        onRefresh = { showFeedback, done ->
+            syncLocalScripts(
+                activateIfAvailable = showFeedback,
+                reloadIfActive = showFeedback,
+                showFeedback = showFeedback,
+                force = showFeedback,
+                onDone = done,
+            )
+        },
+        onUpdate = { record, done ->
+            withStoragePermission(
+                message = "编辑自定义站源要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次编辑。",
+                deniedMessage = "", // 管理器收到 done(false) 会自己提示，这里不重复弹
+                onCancelled = { done(false) },
+            ) {
+                vm.updateCustomSource(activity, record) { ok ->
+                    if (ok) onApplied()
+                    done(ok)
+                }
+            }
+        },
+        onDelete = { record, done ->
+            withStoragePermission(
+                message = "删除自定义站源要改共享存储 Shiguang/sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续删除。",
+                deniedMessage = "", // 同上，管理器自己提示
+                onCancelled = { done(false) },
+            ) {
+                vm.deleteCustomSource(activity, record.id) { ok ->
+                    if (ok) onApplied()
+                    done(ok)
+                }
+            }
+        },
+        onReorder = { orderedKeys, done ->
+            withStoragePermission(
+                message = "保存站源排序要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
+                deniedMessage = "未开启所有文件访问权限，排序未保存",
+                onCancelled = { done(false) },
+            ) {
+                vm.reorderCustomSources(orderedKeys) { ok ->
+                    if (ok && vm.activeUrl.value == LocalScriptSourceStore.aggregateApi()) onApplied()
+                    done(ok)
+                }
+            }
+        },
+    )
+
+    val prompt = rememberRetained(storagePrompt)
+    if (prompt != null) {
         BaseThemeOverlay {
             val dialogScheme = MaterialTheme.colorScheme
-            AlertDialog(
+            AppAlertDialog(
+                visible = storagePrompt != null,
                 onDismissRequest = {
                     storagePrompt = null
                     prompt.onCancelled()
@@ -540,10 +543,12 @@ fun ApiConfigScreen(
         }
     }
 
-    deleting?.let { line ->
+    val line = rememberRetained(deleting)
+    if (line != null) {
         BaseThemeOverlay {
         val scheme = MaterialTheme.colorScheme
-        AlertDialog(
+        AppAlertDialog(
+            visible = deleting != null,
             onDismissRequest = { deleting = null },
             containerColor = scheme.surface,
             title = { Text("删除接口", color = scheme.onSurface) },
@@ -568,11 +573,13 @@ fun ApiConfigScreen(
         }
     }
 
-    if (confirmClearCustomSources) {
-        BaseThemeOverlay {
+    BaseThemeOverlay {
         val scheme = MaterialTheme.colorScheme
-        val customSourceCount = LocalScriptSourceStore.records().size
-        AlertDialog(
+        val customSourceCount = rememberRetained(
+            if (confirmClearCustomSources) LocalScriptSourceStore.records().size else null,
+        ) ?: 0
+        AppAlertDialog(
+            visible = confirmClearCustomSources,
             onDismissRequest = { confirmClearCustomSources = false },
             containerColor = scheme.surface,
             title = { Text("清除全部自定义站源", color = scheme.onSurface) },
@@ -600,17 +607,17 @@ fun ApiConfigScreen(
                 TextButton(onClick = { confirmClearCustomSources = false }) { Text("取消") }
             },
         )
-        }
     }
 
-    if (status is ApiStatus.Loading) {
-        InterfaceLoadingDialog((status as ApiStatus.Loading).step)
-    }
+    val loadingStep = rememberRetained((status as? ApiStatus.Loading)?.step)
+    InterfaceLoadingDialog(visible = status is ApiStatus.Loading, step = loadingStep.orEmpty())
 
-    failMessage?.let { message ->
+    val message = rememberRetained(failMessage)
+    if (message != null) {
         BaseThemeOverlay {
             val scheme = MaterialTheme.colorScheme
-            AlertDialog(
+            AppAlertDialog(
+                visible = failMessage != null,
                 onDismissRequest = {
                     failMessage = null
                     vm.refresh()
@@ -664,8 +671,9 @@ fun ApiConfigScreen(
 }
 
 @Composable
-private fun InterfaceLoadingDialog(step: String) {
-    androidx.compose.ui.window.Dialog(
+private fun InterfaceLoadingDialog(visible: Boolean, step: String) {
+    AppDialog(
+        visible = visible,
         onDismissRequest = {},
         properties = androidx.compose.ui.window.DialogProperties(
             dismissOnBackPress = false, dismissOnClickOutside = false,
@@ -976,8 +984,10 @@ private fun CustomSourcesManagerDialog(
             )
         }
 
-        deleting?.let { record ->
-            AlertDialog(
+        val record = rememberRetained(deleting)
+        if (record != null) {
+            AppAlertDialog(
+                visible = deleting != null,
                 onDismissRequest = { deleting = null },
                 containerColor = scheme.surface,
                 title = { Text("删除自定义站源", color = scheme.onSurface) },

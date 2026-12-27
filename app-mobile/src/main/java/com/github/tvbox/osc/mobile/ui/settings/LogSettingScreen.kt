@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import android.content.ActivityNotFoundException
@@ -45,7 +46,6 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -253,9 +253,9 @@ fun LogSettingScreen(onBack: () -> Unit) {
         }
     }
 
-    if (confirmClearAll) {
-        BaseThemeOverlay {
-        AlertDialog(
+    BaseThemeOverlay {
+        AppAlertDialog(
+            visible = confirmClearAll,
             onDismissRequest = { confirmClearAll = false },
             containerColor = MaterialTheme.colorScheme.surface,
             title = { Text("清空全部日志？") },
@@ -270,12 +270,11 @@ fun LogSettingScreen(onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { confirmClearAll = false }) { Text("取消") } },
         )
-        }
     }
 
-    if (confirmDeleteSelected) {
-        BaseThemeOverlay {
-        AlertDialog(
+    BaseThemeOverlay {
+        AppAlertDialog(
+            visible = confirmDeleteSelected,
             onDismissRequest = { confirmDeleteSelected = false },
             containerColor = MaterialTheme.colorScheme.surface,
             title = { Text("删除这份日志？") },
@@ -287,7 +286,6 @@ fun LogSettingScreen(onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { confirmDeleteSelected = false }) { Text("取消") } },
         )
-        }
     }
 }
 

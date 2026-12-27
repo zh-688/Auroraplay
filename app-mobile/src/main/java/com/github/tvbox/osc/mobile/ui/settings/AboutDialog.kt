@@ -55,6 +55,7 @@ private const val SiteUrl = "https://ingriddaleusag-dotcom.github.io/Koreplay-si
  */
 @Composable
 internal fun AboutDialog(
+    visible: Boolean,
     version: String,
     onOpenLetter: (() -> Unit)? = null,
     onDismiss: () -> Unit,
@@ -68,6 +69,7 @@ internal fun AboutDialog(
     }
 
     SettingsFormDialog(
+        visible = visible,
         icon = Icons.Rounded.Info,
         iconColor = SettingsTint.Blue,
         title = "关于拾光",

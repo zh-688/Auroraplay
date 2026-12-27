@@ -1,5 +1,8 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
+import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import androidx.compose.animation.AnimatedVisibility
@@ -54,7 +57,6 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -208,12 +210,14 @@ fun CacheManageScreen(onBack: () -> Unit, onSpiderCleared: () -> Unit) {
         }
     }
 
-    confirmKind?.let { kind ->
+    val kind = rememberRetained(confirmKind)
+    if (kind != null) {
         val look = lookOf(kind)
         val size = report?.of(kind)?.bytes ?: 0L
         BaseThemeOverlay {
             val scheme = MaterialTheme.colorScheme
-            AlertDialog(
+            AppAlertDialog(
+                visible = confirmKind != null,
                 onDismissRequest = { confirmKind = null },
                 containerColor = scheme.surface,
                 icon = { SettingsIconTile(look.icon, look.color, 40.dp) },
@@ -236,67 +240,67 @@ fun CacheManageScreen(onBack: () -> Unit, onSpiderCleared: () -> Unit) {
         }
     }
 
-    if (pickerOpen) {
-        val candidates = report?.categories.orEmpty().filter { !it.kind.protected && it.bytes > 0 }
-        // 默认勾选不需要重新下载就能恢复的；爬虫包清了首页要重载，让用户自己决定
-        var picked by remember { mutableStateOf(candidates.map { it.kind }.filter { it != CacheKind.Spider && it != CacheKind.Home }.toSet()) }
-        BaseThemeOverlay {
-            val scheme = MaterialTheme.colorScheme
-            val total = candidates.filter { it.kind in picked }.sumOf { it.bytes }
-            AlertDialog(
-                onDismissRequest = { pickerOpen = false },
-                containerColor = scheme.surface,
-                title = { Text("自选清理", color = scheme.onSurface) },
-                text = {
-                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                        if (candidates.isEmpty()) {
-                            Text("没有可以清理的缓存。", color = scheme.onSurfaceVariant)
-                        }
-                        candidates.forEach { category ->
-                            val look = lookOf(category.kind)
-                            val checked = category.kind in picked
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable { picked = if (checked) picked - category.kind else picked + category.kind }
-                                    .padding(vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = checked,
-                                    onCheckedChange = { picked = if (it) picked + category.kind else picked - category.kind },
-                                    colors = CheckboxDefaults.colors(checkedColor = look.color),
-                                )
-                                Box(Modifier.size(8.dp).clip(CircleShape).background(look.color))
-                                Spacer(Modifier.width(10.dp))
-                                Text(look.title, fontSize = 15.sp, color = scheme.onSurface, modifier = Modifier.weight(1f))
-                                Text(formatBytes(category.bytes), fontSize = 13.sp, color = scheme.onSurfaceVariant)
-                            }
-                        }
-                        AnimatedVisibility(CacheKind.Spider in picked, enter = fadeIn(), exit = fadeOut()) {
-                            Text(
-                                "爬虫包清理后会重新下载，首页随后重新加载。",
-                                fontSize = 12.sp,
-                                color = scheme.error,
-                                modifier = Modifier.padding(start = 12.dp, top = 8.dp),
+    val candidates = report?.categories.orEmpty().filter { !it.kind.protected && it.bytes > 0 }
+    // 默认勾选不需要重新下载就能恢复的；爬虫包清了首页要重载，让用户自己决定
+    val epoch = rememberOpenEpoch(pickerOpen)
+    var picked by remember(epoch) { mutableStateOf(candidates.map { it.kind }.filter { it != CacheKind.Spider && it != CacheKind.Home }.toSet()) }
+    BaseThemeOverlay {
+        val scheme = MaterialTheme.colorScheme
+        val total = candidates.filter { it.kind in picked }.sumOf { it.bytes }
+        AppAlertDialog(
+            visible = pickerOpen,
+            onDismissRequest = { pickerOpen = false },
+            containerColor = scheme.surface,
+            title = { Text("自选清理", color = scheme.onSurface) },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    if (candidates.isEmpty()) {
+                        Text("没有可以清理的缓存。", color = scheme.onSurfaceVariant)
+                    }
+                    candidates.forEach { category ->
+                        val look = lookOf(category.kind)
+                        val checked = category.kind in picked
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { picked = if (checked) picked - category.kind else picked + category.kind }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = { picked = if (it) picked + category.kind else picked - category.kind },
+                                colors = CheckboxDefaults.colors(checkedColor = look.color),
                             )
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(look.color))
+                            Spacer(Modifier.width(10.dp))
+                            Text(look.title, fontSize = 15.sp, color = scheme.onSurface, modifier = Modifier.weight(1f))
+                            Text(formatBytes(category.bytes), fontSize = 13.sp, color = scheme.onSurfaceVariant)
                         }
                     }
-                },
-                confirmButton = {
-                    TextButton(
-                        enabled = picked.isNotEmpty(),
-                        onClick = {
-                            pickerOpen = false
-                            val kinds = picked
-                            runClean("custom") { CacheCenter.clear(context, kinds).let { it.freed to it.reloadHome } }
-                        },
-                    ) { Text(if (picked.isEmpty()) "清理" else "清理 ${formatBytes(total)}", color = scheme.error) }
-                },
-                dismissButton = { TextButton(onClick = { pickerOpen = false }) { Text("取消") } },
-            )
-        }
+                    AnimatedVisibility(CacheKind.Spider in picked, enter = fadeIn(), exit = fadeOut()) {
+                        Text(
+                            "爬虫包清理后会重新下载，首页随后重新加载。",
+                            fontSize = 12.sp,
+                            color = scheme.error,
+                            modifier = Modifier.padding(start = 12.dp, top = 8.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = picked.isNotEmpty(),
+                    onClick = {
+                        pickerOpen = false
+                        val kinds = picked
+                        runClean("custom") { CacheCenter.clear(context, kinds).let { it.freed to it.reloadHome } }
+                    },
+                ) { Text(if (picked.isEmpty()) "清理" else "清理 ${formatBytes(total)}", color = scheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { pickerOpen = false }) { Text("取消") } },
+        )
     }
 }
 

@@ -8,7 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.data.EpisodeNumber
 import com.github.tvbox.osc.mobile.data.EpisodeRule
 import com.github.tvbox.osc.mobile.data.EpisodeRules
@@ -99,64 +100,64 @@ fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
         }
     }
 
-    if (editorOpen) {
-        val original = editing
-        var name by remember(original) { mutableStateOf(original?.name.orEmpty()) }
-        var pattern by remember(original) { mutableStateOf(original?.pattern.orEmpty()) }
-        var sample by remember { mutableStateOf("") }
-        var error by remember { mutableStateOf<String?>(null) }
-        val preview = remember(pattern, sample) {
-            if (pattern.isBlank() || sample.isBlank()) null
-            else EpisodeNumber.test(EpisodeRules.create(name, pattern.trim()), sample)
-        }
-        BaseThemeOverlay {
-        AlertDialog(
-            onDismissRequest = { editorOpen = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text(if (original == null) "添加集号规则" else "编辑集号规则") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    SettingsTextField(name, { name = it }, placeholder = "名称（选填，例如 网盘大小前缀）")
-                    Spacer(Modifier.height(10.dp))
-                    SettingsTextField(
-                        pattern,
-                        { pattern = it; error = null },
-                        placeholder = """正则，例如 \[[^\]]*]\s*0*(\d{1,4})""",
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    SettingsTextField(sample, { sample = it }, placeholder = "拿一段真实集名试试，例如 [1.4 GB]46.mp4")
-                    Text(
-                        text = when {
-                            preview != null -> "识别为 第${preview}集"
-                            sample.isBlank() || pattern.isBlank() -> "填个集名就能预览识别结果"
-                            else -> "这条规则没识别出集号"
-                        },
-                        fontSize = 12.sp,
-                        color = if (preview != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                    error?.let {
-                        Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+    val original = editing
+    val epoch = rememberOpenEpoch(editorOpen)
+    var name by remember(epoch) { mutableStateOf(original?.name.orEmpty()) }
+    var pattern by remember(epoch) { mutableStateOf(original?.pattern.orEmpty()) }
+    var sample by remember(epoch) { mutableStateOf("") }
+    var error by remember(epoch) { mutableStateOf<String?>(null) }
+    val preview = remember(pattern, sample) {
+        if (pattern.isBlank() || sample.isBlank()) null
+        else EpisodeNumber.test(EpisodeRules.create(name, pattern.trim()), sample)
+    }
+    BaseThemeOverlay {
+    AppAlertDialog(
+        visible = editorOpen,
+        onDismissRequest = { editorOpen = false },
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text(if (original == null) "添加集号规则" else "编辑集号规则") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                SettingsTextField(name, { name = it }, placeholder = "名称（选填，例如 网盘大小前缀）")
+                Spacer(Modifier.height(10.dp))
+                SettingsTextField(
+                    pattern,
+                    { pattern = it; error = null },
+                    placeholder = """正则，例如 \[[^\]]*]\s*0*(\d{1,4})""",
+                )
+                Spacer(Modifier.height(10.dp))
+                SettingsTextField(sample, { sample = it }, placeholder = "拿一段真实集名试试，例如 [1.4 GB]46.mp4")
+                Text(
+                    text = when {
+                        preview != null -> "识别为 第${preview}集"
+                        sample.isBlank() || pattern.isBlank() -> "填个集名就能预览识别结果"
+                        else -> "这条规则没识别出集号"
+                    },
+                    fontSize = 12.sp,
+                    color = if (preview != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                error?.let {
+                    Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = { editorOpen = false }) { Text("取消") } },
+        confirmButton = {
+            TextButton(onClick = {
+                val label = name.trim().ifBlank { "自定义规则" }
+                val text = pattern.trim()
+                val invalid = EpisodeRules.errorOf(text)
+                when {
+                    invalid != null -> error = invalid
+                    else -> {
+                        val entry = original?.copy(name = label, pattern = text) ?: EpisodeRules.create(label, text)
+                        save(if (original == null) rules + entry else rules.map { if (it.id == entry.id) entry else it })
+                        editorOpen = false
                     }
                 }
-            },
-            dismissButton = { TextButton(onClick = { editorOpen = false }) { Text("取消") } },
-            confirmButton = {
-                TextButton(onClick = {
-                    val label = name.trim().ifBlank { "自定义规则" }
-                    val text = pattern.trim()
-                    val invalid = EpisodeRules.errorOf(text)
-                    when {
-                        invalid != null -> error = invalid
-                        else -> {
-                            val entry = original?.copy(name = label, pattern = text) ?: EpisodeRules.create(label, text)
-                            save(if (original == null) rules + entry else rules.map { if (it.id == entry.id) entry else it })
-                            editorOpen = false
-                        }
-                    }
-                }) { Text("保存") }
-            },
-        )
-        }
+            }) { Text("保存") }
+        },
+    )
     }
 }

@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.data.LocalScriptSourceStore
 import com.github.tvbox.osc.mobile.data.backup.BackupSummary
 import com.github.tvbox.osc.mobile.data.backup.LocalBackupManager
@@ -192,46 +193,80 @@ fun rememberBackupActions(): BackupActions {
         }
     }
 
-    if (state != BackupUiState.Idle) {
-        when (val current = state) {
-            BackupUiState.Idle -> Unit
-            is BackupUiState.Busy -> SettingsFormDialog(
-                icon = Icons.Rounded.Backup,
-                iconColor = SettingsTint.Blue,
-                title = current.message,
-                subtitle = "请不要离开此页面",
-                confirmText = "处理中",
-                confirmEnabled = false,
-                loading = true,
-                dismissText = null,
-                onConfirm = {},
-                onDismiss = {},
-            ) {
-                Text("完成后会在这里显示结果。", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-            }
-            is BackupUiState.Preview -> {
-                val needsStoragePermission = current.summary.needsAllFilesAccess &&
-                    !Environment.isExternalStorageManager()
-                SettingsFormDialog(
-                    icon = Icons.Rounded.Restore,
-                    iconColor = SettingsTint.Green,
-                    title = "恢复这个备份？",
-                    subtitle = current.name,
-                    confirmText = if (needsStoragePermission) "去授权并恢复" else "恢复并重启",
-                    onConfirm = {
+    // 状态机共用一个弹窗：Busy→结果只换内容不重播进出，回到 Idle 播退出，内容保留关闭前那份
+    val shownState = rememberRetained(state.takeIf { it != BackupUiState.Idle })
+    if (shownState != null) {
+        val current = shownState
+        val needsStoragePermission = current is BackupUiState.Preview &&
+            current.summary.needsAllFilesAccess && !Environment.isExternalStorageManager()
+        SettingsFormDialog(
+            visible = state != BackupUiState.Idle,
+            icon = when (current) {
+                is BackupUiState.Busy -> Icons.Rounded.Backup
+                is BackupUiState.Preview -> Icons.Rounded.Restore
+                is BackupUiState.Failed -> Icons.Rounded.ErrorOutline
+                else -> Icons.Rounded.CloudDone
+            },
+            iconColor = when (current) {
+                is BackupUiState.Busy -> SettingsTint.Blue
+                is BackupUiState.Failed -> SettingsTint.Red
+                else -> SettingsTint.Green
+            },
+            title = when (current) {
+                is BackupUiState.Busy -> current.message
+                is BackupUiState.Preview -> "恢复这个备份？"
+                is BackupUiState.Saved -> "备份已保存"
+                is BackupUiState.Failed -> current.title
+                else -> "恢复完成"
+            },
+            subtitle = when (current) {
+                is BackupUiState.Busy -> "请不要离开此页面"
+                is BackupUiState.Preview -> current.name
+                is BackupUiState.Saved -> current.name
+                BackupUiState.Restored -> "数据已恢复"
+                else -> null
+            },
+            confirmText = when (current) {
+                is BackupUiState.Busy -> "处理中"
+                is BackupUiState.Preview -> if (needsStoragePermission) "去授权并恢复" else "恢复并重启"
+                is BackupUiState.Saved -> "完成"
+                is BackupUiState.Failed -> "知道了"
+                else -> "重新启动"
+            },
+            confirmEnabled = current !is BackupUiState.Busy,
+            loading = current is BackupUiState.Busy,
+            dismissText = if (current is BackupUiState.Preview) "取消" else null,
+            onConfirm = {
+                when (current) {
+                    is BackupUiState.Preview -> {
                         if (needsStoragePermission) {
                             pendingAfterGrant.value = { model.restore() }
                             launchStorageSettings()
                         } else {
                             model.restore()
                         }
-                    },
-                    dismissText = "取消",
-                    onDismiss = {
+                    }
+                    is BackupUiState.Saved, is BackupUiState.Failed -> model.dismiss()
+                    BackupUiState.Restored -> restartAfterRestore(context)
+                    else -> Unit
+                }
+            },
+            onDismiss = {
+                when (current) {
+                    is BackupUiState.Preview -> {
                         pendingAfterGrant.value = null
                         model.dismiss()
-                    },
-                ) {
+                    }
+                    is BackupUiState.Saved, is BackupUiState.Failed -> model.dismiss()
+                    // Busy 处理中、Restored 必须重启：背景点击/返回键不关闭
+                    else -> Unit
+                }
+            },
+        ) {
+            when (current) {
+                is BackupUiState.Busy ->
+                    Text("完成后会在这里显示结果。", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                is BackupUiState.Preview -> {
                     BackupSummaryCard(current.summary)
                     SettingsFormHint(
                         "将覆盖当前接口、收藏、历史和设置，且无法撤销。恢复完成后会自动重启应用。",
@@ -246,80 +281,48 @@ fun rememberBackupActions(): BackupActions {
                         )
                     }
                 }
-            }
-            is BackupUiState.Saved -> SettingsFormDialog(
-                icon = Icons.Rounded.CloudDone,
-                iconColor = SettingsTint.Green,
-                title = "备份已保存",
-                subtitle = current.name,
-                confirmText = "完成",
-                onConfirm = model::dismiss,
-                dismissText = null,
-                onDismiss = model::dismiss,
-            ) {
-                Text(
+                is BackupUiState.Saved -> Text(
                     "已保存接口配置、收藏、播放历史和设置。以后可以在“本地恢复”里选择这份文件重新导入。",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
                 )
-            }
-            BackupUiState.Restored -> SettingsFormDialog(
-                icon = Icons.Rounded.CloudDone,
-                iconColor = SettingsTint.Green,
-                title = "恢复完成",
-                subtitle = "数据已恢复",
-                confirmText = "重新启动",
-                onConfirm = { restartAfterRestore(context) },
-                dismissText = null,
-                // 恢复完成后必须重启才能让新数据生效，背景点击/返回键在这里不应该关闭对话框
-                onDismiss = {},
-            ) {
-                Text(
+                BackupUiState.Restored -> Text(
                     "点击“重新启动”完成本次恢复，应用会立即重启一次。",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
                 )
-            }
-            is BackupUiState.Failed -> SettingsFormDialog(
-                icon = Icons.Rounded.ErrorOutline,
-                iconColor = SettingsTint.Red,
-                title = current.title,
-                confirmText = "知道了",
-                onConfirm = model::dismiss,
-                dismissText = null,
-                onDismiss = model::dismiss,
-            ) {
-                Text(current.message, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 19.sp)
+                is BackupUiState.Failed ->
+                    Text(current.message, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 19.sp)
+                BackupUiState.Idle -> Unit
             }
         }
     }
 
-    if (showExportPermission.value) {
-        SettingsFormDialog(
-            icon = Icons.Rounded.Backup,
-            iconColor = SettingsTint.Blue,
-            title = "需要文件访问权限",
-            subtitle = "本地 py/js 站源在共享存储目录",
-            confirmText = "去授权并导出",
-            onConfirm = {
-                pendingAfterGrant.value = { launchExportPicker() }
-                launchStorageSettings()
-            },
-            dismissText = "取消",
-            onDismiss = {
-                pendingAfterGrant.value = null
-                showExportPermission.value = false
-            },
-        ) {
+    SettingsFormDialog(
+        visible = showExportPermission.value,
+        icon = Icons.Rounded.Backup,
+        iconColor = SettingsTint.Blue,
+        title = "需要文件访问权限",
+        subtitle = "本地 py/js 站源在共享存储目录",
+        confirmText = "去授权并导出",
+        onConfirm = {
+            pendingAfterGrant.value = { launchExportPicker() }
+            launchStorageSettings()
+        },
+        dismissText = "取消",
+        onDismiss = {
+            pendingAfterGrant.value = null
+            showExportPermission.value = false
+        },
+    ) {
             SettingsFormHint(
                 "本地 py/js 站源在 Shiguang/sources，需要先开启「所有文件访问」权限才能把它们一起备份。" +
                     "点「去授权并导出」开启后会自动打开保存位置选择；不授权直接导出会失败或漏掉站源。",
                 icon = Icons.Rounded.ErrorOutline,
                 tags = listOf("需要授权"),
             )
-        }
     }
 
     return remember(model, exportPicker, importPicker) {

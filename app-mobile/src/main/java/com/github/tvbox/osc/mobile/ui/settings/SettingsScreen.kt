@@ -203,9 +203,7 @@ fun SettingsScreen(
         }
     }
 
-    if (showDisclaimer) {
-        DisclaimerDialog(onDismiss = { showDisclaimer = false })
-    }
+    DisclaimerDialog(visible = showDisclaimer, onDismiss = { showDisclaimer = false })
 }
 
 /** 壁纸入口副标题：已启用 · 类型 / 未启用 */

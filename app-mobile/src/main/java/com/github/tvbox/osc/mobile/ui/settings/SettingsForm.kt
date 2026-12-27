@@ -66,8 +66,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.github.tvbox.osc.mobile.ui.anim.AppDialog
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 
 /*
@@ -84,6 +84,7 @@ private val FieldShape = RoundedCornerShape(14.dp)
 
 @Composable
 fun SettingsFormDialog(
+    visible: Boolean = true,
     icon: ImageVector,
     iconColor: Color,
     title: String,
@@ -100,7 +101,8 @@ fun SettingsFormDialog(
     header: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(
+    AppDialog(
+        visible = visible,
         onDismissRequest = { if (!loading) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = !loading),
     ) {

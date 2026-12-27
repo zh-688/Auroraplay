@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import android.Manifest
@@ -35,7 +36,6 @@ import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -658,10 +658,10 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
 
     }
 
-    if (showReset) {
-        com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
         val scheme = MaterialTheme.colorScheme
-            AlertDialog(
+            AppAlertDialog(
+                visible = showReset,
                 onDismissRequest = { showReset = false },
                 containerColor = scheme.surface,
                 title = { Text("恢复默认播放设置", color = scheme.onSurface) },
@@ -678,7 +678,6 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 },
                 dismissButton = { TextButton(onClick = { showReset = false }) { Text("取消") } },
             )
-        }
     }
 }
 

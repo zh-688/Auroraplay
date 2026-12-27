@@ -1,5 +1,8 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
+import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import android.content.Intent
@@ -130,8 +133,10 @@ internal fun NavigationItemsPanel(c: NavigationConfig, items: List<NavigationIte
     }
     val missing = (c.order + c.hidden + c.overflow + c.optionalItems + c.itemOverrides.keys).distinct().count { saved -> items.none { it.key == saved } }
     if (missing > 0) NavNotice("另外保留了 $missing 个暂未安装入口的配置，重新安装相应插件后可继续使用。")
-    editing?.let { item ->
+    val editingItem = rememberRetained(editing)
+    editingItem?.let { item ->
         EditNavigationItem(
+            visible = editing != null,
             item = item,
             pool = ordered,
             initial = c.itemOverrides[item.key] ?: NavItemOverride(),
@@ -254,6 +259,7 @@ private fun NavIconView(icon: ImageVector, image: Any?, size: Dp, tint: Color, t
 
 @Composable
 private fun EditNavigationItem(
+    visible: Boolean,
     item: NavigationItem,
     pool: List<NavigationItem>,
     initial: NavItemOverride,
@@ -263,14 +269,15 @@ private fun EditNavigationItem(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var name by remember(item.key) { mutableStateOf(initial.label) }
-    var icon by remember(item.key) { mutableStateOf(initial.icon) }
-    var where by remember(item.key, placement) { mutableStateOf(placement) }
-    var linkOpen by remember(item.key) { mutableStateOf(false) }
-    var link by remember(item.key) { mutableStateOf("") }
-    var busy by remember(item.key) { mutableStateOf(false) }
-    var recent by remember(item.key) { mutableStateOf(NavIconHistory.load()) }
-    var menuRef by remember(item.key) { mutableStateOf<String?>(null) }
+    val epoch = rememberOpenEpoch(visible)
+    var name by remember(epoch, item.key) { mutableStateOf(initial.label) }
+    var icon by remember(epoch, item.key) { mutableStateOf(initial.icon) }
+    var where by remember(epoch, item.key, placement) { mutableStateOf(placement) }
+    var linkOpen by remember(epoch, item.key) { mutableStateOf(false) }
+    var link by remember(epoch, item.key) { mutableStateOf("") }
+    var busy by remember(epoch, item.key) { mutableStateOf(false) }
+    var recent by remember(epoch, item.key) { mutableStateOf(NavIconHistory.load()) }
+    var menuRef by remember(epoch, item.key) { mutableStateOf<String?>(null) }
     val clipboard = LocalClipboardManager.current
     val protected = item.key == "home" || item.key == "settings"
     val options = if (protected) placements.filterNot { it == "隐藏" } else placements
@@ -315,7 +322,8 @@ private fun EditNavigationItem(
     val current = remember(icon, name, item.key) { item.withOverride(NavItemOverride(name, icon), pool, context) }
 
     BaseThemeOverlay {
-        AlertDialog(
+        AppAlertDialog(
+            visible = visible,
             onDismissRequest = onDismiss,
             title = { Text("自定义" + item.label) },
             text = {

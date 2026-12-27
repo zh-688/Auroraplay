@@ -11,7 +11,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 
 /** 同一份管理界面用于设置页和搜索面板，保存后立即生效。 */
@@ -64,59 +65,61 @@ internal fun LogvarSourceManager(onChanged: () -> Unit = {}) {
         }
     }
 
-    if (editorOpen) {
-        val original = editing
-        var name by remember(original) { mutableStateOf(original?.name.orEmpty()) }
-        var url by remember(original) { mutableStateOf(original?.url.orEmpty()) }
-        var error by remember { mutableStateOf<String?>(null) }
-        BaseThemeOverlay {
-        AlertDialog(
-            onDismissRequest = { editorOpen = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text(if (original == null) "添加 LogVar 地址" else "编辑 LogVar 地址") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    SettingsTextField(name, { name = it }, placeholder = "名称（选填）")
-                    Spacer(Modifier.height(12.dp))
-                    SettingsTextField(
-                        url, { url = it; error = null }, placeholder = "https://example.com",
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    )
-                    Text("填写服务根地址，保留密钥等路径，不要填写搜索或弹幕请求的完整链接。", modifier = Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                }
-            },
-            dismissButton = { TextButton(onClick = { editorOpen = false }) { Text("取消") } },
-            confirmButton = {
-                TextButton(onClick = {
-                    val normalized = LogvarSources.normalizeUrl(url)
-                    when {
-                        normalized == null -> error = "请填写有效的 http:// 或 https:// 服务根地址"
-                        sources.any { it.id != original?.id && it.url == normalized } -> error = "该地址已存在"
-                        else -> {
-                            val label = name.trim().ifBlank { "LogVar 接口" }
-                            val entry = original?.copy(name = label, url = normalized) ?: LogvarSources.create(label, normalized)
-                            save(if (original == null) sources + entry else sources.map { if (it.id == entry.id) entry else it })
-                            editorOpen = false
-                        }
+    val original = editing
+    val epoch = rememberOpenEpoch(editorOpen)
+    var name by remember(epoch) { mutableStateOf(original?.name.orEmpty()) }
+    var url by remember(epoch) { mutableStateOf(original?.url.orEmpty()) }
+    var error by remember(epoch) { mutableStateOf<String?>(null) }
+    BaseThemeOverlay {
+    AppAlertDialog(
+        visible = editorOpen,
+        onDismissRequest = { editorOpen = false },
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text(if (original == null) "添加 LogVar 地址" else "编辑 LogVar 地址") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                SettingsTextField(name, { name = it }, placeholder = "名称（选填）")
+                Spacer(Modifier.height(12.dp))
+                SettingsTextField(
+                    url, { url = it; error = null }, placeholder = "https://example.com",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                )
+                Text("填写服务根地址，保留密钥等路径，不要填写搜索或弹幕请求的完整链接。", modifier = Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        dismissButton = { TextButton(onClick = { editorOpen = false }) { Text("取消") } },
+        confirmButton = {
+            TextButton(onClick = {
+                val normalized = LogvarSources.normalizeUrl(url)
+                when {
+                    normalized == null -> error = "请填写有效的 http:// 或 https:// 服务根地址"
+                    sources.any { it.id != original?.id && it.url == normalized } -> error = "该地址已存在"
+                    else -> {
+                        val label = name.trim().ifBlank { "LogVar 接口" }
+                        val entry = original?.copy(name = label, url = normalized) ?: LogvarSources.create(label, normalized)
+                        save(if (original == null) sources + entry else sources.map { if (it.id == entry.id) entry else it })
+                        editorOpen = false
                     }
-                }) { Text("保存") }
-            },
-        )
-        }
+                }
+            }) { Text("保存") }
+        },
+    )
     }
 }
 
 @Composable
-internal fun LogvarSourceManageDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
+internal fun LogvarSourceManageDialog(visible: Boolean, onChanged: () -> Unit, onDismiss: () -> Unit) {
+    val epoch = rememberOpenEpoch(visible)
     BaseThemeOverlay {
-    AlertDialog(
+    AppAlertDialog(
+        visible = visible,
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         title = { Text("LogVar 弹幕接口管理") },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                LogvarSourceManager(onChanged)
+                androidx.compose.runtime.key(epoch) { LogvarSourceManager(onChanged) }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("完成") } },

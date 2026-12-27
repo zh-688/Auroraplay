@@ -1,5 +1,8 @@
 package com.github.tvbox.osc.mobile.ui.danmaku
 
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
+import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import android.graphics.Paint
@@ -32,7 +35,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FileUpload
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -529,45 +531,50 @@ fun DanmakuStyleEditor(state: DanmakuStyleState, modifier: Modifier = Modifier, 
         }
     }
 
-    editColorIndex?.let { index ->
-        ColorPickerDialog(
-            initial = state.colors.getOrNull(index) ?: 0xFFFFFFFF.toInt(),
-            title = if (index < 0) "添加颜色" else "修改颜色",
-            onDismiss = { editColorIndex = null },
-            onConfirm = { argb ->
-                editColorIndex = null
-                state.updateColors(
-                    if (index < 0) state.colors + argb
-                    else state.colors.mapIndexed { i, c -> if (i == index) argb else c },
-                )
-            },
-            preview = { color -> DanmakuColorSample(color) },
-        )
-    }
+    val editColor = rememberRetained(editColorIndex)
+    ColorPickerDialog(
+        visible = editColorIndex != null,
+        initial = editColor?.let { state.colors.getOrNull(it) } ?: 0xFFFFFFFF.toInt(),
+        title = if ((editColor ?: -1) < 0) "添加颜色" else "修改颜色",
+        onDismiss = { editColorIndex = null },
+        onConfirm = { argb ->
+            val index = editColor ?: -1
+            editColorIndex = null
+            state.updateColors(
+                if (index < 0) state.colors + argb
+                else state.colors.mapIndexed { i, c -> if (i == index) argb else c },
+            )
+        },
+        preview = { color -> DanmakuColorSample(color) },
+    )
 
-    editGradientIndex?.let { index ->
-        GradientEditorDialog(
-            initial = state.gradients.getOrNull(index) ?: listOf(0xFFFFD3A5.toInt(), 0xFFFD6585.toInt()),
-            isNew = index < 0,
-            onDismiss = { editGradientIndex = null },
-            onSave = { stops ->
-                editGradientIndex = null
-                state.updateGradients(
-                    if (index < 0) state.gradients + listOf(stops)
-                    else state.gradients.mapIndexed { i, g -> if (i == index) stops else g },
-                )
-            },
-            onDelete = if (index >= 0 && state.gradients.size > 1) ({
-                editGradientIndex = null
-                state.updateGradients(state.gradients.filterIndexed { i, _ -> i != index })
-            }) else null,
-        )
-    }
+    val editGradient = rememberRetained(editGradientIndex)
+    GradientEditorDialog(
+        visible = editGradientIndex != null,
+        initial = editGradient?.let { state.gradients.getOrNull(it) } ?: listOf(0xFFFFD3A5.toInt(), 0xFFFD6585.toInt()),
+        isNew = (editGradient ?: -1) < 0,
+        onDismiss = { editGradientIndex = null },
+        onSave = { stops ->
+            val index = editGradient ?: -1
+            editGradientIndex = null
+            state.updateGradients(
+                if (index < 0) state.gradients + listOf(stops)
+                else state.gradients.mapIndexed { i, g -> if (i == index) stops else g },
+            )
+        },
+        onDelete = if ((editGradient ?: -1) >= 0 && state.gradients.size > 1) ({
+            val index = editGradient ?: -1
+            editGradientIndex = null
+            state.updateGradients(state.gradients.filterIndexed { i, _ -> i != index })
+        }) else null,
+    )
 
-    deleteFont?.let { font ->
+    val font = rememberRetained(deleteFont)
+    if (font != null) {
         com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
         val scheme = MaterialTheme.colorScheme
-        AlertDialog(
+        AppAlertDialog(
+            visible = deleteFont != null,
             onDismissRequest = { deleteFont = null },
             containerColor = scheme.surface,
             title = { Text("删除字体", color = scheme.onSurface) },
@@ -613,6 +620,7 @@ private fun DanmakuColorSample(color: Color) {
 /** 编辑一组 2~4 个颜色的渐变 */
 @Composable
 private fun GradientEditorDialog(
+    visible: Boolean,
     initial: List<Int>,
     isNew: Boolean,
     onDismiss: () -> Unit,
@@ -620,12 +628,14 @@ private fun GradientEditorDialog(
     onDelete: (() -> Unit)?,
 ) {
     val scheme = MaterialTheme.colorScheme
-    var stops by remember { mutableStateOf(initial.take(MAX_STOPS).ifEmpty { listOf(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt()) }) }
-    var editing by remember { mutableStateOf<Int?>(null) }
+    val epoch = rememberOpenEpoch(visible)
+    var stops by remember(epoch) { mutableStateOf(initial.take(MAX_STOPS).ifEmpty { listOf(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt()) }) }
+    var editing by remember(epoch) { mutableStateOf<Int?>(null) }
 
     com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
     val scheme = MaterialTheme.colorScheme
-        AlertDialog(
+        AppAlertDialog(
+            visible = visible,
             onDismissRequest = onDismiss,
             containerColor = scheme.surface,
             title = { Text(if (isNew) "添加渐变" else "编辑渐变", color = scheme.onSurface) },
@@ -707,18 +717,19 @@ private fun GradientEditorDialog(
         )
     }
 
-    editing?.let { index ->
-        ColorPickerDialog(
-            initial = stops[index],
-            title = "渐变第 ${index + 1} 色",
-            onDismiss = { editing = null },
-            onConfirm = { argb ->
-                stops = stops.mapIndexed { i, c -> if (i == index) argb else c }
-                editing = null
-            },
-            preview = { color -> DanmakuColorSample(color) },
-        )
-    }
+    val editingIndex = rememberRetained(editing)
+    ColorPickerDialog(
+        visible = editing != null,
+        initial = editingIndex?.let { stops.getOrNull(it) } ?: 0xFFFFFFFF.toInt(),
+        title = "渐变第 ${(editingIndex ?: 0) + 1} 色",
+        onDismiss = { editing = null },
+        onConfirm = { argb ->
+            val index = editingIndex ?: -1
+            stops = stops.mapIndexed { i, c -> if (i == index) argb else c }
+            editing = null
+        },
+        preview = { color -> DanmakuColorSample(color) },
+    )
 }
 
 @Composable

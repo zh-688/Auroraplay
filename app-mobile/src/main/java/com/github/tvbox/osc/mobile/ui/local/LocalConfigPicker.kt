@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.local
 
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import android.content.ActivityNotFoundException
@@ -14,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -151,16 +152,19 @@ fun rememberLocalConfigActions(title: String, onPicked: (api: String, name: Stri
         if (selectedMode == LocalConfigImporter.Mode.LINK) linkedPicker.launch(target) else launchPicker(target)
     }
 
-    if (reading) SettingsFormDialog(
+    SettingsFormDialog(
+        visible = reading,
         icon = Icons.Rounded.FolderOpen, iconColor = SettingsTint.Blue,
         title = "正在读取配置…", subtitle = title,
         confirmText = "处理中", confirmEnabled = false, loading = true,
         dismissText = null, onConfirm = {}, onDismiss = {},
     ) { Text("正在读取配置文件及配套资源，请稍候。") }
 
-    pending?.let { imported ->
+    val imported = rememberRetained(pending)
+    if (imported != null) {
         BaseThemeOverlay {
-            AlertDialog(
+            AppAlertDialog(
+                visible = pending != null,
                 onDismissRequest = {
                     pending = null
                     cleanup.launch { runCatching { importer.discard(imported.root) } }
@@ -188,10 +192,12 @@ fun rememberLocalConfigActions(title: String, onPicked: (api: String, name: Stri
         }
     }
 
-    error?.let { failure ->
+    val failure = rememberRetained(error)
+    if (failure != null) {
         val needsFolder = failure is LocalConfigImporter.NeedDirectoryException
         BaseThemeOverlay {
-            AlertDialog(
+            AppAlertDialog(
+                visible = error != null,
                 onDismissRequest = { error = null },
                 containerColor = MaterialTheme.colorScheme.surface,
                 title = { Text(if (needsFolder) "请选择完整配置文件夹" else "无法读取配置") },

@@ -1,6 +1,20 @@
 package com.github.tvbox.osc.mobile.ui.anim
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,6 +52,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import com.github.tvbox.osc.mobile.ui.theme.isDarkTone
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 import kotlinx.coroutines.delay
@@ -138,6 +154,188 @@ fun AppBottomSheet(
                                 .align(Alignment.CenterHorizontally),
                         )
                         content(close)
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+/**
+ * nullable 目标弹窗退出期间保留最后一份内容：目标置空只改 visible，
+ * 标题/回调捕获的仍是关闭前那份，退出动画播完才真正卸载。
+ */
+@Composable
+fun <T> rememberRetained(value: T?): T? {
+    var retained by remember { mutableStateOf(value) }
+    SideEffect { if (value != null) retained = value }
+    return value ?: retained
+}
+
+/**
+ * 每次打开递增的代次。弹窗改 visible 常驻后，内部 remember 不再随卸载重置，
+ * 输入框等状态以它为 key，行为回到从前「每次打开都是新的」；关闭期间不变，
+ * 退出动画里内容不会先被清空。
+ */
+@Composable
+fun rememberOpenEpoch(visible: Boolean): Int {
+    var epoch by remember { mutableIntStateOf(0) }
+    LaunchedEffect(visible) { if (visible) epoch++ }
+    return epoch
+}
+
+/**
+ * 全 App 统一的居中弹窗外壳（批次3）：直出直关的 Dialog 改走这里，
+ * 进出都是 AppMotion 时长（320ms×动画倍率，关动画即时跟随）+ 淡入 + 0.96→1 缩放，
+ * 遮罩 dim 随同一进度 0→0.32 渐变，不再瞬间变暗；关闭先播完退出动画才卸载。
+ * 两段式挂载：visible 转 true 先以 progress=0 挂载、下一帧才动画到 1；
+ * 转 false 动画回 0 后卸载。关闭期间整层拦截点击且忽略重复 dismiss，
+ * 确认/取消回调在点击时已立即执行，这里只延迟视觉卸载。
+ * 内容以打开代次为 key 重置内部状态（见 [rememberOpenEpoch]）。
+ */
+@Composable
+fun AppDialog(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    properties: DialogProperties = DialogProperties(),
+    content: @Composable () -> Unit,
+) {
+    BaseThemeOverlay {
+        var mounted by remember { mutableStateOf(visible) }
+        val progress = remember { Animatable(0f) }
+        val epoch = rememberOpenEpoch(visible)
+        LaunchedEffect(visible) {
+            if (visible) {
+                mounted = true
+                withFrameNanos { }
+                progress.animateTo(1f, AppMotion.spec())
+            } else if (mounted) {
+                progress.animateTo(0f, AppMotion.spec())
+                mounted = false
+            }
+        }
+        if (mounted) {
+            Dialog(
+                onDismissRequest = { if (visible) onDismissRequest() },
+                properties = properties.copy(usePlatformDefaultWidth = false),
+            ) {
+                // 遮罩随进度渐变：dimAmount 每帧跟 progress 走，进出都不跳变
+                val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+                val dim = 0.32f * progress.value
+                SideEffect {
+                    dialogWindow?.let { window ->
+                        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                        window.setDimAmount(dim)
+                    }
+                }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    // 全屏窗口没有「窗口外」，点空白关闭靠这层遮罩；内容层吞掉卡片内点击不透传
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .pointerInput(visible, properties.dismissOnClickOutside) {
+                                detectTapGestures {
+                                    if (visible && properties.dismissOnClickOutside) onDismissRequest()
+                                }
+                            },
+                    )
+                    Box(
+                        Modifier
+                            .graphicsLayer {
+                                alpha = progress.value
+                                val scale = 0.96f + 0.04f * progress.value
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            .pointerInput(Unit) { detectTapGestures { } },
+                    ) {
+                        key(epoch) { content() }
+                    }
+                    // 关闭动画期间拦截一切点击，防重复确认/删除
+                    if (!visible) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .clickable(
+                                    indication = null,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                ) { },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * M3 AlertDialog 的统一动画版：版式照 Material3 原版数值复刻——
+ * 宽 280–560dp、圆角 28dp、内边距 24dp、图标 24dp 居中（有图标时标题居中）、
+ * 图标→标题 16dp、标题→正文 16dp、正文→按钮 24dp、按钮靠右间距 8dp；
+ * 标题 headlineSmall、正文 bodyMedium，默认容器 surfaceContainerHigh，
+ * 调用方显式传的 containerColor（如 surface）优先。正文超高时只滚正文，
+ * 标题与按钮固定。visible 语义同 [AppDialog]。
+ */
+@Composable
+fun AppAlertDialog(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    containerColor: Color? = null,
+) {
+    AppDialog(visible = visible, onDismissRequest = onDismissRequest) {
+        val scheme = MaterialTheme.colorScheme
+        Box(Modifier.padding(horizontal = 24.dp, vertical = 24.dp)) {
+            Surface(
+                modifier = Modifier.widthIn(min = 280.dp, max = 560.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                color = containerColor ?: scheme.surfaceContainerHigh,
+                shadowElevation = 6.dp,
+            ) {
+                Column(Modifier.padding(24.dp)) {
+                    if (icon != null) {
+                        CompositionLocalProvider(LocalContentColor provides scheme.secondary) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { icon() }
+                        }
+                    }
+                    if (title != null) {
+                        if (icon != null) Spacer(Modifier.height(16.dp))
+                        CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
+                            ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
+                                Box(
+                                    Modifier.fillMaxWidth(),
+                                    contentAlignment = if (icon != null) Alignment.Center else Alignment.CenterStart,
+                                ) { title() }
+                            }
+                        }
+                    }
+                    if (text != null) {
+                        if (icon != null || title != null) Spacer(Modifier.height(16.dp))
+                        CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
+                            ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                                Box(
+                                    Modifier
+                                        .weight(1f, fill = false)
+                                        .verticalScroll(rememberScrollState()),
+                                ) { text() }
+                            }
+                        }
+                    }
+                    if (icon != null || title != null || text != null) Spacer(Modifier.height(24.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        if (dismissButton != null) {
+                            dismissButton()
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        confirmButton()
                     }
                 }
             }

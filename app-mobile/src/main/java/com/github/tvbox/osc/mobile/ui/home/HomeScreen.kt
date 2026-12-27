@@ -205,21 +205,20 @@ fun HomeScreen(
         }
     }
 
-    if (showSites) {
-        SitePickerDialog(
-            sites = state.sites,
-            activeKey = state.sourceKey,
-            canManage = state.canManageSites,
-            onPick = { key ->
-                showSites = false
-                onSwitchSite(key)
-            },
-            onReorder = onReorderSites,
-            onPin = onPinSite,
-            onDelete = { key -> onDeleteSite(key) { showSites = false } },
-            onDismiss = { showSites = false },
-        )
-    }
+    SitePickerDialog(
+        visible = showSites,
+        sites = state.sites,
+        activeKey = state.sourceKey,
+        canManage = state.canManageSites,
+        onPick = { key ->
+            showSites = false
+            onSwitchSite(key)
+        },
+        onReorder = onReorderSites,
+        onPin = onPinSite,
+        onDelete = { key -> onDeleteSite(key) { showSites = false } },
+        onDismiss = { showSites = false },
+    )
 
     if (showCategories) {
         CategorySheet(

@@ -975,14 +975,13 @@ internal fun DanmakuSearchSheet(
         }
     }
 
-    if (manageOpen) {
-        LogvarSourceManageDialog(
-            onChanged = {
-                apiSources = DanmakuSearchApi.sources()
-            },
-            onDismiss = { manageOpen = false },
-        )
-    }
+    LogvarSourceManageDialog(
+        visible = manageOpen,
+        onChanged = {
+            apiSources = DanmakuSearchApi.sources()
+        },
+        onDismiss = { manageOpen = false },
+    )
 }
 
 /** 懒加载的横向滚动 Row 修饰 */

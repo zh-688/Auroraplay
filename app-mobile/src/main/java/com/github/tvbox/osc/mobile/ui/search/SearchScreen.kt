@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.search
 
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.data.HawkKeys
 
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
@@ -68,7 +69,6 @@ import androidx.compose.material.icons.rounded.ViewCompact
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.automirrored.rounded.ViewSidebar
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -209,10 +209,10 @@ fun SearchScreen(
         }
     }
 
-    if (confirmClearHistory) {
-        BaseThemeOverlay {
+    BaseThemeOverlay {
         val scheme = MaterialTheme.colorScheme
-        AlertDialog(
+        AppAlertDialog(
+            visible = confirmClearHistory,
             onDismissRequest = { confirmClearHistory = false },
             containerColor = scheme.surface,
             title = { Text("确定清空搜索历史？") },
@@ -224,7 +224,6 @@ fun SearchScreen(
             },
             dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text("取消") } },
         )
-        }
     }
 }
 

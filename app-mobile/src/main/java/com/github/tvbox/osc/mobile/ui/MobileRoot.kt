@@ -2,6 +2,8 @@
 
 package com.github.tvbox.osc.mobile.ui
 
+import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.data.HawkKeys
 
 import com.github.tvbox.osc.mobile.ui.player.rememberFullscreenRotation
@@ -78,7 +80,6 @@ import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LayersClear
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1223,49 +1224,47 @@ fun MobileRoot() {
         )
     }
 
-    if (showApiPicker) {
-        ApiPickerDialog(
-            lines = apiLines,
-            activeUrl = activeApiUrl,
-            onDismiss = { showApiPicker = false },
-            onManage = {
-                showApiPicker = false
-                apiVm.refresh()
-                navForward = true
-                page = Page.ApiList
-            },
-            onSwitch = { line ->
-                showApiPicker = false
-                val switch = {
-                    activity?.let { act ->
-                        apiVm.apply(line, act) {
-                            homeVm.load(act)
-                            AppToast.show(context, "已切换到\"${line.name}\"")
-                        }
+    ApiPickerDialog(
+        visible = showApiPicker,
+        lines = apiLines,
+        activeUrl = activeApiUrl,
+        onDismiss = { showApiPicker = false },
+        onManage = {
+            showApiPicker = false
+            apiVm.refresh()
+            navForward = true
+            page = Page.ApiList
+        },
+        onSwitch = { line ->
+            showApiPicker = false
+            val switch = {
+                activity?.let { act ->
+                    apiVm.apply(line, act) {
+                        homeVm.load(act)
+                        AppToast.show(context, "已切换到\"${line.name}\"")
                     }
                 }
-                if (LocalScriptSourceStore.needsAllFilesAccess(context, line.url)) {
-                    withStoragePermission(
-                        message = "这个本地接口在共享存储里，需要先开启「所有文件访问」权限才能读取。开启后会自动切换到「${line.name}」。",
-                        deniedMessage = "未开启所有文件访问权限，未切换接口",
-                    ) { switch() }
-                } else {
-                    switch()
-                }
-            },
-        )
-    }
+            }
+            if (LocalScriptSourceStore.needsAllFilesAccess(context, line.url)) {
+                withStoragePermission(
+                    message = "这个本地接口在共享存储里，需要先开启「所有文件访问」权限才能读取。开启后会自动切换到「${line.name}」。",
+                    deniedMessage = "未开启所有文件访问权限，未切换接口",
+                ) { switch() }
+            } else {
+                switch()
+            }
+        },
+    )
 
-    if (showAbout) {
-        AboutDialog(
-            version = versionName(context),
-            onOpenLetter = {
-                showAbout = false
-                showOpenSourceLetter = true
-            },
-            onDismiss = { showAbout = false },
-        )
-    }
+    AboutDialog(
+        visible = showAbout,
+        version = versionName(context),
+        onOpenLetter = {
+            showAbout = false
+            showOpenSourceLetter = true
+        },
+        onDismiss = { showAbout = false },
+    )
 
     if (showOpenSourceLetter) {
         OpenSourceEnvelopeDialog(
@@ -1341,10 +1340,12 @@ fun MobileRoot() {
         }
     }
 
-    storagePrompt?.let { prompt ->
+    val prompt = rememberRetained(storagePrompt)
+    if (prompt != null) {
         com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
             val dialogScheme = MaterialTheme.colorScheme
-            AlertDialog(
+            AppAlertDialog(
+                visible = storagePrompt != null,
                 onDismissRequest = {
                     storagePrompt = null
                     prompt.onCancelled()

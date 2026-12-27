@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import androidx.compose.foundation.layout.padding
@@ -27,20 +28,24 @@ import com.github.tvbox.osc.mobile.data.ApiLine
 /** 新增 / 编辑接口弹窗，对应 T4ApiConfigPage 的 _showConfigDialog */
 @Composable
 fun ApiEditDialog(
+    visible: Boolean,
     original: ApiLine?,
     onDismiss: () -> Unit,
     onConfirm: (name: String, url: String) -> Unit,
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    var name by remember(original) { mutableStateOf(original?.name.orEmpty()) }
-    var url by remember(original) { mutableStateOf(original?.url.orEmpty()) }
-    var nameError by remember { mutableStateOf<String?>(null) }
-    var urlError by remember { mutableStateOf<String?>(null) }
-    val localConfig = com.github.tvbox.osc.mobile.ui.local.rememberLocalConfigActions("选择点播配置文件") { api, fileName ->
-        url = api
-        urlError = null
-        if (name.isBlank()) name = fileName
+    val epoch = rememberOpenEpoch(visible)
+    var name by remember(epoch) { mutableStateOf(original?.name.orEmpty()) }
+    var url by remember(epoch) { mutableStateOf(original?.url.orEmpty()) }
+    var nameError by remember(epoch) { mutableStateOf<String?>(null) }
+    var urlError by remember(epoch) { mutableStateOf<String?>(null) }
+    val localConfig = androidx.compose.runtime.key(epoch) {
+        com.github.tvbox.osc.mobile.ui.local.rememberLocalConfigActions("选择点播配置文件") { api, fileName ->
+            url = api
+            urlError = null
+            if (name.isBlank()) name = fileName
+        }
     }
 
     fun submit() {
@@ -53,6 +58,7 @@ fun ApiEditDialog(
     }
 
     SettingsFormDialog(
+        visible = visible,
         icon = Icons.Rounded.Hub,
         iconColor = SettingsTint.Blue,
         title = if (original == null) "新增接口" else "编辑接口",
