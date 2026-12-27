@@ -39,9 +39,14 @@ object PlaybackPrefs {
     private const val KEY_DETAIL_CHROME_HIDDEN = "mobile_detail_chrome_hidden"
     private const val KEY_DETAIL_CHROME_ORDER = "mobile_detail_chrome_order"
     private const val KEY_PARAMS_ON = "mobile_params_osd_on"
+    // 旧版单套键：详情/全屏分开后只作两套的初始播种来源，不再写入
     private const val KEY_PARAMS_SHOWN = "mobile_params_osd_shown"
     private const val KEY_PARAMS_ORDER = "mobile_params_osd_order"
     private const val KEY_PARAMS_POSITION = "mobile_params_osd_position"
+    private fun keyParamsShown(surface: ParamsSurface) = "mobile_params_osd_shown_${surface.key}"
+    private fun keyParamsOrder(surface: ParamsSurface) = "mobile_params_osd_order_${surface.key}"
+    private fun keyParamsPosition(surface: ParamsSurface) = "mobile_params_osd_position_${surface.key}"
+    private fun keyParamsFont(surface: ParamsSurface) = "mobile_params_osd_font_${surface.key}"
     private const val KEY_PARAMS_DECODE_MODE_MIGRATED = "mobile_params_osd_decode_mode_migrated"
     private const val KEY_PARAMS_TRAFFIC_MIGRATED = "mobile_params_osd_traffic_migrated"
     private const val KEY_OSD_POSITION = "mobile_osd_position"
@@ -286,9 +291,16 @@ object PlaybackPrefs {
             Hawk.put(KEY_PARAMS_ON, value)
         }
 
-    private val paramsShownState = mutableStateOf(loadParamsShown())
+    /** 播放参数分两套设置：详情小窗与全屏各一份字号/行开关/排序/位置；总开关共用 */
+    enum class ParamsSurface(val key: String, val label: String) {
+        INLINE("inline", "详情小窗"),
+        FULLSCREEN("fullscreen", "全屏"),
+    }
 
-    private fun loadParamsShown(): Set<String> {
+    // 老设置迁移：某套还没有自己的键时，用旧单套的值播种（行开关/排序/位置/字号
+    // 都一样），两套初始与升级前完全一致；改动时才写新键，旧键从此不再读。
+    // 字号旧值是与「屏显」共用的 OSD_FONT，播种后参数字号与屏显字号分开。
+    private fun loadLegacyParamsShown(): Set<String> {
         val stored = Hawk.get<String?>(KEY_PARAMS_SHOWN, null)
             ?.split(",")?.filter { it.isNotBlank() }?.toSet()
             ?: return ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
@@ -300,19 +312,33 @@ object PlaybackPrefs {
         return shown
     }
 
-    fun paramRowVisible(row: ParamRow): Boolean = row.key in paramsShownState.value
+    private fun loadParamsShown(surface: ParamsSurface): Set<String> {
+        val stored = Hawk.get<String?>(keyParamsShown(surface), null)
+            ?: return loadLegacyParamsShown()
+        return stored.split(",").filter { it.isNotBlank() }.toSet()
+    }
 
-    fun setParamRowVisible(row: ParamRow, visible: Boolean) {
-        val next = if (visible) paramsShownState.value + row.key else paramsShownState.value - row.key
-        paramsShownState.value = next
-        Hawk.put(KEY_PARAMS_SHOWN, next.joinToString(","))
+    private val paramsShownStates = ParamsSurface.entries.associateWith {
+        mutableStateOf(loadParamsShown(it))
+    }
+
+    fun paramRowVisible(surface: ParamsSurface, row: ParamRow): Boolean =
+        row.key in paramsShownStates.getValue(surface).value
+
+    fun setParamRowVisible(surface: ParamsSurface, row: ParamRow, visible: Boolean) {
+        val state = paramsShownStates.getValue(surface)
+        val next = if (visible) state.value + row.key else state.value - row.key
+        state.value = next
+        Hawk.put(keyParamsShown(surface), next.joinToString(","))
         Hawk.put(KEY_PARAMS_DECODE_MODE_MIGRATED, true)
         Hawk.put(KEY_PARAMS_TRAFFIC_MIGRATED, true)
     }
 
-    /** 播放参数各行顺序，与逐行开关独立保存；没存过就是枚举默认顺序，新行自动补入（本次流量补在网速后，其余末尾） */
-    private val paramsOrderState = mutableStateOf(
-        Hawk.get(KEY_PARAMS_ORDER, "").split(",").mapNotNull { key ->
+    /** 播放参数各行顺序，与逐行开关独立保存；没存过用旧单套顺序播种，新行自动补入（本次流量补在网速后，其余末尾） */
+    private fun loadParamsOrder(surface: ParamsSurface): List<ParamRow> {
+        val raw = Hawk.get<String?>(keyParamsOrder(surface), null)
+            ?: Hawk.get(KEY_PARAMS_ORDER, "")
+        return raw.split(",").mapNotNull { key ->
             ParamRow.entries.firstOrNull { it.key == key }
         }.distinct().let { saved ->
             val missing = ParamRow.entries.filter { it !in saved }
@@ -321,14 +347,19 @@ object PlaybackPrefs {
             } else saved
             withTraffic + missing.filter { it !in withTraffic }
         }
-    )
+    }
 
-    fun paramRowOrder(): List<ParamRow> = paramsOrderState.value
+    private val paramsOrderStates = ParamsSurface.entries.associateWith {
+        mutableStateOf(loadParamsOrder(it))
+    }
 
-    fun setParamRowOrder(order: List<ParamRow>) {
+    fun paramRowOrder(surface: ParamsSurface): List<ParamRow> =
+        paramsOrderStates.getValue(surface).value
+
+    fun setParamRowOrder(surface: ParamsSurface, order: List<ParamRow>) {
         val full = order + ParamRow.entries.filter { it !in order }
-        paramsOrderState.value = full
-        Hawk.put(KEY_PARAMS_ORDER, full.joinToString(",") { it.key })
+        paramsOrderStates.getValue(surface).value = full
+        Hawk.put(keyParamsOrder(surface), full.joinToString(",") { it.key })
     }
 
     /** 播放参数屏显锚定的角落；默认左上（原固定位置） */
@@ -339,17 +370,42 @@ object PlaybackPrefs {
         BOTTOM_RIGHT("br", "右下"),
     }
 
-    private val paramsPositionState = mutableStateOf(
-        ParamsOsdPosition.entries.firstOrNull { it.key == Hawk.get(KEY_PARAMS_POSITION, "") }
+    private fun loadParamsPosition(surface: ParamsSurface): ParamsOsdPosition {
+        val raw = Hawk.get<String?>(keyParamsPosition(surface), null)
+            ?: Hawk.get(KEY_PARAMS_POSITION, "")
+        return ParamsOsdPosition.entries.firstOrNull { it.key == raw }
             ?: ParamsOsdPosition.TOP_LEFT
-    )
+    }
 
-    var paramsOsdPosition: ParamsOsdPosition
-        get() = paramsPositionState.value
-        set(value) {
-            paramsPositionState.value = value
-            Hawk.put(KEY_PARAMS_POSITION, value.key)
-        }
+    private val paramsPositionStates = ParamsSurface.entries.associateWith {
+        mutableStateOf(loadParamsPosition(it))
+    }
+
+    fun paramsOsdPosition(surface: ParamsSurface): ParamsOsdPosition =
+        paramsPositionStates.getValue(surface).value
+
+    fun setParamsOsdPosition(surface: ParamsSurface, value: ParamsOsdPosition) {
+        paramsPositionStates.getValue(surface).value = value
+        Hawk.put(keyParamsPosition(surface), value.key)
+    }
+
+    /** 参数字号（8~24，渲染时实际字号减 1，与分开前一致）；没存过用旧共用字号播种 */
+    private fun loadParamsFont(surface: ParamsSurface): Int =
+        (Hawk.get<Int?>(keyParamsFont(surface), null)
+            ?: Hawk.get<Int>(HawkKeys.OSD_FONT, 12)).coerceIn(8, 24)
+
+    private val paramsFontStates = ParamsSurface.entries.associateWith {
+        mutableStateOf(loadParamsFont(it))
+    }
+
+    fun paramsFontSize(surface: ParamsSurface): Int =
+        paramsFontStates.getValue(surface).value
+
+    fun setParamsFontSize(surface: ParamsSurface, size: Int) {
+        val value = size.coerceIn(8, 24)
+        paramsFontStates.getValue(surface).value = value
+        Hawk.put(keyParamsFont(surface), value)
+    }
 
     /** 更多设置「屏显」四项各自锚定的角落；同角多项按标题/时间/进度/网速固定顺序堆叠。与播放参数位置独立。 */
     enum class OsdCorner(val key: String, val label: String) {
@@ -587,6 +643,9 @@ object PlaybackPrefs {
             KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER, KEY_CHROME_ZONES, KEY_CHROME_TEXT_LABELS,
             KEY_DETAIL_CHROME_HIDDEN, KEY_DETAIL_CHROME_ORDER,
             KEY_PARAMS_ON, KEY_PARAMS_SHOWN, KEY_PARAMS_ORDER, KEY_PARAMS_POSITION, KEY_PARAMS_DECODE_MODE_MIGRATED, KEY_PARAMS_TRAFFIC_MIGRATED, KEY_OSD_POSITION, KEY_OSD_ITEM_POSITIONS,
+            *ParamsSurface.entries.flatMap {
+                listOf(keyParamsShown(it), keyParamsOrder(it), keyParamsPosition(it), keyParamsFont(it))
+            }.toTypedArray(),
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
         chromeHiddenState.value = emptySet()
@@ -596,9 +655,16 @@ object PlaybackPrefs {
         detailChromeHiddenState.value = emptySet()
         detailChromeOrderState.value = detailChromeButtons
         paramsOnState.value = true
-        paramsShownState.value = ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
-        paramsOrderState.value = ParamRow.entries
-        paramsPositionState.value = ParamsOsdPosition.TOP_LEFT
+        // 两套都回默认：行开关/排序/位置回出厂，字号回旧共用字号播种值
+        // （屏显字号 OSD_FONT 本身不在播放设置重置范围内，与分开前一致）
+        ParamsSurface.entries.forEach { surface ->
+            paramsShownStates.getValue(surface).value =
+                ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
+            paramsOrderStates.getValue(surface).value = ParamRow.entries
+            paramsPositionStates.getValue(surface).value = ParamsOsdPosition.TOP_LEFT
+            paramsFontStates.getValue(surface).value =
+                Hawk.get<Int>(HawkKeys.OSD_FONT, 12).coerceIn(8, 24)
+        }
         osdItemPositionsState.value = emptyMap()
         render = 1
     }

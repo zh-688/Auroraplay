@@ -1,12 +1,12 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
-import com.github.tvbox.osc.mobile.data.HawkKeys
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,19 +45,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
-import com.orhanobut.hawk.Hawk
 
 /**
- * 设置 → 播放设置 → 播放参数：总开关 + 显示位置（四角）+ 每一行独立开关 + 按住手柄拖动排序。
+ * 设置 → 播放设置 → 播放参数：详情小窗与全屏两套，顶部切换设置哪一套；
+ * 每套各自的字号 + 显示位置（四角）+ 每一行独立开关 + 按住手柄拖动排序，总开关共用。
  * 顺序与开关独立保存，改动即时生效，正在播放的画面参数块随之增减/换序/换角。
  * 拖拽交互与按钮排序页同一套：拖动中只显示落点线、松手落位，拖到上下边缘自动滚动。
  */
 @Composable
 fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
     var tick by remember { mutableIntStateOf(0) }
-    var fontSize by remember { mutableIntStateOf(Hawk.get<Int>(HawkKeys.OSD_FONT, 12).coerceIn(8, 24)) }
+    var surface by remember { mutableStateOf(PlaybackPrefs.ParamsSurface.INLINE) }
     var showPositionPicker by remember { mutableStateOf(false) }
-    var order by remember { mutableStateOf(PlaybackPrefs.paramRowOrder()) }
+    var order by remember(surface) { mutableStateOf(PlaybackPrefs.paramRowOrder(surface)) }
     var draggingKey by remember { mutableStateOf<String?>(null) }
     var pointerY by remember { mutableFloatStateOf(0f) }
     var grabDelta by remember { mutableFloatStateOf(0f) }
@@ -85,7 +85,7 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
         }
         nextOrder.add(insertAt, row)
         order = nextOrder
-        PlaybackPrefs.setParamRowOrder(nextOrder)
+        PlaybackPrefs.setParamRowOrder(surface, nextOrder)
     }
 
     /** 只算落点不落位：手指上方最近一行的下半部之后、或下一行之前 */
@@ -153,11 +153,27 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
     ) {
         SettingsGroup(
             footer = "播放时在画面所选角落显示选中的参数，控件显隐时都显示；" +
-                "播放界面底部「参数」按钮也能开关总开关。码率优先轨道声明值，无声明时分片实测兜底。",
+                "播放界面底部「参数」按钮也能开关总开关。码率优先轨道声明值，无声明时分片实测兜底。" +
+                "详情小窗与全屏的字号、位置、显示行和顺序各设各的，互不影响。",
         ) {
+            SettingsBlock(title = "设置哪一套") {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PlaybackPrefs.ParamsSurface.entries.forEach { item ->
+                        SettingsChip(
+                            label = item.label,
+                            selected = surface == item,
+                            onClick = { surface = item },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
             SettingsSwitchRow(
                 title = "显示播放参数",
-                subtitle = "总开关，关掉整块不显示，逐行选择保留",
+                subtitle = "总开关（详情与全屏共用），关掉整块不显示，逐行选择保留",
                 checked = PlaybackPrefs.paramsOsdOn.also { tick },
                 onCheckedChange = {
                     PlaybackPrefs.paramsOsdOn = it
@@ -166,15 +182,15 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
             )
             SettingsRow(
                 title = "显示位置",
-                subtitle = "参数块锚定的角落，全屏与详情小窗一致",
-                value = PlaybackPrefs.paramsOsdPosition.label.also { tick },
+                subtitle = "${surface.label}参数块锚定的角落",
+                value = PlaybackPrefs.paramsOsdPosition(surface).label.also { tick },
                 onClick = { showPositionPicker = true },
                 divider = false,
             )
         }
 
         SettingsGroup(
-            title = "显示哪些行",
+            title = "${surface.label}显示哪些行",
             footer = "按住右侧手柄上下拖动调顺序，拖到屏幕上下边缘会自动滚动，松手落位；" +
                 "顺序和开关独立保存，关掉的行顺序也保留。播放设置里恢复默认会一并恢复默认顺序和默认开关。",
         ) {
@@ -226,9 +242,9 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
                             )
                         }
                         Switch(
-                            checked = PlaybackPrefs.paramRowVisible(row).also { tick },
+                            checked = PlaybackPrefs.paramRowVisible(surface, row).also { tick },
                             onCheckedChange = {
-                                PlaybackPrefs.setParamRowVisible(row, it)
+                                PlaybackPrefs.setParamRowVisible(surface, row, it)
                                 tick++
                             },
                             colors = settingsSwitchColors(),
@@ -283,15 +299,22 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
             }
         }
 
-        SettingsGroup("字号", footer = "与播放器「更多设置 → 屏显」的字号共用，下次打开播放器生效。") {
+        SettingsGroup(
+            "字号",
+            footer = "${surface.label}参数字号，与另一套和「更多设置 → 屏显」字号互不影响，即时生效。",
+        ) {
             SettingsBlock(divider = false) {
+                val fontSize = PlaybackPrefs.paramsFontSize(surface).also { tick }
                 SettingsSlider(
                     title = "参数字号",
                     valueLabel = "$fontSize",
                     value = fontSize.toFloat(),
                     onValueChange = {
-                        fontSize = ((it / 2).toInt() * 2).coerceIn(8, 24)
-                        Hawk.put(HawkKeys.OSD_FONT, fontSize)
+                        PlaybackPrefs.setParamsFontSize(
+                            surface,
+                            ((it / 2).toInt() * 2).coerceIn(8, 24),
+                        )
+                        tick++
                     },
                     range = 8f..24f,
                     steps = 7,
@@ -305,16 +328,16 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
             visible = showPositionPicker,
             onDismissRequest = { showPositionPicker = false },
             containerColor = scheme.surface,
-            title = { Text("显示位置", color = scheme.onSurface) },
+            title = { Text("${surface.label}显示位置", color = scheme.onSurface) },
             text = {
                 Column {
                     PlaybackPrefs.ParamsOsdPosition.entries.forEachIndexed { index, position ->
                         SettingsRadioRow(
                             title = position.label,
-                            selected = PlaybackPrefs.paramsOsdPosition == position,
+                            selected = PlaybackPrefs.paramsOsdPosition(surface) == position,
                             divider = index != PlaybackPrefs.ParamsOsdPosition.entries.lastIndex,
                             onClick = {
-                                PlaybackPrefs.paramsOsdPosition = position
+                                PlaybackPrefs.setParamsOsdPosition(surface, position)
                                 tick++
                                 showPositionPicker = false
                             },

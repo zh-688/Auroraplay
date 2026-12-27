@@ -1890,7 +1890,7 @@ class PlayerSession(context: Context) {
      * 播放参数 OSD 的行：只返回总开关开着、且逐行开关选中的行，顺序固定。
      * 格式/解码/缓冲来自内核，网速/进度/倍速/轨道名来自会话状态。
      */
-    fun playbackParamRows(): List<Pair<String, String>> {
+    fun playbackParamRows(surface: PlaybackPrefs.ParamsSurface): List<Pair<String, String>> {
         // 订阅 1s 轮询：暂停/seek 后也重取实际轨码率，不停在切轨前的值
         @Suppress("UNUSED_EXPRESSION") osdTick
         if (!PlaybackPrefs.paramsOsdOn) return emptyList()
@@ -1912,8 +1912,8 @@ class PlayerSession(context: Context) {
                 if (externalSubtitleUrl.isNotBlank()) "外挂字幕" else "无"
             }
         }
-        return PlaybackPrefs.paramRowOrder()
-            .filter { PlaybackPrefs.paramRowVisible(it) }
+        return PlaybackPrefs.paramRowOrder(surface)
+            .filter { PlaybackPrefs.paramRowVisible(surface, it) }
             .map { it.label to (values[it.key] ?: "未知") }
     }
 

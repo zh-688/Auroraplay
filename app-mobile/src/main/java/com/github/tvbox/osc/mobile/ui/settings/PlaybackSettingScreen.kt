@@ -231,13 +231,18 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 },
                 onClick = onOpenDetailChromeButtons,
             )
-            val shownCount = PlaybackPrefs.ParamRow.entries.count { PlaybackPrefs.paramRowVisible(it) }
+            val shownInline = PlaybackPrefs.ParamRow.entries.count {
+                PlaybackPrefs.paramRowVisible(PlaybackPrefs.ParamsSurface.INLINE, it)
+            }
+            val shownFullscreen = PlaybackPrefs.ParamRow.entries.count {
+                PlaybackPrefs.paramRowVisible(PlaybackPrefs.ParamsSurface.FULLSCREEN, it)
+            }
             SettingsRow(
                 title = "播放参数",
                 icon = Icons.Rounded.Visibility,
                 iconColor = SettingsTint.Cyan,
                 subtitle = if (PlaybackPrefs.paramsOsdOn) {
-                    "已开启，显示 $shownCount/${PlaybackPrefs.ParamRow.entries.size} 行"
+                    "已开启，详情 $shownInline 行 · 全屏 $shownFullscreen 行"
                 } else {
                     "已关闭，点开选要显示的行"
                 },

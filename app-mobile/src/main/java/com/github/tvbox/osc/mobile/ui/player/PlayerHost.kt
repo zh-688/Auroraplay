@@ -490,7 +490,10 @@ fun PlayerHost(
                     safeInsets = overlayInsets,
                     fullscreen = fullscreen,
                     modifier = Modifier.align(
-                        when (PlaybackPrefs.paramsOsdPosition) {
+                        when (PlaybackPrefs.paramsOsdPosition(
+                            if (fullscreen) PlaybackPrefs.ParamsSurface.FULLSCREEN
+                            else PlaybackPrefs.ParamsSurface.INLINE
+                        )) {
                             PlaybackPrefs.ParamsOsdPosition.TOP_LEFT -> Alignment.TopStart
                             PlaybackPrefs.ParamsOsdPosition.TOP_RIGHT -> Alignment.TopEnd
                             PlaybackPrefs.ParamsOsdPosition.BOTTOM_LEFT -> Alignment.BottomStart
@@ -2399,9 +2402,11 @@ private fun PlaybackParamsOsd(
     fullscreen: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val rows = session.playbackParamRows()
+    val surface = if (fullscreen) PlaybackPrefs.ParamsSurface.FULLSCREEN
+        else PlaybackPrefs.ParamsSurface.INLINE
+    val rows = session.playbackParamRows(surface)
     if (rows.isEmpty()) return
-    val fontSize = (session.osdFontSize - 1).coerceAtLeast(8)
+    val fontSize = (PlaybackPrefs.paramsFontSize(surface) - 1).coerceAtLeast(8)
     val config = LocalConfiguration.current
     // 横屏向右扩展到屏宽 62%（封顶 560dp），长行尽量完整；竖屏贴满可用宽
     val maxWidth = if (config.screenWidthDp > config.screenHeightDp) {
@@ -2415,7 +2420,7 @@ private fun PlaybackParamsOsd(
     // 下角避开底栏与进度条：全屏底栏（进度行+按钮行）约 86dp，锚点距底 92dp；
     // 详情底行 36dp，锚点距底 42dp。右对齐时整块与文字都靠右。
     // 不内部滚动（滚动会吃点击，溢出重叠可接受）。
-    val position = PlaybackPrefs.paramsOsdPosition
+    val position = PlaybackPrefs.paramsOsdPosition(surface)
     val alignRight = position == PlaybackPrefs.ParamsOsdPosition.TOP_RIGHT ||
         position == PlaybackPrefs.ParamsOsdPosition.BOTTOM_RIGHT
     val alignBottom = position == PlaybackPrefs.ParamsOsdPosition.BOTTOM_LEFT ||
