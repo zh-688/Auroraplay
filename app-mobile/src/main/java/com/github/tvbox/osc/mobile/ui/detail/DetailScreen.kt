@@ -302,6 +302,37 @@ fun DetailScreen(
     // 缩回小窗——她看到的「全屏按钮先出现在小窗里然后再显示」就是这一帧。
     // 方向已竖/进 PiP 时本帧就按落回详情渲染，状态清理由上面的 effect 随后做。
     val holdActive = exitHold && !layout.portrait && !pip
+    // 全屏进出幕布（普通详情与图文详情共用一份状态）：布局一步直达目标尺寸
+    // （SurfaceView 只 resize 一次），上方盖黑色幕布 220ms 淡出遮住 resize/
+    // 系统栏隐藏瞬间。bounds 涨缩每帧重排版必顿挫、graphicsLayer 缩放对
+    // SurfaceView 不生效，幕布淡出只走 draw 阶段 alpha，是这套渲染栈下
+    // 最顺的做法。竖屏进全屏靠系统转屏不盖；退出保持期不在点退出时盖，
+    // 改在保持期结束落回详情那一下盖（旧写法点退出就淡出、转屏没完幕布
+    // 先没了，落回那一下反而裸着）。触发合并为一个 effect。
+    val veilAlpha = remember { Animatable(0f) }
+    suspend fun fadeVeil() {
+        veilAlpha.snapTo(0.55f)
+        veilAlpha.animateTo(
+            0f,
+            tween(
+                durationMillis = AppMotion.Duration * 220 / 320,
+                easing = CubicBezierEasing(0f, 0f, 0.2f, 1f),
+            ),
+        )
+    }
+    val prevVeilState = remember { arrayOf(fullscreen, holdActive) }
+    LaunchedEffect(fullscreen, holdActive) {
+        val (prevFullscreen, prevHoldActive) = prevVeilState
+        prevVeilState[0] = fullscreen
+        prevVeilState[1] = holdActive
+        when {
+            // 保持期结束落回详情：盖幕布遮尺寸跳变
+            prevHoldActive && !holdActive && !pip -> fadeVeil()
+            // 横屏形态直接翻转（进全屏/横屏详情退出）：盖幕布；
+            // 进保持期时 holdActive 为 true，不在此盖
+            prevFullscreen != fullscreen && layout.landscape && !pip && !holdActive -> fadeVeil()
+        }
+    }
     // 播放器弹层：提升到这里，详情页 bar 的弹幕搜索按钮也能打开
     var playerSheet by remember { mutableStateOf(PlayerSheet.None) }
 
@@ -492,6 +523,14 @@ fun DetailScreen(
                 onOpenSheet = { playerSheet = it },
                 showKey = showKey,
                 modifier = playerModifier,
+            )
+            // 图文详情同样盖幕布：进出全屏的 resize 瞬间与普通详情一致
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .zIndex(4f)
+                    .graphicsLayer { alpha = veilAlpha.value }
+                    .background(Color.Black)
             )
         }
         articleImage?.let { (url, alt) ->
@@ -720,42 +759,7 @@ fun DetailScreen(
                 playerTargetW = usableWidth; playerTargetH = usableWidth * 9f / 16f
             }
         }
-        // 全屏进出动画（自选设计，不对齐紫映 bounds 涨缩）：
-        // 布局一步直达目标尺寸（SurfaceView 只 resize 一次），上方盖一层
-        // 黑色幕布 220ms 淡出，遮住 resize/系统栏隐藏的瞬间。
-        // 理由：bounds 涨缩每帧重排版+SurfaceView resize 必顿挫；
-        // graphicsLayer 缩放模拟对默认 SurfaceView 不生效（镜像已验证），
-        // 画面与控件会错位。幕布淡出只走 draw 阶段 alpha，GPU 合成零重组，
-        // 是这套渲染栈下最顺的做法。竖屏进全屏靠系统转屏，不叠加。
-        // 退出保持期（竖屏详情进的横屏全屏）不在点退出时盖幕布：画面铺满随
-        // 系统转屏动画转，本身就是过渡；幕布改在保持期结束、落回详情布局
-        // 那一下盖，遮住最后的尺寸跳变。旧写法点退出就淡出，220ms 后转屏
-        // 还没完、落回那一下反而裸着。
-        val veilAlpha = remember { Animatable(0f) }
-        val prevFullscreen = remember { arrayOf(fullscreen) }
-        suspend fun fadeVeil() {
-            veilAlpha.snapTo(0.55f)
-            veilAlpha.animateTo(
-                0f,
-                tween(
-                    durationMillis = AppMotion.Duration * 220 / 320,
-                    easing = CubicBezierEasing(0f, 0f, 0.2f, 1f),
-                ),
-            )
-        }
-        LaunchedEffect(fullscreen) {
-            if (prevFullscreen[0] == fullscreen) return@LaunchedEffect
-            prevFullscreen[0] = fullscreen
-            if (!layout.landscape || pip || holdActive) return@LaunchedEffect
-            fadeVeil()
-        }
-        val prevExitHold = remember { arrayOf(holdActive) }
-        LaunchedEffect(holdActive) {
-            val was = prevExitHold[0]
-            prevExitHold[0] = holdActive
-            if (was && !holdActive && !pip) fadeVeil()
-        }
-
+        // 幕布状态与触发在 holdActive 后统一定义（与图文详情共用）
         PlayerHost(
             session = session,
             fullscreen = fullscreen || pip || holdActive,

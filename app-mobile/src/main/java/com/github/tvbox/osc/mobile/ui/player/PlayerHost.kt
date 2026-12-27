@@ -14,6 +14,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -331,23 +332,29 @@ fun PlayerHost(
             session.clearMessage()
         }
     }
-    // 控件形态切换（全屏↔小窗）先藏后显：两种控件共用同一个 AnimatedVisibility，
-    // fullscreen 翻转那一帧内容瞬间互换，尺寸/转屏还没落定时全屏那排按钮会先
-    // 挤进小窗闪一下、内联控件再显示。切换时先把控件藏起来，等布局与幕布
-    // 落定（380ms，覆盖 220ms 幕布）再淡入新形态；首次挂载不藏。
+    // 控件形态切换（全屏↔小窗）先藏后显，必须同步判定、不能靠 effect：
+    // 上一版在 LaunchedEffect 里置 chromeSettling，effect 在首帧组合之后才跑，
+    // 形态翻转+布局缩小那一帧控件仍按旧状态渲染，下一帧才开始 fadeOut 退出
+    // 动画——退出动画会在小窗里把按钮完整渲染着淡出，就是她看到的「全屏
+    // 按钮缩小到小窗然后消失」。改法：已落定形态记在 chromeSettledForm，
+    // 与当前 fullscreen 不一致即本帧同步判定藏匿（组合阶段就生效，布局缩小
+    // 前 alpha 已归零）；退出动画在藏匿期用 snap() 不渲染淡出过程。
+    // 落定等待绑 AppMotion 时长（380/320 比例，覆盖 220ms 幕布），关动画时
+    // 为 0，不再写死 380ms。
+    var chromeSettledForm by remember { mutableStateOf(fullscreen) }
     var chromeSettling by remember { mutableStateOf(false) }
-    var chromeFormSeen by remember { mutableStateOf<Boolean?>(null) }
+    val chromeFormMismatch = chromeSettledForm != fullscreen
+    val chromeHidden = chromeSettling || chromeFormMismatch
     LaunchedEffect(fullscreen) {
         if (!fullscreen) locked = false
-        if (chromeFormSeen == null) {
-            chromeFormSeen = fullscreen
-            controls = true
+        if (!chromeFormMismatch) {
+            // 快速进出又翻回已落定形态：清掉被取消的落定等待，免得一直藏着
+            chromeSettling = false
             return@LaunchedEffect
         }
-        if (chromeFormSeen == fullscreen) return@LaunchedEffect
-        chromeFormSeen = fullscreen
         chromeSettling = true
-        delay(380)
+        delay(AppMotion.Duration * 380L / 320L)
+        chromeSettledForm = fullscreen
         chromeSettling = false
         if (!locked) controls = true
     }
@@ -417,11 +424,11 @@ fun PlayerHost(
         }
 
         val chrome = remember { androidx.compose.animation.core.MutableTransitionState(false) }
-        chrome.targetState = controls && !locked && !pip && !chromeSettling
+        chrome.targetState = controls && !locked && !pip && !chromeHidden
         hud?.let { GestureHudView(it) }
 
         if (started) {
-            AnimatedVisibility(visibleState = chrome, enter = fadeIn(AppMotion.spec()), exit = fadeOut(AppMotion.spec())) {
+            AnimatedVisibility(visibleState = chrome, enter = fadeIn(AppMotion.spec()), exit = fadeOut(if (chromeHidden) snap() else AppMotion.spec())) {
                 if (fullscreen) {
                     FullscreenChrome(
                         session = session,
@@ -470,7 +477,7 @@ fun PlayerHost(
                 }
             }
 
-            if (!controls && !locked && !pip && !chromeSettling) {
+            if (!controls && !locked && !pip && !chromeHidden) {
                 OsdCorners(session = session, safeInsets = overlayInsets)
             }
             if (!locked && !pip) {
