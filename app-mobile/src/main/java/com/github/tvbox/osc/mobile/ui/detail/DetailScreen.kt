@@ -428,8 +428,6 @@ fun DetailScreen(
                 hasPrev = false,
                 hasNext = false,
                 onPlay = { onPlay(state.episodeIndex.coerceAtLeast(0)) },
-                onBack = if (fullscreen) ({ fullscreen = false }) else onBack,
-                showInlineBack = false,
                 onPrev = {},
                 onNext = {},
                 onToggleFullscreen = { fullscreen = !fullscreen },
@@ -636,7 +634,6 @@ fun DetailScreen(
                 at >= 0 && at < episodes.lastIndex
             },
             onPlay = { onPlay(state.episodeIndex.coerceAtLeast(0)) },
-            onBack = { if (fullscreen) fullscreen = false else onBack() },
             onPrev = { playAdjacentEpisode(-1) },
             onNext = { playAdjacentEpisode(1) },
             onToggleFullscreen = { fullscreen = !fullscreen },
