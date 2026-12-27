@@ -1725,7 +1725,11 @@ private fun DetailSnapshotCard(title: String, episode: String, meta: String) {  
  */
 @Composable
 private fun HeaderInfoCluster(clock: String, battery: Int) {
-    Column(horizontalAlignment = Alignment.End) {
+    // 右缘留 2dp 安全边距，电池头不贴屏幕边（贴边时看着像一条多余的白色竖线）
+    Column(
+        horizontalAlignment = Alignment.End,
+        modifier = Modifier.padding(end = 2.dp),
+    ) {
         BatteryIndicator(level = battery)
         Text(
             text = clock,
@@ -1771,11 +1775,13 @@ private fun BatteryIndicator(level: Int) {
                 style = TextStyle(shadow = textShadow(0xCC000000, 6f)),
             )
         }
+        // 电池头贴近框体（间距 1dp）、略宽略矮、透明度低于框线，
+        // 读作电池的一部分而不是一条独立的白色竖线
         Box(
             Modifier
-                .padding(start = 1.5.dp)
-                .size(width = 2.dp, height = 5.5.dp)
-                .background(color.copy(alpha = 0.85f), RoundedCornerShape(999.dp)),
+                .padding(start = 1.dp)
+                .size(width = 2.5.dp, height = 6.dp)
+                .background(color.copy(alpha = 0.7f), RoundedCornerShape(999.dp)),
         )
     }
 }

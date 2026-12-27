@@ -98,8 +98,9 @@ internal fun SystemBarIconApplier(
 ) {
     val currentDefault = rememberUpdatedState(defaultLightIcons)
     val currentApply = rememberUpdatedState(apply)
-    // 图标明暗由 KoreplayApp 双通道写入（controller+旧标志，同紫映），
-    // 转屏/恢复系统栏后系统读到的旧标志与声明一致，不再需要订阅方向/inset 反复重申。
+    // 图标明暗由 KoreplayApp 双通道写入（controller+旧标志，同紫映），且是唯一写者：
+    // MainActivity 手动 edge-to-edge，没有 enableEdgeToEdge 的转屏重写覆盖，
+    // 声明不变时明暗跨转屏/隐藏恢复保持不变，不需要订阅方向/inset 反复重申。
     val applyCurrent = remember {
         {
             val appearance = SystemBarIcons.effective

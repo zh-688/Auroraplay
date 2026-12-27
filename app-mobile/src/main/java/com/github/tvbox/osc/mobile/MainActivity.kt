@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.github.tvbox.osc.mobile.bootstrap.StartupFailure
@@ -23,8 +24,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import com.github.tvbox.osc.base.App
@@ -132,9 +131,14 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 对照紫映 BaseActivity.enableEdgeToEdge：风格按深浅模式选（浅色黑图标、
-        // 深色白图标），不再恒为 light——恒 light 会把旧标志留在窗口上，
-        // 转屏/恢复系统栏时系统按它把图标翻回深色。页面级声明在此之后覆盖。
+        // 手动 edge-to-edge，不用 androidx enableEdgeToEdge：它会在 decor 里埋一个
+        // 隐藏 View，onConfigurationChanged（转屏）时重跑 setUp，按启动时选定的
+        // SystemBarStyle 把 isAppearanceLightStatusBars 写回去——浅色模式恒写深色图标，
+        // 覆盖详情页黑条声明的浅色图标，时间/电量黑在黑底上看不见（前两轮双通道/
+        // 定时刷新都刷在它重写之前，治标不治本）。紫映详情是独立 Activity、窗口隔离，
+        // 拾光单 Activity 必须让图标明暗只有一个写者：页面声明仲裁（KoreplayApp applier）。
+        // 这里只做与图标无关的三件事：内容铺满、栏透明、挖孔短边；图标初值按深浅模式
+        // 写一次防首帧闪色，之后全部归声明仲裁。
         // isDark() 是 @Composable（跟随系统读 isSystemInDarkTheme），onCreate 里不能调，
         // 这里按 mode + 系统 uiMode 等价判断。
         val darkBars = when (ThemeState.config.value.mode) {
@@ -144,14 +148,21 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
                 (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                     Configuration.UI_MODE_NIGHT_YES
         }
-        val barStyle = if (darkBars) {
-            SystemBarStyle.dark(Color.TRANSPARENT)
-        } else {
-            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        }
-        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = Color.TRANSPARENT
         window.isStatusBarContrastEnforced = false
         window.isNavigationBarContrastEnforced = false
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode =
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !darkBars
+            isAppearanceLightNavigationBars = !darkBars
+        }
         super.onCreate(savedInstanceState)
         ReleaseIntegrity.startupFailure?.let {
             showStartupFailure(it)

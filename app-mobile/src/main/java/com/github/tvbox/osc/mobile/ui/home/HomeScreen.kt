@@ -11,11 +11,9 @@ import androidx.compose.material.icons.Icons
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.WindowInsets
@@ -331,13 +329,9 @@ private fun HomeBody(
                     }
 
                     else -> {
-                        // 切分类后台加载：旧网格变淡留着，新数据到恢复不透明整体替换
-                        val gridAlpha by animateFloatAsState(
-                            targetValue = if (state.listSwitching) 0.55f else 1f,
-                            animationSpec = AppMotion.spec(),
-                            label = "gridAlpha",
-                        )
-                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = gridAlpha }) {
+                        // 切分类后台加载：旧网格原样留着不降不透明度（变淡后新数据
+                        // 到时恢复亮度会闪），只靠顶部小指示提示正在换新内容
+                        Box(Modifier.fillMaxSize()) {
                             HomeItemList(
                                 state = state,
                                 onLoadMore = onLoadMore,
