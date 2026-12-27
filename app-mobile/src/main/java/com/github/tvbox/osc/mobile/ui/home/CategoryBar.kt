@@ -107,7 +107,7 @@ fun CategoryBar(
         Modifier
             .fillMaxWidth()
             .height(50.dp)
-            .background(wallpaperSurface(scheme.surface)),
+            .background(wallpaperSurface(scheme.background)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 从文件夹进来的，前面给一个返回上一层的箭头

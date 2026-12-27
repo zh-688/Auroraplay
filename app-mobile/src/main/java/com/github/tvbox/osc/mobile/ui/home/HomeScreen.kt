@@ -130,7 +130,7 @@ fun HomeScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(wallpaperSurface(scheme.surface))
+            .background(wallpaperSurface(scheme.background))
             // 横屏让出左侧导航栏与挖孔，背景仍铺满
             .tabContentPadding(ignoreVisibility = true),
     ) {

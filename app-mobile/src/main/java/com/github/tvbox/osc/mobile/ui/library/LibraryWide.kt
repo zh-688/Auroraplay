@@ -118,7 +118,10 @@ import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 import com.github.tvbox.osc.mobile.ui.settings.LibraryDisplayPrefs
 import com.github.tvbox.osc.mobile.ui.settings.SettingsFormDialog
 import com.github.tvbox.osc.mobile.ui.settings.SettingsTint
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
+import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
 import java.text.Collator
 import java.util.Calendar
 import java.util.Locale
@@ -623,13 +626,47 @@ private fun CinemaScaffold(
     empty: @Composable () -> Unit,
     content: @Composable (CinemaMetrics) -> Unit,
 ) {
-    // 整页自己画底：壁纸开着也用原主题配色，海报氛围底才有统一的底色可压
-    BaseThemeOverlay {
+    // 壁纸开着时与首页/设置同一张壁纸：不套原主题、不画实底、不叠海报氛围底；
+    // 壁纸关着时整页自己画底，海报氛围底才有统一的底色可压
+    val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
+    val onWallpaper = wallpaper.isActive
+    val themed: @Composable () -> Unit = {
+        if (onWallpaper) CinemaScaffoldBody(title, subtitle, ambient, gridState, heroVisible, isEmpty, editing, query, onQuery, searchHint, onToggleEdit, onClearAll, selectedCount, totalCount, onSelectAll, onDeleteSelected, empty, content, onWallpaper = true)
+        else BaseThemeOverlay {
+            CinemaScaffoldBody(title, subtitle, ambient, gridState, heroVisible, isEmpty, editing, query, onQuery, searchHint, onToggleEdit, onClearAll, selectedCount, totalCount, onSelectAll, onDeleteSelected, empty, content, onWallpaper = false)
+        }
+    }
+    themed()
+}
+
+@Composable
+private fun CinemaScaffoldBody(
+    title: String,
+    subtitle: String,
+    ambient: String?,
+    gridState: LazyGridState,
+    heroVisible: Boolean,
+    isEmpty: Boolean,
+    editing: Boolean,
+    query: String,
+    onQuery: (String) -> Unit,
+    searchHint: String,
+    onToggleEdit: () -> Unit,
+    onClearAll: () -> Unit,
+    selectedCount: Int,
+    totalCount: Int,
+    onSelectAll: () -> Unit,
+    onDeleteSelected: () -> Unit,
+    empty: @Composable () -> Unit,
+    content: @Composable (CinemaMetrics) -> Unit,
+    onWallpaper: Boolean,
+) {
+    run {
         val scheme = MaterialTheme.colorScheme
         val density = LocalDensity.current
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        BoxWithConstraints(Modifier.fillMaxSize().background(scheme.background)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(if (onWallpaper) Color.Transparent else scheme.background)) {
             val topInset = statusTop + TopBarHeight
             val portrait = maxHeight > maxWidth
             val m = remember(topInset, maxWidth, maxHeight, navBottom) {
@@ -680,7 +717,7 @@ private fun CinemaScaffold(
                 }
             }
 
-            AmbientBackdrop(ambient, collapse, m.portrait)
+            if (!onWallpaper) AmbientBackdrop(ambient, collapse, m.portrait)
             if (isEmpty) {
                 Box(Modifier.fillMaxSize().padding(top = topInset), contentAlignment = Alignment.Center) { empty() }
             } else {

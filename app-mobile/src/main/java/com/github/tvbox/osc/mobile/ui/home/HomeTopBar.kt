@@ -66,7 +66,7 @@ fun HomeTopBar(
     Row(
         Modifier
             .fillMaxWidth()
-            .background(wallpaperSurface(scheme.surface))
+            .background(wallpaperSurface(scheme.background))
             .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
             .height(TopBarHeight)
             .padding(horizontal = 16.dp),

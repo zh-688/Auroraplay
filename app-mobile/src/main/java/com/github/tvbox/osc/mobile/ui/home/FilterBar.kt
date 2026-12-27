@@ -85,7 +85,7 @@ fun FilterBar(
     val maxRows = if (com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().let { it.landscape && it.heightDp < 720 }) 2 else MAX_VISIBLE_ROWS
     val visibleRows = groups.size.coerceAtMost(maxRows)
 
-    Column(modifier.fillMaxWidth().background(wallpaperSurface(scheme.surface))) {
+    Column(modifier.fillMaxWidth().background(wallpaperSurface(scheme.background))) {
         LazyColumn(Modifier.height((44 * visibleRows).dp)) {
             // 源站可能返回重复的筛选 key（如 cate_id），key 必须带索引，否则 LazyColumn 直接崩
             itemsIndexed(groups, key = { index, group -> "${group.key}#$index" }) { index, group ->
@@ -139,7 +139,7 @@ fun FilterBar(
                                 Modifier
                                     .align(Alignment.CenterEnd)
                                     .fillMaxHeight()
-                                    .background(wallpaperSurface(scheme.surface))
+                                    .background(wallpaperSurface(scheme.background))
                                     .padding(start = 12.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
