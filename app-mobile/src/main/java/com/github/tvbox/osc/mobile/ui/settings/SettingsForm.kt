@@ -316,10 +316,11 @@ fun SettingsFormChip(icon: ImageVector, text: String, onClick: () -> Unit, modif
             .clickable(enabled = enabled, onClick = onClick)
             .padding(start = 11.dp, end = 13.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
         Icon(icon, null, tint = accent.copy(alpha = if (enabled) 1f else 0.4f), modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = accent.copy(alpha = if (enabled) 1f else 0.4f))
+        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = accent.copy(alpha = if (enabled) 1f else 0.4f), maxLines = 1, softWrap = false)
     }
 }
 

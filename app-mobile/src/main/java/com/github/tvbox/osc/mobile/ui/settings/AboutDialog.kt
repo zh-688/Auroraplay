@@ -160,7 +160,7 @@ private fun AboutHero(version: String) {
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            "面向 Android 手机与平板的原生媒体播放器",
+            "Android 手机与平板的原生媒体播放器",
             fontSize = 12.5.sp,
             color = scheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -213,8 +213,8 @@ private fun AboutLicenseCard(onLicense: () -> Unit, onNotice: () -> Unit) {
             color = scheme.onSurfaceVariant,
         )
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsFormChip(Icons.Rounded.Description, "协议全文", onClick = onLicense)
-            SettingsFormChip(Icons.Rounded.VerifiedUser, "版权与来源声明", onClick = onNotice)
+            SettingsFormChip(Icons.Rounded.Description, "协议全文", onClick = onLicense, modifier = Modifier.weight(1f))
+            SettingsFormChip(Icons.Rounded.VerifiedUser, "版权与来源声明", onClick = onNotice, modifier = Modifier.weight(1f))
         }
     }
 }
