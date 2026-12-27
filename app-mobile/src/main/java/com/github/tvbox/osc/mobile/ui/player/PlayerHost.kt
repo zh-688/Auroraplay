@@ -331,9 +331,25 @@ fun PlayerHost(
             session.clearMessage()
         }
     }
+    // 控件形态切换（全屏↔小窗）先藏后显：两种控件共用同一个 AnimatedVisibility，
+    // fullscreen 翻转那一帧内容瞬间互换，尺寸/转屏还没落定时全屏那排按钮会先
+    // 挤进小窗闪一下、内联控件再显示。切换时先把控件藏起来，等布局与幕布
+    // 落定（380ms，覆盖 220ms 幕布）再淡入新形态；首次挂载不藏。
+    var chromeSettling by remember { mutableStateOf(false) }
+    var chromeFormSeen by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(fullscreen) {
-        controls = true
         if (!fullscreen) locked = false
+        if (chromeFormSeen == null) {
+            chromeFormSeen = fullscreen
+            controls = true
+            return@LaunchedEffect
+        }
+        if (chromeFormSeen == fullscreen) return@LaunchedEffect
+        chromeFormSeen = fullscreen
+        chromeSettling = true
+        delay(380)
+        chromeSettling = false
+        if (!locked) controls = true
     }
     LaunchedEffect(hud) {
         if (hud != null) {
@@ -401,7 +417,7 @@ fun PlayerHost(
         }
 
         val chrome = remember { androidx.compose.animation.core.MutableTransitionState(false) }
-        chrome.targetState = controls && !locked && !pip
+        chrome.targetState = controls && !locked && !pip && !chromeSettling
         hud?.let { GestureHudView(it) }
 
         if (started) {
@@ -454,7 +470,7 @@ fun PlayerHost(
                 }
             }
 
-            if (!controls && !locked && !pip) {
+            if (!controls && !locked && !pip && !chromeSettling) {
                 OsdCorners(session = session, safeInsets = overlayInsets)
             }
             if (!locked && !pip) {

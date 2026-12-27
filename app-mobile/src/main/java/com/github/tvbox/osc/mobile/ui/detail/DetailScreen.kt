@@ -296,6 +296,11 @@ fun DetailScreen(
             exitHold = false
         }
     }
+    // 保持期的渲染判定必须同步：转回竖屏的第一帧若仍按 exitHold 渲染，
+    // 全屏控件会被挤进竖屏窗口闪一下，下一帧 LaunchedEffect 清掉保持期才
+    // 缩回小窗——她看到的「全屏按钮先出现在小窗里然后再显示」就是这一帧。
+    // 方向已竖/进 PiP 时本帧就按落回详情渲染，状态清理由上面的 effect 随后做。
+    val holdActive = exitHold && !layout.portrait && !pip
     // 播放器弹层：提升到这里，详情页 bar 的弹幕搜索按钮也能打开
     var playerSheet by remember { mutableStateOf(PlayerSheet.None) }
 
@@ -431,15 +436,15 @@ fun DetailScreen(
                 onOpenImage = { url, alt -> articleImage = url to alt },
                 onPlayVideo = { playArticleVideo(it) },
                 onOpenLink = onOpenVodLink,
-                activeVideoKey = articleVideoKey.takeIf { !fullscreen && !exitHold },
+                activeVideoKey = articleVideoKey.takeIf { !fullscreen && !holdActive },
                 onVideoBounds = { key, rect -> articleVideoRects[key] = rect },
             )
         }
         // 全文只存在这一个播放器实例：全屏时铺满，否则浮在选中块的位置上（换块只挪位置不重挂）
         val rect = articleVideoKey?.let { articleVideoRects[it] }
-        val playerVisible = fullscreen || exitHold || (articleVideoKey != null && rect != null)
+        val playerVisible = fullscreen || holdActive || (articleVideoKey != null && rect != null)
         if (playerVisible) {
-            val playerModifier = if (fullscreen || exitHold || rect == null) {
+            val playerModifier = if (fullscreen || holdActive || rect == null) {
                 Modifier.fillMaxSize().zIndex(3f)
             } else {
                 val density = androidx.compose.ui.platform.LocalDensity.current
@@ -452,7 +457,7 @@ fun DetailScreen(
             }
             PlayerHost(
                 session = session,
-                fullscreen = fullscreen || exitHold,
+                fullscreen = fullscreen || holdActive,
                 poster = state.info?.pic.orEmpty(),
                 resolving = state.resolving,
                 canPlay = state.currentSource?.episodes.orEmpty().isNotEmpty(),
@@ -503,7 +508,7 @@ fun DetailScreen(
     }
 
     // 竖屏详情页：播放器下方那块区域在「页签 + 内容」和「面板」之间二选一
-    val inlineHost = !fullscreen && !exitHold && !pip && !split && layout.portrait
+    val inlineHost = !fullscreen && !holdActive && !pip && !split && layout.portrait
     val inlineSlot = when {
         !inlineHost -> DetailInlineSlot.Page
         playerSheet.isPagePanel() -> DetailInlineSlot.Panel(playerSheet)
@@ -672,7 +677,7 @@ fun DetailScreen(
         val playerTargetW: Dp
         val playerTargetH: Dp
         when {
-            fullscreen || pip || exitHold -> {
+            fullscreen || pip || holdActive -> {
                 playerTargetX = 0.dp; playerTargetY = 0.dp
                 // 精确约束尺寸，不用 layout.widthDp/heightDp（整数 dp 截断，
                 // 播放器比窗口窄几像素，右缘露出浅色详情页背景成一条全高白线）
@@ -713,19 +718,19 @@ fun DetailScreen(
         LaunchedEffect(fullscreen) {
             if (prevFullscreen[0] == fullscreen) return@LaunchedEffect
             prevFullscreen[0] = fullscreen
-            if (!layout.landscape || pip || exitHold) return@LaunchedEffect
+            if (!layout.landscape || pip || holdActive) return@LaunchedEffect
             fadeVeil()
         }
-        val prevExitHold = remember { arrayOf(exitHold) }
-        LaunchedEffect(exitHold) {
+        val prevExitHold = remember { arrayOf(holdActive) }
+        LaunchedEffect(holdActive) {
             val was = prevExitHold[0]
-            prevExitHold[0] = exitHold
-            if (was && !exitHold && !pip) fadeVeil()
+            prevExitHold[0] = holdActive
+            if (was && !holdActive && !pip) fadeVeil()
         }
 
         PlayerHost(
             session = session,
-            fullscreen = fullscreen || pip || exitHold,
+            fullscreen = fullscreen || pip || holdActive,
             poster = state.effectiveInfo?.pic.orEmpty(),
             resolving = state.resolving,
             canPlay = state.currentSource?.episodes.orEmpty().isNotEmpty(),
