@@ -486,7 +486,7 @@ private fun PortraitTrendingView(state: SearchUiState, vm: SearchViewModel, conf
                     HistoryChipWrap(history = state.history, onOpen = { vm.search(it) }, onDelete = { vm.deleteHistoryItem(it) })
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
         }
         Row(
             Modifier.fillMaxWidth(),
@@ -502,7 +502,7 @@ private fun PortraitTrendingView(state: SearchUiState, vm: SearchViewModel, conf
                 )
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
         when {
             state.trending.loading -> Box(
                 Modifier.fillMaxWidth().padding(vertical = 48.dp),

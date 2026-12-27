@@ -376,7 +376,8 @@ fun SettingsGroupTitle(
         modifier
             .layoutId(KeepWithNext)
             .fillMaxWidth()
-            .padding(start = 6.dp, end = 2.dp, top = 20.dp, bottom = 6.dp)
+            // 间距节奏：组间/标题到组名 16dp（12 + 行内居中约 4），组名到卡片 8dp（4 + 约 4）
+            .padding(start = 6.dp, end = 2.dp, top = 12.dp, bottom = 4.dp)
             .heightIn(min = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -416,7 +417,7 @@ fun SettingsGroup(
         if (title != null) {
             SettingsGroupTitle(title, action = action, onAction = onAction)
         } else {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
         }
         SettingsSurface(content = content)
         if (footer != null) SettingsFootnote(footer)
