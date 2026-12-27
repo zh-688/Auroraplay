@@ -54,6 +54,7 @@ class MobileApp : App() {
                 }
                 .components {
                     // 带时间戳/签名的海报地址按去掉这些参数后的地址做缓存键，见 StableImageKeys
+                    add(ImageRetry)
                     add(StableImageKeys)
                     add(OkHttpNetworkFetcherFactory(callFactory = { OkHttpImageCallFactory }))
                     // assets 里的 SVG 直接按原文件渲染

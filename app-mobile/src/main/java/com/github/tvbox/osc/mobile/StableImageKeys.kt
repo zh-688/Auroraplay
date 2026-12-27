@@ -61,3 +61,38 @@ internal object StableImageKeys : Interceptor {
         return if (kept.isEmpty()) path else path + "?" + kept.joinToString("&")
     }
 }
+
+/**
+ * 网络图片失败自动重试：封面偶发拉不到（源站抖动、连接被重置、5xx/429），
+ * 以前直接落占位图，要下拉刷新整页才出；现在同一请求隔 0.4s、1.2s 再试两次。
+ * 只重试网络类失败，404/403 这类确定性错误不重试，免得白等；取消不重试。
+ * 失败结果 Coil 本就不写内存/磁盘缓存，重试成功即正常入缓存。
+ */
+internal object ImageRetry : Interceptor {
+
+    override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+        val url = when (val data = chain.request.data) {
+            is String -> data
+            is coil3.Uri -> data.toString()
+            else -> null
+        }
+        if (url == null || (!url.startsWith("http://") && !url.startsWith("https://"))) {
+            return chain.proceed()
+        }
+        var result = chain.proceed()
+        for (waitMs in longArrayOf(400L, 1200L)) {
+            val error = result as? coil3.request.ErrorResult ?: return result
+            if (!retryable(error.throwable)) return result
+            kotlinx.coroutines.delay(waitMs)
+            result = chain.proceed()
+        }
+        return result
+    }
+
+    private fun retryable(t: Throwable): Boolean = when (t) {
+        is kotlinx.coroutines.CancellationException -> false
+        is coil3.network.HttpException -> t.response.code == 429 || t.response.code >= 500
+        is java.io.IOException -> true
+        else -> false
+    }
+}
