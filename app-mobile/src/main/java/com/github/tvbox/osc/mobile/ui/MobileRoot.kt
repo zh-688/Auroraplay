@@ -240,7 +240,8 @@ fun MobileRoot() {
     val homeActionMessage by homeVm.actionMessage.collectAsStateWithLifecycle()
     LaunchedEffect(homeActionMessage) {
         homeActionMessage?.let {
-            AppToast.show(context, it)
+            // 长说明（如权限引导）短 Toast 看不完，按长度切长 Toast
+            AppToast.show(context, it, long = it.length > 24)
             homeVm.clearActionMessage()
         }
     }

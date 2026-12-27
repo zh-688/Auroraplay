@@ -128,6 +128,9 @@ fun WallpaperLibraryScreen(
         } else if (pageIndex == 0) {
             items.clear()
             error = result.error ?: "加载失败"
+        } else {
+            // 翻页失败保留已加载列表，但要出声，别静默停住像到底了
+            AppToast.show(context, "加载更多失败，请稍后重试")
         }
     }
 

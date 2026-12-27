@@ -220,8 +220,17 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
         onToggleEdit = { editing = !editing; selected = emptySet() },
         onClearAll = { confirmClear = true },
         selectedCount = selected.size,
-        totalCount = visible.size,
-        onSelectAll = { selected = if (selected.size >= visible.size) emptySet() else visible.mapTo(HashSet()) { it.key } },
+        // 全选按可见 key 判定（筛选/搜索后已选里可能混着不可见项，按数量会误判）；
+        // 全选只并入可见项、取消全选只移除可见项，不动不可见的已选
+        allVisibleSelected = visible.isNotEmpty() && visible.all { it.key in selected },
+        onSelectAll = {
+            val visibleKeys = visible.mapTo(HashSet()) { it.key }
+            selected = if (visibleKeys.isNotEmpty() && visibleKeys.all { it in selected }) {
+                selected - visibleKeys
+            } else {
+                selected + visibleKeys
+            }
+        },
         onDeleteSelected = { pendingDelete = all.filter { it.key in selected } },
         empty = {
             Column(
@@ -445,8 +454,17 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
         onToggleEdit = { editing = !editing; selected = emptySet() },
         onClearAll = { confirmClear = true },
         selectedCount = selected.size,
-        totalCount = visible.size,
-        onSelectAll = { selected = if (selected.size >= visible.size) emptySet() else visible.mapTo(HashSet()) { it.key } },
+        // 全选按可见 key 判定（筛选/搜索后已选里可能混着不可见项，按数量会误判）；
+        // 全选只并入可见项、取消全选只移除可见项，不动不可见的已选
+        allVisibleSelected = visible.isNotEmpty() && visible.all { it.key in selected },
+        onSelectAll = {
+            val visibleKeys = visible.mapTo(HashSet()) { it.key }
+            selected = if (visibleKeys.isNotEmpty() && visibleKeys.all { it in selected }) {
+                selected - visibleKeys
+            } else {
+                selected + visibleKeys
+            }
+        },
         onDeleteSelected = { pendingDelete = all.filter { it.key in selected } },
         empty = { CinemaEmpty(Icons.Rounded.FavoriteBorder, "还没有收藏", "在详情页点按爱心，\n喜欢的影片会收进这面海报墙") },
     ) { m ->
@@ -620,7 +638,7 @@ private fun CinemaScaffold(
     onToggleEdit: () -> Unit,
     onClearAll: () -> Unit,
     selectedCount: Int,
-    totalCount: Int,
+    allVisibleSelected: Boolean,
     onSelectAll: () -> Unit,
     onDeleteSelected: () -> Unit,
     empty: @Composable () -> Unit,
@@ -631,9 +649,9 @@ private fun CinemaScaffold(
     val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
     val onWallpaper = wallpaper.isActive
     val themed: @Composable () -> Unit = {
-        if (onWallpaper) CinemaScaffoldBody(title, subtitle, ambient, gridState, heroVisible, isEmpty, editing, query, onQuery, searchHint, onToggleEdit, onClearAll, selectedCount, totalCount, onSelectAll, onDeleteSelected, empty, content, onWallpaper = true)
+        if (onWallpaper) CinemaScaffoldBody(title, subtitle, ambient, gridState, heroVisible, isEmpty, editing, query, onQuery, searchHint, onToggleEdit, onClearAll, selectedCount, allVisibleSelected, onSelectAll, onDeleteSelected, empty, content, onWallpaper = true)
         else BaseThemeOverlay {
-            CinemaScaffoldBody(title, subtitle, ambient, gridState, heroVisible, isEmpty, editing, query, onQuery, searchHint, onToggleEdit, onClearAll, selectedCount, totalCount, onSelectAll, onDeleteSelected, empty, content, onWallpaper = false)
+            CinemaScaffoldBody(title, subtitle, ambient, gridState, heroVisible, isEmpty, editing, query, onQuery, searchHint, onToggleEdit, onClearAll, selectedCount, allVisibleSelected, onSelectAll, onDeleteSelected, empty, content, onWallpaper = false)
         }
     }
     themed()
@@ -654,7 +672,7 @@ private fun CinemaScaffoldBody(
     onToggleEdit: () -> Unit,
     onClearAll: () -> Unit,
     selectedCount: Int,
-    totalCount: Int,
+    allVisibleSelected: Boolean,
     onSelectAll: () -> Unit,
     onDeleteSelected: () -> Unit,
     empty: @Composable () -> Unit,
@@ -742,7 +760,7 @@ private fun CinemaScaffoldBody(
             SelectionDock(
                 visible = editing && !isEmpty,
                 count = selectedCount,
-                total = totalCount,
+                allVisibleSelected = allVisibleSelected,
                 onSelectAll = onSelectAll,
                 onDelete = onDeleteSelected,
             )
@@ -926,7 +944,7 @@ private fun BoxScope.CinemaTopBar(
 
 /** 多选时底部浮出的操作条 */
 @Composable
-private fun BoxScope.SelectionDock(visible: Boolean, count: Int, total: Int, onSelectAll: () -> Unit, onDelete: () -> Unit) {
+private fun BoxScope.SelectionDock(visible: Boolean, count: Int, allVisibleSelected: Boolean, onSelectAll: () -> Unit, onDelete: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     AnimatedVisibility(
         visible = visible,
@@ -950,7 +968,7 @@ private fun BoxScope.SelectionDock(visible: Boolean, count: Int, total: Int, onS
                     modifier = Modifier.padding(horizontal = 18.dp),
                 )
             }
-            TextPill(if (total > 0 && count >= total) "取消全选" else "全选", onSelectAll, PillStyle.Glass)
+            TextPill(if (allVisibleSelected) "取消全选" else "全选", onSelectAll, PillStyle.Glass)
             Spacer(Modifier.width(6.dp))
             TextPill("删除", onDelete, PillStyle.Danger, enabled = count > 0)
         }

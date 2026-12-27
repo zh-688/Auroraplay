@@ -131,6 +131,7 @@ fun ApiConfigScreen(
     var editing by remember { mutableStateOf<ApiLine?>(null) }
     var showEdit by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<ApiLine?>(null) }
+    var confirmClearCustomSources by remember { mutableStateOf(false) }
     var failMessage by remember { mutableStateOf<String?>(null) }
     var failedUrl by remember { mutableStateOf<String?>(null) }
 
@@ -159,6 +160,27 @@ fun ApiConfigScreen(
                 existing.copy(
                     onGranted = { existing.onGranted(); action() },
                     onCancelled = { existing.onCancelled(); onCancelled() },
+                )
+            }
+        }
+    }
+
+    /** 清除全部自定义站源：确认弹窗点「清除」后才走这里（权限引导 → 删除）。 */
+    fun clearCustomSources() {
+        withStoragePermission(
+            message = "清除自定义站源要删除共享存储 Shiguang/sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续清除。",
+            deniedMessage = "未开启所有文件访问权限，未清除自定义站源",
+        ) {
+            vm.removeCustomSources(activity) { ok ->
+                if (ok) onApplied()
+                AppToast.show(
+                    context,
+                    when {
+                        ok -> "已清除自定义站源"
+                        !LocalConfig.hasStoragePermission() ->
+                            "未开启所有文件访问权限，未清除自定义站源"
+                        else -> "清除自定义站源失败，请重试"
+                    },
                 )
             }
         }
@@ -326,24 +348,9 @@ fun ApiConfigScreen(
                             AppToast.show(context, "已复制到剪贴板")
                         },
                         onDelete = {
+                            // 聚合接口的删除是清除全部自定义站源（含脚本文件），先确认再走权限/删除流程
                             if (LocalScriptSourceStore.isAggregate(line.url)) {
-                                withStoragePermission(
-                                    message = "清除自定义站源要删除共享存储 Shiguang/sources 目录里的站源文件，需要先开启「所有文件访问」权限。开启后会自动继续清除。",
-                                    deniedMessage = "未开启所有文件访问权限，未清除自定义站源",
-                                ) {
-                                    vm.removeCustomSources(activity) { ok ->
-                                        if (ok) onApplied()
-                                        AppToast.show(
-                                            context,
-                                            when {
-                                                ok -> "已清除自定义站源"
-                                                !LocalConfig.hasStoragePermission() ->
-                                                    "未开启所有文件访问权限，未清除自定义站源"
-                                                else -> "清除自定义站源失败，请重试"
-                                            },
-                                        )
-                                    }
-                                }
+                                confirmClearCustomSources = true
                             } else {
                                 deleting = line
                             }
@@ -560,6 +567,41 @@ fun ApiConfigScreen(
             },
             dismissButton = {
                 TextButton(onClick = { deleting = null }) { Text("取消") }
+            },
+        )
+        }
+    }
+
+    if (confirmClearCustomSources) {
+        BaseThemeOverlay {
+        val scheme = MaterialTheme.colorScheme
+        val customSourceCount = LocalScriptSourceStore.records().size
+        AlertDialog(
+            onDismissRequest = { confirmClearCustomSources = false },
+            containerColor = scheme.surface,
+            title = { Text("清除全部自定义站源", color = scheme.onSurface) },
+            text = {
+                Text(
+                    if (customSourceCount > 0) {
+                        "确定要清除全部 $customSourceCount 个自定义站源吗？Shiguang/sources 目录里的脚本文件会一并移除，清除后不可恢复。"
+                    } else {
+                        "确定要清除全部自定义站源吗？Shiguang/sources 目录里的脚本文件会一并移除，清除后不可恢复。"
+                    },
+                    color = scheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmClearCustomSources = false
+                        clearCustomSources()
+                    },
+                ) {
+                    Text("清除", color = scheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearCustomSources = false }) { Text("取消") }
             },
         )
         }

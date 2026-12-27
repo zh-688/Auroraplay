@@ -166,6 +166,11 @@ fun SearchScreen(
         }
     }
 
+    // 联想浮层显示时返回先收浮层，不直接退出搜索页（与筛选面板同一写法）
+    androidx.activity.compose.BackHandler(
+        enabled = state.showSuggestions && (state.suggestionsLoading || state.suggestions.isNotEmpty()),
+    ) { vm.hideSuggestions() }
+
     Box(Modifier.fillMaxSize().background(scheme.background)) {
         Column(Modifier.fillMaxSize().horizontalSafePadding()) {
             SearchTopBar(
@@ -430,16 +435,7 @@ private fun SuggestionsOverlay(state: SearchUiState, vm: SearchViewModel) {
 @Composable
 private fun PortraitTrendingView(state: SearchUiState, vm: SearchViewModel, confirmClear: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    if (state.trending.loading) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = scheme.onSurfaceVariant)
-        }
-        return
-    }
-    if (state.trending.error || state.trending.groups.isEmpty()) {
-        TrendingFailureView(onReload = { vm.loadTrending(forceRefresh = true) })
-        return
-    }
+    // 历史区独立先渲染：热搜 loading/error 只占热搜区，不整页遮住历史
     Column(
         Modifier
             .fillMaxSize()
@@ -496,9 +492,23 @@ private fun PortraitTrendingView(state: SearchUiState, vm: SearchViewModel, conf
             }
         }
         Spacer(Modifier.height(16.dp))
-        TrendingToolbar(state, vm)
-        Spacer(Modifier.height(14.dp))
-        TrendingContentSection(state, vm, isLandscape = false)
+        when {
+            state.trending.loading -> Box(
+                Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = scheme.onSurfaceVariant)
+            }
+            state.trending.error || state.trending.groups.isEmpty() -> TrendingFailureView(
+                onReload = { vm.loadTrending(forceRefresh = true) },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+            )
+            else -> {
+                TrendingToolbar(state, vm)
+                Spacer(Modifier.height(14.dp))
+                TrendingContentSection(state, vm, isLandscape = false)
+            }
+        }
         Spacer(Modifier.height(96.dp))
     }
 }
@@ -900,9 +910,9 @@ private fun CoverBox(
 }
 
 @Composable
-private fun TrendingFailureView(onReload: () -> Unit) {
+private fun TrendingFailureView(onReload: () -> Unit, modifier: Modifier = Modifier.fillMaxSize()) {
     val scheme = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(modifier, contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
                 Icons.Outlined.CloudOff,
@@ -924,16 +934,7 @@ private fun TrendingFailureView(onReload: () -> Unit) {
 private fun LandscapeTrendingView(state: SearchUiState, vm: SearchViewModel, confirmClear: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val borderColor = scheme.outlineVariant.copy(alpha = 0.1f)
-    if (state.trending.loading) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = scheme.onSurfaceVariant)
-        }
-        return
-    }
-    if (state.trending.error || state.trending.groups.isEmpty()) {
-        TrendingFailureView(onReload = { vm.loadTrending(forceRefresh = true) })
-        return
-    }
+    // 左栏历史独立先渲染：热搜 loading/error 只占右栏内容区，不整页遮住历史
     Row(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -1030,7 +1031,19 @@ private fun LandscapeTrendingView(state: SearchUiState, vm: SearchViewModel, con
                 )
             }
             Spacer(Modifier.height(20.dp))
-            TrendingContentSection(state, vm, isLandscape = true)
+            when {
+                state.trending.loading -> Box(
+                    Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = scheme.onSurfaceVariant)
+                }
+                state.trending.error || state.trending.groups.isEmpty() -> TrendingFailureView(
+                    onReload = { vm.loadTrending(forceRefresh = true) },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                )
+                else -> TrendingContentSection(state, vm, isLandscape = true)
+            }
         }
     }
 }

@@ -123,6 +123,9 @@ internal fun EpisodePanel(
     onSelectQuality: (Int) -> Unit = {},
     allowDisplayModeSwitch: Boolean = false,
     hasSheetHeader: Boolean = false,
+    /** 倒序与详情页共用同一状态（DetailViewModel.reversed），两处切换互相跟随 */
+    reversed: Boolean = false,
+    onToggleReversed: () -> Unit = {},
 ) {
     var preference by remember(allowDisplayModeSwitch) {
         mutableStateOf(if (allowDisplayModeSwitch) {
@@ -145,7 +148,6 @@ internal fun EpisodePanel(
     val scheme = MaterialTheme.colorScheme
     // 长按集数看完整集名
     var fullName by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var reversed by remember { mutableStateOf(false) }
     val source = sources.getOrNull(sourceIndex)
     val episodes = source?.episodes.orEmpty()
     val paging = rememberEpisodePanelPaging(sourceIndex, source?.flag, episodes.size, episodeIndex, reversed, displayMode)
@@ -182,7 +184,7 @@ internal fun EpisodePanel(
             ToolbarIcon(
                 icon = if (reversed) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
                 label = if (reversed) "切换为正序" else "切换为倒序",
-            ) { reversed = !reversed }
+            ) { onToggleReversed() }
             ToolbarIcon(Icons.Rounded.VerticalAlignTop, "跳至顶部") { paging.jumpTo(0) }
             ToolbarIcon(Icons.Rounded.VerticalAlignBottom, "跳至底部") { paging.jumpTo(episodes.lastIndex) }
             ToolbarIcon(Icons.Rounded.MyLocation, "跳至当前") { paging.jumpTo(paging.currentPosition) }

@@ -2,7 +2,12 @@ package com.github.tvbox.osc.mobile.ui.settings
 
 import com.github.tvbox.osc.mobile.ui.AppToast
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -112,6 +117,10 @@ private enum class PlaybackSection { Hub, Render, Buffer, Behavior, Gesture, Sub
 fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {}, onOpenChromeButtons: () -> Unit = {}, onOpenDetailChromeButtons: () -> Unit = {}, onOpenPlaybackParams: () -> Unit = {}) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
+    // 与播放器内「后台播放」同一行为：开启时申请通知权限，拒绝不拦后台播放，只是通知栏不显示媒体通知
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
     var resetKey by remember { mutableIntStateOf(0) }
     var showReset by remember { mutableStateOf(false) }
 
@@ -620,7 +629,15 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 iconColor = SettingsTint.Pink,
                 subtitle = "锁屏或退到后台继续出声，通知栏可控制；关闭则退后台暂停",
                 checked = bgPlay.value,
-                onCheckedChange = bgPlay::set,
+                onCheckedChange = { enabled ->
+                    if (enabled &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    bgPlay.set(enabled)
+                },
             )
             SettingsSwitchRow(
                 title = "与其他应用互斥",

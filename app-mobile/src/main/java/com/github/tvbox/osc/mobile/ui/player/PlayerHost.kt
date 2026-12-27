@@ -198,6 +198,9 @@ fun PlayerHost(
     qualities: List<com.github.tvbox.osc.mobile.data.QualityItem> = emptyList(),
     qualityIndex: Int = 0,
     onSelectQuality: (Int) -> Unit = {},
+    /** 选集倒序：与详情页共用 DetailViewModel 的状态 */
+    reversed: Boolean = false,
+    onToggleReversed: () -> Unit = {},
     onPipChanged: (Boolean) -> Unit = {},
     sheet: PlayerSheet = PlayerSheet.None,
     onOpenSheet: (PlayerSheet) -> Unit = {},
@@ -549,6 +552,8 @@ fun PlayerHost(
                 qualities = qualities,
                 qualityIndex = qualityIndex,
                 onSelectQuality = onSelectQuality,
+                reversed = reversed,
+                onToggleReversed = onToggleReversed,
                 onToggleFullscreen = onToggleFullscreen,
                 onToggleLock = { locked = !locked },
                 onToggleOrientation = onToggleOrientation,
