@@ -111,6 +111,8 @@ class PlayerSession(context: Context) {
         private set
     /** 在线字幕多选添加的（可删除），与源站外挂合并显示 */
     internal val addedExternalSubtitles = mutableStateListOf<ExternalSubtitle>()
+    /** 本集在线字幕恢复模式：online/internal/off，空 = 无记录；决定起播字幕开关 */
+    private var restoredSubtitleMode = ""
     internal val externalTextTracks: List<ExternalSubtitle>
         get() {
             val fromRequest = request?.let { active ->
@@ -169,6 +171,9 @@ class PlayerSession(context: Context) {
     var duration by mutableLongStateOf(0L)
         private set
     var buffered by mutableIntStateOf(0)
+        private set
+    /** 1s 轮询计数：暂停时 position/buffered 不变，靠它让播放参数 OSD 每秒重取实际码率 */
+    var osdTick by mutableIntStateOf(0)
         private set
     var playState by mutableIntStateOf(VideoView.STATE_IDLE)
         private set
@@ -872,6 +877,8 @@ class PlayerSession(context: Context) {
             subtitleView.reset()
             subtitleOn = true
             updateSubtitleVisibility()
+            // 改用内挂字幕也记下来，同集再播不把在线字幕又套回来
+            persistOnlineSubtitleChoice(mode = "internal")
         }
         main.postDelayed({
             updateWatchTime(playing = false)
@@ -885,6 +892,12 @@ class PlayerSession(context: Context) {
     fun showSubtitle(show: Boolean) {
         subtitleOn = show
         updateSubtitleVisibility()
+        // 手动关闭记下来，同集再播不自动恢复在线字幕；重新打开且当前是在线条则恢复 online
+        if (!show) {
+            persistOnlineSubtitleChoice(mode = "off")
+        } else if (addedExternalSubtitles.any { it.url == externalSubtitleUrl }) {
+            persistOnlineSubtitleChoice(mode = "online")
+        }
         if (show && externalSubtitleUrl.isBlank()) {
             val internal = tracks(TrackKind.Subtitle)
             if (internal.isNotEmpty() && !beanSelected(internal)) {
@@ -922,8 +935,15 @@ class PlayerSession(context: Context) {
     }
 
     private fun layoutExternalSubtitle() {
-        val height = host.height.takeIf { it > 0 } ?: return subtitleView.setPadding(48, 0, 48, 72)
-        val bottom = (height * (SubtitleBaseGap + subtitleOffsetPercent / 100f)).toInt()
+        val safetyPx = (SubtitleBottomSafetyDp * host.resources.displayMetrics.density).toInt()
+        val height = host.height.takeIf { it > 0 }
+            ?: return subtitleView.setPadding(48, 0, 48, safetyPx)
+        // 0% = 最低部（距视频底边只留 8dp 安全距），上移百分比按视频视口高线性叠加；
+        // 以前基础留白是 host 高度 6% 且锚 host 底，显示 0% 却不在最低部、黑边里更明显。
+        // 内挂字幕同一公式（bottomPaddingFraction=8dp/视口高 + bottomPosition=百分比）。
+        val viewportHeight = exoSubtitleView.viewportHeightPx.takeIf { it > 0 } ?: height
+        val bottom = exoSubtitleView.viewportBottomGapPx(height) + safetyPx +
+            (viewportHeight * subtitleOffsetPercent / 100f).toInt()
         if (subtitleView.paddingBottom != bottom) subtitleView.setPadding(48, 0, 48, bottom)
     }
 
@@ -1317,6 +1337,9 @@ class PlayerSession(context: Context) {
         subtitleView.bindToMediaPlayer(player)
         if (firstBind) {
             externalSubtitleUrl = request?.subtitle.orEmpty()
+            // 源站没给外挂字幕时，恢复这一集之前添加的在线字幕（文件已落盘，只记选择）。
+            // 手动关闭/改用内挂的集只把条目带回面板，不自动套上；文件失效静默修剪。
+            if (externalSubtitleUrl.isBlank()) restoreOnlineSubtitleChoice()
             if (!audioModeOverridden && player is ExoPlayer) {
                 val info = player.trackInfo
                 audioOnly = request?.audioOnly == true || isAudioUrl(request?.url.orEmpty()) ||
@@ -1336,8 +1359,72 @@ class PlayerSession(context: Context) {
             if (externalPgs) player.setExternalPgsSubtitle(external)
         }
         val internal = tracks(TrackKind.Subtitle).isNotEmpty()
-        if (firstBind) subtitleOn = internal || external.isNotBlank()
+        if (firstBind) {
+            subtitleOn = when (restoredSubtitleMode) {
+                "off" -> false
+                "online" -> external.isNotBlank()
+                "internal" -> internal
+                else -> internal || external.isNotBlank()
+            }
+        }
         updateSubtitleVisibility()
+    }
+
+    /**
+     * 在线字幕按集键：historyApi+源+片+集名，不含线路 playFlag，
+     * 同集换线路/换解码重载仍恢复同一条，换集集名必变不误套；直播不记。
+     */
+    private fun onlineSubtitleEpisodeKey(): String {
+        val req = request ?: return ""
+        if (req.isLive || req.title.isBlank()) return ""
+        val entry = req.historyEntry
+        val identity = if (entry == null) {
+            req.title
+        } else {
+            listOf(
+                entry.sourceKey, entry.id,
+                (entry.watchedEpisodeName ?: "").ifBlank { entry.playIndex.toString() },
+            ).joinToString("\u0000")
+        }
+        return "online-subtitle:" + "${req.historyApi}\u0000$identity".encodeUtf8().sha256().hex()
+    }
+
+    private fun persistOnlineSubtitleChoice(mode: String) {
+        if (addedExternalSubtitles.isEmpty()) return
+        com.github.tvbox.osc.mobile.data.OnlineSubtitles.saveChoice(
+            episodeKey = onlineSubtitleEpisodeKey(),
+            items = addedExternalSubtitles.toList(),
+            selectedUrl = externalSubtitleUrl,
+            mode = mode,
+        )
+        restoredSubtitleMode = mode
+    }
+
+    /** 同集再播恢复在线字幕条目与当前条；文件被删/失效静默修剪，整集无可用则删记录 */
+    private fun restoreOnlineSubtitleChoice() {
+        val key = onlineSubtitleEpisodeKey()
+        val saved = com.github.tvbox.osc.mobile.data.OnlineSubtitles.savedChoice(key) ?: return
+        val existing = saved.items.filter { item ->
+            item.url.startsWith("http://") || item.url.startsWith("https://") ||
+                java.io.File(item.url.removePrefix("file://")).let { it.isFile && it.length() > 0 }
+        }
+        if (existing.isEmpty()) {
+            com.github.tvbox.osc.mobile.data.OnlineSubtitles.clearChoice(key)
+            return
+        }
+        addedExternalSubtitles.clear()
+        addedExternalSubtitles.addAll(existing)
+        restoredSubtitleMode = saved.mode
+        if (saved.mode == "online") {
+            val selected = existing.firstOrNull { it.url == saved.selectedUrl } ?: existing.first()
+            externalSubtitleUrl = selected.url
+        }
+        if (existing.size != saved.items.size) {
+            // 修剪结果写回，下次不用再判失效文件
+            com.github.tvbox.osc.mobile.data.OnlineSubtitles.saveChoice(
+                key, existing, externalSubtitleUrl, saved.mode,
+            )
+        }
     }
 
     /** 多选添加：全部入列，第一条设为当前，其余在字幕面板切换 */
@@ -1359,6 +1446,19 @@ class PlayerSession(context: Context) {
                 updateSubtitleVisibility()
             }
         }
+        // 删除结果同步到按集记录；删光了整集记录一并清掉，下次不再恢复
+        if (addedExternalSubtitles.isEmpty()) {
+            com.github.tvbox.osc.mobile.data.OnlineSubtitles.clearChoice(onlineSubtitleEpisodeKey())
+            restoredSubtitleMode = ""
+        } else {
+            persistOnlineSubtitleChoice(
+                mode = if (addedExternalSubtitles.any { it.url == externalSubtitleUrl }) {
+                    "online"
+                } else {
+                    restoredSubtitleMode.ifBlank { "off" }
+                },
+            )
+        }
     }
 
     internal fun selectExternalSubtitle(url: String) {
@@ -1367,6 +1467,10 @@ class PlayerSession(context: Context) {
         subtitleView.setSubtitlePath(url)
         subtitleOn = true
         updateSubtitleVisibility()
+        // 在线添加的条目记为本集当前选择；源站外挂不记（源每次都会给）
+        if (addedExternalSubtitles.any { it.url == url }) {
+            persistOnlineSubtitleChoice(mode = "online")
+        }
     }
 
     private fun handleInternalCues(cues: List<androidx.media3.common.text.Cue>, generation: Int) {
@@ -1391,6 +1495,7 @@ class PlayerSession(context: Context) {
         boundSubtitlePlayer = null
         externalSubtitleUrl = ""
         addedExternalSubtitles.clear()
+        restoredSubtitleMode = ""
         subtitleOn = false
         subtitleView.reset()
         exoSubtitleView.clear()
@@ -1475,6 +1580,8 @@ class PlayerSession(context: Context) {
                 videoAspect = aspect
                 videoSizeText = "${size[0]}×${size[1]}"
                 exoSubtitleView.setVideoGeometry(size[0], size[1], scale)
+                // 视频视口几何变了，外挂字幕贴底位置按新视口重算
+                layoutExternalSubtitle()
             }
         }
     }
@@ -1771,6 +1878,8 @@ class PlayerSession(context: Context) {
      * 格式/解码/缓冲来自内核，网速/进度/倍速/轨道名来自会话状态。
      */
     fun playbackParamRows(): List<Pair<String, String>> {
+        // 订阅 1s 轮询：暂停/seek 后也重取实际轨码率，不停在切轨前的值
+        @Suppress("UNUSED_EXPRESSION") osdTick
         if (!PlaybackPrefs.paramsOsdOn) return emptyList()
         val exo = videoView.mediaPlayer.installedExo()?.playbackParams.orEmpty()
         fun selectedLabel(kind: TrackKind): String =
@@ -1790,7 +1899,7 @@ class PlayerSession(context: Context) {
                 if (externalSubtitleUrl.isNotBlank()) "外挂字幕" else "无"
             }
         }
-        return PlaybackPrefs.ParamRow.entries
+        return PlaybackPrefs.paramRowOrder()
             .filter { PlaybackPrefs.paramRowVisible(it) }
             .map { it.label to (values[it.key] ?: "未知") }
     }
@@ -1899,6 +2008,7 @@ class PlayerSession(context: Context) {
     }
 
     private fun syncProgress() {
+        osdTick++
         val exo = videoView.mediaPlayer.installedExo()
         discChapters = exo?.discChapters.orEmpty()
         discEditions = exo?.discEditions.orEmpty()

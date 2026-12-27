@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -99,6 +100,8 @@ internal fun PlayerPanel(
                 .fillMaxSize()
                 .background(scheme.surface)
                 .padding(bottom = navBottom)
+                // 键盘弹起时内容区让出键盘高度，搜索栏靠 bringIntoView 滚到键盘上方
+                .imePadding()
                 // 整块吃掉触点，别穿透到下面还留着的页签内容
                 .clickable(
                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
@@ -215,7 +218,10 @@ internal fun PlayerPanel(
                 .clip(panelShape)
                 .background(PlayerGlassBrush)
                 .border(0.5.dp, PlayerGlassEdge, panelShape)
-                .padding(bottom = if (floating) 0.dp else navBottom),
+                .padding(bottom = if (floating) 0.dp else navBottom)
+                // 横屏右抽屉/竖屏底部面板：键盘弹起时面板内容让出键盘高度，
+                // 不再被键盘盖住（以前字幕搜索栏要手动滑动才看得到）
+                .imePadding(),
         ) {
           MaterialTheme(
             colorScheme = darkColorScheme(

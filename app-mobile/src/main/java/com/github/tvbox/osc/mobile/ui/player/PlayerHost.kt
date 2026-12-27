@@ -2251,6 +2251,8 @@ private fun GestureLayer(
                 var lastHudPercent = -1
                 // 顶部死区：全屏下拉状态栏的起手在顶边内，整段拖动不判亮度/音量/退全屏
                 val topDeadPx = 24.dp.toPx()
+                // 左右滑动调进度的参考宽度：按 dp 距离映射，全屏/详情小窗手感一致
+                val seekReferencePx = 800.dp.toPx()
                 detectDragGestures(
                     onDragStart = { offset ->
                         mode = 0
@@ -2318,18 +2320,25 @@ private fun GestureLayer(
                         when (mode) {
                             1 -> {
                                 val total = session.duration.coerceAtLeast(1L)
-                                level = totalDrag.x / size.width
-                                level = level.coerceIn(
-                                    -startPosition.toFloat() / total,
-                                    1f - startPosition.toFloat() / total,
-                                )
-                                seekTarget = (startPosition + level * total).toLong()
+                                // 滑满参考宽 800dp 对应的时长：总时长 1/10，下限 45 秒、上限 180 秒。
+                                // 以前滑满播放器宽度 = 整个总时长，45 分钟片滑 1/4 屏（200dp）
+                                // 就跳 11 分 15 秒、滑 40dp 跳 2 分 15 秒；现在同例分别约 45 秒、9 秒。
+                                // 按 dp 距离而非容器宽度占比，详情页小窗和全屏手感一致。
+                                val spanMs = (total / 10).coerceIn(45_000L, 180_000L)
+                                    .coerceAtMost(total)
+                                val deltaMs = (totalDrag.x / seekReferencePx * spanMs).toLong()
+                                seekTarget = if (session.duration <= 0L) {
+                                    startPosition
+                                } else {
+                                    (startPosition + deltaMs).coerceIn(0L, total)
+                                }
+                                level = seekTarget.toFloat() / total
                                 onSeekPreview(seekTarget)
                                 onHud(
                                     GestureHud(
                                         Icons.Rounded.PlayArrow,
                                         "${formatTime(startPosition)} → ${formatTime(seekTarget)}",
-                                        (startPosition + level * total) / total,
+                                        level,
                                     ),
                                 )
                             }

@@ -40,6 +40,7 @@ object PlaybackPrefs {
     private const val KEY_DETAIL_CHROME_ORDER = "mobile_detail_chrome_order"
     private const val KEY_PARAMS_ON = "mobile_params_osd_on"
     private const val KEY_PARAMS_SHOWN = "mobile_params_osd_shown"
+    private const val KEY_PARAMS_ORDER = "mobile_params_osd_order"
     private const val KEY_PARAMS_DECODE_MODE_MIGRATED = "mobile_params_osd_decode_mode_migrated"
 
     /** 全屏播放界面六区：按钮拖到哪区就显示在哪个位置 */
@@ -303,6 +304,21 @@ object PlaybackPrefs {
         Hawk.put(KEY_PARAMS_DECODE_MODE_MIGRATED, true)
     }
 
+    /** 播放参数各行顺序，与逐行开关独立保存；没存过就是枚举默认顺序，新行自动补到末尾 */
+    private val paramsOrderState = mutableStateOf(
+        Hawk.get(KEY_PARAMS_ORDER, "").split(",").mapNotNull { key ->
+            ParamRow.entries.firstOrNull { it.key == key }
+        }.distinct().let { saved -> saved + ParamRow.entries.filter { it !in saved } }
+    )
+
+    fun paramRowOrder(): List<ParamRow> = paramsOrderState.value
+
+    fun setParamRowOrder(order: List<ParamRow>) {
+        val full = order + ParamRow.entries.filter { it !in order }
+        paramsOrderState.value = full
+        Hawk.put(KEY_PARAMS_ORDER, full.joinToString(",") { it.key })
+    }
+
     /** 0 TextureView，1 SurfaceView（默认） */
     var render: Int
         get() = Hawk.get(HawkConfig.PLAY_RENDER, 1)
@@ -460,7 +476,7 @@ object PlaybackPrefs {
             KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DANMAKU_TOAST, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
             KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER, KEY_CHROME_ZONES, KEY_CHROME_TEXT_LABELS,
             KEY_DETAIL_CHROME_HIDDEN, KEY_DETAIL_CHROME_ORDER,
-            KEY_PARAMS_ON, KEY_PARAMS_SHOWN, KEY_PARAMS_DECODE_MODE_MIGRATED,
+            KEY_PARAMS_ON, KEY_PARAMS_SHOWN, KEY_PARAMS_ORDER, KEY_PARAMS_DECODE_MODE_MIGRATED,
         ).forEach { Hawk.delete(it) }
         backgroundPlayState.value = false
         chromeHiddenState.value = emptySet()
@@ -471,6 +487,7 @@ object PlaybackPrefs {
         detailChromeOrderState.value = detailChromeButtons
         paramsOnState.value = true
         paramsShownState.value = ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
+        paramsOrderState.value = ParamRow.entries
         render = 1
     }
 }

@@ -92,6 +92,85 @@ object OnlineSubtitles {
         return result
     }
 
+    /**
+     * 按集保存的在线字幕选择：下载文件本身已落盘在 filesDir/subtitle_sources，
+     * 这里只记「哪一集添加了哪几条、当前用哪条、模式」。
+     * mode: online=用在线字幕 / internal=改用内挂 / off=手动关闭。
+     * 同一集再次播放按此恢复；换集键不同不会误套。记录上限 200 集，超了删最旧的；
+     * 文件被删/失效时由调用方静默修剪，整集无可用文件则删记录。
+     */
+    data class SavedChoice(
+        val items: List<ExternalSubtitle>,
+        val selectedUrl: String,
+        val mode: String,
+    )
+
+    private const val MAX_SAVED_EPISODES = 200
+
+    private fun loadChoiceRoot(): JSONObject =
+        runCatching { JSONObject(Hawk.get(HawkKeys.ONLINE_SUBTITLE_CHOICE, "{}")) }
+            .getOrDefault(JSONObject())
+
+    fun savedChoice(episodeKey: String): SavedChoice? {
+        if (episodeKey.isBlank()) return null
+        val entry = loadChoiceRoot().optJSONObject(episodeKey) ?: return null
+        val array = entry.optJSONArray("items") ?: return null
+        val items = (0 until array.length()).mapNotNull { i ->
+            val item = array.optJSONObject(i) ?: return@mapNotNull null
+            val url = item.optString("url")
+            if (url.isBlank()) null else ExternalSubtitle(url, item.optString("label"))
+        }
+        if (items.isEmpty()) return null
+        return SavedChoice(
+            items = items,
+            selectedUrl = entry.optString("selected"),
+            mode = entry.optString("mode", "online"),
+        )
+    }
+
+    fun saveChoice(episodeKey: String, items: List<ExternalSubtitle>, selectedUrl: String, mode: String) {
+        if (episodeKey.isBlank() || items.isEmpty()) return
+        val root = loadChoiceRoot()
+        val array = org.json.JSONArray()
+        items.forEach { item ->
+            array.put(JSONObject().put("url", item.url).put("label", item.label))
+        }
+        root.put(
+            episodeKey,
+            JSONObject()
+                .put("items", array)
+                .put("selected", selectedUrl)
+                .put("mode", mode)
+                .put("updated", System.currentTimeMillis()),
+        )
+        // 上限修剪：按 updated 删最旧的集记录（文件本身留给系统/用户清理，不误删）
+        while (root.length() > MAX_SAVED_EPISODES) {
+            var oldestKey: String? = null
+            var oldest = Long.MAX_VALUE
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val updated = root.optJSONObject(k)?.optLong("updated", 0L) ?: 0L
+                if (updated < oldest) {
+                    oldest = updated
+                    oldestKey = k
+                }
+            }
+            val victim = oldestKey ?: break
+            root.remove(victim)
+        }
+        Hawk.put(HawkKeys.ONLINE_SUBTITLE_CHOICE, root.toString())
+    }
+
+    fun clearChoice(episodeKey: String) {
+        if (episodeKey.isBlank()) return
+        val root = loadChoiceRoot()
+        if (root.has(episodeKey)) {
+            root.remove(episodeKey)
+            Hawk.put(HawkKeys.ONLINE_SUBTITLE_CHOICE, root.toString())
+        }
+    }
+
     /** 下载选中字幕，返回本地文件路径；失败返回空串。调用方放 IO 线程。 */
     fun resolve(context: Context, candidate: Candidate): String {
         val request = JSONObject().put(

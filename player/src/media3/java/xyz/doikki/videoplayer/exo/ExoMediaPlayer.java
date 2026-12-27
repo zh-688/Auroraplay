@@ -162,8 +162,8 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
      */
     public final Map<String, String> getPlaybackParams() {
         Map<String, String> info = new java.util.LinkedHashMap<>();
-        Format video = selectedFormat(C.TRACK_TYPE_VIDEO);
-        Format audio = selectedFormat(C.TRACK_TYPE_AUDIO);
+        Format video = actualTrackFormat(C.TRACK_TYPE_VIDEO);
+        Format audio = actualTrackFormat(C.TRACK_TYPE_AUDIO);
         if (video != null && video.width > 0 && video.height > 0) {
             info.put("resolution", video.width + "×" + video.height);
         }
@@ -225,6 +225,24 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         info.put("kernel", decodeMode == null || decodeMode.isEmpty()
                 ? "EXO" : "EXO · " + decodeMode);
         return info;
+    }
+
+    /**
+     * 实际正在播的轨格式：优先 downstream（渲染器正在读的分片所属轨）。
+     * 手动切轨接续时后续分片目标已是新轨，但已缓冲旧轨还在播，downstream
+     * 读到第一片新轨才变；同编码同分辨率仅码率不同的变体切换时，
+     * getVideoFormat() 因抽取器格式相等不再更新，会停在首片初始轨，
+     * 所以它只能作渐进式单文件（无 downstream 事件）的兜底。
+     * OSD 码率、视轨菜单高亮、实测标注共用这一份实际格式。
+     */
+    @Nullable
+    public final Format actualTrackFormat(int trackType) {
+        Format downstream = mDiagnostics.downstreamFormat(trackType);
+        if (downstream != null) {
+            Format mapped = findTrackFormat(trackType, downstream);
+            return mapped != null ? mapped : downstream;
+        }
+        return selectedFormat(trackType);
     }
 
     /**

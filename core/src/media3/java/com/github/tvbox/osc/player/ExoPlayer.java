@@ -448,10 +448,10 @@ public class ExoPlayer extends ExoMediaPlayer {
     }
 
     private Format actualRendererFormat(int trackType) {
-        if (mInternalPlayer == null) return null;
-        if (trackType == C.TRACK_TYPE_VIDEO) return mInternalPlayer.getVideoFormat();
-        if (trackType == C.TRACK_TYPE_AUDIO) return mInternalPlayer.getAudioFormat();
-        return null;
+        // 与 OSD 码率同源：downstream 正在读的分片所属轨优先。
+        // 同分辨率仅码率不同的变体切换时 getVideoFormat() 不更新，
+        // 只认它高亮会停在初始轨；actualTrackFormat 已处理兜底。
+        return actualTrackFormat(trackType);
     }
 
     private static final Map<String, String> LANG_MAP = new HashMap<>();

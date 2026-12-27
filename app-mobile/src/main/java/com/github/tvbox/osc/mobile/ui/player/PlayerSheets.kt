@@ -5,8 +5,11 @@ import com.github.tvbox.osc.mobile.ui.AppToast
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,7 +48,9 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -507,6 +514,7 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit) 
 }
 
 /** 在线字幕：四源搜索（高清字幕/迅雷/开放字幕/字幕猫），多选添加。 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -519,18 +527,43 @@ private fun OnlineSubtitleSection(session: PlayerSession, onDismiss: () -> Unit)
     var adding by remember { mutableStateOf(false) }
     PanelSection("在线字幕")
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // 点搜索框键盘弹起后，把整行（输入框+搜索按钮）自动滚到键盘上方，
+        // 不用再手动滑动找搜索栏；面板 imePadding 已让出键盘高度。
+        val searchRowRequester = remember { BringIntoViewRequester() }
+        var searchFocused by remember { mutableStateOf(false) }
+        val keyboard = LocalSoftwareKeyboardController.current
+        val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+        // 键盘动画落定、insets 变化后再补滚一次，聚焦瞬间滚的时机太早
+        LaunchedEffect(imeBottom, searchFocused) {
+            if (searchFocused && imeBottom > 0.dp) {
+                runCatching { searchRowRequester.bringIntoView() }
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.bringIntoViewRequester(searchRowRequester),
+        ) {
             OutlinedTextField(
                 value = keyword,
                 onValueChange = { keyword = it },
                 singleLine = true,
                 label = { Text("片名") },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).onFocusChanged { state ->
+                    searchFocused = state.isFocused
+                    if (state.isFocused) {
+                        scope.launch {
+                            kotlinx.coroutines.delay(300)
+                            runCatching { searchRowRequester.bringIntoView() }
+                        }
+                    }
+                },
             )
             Spacer(Modifier.width(8.dp))
             Button(
                 enabled = !searching && keyword.isNotBlank(),
                 onClick = {
+                    // 收键盘让结果列表露出来，不用手动关
+                    keyboard?.hide()
                     searching = true
                     searched = false
                     scope.launch {
@@ -894,6 +927,7 @@ private fun DanmakuDelayContent(session: PlayerSession, onDismiss: () -> Unit) {
 }
 
 /** 分钟/秒微调卡：标题 + 当前值 + 加减钮 + 数字输入框 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DelayAdjustCard(
     title: String,
@@ -904,9 +938,12 @@ private fun DelayAdjustCard(
     onInput: (String) -> Unit,
 ) {
     var text by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val cardRequester = remember { BringIntoViewRequester() }
     Column(
         Modifier
             .fillMaxWidth()
+            .bringIntoViewRequester(cardRequester)
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
@@ -936,7 +973,14 @@ private fun DelayAdjustCard(
             suffix = { Text(if (title == "分钟") "分" else "秒", fontSize = 13.sp) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { state ->
+                if (state.isFocused) {
+                    scope.launch {
+                        kotlinx.coroutines.delay(300)
+                        runCatching { cardRequester.bringIntoView() }
+                    }
+                }
+            },
         )
     }
 }

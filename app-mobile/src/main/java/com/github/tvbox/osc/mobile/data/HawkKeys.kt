@@ -73,6 +73,9 @@ object HawkKeys {
     /** 在线字幕源开关，按字幕源 key 分开记。 */
     fun subtitleSource(key: String): String = "subtitle_source_$key"
 
+    /** 在线字幕按集选择记录（JSON：集键 → 已添加条目/当前条/模式），同集再播自动恢复。 */
+    const val ONLINE_SUBTITLE_CHOICE = "mobile_online_subtitle_choice"
+
     /** 跳过片头秒数，按剧集/单集 key 分开记。 */
     fun skipIntro(key: String): String = "mobile_skip_intro_$key"
 

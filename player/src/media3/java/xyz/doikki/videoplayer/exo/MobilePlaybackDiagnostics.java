@@ -39,6 +39,13 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     private int windowStartRenderedCount;
     private int latestRenderedFps;
     @Nullable private Format videoFormat;
+    /**
+     * 渲染器正在读的分片所属轨格式（downstream 事件）。同编码同分辨率、仅码率不同的
+     * HLS 变体切换时抽取器格式相等，getVideoFormat() 不再更新、会停在首片的初始轨；
+     * downstream 按读指针推进，接续期间是旧轨、第一片新轨被读到才变新轨。
+     */
+    @Nullable private volatile Format downstreamVideoFormat;
+    @Nullable private volatile Format downstreamAudioFormat;
     @Nullable private DecoderCounters videoDecoderCounters;
     private final long[] measuredBytes = new long[8];
     private final long[] measuredDurationMs = new long[8];
@@ -58,10 +65,30 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
         windowStartRenderedCount = 0;
         latestRenderedFps = 0;
         videoFormat = null;
+        downstreamVideoFormat = null;
+        downstreamAudioFormat = null;
         videoDecoderCounters = null;
         measuredIndex = 0;
         measuredCount = 0;
         PlaybackEventLog.clear();
+    }
+
+    @Override
+    public void onDownstreamFormatChanged(EventTime eventTime, MediaLoadData mediaLoadData) {
+        if (mediaLoadData.trackFormat == null) return;
+        if (mediaLoadData.trackType == C.TRACK_TYPE_VIDEO) {
+            downstreamVideoFormat = mediaLoadData.trackFormat;
+        } else if (mediaLoadData.trackType == C.TRACK_TYPE_AUDIO) {
+            downstreamAudioFormat = mediaLoadData.trackFormat;
+        }
+    }
+
+    /** 正在读的分片所属轨格式；渐进式单文件无 downstream 事件时为 null，调用方退回渲染器格式。 */
+    @Nullable
+    public Format downstreamFormat(int trackType) {
+        return trackType == C.TRACK_TYPE_VIDEO ? downstreamVideoFormat
+                : trackType == C.TRACK_TYPE_AUDIO ? downstreamAudioFormat
+                : null;
     }
 
     @Override
