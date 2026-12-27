@@ -1257,7 +1257,7 @@ private fun ResultsContent(
     val tab = state.tabs.getOrNull(state.selectedTab)
     if (tab == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            EmptyState(icon = Icons.Outlined.Source, title = "请选择站源", compact = true)
+            EmptyState(icon = Icons.Rounded.Source, title = "请选择站源", compact = true)
         }
         return
     }
