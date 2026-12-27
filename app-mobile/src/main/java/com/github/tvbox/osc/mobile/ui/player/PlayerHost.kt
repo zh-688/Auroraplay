@@ -1134,7 +1134,20 @@ private fun FullscreenChrome(
                     )
                     if (headerInfoAtTop) {
                         Spacer(Modifier.width(10.dp))
-                        HeaderInfoCluster(clock = clock, battery = battery)
+                        // 与左侧选项同高：套选项同高容器（44/40dp）+ 同偏移，
+                        // 簇内顶部留白 (容器高-13sp文字高)/2，电池顶部对齐选项文字顶部
+                        Box(
+                            Modifier
+                                .height(if (compact) 40.dp else 44.dp)
+                                .offset(y = if (metaLine.isNotBlank()) (if (compact) (-10).dp else (-12).dp) else 0.dp),
+                            contentAlignment = Alignment.TopEnd,
+                        ) {
+                            HeaderInfoCluster(
+                                clock = clock,
+                                battery = battery,
+                                modifier = Modifier.padding(top = if (compact) 12.5.dp else 14.5.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1744,21 +1757,21 @@ private fun DetailSnapshotCard(title: String, episode: String, meta: String) {  
 
 /**
  * 紧凑时钟电量簇（像紫映右上角）：电池框内含电量数字、时间在电池下方。
- * 不单独占一行，高度约 26dp 塞进标题行。网速在播放参数里单独显示，簇里不再重复。
+ * 不单独占一行，高度约 23dp 塞进标题行。网速在播放参数里单独显示，簇里不再重复。
  */
 @Composable
-private fun HeaderInfoCluster(clock: String, battery: Int) {
+private fun HeaderInfoCluster(clock: String, battery: Int, modifier: Modifier = Modifier) {
     // 右缘留 2dp 安全边距，电池头不贴屏幕边（贴边时看着像一条多余的白色竖线）
     Column(
         horizontalAlignment = Alignment.End,
-        modifier = Modifier.padding(end = 2.dp),
+        modifier = modifier.padding(end = 2.dp),
     ) {
         BatteryIndicator(level = battery)
         Text(
             text = clock,
             color = Color.White.copy(alpha = 0.92f),
-            fontSize = 9.5.sp,
-            lineHeight = 11.sp,
+            fontSize = 8.5.sp,
+            lineHeight = 10.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             modifier = Modifier.padding(top = 1.dp),
@@ -1775,7 +1788,7 @@ private fun BatteryIndicator(level: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
-                .size(width = 24.dp, height = 13.5.dp)
+                .size(width = 21.dp, height = 12.dp)
                 .border(1.dp, color.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
                 .padding(1.5.dp),
             contentAlignment = Alignment.Center,
@@ -1790,8 +1803,8 @@ private fun BatteryIndicator(level: Int) {
             Text(
                 text = "$level",
                 color = Color.White,
-                fontSize = 9.sp,
-                lineHeight = 10.5.sp,
+                fontSize = 8.sp,
+                lineHeight = 9.5.sp,
                 letterSpacing = 0.4.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -1803,7 +1816,7 @@ private fun BatteryIndicator(level: Int) {
         Box(
             Modifier
                 .padding(start = 1.dp)
-                .size(width = 2.5.dp, height = 6.dp)
+                .size(width = 2.dp, height = 5.dp)
                 .background(color.copy(alpha = 0.7f), RoundedCornerShape(999.dp)),
         )
     }
