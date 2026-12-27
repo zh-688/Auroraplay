@@ -466,7 +466,6 @@ fun PlayerHost(
                 PlaybackParamsOsd(
                     session = session,
                     safeInsets = overlayInsets,
-                    controlsVisible = controls,
                     modifier = Modifier.align(Alignment.TopStart),
                 )
             }
@@ -2438,36 +2437,34 @@ private fun GestureHudView(hud: GestureHud) {
 // ---------------------------------------------------------------- 屏显
 
 /**
- * 播放参数 OSD（紫映式）：左上角半透明小块，逐行开关在设置 → 播放设置 → 播放参数，
- * 播放界面底部「参数」按钮开关总开关。控件显隐时都显示，顶距随控件避开顶栏。
+ * 播放参数 OSD（紫映式）：左上角纯文字，逐行开关在设置 → 播放设置 → 播放参数，
+ * 播放界面底部「参数」按钮开关总开关。位置固定不随菜单栏显隐移动，
+ * 无背景遮罩，靠文字阴影保证亮画面下可读。
  */
 @Composable
 private fun PlaybackParamsOsd(
     session: PlayerSession,
     safeInsets: WindowInsets,
-    controlsVisible: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val rows = session.playbackParamRows()
     if (rows.isEmpty()) return
     val fontSize = (session.osdFontSize - 1).coerceAtLeast(8)
+    val config = LocalConfiguration.current
+    // 横屏向右扩展到屏宽 62%（封顶 560dp），长行尽量完整；竖屏贴满可用宽
+    val maxWidth = if (config.screenWidthDp > config.screenHeightDp) {
+        minOf(560.dp, (config.screenWidthDp * 0.62f).dp)
+    } else {
+        (config.screenWidthDp - 24).dp
+    }
     Column(
         modifier
             .windowInsetsPadding(safeInsets)
-            .padding(
-                start = 12.dp,
-                // 控件隐藏时左上角还有 OSD 标题/分辨率两行，参数框下移避开重叠
-                top = when {
-                    controlsVisible -> 72.dp
-                    session.osdTitle -> 64.dp
-                    else -> 44.dp
-                },
-            )
-            .widthIn(max = 340.dp)
+            // 固定锚点：菜单栏唤出/消失都不动，不再下移避让再上移
+            .padding(start = 12.dp, top = 72.dp, end = 12.dp)
+            .widthIn(max = maxWidth)
             .heightIn(max = 480.dp)
-            .clipToBounds()
-            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .clipToBounds(),
     ) {
         rows.forEach { (label, value) ->
             Row {
@@ -2478,6 +2475,7 @@ private fun PlaybackParamsOsd(
                     lineHeight = (fontSize + 5).sp,
                     maxLines = 1,
                     softWrap = false,
+                    style = TextStyle(shadow = textShadow()),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -2485,9 +2483,10 @@ private fun PlaybackParamsOsd(
                     color = Color.White,
                     fontSize = fontSize.sp,
                     lineHeight = (fontSize + 5).sp,
-                    maxLines = 1,
-                    softWrap = false,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(shadow = textShadow()),
+                    modifier = Modifier.weight(1f, fill = false),
                 )
             }
         }

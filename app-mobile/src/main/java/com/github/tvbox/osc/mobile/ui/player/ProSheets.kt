@@ -78,9 +78,7 @@ internal fun ProMenuPopover(
     items: List<ProOption>,
     onDismiss: () -> Unit,
     visible: Boolean = true,
-    /** 菜单标题（如「视轨」）；null 不显示，倍速/画面保持原样 */
-    title: String? = null,
-    /** 宽菜单：轨道名长，加宽并单列，文字换行不截断 */
+    /** 宽菜单：音轨/视轨，轨道名长，加宽单列、条目放大，文字换行不截断 */
     wide: Boolean = false,
 ) {
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
@@ -111,8 +109,8 @@ internal fun ProMenuPopover(
                 .offset(y = offsetY)
                 .padding(horizontal = 16.dp)
                 .widthIn(
-                    min = if (wide) minOf(300.dp, screenW - 32.dp) else 168.dp,
-                    max = if (wide) minOf(380.dp, screenW - 32.dp) else 232.dp,
+                    min = if (wide) minOf(340.dp, screenW - 32.dp) else 168.dp,
+                    max = if (wide) minOf(440.dp, screenW - 32.dp) else 232.dp,
                 )
                 .heightIn(max = maxMenuH)
                 .shadow(20.dp, RoundedCornerShape(PlayerGlassRadius), ambientColor = Color.Black, spotColor = Color.Black)
@@ -120,33 +118,8 @@ internal fun ProMenuPopover(
                 .background(PlayerGlassBrush)
                 .border(0.5.dp, PlayerGlassEdge, RoundedCornerShape(PlayerGlassRadius))
                 .verticalScroll(rememberScrollState())
-                .padding(6.dp),
+                .padding(if (wide) 8.dp else 6.dp),
         ) {
-            if (title != null) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = title,
-                        color = Color.White.copy(alpha = 0.92f),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = "${items.size} 项",
-                        color = Color.White.copy(alpha = 0.55f),
-                        fontSize = 11.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
-                Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(0.5.dp).background(Color.White.copy(alpha = 0.08f)))
-                Spacer(Modifier.height(4.dp))
-            }
             if (twoColumns) {
                 items.chunked(2).forEach { rowItems ->
                     Row(Modifier.fillMaxWidth()) {
@@ -157,7 +130,7 @@ internal fun ProMenuPopover(
                     }
                 }
             } else {
-                items.forEach { item -> ProMenuCell(item) }
+                items.forEach { item -> ProMenuCell(item, large = wide) }
             }
         }
         }
@@ -165,16 +138,21 @@ internal fun ProMenuPopover(
 }
 
 @Composable
-private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier) {
+private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier, large: Boolean = false) {
     val selectedColor = PlayerGlassSelected
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .heightIn(min = if (large) 56.dp else 44.dp)
+            .clip(RoundedCornerShape(if (large) 14.dp else 12.dp))
             .background(if (item.selected) selectedColor.copy(alpha = 0.13f) else Color.Transparent)
             .clickable { item.onClick() }
-            .padding(start = 12.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
+            .padding(
+                start = if (large) 16.dp else 12.dp,
+                end = if (large) 14.dp else 10.dp,
+                top = if (large) 12.dp else 9.dp,
+                bottom = if (large) 12.dp else 9.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         item.icon?.let { icon ->
@@ -190,16 +168,16 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier) {
             Text(
                 text = item.title,
                 color = if (item.selected) selectedColor else Color.White.copy(alpha = 0.92f),
-                fontSize = 14.sp,
+                fontSize = if (large) 16.sp else 14.sp,
                 fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Normal,
-                lineHeight = 19.sp,
+                lineHeight = if (large) 22.sp else 19.sp,
             )
             if (!item.detail.isNullOrBlank()) {
                 Text(
                     text = item.detail,
                     color = Color.White.copy(alpha = 0.55f),
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp,
+                    fontSize = if (large) 12.5.sp else 11.5.sp,
+                    lineHeight = if (large) 17.sp else 15.sp,
                     modifier = Modifier.padding(top = 1.dp),
                 )
             }
@@ -210,7 +188,7 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier) {
                 Icons.Rounded.CheckCircle,
                 contentDescription = null,
                 tint = selectedColor,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(if (large) 20.dp else 18.dp),
             )
         }
     }

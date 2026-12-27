@@ -189,7 +189,6 @@ internal fun PlayerSheets(
 
         PlayerSheet.Audio -> TrackPopover(
             button = PlaybackPrefs.ChromeButton.AUDIO_TRACK,
-            title = "音轨",
             tracks = session.tracks(TrackKind.Audio),
             empty = "只有一条音轨",
             visible = visible,
@@ -199,7 +198,6 @@ internal fun PlayerSheets(
 
         PlayerSheet.VideoTrack -> TrackPopover(
             button = PlaybackPrefs.ChromeButton.VIDEO_TRACK,
-            title = "视轨",
             tracks = session.tracks(TrackKind.Video),
             empty = "只有一条视轨",
             visible = visible,
@@ -409,7 +407,6 @@ private fun discTime(timeUs: Long): String {
 @Composable
 private fun TrackPopover(
     button: PlaybackPrefs.ChromeButton,
-    title: String,
     tracks: List<TrackInfoBean>,
     empty: String,
     onPick: (TrackInfoBean) -> Unit,
@@ -422,7 +419,6 @@ private fun TrackPopover(
         offsetY = menuAnchor(button, (-80).dp).second,
         visible = visible,
         onDismiss = onDismiss,
-        title = title,
         wide = true,
         items = if (tracks.isEmpty()) {
             listOf(ProOption(title = empty, selected = false, onClick = onDismiss))
