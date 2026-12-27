@@ -53,12 +53,13 @@ internal fun rememberFullscreenRotation(
     } else {
         orientation.requestedOrientation(videoAspect)
     }
-    // 系统栏恢复时机与紫映对齐：紫映 exitFullscreen 同一调用里 showSystemUI
-    // 并请求转屏，状态栏在转屏动画途中就淡入、落回详情时已经在了，一体感
-    // 来自这里。拾光旧写法保持期全程隐藏、落回后 effect 清状态才恢复，
-    // 再叠系统 show 动画，落回后有一小段时间没时间/电量。改：退出转屏
-    // 一放行（exitRotate）就释放隐藏，与方向请求同帧，状态栏随转屏出现。
-    if (fullscreen || (exiting && !exitRotate)) HideSystemBars()
+    // 系统栏恢复时机照紫映源码 exitFullscreen 顺序：第一行 setFullscreen(false)
+    // 即 showSystemUI，然后才请求方向、缩布局、hideControl——状态栏在转屏
+    // 开始前就恢复，转屏画面里它一直在，落回时不是突然冒出来。拾光对应：
+    // 点退出同帧 fullscreen=false、exiting=true，这里只在 fullscreen 时藏栏，
+    // 退出保持期一开始就释放隐藏，比方向请求（exitRotate，两帧后）还早，
+    // 状态栏先站稳再转屏。上一版等 exitRotate 才恢复，实测仍闪一下出来。
+    if (fullscreen) HideSystemBars()
     DisposableEffect(activity) {
         onDispose {
             activity.releaseOrientation()

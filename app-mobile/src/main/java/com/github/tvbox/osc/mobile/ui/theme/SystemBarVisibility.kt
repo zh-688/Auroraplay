@@ -41,13 +41,21 @@ private object SystemBarVisibilityRequests {
     }
 }
 
-/** 生命周期由宿主决定；导航覆盖层应放在 AnimatedContent 外，按目标路由交接。 */
+/**
+ * 生命周期由宿主决定；导航覆盖层应放在 AnimatedContent 外，按目标路由交接。
+ *
+ * acquire 放在 remember 里同步执行、不等 DisposableEffect：紫映 enterFullscreen
+ * 第一行 setFullscreen(true) 就 hideSystemUI，藏栏在布局放大和方向请求之前；
+ * DisposableEffect 在组合提交后才跑，全屏首帧状态栏还画着、下一帧才藏，
+ * 就是进全屏状态栏闪一下。remember 在组合阶段执行，藏栏赶在全屏帧绘制前。
+ */
 @Composable
 internal fun HideSystemBars() {
     val window = LocalActivity.current?.window ?: return
-    DisposableEffect(window) {
-        val token = Any()
-        SystemBarVisibilityRequests.acquire(window, token)
+    val token = androidx.compose.runtime.remember(window) {
+        Any().also { SystemBarVisibilityRequests.acquire(window, it) }
+    }
+    DisposableEffect(window, token) {
         onDispose { SystemBarVisibilityRequests.release(window, token) }
     }
 }

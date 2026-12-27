@@ -324,8 +324,8 @@ fun DetailScreen(
     // 改在保持期结束落回详情那一下盖（旧写法点退出就淡出、转屏没完幕布
     // 先没了，落回那一下反而裸着）。触发合并为一个 effect。
     val veilAlpha = remember { Animatable(0f) }
-    suspend fun fadeVeil() {
-        veilAlpha.snapTo(0.55f)
+    suspend fun fadeVeil(from: Float = 0.55f) {
+        veilAlpha.snapTo(from)
         veilAlpha.animateTo(
             0f,
             tween(
@@ -340,8 +340,15 @@ fun DetailScreen(
         prevVeilState[0] = fullscreen
         prevVeilState[1] = holdActive
         when {
-            // 保持期结束落回详情：盖幕布遮尺寸跳变
-            prevHoldActive && !holdActive && !pip -> fadeVeil()
+            // 退出保持期开始：幕布全不透明盖住整个转屏。系统默认转屏动画
+            // 截旧窗口快照缩放旋转再与新布局交叉淡化，长画幅视频在快照里
+            // 先缩成小窗再叠出落回布局，就是「缩小再扩大一下」；幕布在
+            // 方向请求（两帧后）之前盖满，快照只剩纯黑，叠化无从显形。
+            // 紫映没幕布靠退出同帧缩布局+独立窗口，单窗口照搬不了那一层，
+            // 用全黑盖住是等价替代，代价是转屏途中画面短暂全黑。
+            !prevHoldActive && holdActive && !pip -> veilAlpha.snapTo(1f)
+            // 保持期结束落回详情：幕布从全黑淡出
+            prevHoldActive && !holdActive && !pip -> fadeVeil(from = 1f)
             // 横屏形态直接翻转（进全屏/横屏详情退出）：盖幕布；
             // 进保持期时 holdActive 为 true，不在此盖
             prevFullscreen != fullscreen && layout.landscape && !pip && !holdActive -> fadeVeil()
