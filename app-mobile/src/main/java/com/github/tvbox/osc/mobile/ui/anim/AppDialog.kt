@@ -218,7 +218,14 @@ fun AppDialog(
         if (mounted) {
             Dialog(
                 onDismissRequest = { if (visible) onDismissRequest() },
-                properties = properties.copy(usePlatformDefaultWidth = false),
+                // DialogProperties 非 data class，无 copy：新构造传原字段，仅强制全宽窗口
+                properties = DialogProperties(
+                    dismissOnBackPress = properties.dismissOnBackPress,
+                    dismissOnClickOutside = properties.dismissOnClickOutside,
+                    securePolicy = properties.securePolicy,
+                    usePlatformDefaultWidth = false,
+                    decorFitsSystemWindows = properties.decorFitsSystemWindows,
+                ),
             ) {
                 // 遮罩随进度渐变：dimAmount 每帧跟 progress 走，进出都不跳变
                 val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
