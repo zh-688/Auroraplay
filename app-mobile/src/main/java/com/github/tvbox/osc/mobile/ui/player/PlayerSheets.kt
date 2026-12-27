@@ -228,7 +228,24 @@ internal fun PlayerSheets(
             val onlineState = remember(session.title) {
                 OnlineSubtitleState().apply { keyword = subtitleSearchKeyword(session.title) }
             }
-            PlayerPanel(
+            // 查看字幕全文：面板内切换到列表页，返回键回字幕面板
+            var viewing by remember(session.title) {
+                mutableStateOf<Pair<com.github.tvbox.osc.mobile.data.ExternalSubtitle, Boolean>?>(null)
+            }
+            val viewingTrack = viewing
+            if (viewingTrack != null) {
+                PlayerPanel(
+                    title = "字幕内容",
+                    subtitle = viewingTrack.first.label.ifBlank { if (viewingTrack.second) "副字幕" else "外挂字幕" },
+                    scrollable = false,
+                    anchorTop = sheetAnchorTop,
+                    visible = visible,
+                    onBack = { viewing = null },
+                    onDismiss = onDismiss,
+                ) {
+                    SubtitleContentList(session = session, track = viewingTrack.first, secondary = viewingTrack.second)
+                }
+            } else PlayerPanel(
                 title = "字幕",
                 hideTitle = true,
                 anchorTop = sheetAnchorTop,
@@ -242,7 +259,7 @@ internal fun PlayerSheets(
                     null
                 },
             ) {
-                SubtitleSheetContent(session = session, onDismiss = onDismiss, onlineState = onlineState)
+                SubtitleSheetContent(session = session, onDismiss = onDismiss, onlineState = onlineState, onViewContent = { track, secondary -> viewing = track to secondary })
             }
         }
 
@@ -463,7 +480,12 @@ private fun TrackPopover(
 /** 字幕面板内容（沿用旧结构） */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit, onlineState: OnlineSubtitleState) {
+private fun SubtitleSheetContent(
+    session: PlayerSession,
+    onDismiss: () -> Unit,
+    onlineState: OnlineSubtitleState,
+    onViewContent: (com.github.tvbox.osc.mobile.data.ExternalSubtitle, Boolean) -> Unit,
+) {
     PanelRow(title = "关闭字幕", selected = !session.subtitleOn) {
         session.showSubtitle(false)
         onDismiss()
@@ -478,6 +500,9 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit, 
                     session.selectExternalSubtitle(track.url)
                     onDismiss()
                 }
+            }
+            TextButton(onClick = { onViewContent(track, false) }) {
+                Text("内容", fontSize = 12.sp)
             }
             if (session.addedExternalSubtitles.any { it.url == track.url }) {
                 TextButton(onClick = { session.removeExternalSubtitle(track.url) }) {
@@ -503,6 +528,12 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit, 
             }
             if (index != tracks.lastIndex) PanelDivider()
         }
+        Text(
+            text = "内挂字幕是流内轨道，不能查看全文；外挂/在线字幕点「内容」看整表",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+        )
     }
     PanelSection("副字幕")
     PanelRow(title = "关闭副字幕", selected = session.secondarySubtitleUrl.isBlank()) {
@@ -517,11 +548,18 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit, 
         )
     } else {
         external.forEachIndexed { index, track ->
-            PanelRow(
-                title = track.label.ifBlank { "外挂字幕 ${index + 1}" },
-                selected = session.secondarySubtitleUrl == track.url,
-            ) {
-                session.selectSecondarySubtitle(track.url)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    PanelRow(
+                        title = track.label.ifBlank { "外挂字幕 ${index + 1}" },
+                        selected = session.secondarySubtitleUrl == track.url,
+                    ) {
+                        session.selectSecondarySubtitle(track.url)
+                    }
+                }
+                TextButton(onClick = { onViewContent(track, true) }) {
+                    Text("内容", fontSize = 12.sp)
+                }
             }
             if (index != external.lastIndex) PanelDivider()
         }
@@ -558,7 +596,7 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit, 
         }
         PanelChip("描边", session.subtitleStroke) { session.toggleSubtitleStroke() }
     }
-    PanelSection("时间轴")
+    PanelSection("时间轴 · 主字幕 ${formatDelay(session.subtitleDelay)}")
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -566,8 +604,34 @@ private fun SubtitleSheetContent(session: PlayerSession, onDismiss: () -> Unit, 
     ) {
         listOf(-1000 to "-1s", -500 to "-0.5s", 500 to "+0.5s", 1000 to "+1s")
             .forEach { (ms, label) -> PanelChip(label, selected = false) { session.shiftSubtitle(ms.toLong()) } }
+        PanelChip("归零", selected = session.subtitleDelay == 0L) {
+            session.shiftSubtitle(-session.subtitleDelay)
+        }
+    }
+    PanelSection("时间轴 · 副字幕 ${formatDelay(session.secondarySubtitleDelay)}")
+    if (session.secondarySubtitleUrl.isBlank()) {
+        Text(
+            text = "先在上方选一条副字幕，再调它的延时（与主字幕分别控制）",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+    }
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf(-1000 to "-1s", -500 to "-0.5s", 500 to "+0.5s", 1000 to "+1s")
+            .forEach { (ms, label) -> PanelChip(label, selected = false) { session.shiftSecondarySubtitle(ms.toLong()) } }
+        PanelChip("归零", selected = session.secondarySubtitleDelay == 0L) {
+            session.shiftSecondarySubtitle(-session.secondarySubtitleDelay)
+        }
     }
 }
+
+private fun formatDelay(ms: Long): String =
+    if (ms == 0L) "0s" else "%+.1fs".format(ms / 1000f)
 
 /** 在线字幕搜索状态：上提到面板层，搜索区与固定底栏「添加所选」共用 */
 private class OnlineSubtitleState {

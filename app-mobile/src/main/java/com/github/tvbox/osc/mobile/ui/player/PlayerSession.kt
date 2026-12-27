@@ -220,6 +220,9 @@ class PlayerSession(context: Context) {
         private set
     var subtitleDelay by mutableLongStateOf(0L)
         private set
+    /** 副字幕延时，与主字幕分别控制；切集随副字幕一起清空 */
+    var secondarySubtitleDelay by mutableLongStateOf(0L)
+        private set
     var videoDecode by mutableIntStateOf(PlaybackPrefs.videoDecode)
         private set
     var audioDecode by mutableIntStateOf(PlaybackPrefs.audioDecode)
@@ -1012,12 +1015,17 @@ class PlayerSession(context: Context) {
     fun requestHeaders(): List<Pair<String, String>> =
         request?.headers?.map { it.key to it.value }.orEmpty()
 
-    /** 字幕时间轴偏移，正数延后 */
+    /** 主字幕时间轴偏移，正数延后；只动主字幕（外挂层 + 内挂轨），副字幕延时独立 */
     fun shiftSubtitle(deltaMs: Long) {
         subtitleDelay = (subtitleDelay + deltaMs).coerceIn(-10_000L, 10_000L)
         subtitleView.setSubtitleDelay(subtitleDelay.toInt())
-        secondarySubtitleView.setSubtitleDelay(subtitleDelay.toInt())
         videoView.mediaPlayer.installedExo()?.setInternalSubtitleDelay(subtitleDelay.toInt())
+    }
+
+    /** 副字幕时间轴偏移，正数延后；只动副字幕层 */
+    fun shiftSecondarySubtitle(deltaMs: Long) {
+        secondarySubtitleDelay = (secondarySubtitleDelay + deltaMs).coerceIn(-10_000L, 10_000L)
+        secondarySubtitleView.setSubtitleDelay(secondarySubtitleDelay.toInt())
     }
 
     fun cycleDanmakuLines() {
@@ -1525,7 +1533,7 @@ class PlayerSession(context: Context) {
             secondarySubtitleView.reset()
         } else {
             secondarySubtitleView.setSubtitlePath(url)
-            secondarySubtitleView.setSubtitleDelay(subtitleDelay.toInt())
+            secondarySubtitleView.setSubtitleDelay(secondarySubtitleDelay.toInt())
             subtitleOn = true
         }
         updateSubtitleVisibility()
@@ -1559,6 +1567,7 @@ class PlayerSession(context: Context) {
         subtitleOn = false
         subtitleView.reset()
         secondarySubtitleUrl = ""
+        secondarySubtitleDelay = 0L
         secondarySubtitleView.reset()
         secondarySubtitleView.text = ""
         secondarySubtitleView.visibility = View.GONE
