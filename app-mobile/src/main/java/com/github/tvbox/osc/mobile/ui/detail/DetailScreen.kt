@@ -29,8 +29,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Animatable
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.foundation.background
@@ -637,9 +635,7 @@ fun DetailScreen(
         }
         }
 
-        // 全屏切换 bounds 动画对照紫映 setTransition：ChangeBounds 150ms，
-        // 且只在已横屏时播（竖屏进全屏靠系统转屏动画，紫映同样不叠加）。
-        // 之前拾光是 modifier 瞬间跳变 + 转屏 + 隐藏系统栏三件事错峰，显得不舒服。
+        // 全屏切换目标 bounds（动画方式见下方幕布说明）
         val playerTargetX: Dp
         val playerTargetY: Dp
         val playerTargetW: Dp
@@ -660,33 +656,27 @@ fun DetailScreen(
                 playerTargetW = usableWidth; playerTargetH = usableWidth * 9f / 16f
             }
         }
-        // 顿挫根因：animateDpAsState 在组合阶段读值，每帧整页重组+重排版+
-        // SurfaceView resize。改单个 Animatable 只在 layout 阶段读值：
-        // 零重组，每帧只重排版播放器子树（同紫映 ChangeBounds 的 View layout）。
-        // 不用 graphicsLayer 缩放模拟：默认 SurfaceView 的 scale 不生效
-        // （镜像翻转已验证），画面会和控件错位。
-        val boundsFrom = remember { arrayOf(playerTargetX, playerTargetY, playerTargetW, playerTargetH) }
-        val boundsTo = remember { arrayOf(playerTargetX, playerTargetY, playerTargetW, playerTargetH) }
-        val boundsFraction = remember { Animatable(1f) }
-        val boundsDuration = if (layout.landscape && !pip) AppMotion.Duration * 150 / 320 else 0
-        LaunchedEffect(playerTargetX, playerTargetY, playerTargetW, playerTargetH) {
-            if (boundsTo[0] == playerTargetX && boundsTo[1] == playerTargetY &&
-                boundsTo[2] == playerTargetW && boundsTo[3] == playerTargetH
-            ) return@LaunchedEffect
-            // 中途反向：从当前插值位置起步，不跳回起点
-            val f = boundsFraction.value
-            for (i in 0..3) boundsFrom[i] = boundsFrom[i] + (boundsTo[i] - boundsFrom[i]) * f
-            boundsTo[0] = playerTargetX; boundsTo[1] = playerTargetY
-            boundsTo[2] = playerTargetW; boundsTo[3] = playerTargetH
-            if (boundsDuration <= 0) {
-                boundsFraction.snapTo(1f)
-            } else {
-                boundsFraction.snapTo(0f)
-                boundsFraction.animateTo(
-                    1f,
-                    tween(boundsDuration, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)),
-                )
-            }
+        // 全屏进出动画（自选设计，不对齐紫映 bounds 涨缩）：
+        // 布局一步直达目标尺寸（SurfaceView 只 resize 一次），上方盖一层
+        // 黑色幕布 220ms 淡出，遮住 resize/系统栏隐藏的瞬间。
+        // 理由：bounds 涨缩每帧重排版+SurfaceView resize 必顿挫；
+        // graphicsLayer 缩放模拟对默认 SurfaceView 不生效（镜像已验证），
+        // 画面与控件会错位。幕布淡出只走 draw 阶段 alpha，GPU 合成零重组，
+        // 是这套渲染栈下最顺的做法。竖屏进全屏靠系统转屏，不叠加。
+        val veilAlpha = remember { Animatable(0f) }
+        val prevFullscreen = remember { arrayOf(fullscreen) }
+        LaunchedEffect(fullscreen) {
+            if (prevFullscreen[0] == fullscreen) return@LaunchedEffect
+            prevFullscreen[0] = fullscreen
+            if (!layout.landscape || pip) return@LaunchedEffect
+            veilAlpha.snapTo(0.55f)
+            veilAlpha.animateTo(
+                0f,
+                tween(
+                    durationMillis = AppMotion.Duration * 220 / 320,
+                    easing = CubicBezierEasing(0f, 0f, 0.2f, 1f),
+                ),
+            )
         }
 
         PlayerHost(
@@ -731,21 +721,17 @@ fun DetailScreen(
             inlinePanels = inlineHost,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .layout { measurable, _ ->
-                    val f = boundsFraction.value
-                    fun lerp(a: Dp, b: Dp) = a + (b - a) * f
-                    val w = lerp(boundsFrom[2], boundsTo[2]).roundToPx().coerceAtLeast(1)
-                    val h = lerp(boundsFrom[3], boundsTo[3]).roundToPx().coerceAtLeast(1)
-                    val placeable = measurable.measure(Constraints.fixed(w, h))
-                    layout(boundsTo[2].roundToPx(), boundsTo[3].roundToPx()) {
-                        placeable.place(
-                            (lerp(boundsFrom[0], boundsTo[0]) - boundsTo[0]).roundToPx(),
-                            (lerp(boundsFrom[1], boundsTo[1]) - boundsTo[1]).roundToPx(),
-                        )
-                    }
-                }
                 .offset(x = playerTargetX, y = playerTargetY)
+                .size(playerTargetW, playerTargetH)
                 .zIndex(2f),
+        )
+        // 幕布：无指针输入，不挡触摸；alpha 只在 draw 阶段读
+        Box(
+            Modifier
+                .fillMaxSize()
+                .zIndex(3f)
+                .graphicsLayer { alpha = veilAlpha.value }
+                .background(Color.Black)
         )
     }
 
