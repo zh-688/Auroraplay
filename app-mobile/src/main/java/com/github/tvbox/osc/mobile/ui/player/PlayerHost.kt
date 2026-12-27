@@ -1716,7 +1716,7 @@ private fun DetailSnapshotCard(title: String, episode: String, meta: String) {  
 }
 
 /**
- * 紧凑时钟电量簇（像紫映右上角）：电池框内含百分比、时间在电池下方。
+ * 紧凑时钟电量簇（像紫映右上角）：电池框内含电量数字、时间在电池下方。
  * 不单独占一行，高度约 26dp 塞进标题行。网速在播放参数里单独显示，簇里不再重复。
  */
 @Composable
@@ -1736,7 +1736,7 @@ private fun HeaderInfoCluster(clock: String, battery: Int) {
     }
 }
 
-/** 自绘电池：百分比数字在框内，填充为半透明电量条，低电量变红 */
+/** 自绘电池：电量数字在框内（不带百分号），填充为半透明电量条，低电量变红 */
 @Composable
 private fun BatteryIndicator(level: Int) {
     val isLow = level in 1..19
@@ -1744,9 +1744,9 @@ private fun BatteryIndicator(level: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
-                .size(width = 27.dp, height = 14.dp)
-                .border(1.2.dp, color.copy(alpha = 0.9f), RoundedCornerShape(3.5.dp))
-                .padding(1.2.dp),
+                .size(width = 24.dp, height = 13.5.dp)
+                .border(1.dp, color.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
+                .padding(1.5.dp),
             contentAlignment = Alignment.Center,
         ) {
             Box(
@@ -1754,13 +1754,14 @@ private fun BatteryIndicator(level: Int) {
                     .fillMaxHeight()
                     .fillMaxWidth(level.coerceIn(0, 100) / 100f)
                     .align(Alignment.CenterStart)
-                    .background(color.copy(alpha = 0.38f), RoundedCornerShape(2.5.dp)),
+                    .background(color.copy(alpha = 0.45f), RoundedCornerShape(2.5.dp)),
             )
             Text(
-                text = "$level%",
+                text = "$level",
                 color = Color.White,
-                fontSize = 8.5.sp,
-                lineHeight = 10.sp,
+                fontSize = 9.sp,
+                lineHeight = 10.5.sp,
+                letterSpacing = 0.4.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 style = TextStyle(shadow = textShadow(0xCC000000, 6f)),
@@ -1769,8 +1770,8 @@ private fun BatteryIndicator(level: Int) {
         Box(
             Modifier
                 .padding(start = 1.5.dp)
-                .size(width = 2.dp, height = 6.dp)
-                .background(color.copy(alpha = 0.9f), RoundedCornerShape(999.dp)),
+                .size(width = 2.dp, height = 5.5.dp)
+                .background(color.copy(alpha = 0.85f), RoundedCornerShape(999.dp)),
         )
     }
 }
