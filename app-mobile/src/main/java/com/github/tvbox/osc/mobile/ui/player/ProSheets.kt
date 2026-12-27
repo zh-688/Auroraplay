@@ -250,7 +250,7 @@ internal fun ProSwitchRow(
 
 /**
  * 设置面板里的滑条行：标签（含当前值）+ 重置，下面是粗轨道滑条。
- * trackHeight 10、滑块半径 6。
+ * trackHeight 10、滑块半径 8、触控高 44。
  * 拖动全程连续无档位吸附，onChange 实时预览，onCommit 松手/点按才提交。
  */
 @Composable
@@ -285,7 +285,7 @@ internal fun ProSettingSlider(
             Modifier
                 .fillMaxWidth()
                 .padding(start = 10.dp, end = 10.dp, bottom = 6.dp)
-                .height(36.dp)
+                .height(44.dp)
                 .testTag("proSettingSliderTrack")
                 .pointerInput(range) {
                     awaitEachGesture {
@@ -302,7 +302,11 @@ internal fun ProSettingSlider(
                                 val moved = (change.position - down.position).getDistance()
                                 if (dragging) {
                                     onCommit(latest)
-                                } else if (moved <= slop) {
+                                } else if (moved <= slop / 2f &&
+                                    change.uptimeMillis - down.uptimeMillis <= 300L
+                                ) {
+                                    // 只有明确的短点按才跳到点按位置，
+                                    // 上下滑动起手的小位移松手不改值
                                     latest = fractionToValue(change.position.x / size.width, range)
                                     onChange(latest)
                                     onCommit(latest)
@@ -312,8 +316,11 @@ internal fun ProSettingSlider(
                             if (!dragging) {
                                 val dx = abs(change.position.x - down.position.x)
                                 val dy = abs(change.position.y - down.position.y)
-                                // 只有横向领先才归滑条，竖直方向留给滚动
-                                if (dx <= slop || dx <= dy) continue
+                                // 竖直先占优：整段手势归面板滚动，滑条彻底让路，
+                                // 不再等横向漂移把数值带走（面板到边滚不动时也一样）
+                                if (dy > slop && dy >= dx) return@awaitEachGesture
+                                // 横向明显占优（1.5 倍于竖直）才锁定拖动
+                                if (dx <= slop || dx <= dy * 1.5f) continue
                                 dragging = true
                             }
                             change.consume()
@@ -326,7 +333,7 @@ internal fun ProSettingSlider(
         ) {
             val centerY = size.height / 2f
             val track = 10.dp.toPx()
-            val radius = 6.dp.toPx()
+            val radius = 8.dp.toPx()
             drawLine(
                 color = scheme.inverseOnSurface,
                 start = Offset(0f, centerY),
