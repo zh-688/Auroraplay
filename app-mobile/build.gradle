@@ -99,9 +99,9 @@ android {
                 // 关 v1 签名（2026-12-27）：v1 是老式 JAR 签名，minSdk 30 用 v2/v3 足够；
                 // 荣耀安装报毒（误报）尝试与紫映对齐到 v2/v3。内嵌版单包、无独立插件 apk
                 // 安装与签名配对，不依赖 v1。
-                v1SigningEnabled false
-                v2SigningEnabled true
-                v3SigningEnabled true
+                enableV1Signing false
+                enableV2Signing true
+                enableV3Signing true
             }
         }
     }
