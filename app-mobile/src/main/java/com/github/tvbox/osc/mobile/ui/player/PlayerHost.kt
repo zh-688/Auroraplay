@@ -1026,9 +1026,11 @@ private fun FullscreenChrome(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            // 集名不在顶栏重复显示（选集/详情里有），只留画质与倍速
+            // 集名不在顶栏重复显示（选集/详情里有），只留画质与倍速。
+            // 画质徽标不够 720P 时返回 null，用实际分辨率兜底（与详情页同一来源），
+            // 否则 640×360 这类低清源全屏副行整行消失、详情页却有。
             val metaLine = listOfNotNull(
-                qualityBadge(session.videoSizeText),
+                qualityBadge(session.videoSizeText) ?: session.videoSizeText.ifBlank { null },
                 if (abs(session.speed - 1f) > 0.001f) formatSpeedLabel(session.speed) else null,
             ).joinToString("  ·  ")
             // 头部：状态行（左上区 + 电量）+ 标题行（标题 + 右上区）
