@@ -446,6 +446,21 @@ object PlaybackPrefs {
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_BACK_KEY, 30_000).coerceIn(0, 60_000)
         set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.BUFFER_BACK_KEY, value.coerceIn(0, 60_000)) }
 
+    /** 向前缓冲是否用自定义上下限（关=滑杆档位，下限取上限一半） */
+    var bufferForwardCustom: Boolean
+        get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_CUSTOM_KEY, false)
+        set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_CUSTOM_KEY, value) }
+
+    /** 自定义向前缓冲下限毫秒（1~300 秒） */
+    var bufferForwardMinMs: Int
+        get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_MIN_KEY, 25_000).coerceIn(1_000, 300_000)
+        set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_MIN_KEY, value.coerceIn(1_000, 300_000)) }
+
+    /** 自定义向前缓冲上限毫秒（2~600 秒） */
+    var bufferForwardMaxMs: Int
+        get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_MAX_KEY, 50_000).coerceIn(2_000, 600_000)
+        set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_MAX_KEY, value.coerceIn(2_000, 600_000)) }
+
     /** 自定义缓冲：内存占用上限 MB，0 不限（默认，保持原行为）；档位 32/64/128/256/512 */
     var bufferMemoryMb: Int
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_MEMORY_KEY, 0)
@@ -560,6 +575,9 @@ object PlaybackPrefs {
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_BACK_KEY)
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_MEMORY_KEY)
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_PRIORITY_KEY)
+        Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_CUSTOM_KEY)
+        Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_MIN_KEY)
+        Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_MAX_KEY)
         listOf(
             HawkConfig.PLAY_SCALE, HawkConfig.EXO_BUFFER_MODE,
             KEY_AUTO_PIP, KEY_PIP_ACTIONS, KEY_PIP_HIDE_DANMAKU, KEY_BG_PLAY, KEY_AUDIO_FOCUS,

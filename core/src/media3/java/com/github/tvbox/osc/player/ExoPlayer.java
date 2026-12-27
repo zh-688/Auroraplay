@@ -54,6 +54,9 @@ public class ExoPlayer extends ExoMediaPlayer {
     public static final String BUFFER_BACK_KEY = "mobile_exo_buffer_back_ms";
     public static final String BUFFER_MEMORY_KEY = "mobile_exo_buffer_memory_mb";
     public static final String BUFFER_PRIORITY_KEY = "mobile_exo_buffer_priority";
+    public static final String BUFFER_FORWARD_CUSTOM_KEY = "mobile_exo_buffer_forward_custom";
+    public static final String BUFFER_FORWARD_MIN_KEY = "mobile_exo_buffer_forward_min_ms";
+    public static final String BUFFER_FORWARD_MAX_KEY = "mobile_exo_buffer_forward_max_ms";
 
     private static AudioTrackMemory memory;
     private volatile long internalSubtitleDelayUs;
@@ -122,8 +125,20 @@ public class ExoPlayer extends ExoMediaPlayer {
             int rebuffer = clamp(Hawk.get(BUFFER_REBUFFER_KEY, 2_000), 500, 10_000);
             int forward = clamp(Hawk.get(BUFFER_FORWARD_KEY, 50_000), 10_000, 180_000);
             int back = clamp(Hawk.get(BUFFER_BACK_KEY, 30_000), 0, 60_000);
-            int min = Math.max(forward / 2, Math.max(start, rebuffer));
-            builder.setBufferDurationsMs(min, Math.max(forward, min), start, rebuffer)
+            int min;
+            int max;
+            if (Hawk.get(BUFFER_FORWARD_CUSTOM_KEY, false)) {
+                // 自定义上下限：下限 1~300 秒、上限 2~600 秒且大于下限；
+                // 下限还须不小于起播/重缓冲（Media3 断言），不够自动抬到两者较大值。
+                min = clamp(Hawk.get(BUFFER_FORWARD_MIN_KEY, 25_000), 1_000, 300_000);
+                min = Math.max(min, Math.max(start, rebuffer));
+                max = clamp(Hawk.get(BUFFER_FORWARD_MAX_KEY, 50_000), 2_000, 600_000);
+                max = Math.max(max, min + 1_000);
+            } else {
+                min = Math.max(forward / 2, Math.max(start, rebuffer));
+                max = Math.max(forward, min);
+            }
+            builder.setBufferDurationsMs(min, max, start, rebuffer)
                     .setBackBuffer(back, true);
             // 内存占用上限（0 不限，保持原行为）；与时间上限同时生效。
             // 优先级：0 时间优先——未攒够最低缓冲时长（向前缓冲下限）前不因内存停，
