@@ -19,9 +19,10 @@ internal val LocalSystemBarIconClaimsEnabled = compositionLocalOf { true }
 
 /** Higher layers win even when a background is recreated during a page transition. */
 object SystemBarIcons {
-    data class Appearance(val lightStatusIcons: Boolean, val lightNavigationIcons: Boolean)
+    /** null = 不声明这一栏，交给其他声明或默认；状态栏与导航栏分别取胜者。 */
+    data class Appearance(val lightStatusIcons: Boolean?, val lightNavigationIcons: Boolean?)
 
-    class Claim(lightIcons: Boolean) {
+    class Claim(lightIcons: Boolean?) {
         internal var appearance by mutableStateOf(Appearance(lightIcons, lightIcons))
         internal var priority by mutableStateOf(SystemBarIconPriority.Page)
     }
@@ -30,8 +31,17 @@ object SystemBarIcons {
     private val observers = mutableSetOf<() -> Unit>()
 
     /** Equal priorities retain the order in which their pages were mounted. */
-    val effective: Appearance?
-        get() = claims.asReversed().maxByOrNull { it.priority.ordinal }?.appearance
+    val effective: Appearance
+        get() = Appearance(
+            lightStatusIcons = pick { it.lightStatusIcons },
+            lightNavigationIcons = pick { it.lightNavigationIcons },
+        )
+
+    private fun pick(selector: (Appearance) -> Boolean?): Boolean? =
+        claims.asReversed()
+            .filter { selector(it.appearance) != null }
+            .maxByOrNull { it.priority.ordinal }
+            ?.let { selector(it.appearance) }
 
     internal fun update(claim: Claim, appearance: Appearance, priority: SystemBarIconPriority) {
         val changed = claim.appearance != appearance || claim.priority != priority || claim !in claims
@@ -66,8 +76,8 @@ fun SystemBarIconClaim(lightIcons: Boolean) {
 
 @Composable
 fun SystemBarIconClaim(
-    lightStatusIcons: Boolean,
-    lightNavigationIcons: Boolean,
+    lightStatusIcons: Boolean?,
+    lightNavigationIcons: Boolean?,
     priority: SystemBarIconPriority = SystemBarIconPriority.Page,
 ) {
     if (!LocalSystemBarIconClaimsEnabled.current) return
@@ -92,8 +102,8 @@ internal fun SystemBarIconApplier(
         {
             val appearance = SystemBarIcons.effective
             currentApply.value(
-                appearance?.lightStatusIcons ?: currentDefault.value,
-                appearance?.lightNavigationIcons ?: currentDefault.value,
+                appearance.lightStatusIcons ?: currentDefault.value,
+                appearance.lightNavigationIcons ?: currentDefault.value,
             )
         }
     }

@@ -240,7 +240,9 @@ fun DetailScreen(
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx() /
             screenConfig.screenHeightDp.dp.toPx().coerceAtLeast(1f)
     }
-    // 系统栏图标跟随背景：壁纸=文字模式，沉浸=按顶部亮度取深浅，普通=主题基调
+    // 导航栏图标跟随背景：壁纸=文字模式，沉浸=按顶部亮度取深浅，普通=主题基调。
+    // 状态栏图标不在这里声明：详情页状态栏全黑由根层按目标路由驱动（见 MobileRoot），
+    // 页面退出动画期间本页仍在组合里，在这里声明会让图标延迟到动画结束才恢复。
     val ambientLightIcons = rememberBackdropLightIcons(
         url = ambientUrl.takeIf { immersive },
         topFraction = statusBandFraction,
@@ -249,7 +251,8 @@ fun DetailScreen(
         resetKey = ambientUrls,
     )
     SystemBarIconClaim(
-        lightIcons = when {
+        lightStatusIcons = null,
+        lightNavigationIcons = when {
             wallpaperActive -> wallpaper.useLightText
             immersive -> ambientLightIcons
             else -> scheme.background.isDarkTone()

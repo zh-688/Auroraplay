@@ -1148,6 +1148,23 @@ fun MobileRoot() {
             }
         }
 
+        // 详情页状态栏全黑沉浸：由目标路由在根层驱动，不挂在详情页组合里。
+        // AnimatedContent 退出时旧页会保留到转场结束，黑条/图标声明若写在详情页内，
+        // 返回主页后要等转场播完才恢复白色；放在这里随 page 变化同一帧切换，无延迟。
+        if (page == Page.Detail) {
+            com.github.tvbox.osc.mobile.ui.theme.SystemBarIconClaim(
+                lightStatusIcons = true,
+                lightNavigationIcons = null,
+            )
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+                    .background(Color.Black),
+            )
+        }
+
         if (customNav && showNav) {
             val visibilityDuration = if (LocalThemeConfig.current.motion == MotionSpeed.OFF) 0 else when (navigationConfig.motion) {
                 NavMotion.OFF -> 0
