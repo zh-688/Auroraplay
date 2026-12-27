@@ -180,14 +180,14 @@ private class Tab private constructor(
     }
 }
 
-private enum class Page { Tabs, Detail, ApiList, ThemeSetting, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, DetailChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, LibrarySetting, Changelog, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder }
+private enum class Page { Tabs, Detail, ApiList, ThemeSetting, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, DetailChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, LibrarySetting, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder }
 
 /** 设置子页面：进出走「设置页」场景动画（接口配置也从设置进） */
 private val settingsPages = setOf(
     Page.ApiList, Page.ThemeSetting, Page.NavigationSetting,
     Page.DanmakuStyleSetting, Page.PlaybackSetting, Page.EpisodeRuleSetting,
     Page.ChromeButtonSetting, Page.DetailChromeButtonSetting, Page.PlaybackParamsSetting, Page.WallpaperSetting, Page.LibrarySetting,
-    Page.WallpaperLibrary, Page.Changelog, Page.CacheManage, Page.LogSettings,
+    Page.WallpaperLibrary, Page.CacheManage, Page.LogSettings,
     Page.LocalBackup,
 )
 
@@ -584,7 +584,7 @@ fun MobileRoot() {
             }
             page == Page.ApiList ||
                 page == Page.WallpaperSetting || page == Page.ThemeSetting || page == Page.DanmakuStyleSetting || page == Page.PlaybackSetting ||
-                page == Page.LibrarySetting || page == Page.Changelog || page == Page.CacheManage || page == Page.LogSettings || page == Page.LocalBackup ||
+                page == Page.LibrarySetting || page == Page.CacheManage || page == Page.LogSettings || page == Page.LocalBackup ||
                 page == Page.Search || page == Page.Favorite || page == Page.History -> {
                 navForward = false
                 page = Page.Tabs
@@ -859,10 +859,6 @@ fun MobileRoot() {
                                     navForward = true
                                     page = Page.PlaybackSetting
                                 },
-                                onChangelog = {
-                                    navForward = true
-                                    page = Page.Changelog
-                                },
                                 onCacheManage = {
                                     navForward = true
                                     page = Page.CacheManage
@@ -1048,13 +1044,6 @@ fun MobileRoot() {
 
             Page.LogSettings -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.LogSettingScreen(onBack = {
-                    navForward = false
-                    page = Page.Tabs
-                })
-            }
-
-            Page.Changelog -> Box(Modifier.fillMaxSize()) {
-                com.github.tvbox.osc.mobile.ui.settings.ChangelogScreen(onBack = {
                     navForward = false
                     page = Page.Tabs
                 })
