@@ -27,6 +27,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.unit.Dp
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -631,6 +634,36 @@ fun DetailScreen(
         }
         }
 
+        // 全屏切换 bounds 动画对照紫映 setTransition：ChangeBounds 150ms，
+        // 且只在已横屏时播（竖屏进全屏靠系统转屏动画，紫映同样不叠加）。
+        // 之前拾光是 modifier 瞬间跳变 + 转屏 + 隐藏系统栏三件事错峰，显得不舒服。
+        val playerTargetX: Dp
+        val playerTargetY: Dp
+        val playerTargetW: Dp
+        val playerTargetH: Dp
+        when {
+            fullscreen || pip -> {
+                playerTargetX = 0.dp; playerTargetY = 0.dp
+                playerTargetW = layout.widthDp.dp; playerTargetH = layout.heightDp.dp
+            }
+            split -> {
+                playerTargetX = startInset; playerTargetY = statusTop
+                playerTargetW = playerWidth; playerTargetH = playerWidth * 9f / 16f
+            }
+            else -> {
+                playerTargetX = startInset; playerTargetY = statusTop
+                playerTargetW = usableWidth; playerTargetH = usableWidth * 9f / 16f
+            }
+        }
+        val boundsSpec = tween<Dp>(
+            durationMillis = if (layout.landscape) AppMotion.Duration * 150 / 320 else 0,
+            easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f),
+        )
+        val playerX by animateDpAsState(playerTargetX, boundsSpec, label = "playerX")
+        val playerY by animateDpAsState(playerTargetY, boundsSpec, label = "playerY")
+        val playerW by animateDpAsState(playerTargetW, boundsSpec, label = "playerW")
+        val playerH by animateDpAsState(playerTargetH, boundsSpec, label = "playerH")
+
         PlayerHost(
             session = session,
             fullscreen = fullscreen || pip,
@@ -671,21 +704,11 @@ fun DetailScreen(
                 null
             },
             inlinePanels = inlineHost,
-            modifier = when {
-                fullscreen || pip -> Modifier.fillMaxSize().zIndex(2f)
-                split -> Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = startInset)
-                    .offset(y = statusTop)
-                    .width(playerWidth)
-                    .aspectRatio(16f / 9f)
-                else -> Modifier
-                    .padding(start = startInset, end = endInset)
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .align(Alignment.TopCenter)
-                    .offset(y = statusTop)
-            },
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset(x = playerX, y = playerY)
+                .size(playerW, playerH)
+                .zIndex(2f),
         )
     }
 

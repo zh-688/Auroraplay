@@ -30,10 +30,30 @@ fun KoreplayApp(onDecline: () -> Unit = {}) {
         systemBarController?.let { controller ->
             val darkStatusIcons = !lightStatusIcons
             val darkNavigationIcons = !lightNavigationIcons
-            // 不做相等守卫：系统重置后 getter 可能与实际显示不一致，
-            // 守卫会把重申挡掉；同值赋值无副作用。
+            // 对照紫映 applyDetailStatusBarAppearance：controller 与旧标志双通道一起写。
+            // 只写 controller 时，enableEdgeToEdge light 风格留下的旧标志
+            // SYSTEM_UI_FLAG_LIGHT_STATUS_BAR 还在，转屏/恢复系统栏后系统按旧标志
+            // 把图标翻回深色，黑条上黑图标看不见——这就是详情页时间/电量消失的原因。
             controller.isAppearanceLightStatusBars = darkStatusIcons
             controller.isAppearanceLightNavigationBars = darkNavigationIcons
+            window?.decorView?.let { decor ->
+                @Suppress("DEPRECATION")
+                var visibility = decor.systemUiVisibility
+                @Suppress("DEPRECATION")
+                visibility = if (darkStatusIcons) {
+                    visibility or android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                } else {
+                    visibility and android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+                }
+                @Suppress("DEPRECATION")
+                visibility = if (darkNavigationIcons) {
+                    visibility or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                } else {
+                    visibility and android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+                }
+                @Suppress("DEPRECATION")
+                decor.systemUiVisibility = visibility
+            }
         }
     }
 

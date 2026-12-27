@@ -33,6 +33,7 @@ import com.github.tvbox.osc.mobile.security.ReleaseIntegrity
 import com.github.tvbox.osc.mobile.ui.KoreplayApp
 import com.github.tvbox.osc.mobile.ui.player.PipController
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
+import com.github.tvbox.osc.mobile.ui.theme.isDark
 import com.github.tvbox.osc.util.AppManager
 import com.google.gson.JsonObject
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -131,10 +132,17 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-        )
+        // 对照紫映 BaseActivity.enableEdgeToEdge：风格按深浅模式选（浅色黑图标、
+        // 深色白图标），不再恒为 light——恒 light 会把旧标志留在窗口上，
+        // 转屏/恢复系统栏时系统按它把图标翻回深色。页面级声明在此之后覆盖。
+        val barStyle = if (ThemeState.config.value.isDark()) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+        window.isStatusBarContrastEnforced = false
+        window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
         ReleaseIntegrity.startupFailure?.let {
             showStartupFailure(it)

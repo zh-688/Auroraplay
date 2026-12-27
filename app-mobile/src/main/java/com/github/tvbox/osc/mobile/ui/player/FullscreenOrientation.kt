@@ -5,7 +5,7 @@ import android.content.res.Configuration
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,7 +41,9 @@ internal fun rememberFullscreenRotation(fullscreen: Boolean, videoAspect: Float)
             activity.releaseOrientation()
         }
     }
-    LaunchedEffect(activity, requested) { activity.requestedOrientation = requested }
+    // 对照紫映 enterFullscreen 里同步 setRequestedOrientation：SideEffect 在组合提交时
+    // 立即写方向，不等 LaunchedEffect 的下一帧协程，转屏与隐藏系统栏同帧起步。
+    SideEffect { activity.requestedOrientation = requested }
     return {
         orientation = if (activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
             FullscreenOrientation.LANDSCAPE
