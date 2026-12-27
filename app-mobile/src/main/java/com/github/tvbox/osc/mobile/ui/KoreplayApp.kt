@@ -30,12 +30,10 @@ fun KoreplayApp(onDecline: () -> Unit = {}) {
         systemBarController?.let { controller ->
             val darkStatusIcons = !lightStatusIcons
             val darkNavigationIcons = !lightNavigationIcons
-            if (controller.isAppearanceLightStatusBars != darkStatusIcons) {
-                controller.isAppearanceLightStatusBars = darkStatusIcons
-            }
-            if (controller.isAppearanceLightNavigationBars != darkNavigationIcons) {
-                controller.isAppearanceLightNavigationBars = darkNavigationIcons
-            }
+            // 不做相等守卫：系统重置后 getter 可能与实际显示不一致，
+            // 守卫会把重申挡掉；同值赋值无副作用。
+            controller.isAppearanceLightStatusBars = darkStatusIcons
+            controller.isAppearanceLightNavigationBars = darkNavigationIcons
         }
     }
 

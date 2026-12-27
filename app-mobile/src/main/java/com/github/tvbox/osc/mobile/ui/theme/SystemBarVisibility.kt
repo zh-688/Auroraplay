@@ -16,7 +16,8 @@ private object SystemBarVisibilityRequests {
     private class Owners(window: Window) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         private val insets = ViewCompat.getRootWindowInsets(window.decorView)
-        val statusVisible = insets?.isVisible(WindowInsetsCompat.Type.statusBars()) ?: true
+        // 状态栏在本应用只被全屏隐藏，基线恒为显示：若在退出全屏的恢复动画中
+        // 再次进入全屏，此刻 insets 仍报隐藏，把它当基线会在退出后永久藏掉时间/电量。
         val navigationVisible = insets?.isVisible(WindowInsetsCompat.Type.navigationBars()) ?: true
         val behavior = controller.systemBarsBehavior
         @Suppress("DEPRECATION") val statusColor = window.statusBarColor
@@ -38,6 +39,12 @@ private object SystemBarVisibilityRequests {
         owners.hidden.remove(token)
         owners.transparentStatus.remove(token)
         apply(window, owners)
+        if (owners.hidden.isEmpty()) {
+            // 隐藏/恢复系统栏与转屏可能让系统把图标明暗重置回窗口默认样式，
+            // 而图标声明没有变化、根层不会重申，结果黑条上是黑图标看不见。
+            // 释放后强制按当前声明重写一遍。
+            SystemBarIcons.refresh()
+        }
         if (owners.hidden.isEmpty() && owners.transparentStatus.isEmpty()) {
             windows.remove(window)
         }
@@ -55,8 +62,7 @@ private object SystemBarVisibilityRequests {
         }
         owners.controller.systemBarsBehavior = owners.behavior
         with(owners.controller) {
-            if (transparent || owners.statusVisible) show(WindowInsetsCompat.Type.statusBars())
-            else hide(WindowInsetsCompat.Type.statusBars())
+            show(WindowInsetsCompat.Type.statusBars())
             if (owners.navigationVisible) show(WindowInsetsCompat.Type.navigationBars())
             else hide(WindowInsetsCompat.Type.navigationBars())
         }
@@ -74,5 +80,4 @@ internal fun HideSystemBars() {
     }
 }
 
-/** 宿主已启用 edge-to-edge；该请求保留时间/电量，并让海报透过状态栏。 */
 

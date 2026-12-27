@@ -55,6 +55,9 @@ object SystemBarIcons {
         if (claims.remove(claim)) notifyObservers()
     }
 
+    /** 声明未变但窗口状态可能被系统重置时，强制按当前声明重写图标明暗。 */
+    internal fun refresh() = notifyObservers()
+
     internal fun observe(observer: () -> Unit): () -> Unit {
         observers.add(observer)
         return { observers.remove(observer) }
