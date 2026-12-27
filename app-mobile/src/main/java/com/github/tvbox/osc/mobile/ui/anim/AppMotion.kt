@@ -56,7 +56,7 @@ object AppMotion {
     /** 列表 animateItem 的位移：保留默认弹簧手感，动画关闭时直接落位不滑 */
     fun itemPlacementSpec(): FiniteAnimationSpec<IntOffset> =
         if (Duration == 0) snap()
-        else spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold)
+        else spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset(1, 1))
 
     /**
      * 页面前进：新页从右缘整幅滑入，旧页左移 1/4 视差。
