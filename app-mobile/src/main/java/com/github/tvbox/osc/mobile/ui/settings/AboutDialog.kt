@@ -130,7 +130,7 @@ private fun AboutHero(version: String) {
             bitmap.asImageBitmap()
         }.getOrNull()
     }
-    Column(Modifier.fillMaxWidth().padding(start = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier
                 .size(72.dp)
