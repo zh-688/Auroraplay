@@ -47,7 +47,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -149,7 +148,7 @@ import kotlin.math.sign
 // ================================================================ 入口
 
 @Composable
-internal fun CinemaHistoryScreen(vm: LibraryViewModel, onBack: () -> Unit, onOpenHistory: (HistoryItem) -> Unit) {
+internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryItem) -> Unit) {
     val state by vm.state.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, vm) {
@@ -215,7 +214,6 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onBack: () -> Unit, onOpe
         query = query,
         onQuery = { query = it },
         searchHint = "搜索看过的影片",
-        onBack = onBack,
         onToggleEdit = { editing = !editing; selected = emptySet() },
         onClearAll = { confirmClear = true },
         selectedCount = selected.size,
@@ -368,7 +366,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onBack: () -> Unit, onOpe
 }
 
 @Composable
-internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onBack: () -> Unit, onOpenItem: (VodItem) -> Unit) {
+internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) -> Unit) {
     val state by vm.state.collectAsState()
     LaunchedEffect(Unit) { vm.loadFavorites() }
     val haptic = LocalHapticFeedback.current
@@ -441,7 +439,6 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onBack: () -> Unit, onOp
         query = query,
         onQuery = { query = it },
         searchHint = "搜索收藏的影片",
-        onBack = onBack,
         onToggleEdit = { editing = !editing; selected = emptySet() },
         onClearAll = { confirmClear = true },
         selectedCount = selected.size,
@@ -617,7 +614,6 @@ private fun CinemaScaffold(
     query: String,
     onQuery: (String) -> Unit,
     searchHint: String,
-    onBack: () -> Unit,
     onToggleEdit: () -> Unit,
     onClearAll: () -> Unit,
     selectedCount: Int,
@@ -703,7 +699,6 @@ private fun CinemaScaffold(
                 portrait = m.portrait,
                 gutter = m.gutter,
                 statusTop = statusTop,
-                onBack = onBack,
                 onToggleEdit = onToggleEdit,
                 onClearAll = onClearAll,
             )
@@ -816,7 +811,6 @@ private fun BoxScope.CinemaTopBar(
     portrait: Boolean,
     gutter: Dp,
     statusTop: Dp,
-    onBack: () -> Unit,
     onToggleEdit: () -> Unit,
     onClearAll: () -> Unit,
 ) {
@@ -843,11 +837,9 @@ private fun BoxScope.CinemaTopBar(
                 .fillMaxWidth()
                 .height(TopBarHeight)
                 .horizontalSafePadding()
-                .padding(start = gutter - 6.dp, end = gutter - 6.dp),
+                .padding(start = gutter, end = gutter - 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "返回", onBack)
-            Spacer(Modifier.width(14.dp))
             var searchOpen by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
             val searchWidth by animateDpAsState(
                 if (searchOpen) (if (compact) 220.dp else 280.dp) else 44.dp,
@@ -901,7 +893,7 @@ private fun BoxScope.SelectionDock(visible: Boolean, count: Int, total: Int, onS
     val scheme = MaterialTheme.colorScheme
     AnimatedVisibility(
         visible = visible,
-        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 22.dp),
+        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp),
         enter = slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it * 2 } + fadeIn(tween(220)),
         exit = slideOutVertically(tween(240)) { it * 2 } + fadeOut(tween(160)),
     ) {
