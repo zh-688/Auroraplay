@@ -1021,7 +1021,7 @@ private fun FullscreenChrome(
             modifier = modifier,
         )
     }
-    // 时钟/电量/网速不再单独占状态行：默认在左上或被拖到右上时，
+    // 时钟/电量不再单独占状态行：默认在左上或被拖到右上时，
     // 都收进标题行右端的紧凑簇（电池含百分比、时间在下）；拖到其它区才在那区渲染。
     val headerInfoAtTop = PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.HEADER_INFO) &&
         PlaybackPrefs.chromeZone(PlaybackPrefs.ChromeButton.HEADER_INFO) in
@@ -1099,7 +1099,7 @@ private fun FullscreenChrome(
                     )
                     if (headerInfoAtTop) {
                         Spacer(Modifier.width(10.dp))
-                        HeaderInfoCluster(clock = clock, battery = battery, speed = session.tcpSpeed)
+                        HeaderInfoCluster(clock = clock, battery = battery)
                     }
                 }
             }
@@ -1411,7 +1411,7 @@ private fun ClassicZoneButton(
             ) { if (hasNext) onNext() else session.skipForward() }
         }
         PlaybackPrefs.ChromeButton.HEADER_INFO ->
-            HeaderInfoCluster(clock = clock, battery = battery, speed = session.tcpSpeed)
+            HeaderInfoCluster(clock = clock, battery = battery)
         PlaybackPrefs.ChromeButton.SNAPSHOT ->
             DetailSnapshotCard(title = title, episode = episodeName, meta = meta)
         PlaybackPrefs.ChromeButton.VIDEO_TRACK ->
@@ -1708,26 +1708,13 @@ private fun DetailSnapshotCard(title: String, episode: String, meta: String) {  
 }
 
 /**
- * 紧凑时钟电量簇（像紫映右上角）：电池框内含百分比、时间在电池下方，
- * 网速有值时在电池左侧小字。不单独占一行，高度约 32dp 塞进标题行。
+ * 紧凑时钟电量簇（像紫映右上角）：电池框内含百分比、时间在电池下方。
+ * 不单独占一行，高度约 32dp 塞进标题行。网速在播放参数里单独显示，簇里不再重复。
  */
 @Composable
-private fun HeaderInfoCluster(clock: String, battery: Int, speed: Long) {
+private fun HeaderInfoCluster(clock: String, battery: Int) {
     Column(horizontalAlignment = Alignment.End) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            formatHeaderSpeed(speed)?.let {
-                Text(
-                    text = it,
-                    color = Color.White.copy(alpha = 0.76f),
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    maxLines = 1,
-                    modifier = Modifier.padding(end = 8.dp),
-                    style = TextStyle(shadow = textShadow(0x80000000)),
-                )
-            }
-            BatteryIndicator(level = battery)
-        }
+        BatteryIndicator(level = battery)
         Text(
             text = clock,
             color = Color.White.copy(alpha = 0.92f),
@@ -2564,18 +2551,6 @@ internal fun formatSpeedLabel(value: Float): String =
     if (value == 1f) "1x" else if (value == value.toInt().toFloat()) "${value.toInt()}x" else "${value}x"
 
 private val SpeedUnits = listOf("B/s", "KB/s", "MB/s", "GB/s")
-
-/** 头部网速：单位前带空格，>=100 取整否则一位小数；0 时不显示 */
-internal fun formatHeaderSpeed(bytesPerSecond: Long): String? {
-    if (bytesPerSecond <= 0L) return null
-    var speed = bytesPerSecond.toFloat()
-    var unit = 0
-    while (speed >= 1024f && unit < SpeedUnits.lastIndex) {
-        speed /= 1024f
-        unit++
-    }
-    return "${if (speed >= 100f) "%.0f".format(speed) else "%.1f".format(speed)} ${SpeedUnits[unit]}"
-}
 
 /** 屏显网速：无空格，<1 两位小数、<10 一位、其余取整；0 显示 0B/s */
 internal fun formatOsdSpeed(bytesPerSecond: Long): String {
