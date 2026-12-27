@@ -33,6 +33,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +43,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -88,6 +90,20 @@ internal fun ProMenuPopover(
     val maxMenuH = (screenH - 112.dp).coerceAtLeast(160.dp)
     val twoColumns = !wide && items.size > 5 && screenW >= 420.dp
 
+    // 挂载时 visible 已是 true，直接传 visible 不会播出现动画（瞬间出现、消失却淡出，不对称）；
+    // 用初始 false 的 transitionState，进出都播同一套淡入淡出+轻微缩放，缩放锚点贴触发按钮侧
+    val transition = remember { androidx.compose.animation.core.MutableTransitionState(false) }
+    transition.targetState = visible
+    val origin = when (alignment) {
+        Alignment.TopStart -> TransformOrigin(0f, 0f)
+        Alignment.TopEnd -> TransformOrigin(1f, 0f)
+        Alignment.CenterStart -> TransformOrigin(0f, 0.5f)
+        Alignment.CenterEnd -> TransformOrigin(1f, 0.5f)
+        Alignment.BottomStart -> TransformOrigin(0f, 1f)
+        Alignment.BottomEnd -> TransformOrigin(1f, 1f)
+        else -> TransformOrigin(0.5f, 0.5f)
+    }
+    val motion = com.github.tvbox.osc.mobile.ui.anim.AppMotion
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
@@ -95,13 +111,17 @@ internal fun ProMenuPopover(
                 .clickable(
                     interactionSource = MutableInteractionSource(),
                     indication = null,
+                    // 消失动画期间不吞点击，点选后立刻能操作播放器
+                    enabled = visible,
                     onClick = onDismiss,
                 ),
         )
         androidx.compose.animation.AnimatedVisibility(
-            visible = visible,
-            enter = com.github.tvbox.osc.mobile.ui.anim.AppMotion.scrimEnter(),
-            exit = com.github.tvbox.osc.mobile.ui.anim.AppMotion.scrimExit(),
+            visibleState = transition,
+            enter = androidx.compose.animation.fadeIn(motion.spec()) +
+                androidx.compose.animation.scaleIn(motion.spec(), initialScale = 0.96f, transformOrigin = origin),
+            exit = androidx.compose.animation.fadeOut(motion.spec()) +
+                androidx.compose.animation.scaleOut(motion.spec(), targetScale = 0.96f, transformOrigin = origin),
             modifier = Modifier.align(alignment),
         ) {
         Column(
