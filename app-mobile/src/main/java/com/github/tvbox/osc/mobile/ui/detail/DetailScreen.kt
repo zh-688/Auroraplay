@@ -192,6 +192,7 @@ private fun InlineDetailSlot(visible: Boolean, content: @Composable () -> Unit) 
 }
 
 /** 详情页：播放框和简介页签行固定，简介内容滚动 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DetailScreen(
     state: DetailUiState,
