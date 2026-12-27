@@ -76,6 +76,8 @@ data class HomeUiState(
     val listMessage: String = "",
     /** 下拉刷新的指示器开关，由列表请求自己收尾 */
     val refreshing: Boolean = false,
+    /** 切分类/筛选时旧内容还留在屏幕上后台加载：顶部小指示+网格变淡，新数据到整体替换 */
+    val listSwitching: Boolean = false,
     val page: Int = 1,
     val pageCount: Int = 1,
     val loadingMore: Boolean = false,

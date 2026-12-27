@@ -188,7 +188,8 @@ class HomeViewModel : ViewModel() {
             it.copy(
                 selectedTypeId = typeId,
                 canGoBack = false,
-                sourceStyle = declaredStyle ?: categoryStyle(typeId),
+                // 旧内容还留着时样式先不动，新数据到了 loadList 会按新条目重算
+                sourceStyle = if (it.items.isEmpty()) declaredStyle ?: categoryStyle(typeId) else it.sourceStyle,
             )
         }
         applyFilters(typeId)
@@ -520,6 +521,8 @@ class HomeViewModel : ViewModel() {
         if (folderId == null && snapshot.selectedTypeId == RECOMMEND_TYPE_ID) return
         if (snapshot.page >= snapshot.pageCount) return
         if (snapshot.loadingMore || loadingMore) return
+        // 切分类后台加载中：旧列表的下一页不该再补，免得新旧混排
+        if (snapshot.listSwitching) return
         viewModelScope.launch { loadMoreInternal() }
     }
 
@@ -970,7 +973,7 @@ class HomeViewModel : ViewModel() {
         } finally {
             // 被后面的一次请求顶掉时交给那次收尾，别提前关掉新一代的转圈
             if (requestId == listRequestId) {
-                _state.update { it.copy(refreshing = false) }
+                _state.update { it.copy(refreshing = false, listSwitching = false) }
                 resumeSections()
             }
         }
@@ -993,7 +996,6 @@ class HomeViewModel : ViewModel() {
         val typeId = _state.value.selectedTypeId
 
         // 快照里有这个分类的第一页：先显示出来，下面照常联网，新的到了再整体替换
-        var showedStale = false
         if (refresh && currentFolder == null && typeId != RECOMMEND_TYPE_ID) {
             val staleKey = cacheKeyOf(typeId, emptyMap())
             val staleSort = sortDataList.firstOrNull { it.id == typeId }
@@ -1001,7 +1003,6 @@ class HomeViewModel : ViewModel() {
             if (staleSort != null && stale != null && selectedFiltersOf(staleSort).isEmpty() && !categoryCache.containsKey(staleKey)) {
                 val mapped = stale.videos.map(::toVodItem)
                 if (mapped.isNotEmpty()) {
-                    showedStale = true
                     _state.update {
                         it.copy(
                             listPhase = LoadPhase.Ready,
@@ -1016,8 +1017,10 @@ class HomeViewModel : ViewModel() {
             }
         }
 
-        // 下拉刷新 / 快照换新：旧内容留在屏幕上，新的一页到了再整体替换，不闪成空白
-        val keepWhileRefreshing = refresh && (_state.value.refreshing || revalidatingSnapshot || showedStale) &&
+        // 切分类 / 筛选 / 下拉刷新 / 快照换新：只要屏幕上有旧内容就留着，
+        // 后台加载新的一页，到了再整体替换，不整页闪成加载圈。
+        // 连点分类时 invalidateListRequests 已让旧请求失效，只认最后一次。
+        val keepWhileRefreshing = refresh &&
             _state.value.items.isNotEmpty() && _state.value.listPhase == LoadPhase.Ready
         if (refresh && !keepWhileRefreshing) {
             _state.update {
@@ -1027,10 +1030,14 @@ class HomeViewModel : ViewModel() {
                     listPhase = LoadPhase.Loading,
                     listMessage = "",
                     items = emptyList(),
+                    listSwitching = false,
                     // 条目样式只属于当前分类，切换分类时不能沿用上一分类的圆形状态。
                     sourceStyle = listStyle(emptyList()),
                 )
             }
+        } else if (keepWhileRefreshing) {
+            // 下拉刷新已有自己的指示器；切分类/筛选靠 listSwitching 显示顶部小指示+网格变淡
+            _state.update { it.copy(listSwitching = !it.refreshing) }
         }
 
         // 精选直接用首页带的推荐，没有分页
@@ -1113,7 +1120,7 @@ class HomeViewModel : ViewModel() {
         if (movie == null) {
             if (refresh && keepWhileRefreshing) {
                 // Failed background revalidation of one category does not invalidate the homepage.
-                if (!revalidatingSnapshot) _actionMessage.value = "分类刷新失败，已保留上次的内容"
+                if (!revalidatingSnapshot) _actionMessage.value = "分类加载失败，已保留上次的内容，再点一次分类重试"
             } else if (refresh) {
                 _state.update { it.copy(listPhase = LoadPhase.Error, listMessage = "分类内容加载失败") }
             } else {
@@ -1232,7 +1239,7 @@ class HomeViewModel : ViewModel() {
             }
         } finally {
             if (requestId == listRequestId) {
-                _state.update { it.copy(refreshing = false) }
+                _state.update { it.copy(refreshing = false, listSwitching = false) }
                 resumeSections()
             }
         }

@@ -9,7 +9,13 @@ import androidx.compose.material.icons.rounded.Movie
 
 import androidx.compose.material.icons.Icons
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.graphicsLayer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.WindowInsets
@@ -324,14 +330,46 @@ private fun HomeBody(
                         }
                     }
 
-                    else -> HomeItemList(
-                        state = state,
-                        onLoadMore = onLoadMore,
-                        onItemTap = onOpenDetail,
-                        onItemLongPress = onItemLongPress,
-                        onScroll = onScroll,
-                    )
+                    else -> {
+                        // 切分类后台加载：旧网格变淡留着，新数据到恢复不透明整体替换
+                        val gridAlpha by animateFloatAsState(
+                            targetValue = if (state.listSwitching) 0.55f else 1f,
+                            animationSpec = AppMotion.spec(),
+                            label = "gridAlpha",
+                        )
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = gridAlpha }) {
+                            HomeItemList(
+                                state = state,
+                                onLoadMore = onLoadMore,
+                                onItemTap = onOpenDetail,
+                                onItemLongPress = onItemLongPress,
+                                onScroll = onScroll,
+                            )
+                        }
+                    }
                 }
+                }
+            }
+            // 切分类小指示：不挡操作，告诉用户正在换新内容
+            AnimatedVisibility(
+                visible = state.listSwitching,
+                enter = fadeIn(AppMotion.microSpec()),
+                exit = fadeOut(AppMotion.microSpec()),
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .background(scheme.surfaceContainerHigh, RoundedCornerShape(50))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        color = scheme.primary,
+                        strokeWidth = 2.dp,
+                    )
+                    Text("加载中", color = scheme.onSurface, fontSize = 12.sp)
                 }
             }
         }
@@ -357,7 +395,12 @@ internal fun HomeItemList(
     // 比例始终按源声明的走（手动切只换排版），条目自己带 style 时按条目
     val posterRatio = state.sourceStyle?.ratio?.takeIf { it > 0f } ?: POSTER_RATIO
     val oval = state.sourceStyle?.type.equals("oval", true)
-    key(state.selectedTypeId, effectiveStyle, posterRatio, oval) {
+    // 网格身份跟随屏幕上实际内容：切换加载中保留旧网格滚动位置，新数据到才换新网格回顶部
+    var shownTypeId by remember { mutableStateOf(state.selectedTypeId) }
+    LaunchedEffect(state.selectedTypeId, state.listSwitching) {
+        if (!state.listSwitching) shownTypeId = state.selectedTypeId
+    }
+    key(shownTypeId, effectiveStyle, posterRatio, oval) {
         // 所有样式都走网格（列表样式在宽屏上并排多列），滚动位置统一读网格
         val gridState = rememberLazyGridState()
         com.github.tvbox.osc.mobile.ui.adaptive.NavigationScrollToTop(gridState)
