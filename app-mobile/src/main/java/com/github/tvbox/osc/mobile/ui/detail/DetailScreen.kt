@@ -27,8 +27,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.unit.Dp
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.foundation.background
@@ -272,7 +270,7 @@ fun DetailScreen(
     // 播放器先在横屏里瞬间缩小、分栏详情露出来，然后才转屏回竖、再重排一次，
     // 两次跳变就是不顺的来源。保持期内播放器仍铺满窗口、全屏控件与隐藏系统栏
     // 不变，明确请求竖屏让系统转屏动画带着整幅画面转；转到竖屏才落回详情
-    // 布局（幕布盖住落回那一下）。紫映退出靠独立窗口+系统动画天然如此，
+    // 布局。紫映退出靠独立窗口+系统动画天然如此，
     // 单窗口要自己保持这一段。横屏详情/平板进的全屏退出不转屏，不走保持期。
     var exitHold by remember { mutableStateOf(false) }
     // 退出转屏的起步开关：保持期先藏控件、等两帧画完才置 true 请求竖屏。
@@ -301,11 +299,19 @@ fun DetailScreen(
     }
     LaunchedEffect(exitHold) {
         if (exitHold) {
-            // 等藏匿帧真正呈现两帧，再放行方向请求（见 exitRotate 说明）
+            // 状态栏先站稳再转屏：点退出同帧已释放系统栏隐藏（见
+            // rememberFullscreenRotation），但恢复走 DisposableEffect +
+            // 系统栏滑入动画（约两三百毫秒），旧写法两帧后就请求方向，
+            // 转屏快照里状态栏还没站稳，旋转完成才闪出来——同帧恢复
+            // 时序本身没错，错在转屏起步太早。等藏匿帧呈现两帧，再等
+            // 状态栏滑入动画走完，才放行方向请求，转屏画面里状态栏
+            // 一直在（紫映一体感的来源）。代价是点退出后约 0.3 秒才
+            // 开始转屏，期间状态栏先出现在全屏画面上。
             androidx.compose.runtime.withFrameNanos { }
             androidx.compose.runtime.withFrameNanos { }
+            kotlinx.coroutines.delay(320)
             exitRotate = true
-            kotlinx.coroutines.delay(900)
+            kotlinx.coroutines.delay(1200)
             exitHold = false
         } else {
             exitRotate = false
@@ -316,44 +322,6 @@ fun DetailScreen(
     // 缩回小窗——她看到的「全屏按钮先出现在小窗里然后再显示」就是这一帧。
     // 方向已竖/进 PiP 时本帧就按落回详情渲染，状态清理由上面的 effect 随后做。
     val holdActive = exitHold && !layout.portrait && !pip
-    // 全屏进出幕布（普通详情与图文详情共用一份状态）：布局一步直达目标尺寸
-    // （SurfaceView 只 resize 一次），上方盖黑色幕布 220ms 淡出遮住 resize/
-    // 系统栏隐藏瞬间。bounds 涨缩每帧重排版必顿挫、graphicsLayer 缩放对
-    // SurfaceView 不生效，幕布淡出只走 draw 阶段 alpha，是这套渲染栈下
-    // 最顺的做法。竖屏进全屏靠系统转屏不盖；退出保持期不在点退出时盖，
-    // 改在保持期结束落回详情那一下盖（旧写法点退出就淡出、转屏没完幕布
-    // 先没了，落回那一下反而裸着）。触发合并为一个 effect。
-    val veilAlpha = remember { Animatable(0f) }
-    suspend fun fadeVeil(from: Float = 0.55f) {
-        veilAlpha.snapTo(from)
-        veilAlpha.animateTo(
-            0f,
-            tween(
-                durationMillis = AppMotion.Duration * 220 / 320,
-                easing = CubicBezierEasing(0f, 0f, 0.2f, 1f),
-            ),
-        )
-    }
-    val prevVeilState = remember { arrayOf(fullscreen, holdActive) }
-    LaunchedEffect(fullscreen, holdActive) {
-        val (prevFullscreen, prevHoldActive) = prevVeilState
-        prevVeilState[0] = fullscreen
-        prevVeilState[1] = holdActive
-        when {
-            // 退出保持期开始：幕布半透明压暗整个转屏。系统默认转屏动画
-            // 截旧窗口快照缩放旋转再与新布局交叉淡化，长画幅视频在快照里
-            // 先缩成小窗再叠出落回布局，就是「缩小再扩大一下」；幕布压暗
-            // 能削弱叠化显形。上一版全不透明盖满实测旋转动画整个看不见
-            // （快照纯黑转、落回才淡出，她反馈「没旋转动画啊」），改与
-            // 其他幕布同档 0.55：转屏动画透过压暗层可见，叠化只剩暗影。
-            !prevHoldActive && holdActive && !pip -> veilAlpha.snapTo(0.55f)
-            // 保持期结束落回详情：幕布从压暗淡出
-            prevHoldActive && !holdActive && !pip -> fadeVeil()
-            // 横屏形态直接翻转（进全屏/横屏详情退出）：盖幕布；
-            // 进保持期时 holdActive 为 true，不在此盖
-            prevFullscreen != fullscreen && layout.landscape && !pip && !holdActive -> fadeVeil()
-        }
-    }
     // 播放器弹层：提升到这里，详情页 bar 的弹幕搜索按钮也能打开
     var playerSheet by remember { mutableStateOf(PlayerSheet.None) }
 
@@ -545,14 +513,6 @@ fun DetailScreen(
                 onOpenSheet = { playerSheet = it },
                 showKey = showKey,
                 modifier = playerModifier,
-            )
-            // 图文详情同样盖幕布：进出全屏的 resize 瞬间与普通详情一致
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .zIndex(4f)
-                    .graphicsLayer { alpha = veilAlpha.value }
-                    .background(Color.Black)
             )
         }
         articleImage?.let { (url, alt) ->
@@ -767,7 +727,7 @@ fun DetailScreen(
         }
         }
 
-        // 全屏切换目标 bounds（动画方式见下方幕布说明）
+        // 全屏切换目标 bounds：布局一步直达，SurfaceView 只 resize 一次
         val playerTargetX: Dp
         val playerTargetY: Dp
         val playerTargetW: Dp
@@ -791,7 +751,6 @@ fun DetailScreen(
                 playerTargetH = playerTargetW * 9f / 16f
             }
         }
-        // 幕布状态与触发在 holdActive 后统一定义（与图文详情共用）
         PlayerHost(
             session = session,
             fullscreen = fullscreen || pip || holdActive,
@@ -838,14 +797,6 @@ fun DetailScreen(
                 .offset(x = playerTargetX, y = playerTargetY)
                 .size(playerTargetW, playerTargetH)
                 .zIndex(2f),
-        )
-        // 幕布：无指针输入，不挡触摸；alpha 只在 draw 阶段读
-        Box(
-            Modifier
-                .fillMaxSize()
-                .zIndex(3f)
-                .graphicsLayer { alpha = veilAlpha.value }
-                .background(Color.Black)
         )
     }
 
