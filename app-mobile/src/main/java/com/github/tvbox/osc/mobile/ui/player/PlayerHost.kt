@@ -161,10 +161,7 @@ import xyz.doikki.videoplayer.player.VideoView
 private const val HIDE_DELAY = 3000L
 
 private val IconShadow = Color(0x80000000)
-internal val ScrimBlack = Color(0x33000000)
-private val ActiveBlueStart = Color(0xA64FA7FF)
-private val ActiveBlueEnd = Color(0x885A8BFF)
-private val ActiveIconTint = Color(0xFFBFE2FF)
+private val ActiveIconTint = PlayerGlassSelected
 
 /** 手势期间显示的提示 */
 internal data class GestureHud(val icon: ImageVector, val label: String, val progress: Float)
@@ -615,8 +612,6 @@ private fun PosterLayer(poster: String, resolving: Boolean, canPlay: Boolean, on
                 Modifier
                     .align(Alignment.Center)
                     .size(58.dp)
-                    .clip(CircleShape)
-                    .background(ScrimBlack)
                     .clickableNoRipple(enabled = canPlay, onClick = onPlay),
                 contentAlignment = Alignment.Center,
             ) {
@@ -735,7 +730,7 @@ private fun InlineChrome(
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .padding(start = 14.dp, end = 14.dp, top = 8.dp)
-                .height(36.dp),
+                .height(40.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showBack) {
@@ -822,16 +817,14 @@ private fun InlineChrome(
             Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 12.dp)
-                .height(38.dp)
-                .widthIn(min = 38.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(ScrimBlack)
+                .height(40.dp)
+                .widthIn(min = 40.dp)
                 .clickableNoRipple(onClick = onPip)
-                .padding(horizontal = if (PlaybackPrefs.chromeTextLabels) 10.dp else 0.dp),
+                .padding(horizontal = if (PlaybackPrefs.chromeTextLabels) 6.dp else 0.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (PlaybackPrefs.chromeTextLabels) {
-                Text("画中画", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("画中画", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, style = TextStyle(shadow = textShadow()))
             } else {
                 Icon(
                     Icons.Rounded.PictureInPictureAlt,
@@ -939,8 +932,6 @@ private fun InlineTransport(
             Modifier
                 .peekTooltip(if (session.playing) "暂停" else "播放")
                 .size(58.dp)
-                .clip(CircleShape)
-                .background(ScrimBlack)
                 .clickableNoRipple { session.togglePlay() },
             contentAlignment = Alignment.Center,
         ) {
@@ -1171,7 +1162,7 @@ private fun FullscreenChrome(
                 }
             }
         }
-        // 左中/右中：两侧竖栏（原侧栏位置与边距：安全区+8，无安全区 10），高度封顶不碰顶栏与底栏
+        // 左中/右中：两侧竖栏无外圈（原侧栏位置与边距：安全区+8，无安全区 10），高度封顶不碰顶栏与底栏
         val railMaxHeight = (config.screenHeightDp - 230).coerceIn(90, 320).dp
         val railBars = WindowInsets.systemBars.asPaddingValues()
         val railCutout = WindowInsets.displayCutout.asPaddingValues()
@@ -1273,11 +1264,8 @@ private fun ClassicZoneColumn(
     if (buttons.isEmpty()) return
     Column(
         modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(Color(0x5A404A54), Color(0x3020272E))))
-            .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(24.dp))
             .verticalScroll(rememberScrollState())
-            .padding(5.dp),
+            .padding(2.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -1435,9 +1423,7 @@ private fun ClassicZoneButton(
         } else Row(
             Modifier
                 .height(if (compact) 40.dp else 44.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(ScrimBlack)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(clock, color = Color.White, fontSize = 13.sp, style = TextStyle(shadow = textShadow()))
@@ -1485,8 +1471,6 @@ private fun FullscreenTransport(
         if (showSide) Box(
             Modifier
                 .size(if (hasPrev) 42.dp else 44.dp)
-                .clip(CircleShape)
-                .background(ScrimBlack)
                 .clickableNoRipple(enabled = hasPrev || session.duration > 0) {
                     if (hasPrev) onPrev() else session.skipBack()
                 },
@@ -1504,8 +1488,6 @@ private fun FullscreenTransport(
             Modifier
                 .peekTooltip(if (session.playing) "暂停" else "播放")
                 .size(58.dp)
-                .clip(CircleShape)
-                .background(ScrimBlack)
                 .clickableNoRipple { session.togglePlay() },
             contentAlignment = Alignment.Center,
         ) {
@@ -1528,8 +1510,6 @@ private fun FullscreenTransport(
         if (showSide) Box(
             Modifier
                 .size(if (hasNext) 42.dp else 44.dp)
-                .clip(CircleShape)
-                .background(ScrimBlack)
                 .clickableNoRipple(enabled = hasNext || session.duration > 0) {
                     if (hasNext) onNext() else session.skipForward()
                 },
@@ -1545,23 +1525,21 @@ private fun FullscreenTransport(
     }
 }
 
-/** 锁定态：左下角「已锁定」胶囊 */
+/** 锁定态：左下角「已锁定」文字按钮（无外圈） */
 @Composable
 private fun LockPill(navBottom: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
             .padding(start = 16.dp, end = 16.dp, bottom = navBottom + 10.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(ScrimBlack)
             .clickableNoRipple(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 8.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!PlaybackPrefs.chromeTextLabels) {
             Icon(Icons.Rounded.LockOpen, contentDescription = "解锁", tint = Color.White, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text("已锁定", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("已锁定", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, style = TextStyle(shadow = textShadow()))
     }
 }
 
@@ -1578,19 +1556,19 @@ private fun ShadowIcon(
     onClick: () -> Unit,
 ) {
     val textMode = PlaybackPrefs.chromeTextLabels
+    // 只留文字/图标，无外圈；热区保底 40dp
+    val hot = maxOf(size, 40.dp)
     Box(
         Modifier
             .peekTooltip(label)
-            .height(size)
-            .widthIn(min = size)
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (textMode) ScrimBlack else Color.Transparent)
+            .height(hot)
+            .widthIn(min = hot)
             .clickableNoRipple(onClick = onClick)
-            .padding(horizontal = if (textMode) 10.dp else 0.dp),
+            .padding(horizontal = if (textMode) 6.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (textMode) {
-            Text(PlaybackPrefs.chromeShortLabel(label), color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(PlaybackPrefs.chromeShortLabel(label), color = tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, style = TextStyle(shadow = textShadow()))
         } else {
             Icon(
                 imageVector = icon,
@@ -1602,7 +1580,7 @@ private fun ShadowIcon(
     }
 }
 
-/** 黑 20% 底衬的圆形图标按钮，用于全屏头部 */
+/** 无外圈文字/图标按钮，用于全屏头部；选中态金色 */
 @Composable
 private fun OverlayCircle(
     icon: ImageVector,
@@ -1613,21 +1591,14 @@ private fun OverlayCircle(
     onClick: () -> Unit,
 ) {
     val textMode = PlaybackPrefs.chromeTextLabels
+    val hot = maxOf(size, 40.dp)
     Box(
         Modifier
             .peekTooltip(label)
-            .height(size)
-            .widthIn(min = size)
-            .clip(RoundedCornerShape(999.dp))
-            .background(
-                if (active) {
-                    Brush.linearGradient(listOf(ActiveBlueStart, ActiveBlueEnd))
-                } else {
-                    Brush.linearGradient(listOf(ScrimBlack, ScrimBlack))
-                },
-            )
+            .height(hot)
+            .widthIn(min = hot)
             .clickableNoRipple(onClick = onClick)
-            .padding(horizontal = if (textMode) 10.dp else 0.dp),
+            .padding(horizontal = if (textMode) 6.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (textMode) {
@@ -1637,6 +1608,7 @@ private fun OverlayCircle(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
+                style = TextStyle(shadow = textShadow()),
             )
         } else {
             Icon(
@@ -1658,21 +1630,14 @@ private fun OverlayCircleDm(
     onClick: () -> Unit,
 ) {
     val textMode = PlaybackPrefs.chromeTextLabels
+    val hot = maxOf(size, 40.dp)
     Box(
         Modifier
             .peekTooltip(if (danmakuOn) "关闭弹幕" else "开启弹幕")
-            .height(size)
-            .widthIn(min = size)
-            .clip(RoundedCornerShape(999.dp))
-            .background(
-                if (danmakuOn) {
-                    Brush.linearGradient(listOf(ActiveBlueStart, ActiveBlueEnd))
-                } else {
-                    Brush.linearGradient(listOf(ScrimBlack, ScrimBlack))
-                },
-            )
+            .height(hot)
+            .widthIn(min = hot)
             .clickableNoRipple(onClick = onClick)
-            .padding(horizontal = if (textMode) 10.dp else 0.dp),
+            .padding(horizontal = if (textMode) 6.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (textMode) {
@@ -1682,6 +1647,7 @@ private fun OverlayCircleDm(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
+                style = TextStyle(shadow = textShadow()),
             )
         } else if (danmakuOn) {
             DmOnIcon(iconSize = iconSize, tint = ActiveIconTint)
@@ -1691,7 +1657,7 @@ private fun OverlayCircleDm(
     }
 }
 
-/** 非全屏悬浮圆键 */
+/** 非全屏悬浮键（无外圈） */
 @Composable
 private fun FloatCircle(
     icon: ImageVector,
@@ -1705,8 +1671,6 @@ private fun FloatCircle(
         Modifier
             .peekTooltip(label)
             .size(size)
-            .clip(CircleShape)
-            .background(ScrimBlack)
             .clickableNoRipple(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -1719,7 +1683,7 @@ private fun FloatCircle(
     }
 }
 
-/** 底部 dock 图标：只显示图标，label 仅语义；active 时蓝紫渐变 */
+/** 底部 dock 按钮：无外圈只留文字/图标；active 时金色 */
 @Composable
 private fun DockIcon(
     icon: ImageVector,
@@ -1729,38 +1693,30 @@ private fun DockIcon(
     onClick: () -> Unit,
 ) {
     val size = if (compact) 40.dp else 44.dp
-    val radius = if (compact) 15.dp else 17.dp
     val textMode = PlaybackPrefs.chromeTextLabels
     Box(
         Modifier
             .peekTooltip(label)
             .height(size)
             .widthIn(min = size)
-            .clip(RoundedCornerShape(if (textMode) 999.dp else radius))
-            .background(
-                if (active) {
-                    Brush.linearGradient(listOf(ActiveBlueStart, ActiveBlueEnd))
-                } else {
-                    Brush.linearGradient(listOf(ScrimBlack, ScrimBlack))
-                },
-            )
             .clickableNoRipple(onClick = onClick)
-            .padding(horizontal = if (textMode) 10.dp else 0.dp),
+            .padding(horizontal = if (textMode) 6.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (textMode) {
             Text(
                 PlaybackPrefs.chromeShortLabel(label),
-                color = if (active) Color.White else Color(0xEBFFFFFF),
+                color = if (active) ActiveIconTint else Color(0xEBFFFFFF),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
+                style = TextStyle(shadow = textShadow()),
             )
         } else {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (active) Color.White else Color(0xEBFFFFFF),
+                tint = if (active) ActiveIconTint else Color(0xEBFFFFFF),
                 modifier = Modifier.size(if (compact) 19.dp else 21.dp),
             )
         }
@@ -2458,33 +2414,23 @@ private fun PlaybackParamsOsd(
     if (rows.isEmpty()) return
     val fontSize = (session.osdFontSize - 1).coerceAtLeast(8)
     val config = LocalConfiguration.current
-    val scrollState = rememberScrollState()
     // 横屏向右扩展到屏宽 62%（封顶 560dp），长行尽量完整；竖屏贴满可用宽
     val maxWidth = if (config.screenWidthDp > config.screenHeightDp) {
         minOf(560.dp, (config.screenWidthDp * 0.62f).dp)
     } else {
         (config.screenWidthDp - 24).dp
     }
-    // 固定锚点：菜单栏唤出/消失都不动。顶栏去掉集名副标题后变矮，全屏锚点 58→52dp；
-    // 详情小窗顶栏高 44dp，锚点 48dp，且高度只占顶栏与底部进度/控制区之间，
-    // 超出的行在 OSD 内部滚动，不再压到进度条和视频底边。
-    val topPadding = if (fullscreen) 52.dp else 48.dp
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
-        val maxOsdHeight = if (fullscreen) {
-            480.dp
-        } else {
-            (maxHeight - topPadding - 48.dp).coerceAtLeast(0.dp)
-        }
-        Column(
-            Modifier
-                .align(Alignment.TopStart)
-                .windowInsetsPadding(safeInsets)
-                .padding(start = 12.dp, top = topPadding, end = 12.dp)
-                .widthIn(max = maxWidth)
-                .heightIn(max = maxOsdHeight)
-                .then(if (fullscreen) Modifier else Modifier.verticalScroll(scrollState))
-                .clipToBounds(),
-        ) {
+    // 固定锚点：菜单栏唤出/消失都不动。顶栏去掉集名副标题后变矮，全屏锚点 52dp；
+    // 详情小窗恢复原锚点 58dp 与原高度，不内部滚动（滚动会吃点击，溢出重叠可接受）。
+    val topPadding = if (fullscreen) 52.dp else 58.dp
+    Column(
+        modifier
+            .windowInsetsPadding(safeInsets)
+            .padding(start = 12.dp, top = topPadding, end = 12.dp)
+            .widthIn(max = maxWidth)
+            .heightIn(max = 480.dp)
+            .clipToBounds(),
+    ) {
         rows.forEach { (label, value) ->
             Row {
                 Text(
@@ -2508,7 +2454,6 @@ private fun PlaybackParamsOsd(
                     modifier = Modifier.weight(1f, fill = false),
                 )
             }
-        }
         }
     }
 }
