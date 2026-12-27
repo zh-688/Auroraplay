@@ -419,7 +419,6 @@ fun PlayerHost(
                         title = playerTitle,
                         meta = meta,
                         episodeName = episodeName,
-                        onBack = onBack,
                         onPrev = onPrev,
                         onNext = onNext,
                         hasPrev = hasPrev,
@@ -987,7 +986,6 @@ private fun FullscreenChrome(
     title: String,
     meta: String,
     episodeName: String,
-    onBack: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     hasPrev: Boolean,
@@ -1062,8 +1060,7 @@ private fun FullscreenChrome(
                     Modifier.fillMaxWidth().height(if (compact) 40.dp else 44.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OverlayCircle(Icons.AutoMirrored.Rounded.ArrowBack, "退出全屏", 36.dp, 21.dp, onClick = onBack)
-                    Spacer(Modifier.width(10.dp))
+                    // 退出全屏只保留底栏右下「退出」（ChromeButton.FULLSCREEN），顶栏不再重复放
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                         Text(
                             text = title,
@@ -1580,47 +1577,6 @@ private fun ShadowIcon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = tint,
-                modifier = Modifier.size(iconSize + 1.dp),
-            )
-        }
-    }
-}
-
-/** 无外圈文字/图标按钮，用于全屏头部；选中态金色 */
-@Composable
-private fun OverlayCircle(
-    icon: ImageVector,
-    label: String,
-    size: Dp,
-    iconSize: Dp,
-    active: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val textMode = PlaybackPrefs.chromeTextLabels
-    val hot = maxOf(size, 40.dp)
-    Box(
-        Modifier
-            .peekTooltip(label)
-            .height(hot)
-            .widthIn(min = hot)
-            .clickableNoRipple(onClick = onClick)
-            .padding(horizontal = if (textMode) 6.dp else 0.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (textMode) {
-            Text(
-                PlaybackPrefs.chromeShortLabel(label),
-                color = if (active) ActiveIconTint else Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                style = TextStyle(shadow = textShadow()),
-            )
-        } else {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (active) ActiveIconTint else Color.White,
                 modifier = Modifier.size(iconSize + 1.dp),
             )
         }
