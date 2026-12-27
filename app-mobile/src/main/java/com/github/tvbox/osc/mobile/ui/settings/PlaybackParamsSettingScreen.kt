@@ -312,12 +312,12 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
                     onValueChange = {
                         PlaybackPrefs.setParamsFontSize(
                             surface,
-                            ((it / 2).toInt() * 2).coerceIn(8, 24),
+                            kotlin.math.round(it).toInt().coerceIn(8, 24),
                         )
                         tick++
                     },
                     range = 8f..24f,
-                    steps = 7,
+                    steps = 15,
                 )
             }
         }

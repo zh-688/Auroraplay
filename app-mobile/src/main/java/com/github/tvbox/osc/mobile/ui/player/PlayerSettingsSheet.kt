@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -183,16 +184,17 @@ internal fun PlayerSettingsPanel(
                     }
                 }
             }
-            Row(
-                Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PanelChip("字号 ${session.osdFontSize}", selected = false) {
-                    // 范围 8-24，以 2 为步长循环
-                    val next = if (session.osdFontSize >= 24) 8 else session.osdFontSize + 2
-                    session.updateOsdFontSize(next)
-                }
+            // 屏显字号滑轨（8-24，步进 1），与播放参数字号相互独立
+            Column(Modifier.padding(horizontal = 8.dp)) {
+                ProSettingSlider(
+                    label = "屏显字号",
+                    value = session.osdFontSize.toFloat(),
+                    range = 8f..24f,
+                    valueLabel = "${session.osdFontSize}",
+                    onReset = { session.updateOsdFontSize(12) },
+                    onChange = { session.updateOsdFontSize(kotlin.math.round(it).toInt()) },
+                    onCommit = { session.updateOsdFontSize(kotlin.math.round(it).toInt()) },
+                )
             }
 
             PanelRow(
