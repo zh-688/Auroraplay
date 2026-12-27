@@ -414,7 +414,7 @@ internal fun EpisodePanel(
             }
         }
     }
-    fullName?.let { (label, name) -> EpisodeNameCard(label, name) { fullName = null } }
+    fullName?.let { (label, name) -> EpisodeNameCard(label, name, onDismiss = { fullName = null }) }
     }
 }
 
