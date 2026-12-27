@@ -27,17 +27,44 @@ def productPackageVersionCode = { String productVersion ->
 }
 def debugPackageVersionCode = providers.gradleProperty('mobileVersionCode').map { it.toInteger() }.orElse(19)
 
-// release 显示版本后缀：构建日期（上海时区）MMdd，如 .1227；只作显示，不参与版本比较
-def buildDateSuffix = {
-    def fmt = new java.text.SimpleDateFormat('MMdd')
-    fmt.timeZone = java.util.TimeZone.getTimeZone('Asia/Shanghai')
-    '.' + fmt.format(new java.util.Date())
+// 显示版本号 patch 自动递增（2026-12-27）：每次 assemble/bundle/install 编译 +1，
+// 显示为 1.0.1、1.0.2…。计数存项目根 .shiguang-version-patch（已进 .gitignore），
+// 只记录本机上次用过的 patch；Android Studio 同步等非打包任务不递增，避免跳号。
+// 换电脑或删掉守卫文件后从 1.0.1 重新开始（versionCode 仍按时间单调递增，
+// 覆盖安装不受影响，只是显示版本号会重复）。
+// defaultConfig 的 versionName 字面量 1.0.0 保留给发版脚本 grep 解析，
+// 实际显示版本在 androidComponents 里按 variant 覆盖为 1.0.<patch>。
+def buildPatchVersion = {
+    def patchFile = rootProject.file('.shiguang-version-patch')
+    def last = 0
+    try {
+        if (patchFile.exists()) {
+            def text = patchFile.text.trim()
+            if (text.isInteger()) {
+                last = Math.max(0, text.toInteger())
+            }
+        }
+    } catch (Exception ignored) {
+        // 守卫文件读失败时从 1 重新计数，不挡编译
+    }
+    def packaging = rootProject.gradle.startParameter.taskNames.any { task ->
+        def name = task.toLowerCase()
+        name.contains('assemble') || name.contains('bundle') || name.contains('install')
+    }
+    def patch = packaging ? last + 1 : Math.max(1, last)
+    if (packaging) {
+        try {
+            patchFile.text = Integer.toString(patch)
+        } catch (Exception ignored) {
+            // 守卫文件写失败（如只读目录）时本次仍用算出的 patch，不挡编译
+        }
+    }
+    patch
 }
+def patchVersion = buildPatchVersion()
 
 // 每次编译 versionCode 自动递增（2026-12-27）：此前一直 1006001 同号覆盖、内容却每次都变，
 // 荣耀安装器报毒（误报）怀疑与此有关，改成单调递增试一试。
-// versionName 基线保持字面量 1.0.0（发版脚本 grep 解析它），release 再加构建日期后缀，
-// 显示为 1.0.0.1227 这类，用户能看出是哪天编的包；同日多次编译靠 versionCode 区分。
 // 规则：versionName 推导的基数 + 自 2026-01-01T00:00Z 起的分钟数（现在约 152 万量级，
 // 每分钟 +1，上限 2100000000 要四千年才碰到）。同分钟重编、电脑时钟回拨时靠项目根目录的
 // .shiguang-version-code 守卫文件取 max(时间码, 上次+1)，保证这台机器上出的包只增不减；
@@ -156,12 +183,10 @@ android {
             minifyEnabled false
             // debug 独立包名，和正式包共存，上机验证不用卸载正式版
             applicationIdSuffix '.debug'
-            versionNameSuffix '.debug'
             manifestPlaceholders.deepLinkScheme = 'koreplay-debug'
         }
         release {
-            // 显示版本 = 1.0.0 + 构建日期后缀（如 1.0.0.1227），每次编译自动更新
-            versionNameSuffix buildDateSuffix()
+            // 显示版本 1.0.<patch> 在 androidComponents 按 variant 覆盖，每次打包自动递增
             // 内嵌版：ui/media3/python/java/quickjs 全部进正式包，R8 保留
             minifyEnabled true
             vcsInfo.include = false
@@ -200,6 +225,8 @@ androidComponents {
             if (variant.buildType == 'debug') {
                 output.versionCode.set(debugPackageVersionCode)
             }
+            // 显示版本 1.0.1、1.0.2…（debug 带 .debug 后缀与正式包区分）
+            output.versionName.set("1.0.${patchVersion}" + (variant.buildType == 'debug' ? '.debug' : ''))
             output.outputFileName.set(fileName)
         }
     }

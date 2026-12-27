@@ -128,3 +128,5 @@ app-mobile/src/main/jniLibs/*/libmobile_guard.so
 
 # versionCode 单调守卫（本机编译记录，不入库）
 /.shiguang-version-code
+# 显示版本号 patch 计数（本机编译记录，不入库）
+/.shiguang-version-patch

@@ -466,6 +466,7 @@ fun PlayerHost(
                 PlaybackParamsOsd(
                     session = session,
                     safeInsets = overlayInsets,
+                    fullscreen = fullscreen,
                     modifier = Modifier.align(Alignment.TopStart),
                 )
             }
@@ -733,7 +734,8 @@ private fun InlineChrome(
             Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .padding(start = 14.dp, end = 14.dp, top = 8.dp),
+                .padding(start = 14.dp, end = 14.dp, top = 8.dp)
+                .height(36.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showBack) {
@@ -746,7 +748,7 @@ private fun InlineChrome(
                 )
                 Spacer(Modifier.width(10.dp))
             }
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 Text(
                     text = title,
                     color = Color.White,
@@ -1059,10 +1061,13 @@ private fun FullscreenChrome(
                     }
                 }
                 if (topLeftButtons.isNotEmpty()) Spacer(Modifier.height(5.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().height(if (compact) 40.dp else 44.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     OverlayCircle(Icons.AutoMirrored.Rounded.ArrowBack, "退出全屏", 36.dp, 21.dp, onClick = onBack)
                     Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                         Text(
                             text = title,
                             color = Color.White,
@@ -1073,10 +1078,11 @@ private fun FullscreenChrome(
                             overflow = TextOverflow.Ellipsis,
                             style = TextStyle(shadow = textShadow(0xA6000000, 14f)),
                         )
+                        // 集名不在顶栏重复显示（选集/详情里有），只留画质与倍速，
+                        // 避免副标题行把标题顶高、与右侧选项错位
                         val metaLine = listOfNotNull(
                             qualityBadge(session.videoSizeText),
                             if (abs(session.speed - 1f) > 0.001f) formatSpeedLabel(session.speed) else null,
-                            episodeName.ifBlank { null },
                         ).joinToString("  ·  ")
                         if (metaLine.isNotBlank()) {
                             Text(
@@ -2445,27 +2451,40 @@ private fun GestureHudView(hud: GestureHud) {
 private fun PlaybackParamsOsd(
     session: PlayerSession,
     safeInsets: WindowInsets,
+    fullscreen: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val rows = session.playbackParamRows()
     if (rows.isEmpty()) return
     val fontSize = (session.osdFontSize - 1).coerceAtLeast(8)
     val config = LocalConfiguration.current
+    val scrollState = rememberScrollState()
     // 横屏向右扩展到屏宽 62%（封顶 560dp），长行尽量完整；竖屏贴满可用宽
     val maxWidth = if (config.screenWidthDp > config.screenHeightDp) {
         minOf(560.dp, (config.screenWidthDp * 0.62f).dp)
     } else {
         (config.screenWidthDp - 24).dp
     }
-    Column(
-        modifier
-            .windowInsetsPadding(safeInsets)
-            // 固定锚点：菜单栏唤出/消失都不动，不再下移避让再上移
-            .padding(start = 12.dp, top = 58.dp, end = 12.dp)
-            .widthIn(max = maxWidth)
-            .heightIn(max = 480.dp)
-            .clipToBounds(),
-    ) {
+    // 固定锚点：菜单栏唤出/消失都不动。顶栏去掉集名副标题后变矮，全屏锚点 58→52dp；
+    // 详情小窗顶栏高 44dp，锚点 48dp，且高度只占顶栏与底部进度/控制区之间，
+    // 超出的行在 OSD 内部滚动，不再压到进度条和视频底边。
+    val topPadding = if (fullscreen) 52.dp else 48.dp
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
+        val maxOsdHeight = if (fullscreen) {
+            480.dp
+        } else {
+            (maxHeight - topPadding - 48.dp).coerceAtLeast(0.dp)
+        }
+        Column(
+            Modifier
+                .align(Alignment.TopStart)
+                .windowInsetsPadding(safeInsets)
+                .padding(start = 12.dp, top = topPadding, end = 12.dp)
+                .widthIn(max = maxWidth)
+                .heightIn(max = maxOsdHeight)
+                .then(if (fullscreen) Modifier else Modifier.verticalScroll(scrollState))
+                .clipToBounds(),
+        ) {
         rows.forEach { (label, value) ->
             Row {
                 Text(
@@ -2489,6 +2508,7 @@ private fun PlaybackParamsOsd(
                     modifier = Modifier.weight(1f, fill = false),
                 )
             }
+        }
         }
     }
 }
