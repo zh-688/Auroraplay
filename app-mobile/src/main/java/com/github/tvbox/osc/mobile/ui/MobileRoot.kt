@@ -595,6 +595,81 @@ fun MobileRoot() {
     }
 
     Box(Modifier.fillMaxSize()) {
+        // 横屏：底栏换成左侧竖向导航，Tab 页内容整体右移让出导航栏（背景仍铺满）
+        val shellWindow = windowLayout()
+        val customNav = navigationConfig.enabled
+        val shellLandscape = if (!customNav) shellWindow.landscape else when (navigationConfig.position) {
+            NavPosition.AUTO -> shellWindow.landscape || shellWindow.wide
+            NavPosition.BOTTOM -> false
+            NavPosition.SIDE -> shellWindow.wide || shellWindow.landscape
+        }
+        var hideAppNavigation by remember(tab.key) { mutableStateOf(false) }
+        val setAppNavigationHidden: (Boolean) -> Unit = remember(tab.key) {
+            { hidden -> hideAppNavigation = hidden }
+        }
+        val density = LocalDensity.current
+        val imeVisible = WindowInsets.ime.getBottom(density) > 0
+        // 历史/收藏与 Tab 页共用导航栏（高亮对应项），进这两页导航不消失
+        val navPage = page == Page.Tabs || page == Page.History || page == Page.Favorite
+        val showNav = navPage && !imeVisible &&
+            !(page == Page.Tabs && homeSubPage && tab == Tab.Home) &&
+            (page != Page.Tabs || !hideAppNavigation)
+        val endRail = customNav && navigationConfig.railOnRight
+        val railSize = if (customNav) navigationConfig.railWidthDp.dp else NavRailWidth
+        val railInset = if (shellLandscape && showNav && !endRail) railSize + safeStartInset(ignoreVisibility = true) else 0.dp
+        val railEndInset = if (shellLandscape && showNav && endRail) railSize + safeEndInset(ignoreVisibility = true) else 0.dp
+        // 首页一直保留在详情下方，安全区不随覆盖层隐藏/显示系统栏而跳变。
+        val systemBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+        val actualBarHeight = navigationBarHeight(navigationConfig)
+        val navigationBottomGap = if (navigationConfig.layout == NavLayout.DOCKED) 0.dp else navigationConfig.bottomGapDp.dp
+        val bottomInset = if (!customNav) null else if (!showNav || shellLandscape) {
+            systemBottom + 16.dp
+        } else actualBarHeight + navigationBottomGap + systemBottom + 16.dp
+        var navScrolledAway by remember(tab.key, showNav, shellLandscape, navigationConfig.hideOnScroll) { mutableStateOf(false) }
+        val touchExploration = (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)
+            ?.isTouchExplorationEnabled == true
+        val hideOnScroll = customNav && navigationConfig.hideOnScroll && !shellLandscape && !touchExploration
+        val scrollThreshold = with(density) { 32.dp.toPx() }
+        val navScrollConnection = remember(hideOnScroll, scrollThreshold, tab.key, showNav, shellLandscape) {
+            object : NestedScrollConnection {
+                var distance = 0f
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (!hideOnScroll || source != NestedScrollSource.UserInput) return Offset.Zero
+                    if (available.y != 0f && consumed.y == 0f) {
+                        navScrolledAway = false
+                        distance = 0f
+                    } else if (consumed.y != 0f) {
+                        if (distance * consumed.y < 0f) distance = 0f
+                        distance += consumed.y
+                        if (kotlin.math.abs(distance) > scrollThreshold) {
+                            navScrolledAway = distance < 0f
+                            distance = 0f
+                        }
+                    }
+                    return Offset.Zero
+                }
+                override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                    if (available.y != 0f) navScrolledAway = false
+                    return Velocity.Zero
+                }
+            }
+        }
+        val selectNavigation: (String) -> Unit = { key ->
+            startupNavigationResolved = true
+            Tab.all.firstOrNull { it.key == key }?.let { target ->
+                if (page == Page.Tabs && target == tab && customNav && navigationConfig.reselectScrollTop) {
+                    NavigationScrollRequests.request(key)
+                } else {
+                    if (page != Page.Tabs) navForward = false
+                    tab = target
+                    page = Page.Tabs
+                }
+                navScrolledAway = false
+            }
+        }
+        LaunchedEffect(page) {
+            if (page == Page.History || page == Page.Favorite) navScrolledAway = false
+        }
         // 系统转场的 96dp 位移（按当前密度换算）
         val detailSystemOffsetPx = with(LocalDensity.current) { 96.dp.roundToPx() }
         // 分场景动画：详情 / 设置子页 / 其余二级页各选各的，默认与原来一致
@@ -619,71 +694,6 @@ fun MobileRoot() {
                 Modifier.fillMaxSize(),
                 hazeState = hazeState,
             ) {
-                // 横屏：底栏换成左侧竖向导航，Tab 页内容整体右移让出导航栏（背景仍铺满）
-                val shellWindow = windowLayout()
-                val customNav = navigationConfig.enabled
-                val shellLandscape = if (!customNav) shellWindow.landscape else when (navigationConfig.position) {
-                    NavPosition.AUTO -> shellWindow.landscape || shellWindow.wide
-                    NavPosition.BOTTOM -> false
-                    NavPosition.SIDE -> shellWindow.wide || shellWindow.landscape
-                }
-                var hideAppNavigation by remember(tab.key) { mutableStateOf(false) }
-                val setAppNavigationHidden: (Boolean) -> Unit = remember(tab.key) {
-                    { hidden -> hideAppNavigation = hidden }
-                }
-                val density = LocalDensity.current
-                val imeVisible = WindowInsets.ime.getBottom(density) > 0
-                val showNav = !imeVisible &&
-                    !(homeSubPage && tab == Tab.Home) && !hideAppNavigation
-                val endRail = customNav && navigationConfig.railOnRight
-                val railSize = if (customNav) navigationConfig.railWidthDp.dp else NavRailWidth
-                val railInset = if (shellLandscape && showNav && !endRail) railSize + safeStartInset(ignoreVisibility = true) else 0.dp
-                val railEndInset = if (shellLandscape && showNav && endRail) railSize + safeEndInset(ignoreVisibility = true) else 0.dp
-                // 首页一直保留在详情下方，安全区不随覆盖层隐藏/显示系统栏而跳变。
-                val systemBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
-                val actualBarHeight = navigationBarHeight(navigationConfig)
-                val navigationBottomGap = if (navigationConfig.layout == NavLayout.DOCKED) 0.dp else navigationConfig.bottomGapDp.dp
-                val bottomInset = if (!customNav) null else if (!showNav || shellLandscape) {
-                    systemBottom + 16.dp
-                } else actualBarHeight + navigationBottomGap + systemBottom + 16.dp
-                var navScrolledAway by remember(tab.key, showNav, shellLandscape, navigationConfig.hideOnScroll) { mutableStateOf(false) }
-                val touchExploration = (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)
-                    ?.isTouchExplorationEnabled == true
-                val hideOnScroll = customNav && navigationConfig.hideOnScroll && !shellLandscape && !touchExploration
-                val scrollThreshold = with(density) { 32.dp.toPx() }
-                val navScrollConnection = remember(hideOnScroll, scrollThreshold, tab.key, showNav, shellLandscape) {
-                    object : NestedScrollConnection {
-                        var distance = 0f
-                        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                            if (!hideOnScroll || source != NestedScrollSource.UserInput) return Offset.Zero
-                            if (available.y != 0f && consumed.y == 0f) {
-                                navScrolledAway = false
-                                distance = 0f
-                            } else if (consumed.y != 0f) {
-                                if (distance * consumed.y < 0f) distance = 0f
-                                distance += consumed.y
-                                if (kotlin.math.abs(distance) > scrollThreshold) {
-                                    navScrolledAway = distance < 0f
-                                    distance = 0f
-                                }
-                            }
-                            return Offset.Zero
-                        }
-                        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                            if (available.y != 0f) navScrolledAway = false
-                            return Velocity.Zero
-                        }
-                    }
-                }
-                val selectNavigation: (String) -> Unit = { key ->
-                    startupNavigationResolved = true
-                    Tab.all.firstOrNull { it.key == key }?.let { target ->
-                        if (target == tab && customNav && navigationConfig.reselectScrollTop) {
-                            NavigationScrollRequests.request(key)
-                        } else tab = target
-                        navScrolledAway = false
-                    }
-                }
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.github.tvbox.osc.mobile.ui.adaptive.LocalNavRailInset provides railInset,
                     LocalNavRailEndInset provides railEndInset,
@@ -846,69 +856,6 @@ fun MobileRoot() {
                     // 玻璃胶囊后面才不会出现硬切线
                 }
 
-                if (customNav && showNav) {
-                    val visibilityDuration = if (LocalThemeConfig.current.motion == MotionSpeed.OFF) 0 else when (navigationConfig.motion) {
-                        NavMotion.OFF -> 0
-                        NavMotion.SOFT -> 360
-                        NavMotion.STANDARD -> 260
-                        NavMotion.LIVELY -> 180
-                        NavMotion.FOLLOW -> AppMotion.Duration
-                    }
-                    AnimatedVisibility(
-                        visible = !navScrolledAway,
-                        modifier = Modifier.align(if (shellLandscape) {
-                            if (endRail) Alignment.CenterEnd else Alignment.CenterStart
-                        } else Alignment.BottomCenter),
-                        enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(visibilityDuration)) { it } +
-                            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(visibilityDuration)),
-                        exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(visibilityDuration)) { it } +
-                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(visibilityDuration)),
-                    ) {
-                    SharedNavigationBar(
-                        items = navigationItems,
-                        selectedKey = tab.key,
-                        config = navigationConfig,
-                        hazeState = hazeState,
-                        onSelect = selectNavigation,
-                        vertical = shellLandscape,
-                        onEdit = { navForward = true; page = Page.NavigationSetting },
-                        onQuickAction = { action ->
-                            navForward = true
-                            when (action) {
-                                NavQuickAction.SEARCH -> { searchVm.clearInput(); page = Page.Search }
-                                NavQuickAction.HISTORY -> { libraryVm.loadHistory(); page = Page.History }
-                                NavQuickAction.FAVORITES -> { libraryVm.loadFavorites(); page = Page.Favorite }
-                            }
-                        },
-                        // 贴底：不让出系统导航条，底色铺到屏幕最底下，按钮在栏内自己让开（以前整条栏被抬起来，下面露一道缝）
-                        dockedInset = if (!shellLandscape && navigationConfig.layout == NavLayout.DOCKED) systemBottom else 0.dp,
-                        // 贴底外形的宽屏侧栏：从屏幕顶到底贴边一整条，底色铺进状态栏、导航条和挖孔那一侧
-                        dockedRail = if (shellLandscape && navigationConfig.layout == NavLayout.DOCKED) androidx.compose.foundation.layout.PaddingValues(
-                            start = if (!endRail) safeStartInset(ignoreVisibility = true) else 0.dp,
-                            end = if (endRail) safeEndInset(ignoreVisibility = true) else 0.dp,
-                            top = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding(),
-                            bottom = systemBottom,
-                        ) else androidx.compose.foundation.layout.PaddingValues(0.dp),
-                        modifier = if (shellLandscape && navigationConfig.layout == NavLayout.DOCKED) Modifier.fillMaxHeight()
-                        else if (shellLandscape) Modifier
-                            .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
-                            .padding(start = if (!endRail) safeStartInset(ignoreVisibility = true) else 0.dp, end = if (endRail) safeEndInset(ignoreVisibility = true) else 0.dp)
-                            .padding(vertical = 8.dp)
-                        else if (navigationConfig.layout == NavLayout.DOCKED) Modifier
-                        else Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(bottom = navigationBottomGap),
-                    )
-                    }
-                } else if (!customNav && showNav && shellLandscape) SideNavRail(
-                    hazeState = hazeState,
-                    current = tab,
-                    onSelect = { startupNavigationResolved = true; tab = it },
-                    modifier = Modifier.align(Alignment.CenterStart),
-                ) else if (!customNav && showNav) BottomNavBar(
-                    hazeState = hazeState,
-                    current = tab,
-                    onSelect = { startupNavigationResolved = true; tab = it },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
                 if (tab == Tab.Home && !homeSubPage && !imeVisible &&
                     !showApiPicker) {
                     val starState = com.github.tvbox.osc.mobile.plugins.rememberOpenSourceStarState()
@@ -1153,34 +1100,107 @@ fun MobileRoot() {
                 )
             }
 
-            Page.Favorite -> WallpaperBackground(Modifier.fillMaxSize()) {
-                com.github.tvbox.osc.mobile.ui.library.FavoriteScreen(
-                    vm = libraryVm,
-                    onBack = {
-                        navForward = false
-                        page = Page.Tabs
-                    },
-                    onOpenItem = { openLibraryItem(it) },
-                )
+            Page.Favorite -> WallpaperBackground(Modifier.fillMaxSize(), hazeState = hazeState) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(start = railInset, end = railEndInset)
+                        .hazeSource(hazeState),
+                ) {
+                    com.github.tvbox.osc.mobile.ui.library.FavoriteScreen(
+                        vm = libraryVm,
+                        onOpenItem = { openLibraryItem(it) },
+                    )
+                }
             }
 
             Page.History -> androidx.compose.runtime.key(activeApiUrl) {
-                WallpaperBackground(Modifier.fillMaxSize()) {
-                    com.github.tvbox.osc.mobile.ui.library.HistoryScreen(
-                        vm = libraryVm,
-                        historyApi = activeApiUrl.trim(),
-                        onBack = {
-                            navForward = false
-                            page = Page.Tabs
-                        },
-                        onOpenHistory = { openLibraryItem(it.vodItem, it) },
-                    )
+                WallpaperBackground(Modifier.fillMaxSize(), hazeState = hazeState) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(start = railInset, end = railEndInset)
+                            .hazeSource(hazeState),
+                    ) {
+                        com.github.tvbox.osc.mobile.ui.library.HistoryScreen(
+                            vm = libraryVm,
+                            historyApi = activeApiUrl.trim(),
+                            onOpenHistory = { openLibraryItem(it.vodItem, it) },
+                        )
+                    }
                 }
             }
         }
             }
         }
 
+        if (customNav && showNav) {
+            val visibilityDuration = if (LocalThemeConfig.current.motion == MotionSpeed.OFF) 0 else when (navigationConfig.motion) {
+                NavMotion.OFF -> 0
+                NavMotion.SOFT -> 360
+                NavMotion.STANDARD -> 260
+                NavMotion.LIVELY -> 180
+                NavMotion.FOLLOW -> AppMotion.Duration
+            }
+            AnimatedVisibility(
+                visible = !navScrolledAway || page != Page.Tabs,
+                modifier = Modifier.align(if (shellLandscape) {
+                    if (endRail) Alignment.CenterEnd else Alignment.CenterStart
+                } else Alignment.BottomCenter),
+                enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(visibilityDuration)) { it } +
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(visibilityDuration)),
+                exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(visibilityDuration)) { it } +
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(visibilityDuration)),
+            ) {
+            SharedNavigationBar(
+                items = navigationItems,
+                selectedKey = when (page) {
+                    Page.History -> "history"
+                    Page.Favorite -> "favorites"
+                    else -> tab.key
+                },
+                config = navigationConfig,
+                hazeState = hazeState,
+                onSelect = selectNavigation,
+                vertical = shellLandscape,
+                onEdit = { navForward = true; page = Page.NavigationSetting },
+                onQuickAction = { action ->
+                    navForward = true
+                    when (action) {
+                        NavQuickAction.SEARCH -> { searchVm.clearInput(); page = Page.Search }
+                        NavQuickAction.HISTORY -> if (page != Page.History) { libraryVm.loadHistory(); page = Page.History }
+                        NavQuickAction.FAVORITES -> if (page != Page.Favorite) { libraryVm.loadFavorites(); page = Page.Favorite }
+                    }
+                },
+                // 贴底：不让出系统导航条，底色铺到屏幕最底下，按钮在栏内自己让开（以前整条栏被抬起来，下面露一道缝）
+                dockedInset = if (!shellLandscape && navigationConfig.layout == NavLayout.DOCKED) systemBottom else 0.dp,
+                // 贴底外形的宽屏侧栏：从屏幕顶到底贴边一整条，底色铺进状态栏、导航条和挖孔那一侧
+                dockedRail = if (shellLandscape && navigationConfig.layout == NavLayout.DOCKED) androidx.compose.foundation.layout.PaddingValues(
+                    start = if (!endRail) safeStartInset(ignoreVisibility = true) else 0.dp,
+                    end = if (endRail) safeEndInset(ignoreVisibility = true) else 0.dp,
+                    top = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding(),
+                    bottom = systemBottom,
+                ) else androidx.compose.foundation.layout.PaddingValues(0.dp),
+                modifier = if (shellLandscape && navigationConfig.layout == NavLayout.DOCKED) Modifier.fillMaxHeight()
+                else if (shellLandscape) Modifier
+                    .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
+                    .padding(start = if (!endRail) safeStartInset(ignoreVisibility = true) else 0.dp, end = if (endRail) safeEndInset(ignoreVisibility = true) else 0.dp)
+                    .padding(vertical = 8.dp)
+                else if (navigationConfig.layout == NavLayout.DOCKED) Modifier
+                else Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(bottom = navigationBottomGap),
+            )
+            }
+        } else if (!customNav && showNav && shellLandscape) SideNavRail(
+            hazeState = hazeState,
+            current = tab,
+            onSelect = { startupNavigationResolved = true; if (page != Page.Tabs) navForward = false; tab = it; page = Page.Tabs },
+            modifier = Modifier.align(Alignment.CenterStart),
+        ) else if (!customNav && showNav) BottomNavBar(
+            hazeState = hazeState,
+            current = tab,
+            onSelect = { startupNavigationResolved = true; if (page != Page.Tabs) navForward = false; tab = it; page = Page.Tabs },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
         // 悬浮实时日志球：挂在这个根 Box 的最后一个子项，保证盖在任意页面之上；
         // 开关关着时函数内部直接 return，不占用任何测量/绘制开销。
         com.github.tvbox.osc.mobile.ui.settings.FloatingLogOverlayHost(

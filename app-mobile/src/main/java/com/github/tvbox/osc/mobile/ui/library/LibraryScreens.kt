@@ -16,10 +16,9 @@ import com.github.tvbox.osc.mobile.data.VodItem
 @Composable
 fun FavoriteScreen(
     vm: LibraryViewModel,
-    onBack: () -> Unit,
     onOpenItem: (VodItem) -> Unit,
 ) {
-    CinemaFavoriteScreen(vm, onBack, onOpenItem)
+    CinemaFavoriteScreen(vm, onOpenItem)
 }
 
 /**
@@ -29,14 +28,13 @@ fun FavoriteScreen(
 @Composable
 fun HistoryScreen(
     vm: LibraryViewModel,
-    onBack: () -> Unit,
     onOpenHistory: (HistoryItem) -> Unit,
     historyApi: String = RoomDataManger.currentHistoryApi(),
 ) {
     val state by vm.state.collectAsState()
     // 历史改为进页面才订阅（冷启动不预加载）；接口切换时这里按新接口重新订阅。
     LaunchedEffect(historyApi) { vm.loadHistory(historyApi) }
-    if (state.historyApi == historyApi) CinemaHistoryScreen(vm, onBack, onOpenHistory)
+    if (state.historyApi == historyApi) CinemaHistoryScreen(vm, onOpenHistory)
 }
 
 /** 相对时间：X天前 / X小时前 / X分钟前 / 刚刚 */
