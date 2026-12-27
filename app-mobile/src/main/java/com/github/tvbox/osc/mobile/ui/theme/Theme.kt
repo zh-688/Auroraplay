@@ -1,6 +1,5 @@
 package com.github.tvbox.osc.mobile.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -119,7 +118,7 @@ fun ThemeConfig.isDark(): Boolean = when (mode) {
 fun KoreplayTheme(config: ThemeConfig = ThemeConfig(), content: @Composable () -> Unit) {
     val context = LocalContext.current
     val dark = config.isDark()
-    val dynamic = config.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val dynamic = config.dynamicColor
     val tones = remember(config.accent, dynamic, context) {
         if (dynamic) {
             val l = dynamicLightColorScheme(context)

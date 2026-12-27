@@ -1,6 +1,5 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
-import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -246,9 +245,6 @@ internal fun NavigationGlassPanel(c: NavigationConfig, dark: Boolean, currentDar
     NavSection("材质") {
         NavChoices("背景材质", NavMaterial.entries.map { it to it.label }, c.material, { v -> changeNav { it.copy(material = v) } },
             hint = "纯色、渐变之外都可以继续调玻璃参数", divider = false)
-        if (c.material == NavMaterial.LIQUID && Build.VERSION.SDK_INT < 33) {
-            NavEmpty("当前设备使用磨砂与光影效果，折射和色散配置会保留供支持的设备使用。")
-        }
         if (c.material == NavMaterial.LIQUID && c.layout == NavLayout.ISLANDS) {
             NavEmpty("分离按钮使用共享磨砂与光影，兼顾清晰度和流畅度。完整折射可搭配悬浮圆角、胶囊或分体导航。")
         }

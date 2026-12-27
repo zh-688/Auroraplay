@@ -38,7 +38,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
@@ -74,7 +73,7 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 /*
  * 设置里的表单弹窗（新增接口……）：一套统一的高级感外观。
  *
- * - 大圆角卡片 + 顶部一层强调色的淡光晕，头部是彩色图标块 + 标题 + 一句说明，右上角关闭；
+ * - 大圆角卡片 + 顶部一层强调色的淡光晕，头部是彩色图标块 + 标题 + 一句说明；
  * - 输入框是「标签在上、浅色填充、聚焦时强调色描边」，错误直接写在框下面，不再弹 Toast；
  * - 底部两颗等高大按钮：次要「取消」+ 主要「保存」，保存中按钮里转圈；
  * - 宽度最多 520dp 居中（平板横屏不会被拉成一长条），内容超高时中间滚动、头尾固定，键盘弹出时整体让开。
@@ -97,7 +96,7 @@ fun SettingsFormDialog(
     loadingText: String? = null,
     /** null = 只有一颗确认按钮（信息类弹窗：关于、免责声明） */
     dismissText: String? = "取消",
-    /** 换掉默认的「图标 + 标题 + 说明」头部（关于页的应用图标头图）；右上角关闭按钮照常保留 */
+    /** 换掉默认的「图标 + 标题 + 说明」头部（关于页的应用图标头图） */
     header: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -126,7 +125,7 @@ fun SettingsFormDialog(
                 ) {
                     // 头部
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 22.dp, end = 10.dp, top = if (header != null) 10.dp else 22.dp, bottom = 6.dp),
+                        Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = if (header != null) 10.dp else 22.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.Top,
                     ) {
                         if (header != null) {
@@ -141,15 +140,6 @@ fun SettingsFormDialog(
                                     Text(subtitle, fontSize = 12.5.sp, lineHeight = 17.sp, color = scheme.onSurfaceVariant)
                                 }
                             }
-                        }
-                        Box(
-                            Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(50))
-                                .clickable(enabled = !loading, onClick = onDismiss),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Rounded.Close, "关闭", tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                         }
                     }
                     // 表单（超高时只有这里滚动）：下面还有内容时底部渐隐、按钮上方出一条分隔线，不会被硬切一刀

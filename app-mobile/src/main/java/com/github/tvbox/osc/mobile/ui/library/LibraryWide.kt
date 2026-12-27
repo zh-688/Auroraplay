@@ -1,6 +1,5 @@
 package com.github.tvbox.osc.mobile.ui.library
 
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -48,6 +47,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -149,7 +149,7 @@ import kotlin.math.sign
 // ================================================================ 入口
 
 @Composable
-internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryItem) -> Unit) {
+internal fun CinemaHistoryScreen(vm: LibraryViewModel, onBack: () -> Unit, onOpenHistory: (HistoryItem) -> Unit) {
     val state by vm.state.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, vm) {
@@ -215,7 +215,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
         query = query,
         onQuery = { query = it },
         searchHint = "搜索看过的影片",
-
+        onBack = onBack,
         onToggleEdit = { editing = !editing; selected = emptySet() },
         onClearAll = { confirmClear = true },
         selectedCount = selected.size,
@@ -368,7 +368,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
 }
 
 @Composable
-internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) -> Unit) {
+internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onBack: () -> Unit, onOpenItem: (VodItem) -> Unit) {
     val state by vm.state.collectAsState()
     LaunchedEffect(Unit) { vm.loadFavorites() }
     val haptic = LocalHapticFeedback.current
@@ -441,7 +441,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
         query = query,
         onQuery = { query = it },
         searchHint = "搜索收藏的影片",
-
+        onBack = onBack,
         onToggleEdit = { editing = !editing; selected = emptySet() },
         onClearAll = { confirmClear = true },
         selectedCount = selected.size,
@@ -617,7 +617,7 @@ private fun CinemaScaffold(
     query: String,
     onQuery: (String) -> Unit,
     searchHint: String,
-
+    onBack: () -> Unit,
     onToggleEdit: () -> Unit,
     onClearAll: () -> Unit,
     selectedCount: Int,
@@ -703,7 +703,7 @@ private fun CinemaScaffold(
                 portrait = m.portrait,
                 gutter = m.gutter,
                 statusTop = statusTop,
-
+                onBack = onBack,
                 onToggleEdit = onToggleEdit,
                 onClearAll = onClearAll,
             )
@@ -725,7 +725,6 @@ private fun AmbientBackdrop(pic: String?, collapse: State<Float>, portrait: Bool
     val bg = scheme.background
     val accent = scheme.primary
     val dark = bg.luminance() < 0.4f
-    val blurOk = Build.VERSION.SDK_INT >= 31
     val drift = rememberInfiniteTransition(label = "ambientDrift")
     val t by drift.animateFloat(
         initialValue = 0f,
@@ -736,8 +735,7 @@ private fun AmbientBackdrop(pic: String?, collapse: State<Float>, portrait: Bool
     Crossfade(targetState = pic, animationSpec = tween(900), label = "ambient") { url ->
         if (!url.isNullOrBlank()) {
             AsyncImage(
-                // 低于 Android 12 没有实时模糊：解码成极小的图再拉大，本身就是柔的
-                model = rememberPicModel(url, sizePx = if (blurOk) 120 else 28),
+                model = rememberPicModel(url, sizePx = 120),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -750,7 +748,7 @@ private fun AmbientBackdrop(pic: String?, collapse: State<Float>, portrait: Bool
                         translationY = (0.5f - t) * size.height * 0.03f
                         alpha = 1f
                     }
-                    .then(if (blurOk) Modifier.blur(80.dp) else Modifier),
+                    .blur(80.dp),
             )
         }
     }
@@ -818,7 +816,7 @@ private fun BoxScope.CinemaTopBar(
     portrait: Boolean,
     gutter: Dp,
     statusTop: Dp,
-
+    onBack: () -> Unit,
     onToggleEdit: () -> Unit,
     onClearAll: () -> Unit,
 ) {
@@ -845,9 +843,11 @@ private fun BoxScope.CinemaTopBar(
                 .fillMaxWidth()
                 .height(TopBarHeight)
                 .horizontalSafePadding()
-                .padding(start = gutter, end = gutter - 6.dp),
+                .padding(start = gutter - 6.dp, end = gutter - 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            GlassIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "返回", onBack)
+            Spacer(Modifier.width(14.dp))
             var searchOpen by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
             val searchWidth by animateDpAsState(
                 if (searchOpen) (if (compact) 220.dp else 280.dp) else 44.dp,
@@ -901,7 +901,7 @@ private fun BoxScope.SelectionDock(visible: Boolean, count: Int, total: Int, onS
     val scheme = MaterialTheme.colorScheme
     AnimatedVisibility(
         visible = visible,
-        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp),
+        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 22.dp),
         enter = slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it * 2 } + fadeIn(tween(220)),
         exit = slideOutVertically(tween(240)) { it * 2 } + fadeOut(tween(160)),
     ) {
@@ -1620,14 +1620,14 @@ private fun UpNextCard(item: HistoryItem, compact: Boolean, onClick: () -> Unit)
     ) {
         if (!pic.isNullOrBlank()) {
             AsyncImage(
-                model = rememberPicModel(pic, sizePx = if (Build.VERSION.SDK_INT >= 31) 240 else 48),
+                model = rememberPicModel(pic, sizePx = 240),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 alignment = BiasAlignment(0f, -0.3f),
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { scaleX = 1.35f; scaleY = 1.35f }
-                    .then(if (Build.VERSION.SDK_INT >= 31) Modifier.blur(26.dp) else Modifier),
+                    .blur(26.dp),
             )
         }
         Box(

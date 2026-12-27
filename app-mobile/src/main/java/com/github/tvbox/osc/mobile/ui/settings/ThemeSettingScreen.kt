@@ -2,7 +2,6 @@ package com.github.tvbox.osc.mobile.ui.settings
 
 import com.github.tvbox.osc.mobile.ui.AppToast
 
-import android.os.Build
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -92,7 +91,7 @@ import com.github.tvbox.osc.mobile.ui.theme.toHexColor
 
 /** 设置页入口副标题：强调色名 · 外观模式 */
 fun themeSubtitle(config: ThemeConfig): String {
-    val accent = if (config.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val accent = if (config.dynamicColor) {
         "壁纸取色"
     } else {
         AccentPresets.nameOf(config.accent) ?: config.accent.toHexColor()
@@ -116,8 +115,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val config by ThemeState.config.collectAsStateWithLifecycle()
     val detailTitleSize = config.detailTitleSizeSp ?: 16
-    val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val dynamicOn = config.dynamicColor && dynamicSupported
+    val dynamicOn = config.dynamicColor
 
     var pickerInitial by remember { mutableStateOf<Int?>(null) }
     var scenePicker by remember { mutableStateOf<MotionScene?>(null) }
@@ -230,16 +228,14 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             aside = previewAside,
         ) {
         SettingsGroup("强调色") {
-            if (dynamicSupported) {
-                SettingsSwitchRow(
-                    title = "跟随系统壁纸取色",
-                    icon = Icons.Rounded.AutoAwesome,
-                    iconColor = SettingsTint.Purple,
-                    subtitle = "根据桌面壁纸自动生成强调色",
-                    checked = config.dynamicColor,
-                    onCheckedChange = { on -> ThemeState.update { it.copy(dynamicColor = on) } },
-                )
-            }
+            SettingsSwitchRow(
+                title = "跟随系统壁纸取色",
+                icon = Icons.Rounded.AutoAwesome,
+                iconColor = SettingsTint.Purple,
+                subtitle = "根据桌面壁纸自动生成强调色",
+                checked = config.dynamicColor,
+                onCheckedChange = { on -> ThemeState.update { it.copy(dynamicColor = on) } },
+            )
             SettingsBlock(divider = config.customColors.isNotEmpty()) {
                 FlowRow(
                     Modifier.fillMaxWidth().alpha(if (dynamicOn) 0.45f else 1f),

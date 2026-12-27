@@ -58,9 +58,8 @@ fun GlassSurface(
  * 深色底上的关键和浅色不同：玻璃要比背景**更暗**才有浮层感，
  * 所以 tint 用低透明度近黑，specular 和 ambientResponse 都要压住，否则整片发灰。
  *
- * Haze 2.0.1 的折射着色器只在 Android 13+（API 33）跑；更低版本它的兜底只画色调、高光和边，
- * **完全不模糊**，看上去就是一片透明。所以 13 以下这里改走 [hazeBlur] 真磨砂，
- * 再手绘玻璃的上缘高光、渐变描边和底部压暗，观感仍是一块有厚度的玻璃。
+ * minSdk 35 起折射着色器必跑；再手绘玻璃的上缘高光、渐变描边和底部压暗，
+ * 观感仍是一块有厚度的玻璃。
  * 成本明显高于 [GlassSurface]，同屏控制在 1-2 个。
  */
 @Composable
@@ -77,33 +76,20 @@ fun LiquidGlass(
     light: Boolean = tint.luminance() > 0.5f,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val refraction = android.os.Build.VERSION.SDK_INT >= 33
-    val material = if (refraction) {
-        val style = GlassStyle.regular.then {
-            shape(shape)
-            tint(tint)
-            specularIntensity(specularIntensity)
-            ambientResponse(ambientResponse)
-            chromaticAberrationStrength(chromaticAberration)
-            edgeShadow(Color.Black.copy(alpha = if (light) 0.10f else 0.22f))
-        }
-        Modifier.hazeGlass(
-            input = HazeInput.Backdrop(hazeState),
-            style = style,
-            performanceMode = HazePerformanceMode.Default,
-            interactionSource = interactionSource,
-        )
-    } else {
-        Modifier.hazeBlur(
-            input = HazeInput.Backdrop(hazeState),
-            style = HazeBlurStyle {
-                blurRadius(26.dp)
-                // 磨砂层比折射版更实一点，否则低端机上背景太花
-                colorEffects(listOf(HazeColorEffect.tint(tint.copy(alpha = (tint.alpha + 0.12f).coerceAtMost(0.9f)))))
-            },
-            performanceMode = HazePerformanceMode.Default,
-        )
+    val style = GlassStyle.regular.then {
+        shape(shape)
+        tint(tint)
+        specularIntensity(specularIntensity)
+        ambientResponse(ambientResponse)
+        chromaticAberrationStrength(chromaticAberration)
+        edgeShadow(Color.Black.copy(alpha = if (light) 0.10f else 0.22f))
     }
+    val material = Modifier.hazeGlass(
+        input = HazeInput.Backdrop(hazeState),
+        style = style,
+        performanceMode = HazePerformanceMode.Default,
+        interactionSource = interactionSource,
+    )
     Box(
         modifier = modifier
             .clip(shape)

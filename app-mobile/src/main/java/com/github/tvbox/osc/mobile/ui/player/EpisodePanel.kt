@@ -36,7 +36,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.VerticalAlignBottom
@@ -188,7 +187,6 @@ internal fun EpisodePanel(
             ToolbarIcon(Icons.Rounded.VerticalAlignBottom, "跳至底部") { paging.jumpTo(episodes.lastIndex) }
             ToolbarIcon(Icons.Rounded.MyLocation, "跳至当前") { paging.jumpTo(paging.currentPosition) }
             toolbarActions()
-            if (!hasSheetHeader) ToolbarIcon(Icons.Rounded.Close, "关闭", tint = scheme.onSurfaceVariant, onClick = onDismiss)
         }
 
         if (compactControls) {

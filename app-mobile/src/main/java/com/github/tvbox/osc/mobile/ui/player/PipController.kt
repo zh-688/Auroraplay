@@ -15,7 +15,6 @@ import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.graphics.drawable.Icon
 import android.net.Uri
-import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import android.util.Rational
@@ -31,8 +30,7 @@ import kotlin.math.roundToInt
  * 画中画统一入口：点播播放器起播后登记为 [Target]，这里负责
  * 小窗参数（比例、起始区域、控制按钮）、自动进入和小窗按钮回调。
  *
- * 自动画中画：Android 12+ 交给系统 setAutoEnterEnabled（上滑回桌面有过渡动画），
- * 更低版本在 MainActivity.onUserLeaveHint 里手动进入。
+ * 自动画中画：交给系统 setAutoEnterEnabled（上滑回桌面有过渡动画）。
  */
 object PipController {
 
@@ -169,13 +167,6 @@ object PipController {
         return ok
     }
 
-    /** Android 12 以下的自动画中画：用户主动离开（回桌面/切应用）时进入 */
-    fun onUserLeaveHint(activity: Activity) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return
-        if (!shouldAutoEnter() || activity.isInPictureInPictureMode || !isSupported(activity)) return
-        runCatching { activity.enterPictureInPictureMode(buildParams(activity)) }
-    }
-
     private fun shouldAutoEnter(): Boolean =
         PlaybackPrefs.autoPip && target?.playing?.invoke() == true
 
@@ -192,11 +183,9 @@ object PipController {
                 builder.setSourceRectHint(rect)
             }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            builder.setAutoEnterEnabled(shouldAutoEnter())
-            // 视频内容不需要无缝缩放，关掉可避免缩放时画面拉伸闪烁
-            builder.setSeamlessResizeEnabled(false)
-        }
+        builder.setAutoEnterEnabled(shouldAutoEnter())
+        // 视频内容不需要无缝缩放，关掉可避免缩放时画面拉伸闪烁
+        builder.setSeamlessResizeEnabled(false)
         return builder.build()
     }
 

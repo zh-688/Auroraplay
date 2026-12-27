@@ -8,7 +8,6 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -115,7 +114,6 @@ internal fun PlayerSettingsPanel(
                 PanelChip("听视频", session.audioOnly) { session.toggleAudioOnly() }
                 PanelChip("后台播放", session.backgroundPlayback) {
                     if (!session.backgroundPlayback &&
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                         ContextCompat.checkSelfPermission(panelContext, Manifest.permission.POST_NOTIFICATIONS) !=
                         PackageManager.PERMISSION_GRANTED
                     ) {

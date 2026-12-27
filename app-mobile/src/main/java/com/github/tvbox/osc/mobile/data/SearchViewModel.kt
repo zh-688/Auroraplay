@@ -1,6 +1,5 @@
 package com.github.tvbox.osc.mobile.data
 
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.LiveData
@@ -872,8 +871,8 @@ class SearchViewModel : ViewModel() {
         private const val SEARCH_BATCH_SIZE = 6
         private const val SEARCH_ADVANCE_MILLIS = 3_000L
         private const val SEARCH_SITE_TIMEOUT_MILLIS = 15_000L
-        // minSdk 30 起下限即 18 线程，旧 else->12 分支已删
-        private val SEARCH_MAX_THREADS = if (Build.VERSION.SDK_INT >= 35) 24 else 18
+        // minSdk 35 起固定 24 线程
+        private const val SEARCH_MAX_THREADS = 24
     }
 }
 

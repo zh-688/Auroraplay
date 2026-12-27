@@ -2,7 +2,6 @@ package com.github.tvbox.osc.mobile.ui.settings
 
 import com.github.tvbox.osc.mobile.ui.AppToast
 
-import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -586,11 +585,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 title = "自动画中画",
                 icon = Icons.Rounded.PictureInPictureAlt,
                 iconColor = SettingsTint.Indigo,
-                subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    "播放中回到桌面或切走应用，自动缩成小窗继续播"
-                } else {
-                    "播放中按 Home 键或切走应用，自动缩成小窗继续播"
-                },
+                subtitle = "播放中回到桌面或切走应用，自动缩成小窗继续播",
                 checked = autoPip.value,
                 enabled = pipSupported,
                 onCheckedChange = autoPip::set,

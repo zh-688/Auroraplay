@@ -74,7 +74,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Subject
 import androidx.compose.material.icons.rounded.ManageSearch
@@ -1369,7 +1368,7 @@ private fun IntroDetailSheet(
     } else {
         // 与锚定形态同一套：Dialog + 底部升起淡入淡出、遮罩透明不压暗；
         // 不再用 ModalBottomSheet（Material 自带动画时长/遮罩与 AppMotion 对不上），
-        // 代价是没有下拉拖拽关闭，点空白/返回/关闭叉照常。
+        // 代价是没有下拉拖拽关闭，点空白/返回照常。
         Dialog(
             onDismissRequest = dismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -1411,9 +1410,8 @@ private fun ColumnScope.IntroDetailSheetContent(
     onOpenLink: (VodLinkSpan) -> Unit,
     scheme: androidx.compose.material3.ColorScheme,
 ) {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("详情", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "关闭详情") }
             }
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState())

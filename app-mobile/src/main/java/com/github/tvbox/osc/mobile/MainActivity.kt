@@ -208,12 +208,6 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
         return path.endsWith(".py") || path.endsWith(".js")
     }
 
-    /** 自动画中画（Android 12 以下）：回桌面、切应用时进入小窗 */
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (uiMounted) PipController.onUserLeaveHint(this)
-    }
-
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         if (uiMounted) PipController.onModeChanged(isInPictureInPictureMode)

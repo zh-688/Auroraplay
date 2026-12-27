@@ -2,7 +2,6 @@
 
 package com.github.tvbox.osc.mobile.ui.navigation
 
-import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,7 +54,7 @@ internal fun NavGlassSurface(
     val lightX = cos(radians).toFloat()
     val lightY = sin(radians).toFloat()
     // Islands share one captured background. They use the lighter blur renderer, never one shader per item.
-    val liquid = config.material == NavMaterial.LIQUID && Build.VERSION.SDK_INT >= 33 && !segmented
+    val liquid = config.material == NavMaterial.LIQUID && !segmented
     val glassStyle = remember(glass, shape, tintColor, light) {
         GlassStyle.regular.then {
             shape(shape)
