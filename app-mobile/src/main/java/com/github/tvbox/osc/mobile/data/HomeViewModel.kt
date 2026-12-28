@@ -70,7 +70,7 @@ class HomeViewModel : ViewModel() {
     private var loadingMore = false
 
     /** 每次列表请求使用独立的 SourceViewModel，避免共享 listResult 被下一页/后台刷新抢走。 */
-    private val activeListSources = LinkedHashSet<SourceViewModel>()
+    private val activeListSources = LinkedHashMap<SourceViewModel, String>()
 
     /** 最近一次接口初始化的失败原因（直接显示在首页错误态） */
     private var initError: String? = null
@@ -566,11 +566,11 @@ class HomeViewModel : ViewModel() {
         _state.value.sourceKey.takeIf { it.isNotEmpty() }?.let { source.cancelList(it) }
         // 独立请求源也要中断；否则旧分类可能一直占着 listMutex 到超时，
         // 新分类看起来就像“切过去不能翻页”。
-        val keys = LinkedHashSet<String>()
-        _state.value.sourceKey.takeIf { it.isNotEmpty() }?.let(keys::add)
-        folderSourceKey.takeIf { it.isNotEmpty() }?.let(keys::add)
-        activeListSources.toList().forEach { requestSource ->
-            keys.forEach(requestSource::cancelList)
+        // 按每个在飞请求自己的源键取消：换源后 state.sourceKey 已是新源，
+        // 只按新键取消会漏掉旧源的慢分类，它会一直占着 listMutex，
+        // 新源的分类请求排队等超时（切分类转圈半天出不来）。
+        activeListSources.toList().forEach { (requestSource, key) ->
+            if (key.isNotEmpty()) requestSource.cancelList(key)
         }
         _state.update { if (it.loadingMore) it.copy(loadingMore = false) else it }
     }
@@ -1349,7 +1349,7 @@ class HomeViewModel : ViewModel() {
         // 排队期间用户已切分类/刷新：旧请求直接跳过，不真发网络请求占通道
         if (!stillValid()) return@withLock null
         val requestSource = SourceViewModel()
-        activeListSources += requestSource
+        activeListSources[requestSource] = _state.value.sourceKey
         try {
             requestSource.listResult.request {
                 withContext(Dispatchers.IO) { requestSource.getList(sortData, page) }
@@ -1368,7 +1368,7 @@ class HomeViewModel : ViewModel() {
     ): Movie? = listMutex.withLock {
         if (!stillValid()) return@withLock null
         val requestSource = SourceViewModel()
-        activeListSources += requestSource
+        activeListSources[requestSource] = sourceKey
         try {
             requestSource.listResult.request {
                 withContext(Dispatchers.IO) { requestSource.getList(sourceKey, id, page, emptyMap()) }

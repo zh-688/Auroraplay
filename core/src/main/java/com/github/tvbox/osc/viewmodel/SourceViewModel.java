@@ -540,15 +540,16 @@ public class SourceViewModel extends ViewModel {
                         LOG.e("SourceViewModel", e);
                         future.cancel(true);
                     } catch (InterruptedException e) {
+                        // 取消也要回结果：等待方（HomeViewModel）靠这次回调释放
+                        // 请求通道，静默不回会让它等满 30s 超时，后续分类全堵住。
+                        future.cancel(true);
                         Thread.currentThread().interrupt();
                     } catch (ExecutionException e) {
                         Throwable cause = e.getCause();
                         LOG.i("echo--getSort-error--" + sourceBean.getKey() + "--" + e.getClass().getSimpleName() + "--" + (cause != null ? cause.getClass().getSimpleName() + ":" + cause.getMessage() : e.getMessage()));
                         LOG.e("SourceViewModel", e);
                     } finally {
-                        if (Thread.currentThread().isInterrupted()) {
-                            // The owner canceled this request; do not publish a stale empty result.
-                        } else if (sortJson != null) {
+                        if (sortJson != null && !Thread.currentThread().isInterrupted()) {
                             final AbsSortXml sortXml = sortJson(sortResult, sortJson);
                             trace("sort", sourceBean, "解析结果", summarizeSort(sortXml) + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                             attachSortSource(sourceKey, sortXml);
@@ -748,6 +749,10 @@ public class SourceViewModel extends ViewModel {
                         LOG.e("SourceViewModel", e);
                         future.cancel(true);
                     } catch (InterruptedException e) {
+                        // 同 getSort：取消必须回 null 释放 HomeViewModel 的
+                        // listMutex，否则切分类后新分类排队等满 30s 才发出
+                        // （日志：beeg 分类取消后 av01 分类请求迟迟不发出）。
+                        future.cancel(true);
                         Thread.currentThread().interrupt();
                     } catch (ExecutionException e) {
                         Throwable cause = e.getCause();
@@ -755,9 +760,7 @@ public class SourceViewModel extends ViewModel {
                         LOG.e("SourceViewModel", e);
                     } finally {
                         executor.shutdownNow();
-                        if (Thread.currentThread().isInterrupted()) {
-                            // The homepage request was canceled; do not publish a stale empty result.
-                        } else if (json != null) {
+                        if (json != null && !Thread.currentThread().isInterrupted()) {
                             trace("list", homeSourceBean, "原始返回 categoryContent", json);
                             json(listResult, json,homeSourceBean.getKey());
                             trace("list", homeSourceBean, "解析完成", "elapsedMs=" + (System.currentTimeMillis() - startedAt));
