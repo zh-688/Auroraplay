@@ -1,5 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.detail
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.anim.ClearDialogDim
 
 import com.github.tvbox.osc.mobile.ui.AppToast
@@ -613,7 +621,7 @@ fun DetailScreen(
                                 loading = true,
                                 onToggle = {},
                                 onShowPoster = { posterOpen = true },
-                                modifier = Modifier.padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 4.dp),
+                                modifier = Modifier.padding(start = 8.dp, top = 4.dp, end = 8.dp, bottom = 4.dp),
                             )
                         }
                         Box(
@@ -957,7 +965,7 @@ private fun IntroTab(
                             onShowPoster = onShowPoster,
                             onOpenLink = onOpenLink,
                             // 沉浸分支的边距 LTRB(8,6,8,4)
-                            modifier = Modifier.padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 4.dp),
+                            modifier = Modifier.padding(start = 8.dp, top = 4.dp, end = 8.dp, bottom = 4.dp),
                         )
                     }
                 }
@@ -1015,7 +1023,7 @@ private fun IntroTab(
                             wallpaperActive = wallpaperActive,
                             wallpaperUseLightText = wallpaper.useLightText,
                             onSelectPage = { paging.jumpTo(it * EpisodesPerPage) },
-                            modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
+                            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
                         )
                     }
                     // 合集下面这块单独滚，最后一行能滚到第一行的位置
@@ -1044,7 +1052,7 @@ private fun IntroTab(
                                     bottom = (inlineHeight - episodeCellHeight - 8.dp).coerceAtLeast(0.dp),
                                 ),
                                 horizontalArrangement = Arrangement.spacedBy(EpisodeSpacing),
-                                verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 4.dp),
                             ) {
                                 items(pageItems, key = { it }) { index ->
                                     val episode = rawEpisodes[index]
@@ -1065,7 +1073,7 @@ private fun IntroTab(
                             ) {
                                 Text(
                                     text = if (state.sources.isEmpty()) "" else "当前线路暂无剧集",
-                                    fontSize = 13.sp,
+                                    fontSize = AppType.BodySmall,
                                     color = scheme.onSurfaceVariant,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 )
@@ -1114,7 +1122,7 @@ private fun DetailTabRow(
             .padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             items(tabs.size) { index ->
                 val isSelected = index == selected
                 Column(
@@ -1129,7 +1137,7 @@ private fun DetailTabRow(
                         // 行高裁剪也压不平，唯有同字重才能保证基线一致；选中靠颜色+指示条区分
                         Text(
                             text = tabs[index],
-                            fontSize = 13.sp,
+                            fontSize = AppType.BodySmall,
                             maxLines = 1,
                             fontWeight = FontWeight.SemiBold,
                             color = if (immersive) {
@@ -1160,7 +1168,7 @@ private fun DetailTabRow(
                         Icons.Rounded.ManageSearch,
                         contentDescription = "弹幕搜索",
                         tint = if (immersive) Color.White.copy(alpha = 0.8f) else scheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(AppIcon.Md),
                     )
                 }
                 IconButton(onClick = onToggleDanmaku, modifier = Modifier.size(36.dp)) {
@@ -1176,7 +1184,7 @@ private fun DetailTabRow(
                         if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                         contentDescription = if (isFavorite) "取消收藏" else "收藏",
                         tint = if (isFavorite) scheme.error else scheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(AppIcon.Md),
                     )
                 }
             }
@@ -1205,13 +1213,13 @@ private fun IntroCard(
         val posterUrlW = info.pic.ifEmpty { null }
         Row(
             modifier
-                .padding(start = 8.dp, top = 6.dp, end = 8.dp, bottom = 4.dp),
+                .padding(start = 8.dp, top = 4.dp, end = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.Top,
         ) {
             Box(
                 Modifier
                     .size(width = 105.dp, height = 140.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(Color.Black.copy(alpha = 0.18f))
                     .clickable(onClick = onShowPoster),
             ) {
@@ -1224,7 +1232,7 @@ private fun IntroCard(
                     )
                 }
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(
                 Modifier
                     .weight(1f)
@@ -1245,9 +1253,9 @@ private fun IntroCard(
                 if (info.sourceName.isNotBlank()) {
                     Row(
                         Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(AppRadius.Sm))
                             .background(scheme.primaryContainer.copy(alpha = 0.5f))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
@@ -1256,32 +1264,32 @@ private fun IntroCard(
                             tint = scheme.primary,
                             modifier = Modifier.size(14.dp),
                         )
-                        Spacer(Modifier.width(5.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text(
                             text = info.sourceName,
-                            fontSize = 13.sp,
+                            fontSize = AppType.BodySmall,
                             color = scheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 if (loading) {
                     listOf(1f, 1f, 0.62f).forEachIndexed { index, fraction ->
                         Box(
                             Modifier
-                                .padding(top = if (index == 0) 2.dp else 9.dp)
+                                .padding(top = if (index == 0) 2.dp else 8.dp)
                                 .fillMaxWidth(fraction)
                                 .height(11.dp)
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(RoundedCornerShape(AppRadius.Sm))
                                 .background(scheme.onSurfaceVariant.copy(alpha = 0.12f)),
                         )
                     }
                 } else {
                     VodLinkText(
                         text = summaryW.joinToString("\n"),
-                        fontSize = 12.5.sp,
+                        fontSize = AppType.BodySmall,
                         lineHeight = 17.sp,
                         // 元数据摘要 = secondaryTextColor（壁纸模式比 outline 深得多）
                         color = wallpaper.secondaryTextColor(),
@@ -1294,7 +1302,7 @@ private fun IntroCard(
         }
         return
     }
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(AppRadius.Lg)
     // 沉浸模式：黑玻璃卡（black 0.24 + 白 0.08 边框）
     val immersiveCard = ambientActive
     val posterUrl = info.pic.ifEmpty { null }
@@ -1306,7 +1314,7 @@ private fun IntroCard(
             .background(if (immersiveCard) Color.Transparent else scheme.surfaceContainerHighest.copy(alpha = 0.9f))
             .then(
                 if (immersiveCard) Modifier
-                else Modifier.border(1.dp, scheme.outlineVariant.copy(alpha = 0.28f), shape),
+                else Modifier.border(AppStroke, scheme.outlineVariant.copy(alpha = 0.28f), shape),
             ),
     ) {
         if (posterUrl != null && !immersiveCard) {
@@ -1333,11 +1341,11 @@ private fun IntroCard(
                     ),
             )
         }
-        Row(Modifier.padding(if (immersiveCard) 0.dp else 14.dp)) {
+        Row(Modifier.padding(if (immersiveCard) 0.dp else 12.dp)) {
             Box(
                 Modifier
                     .size(width = 105.dp, height = 140.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(scheme.surfaceVariant)
                     .clickable(onClick = onShowPoster),
             ) {
@@ -1374,12 +1382,12 @@ private fun IntroCard(
                     // 沉浸时白玻璃白字，普通模式保持主色样式
                     Row(
                         Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(AppRadius.Sm))
                             .background(
                                 if (immersiveCard) Color.White.copy(alpha = 0.15f)
                                 else scheme.primaryContainer.copy(alpha = 0.5f),
                             )
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
@@ -1388,32 +1396,32 @@ private fun IntroCard(
                             tint = if (immersiveCard) Color.White else scheme.primary,
                             modifier = Modifier.size(14.dp),
                         )
-                        Spacer(Modifier.width(5.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text(
                             text = info.sourceName,
-                            fontSize = 13.sp,
+                            fontSize = AppType.BodySmall,
                             color = if (immersiveCard) Color.White else scheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 if (loading) {
                     listOf(1f, 1f, 0.62f).forEachIndexed { index, fraction ->
                         Box(
                             Modifier
-                                .padding(top = if (index == 0) 2.dp else 9.dp)
+                                .padding(top = if (index == 0) 2.dp else 8.dp)
                                 .fillMaxWidth(fraction)
                                 .height(11.dp)
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(RoundedCornerShape(AppRadius.Sm))
                                 .background(scheme.onSurfaceVariant.copy(alpha = 0.12f)),
                         )
                     }
                 } else {
                     VodLinkText(
                         text = summary.joinToString("\n"),
-                        fontSize = 12.5.sp,
+                        fontSize = AppType.BodySmall,
                         lineHeight = 17.sp,
                         color = if (immersiveCard) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f) else scheme.outline,
                         maxLines = 4,
@@ -1615,12 +1623,12 @@ private fun ColumnScope.IntroDetailSheetContent(
     // 无壁纸即主题色，三形态共用同一套取色、不写死明暗。
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             "详情",
-            fontSize = 17.sp,
+            fontSize = AppType.Headline,
             fontWeight = FontWeight.SemiBold,
             color = scheme.onSurface,
             modifier = Modifier.weight(1f),
@@ -1631,11 +1639,11 @@ private fun ColumnScope.IntroDetailSheetContent(
             .weight(1f)
             .verticalScroll(rememberScrollState())
             // 底部 32dp + 外层导航栏 inset（windowInsetsPadding），不再留 100dp 空白
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 32.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
     ) {
         Text(
             info.name,
-            fontSize = 18.sp,
+            fontSize = AppType.Headline,
             lineHeight = 25.sp,
             fontWeight = FontWeight.SemiBold,
             color = scheme.onSurface,
@@ -1653,15 +1661,15 @@ private fun ColumnScope.IntroDetailSheetContent(
         if (capsules.isNotEmpty() || rows.isNotEmpty()) {
             // 元信息玻璃区：底/描边与首页分类胶囊同数值（wallpaperGlassBrush/Border），
             // 无壁纸回主题容器色+细描边；简介正文不进这张卡。
-            val glassShape = RoundedCornerShape(20.dp)
+            val glassShape = RoundedCornerShape(AppRadius.Lg)
             Column(
                 Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp)
                     .clip(glassShape)
                     .background(wallpaperGlassBrush(scheme.surfaceContainerLow))
-                    .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant), glassShape)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant), glassShape)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
             ) {
                 if (capsules.isNotEmpty()) {
                     FlowRow(
@@ -1673,12 +1681,12 @@ private fun ColumnScope.IntroDetailSheetContent(
                                 Modifier
                                     .clip(RoundedCornerShape(50))
                                     .background(scheme.onSurface.copy(alpha = 0.08f))
-                                    .border(1.dp, scheme.outlineVariant, RoundedCornerShape(50))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    .border(AppStroke, scheme.outlineVariant, RoundedCornerShape(50))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
                             ) {
                                 Text(
                                     label,
-                                    fontSize = 12.5.sp,
+                                    fontSize = AppType.BodySmall,
                                     color = scheme.onSurfaceVariant,
                                     maxLines = 1,
                                 )
@@ -1689,13 +1697,13 @@ private fun ColumnScope.IntroDetailSheetContent(
                 if (rows.isNotEmpty()) {
                     Column(
                         Modifier.padding(top = if (capsules.isNotEmpty()) 12.dp else 0.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         rows.forEach { (label, value) ->
                             Row(Modifier.fillMaxWidth()) {
                                 Text(
                                     label,
-                                    fontSize = 13.sp,
+                                    fontSize = AppType.BodySmall,
                                     lineHeight = 20.sp,
                                     color = scheme.onSurfaceVariant,
                                     modifier = Modifier.width(56.dp),
@@ -1703,7 +1711,7 @@ private fun ColumnScope.IntroDetailSheetContent(
                                 Box(Modifier.weight(1f)) {
                                     VodLinkText(
                                         text = stripHtml(value),
-                                        fontSize = 14.sp,
+                                        fontSize = AppType.Body,
                                         lineHeight = 20.sp,
                                         color = scheme.onSurface,
                                         onOpenLink = onOpenLink,
@@ -1725,15 +1733,16 @@ private fun ColumnScope.IntroDetailSheetContent(
         )
         Text(
             "简介",
-            fontSize = 14.sp,
+            fontSize = AppType.Body,
             fontWeight = FontWeight.SemiBold,
             color = scheme.onSurface,
             modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
         )
         VodLinkText(
             text = if (loading) "正在加载简介…" else stripHtml(info.content).ifBlank { "暂无简介" },
-            fontSize = 14.5.sp,
-            lineHeight = 22.sp,
+            fontSize = AppType.Body,
+            lineHeight = com.github.tvbox.osc.mobile.ui.theme.AppType.bodyLineHeight(
+                com.github.tvbox.osc.mobile.ui.theme.AppType.Body),
             color = scheme.onSurfaceVariant,
             onOpenLink = onOpenLink,
         )
@@ -1752,7 +1761,7 @@ private fun SourceSelector(
     Column(modifier) {
         Text(
             text = "播放源",
-            fontSize = 14.sp,
+            fontSize = AppType.Body,
             fontWeight = FontWeight.Medium,
             color = if (immersive) Color.White else scheme.onSurface,
             style = if (immersive) androidx.compose.ui.text.TextStyle(
@@ -1766,21 +1775,21 @@ private fun SourceSelector(
                 val isSelected = index == selected
                 Row(
                     Modifier
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(AppRadius.Md))
                         .background(if (isSelected) scheme.primaryContainer else Color.Transparent)
                         .border(
-                            width = 1.2.dp,
+                            width = AppStroke,
                             color = if (isSelected) scheme.primary
                             else scheme.outlineVariant.copy(alpha = 0.55f),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(AppRadius.Md),
                         )
                         .clickable { onSelect(index) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = source.flag.ifBlank { "线路${index + 1}" },
-                        fontSize = 13.sp,
+                        fontSize = AppType.BodySmall,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
                     )
@@ -1815,7 +1824,7 @@ private fun QualitySelector(
     Column(modifier) {
         Text(
             text = "画质",
-            fontSize = 14.sp,
+            fontSize = AppType.Body,
             fontWeight = FontWeight.Medium,
             color = if (immersive) Color.White else scheme.onSurface,
             style = if (immersive) androidx.compose.ui.text.TextStyle(
@@ -1829,21 +1838,21 @@ private fun QualitySelector(
                 val isSelected = index == selected
                 Row(
                     Modifier
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(AppRadius.Md))
                         .background(if (isSelected) scheme.primaryContainer else Color.Transparent)
                         .border(
                             width = if (isSelected) 1.6.dp else 1.dp,
                             color = if (isSelected) scheme.primary
                             else scheme.outlineVariant.copy(alpha = 0.55f),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(AppRadius.Md),
                         )
                         .clickable { onSelect(index) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = quality.name,
-                        fontSize = 13.sp,
+                        fontSize = AppType.BodySmall,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
                     )
@@ -1946,11 +1955,11 @@ private fun EpisodeHeader(
         shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.8f), blurRadius = 8f),
     )
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("合集", fontSize = 14.sp, color = if (immersive) Color.White else scheme.onSurface, style = if (immersive) immersiveShadow else androidx.compose.ui.text.TextStyle.Default)
+        Text("合集", fontSize = AppType.Body, color = if (immersive) Color.White else scheme.onSurface, style = if (immersive) immersiveShadow else androidx.compose.ui.text.TextStyle.Default)
         Spacer(Modifier.width(8.dp))
         Text(
             text = if (current != null) "正在播放：${current.name}" else "请选择集数",
-            fontSize = 12.sp,
+            fontSize = AppType.BodySmall,
             color = if (immersive) Color.White.copy(alpha = 0.85f) else scheme.onSurfaceVariant,
             style = if (immersive) immersiveShadow else androidx.compose.ui.text.TextStyle.Default,
             maxLines = 1,
@@ -1963,14 +1972,14 @@ private fun EpisodeHeader(
                 strokeWidth = 2.dp,
                 modifier = Modifier.size(16.dp),
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
         }
         IconButton(onClick = onToggleLayout) {
             Icon(
                 imageVector = mode.icon(),
                 contentDescription = "切换为${nextMode.label}",
                 tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(AppIcon.Sm),
             )
         }
         IconButton(onClick = onLocate) {
@@ -1978,7 +1987,7 @@ private fun EpisodeHeader(
                 Icons.Rounded.MyLocation,
                 contentDescription = "定位当前集",
                 tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(AppIcon.Sm),
             )
         }
         IconButton(onClick = onToggleReversed) {
@@ -1986,7 +1995,7 @@ private fun EpisodeHeader(
                 imageVector = if (reversed) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
                 contentDescription = if (reversed) "切换为正序" else "切换为倒序",
                 tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(AppIcon.Sm),
             )
         }
     }
@@ -2033,7 +2042,7 @@ private fun EpisodeRangeBar(
             Box(
                 Modifier
                     .height(30.dp)
-                    .clip(RoundedCornerShape(15.dp))
+                    .clip(RoundedCornerShape(AppRadius.Md))
                     .background(bg)
                     .selectable(selected = selected, onClick = { onSelectPage(index) })
                     .padding(horizontal = 12.dp),
@@ -2041,7 +2050,7 @@ private fun EpisodeRangeBar(
             ) {
                 Text(
                     text = label,
-                    fontSize = 12.5.sp,
+                    fontSize = AppType.BodySmall,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = fg,
                     maxLines = 1,
@@ -2064,7 +2073,7 @@ private fun EpisodeCell(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(AppRadius.Sm)
     val wallpaperContrastBase = if (wallpaperUseLightText) Color.Black else Color.White
     // 长按看完整集名
     var fullName by remember { mutableStateOf<String?>(null) }
@@ -2084,9 +2093,9 @@ private fun EpisodeCell(
             )
             .then(
                 when {
-                    wallpaperActive && selected -> Modifier.border(1.5.dp, scheme.onSurface.copy(alpha = 0.92f), shape)
+                    wallpaperActive && selected -> Modifier.border(AppStroke, scheme.onSurface.copy(alpha = 0.92f), shape)
                     wallpaperActive -> Modifier
-                    selected -> Modifier.border(1.2.dp, scheme.primary, shape)
+                    selected -> Modifier.border(AppStroke, scheme.primary, shape)
                     else -> Modifier
                 },
             )
@@ -2098,13 +2107,15 @@ private fun EpisodeCell(
     ) {
         Text(
             text = label,
-            fontSize = 13.sp,
+            fontSize = AppType.BodySmall,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (wallpaperActive) scheme.onSurface else if (selected) scheme.primary else scheme.onSurface,
             lineHeight = 16.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
+            style = androidx.compose.ui.text.TextStyle(
+                fontFeatureSettings = com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature()),
         )
     }
 }
@@ -2156,14 +2167,14 @@ private fun LandscapeNowPlaying(state: DetailUiState, immersive: Boolean, modifi
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
-            .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
     ) {
         Text(
             info.name,
             color = primary,
             fontSize = detailTitleFontSize(17),
             lineHeight = detailTitleLineHeight(),
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -2175,11 +2186,11 @@ private fun LandscapeNowPlaying(state: DetailUiState, immersive: Boolean, modifi
             info.area.takeIf { it.isNotBlank() },
         ).joinToString(" · ")
         if (line.isNotBlank()) {
-            Text(line, color = secondary, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            Text(line, color = secondary, fontSize = AppType.BodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
         }
         val meta = detailMeta(state)
         if (meta.isNotBlank()) {
-            Text(meta, color = secondary, fontSize = 12.sp, lineHeight = 17.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            Text(meta, color = secondary, fontSize = AppType.BodySmall, lineHeight = 17.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

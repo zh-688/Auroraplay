@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -159,7 +161,7 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier, large: B
         modifier
             .fillMaxWidth()
             .heightIn(min = if (large) 50.dp else 44.dp)
-            .clip(RoundedCornerShape(if (large) 13.dp else 12.dp))
+            .clip(RoundedCornerShape(if (large) AppRadius.Md else AppRadius.Md))
             .background(if (item.selected) selectedColor.copy(alpha = 0.13f) else Color.Transparent)
             .clickable { item.onClick() }
             .padding(

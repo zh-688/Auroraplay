@@ -1,5 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.anim
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
+import com.github.tvbox.osc.mobile.ui.theme.AppDividerAlpha
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +88,7 @@ fun Modifier.appDialogWidth(max: androidx.compose.ui.unit.Dp = 400.dp): Modifier
     this.padding(horizontal = 24.dp).widthIn(min = 280.dp, max = max).fillMaxWidth()
 
 /** 弹窗内选中行统一圆角，与切换接口/站源选择一致 */
-val AppDialogOptionShape = RoundedCornerShape(14.dp)
+val AppDialogOptionShape = RoundedCornerShape(AppRadius.Md)
 
 @Composable
 fun ClearDialogDim() {
@@ -176,7 +184,7 @@ fun AppBottomSheet(
                             .fillMaxWidth()
                             .appDialogGlass(
                                 solid = scheme.surface,
-                                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                                shape = RoundedCornerShape(topStart = AppRadius.Lg, topEnd = AppRadius.Lg),
                                 borderFallback = scheme.outlineVariant,
                             )
                             // 拦截点击，不透传到遮罩误关
@@ -337,7 +345,7 @@ fun AppAlertDialog(
         Box(Modifier.padding(vertical = 24.dp)) {
             Surface(
                 modifier = Modifier.appDialogWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(AppRadius.Lg),
                 // 底色由内层玻璃复合绘制，Surface 只留形状/阴影/内容色
                 color = Color.Transparent,
                 shadowElevation = 6.dp,
@@ -346,7 +354,7 @@ fun AppAlertDialog(
                     Modifier
                         .appDialogGlass(
                             solid = containerColor ?: scheme.surfaceContainerHigh,
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(AppRadius.Lg),
                             borderFallback = scheme.outlineVariant,
                         )
                         .padding(20.dp),
@@ -361,7 +369,7 @@ fun AppAlertDialog(
                         CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
                             ProvideTextStyle(
                                 MaterialTheme.typography.headlineSmall.copy(
-                                    fontSize = 18.sp,
+                                    fontSize = AppType.Headline,
                                     lineHeight = 24.sp,
                                     fontWeight = FontWeight.SemiBold,
                                 ),
@@ -434,7 +442,7 @@ fun AppDialogOptionRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     title,
-                    fontSize = 15.sp,
+                    fontSize = AppType.Title,
                     lineHeight = 20.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = scheme.onSurface,
@@ -443,7 +451,7 @@ fun AppDialogOptionRow(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         description,
-                        fontSize = 12.5.sp,
+                        fontSize = AppType.BodySmall,
                         lineHeight = 16.sp,
                         color = scheme.onSurfaceVariant,
                     )
@@ -455,14 +463,14 @@ fun AppDialogOptionRow(
                     Icons.Rounded.Check,
                     contentDescription = null,
                     tint = scheme.primary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(AppIcon.Sm),
                 )
             }
         }
         if (divider) {
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = 12.dp),
-                color = scheme.outlineVariant.copy(alpha = 0.5f),
+                color = scheme.outlineVariant.copy(alpha = AppDividerAlpha),
             )
         }
     }

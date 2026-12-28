@@ -1,5 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
@@ -180,7 +188,7 @@ private fun NavItemRow(
         Modifier.fillMaxWidth().background(if (highlighted) settingsIdleFill() else Color.Transparent),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 6.dp),
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(dragModifier.size(34.dp), contentAlignment = Alignment.Center) {
@@ -188,23 +196,23 @@ private fun NavItemRow(
                     Icons.Rounded.DragHandle,
                     contentDescription = "长按拖动" + label,
                     tint = scheme.onSurfaceVariant.copy(alpha = .5f),
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(AppIcon.Sm),
                 )
             }
             Row(
                 Modifier
                     .weight(1f)
                     .testTag(tag)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(AppRadius.Sm))
                     .clickable(onClick = onClick)
-                    .padding(horizontal = 2.dp, vertical = 10.dp),
+                    .padding(horizontal = 2.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {                NavIconView(icon, image, 30.dp, if (available) SettingsTint.Blue else SettingsTint.Gray)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
                         label,
-                        fontSize = 15.sp,
+                        fontSize = AppType.Title,
                         color = scheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -213,7 +221,7 @@ private fun NavItemRow(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             hint,
-                            fontSize = 12.sp,
+                            fontSize = AppType.BodySmall,
                             color = scheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -223,7 +231,7 @@ private fun NavItemRow(
             }
             Text(
                 placement,
-                fontSize = 12.sp,
+                fontSize = AppType.BodySmall,
                 color = if (placement == "主栏") scheme.onSurfaceVariant else settingsAccent(),
                 modifier = Modifier.padding(start = 2.dp, end = 2.dp),
             )
@@ -231,7 +239,7 @@ private fun NavItemRow(
                 Icons.Rounded.ChevronRight,
                 contentDescription = null,
                 tint = scheme.onSurfaceVariant.copy(alpha = .45f),
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(AppIcon.Sm),
             )
         }
         if (divider) SettingsDivider()
@@ -348,9 +356,9 @@ private fun EditNavigationItem(
                     if (protected) {
                         Text(
                             "首页和设置始终保留入口",
-                            fontSize = 11.sp,
+                            fontSize = AppType.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 6.dp),
+                            modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                     FieldLabel("图标", trailing = iconSourceLabel(icon, pool))
@@ -363,22 +371,22 @@ private fun EditNavigationItem(
                     if (pool.isNotEmpty()) {
                         Text(
                             "借用其它入口的图标",
-                            fontSize = 11.sp,
+                            fontSize = AppType.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
+                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                         )
                         IconGrid(pool = pool, selected = icon) { icon = it }
                     }
                     if (recent.isNotEmpty()) {
                         Text(
                             "最近用过（长按可导出）",
-                            fontSize = 11.sp,
+                            fontSize = AppType.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
+                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                         )
                         Row(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             recent.forEach { ref ->
                                 RecentIconTile(
@@ -391,7 +399,7 @@ private fun EditNavigationItem(
                         }
                     }
                     if (linkOpen) {
-                        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             SettingsTextField(
                                 value = link,
                                 onValueChange = { link = it.take(6000) },
@@ -417,7 +425,7 @@ private fun EditNavigationItem(
                                         }
                                     }
                                 }, modifier = Modifier.testTag("navIconLinkSave")) {
-                                    Text("保存", fontSize = 14.sp, color = settingsAccent())
+                                    Text("保存", fontSize = AppType.Body, color = settingsAccent())
                                 }
                             }
                         }
@@ -458,13 +466,13 @@ private fun FieldLabel(text: String, trailing: String? = null) {
     ) {
         Text(
             text,
-            fontSize = 12.sp,
+            fontSize = AppType.BodySmall,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
         if (trailing != null) {
-            Text(trailing, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(trailing, fontSize = AppType.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -504,7 +512,7 @@ private fun iconSourceLabel(icon: String, pool: List<NavigationItem>): String = 
 private fun RecentIconTile(ref: String, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val context = LocalContext.current
     val accent = settingsAccent()
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(AppRadius.Sm)
     val file = remember(ref) { NavigationIconImages.fileOf(context, ref) }
     Box(
         Modifier
@@ -512,7 +520,7 @@ private fun RecentIconTile(ref: String, selected: Boolean, onClick: () -> Unit, 
             .testTag("navRecentIcon")
             .clip(shape)
             .background(if (selected) accent.copy(alpha = .14f) else settingsIdleFill())
-            .border(1.dp, if (selected) accent else Color.Transparent, shape)
+            .border(AppStroke, if (selected) accent else Color.Transparent, shape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -532,10 +540,10 @@ private fun RecentIconTile(ref: String, selected: Boolean, onClick: () -> Unit, 
 private fun IconActionChip(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val accent = settingsAccent()
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(AppRadius.Sm)
     Text(
         label,
-        fontSize = 13.sp,
+        fontSize = AppType.BodySmall,
         color = when {
             !enabled -> scheme.onSurfaceVariant.copy(alpha = .4f)
             selected -> accent
@@ -545,7 +553,7 @@ private fun IconActionChip(label: String, selected: Boolean, enabled: Boolean = 
         modifier = Modifier
             .clip(shape)
             .background(if (selected) accent.copy(alpha = .12f) else settingsIdleFill())
-            .border(1.dp, if (selected) accent.copy(alpha = .4f) else Color.Transparent, shape)
+            .border(AppStroke, if (selected) accent.copy(alpha = .4f) else Color.Transparent, shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     )
@@ -558,18 +566,18 @@ private fun IconGrid(pool: List<NavigationItem>, selected: String, onSelect: (St
     val accent = settingsAccent()
     Column(Modifier.fillMaxWidth()) {
         pool.chunked(6).forEach { row ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { entry ->
                     val ref = NavigationIconImages.MODULE_PREFIX + entry.key
                     val on = ref == selected
-                    val shape = RoundedCornerShape(10.dp)
+                    val shape = RoundedCornerShape(AppRadius.Sm)
                     Box(
                         Modifier
                             .weight(1f)
                             .height(40.dp)
                             .clip(shape)
                             .background(if (on) accent.copy(alpha = .14f) else settingsIdleFill())
-                            .border(1.dp, if (on) accent else Color.Transparent, shape)
+                            .border(AppStroke, if (on) accent else Color.Transparent, shape)
                             .clickable { onSelect(ref) },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -577,7 +585,7 @@ private fun IconGrid(pool: List<NavigationItem>, selected: String, onSelect: (St
                             entry.icon,
                             contentDescription = entry.label,
                             tint = if (on) accent else scheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(AppIcon.Sm),
                         )
                     }
                 }

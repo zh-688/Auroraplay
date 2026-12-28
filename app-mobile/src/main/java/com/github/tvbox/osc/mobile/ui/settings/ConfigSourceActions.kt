@@ -1,5 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,19 +70,19 @@ fun LocalConfigReadMode(
                 val color = (if (selected) scheme.primary else scheme.onSurfaceVariant).copy(alpha = if (enabled) 1f else 0.4f)
                 Row(
                     Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(AppRadius.Md))
                         .background(if (selected) scheme.primary.copy(alpha = 0.10f) else scheme.surfaceContainerLow)
-                        .border(1.dp, if (selected) scheme.primary.copy(alpha = 0.6f) else scheme.outlineVariant, RoundedCornerShape(12.dp))
+                        .border(AppStroke, if (selected) scheme.primary.copy(alpha = 0.6f) else scheme.outlineVariant, RoundedCornerShape(AppRadius.Md))
                         .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = { onModeChange(option) })
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
                     Icon(if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                        contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
+                        contentDescription = null, tint = color, modifier = Modifier.size(AppIcon.Sm))
+                    Spacer(Modifier.width(4.dp))
                     Text(label, modifier = Modifier.weight(1f, fill = false), color = color,
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, letterSpacing = 0.sp))
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = AppType.BodySmall, letterSpacing = 0.sp))
                 }
             }
         }
@@ -101,7 +109,7 @@ fun ConfigSourceActions(
         ConfigSourceAction(Icons.Rounded.FolderOpen, "本地配置", localEnabled, onLocal),
     )
     val textStyle = MaterialTheme.typography.labelLarge.copy(
-        fontSize = 13.sp,
+        fontSize = AppType.BodySmall,
         lineHeight = 18.sp,
         fontWeight = FontWeight.Medium,
         letterSpacing = 0.sp,
@@ -152,25 +160,25 @@ private fun ConfigSourceActionButton(
     val contentColor = accent.copy(alpha = if (action.enabled) 1f else 0.4f)
     val buttonModifier = modifier
         .heightIn(min = 64.dp)
-        .clip(RoundedCornerShape(14.dp))
+        .clip(RoundedCornerShape(AppRadius.Md))
         .background(accent.copy(alpha = if (action.enabled) 0.10f else 0.04f))
         .clickable(enabled = action.enabled, role = Role.Button, onClick = action.onClick)
     if (stacked) {
         Column(
-            buttonModifier.padding(horizontal = 4.dp, vertical = 10.dp),
+            buttonModifier.padding(horizontal = 4.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(action.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.height(6.dp))
+            Icon(action.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(AppIcon.Sm))
+            Spacer(Modifier.height(4.dp))
             Text(action.label, modifier = Modifier.fillMaxWidth(), style = textStyle, color = contentColor, textAlign = TextAlign.Center)
         }
     } else {
         Row(
-            buttonModifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            buttonModifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(action.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
+            Icon(action.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(AppIcon.Sm))
             Spacer(Modifier.width(12.dp))
             Text(action.label, modifier = Modifier.weight(1f), style = textStyle, color = contentColor)
         }

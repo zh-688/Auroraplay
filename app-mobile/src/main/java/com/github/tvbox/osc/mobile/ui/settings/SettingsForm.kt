@@ -1,5 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
+import com.github.tvbox.osc.mobile.ui.theme.AppDividerAlpha
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -81,8 +89,8 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperDialogScrim
  * - 宽度最多 520dp 居中（平板横屏不会被拉成一长条），内容超高时中间滚动、头尾固定，键盘弹出时整体让开。
  */
 
-private val CardShape = RoundedCornerShape(28.dp)
-private val FieldShape = RoundedCornerShape(14.dp)
+private val CardShape = RoundedCornerShape(AppRadius.Lg)
+private val FieldShape = RoundedCornerShape(AppRadius.Md)
 
 @Composable
 fun SettingsFormDialog(
@@ -133,19 +141,19 @@ fun SettingsFormDialog(
                 ) {
                     // 头部
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = if (header != null) 10.dp else 22.dp, bottom = 6.dp),
+                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = if (header != null) 8.dp else 20.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.Top,
                     ) {
                         if (header != null) {
                             Box(Modifier.weight(1f).padding(top = 12.dp)) { header() }
                         } else {
                             SettingsIconTile(icon, iconColor, 44.dp)
-                            Spacer(Modifier.width(14.dp))
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f).padding(top = 1.dp)) {
-                                Text(title, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface, maxLines = 1)
+                                Text(title, fontSize = AppType.Headline, fontWeight = FontWeight.SemiBold, color = scheme.onSurface, maxLines = 1)
                                 if (subtitle != null) {
                                     Spacer(Modifier.height(3.dp))
-                                    Text(subtitle, fontSize = 12.5.sp, lineHeight = 17.sp, color = scheme.onSurfaceVariant)
+                                    Text(subtitle, fontSize = AppType.BodySmall, lineHeight = 17.sp, color = scheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -157,7 +165,7 @@ fun SettingsFormDialog(
                         Column(
                             Modifier
                                 .verticalScroll(scroll)
-                                .padding(horizontal = 22.dp, vertical = 12.dp),
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                             content = content,
                         )
@@ -172,36 +180,36 @@ fun SettingsFormDialog(
                         }
                     }
                     if (scroll.canScrollForward || scroll.canScrollBackward) {
-                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(scheme.outlineVariant.copy(alpha = 0.6f)))
+                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(scheme.outlineVariant.copy(alpha = AppDividerAlpha)))
                     }
                     // 底部按钮
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 22.dp),
+                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (dismissText != null) OutlinedButton(
                             onClick = onDismiss,
                             enabled = !loading,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(AppRadius.Md),
                             border = BorderStroke(1.dp, scheme.outlineVariant),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.onSurface),
                             modifier = Modifier.weight(1f).height(50.dp),
-                        ) { Text(dismissText, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+                        ) { Text(dismissText, fontSize = AppType.Title, fontWeight = FontWeight.Medium) }
                         Button(
                             onClick = onConfirm,
                             enabled = confirmEnabled && !loading,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(AppRadius.Md),
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             modifier = Modifier.weight(1.4f).height(50.dp),
                         ) {
                             if (loading) {
                                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = scheme.onPrimary)
                                 if (loadingText != null) {
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(loadingText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(loadingText, fontSize = AppType.Title, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 }
                             } else {
-                                Text(confirmText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(confirmText, fontSize = AppType.Title, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
                         }
                     }
@@ -247,10 +255,10 @@ fun SettingsFormField(
     )
     val fill = if (focused) scheme.primary.copy(alpha = 0.05f) else scheme.onSurface.copy(alpha = 0.05f)
     Column(modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 2.dp, bottom = 7.dp)) {
-            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
-            if (required) Text(" *", fontSize = 13.sp, color = scheme.error)
-            if (optional) Text("  可选", fontSize = 12.sp, color = scheme.onSurfaceVariant.copy(alpha = 0.8f))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 2.dp, bottom = 8.dp)) {
+            Text(label, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.onSurface)
+            if (required) Text(" *", fontSize = AppType.BodySmall, color = scheme.error)
+            if (optional) Text("  可选", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant.copy(alpha = 0.8f))
         }
         BasicTextField(
             value = value,
@@ -258,7 +266,7 @@ fun SettingsFormField(
             enabled = enabled,
             singleLine = singleLine,
             maxLines = maxLines,
-            textStyle = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, color = scheme.onSurface),
+            textStyle = TextStyle(fontSize = AppType.Title, lineHeight = 21.sp, color = scheme.onSurface),
             cursorBrush = SolidColor(scheme.primary),
             keyboardOptions = keyboardOptions,
             visualTransformation = visualTransformation,
@@ -272,14 +280,14 @@ fun SettingsFormField(
                         .clip(FieldShape)
                         .background(fill)
                         .border(if (focused || error != null) 1.5.dp else 1.dp, borderColor, FieldShape)
-                        .padding(start = 14.dp, end = if (trailing != null) 6.dp else 14.dp, top = 6.dp, bottom = 6.dp),
+                        .padding(start = 12.dp, end = if (trailing != null) 4.dp else 12.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
                         if (value.isEmpty()) {
                             Text(
                                 placeholder,
-                                fontSize = 15.sp,
+                                fontSize = AppType.Title,
                                 color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
                                 maxLines = if (singleLine) 1 else 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -292,19 +300,19 @@ fun SettingsFormField(
             },
         )
         AnimatedVisibility(error != null, enter = fadeIn(AppMotion.spec()) + expandVertically(AppMotion.spec()), exit = fadeOut(AppMotion.spec()) + shrinkVertically(AppMotion.spec())) {
-            Row(Modifier.padding(start = 2.dp, top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(start = 2.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.ErrorOutline, null, tint = scheme.error, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(5.dp))
-                Text(error.orEmpty(), fontSize = 12.sp, lineHeight = 16.sp, color = scheme.error)
+                Spacer(Modifier.width(4.dp))
+                Text(error.orEmpty(), fontSize = AppType.BodySmall, lineHeight = 16.sp, color = scheme.error)
             }
         }
         if (error == null && supporting != null) {
             Text(
                 supporting,
-                fontSize = 12.sp,
+                fontSize = AppType.BodySmall,
                 lineHeight = 16.sp,
                 color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 2.dp, top = 7.dp),
+                modifier = Modifier.padding(start = 2.dp, top = 8.dp),
             )
         }
     }
@@ -320,13 +328,13 @@ fun SettingsFormChip(icon: ImageVector, text: String, onClick: () -> Unit, modif
             .clip(RoundedCornerShape(50))
             .background(accent.copy(alpha = if (enabled) 0.10f else 0.04f))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(start = 11.dp, end = 13.dp, top = 7.dp, bottom = 7.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, null, tint = accent.copy(alpha = if (enabled) 1f else 0.4f), modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = accent.copy(alpha = if (enabled) 1f else 0.4f), maxLines = 1, softWrap = false)
+        Icon(icon, null, tint = accent.copy(alpha = if (enabled) 1f else 0.4f), modifier = Modifier.size(AppIcon.Sm))
+        Spacer(Modifier.width(4.dp))
+        Text(text, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = accent.copy(alpha = if (enabled) 1f else 0.4f), maxLines = 1, softWrap = false)
     }
 }
 
@@ -339,31 +347,31 @@ fun SettingsFormHint(text: String, icon: ImageVector = Icons.Rounded.Info, tags:
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(scheme.onSurface.copy(alpha = 0.04f))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Icon(icon, null, tint = scheme.onSurfaceVariant.copy(alpha = 0.8f), modifier = Modifier.size(16.dp).padding(top = 1.dp))
-        Spacer(Modifier.width(10.dp))
+        Icon(icon, null, tint = scheme.onSurfaceVariant.copy(alpha = 0.8f), modifier = Modifier.size(AppIcon.Sm).padding(top = 1.dp))
+        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             if (tags.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                     tags.forEach { tag ->
                         Text(
                             tag,
-                            fontSize = 11.sp,
+                            fontSize = AppType.Caption,
                             fontWeight = FontWeight.SemiBold,
                             color = scheme.onSurfaceVariant,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(AppRadius.Sm))
                                 .background(scheme.onSurface.copy(alpha = 0.06f))
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                     }
                 }
             }
-            Text(text, fontSize = 12.sp, lineHeight = 17.sp, color = scheme.onSurfaceVariant)
+            Text(text, fontSize = AppType.BodySmall, lineHeight = 17.sp, color = scheme.onSurfaceVariant)
         }
     }
 }

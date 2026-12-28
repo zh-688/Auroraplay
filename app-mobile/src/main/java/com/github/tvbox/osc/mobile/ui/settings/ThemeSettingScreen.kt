@@ -1,5 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.AppDialogOptionRow
 import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
@@ -92,7 +100,6 @@ import com.github.tvbox.osc.mobile.ui.component.HueStops
 import com.github.tvbox.osc.mobile.ui.theme.AccentPresets
 import com.github.tvbox.osc.mobile.ui.theme.CornerStyle
 import com.github.tvbox.osc.mobile.ui.theme.DarkStyle
-import com.github.tvbox.osc.mobile.ui.theme.FontScale
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.MotionScene
 import com.github.tvbox.osc.mobile.ui.theme.MotionSpeed
@@ -211,7 +218,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     title = "字号与间距",
                     icon = Icons.Rounded.TextFields,
                     iconColor = SettingsTint.Teal,
-                    subtitle = "字体" + config.fontScale.label + " · 圆角" + config.corner.label +
+                    subtitle = "字体" + config.fontScalePercent + "% · 圆角" + config.corner.label +
                         " · 详情标题" + detailTitleSize + "sp",
                     onClick = { section = ThemeSection.Layout },
                 )
@@ -282,8 +289,8 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             SettingsBlock(divider = config.customColors.isNotEmpty()) {
                 FlowRow(
                     Modifier.fillMaxWidth().alpha(if (dynamicOn) 0.45f else 1f),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AccentPresets.all.forEach { preset ->
                         Swatch(
@@ -303,8 +310,8 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                 SettingsBlock(title = "最近自定义", hint = "长按可移除", divider = false) {
                     FlowRow(
                         Modifier.fillMaxWidth().alpha(if (dynamicOn) 0.45f else 1f),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         config.customColors.forEach { argb ->
                             Swatch(
@@ -355,13 +362,33 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             aside = previewAside,
         ) {
         SettingsGroup("界面") {
-            SettingsBlock(title = "字体大小", hint = "叠加在系统字体大小之上；弹窗内的字号重启后同步") {
-                SettingsChoices(FontScale.entries.map { it to it.label }, config.fontScale, { scale ->
-                    ThemeState.update { it.copy(fontScale = scale) }
-                })
+            SettingsBlock(title = "字体大小", hint = "90%–110%，每步 1%，叠加在系统字体大小之上；主窗口即时生效，弹窗内字号重启后同步。播放器参数/字幕/弹幕有各自字号设置，不受此项覆盖") {
+                SettingsStepper(
+                    title = "字体大小",
+                    value = config.fontScalePercent,
+                    unit = "%",
+                    range = ThemeConfig.FONT_SCALE_PERCENT_RANGE,
+                    onValueChange = { value -> ThemeState.update { it.copy(fontScalePercent = value) } },
+                    onReset = { ThemeState.update { it.copy(fontScalePercent = 100) } },
+                    canReset = config.fontScalePercent != 100,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text("标题预览 · 长风破浪", fontSize = com.github.tvbox.osc.mobile.ui.theme.AppType.Title,
+                    fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+                Text("正文预览 0123456789 · 播放参数与时间数字等宽时不跳动",
+                    fontSize = com.github.tvbox.osc.mobile.ui.theme.AppType.BodySmall,
+                    color = scheme.onSurfaceVariant,
+                    style = androidx.compose.ui.text.TextStyle(
+                        fontFeatureSettings = com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature()))
             }
+            SettingsSwitchRow(
+                title = "数字等宽",
+                subtitle = "播放参数、时间、码率、流量、集号等数字等宽显示，数值变化时不左右跳动",
+                checked = config.tabularNumbers,
+                onCheckedChange = { on -> ThemeState.update { it.copy(tabularNumbers = on) } },
+            )
             SettingsBlock(
-                title = "卡片圆角",
+                title = "圆角档位",
                 hint = if (config.navigation.enabled) "海报、搜索/历史/收藏与设置分组卡片；导航圆角已独立设置" else "海报、搜索/历史/收藏、设置分组卡片和底部导航栏",
                 divider = false,
             ) {
@@ -386,7 +413,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     "片名预览：长风破浪",
                     fontSize = detailTitleSize.sp,
                     lineHeight = (detailTitleSize * 1.3f).sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 )
             }
@@ -696,21 +723,21 @@ private fun ThemePreviewCardContent() {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(themedShape(16.dp))
+            .clip(themedShape(AppRadius.Md))
             .background(scheme.surfaceContainer)
-            .border(1.dp, settingsBorder(), themedShape(16.dp))
+            .border(AppStroke, settingsBorder(), themedShape(AppRadius.Md))
             .padding(16.dp),
     ) {
-        Text("预览", fontSize = 12.sp, color = scheme.onSurfaceVariant)
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("预览", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("正在热播", "新番", "纪录片").forEachIndexed { index, name ->
                 Column(Modifier.weight(1f)) {
                     Box(
                         Modifier
                             .fillMaxWidth()
                             .aspectRatio(0.75f)
-                            .clip(themedShape(8.dp))
+                            .clip(themedShape(AppRadius.Sm))
                             .background(
                                 Brush.linearGradient(
                                     listOf(scheme.primaryContainer, scheme.primary.copy(alpha = 0.55f + index * 0.15f)),
@@ -721,18 +748,18 @@ private fun ThemePreviewCardContent() {
                         if (index == 0) {
                             Text(
                                 "更新至 12 集",
-                                fontSize = 10.sp,
+                                fontSize = AppType.Caption,
                                 color = Color.White,
                                 modifier = Modifier
                                     .padding(4.dp)
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .clip(RoundedCornerShape(AppRadius.Sm))
                                     .background(Color.Black.copy(alpha = 0.4f))
                                     .padding(horizontal = 4.dp, vertical = 1.dp),
                             )
                         }
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(name, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface, maxLines = 1)
+                    Text(name, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.onSurface, maxLines = 1)
                 }
             }
         }
@@ -749,7 +776,7 @@ private fun ThemePreviewCardContent() {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = {}) {
-                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
+                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(AppIcon.Sm))
                 Spacer(Modifier.width(4.dp))
                 Text("立即播放")
             }
@@ -759,9 +786,9 @@ private fun ThemePreviewCardContent() {
                 Modifier
                     .weight(1f)
                     .height(44.dp)
-                    .clip(themedShape(22.dp))
+                    .clip(themedShape(AppRadius.Lg))
                     .background(scheme.surfaceVariant)
-                    .border(1.dp, scheme.outlineVariant, themedShape(22.dp)),
+                    .border(AppStroke, scheme.outlineVariant, themedShape(AppRadius.Lg)),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -769,9 +796,9 @@ private fun ThemePreviewCardContent() {
                     .forEachIndexed { index, (icon, label) ->
                         val tint = if (index == 0) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.6f)
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+                            Icon(icon, null, tint = tint, modifier = Modifier.size(AppIcon.Sm))
                             if (config.navLabels) {
-                                Text(label, fontSize = 9.sp, lineHeight = 10.sp, color = tint)
+                                Text(label, fontSize = AppType.Caption, lineHeight = 10.sp, color = tint)
                             }
                         }
                     }
@@ -785,13 +812,13 @@ private fun PreviewChip(text: String, selected: Boolean) {
     val scheme = MaterialTheme.colorScheme
     Text(
         text,
-        fontSize = 12.sp,
+        fontSize = AppType.BodySmall,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(AppRadius.Pill))
             .background(if (selected) scheme.primary else scheme.surfaceVariant)
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
     )
 }
 
@@ -808,7 +835,7 @@ private fun Swatch(
     Column(
         Modifier
             .width(54.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -827,14 +854,14 @@ private fun Swatch(
                     Icons.Rounded.Check,
                     null,
                     tint = if (color.luminance() > 0.5f) Color.Black else Color.White,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(AppIcon.Sm),
                 )
             }
         }
         Spacer(Modifier.height(4.dp))
         Text(
             label,
-            fontSize = 10.sp,
+            fontSize = AppType.Caption,
             lineHeight = 12.sp,
             color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
@@ -850,7 +877,7 @@ private fun PickerSwatch(onClick: () -> Unit) {
     Column(
         Modifier
             .width(54.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -866,11 +893,11 @@ private fun PickerSwatch(onClick: () -> Unit) {
                 Modifier.size(24.dp).clip(CircleShape).background(scheme.surface),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Add, "自定义颜色", tint = scheme.onSurface, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Add, "自定义颜色", tint = scheme.onSurface, modifier = Modifier.size(AppIcon.Sm))
             }
         }
         Spacer(Modifier.height(4.dp))
-        Text("自定义", fontSize = 10.sp, lineHeight = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+        Text("自定义", fontSize = AppType.Caption, lineHeight = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -878,9 +905,9 @@ private fun PickerSwatch(onClick: () -> Unit) {
 @Composable
 private fun AccentTonePreview(color: Color) {
     val tones = remember(color) { accentTones(color.toArgb()) }
-    Spacer(Modifier.height(14.dp))
-    Text("实际效果（已按底色自动调整亮度）", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(12.dp))
+    Text("实际效果（已按底色自动调整亮度）", fontSize = AppType.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(4.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ToneSample("浅色模式", Color.White, tones.light, tones.onLight, Modifier.weight(1f))
         ToneSample("深色模式", Color(0xFF0D0D12), tones.dark, tones.onDark, Modifier.weight(1f))
@@ -891,24 +918,24 @@ private fun AccentTonePreview(color: Color) {
 private fun ToneSample(label: String, canvas: Color, accent: Color, onAccent: Color, modifier: Modifier) {
     Row(
         modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .background(canvas)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
+            .border(AppStroke, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(AppRadius.Sm))
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             "Aa",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = AppType.Caption,
+            fontWeight = FontWeight.SemiBold,
             color = onAccent,
             modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(AppRadius.Sm))
                 .background(accent)
-                .padding(horizontal = 6.dp, vertical = 2.dp),
+                .padding(horizontal = 4.dp, vertical = 2.dp),
         )
-        Spacer(Modifier.width(6.dp))
-        Text(label, fontSize = 11.sp, color = accent, maxLines = 1)
+        Spacer(Modifier.width(4.dp))
+        Text(label, fontSize = AppType.Caption, color = accent, maxLines = 1)
     }
 }
 
@@ -926,8 +953,8 @@ private fun ImportThemeDialog(visible: Boolean, initial: String, onDismiss: () -
             title = { Text("导入主题", color = scheme.onSurface) },
             text = {
                 Column {
-                    Text("粘贴别人分享的主题代码", fontSize = 13.sp, color = scheme.onSurfaceVariant)
-                    Spacer(Modifier.height(10.dp))
+                    Text("粘贴别人分享的主题代码", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
                     SettingsTextField(
                         value = code,
                         onValueChange = { code = it },
@@ -967,14 +994,14 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
         Box(
             Modifier
                 .fillMaxWidth()
-                .appDialogGlass(scheme.surface, RoundedCornerShape(20.dp), scheme.outlineVariant)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .appDialogGlass(scheme.surface, RoundedCornerShape(AppRadius.Lg), scheme.outlineVariant)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("弹窗样机", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = fg)
+                Text("弹窗样机", fontSize = AppType.Title, fontWeight = FontWeight.SemiBold, color = fg)
                 Text(
                     "明暗度 ${(dialogAlpha * 100).toInt()}% · 背后页面不压暗",
-                    fontSize = 13.sp,
+                    fontSize = AppType.BodySmall,
                     color = fgSub,
                 )
             }
@@ -986,29 +1013,29 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
             Box(
                 Modifier
                     .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(wallpaperGlassBrush(scheme.surfaceContainer))
-                    .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant), RoundedCornerShape(22.dp))
+                    .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant), RoundedCornerShape(AppRadius.Lg))
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("玻璃卡片 ${(cardScale * 100).toInt()}%", fontSize = 13.sp, color = fg)
+                Text("玻璃卡片 ${(cardScale * 100).toInt()}%", fontSize = AppType.BodySmall, color = fg)
             }
             Row(
                 Modifier
                     .weight(1f)
                     .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(navTint)
-                    .border(1.dp, scheme.outlineVariant, RoundedCornerShape(22.dp))
-                    .padding(horizontal = 14.dp),
+                    .border(AppStroke, scheme.outlineVariant, RoundedCornerShape(AppRadius.Lg))
+                    .padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.Home, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
-                Icon(Icons.Rounded.Search, contentDescription = null, tint = fgSub, modifier = Modifier.size(20.dp))
-                Icon(Icons.Rounded.Settings, contentDescription = null, tint = fgSub, modifier = Modifier.size(20.dp))
-                Text("底栏 ${(navScale * 100).toInt()}%", fontSize = 13.sp, color = fg)
+                Icon(Icons.Rounded.Home, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(AppIcon.Sm))
+                Icon(Icons.Rounded.Search, contentDescription = null, tint = fgSub, modifier = Modifier.size(AppIcon.Sm))
+                Icon(Icons.Rounded.Settings, contentDescription = null, tint = fgSub, modifier = Modifier.size(AppIcon.Sm))
+                Text("底栏 ${(navScale * 100).toInt()}%", fontSize = AppType.BodySmall, color = fg)
             }
         }
         // 历史/收藏按钮样机：玻璃管理钮 / 实心完成钮 / 红色删除钮，
@@ -1020,18 +1047,18 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
             Box(
                 Modifier
                     .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.66f), buttonScale))
-                    .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant, buttonScale), RoundedCornerShape(22.dp))
+                    .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant, buttonScale), RoundedCornerShape(AppRadius.Lg))
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("管理", fontSize = 13.sp, color = fg)
+                Text("管理", fontSize = AppType.BodySmall, color = fg)
             }
             Box(
                 Modifier
                     .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(
                         scheme.onBackground.copy(
                             alpha = (scheme.onBackground.alpha * buttonScale).coerceIn(0f, 1f),
@@ -1042,7 +1069,7 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
             ) {
                 Text(
                     "完成",
-                    fontSize = 13.sp,
+                    fontSize = AppType.BodySmall,
                     color = if (scheme.onBackground.luminance() > 0.5f) {
                         Color.Black.copy(alpha = 0.87f)
                     } else Color.White,
@@ -1051,7 +1078,7 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
             Box(
                 Modifier
                     .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(
                         SettingsTint.Red.copy(
                             alpha = (SettingsTint.Red.alpha * buttonScale).coerceIn(0f, 1f),
@@ -1060,9 +1087,9 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("删除", fontSize = 13.sp, color = Color.White)
+                Text("删除", fontSize = AppType.BodySmall, color = Color.White)
             }
-            Text("按钮 ${(buttonScale * 100).toInt()}%", fontSize = 13.sp, color = fg)
+            Text("按钮 ${(buttonScale * 100).toInt()}%", fontSize = AppType.BodySmall, color = fg)
         }
     }
 }

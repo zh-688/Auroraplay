@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.component
 
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
@@ -46,7 +48,7 @@ fun AppDropdownMenu(
 ) {
     DialogGlassOverlay {
         val scheme = MaterialTheme.colorScheme
-        val shape = RoundedCornerShape(20.dp)
+        val shape = RoundedCornerShape(AppRadius.Lg)
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = onDismissRequest,
@@ -88,8 +90,8 @@ fun AppDropdownMenuItem(
         onClick = onClick,
         modifier = if (selected) {
             modifier
-                .padding(horizontal = 6.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .padding(horizontal = 4.dp)
+                .clip(RoundedCornerShape(AppRadius.Md))
                 .background(scheme.primary.copy(alpha = 0.12f))
         } else {
             modifier

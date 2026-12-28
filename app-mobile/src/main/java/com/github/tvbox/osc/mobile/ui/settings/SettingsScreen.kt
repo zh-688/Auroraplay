@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -117,8 +119,8 @@ fun SettingsScreen(
         // 一级页标题与历史/收藏取齐：24sp ExtraBold，状态栏下 12dp（列 top 8 + 此处 4）、左缘 16dp
         Text(
             "设置",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.ExtraBold,
+            fontSize = AppType.Display,
+            fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.3).sp,
             color = scheme.onSurface,
             modifier = Modifier.padding(top = 4.dp),

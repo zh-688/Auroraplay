@@ -81,7 +81,7 @@ fun HomeTopBar(
         Box(
             Modifier
                 .size(32.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(AppRadius.Sm))
                 .then(if (hasLogo) Modifier else Modifier.background(scheme.primaryContainer))
                 .combinedClickable(
                     onClick = onLogoClick,
@@ -105,7 +105,7 @@ fun HomeTopBar(
                             Icons.Rounded.LiveTv,
                             contentDescription = "接口配置",
                             tint = scheme.primary,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(AppIcon.Sm),
                         )
                     },
                 )
@@ -114,7 +114,7 @@ fun HomeTopBar(
                     Icons.Rounded.LiveTv,
                     contentDescription = "接口配置",
                     tint = scheme.primary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(AppIcon.Sm),
                 )
             }
         }
@@ -128,9 +128,9 @@ fun HomeTopBar(
             Text(
                 text = sourceName.ifBlank { "T4" },
                 style = MaterialTheme.typography.titleMedium,
-                fontSize = 16.sp,
+                fontSize = AppType.Title,
                 // 与一级页标题同一字重；站源名是功能标题，字号保持 16 不挤图标
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -155,7 +155,7 @@ fun HomeTopBar(
                     icon,
                     contentDescription = description,
                     tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(AppIcon.Md),
                 )
             }
         }

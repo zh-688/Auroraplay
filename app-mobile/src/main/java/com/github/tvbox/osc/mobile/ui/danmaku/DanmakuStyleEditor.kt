@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.danmaku
 
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
@@ -245,7 +247,7 @@ fun DanmakuColorModeRow(state: DanmakuStyleState, modifier: Modifier = Modifier)
 private fun ModeCell(label: String, selected: Boolean, swatch: Brush, modifier: Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val accent = com.github.tvbox.osc.mobile.ui.settings.settingsAccent()
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(AppRadius.Sm)
     Row(
         modifier
             .clip(shape)
@@ -299,7 +301,7 @@ fun DanmakuStylePreview(state: DanmakuStyleState, stroke: Float = DanmuHelper.ge
         modifier
             .fillMaxWidth()
             .height(124.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(Brush.linearGradient(listOf(Color(0xFF2B3A55), Color(0xFF1A1F2B), Color(0xFF3B2B3F)))),
     ) {
         val canvas = drawContext.canvas.nativeCanvas
@@ -465,8 +467,8 @@ fun DanmakuStyleEditor(state: DanmakuStyleState, modifier: Modifier = Modifier, 
                     Modifier
                         .width(64.dp)
                         .height(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, scheme.outlineVariant, RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(AppRadius.Sm))
+                        .border(1.dp, scheme.outlineVariant, RoundedCornerShape(AppRadius.Sm))
                         .clickable { editGradientIndex = -1 },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -601,7 +603,7 @@ private fun DanmakuColorSample(color: Color) {
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .background(Color(0xFF1F2430))
             .padding(vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -646,7 +648,7 @@ private fun GradientEditorDialog(
                         Modifier
                             .fillMaxWidth()
                             .height(64.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(AppRadius.Md))
                             .background(Color(0xFF1F2430)),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -754,7 +756,7 @@ private fun SwitchLine(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .clickable(enabled = enabled) { onChange(!checked) }
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -783,12 +785,12 @@ private fun SmallChip(label: String, selected: Boolean, onClick: () -> Unit) {
         fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
         color = if (selected) accent else scheme.onSurfaceVariant,
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(AppRadius.Pill))
             .background(if (selected) accent.copy(alpha = 0.12f) else Color.Transparent)
             .border(
                 1.dp,
                 if (selected) accent.copy(alpha = 0.5f) else scheme.outlineVariant.copy(alpha = 0.6f),
-                RoundedCornerShape(999.dp),
+                RoundedCornerShape(AppRadius.Pill),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 5.dp),
@@ -830,9 +832,9 @@ private fun GradientChip(stops: List<Int>, onClick: () -> Unit, onLongClick: () 
         Modifier
             .width(64.dp)
             .height(28.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .background(Brush.horizontalGradient(stops.map { Color(it) }))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(AppRadius.Sm))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     )
 }
@@ -847,7 +849,7 @@ private fun FontRow(font: DanmakuFont, selected: Boolean, onClick: () -> Unit, o
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .background(if (selected) accent.copy(alpha = 0.10f) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),

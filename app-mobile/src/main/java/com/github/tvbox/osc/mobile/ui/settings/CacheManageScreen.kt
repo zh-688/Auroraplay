@@ -1,5 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature
+
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
@@ -225,7 +233,7 @@ fun CacheManageScreen(onBack: () -> Unit, onSpiderCleared: () -> Unit) {
                 title = { Text("清理${look.title}？", color = scheme.onSurface) },
                 text = {
                     Column {
-                        Text("将释放 ${formatBytes(size)}。${look.consequence}", color = scheme.onSurfaceVariant, fontSize = 14.sp, lineHeight = 20.sp)
+                        Text("将释放 ${formatBytes(size)}。${look.consequence}", color = scheme.onSurfaceVariant, fontSize = AppType.Body, lineHeight = 20.sp)
                     }
                 },
                 confirmButton = {
@@ -264,7 +272,7 @@ fun CacheManageScreen(onBack: () -> Unit, onSpiderCleared: () -> Unit) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(AppRadius.Md))
                                 .clickable { picked = if (checked) picked - category.kind else picked + category.kind }
                                 .padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -275,15 +283,15 @@ fun CacheManageScreen(onBack: () -> Unit, onSpiderCleared: () -> Unit) {
                                 colors = CheckboxDefaults.colors(checkedColor = look.color),
                             )
                             Box(Modifier.size(8.dp).clip(CircleShape).background(look.color))
-                            Spacer(Modifier.width(10.dp))
-                            Text(look.title, fontSize = 15.sp, color = scheme.onSurface, modifier = Modifier.weight(1f))
-                            Text(formatBytes(category.bytes), fontSize = 13.sp, color = scheme.onSurfaceVariant)
+                            Spacer(Modifier.width(8.dp))
+                            Text(look.title, fontSize = AppType.Title, color = scheme.onSurface, modifier = Modifier.weight(1f))
+                            Text(formatBytes(category.bytes), fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
                         }
                     }
                     AnimatedVisibility(CacheKind.Spider in picked, enter = fadeIn(AppMotion.spec()), exit = fadeOut(AppMotion.spec())) {
                         Text(
                             "爬虫包清理后会重新下载，首页随后重新加载。",
-                            fontSize = 12.sp,
+                            fontSize = AppType.BodySmall,
                             color = scheme.error,
                             modifier = Modifier.padding(start = 12.dp, top = 8.dp),
                         )
@@ -398,16 +406,16 @@ private fun SectionHeader(title: String, meta: String? = null, first: Boolean = 
     ) {
         Text(
             title,
-            fontSize = 17.sp,
+            fontSize = AppType.Headline,
             fontWeight = FontWeight.SemiBold,
             color = scheme.onSurface,
             maxLines = 1,
         )
         if (meta != null) {
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 meta,
-                fontSize = 12.sp,
+                fontSize = AppType.BodySmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -477,12 +485,12 @@ private fun OverviewHero(
                         numberSize = if (shortHeight) 30.sp else 38.sp,
                     )
                 }
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(20.dp))
                 Legend(report, columns = 2)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StorageDonut(report, diameter = 136.dp, stroke = 13.dp, numberSize = 28.sp)
-                    Spacer(Modifier.width(18.dp))
+                    Spacer(Modifier.width(16.dp))
                     Legend(report, columns = 1, limit = 5, modifier = Modifier.weight(1f))
                 }
             }
@@ -505,14 +513,14 @@ private fun HeroHeader(report: CacheReport?) {
         Column(Modifier.weight(1f)) {
             Text(
                 "存储概览",
-                fontSize = 15.sp,
+                fontSize = AppType.Title,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 if (report == null) "正在扫描本机缓存…" else "扫描于 ${relativeTime(report.scannedAt)}",
-                fontSize = 11.sp,
+                fontSize = AppType.Caption,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
             )
@@ -536,9 +544,9 @@ private fun StatusPill(report: CacheReport?) {
     }
     Row(
         Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(AppRadius.Pill))
             .background(color.copy(alpha = 0.13f))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (report == null) {
@@ -546,8 +554,8 @@ private fun StatusPill(report: CacheReport?) {
         } else {
             Box(Modifier.size(6.dp).clip(CircleShape).background(color))
         }
-        Spacer(Modifier.width(6.dp))
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
+        Spacer(Modifier.width(4.dp))
+        Text(label, fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
     }
 }
 
@@ -602,11 +610,11 @@ private fun StorageDonut(report: CacheReport?, diameter: Dp, stroke: Dp, numberS
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("缓存占用", fontSize = 11.sp, color = scheme.onSurfaceVariant)
+            Text("缓存占用", fontSize = AppType.Caption, color = scheme.onSurfaceVariant)
             AnimatedBytes(report?.total, numberSize, scheme.onSurface, scheme.onSurfaceVariant)
             Text(
                 if (report == null) " " else "${segments.size} 类",
-                fontSize = 11.sp,
+                fontSize = AppType.Caption,
                 color = scheme.onSurfaceVariant,
             )
         }
@@ -626,11 +634,11 @@ private fun AnimatedBytes(bytes: Long?, numberSize: TextUnit, color: Color, unit
         Text(
             if (bytes == null) "——" else number,
             fontSize = numberSize,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             letterSpacing = (-1).sp,
             color = color,
             maxLines = 1,
-            style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = tabularFontFeature()),
         )
         Spacer(Modifier.width(3.dp))
         Text(
@@ -651,7 +659,7 @@ private class LegendEntry(val title: String, val color: Color, val bytes: Long)
 private fun Legend(report: CacheReport?, columns: Int, modifier: Modifier = Modifier, limit: Int? = null) {
     val scheme = MaterialTheme.colorScheme
     if (report == null) {
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             repeat(if (columns == 1) 4 else 2) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     repeat(columns) { PulseBox(Modifier.weight(1f).height(14.dp)) }
@@ -662,7 +670,7 @@ private fun Legend(report: CacheReport?, columns: Int, modifier: Modifier = Modi
     }
     val sorted = report.categories.filter { it.bytes > 0 }.sortedByDescending { it.bytes }
     if (sorted.isEmpty()) {
-        Text("一点缓存都没有", fontSize = 12.sp, color = scheme.onSurfaceVariant, modifier = modifier)
+        Text("一点缓存都没有", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, modifier = modifier)
         return
     }
     val entries = sorted.map { c ->
@@ -677,26 +685,26 @@ private fun Legend(report: CacheReport?, columns: Int, modifier: Modifier = Modi
     }
     val total = report.total
     if (columns == 1) {
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             entries.forEach { entry ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(entry.color))
                     Spacer(Modifier.width(8.dp))
                     Text(
                         entry.title,
-                        fontSize = 12.sp,
+                        fontSize = AppType.BodySmall,
                         color = scheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         formatBytes(entry.bytes),
-                        fontSize = 12.sp,
+                        fontSize = AppType.BodySmall,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = tabularFontFeature()),
                     )
                 }
             }
@@ -713,16 +721,16 @@ private fun Legend(report: CacheReport?, columns: Int, modifier: Modifier = Modi
                                     .clip(RoundedCornerShape(2.dp))
                                     .background(entry.color),
                             )
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(8.dp))
                             Column {
-                                Text(entry.title, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(entry.title, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     "${formatBytes(entry.bytes)} · ${percent(entry.bytes, total)}",
-                                    fontSize = 13.sp,
+                                    fontSize = AppType.BodySmall,
                                     fontWeight = FontWeight.Medium,
                                     color = scheme.onSurface,
                                     maxLines = 1,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = tabularFontFeature()),
                                 )
                             }
                         }
@@ -753,14 +761,14 @@ private fun DeviceStorageBar(report: CacheReport?) {
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.SdStorage, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("设备存储", fontSize = 12.sp, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(4.dp))
+            Text("设备存储", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             Text(
                 "剩余 ${formatBytes(report.deviceFree)} / ${formatBytes(deviceTotal)}",
-                fontSize = 12.sp,
+                fontSize = AppType.BodySmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = tabularFontFeature()),
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -768,7 +776,7 @@ private fun DeviceStorageBar(report: CacheReport?) {
             Modifier
                 .fillMaxWidth()
                 .height(8.dp)
-                .clip(RoundedCornerShape(4.dp)),
+                .clip(RoundedCornerShape(AppRadius.Sm)),
         ) {
             drawRect(track)
             // 缓存通常只占整机的零点几，给个最小宽度，不然看不见
@@ -781,7 +789,7 @@ private fun DeviceStorageBar(report: CacheReport?) {
             )
         }
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LegendDot(accent, "本应用缓存 ${percent(app, deviceTotal)}")
             LegendDot(otherColor, "其他占用 ${formatBytes(other)}")
         }
@@ -792,8 +800,8 @@ private fun DeviceStorageBar(report: CacheReport?) {
 private fun LegendDot(color: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(5.dp))
-        Text(text, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Spacer(Modifier.width(4.dp))
+        Text(text, fontSize = AppType.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -807,9 +815,9 @@ private fun ReclaimCallout(report: CacheReport?) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(scheme.onSurface.copy(alpha = 0.04f))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -823,7 +831,7 @@ private fun ReclaimCallout(report: CacheReport?) {
                 if (hasReclaim) Icons.Rounded.AutoAwesome else Icons.Rounded.Shield,
                 contentDescription = null,
                 tint = tint,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(AppIcon.Sm),
             )
         }
         Spacer(Modifier.width(12.dp))
@@ -834,7 +842,7 @@ private fun ReclaimCallout(report: CacheReport?) {
                     hasReclaim -> "可安全释放 ${formatBytes(report.reclaimable)}"
                     else -> "没有过期内容需要清理"
                 },
-                fontSize = 14.sp,
+                fontSize = AppType.Body,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
                 maxLines = 1,
@@ -846,7 +854,7 @@ private fun ReclaimCallout(report: CacheReport?) {
                 } else {
                     "只删过期资料和残留文件 · ${formatBytes(report.protectedBytes)} 受保护内容不受影响"
                 },
-                fontSize = 11.sp,
+                fontSize = AppType.Caption,
                 lineHeight = 15.sp,
                 color = scheme.onSurfaceVariant,
                 maxLines = 2,
@@ -861,26 +869,26 @@ private fun HeroActions(report: CacheReport?, busy: String?, onSmart: () -> Unit
     val scheme = MaterialTheme.colorScheme
     val accent = settingsAccent()
     val enabled = report != null && busy == null
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             onClick = onSmart,
             enabled = enabled,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(AppRadius.Md),
             contentPadding = PaddingValues(horizontal = 12.dp),
             modifier = Modifier.weight(1.3f).height(48.dp),
         ) {
             if (busy == "smart") {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = scheme.onPrimary)
             } else {
-                Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("智能清理", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(AppIcon.Sm))
+                Spacer(Modifier.width(4.dp))
+                Text("智能清理", fontSize = AppType.Title, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
         OutlinedButton(
             onClick = onCustom,
             enabled = enabled,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(AppRadius.Md),
             contentPadding = PaddingValues(horizontal = 12.dp),
             border = BorderStroke(1.dp, scheme.outlineVariant),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
@@ -889,9 +897,9 @@ private fun HeroActions(report: CacheReport?, busy: String?, onSmart: () -> Unit
             if (busy == "custom") {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)
             } else {
-                Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("自选清理", fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Icon(Icons.Rounded.Tune, null, Modifier.size(AppIcon.Sm))
+                Spacer(Modifier.width(4.dp))
+                Text("自选清理", fontSize = AppType.Title, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
     }
@@ -908,7 +916,7 @@ private fun LastCleanLine(report: CacheReport?) {
             auto -> "已开启自动维护，每天清一次过期内容"
             else -> "还没有清理过"
         },
-        fontSize = 12.sp,
+        fontSize = AppType.BodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth(),
@@ -924,7 +932,7 @@ private fun MetricTiles(ui: CacheUi, compact: Boolean) {
     val live = stats?.homeLiveMs ?: -1L
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
     ) {
         MetricTile(
             modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -965,27 +973,27 @@ private fun MetricTile(
         Column(Modifier.fillMaxWidth().padding(if (compact) 12.dp else 16.dp)) {
             if (compact) {
                 SettingsIconTile(icon, color, 24.dp)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SettingsIconTile(icon, color, 26.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.width(8.dp))
+                    Text(title, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.height(16.dp))
             }
             Text(
                 value,
                 fontSize = if (compact) 22.sp else 30.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.5).sp,
                 color = scheme.onSurface,
                 maxLines = 1,
-                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = tabularFontFeature()),
             )
             if (compact) {
                 Spacer(Modifier.height(2.dp))
-                Text(title, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (progress != null) {
                 Spacer(Modifier.height(8.dp))
@@ -994,7 +1002,7 @@ private fun MetricTile(
             Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
             Text(
                 caption,
-                fontSize = 11.sp,
+                fontSize = AppType.Caption,
                 lineHeight = 14.sp,
                 color = scheme.onSurfaceVariant,
                 maxLines = 2,
@@ -1109,7 +1117,7 @@ private fun CategoryCard(
     val look = lookOf(category.kind)
     val barColor = if (category.kind.protected) look.color.copy(alpha = 0.5f) else look.color
     SettingsSurface(modifier) {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.alpha(if (category.kind.protected) 0.7f else 1f)) { SettingsIconTile(look.icon, look.color, 38.dp) }
                 Spacer(Modifier.width(12.dp))
@@ -1117,7 +1125,7 @@ private fun CategoryCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             look.title,
-                            fontSize = 15.sp,
+                            fontSize = AppType.Title,
                             fontWeight = FontWeight.Medium,
                             color = scheme.onSurface,
                             maxLines = 1,
@@ -1129,7 +1137,7 @@ private fun CategoryCard(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         look.detail,
-                        fontSize = 12.sp,
+                        fontSize = AppType.BodySmall,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1137,21 +1145,21 @@ private fun CategoryCard(
                 }
                 ClearAction(category, look, working, enabled, onClear)
             }
-            Spacer(Modifier.height(14.dp))
-            Column(Modifier.padding(end = 10.dp)) {
+            Spacer(Modifier.height(12.dp))
+            Column(Modifier.padding(end = 8.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         formatBytes(category.bytes),
-                        fontSize = 22.sp,
+                        fontSize = AppType.Display,
                         fontWeight = FontWeight.SemiBold,
                         color = if (category.bytes > 0) scheme.onSurface else scheme.onSurfaceVariant,
                         maxLines = 1,
-                        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = tabularFontFeature()),
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         shareLabel,
-                        fontSize = 12.sp,
+                        fontSize = AppType.BodySmall,
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 3.dp),
                     )
@@ -1159,13 +1167,13 @@ private fun CategoryCard(
                     if (category.items > 0) {
                         Text(
                             "${category.items} 项",
-                            fontSize = 12.sp,
+                            fontSize = AppType.BodySmall,
                             color = scheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 3.dp),
                         )
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 ShareBar(if (category.bytes > 0) share.coerceAtLeast(0.015f) else 0f, barColor)
             }
         }
@@ -1176,11 +1184,11 @@ private fun CategoryCard(
 private fun CategoryBadge(category: CacheCategory, color: Color) {
     when {
         category.kind.protected -> {
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
             SettingsBadge("受保护", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         category.reclaimable > 0 -> {
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
             SettingsBadge("可释放 ${formatBytes(category.reclaimable)}", color = color)
         }
     }
@@ -1196,7 +1204,7 @@ private fun ClearAction(category: CacheCategory, look: KindLook, working: Boolea
                 Icons.Rounded.Lock,
                 contentDescription = "受保护",
                 tint = scheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(AppIcon.Sm),
             )
             working -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = look.color)
             else -> IconButton(onClick = onClear, enabled = enabled && category.bytes > 0) {
@@ -1204,7 +1212,7 @@ private fun ClearAction(category: CacheCategory, look: KindLook, working: Boolea
                     Icons.Rounded.DeleteOutline,
                     contentDescription = "清理${look.title}",
                     tint = if (enabled && category.bytes > 0) scheme.onSurfaceVariant else scheme.onSurfaceVariant.copy(alpha = 0.3f),
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(AppIcon.Sm),
                 )
             }
         }
@@ -1227,16 +1235,16 @@ private fun CategoryRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.alpha(if (category.kind.protected) 0.7f else 1f)) { SettingsIconTile(look.icon, look.color, 34.dp) }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         look.title,
-                        fontSize = 15.sp,
+                        fontSize = AppType.Title,
                         color = scheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1247,7 +1255,7 @@ private fun CategoryRow(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     if (category.items > 0) "${look.detail} · ${category.items} 项" else look.detail,
-                    fontSize = 12.sp,
+                    fontSize = AppType.BodySmall,
                     lineHeight = 16.sp,
                     color = scheme.onSurfaceVariant,
                     maxLines = 2,
@@ -1264,14 +1272,14 @@ private fun CategoryRow(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     formatBytes(category.bytes),
-                    fontSize = 14.sp,
+                    fontSize = AppType.Body,
                     fontWeight = FontWeight.SemiBold,
                     color = if (category.bytes > 0) scheme.onSurface else scheme.onSurfaceVariant,
                     maxLines = 1,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = tabularFontFeature()),
                 )
                 if (category.bytes > 0) {
-                    Text(share, fontSize = 11.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                    Text(share, fontSize = AppType.Caption, color = scheme.onSurfaceVariant, maxLines = 1)
                 }
             }
             ClearAction(category, look, working, enabled, onClear)
@@ -1295,9 +1303,9 @@ private fun PulseBox(modifier: Modifier, radius: Dp = 4.dp) {
 @Composable
 private fun SkeletonRow(divider: Boolean) {
     Column {
-        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             PulseBox(Modifier.size(34.dp), radius = 9.dp)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 PulseBox(Modifier.width(88.dp).height(14.dp))
                 Spacer(Modifier.height(8.dp))
@@ -1323,7 +1331,7 @@ private fun SkeletonCard(modifier: Modifier) {
                     PulseBox(Modifier.fillMaxWidth(0.75f).height(10.dp))
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             PulseBox(Modifier.width(80.dp).height(20.dp))
             Spacer(Modifier.height(12.dp))
             PulseBox(Modifier.fillMaxWidth().height(6.dp))
@@ -1402,7 +1410,7 @@ private fun StrategyPanel(report: CacheReport?, twoColumns: Boolean) {
     if (twoColumns) {
         Row(
             Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             switches(Modifier.weight(1f).fillMaxHeight())
             limits(Modifier.weight(1f).fillMaxHeight())

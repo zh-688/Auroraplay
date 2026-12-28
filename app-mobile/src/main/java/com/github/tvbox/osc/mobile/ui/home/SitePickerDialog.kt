@@ -1,5 +1,15 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
+import com.github.tvbox.osc.mobile.ui.theme.AppDividerAlpha
+
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
@@ -125,7 +135,7 @@ fun SitePickerDialog(
             val dialogScheme = MaterialTheme.colorScheme
             Surface(
                 color = Color.Transparent,
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(AppRadius.Lg),
                 shadowElevation = 6.dp,
                 // 宽度与切换接口弹窗统一（左右 24dp、上限 400dp）；横屏三列放宽到 480dp
                 modifier = Modifier.appDialogWidth(
@@ -136,7 +146,7 @@ fun SitePickerDialog(
                     Modifier
                         .appDialogGlass(
                             solid = dialogScheme.surfaceContainerHigh,
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(AppRadius.Lg),
                             borderFallback = dialogScheme.outlineVariant,
                         )
                         .padding(16.dp),
@@ -149,7 +159,7 @@ fun SitePickerDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(AppRadius.Md))
                                 .background(dialogScheme.surfaceVariant)
                                 .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -158,14 +168,14 @@ fun SitePickerDialog(
                                 Icons.Rounded.Search,
                                 contentDescription = null,
                                 tint = dialogScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(AppIcon.Sm),
                             )
                             Spacer(Modifier.width(8.dp))
                             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                                 if (keyword.isEmpty()) {
                                     Text(
                                         "搜索源...",
-                                        fontSize = 14.sp,
+                                        fontSize = AppType.Body,
                                         lineHeight = 18.sp,
                                         color = dialogScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -177,7 +187,7 @@ fun SitePickerDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
                                     textStyle = TextStyle(
-                                        fontSize = 14.sp,
+                                        fontSize = AppType.Body,
                                         lineHeight = 18.sp,
                                         color = dialogScheme.onSurface,
                                     ),
@@ -210,7 +220,7 @@ fun SitePickerDialog(
                                 Box(
                                     Modifier
                                         .height(44.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(AppRadius.Md))
                                         .background(dialogScheme.primary)
                                         .clickable { manageMode = false }
                                         .padding(horizontal = 12.dp),
@@ -221,12 +231,12 @@ fun SitePickerDialog(
                                             Icons.Rounded.Check,
                                             contentDescription = null,
                                             tint = dialogScheme.onPrimary,
-                                            modifier = Modifier.size(16.dp),
+                                            modifier = Modifier.size(AppIcon.Sm),
                                         )
                                         Spacer(Modifier.width(4.dp))
                                         Text(
                                             "完成",
-                                            fontSize = 13.sp,
+                                            fontSize = AppType.BodySmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = dialogScheme.onPrimary,
                                         )
@@ -251,7 +261,7 @@ fun SitePickerDialog(
                     }
 
                     if (tags.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(8.dp))
                         LazyRow(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -286,9 +296,9 @@ fun SitePickerDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(AppRadius.Sm))
                                 .background(dialogScheme.surfaceVariant.copy(alpha = 0.55f))
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -297,7 +307,7 @@ fun SitePickerDialog(
                                 } else {
                                     "筛选中暂不支持拖动，仍可置顶或删除"
                                 },
-                                fontSize = 11.5.sp,
+                                fontSize = AppType.Caption,
                                 color = dialogScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
                             )
@@ -305,7 +315,7 @@ fun SitePickerDialog(
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = "清空筛选",
-                                    fontSize = 11.5.sp,
+                                    fontSize = AppType.Caption,
                                     fontWeight = FontWeight.SemiBold,
                                     color = dialogScheme.primary,
                                     modifier = Modifier.clickable {
@@ -317,10 +327,10 @@ fun SitePickerDialog(
                             }
                         }
                     } else if (canManage && shown.isNotEmpty()) {
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = "长按站源可快捷置顶或删除，点右上角进入排序管理",
-                            fontSize = 11.sp,
+                            fontSize = AppType.Caption,
                             color = dialogScheme.onSurfaceVariant.copy(alpha = 0.8f),
                             modifier = Modifier.padding(horizontal = 2.dp),
                         )
@@ -341,7 +351,7 @@ fun SitePickerDialog(
                         shown.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
                                 text = if (keyword.isBlank()) "暂无站源" else "未找到匹配的站源",
-                                fontSize = 14.sp,
+                                fontSize = AppType.Body,
                                 color = dialogScheme.onSurfaceVariant,
                             )
                         }
@@ -388,7 +398,7 @@ fun SitePickerDialog(
                     Text(
                         text = site.name,
                         color = scheme.onSurface,
-                        fontSize = 17.sp,
+                        fontSize = AppType.Headline,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -420,7 +430,7 @@ fun SitePickerDialog(
                             },
                         )
                         HorizontalDivider(
-                            color = scheme.outlineVariant.copy(alpha = 0.4f),
+                            color = scheme.outlineVariant.copy(alpha = AppDividerAlpha),
                             modifier = Modifier.padding(vertical = 4.dp),
                         )
                         SiteQuickActionRow(
@@ -461,7 +471,7 @@ fun SitePickerDialog(
                 onDismissRequest = { deletingSite = null },
                 containerColor = scheme.surface,
                 title = { Text("删除自定义站源", color = scheme.onSurface) },
-                text = { Text(detail, color = scheme.onSurfaceVariant, fontSize = 13.5.sp) },
+                text = { Text(detail, color = scheme.onSurfaceVariant, fontSize = AppType.Body) },
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -490,14 +500,14 @@ private fun SiteQuickActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(AppIcon.Sm))
         Spacer(Modifier.width(12.dp))
-        Text(label, fontSize = 14.5.sp, color = tint, fontWeight = FontWeight.Medium)
+        Text(label, fontSize = AppType.Body, color = tint, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -542,22 +552,22 @@ private fun SiteList(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = site.name,
-                            fontSize = 15.5.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            fontSize = AppType.Title,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.SemiBold,
                             color = if (selected) scheme.primary else scheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         if (selected && canManage) {
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(4.dp))
                             ActiveSiteBadge()
                         }
                     }
                     if (!site.searchable) {
                         Text(
                             text = "不可搜索",
-                            fontSize = 11.5.sp,
+                            fontSize = AppType.Caption,
                             color = scheme.onSurfaceVariant,
                             maxLines = 1,
                         )
@@ -568,14 +578,14 @@ private fun SiteList(
                         Icons.Rounded.SearchOff,
                         contentDescription = "不可搜索",
                         tint = scheme.outline,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(AppIcon.Sm),
                     )
                 } else if (selected) {
                     Icon(
                         Icons.Rounded.Check,
                         contentDescription = "使用中",
                         tint = scheme.primary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(AppIcon.Sm),
                     )
                 }
             }
@@ -635,8 +645,8 @@ private fun SiteGrid(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = site.name,
-                        fontSize = 14.5.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        fontSize = AppType.Body,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.SemiBold,
                         color = if (selected) scheme.primary else scheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -644,7 +654,7 @@ private fun SiteGrid(
                     if (!site.searchable) {
                         Text(
                             text = "不可搜索",
-                            fontSize = 11.sp,
+                            fontSize = AppType.Caption,
                             color = scheme.onSurfaceVariant,
                             maxLines = 1,
                         )
@@ -733,22 +743,22 @@ private fun ManageableSiteList(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = site.name,
-                            fontSize = 15.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            fontSize = AppType.Title,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.SemiBold,
                             color = if (selected) scheme.primary else scheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         if (selected) {
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(4.dp))
                             ActiveSiteBadge()
                         }
                     }
                     if (!site.searchable) {
                         Text(
                             text = "不可搜索",
-                            fontSize = 11.sp,
+                            fontSize = AppType.Caption,
                             color = scheme.onSurfaceVariant,
                             maxLines = 1,
                         )
@@ -763,7 +773,7 @@ private fun ManageableSiteList(
                         Icons.Rounded.VerticalAlignTop,
                         contentDescription = "置顶",
                         tint = if (isFirst) scheme.outline.copy(alpha = 0.35f) else scheme.primary,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(AppIcon.Sm),
                     )
                 }
                 IconButton(
@@ -774,7 +784,7 @@ private fun ManageableSiteList(
                         Icons.Rounded.DeleteOutline,
                         contentDescription = "删除",
                         tint = scheme.error,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(AppIcon.Sm),
                     )
                 }
                 Box(
@@ -787,7 +797,7 @@ private fun ManageableSiteList(
                         Icons.Rounded.DragIndicator,
                         contentDescription = "拖动排序",
                         tint = if (canDrag) scheme.onSurfaceVariant else scheme.outline.copy(alpha = 0.3f),
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(AppIcon.Sm),
                     )
                 }
             }
@@ -800,13 +810,13 @@ private fun ActiveSiteBadge() {
     val scheme = MaterialTheme.colorScheme
     Box(
         Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .background(scheme.primary.copy(alpha = 0.16f))
-            .padding(horizontal = 5.dp, vertical = 1.dp),
+            .padding(horizontal = 4.dp, vertical = 1.dp),
     ) {
         Text(
             text = "当前",
-            fontSize = 10.sp,
+            fontSize = AppType.Caption,
             fontWeight = FontWeight.SemiBold,
             color = scheme.primary,
         )
@@ -819,18 +829,18 @@ private fun TagChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .height(36.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(if (selected) scheme.primaryContainer else scheme.surfaceVariant.copy(alpha = 0.5f))
             .then(
-                if (selected) Modifier.border(1.5.dp, scheme.primary, RoundedCornerShape(16.dp)) else Modifier,
+                if (selected) Modifier.border(AppStroke, scheme.primary, RoundedCornerShape(AppRadius.Md)) else Modifier,
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            fontSize = 12.sp,
+            fontSize = AppType.BodySmall,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) scheme.primary else scheme.onSurfaceVariant,
             maxLines = 1,

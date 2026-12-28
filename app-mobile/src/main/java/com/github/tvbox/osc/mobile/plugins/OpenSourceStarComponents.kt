@@ -1,5 +1,11 @@
 package com.github.tvbox.osc.mobile.plugins
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -116,13 +122,13 @@ private fun PluginButton(
         modifier = modifier.heightIn(min = height),
     ) {
         Row(
-            Modifier.padding(horizontal = if (height < 40.dp) 14.dp else 18.dp),
+            Modifier.padding(horizontal = if (height < 40.dp) 12.dp else 16.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
             else if (icon != null) Icon(icon, null, Modifier.size(if (height < 40.dp) 16.dp else 18.dp))
-            if (loading || icon != null) Spacer(Modifier.width(7.dp))
+            if (loading || icon != null) Spacer(Modifier.width(8.dp))
             Text(
                 text,
                 fontSize = if (height < 40.dp) 13.sp else 14.sp,
@@ -156,7 +162,7 @@ private fun PluginChip(text: String, tone: PluginTone = PluginTone.Neutral, icon
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Icon(icon, null, Modifier.size(12.dp), tint = color); Spacer(Modifier.width(3.dp)) }
-        Text(text, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, fontSize = AppType.Caption, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -235,11 +241,11 @@ private fun PluginSdkOpenRow(
             .background(green.copy(alpha = if (dark) 0.14f else 0.085f))
             .clickable(onClick = onOpenSdk)
             .padding(
-                horizontal = if (compact) 10.dp else 12.dp,
-                vertical = if (fillHeight) 11.dp else if (compact) 8.dp else 9.dp,
+                horizontal = if (compact) 8.dp else 12.dp,
+                vertical = if (fillHeight) 12.dp else if (compact) 8.dp else 8.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 8.dp),
     ) {
         PluginGlyph(
             icon = Icons.Rounded.Code,
@@ -251,7 +257,7 @@ private fun PluginSdkOpenRow(
             Text(
                 text = if (compact) "插件开发套件已开源" else "插件开发套件同步开源",
                 fontSize = if (compact) 12.5.sp else 13.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -269,7 +275,7 @@ private fun PluginSdkOpenRow(
             Modifier
                 .clip(CircleShape)
                 .background(green.copy(alpha = if (dark) 0.22f else 0.14f))
-                .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 4.dp else 5.dp),
+                .padding(horizontal = if (compact) 8.dp else 8.dp, vertical = if (compact) 4.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
@@ -309,7 +315,7 @@ internal fun OpenSourceStarStartupDialog(
             Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             val landscape = maxWidth > maxHeight && maxWidth >= 560.dp
@@ -317,7 +323,7 @@ internal fun OpenSourceStarStartupDialog(
                 modifier = Modifier
                     .widthIn(max = if (landscape) 500.dp else 400.dp)
                     .fillMaxWidth(),
-                shape = themedShape(24.dp),
+                shape = themedShape(AppRadius.Lg),
                 color = opaquePluginSurface(),
                 shadowElevation = 18.dp,
             ) {
@@ -329,10 +335,10 @@ internal fun OpenSourceStarStartupDialog(
                         .padding(
                             start = 20.dp,
                             end = 16.dp,
-                            top = if (landscape) 15.dp else 18.dp,
-                            bottom = if (landscape) 15.dp else 18.dp,
+                            top = if (landscape) 16.dp else 16.dp,
+                            bottom = if (landscape) 16.dp else 16.dp,
                         ),
-                    verticalArrangement = Arrangement.spacedBy(if (landscape) 12.dp else 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (landscape) 12.dp else 12.dp),
                 ) {
                     // Header row: PluginGlyph + title + status chip + refresh + close
                     Row(
@@ -343,17 +349,17 @@ internal fun OpenSourceStarStartupDialog(
                         Column(
                             Modifier
                                 .weight(1f)
-                                .padding(start = 12.dp, end = 6.dp),
+                                .padding(start = 12.dp, end = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Text(
                                     text = if (state.unlocked) "888 星达成 · PC 端开源已解锁" else "Star 满 ${formatStarInt(state.goal)} 解锁 PC 端开源",
-                                    fontSize = 16.5.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = AppType.Title,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = colors.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -365,7 +371,7 @@ internal fun OpenSourceStarStartupDialog(
                             }
                             Text(
                                 text = "Koreplay Android 源码仓库 · 点亮 Star 助力 PC 端开源",
-                                fontSize = 12.sp,
+                                fontSize = AppType.BodySmall,
                                 color = colors.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -375,13 +381,13 @@ internal fun OpenSourceStarStartupDialog(
                             onClick = { OpenSourceStarRepository.refreshIfStale(force = true) },
                             modifier = Modifier.size(32.dp),
                         ) {
-                            Icon(Icons.Rounded.Refresh, "刷新 Star 数", Modifier.size(17.dp), tint = colors.onSurfaceVariant)
+                            Icon(Icons.Rounded.Refresh, "刷新 Star 数", Modifier.size(AppIcon.Sm), tint = colors.onSurfaceVariant)
                         }
                         IconButton(
                             onClick = onDismissOnce,
                             modifier = Modifier.size(32.dp),
                         ) {
-                            Icon(Icons.Rounded.Close, "关闭提示", Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                            Icon(Icons.Rounded.Close, "关闭提示", Modifier.size(AppIcon.Sm), tint = colors.onSurfaceVariant)
                         }
                     }
 
@@ -390,10 +396,10 @@ internal fun OpenSourceStarStartupDialog(
                         Modifier
                             .fillMaxWidth()
                             .padding(end = 4.dp)
-                            .clip(themedShape(16.dp))
+                            .clip(themedShape(AppRadius.Md))
                             .background(colors.onSurface.copy(alpha = if (dark) 0.06f else 0.04f))
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Row(
                             Modifier.fillMaxWidth(),
@@ -402,14 +408,14 @@ internal fun OpenSourceStarStartupDialog(
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Text(
                                     formatStarInt(state.count),
-                                    fontSize = 25.sp,
+                                    fontSize = AppType.Display,
                                     lineHeight = 27.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = colors.onSurface,
                                 )
                                 Text(
                                     " / ${formatStarInt(state.goal)} ★",
-                                    fontSize = 13.sp,
+                                    fontSize = AppType.BodySmall,
                                     fontWeight = FontWeight.Medium,
                                     color = colors.onSurfaceVariant,
                                     modifier = Modifier.padding(bottom = 2.dp),
@@ -418,7 +424,7 @@ internal fun OpenSourceStarStartupDialog(
                             Spacer(Modifier.weight(1f))
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 PluginChip(
                                     text = when {
@@ -431,7 +437,7 @@ internal fun OpenSourceStarStartupDialog(
                                 if (state.count != null) {
                                     Text(
                                         formatStarPct(state.progress),
-                                        fontSize = 12.5.sp,
+                                        fontSize = AppType.BodySmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = colors.onSurfaceVariant,
                                     )

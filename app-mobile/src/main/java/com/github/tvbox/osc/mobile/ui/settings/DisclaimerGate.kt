@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,7 +85,7 @@ fun DisclaimerGate(onAccept: () -> Unit, onDecline: () -> Unit) {
                 Modifier
                     .readableWidth()
                     .fillMaxHeight()
-                    .padding(horizontal = 22.dp, vertical = 20.dp),
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
             ) {
                 Column(
                     Modifier
@@ -90,11 +94,11 @@ fun DisclaimerGate(onAccept: () -> Unit, onDecline: () -> Unit) {
                 ) {
                     Spacer(Modifier.height(12.dp))
                     DisclaimerBadgeHeader()
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(20.dp))
                     DisclaimerClauseList()
                     Spacer(Modifier.height(8.dp))
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 GateButtons(onAccept, onDecline, stacked = false)
             }
         }
@@ -105,22 +109,22 @@ fun DisclaimerGate(onAccept: () -> Unit, onDecline: () -> Unit) {
 private fun GateButtons(onAccept: () -> Unit, onDecline: () -> Unit, stacked: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val accept: @Composable (Modifier) -> Unit = { m ->
-        Button(onClick = onAccept, shape = RoundedCornerShape(16.dp), modifier = m.height(50.dp)) {
-            Text("同意并继续", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Button(onClick = onAccept, shape = RoundedCornerShape(AppRadius.Md), modifier = m.height(50.dp)) {
+            Text("同意并继续", fontSize = AppType.Title, fontWeight = FontWeight.SemiBold)
         }
     }
     val decline: @Composable (Modifier) -> Unit = { m ->
         OutlinedButton(
             onClick = onDecline,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(AppRadius.Md),
             border = BorderStroke(1.dp, scheme.outlineVariant),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.onSurface),
             modifier = m.height(50.dp),
-        ) { Text("不同意并退出", fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+        ) { Text("不同意并退出", fontSize = AppType.Title, fontWeight = FontWeight.Medium) }
     }
     if (stacked) {
         accept(Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         decline(Modifier.fillMaxWidth())
     } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

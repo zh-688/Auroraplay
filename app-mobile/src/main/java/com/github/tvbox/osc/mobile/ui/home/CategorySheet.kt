@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,12 +93,12 @@ private fun CategoryCell(
         Modifier
             .width(width)
             .height(46.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .background(if (selected) scheme.primaryContainer else scheme.surface)
             .border(
                 width = if (selected) 1.5.dp else 1.dp,
                 color = if (selected) scheme.primary else scheme.outlineVariant,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(AppRadius.Sm),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -102,8 +106,8 @@ private fun CategoryCell(
     ) {
         Text(
             text = item.name,
-            fontSize = 14.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            fontSize = AppType.Body,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) scheme.primary else scheme.onSurface,
             textAlign = TextAlign.Center,
             maxLines = 2,

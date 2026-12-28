@@ -1,5 +1,11 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
@@ -235,7 +241,7 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                     val targeted = draggingKey != null && dropZone == zone
                     Text(
                         "暂无按钮，拖一个到这里",
-                        fontSize = 14.sp,
+                        fontSize = AppType.Body,
                         color = if (targeted) settingsAccent()
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
@@ -246,7 +252,7 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                                 bounds["zone:" + zone.key] = (top - headerBandPx)..top
                                 boundsScroll = pageScrollState.value
                             }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                     )
                 }
                 zoneButtons.forEachIndexed { index, button ->
@@ -274,13 +280,13 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                                     translationY = rowTranslation
                                     if (dragging) {
                                         shadowElevation = 14f
-                                        shape = RoundedCornerShape(12.dp)
+                                        shape = RoundedCornerShape(AppRadius.Md)
                                         clip = true
                                     }
                                 }
                                 .background(
                                     if (dragging) MaterialTheme.colorScheme.surface else Color.Transparent,
-                                    RoundedCornerShape(12.dp),
+                                    RoundedCornerShape(AppRadius.Md),
                                 )
                                 .onGloballyPositioned { coords ->
                                     // positionInWindow 含 graphicsLayer 位移，减掉才是布局槽位
@@ -291,12 +297,12 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                                     }
                                     boundsScroll = pageScrollState.value
                                 }
-                                .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                                .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 button.label,
-                                fontSize = 15.sp,
+                                fontSize = AppType.Title,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f),
                             )
@@ -349,7 +355,7 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                                     Icons.Rounded.DragIndicator,
                                     contentDescription = "拖动排序或换区",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(22.dp),
+                                    modifier = Modifier.size(AppIcon.Md),
                                 )
                             }
                         }
@@ -498,26 +504,26 @@ fun DetailChromeButtonSettingScreen(onBack: () -> Unit) {
                                 translationY = rowTranslation
                                 if (dragging) {
                                     shadowElevation = 14f
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = RoundedCornerShape(AppRadius.Md)
                                     clip = true
                                 }
                             }
                             .background(
                                 if (dragging) MaterialTheme.colorScheme.surface else Color.Transparent,
-                                RoundedCornerShape(12.dp),
+                                RoundedCornerShape(AppRadius.Md),
                             )
                             .onGloballyPositioned { coords ->
                                 val top = coords.positionInWindow().y - rowTranslation
                                 bounds["btn:" + button.key] = top..(top + coords.size.height)
                                 boundsScroll = pageScrollState.value
                             }
-                            .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 button.label,
-                                fontSize = 15.sp,
+                                fontSize = AppType.Title,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
@@ -568,7 +574,7 @@ fun DetailChromeButtonSettingScreen(onBack: () -> Unit) {
                                 Icons.Rounded.DragIndicator,
                                 contentDescription = "拖动排序",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(AppIcon.Md),
                             )
                         }
                     }

@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import com.github.tvbox.osc.mobile.data.HawkKeys
 
 import com.github.tvbox.osc.mobile.ui.EmptyState
@@ -643,9 +645,9 @@ internal fun DanmakuSearchSheet(
                 Modifier
                     .weight(1f)
                     .height(34.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(AppRadius.Sm))
                     .background(scheme.surfaceContainerHighest.copy(alpha = 0.55f))
-                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(AppRadius.Sm))
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -726,9 +728,9 @@ internal fun DanmakuSearchSheet(
                     val selected = source == shellSource
                     Box(
                         Modifier
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (selected) scheme.primary.copy(alpha = 0.2f) else scheme.surfaceContainerHighest)
-                            .border(1.dp, if (selected) scheme.primary else Color.Transparent, RoundedCornerShape(16.dp))
+                            .border(1.dp, if (selected) scheme.primary else Color.Transparent, RoundedCornerShape(AppRadius.Md))
                             .clickable {
                                 shellSource = source
                                 if (keyword.isNotBlank()) performSearch()
@@ -775,12 +777,12 @@ internal fun DanmakuSearchSheet(
                     val selected = api.id in selectedApiIds
                     Row(
                         Modifier
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (selected) scheme.primary.copy(alpha = 0.2f) else scheme.surfaceContainerHighest)
                             .border(
                                 1.5.dp,
                                 if (selected) scheme.primary else Color.Transparent,
-                                RoundedCornerShape(16.dp),
+                                RoundedCornerShape(AppRadius.Md),
                             )
                             .clickable {
                                 if (api.id in selectedApiIds) {
@@ -827,9 +829,9 @@ internal fun DanmakuSearchSheet(
                     val selected = source == selectedSource
                     Box(
                         Modifier
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (selected) scheme.primary.copy(alpha = 0.2f) else scheme.surfaceContainerHighest)
-                            .border(1.dp, if (selected) scheme.primary else Color.Transparent, RoundedCornerShape(16.dp))
+                            .border(1.dp, if (selected) scheme.primary else Color.Transparent, RoundedCornerShape(AppRadius.Md))
                             .clickable { selectedSource = source }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
@@ -1002,9 +1004,9 @@ private fun ShellTabChip(label: String, selected: Boolean, onClick: () -> Unit) 
     val scheme = MaterialTheme.colorScheme
     Box(
         Modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(if (selected) scheme.primary.copy(alpha = 0.2f) else scheme.surfaceContainerHighest)
-            .border(1.dp, if (selected) scheme.primary else Color.Transparent, RoundedCornerShape(16.dp))
+            .border(1.dp, if (selected) scheme.primary else Color.Transparent, RoundedCornerShape(AppRadius.Md))
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
@@ -1034,7 +1036,7 @@ private fun ShellResultRow(item: ShellDanmakuItem, onClick: () -> Unit) {
                 Modifier
                     .width(58.dp)
                     .height(87.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(AppRadius.Sm))
                     .background(scheme.surfaceVariant),
             ) {
                 AsyncImage(
@@ -1086,7 +1088,7 @@ private fun DanmakuResultRow(item: DanmakuSearchItem, onClick: () -> Unit) {
                 Modifier
                     .width(58.dp)
                     .height(87.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(AppRadius.Sm))
                     .background(scheme.surfaceVariant),
             ) {
                 AsyncImage(
@@ -1120,7 +1122,7 @@ private fun DanmakuResultRow(item: DanmakuSearchItem, onClick: () -> Unit) {
                 Spacer(Modifier.width(4.dp))
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(AppRadius.Sm))
                         .background(scheme.primaryContainer)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 ) {
@@ -1322,7 +1324,7 @@ private fun EpisodeButtonFlow(
                 Box(
                     Modifier
                         .then(if (isLongTitle) Modifier.fillMaxWidth() else Modifier.width(buttonWidth))
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(AppRadius.Sm))
                         .background(
                             if (isSelected) scheme.primary.copy(alpha = 0.15f)
                             else scheme.surfaceContainerHighest.copy(alpha = 0.6f),
@@ -1331,7 +1333,7 @@ private fun EpisodeButtonFlow(
                             width = if (isSelected) 1.5.dp else 0.5.dp,
                             color = if (isSelected) scheme.primary.copy(alpha = 0.8f)
                             else scheme.outlineVariant.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(AppRadius.Sm),
                         )
                         .clickable { onPick(episode) }
                         .padding(horizontal = 4.dp, vertical = 8.dp),

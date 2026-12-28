@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import com.github.tvbox.osc.mobile.ui.anim.ClearDialogDim
 
 import android.app.Activity
@@ -584,7 +588,7 @@ fun PlayerHost(
                 fontSize = 12.sp,
                 modifier = Modifier
                     .padding(top = statusTop + 48.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(AppRadius.Sm))
                     .background(Color.Black.copy(alpha = 0.55f))
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             )
@@ -753,7 +757,7 @@ private fun AudioVisualLayer(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(start = 20.dp, end = 20.dp, bottom = 48.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(AppRadius.Md))
                     .background(Color.Black.copy(alpha = 0.34f))
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             ) { (active, upcoming) ->
@@ -1748,9 +1752,9 @@ private fun DetailSnapshotCard(title: String, episode: String, meta: String) {  
         Modifier
             .widthIn(max = 300.dp)
             .height(50.dp)
-            .clip(RoundedCornerShape(25.dp))
+            .clip(RoundedCornerShape(AppRadius.Lg))
             .background(Brush.linearGradient(listOf(Color(0x331F252C), Color(0x22101317))))
-            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(25.dp))
+            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(AppRadius.Lg))
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1828,7 +1832,7 @@ private fun BatteryIndicator(level: Int) {
         Box(
             Modifier
                 .size(width = 24.dp, height = 13.5.dp)
-                .border(1.dp, color.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
+                .border(1.dp, color.copy(alpha = 0.85f), RoundedCornerShape(AppRadius.Sm))
                 .padding(1.5.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -1856,7 +1860,7 @@ private fun BatteryIndicator(level: Int) {
             Modifier
                 .padding(start = 1.dp)
                 .size(width = 2.5.dp, height = 6.dp)
-                .background(color.copy(alpha = 0.7f), RoundedCornerShape(999.dp)),
+                .background(color.copy(alpha = 0.7f), RoundedCornerShape(AppRadius.Pill)),
         )
     }
 }
@@ -1869,7 +1873,7 @@ private fun TimeLabel(text: String, compact: Boolean) {
         fontSize = if (compact) 12.sp else 11.sp,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
-        style = TextStyle(shadow = textShadow(0x99000000)),
+        style = TextStyle(shadow = textShadow(0x99000000), fontFeatureSettings = tabularFontFeature()),
     )
 }
 
@@ -2124,9 +2128,9 @@ private fun SkipBoundaryLabel(
 ) {
     Box(
         modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(AppRadius.Pill))
             .background(Color(0x660B0D10))
-            .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(999.dp))
+            .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(AppRadius.Pill))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
         Text(
@@ -2399,9 +2403,9 @@ private fun GestureHudView(hud: GestureHud) {
     ) {
         Row(
             Modifier
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(AppRadius.Md))
                 .background(Color.Black.copy(alpha = 0.55f))
-                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(AppRadius.Md))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -2503,7 +2507,8 @@ private fun PlaybackParamsOsd(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = if (alignRight) TextAlign.End else TextAlign.Start,
-                    style = TextStyle(shadow = textShadow()),
+                    // 播放参数数值（码率/流量/网速等）等宽，跳动不晃；字号仍走独立设置
+                    style = TextStyle(shadow = textShadow(), fontFeatureSettings = tabularFontFeature()),
                     modifier = Modifier.weight(1f, fill = false),
                 )
             }
@@ -2579,6 +2584,7 @@ private fun OsdCorners(session: PlayerSession, safeInsets: WindowInsets) {
                             maxLines = 1,
                             softWrap = false,
                             textAlign = textAlign,
+                            style = TextStyle(fontFeatureSettings = tabularFontFeature()),
                         )
                         PlaybackPrefs.OsdItem.PROGRESS -> Text(
                             text = "${formatTime(session.position)}/${formatTime(session.duration)}",
@@ -2588,6 +2594,7 @@ private fun OsdCorners(session: PlayerSession, safeInsets: WindowInsets) {
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = textAlign,
+                            style = TextStyle(fontFeatureSettings = tabularFontFeature()),
                         )
                         PlaybackPrefs.OsdItem.SPEED -> Text(
                             text = formatOsdSpeed(session.tcpSpeed),
@@ -2596,6 +2603,7 @@ private fun OsdCorners(session: PlayerSession, safeInsets: WindowInsets) {
                             maxLines = 1,
                             softWrap = false,
                             textAlign = textAlign,
+                            style = TextStyle(fontFeatureSettings = tabularFontFeature()),
                         )
                     }
                 }

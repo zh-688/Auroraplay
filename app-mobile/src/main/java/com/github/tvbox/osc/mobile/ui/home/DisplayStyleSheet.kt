@@ -1,5 +1,11 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,28 +58,28 @@ fun DisplayStyleSheet(
                         Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (isSelected) scheme.primaryContainer else scheme.surface)
                             .border(
                                 width = if (isSelected) 1.5.dp else 1.dp,
                                 color = if (isSelected) scheme.primary else scheme.outlineVariant,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(AppRadius.Md),
                             )
                             .clickable { close { onPick(style) } }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
                             styleIcon(style),
                             contentDescription = null,
                             tint = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(AppIcon.Md),
                         )
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.width(12.dp))
                         Text(
                             text = style.label,
-                            fontSize = 15.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = AppType.Title,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (isSelected) scheme.primary else scheme.onSurface,
                         )
                         Spacer(Modifier.weight(1f))
@@ -82,7 +88,7 @@ fun DisplayStyleSheet(
                                 Icons.Rounded.Check,
                                 contentDescription = "当前样式",
                                 tint = scheme.primary,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(AppIcon.Sm),
                             )
                         }
                     }

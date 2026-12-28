@@ -29,11 +29,11 @@ enum class FontScale(val label: String, val factor: Float) {
     XLARGE("特大", 1.2f),
 }
 
-/** 卡片圆角：按倍率缩放海报/卡片/底栏的圆角 */
+/** 卡片圆角档位：按倍率缩放统一圆角阶梯（8/14/20/999），海报/卡片/底栏/设置分组共用 */
 enum class CornerStyle(val label: String, val factor: Float) {
-    SQUARE("方正", 0.35f),
+    SQUARE("紧凑", 0.5f),
     STANDARD("标准", 1f),
-    ROUND("圆润", 1.6f),
+    ROUND("圆润", 1.5f),
 }
 
 /** 界面切换动画速度：按倍率缩放 AppMotion 时长，关闭 = 0 */
@@ -96,7 +96,12 @@ data class ThemeConfig(
     val darkStyle: DarkStyle = DarkStyle.STANDARD,
     /** 背景随强调色染色的强度 0..1 */
     val tint: Float = 0f,
+    /** 旧四档字号，仅作旧存档/旧主题代码的迁移来源；现行控制是 [fontScalePercent] 滑杆 */
     val fontScale: FontScale = FontScale.NORMAL,
+    /** 界面字号整体缩放 90%~110%（滑杆步进 1%），叠加在系统字号之上 */
+    val fontScalePercent: Int = 100,
+    /** 数字等宽：播放参数/时间/码率/流量/集号不跳动 */
+    val tabularNumbers: Boolean = true,
     /** null 保留各布局原有字号；手动设置后所有详情文字片名使用同一字号。 */
     val detailTitleSizeSp: Int? = null,
     val homeCategorySpacingDp: Int = 8,
@@ -114,10 +119,14 @@ data class ThemeConfig(
     val customColors: List<Int> = emptyList(),
 ) {
     companion object {
+        val FONT_SCALE_PERCENT_RANGE = 90..110
         val DETAIL_TITLE_SIZE_RANGE = 12..36
         val ITEM_SPACING_RANGE = 0..32
     }
 }
+
+/** 现行字号倍率：只认百分比滑杆，旧四档不再参与计算（避免双控同一效果） */
+val ThemeConfig.fontFactor: Float get() = fontScalePercent / 100f
 
 /** 主题设置，JSON 存 Hawk；首次启动从旧的 darkTheme 开关迁移 */
 object ThemeState {
@@ -236,6 +245,7 @@ internal fun mergeImportedTheme(current: ThemeConfig, imported: ThemeConfig): Th
 
 internal fun normalizeTheme(config: ThemeConfig): ThemeConfig = config.copy(
     tint = config.tint.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f,
+    fontScalePercent = config.fontScalePercent.coerceIn(ThemeConfig.FONT_SCALE_PERCENT_RANGE),
     detailTitleSizeSp = config.detailTitleSizeSp?.coerceIn(ThemeConfig.DETAIL_TITLE_SIZE_RANGE),
     homeCategorySpacingDp = config.homeCategorySpacingDp.coerceIn(ThemeConfig.ITEM_SPACING_RANGE),
     filterItemSpacingDp = config.filterItemSpacingDp.coerceIn(ThemeConfig.ITEM_SPACING_RANGE),
@@ -259,6 +269,8 @@ internal object ThemeCodec {
         addProperty("darkStyle", c.darkStyle.name)
         addProperty("tint", c.tint)
         addProperty("fontScale", c.fontScale.name)
+        addProperty("fontScalePercent", c.fontScalePercent)
+        addProperty("tabularNumbers", c.tabularNumbers)
         c.detailTitleSizeSp?.let { addProperty("detailTitleSizeSp", it) }
         addProperty("homeCategorySpacingDp", c.homeCategorySpacingDp)
         addProperty("filterItemSpacingDp", c.filterItemSpacingDp)
@@ -294,6 +306,11 @@ internal object ThemeCodec {
             darkStyle = o.enumOf("darkStyle", d.darkStyle),
             tint = (o.string("tint")?.toFloatOrNull() ?: d.tint).coerceIn(0f, 1f),
             fontScale = o.enumOf("fontScale", d.fontScale),
+            // 新字段缺失（旧存档/旧主题代码）时从旧四档迁移：小90/标准100/大110/特大120 收进 90~110
+            fontScalePercent = (o.string("fontScalePercent")?.toIntOrNull()
+                ?: (o.enumOf("fontScale", d.fontScale).factor * 100).toInt())
+                .coerceIn(ThemeConfig.FONT_SCALE_PERCENT_RANGE),
+            tabularNumbers = o.bool("tabularNumbers", d.tabularNumbers),
             detailTitleSizeSp = o.string("detailTitleSizeSp")?.toIntOrNull()
                 ?.coerceIn(ThemeConfig.DETAIL_TITLE_SIZE_RANGE),
             homeCategorySpacingDp = (o.string("homeCategorySpacingDp")?.toIntOrNull() ?: d.homeCategorySpacingDp)

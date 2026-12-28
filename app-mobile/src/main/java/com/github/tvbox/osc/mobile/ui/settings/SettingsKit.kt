@@ -1,5 +1,15 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
+import com.github.tvbox.osc.mobile.ui.theme.AppDividerAlpha
+
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.layout.layoutId
 import com.github.tvbox.osc.mobile.ui.adaptive.windowLayout
@@ -134,7 +144,7 @@ internal fun settingsIdleFill(): Color = MaterialTheme.colorScheme.onSurface.cop
 
 /** 分组卡圆角随「卡片圆角」风格缩放（基准 16） */
 @Composable
-private fun groupShape() = themedShape(16.dp)
+private fun groupShape() = themedShape(AppRadius.Md)
 
 // ---------------------------------------------------------------- 页面骨架
 
@@ -159,7 +169,7 @@ fun SettingsTopBar(
         }
         Text(
             title,
-            fontSize = 18.sp,
+            fontSize = AppType.Headline,
             fontWeight = FontWeight.SemiBold,
             color = scheme.onSurface,
             maxLines = 1,
@@ -177,7 +187,7 @@ fun SettingsTopAction(label: String, onClick: () -> Unit, enabled: Boolean = tru
     TextButton(onClick = onClick, enabled = enabled) {
         Text(
             label,
-            fontSize = 14.sp,
+            fontSize = AppType.Body,
             fontWeight = FontWeight.Medium,
             color = when {
                 !enabled -> scheme.onSurface.copy(alpha = 0.38f)
@@ -248,7 +258,7 @@ fun SettingsPage(
                 Modifier
                     .weight(1f)
                     .readableWidth(maxWidth)
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Column(
@@ -369,10 +379,10 @@ private fun SettingsColumns(gap: androidx.compose.ui.unit.Dp, content: @Composab
 fun SettingsIntro(text: String) {
     Text(
         text,
-        fontSize = 13.sp,
+        fontSize = AppType.BodySmall,
         lineHeight = 19.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.layoutId(KeepWithNext).padding(start = 6.dp, end = 6.dp, top = 2.dp, bottom = 4.dp),
+        modifier = Modifier.layoutId(KeepWithNext).padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 4.dp),
     )
 }
 
@@ -391,13 +401,13 @@ fun SettingsGroupTitle(
             .layoutId(KeepWithNext)
             .fillMaxWidth()
             // 间距节奏：组间/标题到组名 16dp（12 + 行内居中约 4），组名到卡片 8dp（4 + 约 4）
-            .padding(start = 6.dp, end = 2.dp, top = 12.dp, bottom = 4.dp)
+            .padding(start = 4.dp, end = 2.dp, top = 12.dp, bottom = 4.dp)
             .heightIn(min = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             title,
-            fontSize = 13.sp,
+            fontSize = AppType.BodySmall,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
@@ -405,11 +415,11 @@ fun SettingsGroupTitle(
         if (action != null) {
             Text(
                 action,
-                fontSize = 13.sp,
+                fontSize = AppType.BodySmall,
                 fontWeight = FontWeight.Medium,
                 color = settingsAccent(),
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(AppRadius.Sm))
                     .clickable(onClick = onAction)
                     .padding(horizontal = 8.dp, vertical = 2.dp),
             )
@@ -469,10 +479,10 @@ fun SettingsSurface(
 fun SettingsFootnote(text: String) {
     Text(
         text,
-        fontSize = 12.sp,
+        fontSize = AppType.BodySmall,
         lineHeight = 17.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.layoutId(KeepWithPrevious).padding(start = 6.dp, end = 6.dp, top = 8.dp),
+        modifier = Modifier.layoutId(KeepWithPrevious).padding(start = 4.dp, end = 4.dp, top = 8.dp),
     )
 }
 
@@ -516,8 +526,8 @@ fun Modifier.settingsGroupItem(first: Boolean, last: Boolean): Modifier = compos
 @Composable
 fun SettingsDivider(inset: Boolean = true, start: androidx.compose.ui.unit.Dp = 16.dp) {
     HorizontalDivider(
-        thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+        thickness = AppStroke,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppDividerAlpha),
         modifier = Modifier.padding(start = if (inset) start else 0.dp),
     )
 }
@@ -565,12 +575,12 @@ fun SettingsRow(
         modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
-            .padding(start = if (icon != null) 14.dp else 16.dp),
+            .padding(start = if (icon != null) 12.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Box(Modifier.alpha(if (enabled) 1f else 0.45f)) { SettingsIconTile(icon, iconColor) }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
         }
         Box(
             Modifier
@@ -585,10 +595,10 @@ fun SettingsRow(
                     .padding(end = 12.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                Column(Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
                         title,
-                        fontSize = 15.5.sp,
+                        fontSize = AppType.Title,
                         fontWeight = FontWeight.Medium,
                         color = if (titleColor == Color.Unspecified) scheme.onSurface else titleColor,
                         maxLines = 1,
@@ -598,7 +608,7 @@ fun SettingsRow(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             subtitle,
-                            fontSize = 12.5.sp,
+                            fontSize = AppType.BodySmall,
                             lineHeight = 16.sp,
                             color = scheme.onSurfaceVariant,
                             maxLines = 3,
@@ -609,7 +619,7 @@ fun SettingsRow(
                 if (!value.isNullOrBlank()) {
                     Text(
                         value,
-                        fontSize = 13.sp,
+                        fontSize = AppType.BodySmall,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -624,14 +634,14 @@ fun SettingsRow(
                         Icons.Rounded.ChevronRight,
                         contentDescription = null,
                         tint = scheme.onSurfaceVariant.copy(alpha = 0.45f),
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(AppIcon.Sm),
                     )
                 }
             }
             if (divider) {
                 HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = scheme.outlineVariant.copy(alpha = 0.6f),
+                    thickness = AppStroke,
+                    color = scheme.outlineVariant.copy(alpha = AppDividerAlpha),
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
@@ -705,7 +715,7 @@ fun SettingsRadioRow(
                     Icons.Rounded.Check,
                     contentDescription = "已选择",
                     tint = settingsAccent(),
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(AppIcon.Sm),
                 )
             }
         },
@@ -735,13 +745,13 @@ fun SettingsBlock(
             ),
         ) {
             if (title != null) {
-                Text(title, fontSize = 15.5.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
+                Text(title, fontSize = AppType.Title, fontWeight = FontWeight.Medium, color = scheme.onSurface)
             }
             if (hint != null) {
                 Spacer(Modifier.height(2.dp))
-                Text(hint, fontSize = 12.sp, lineHeight = 16.sp, color = scheme.onSurfaceVariant)
+                Text(hint, fontSize = AppType.BodySmall, lineHeight = 16.sp, color = scheme.onSurfaceVariant)
             }
-            if (title != null || hint != null) Spacer(Modifier.height(10.dp))
+            if (title != null || hint != null) Spacer(Modifier.height(8.dp))
             content()
         }
         if (divider) SettingsDivider()
@@ -766,7 +776,7 @@ fun SettingsStepper(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "$value $unit",
-                fontSize = 16.sp,
+                fontSize = AppType.Title,
                 fontWeight = FontWeight.SemiBold,
                 color = settingsAccent(),
                 modifier = Modifier.weight(1f),
@@ -850,7 +860,7 @@ fun SettingsChip(
 ) {
     val scheme = MaterialTheme.colorScheme
     val accent = settingsAccent()
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(AppRadius.Sm)
     Row(
         modifier
             .clip(shape)
@@ -861,17 +871,17 @@ fun SettingsChip(
                 shape,
             )
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
             leading()
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
         }
         Text(
             label,
-            fontSize = 13.5.sp,
+            fontSize = AppType.Body,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) accent else scheme.onSurfaceVariant,
             maxLines = 1,
@@ -895,10 +905,10 @@ fun SettingsSlider(
     val scheme = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface, modifier = Modifier.weight(1f))
+            Text(title, fontSize = AppType.Body, fontWeight = FontWeight.Medium, color = scheme.onSurface, modifier = Modifier.weight(1f))
             Text(
                 valueLabel,
-                fontSize = 13.sp,
+                fontSize = AppType.BodySmall,
                 fontWeight = FontWeight.SemiBold,
                 color = settingsAccent(),
             )
@@ -950,7 +960,7 @@ fun SettingsTextField(
         textStyle = textStyle ?: MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
         label = label?.let { { Text(it) } },
         supportingText = supporting?.let { { Text(it) } },
-        placeholder = { Text(placeholder, fontSize = 14.sp, color = scheme.onSurfaceVariant.copy(alpha = 0.7f)) },
+        placeholder = { Text(placeholder, fontSize = AppType.Body, color = scheme.onSurfaceVariant.copy(alpha = 0.7f)) },
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         visualTransformation = visualTransformation,
@@ -973,7 +983,7 @@ fun SettingsTextField(
             focusedTrailingIconColor = scheme.onSurfaceVariant,
             unfocusedTrailingIconColor = scheme.onSurfaceVariant,
         ),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(AppRadius.Md),
         modifier = modifier.fillMaxWidth(),
     )
 }
@@ -991,17 +1001,17 @@ fun SettingsPrimaryButton(
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(AppRadius.Md),
         modifier = modifier.fillMaxWidth().height(48.dp),
     ) {
         if (loading) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
         } else {
             if (icon != null) {
-                Icon(icon, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
+                Icon(icon, null, modifier = Modifier.size(AppIcon.Sm))
+                Spacer(Modifier.width(4.dp))
             }
-            Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text, fontSize = AppType.Title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -1021,17 +1031,17 @@ fun SettingsSecondaryButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(AppRadius.Md),
         border = BorderStroke(1.dp, if (danger) scheme.error.copy(alpha = 0.6f) else scheme.outlineVariant),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
         contentPadding = PaddingValues(horizontal = 12.dp),
         modifier = modifier.height(48.dp),
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(AppIcon.Sm))
+            Spacer(Modifier.width(4.dp))
         }
-        Text(text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, fontSize = AppType.Title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1040,14 +1050,14 @@ fun SettingsSecondaryButton(
 fun SettingsBadge(text: String, modifier: Modifier = Modifier, color: Color = settingsAccent()) {
     Text(
         text,
-        fontSize = 10.sp,
+        fontSize = AppType.Caption,
         fontWeight = FontWeight.SemiBold,
         color = color,
         maxLines = 1,
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(AppRadius.Pill))
             .background(color.copy(alpha = 0.14f))
-            .padding(horizontal = 7.dp, vertical = 2.dp),
+            .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
 
@@ -1058,21 +1068,21 @@ fun SettingsNotice(text: String, modifier: Modifier = Modifier, action: String? 
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(scheme.error.copy(alpha = 0.12f))
             .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.WarningAmber, null, tint = scheme.error, modifier = Modifier.size(18.dp))
+        Icon(Icons.Rounded.WarningAmber, null, tint = scheme.error, modifier = Modifier.size(AppIcon.Sm))
         Spacer(Modifier.width(8.dp))
         Text(
             text,
-            fontSize = 12.sp,
+            fontSize = AppType.BodySmall,
             color = scheme.onSurface,
             modifier = Modifier.weight(1f).padding(vertical = 8.dp),
         )
         if (action != null) {
-            TextButton(onClick = onAction) { Text(action, color = scheme.error, fontSize = 12.sp) }
+            TextButton(onClick = onAction) { Text(action, color = scheme.error, fontSize = AppType.BodySmall) }
         }
     }
 }
@@ -1094,8 +1104,8 @@ fun SettingsEmpty(
         message = detail,
         actions = if (action != null) {
             {
-                Button(onClick = onAction, shape = RoundedCornerShape(999.dp)) {
-                    Text(action, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Button(onClick = onAction, shape = RoundedCornerShape(AppRadius.Pill)) {
+                    Text(action, fontSize = AppType.Body, fontWeight = FontWeight.SemiBold)
                 }
             }
         } else {

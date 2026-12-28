@@ -1,5 +1,11 @@
 package com.github.tvbox.osc.mobile.ui.detail
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.anim.ClearDialogDim
 
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
@@ -89,13 +95,13 @@ fun ArticleDetailPage(
                     Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "返回",
                     tint = scheme.onSurface,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(AppIcon.Md),
                 )
             }
             Text(
                 text = title,
                 modifier = Modifier.weight(1f),
-                fontSize = 18.sp,
+                fontSize = AppType.Headline,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
                 maxLines = 1,
@@ -113,12 +119,12 @@ fun ArticleDetailPage(
         ) {
             Text(
                 text = article.title.ifBlank { title },
-                fontSize = 24.sp,
+                fontSize = AppType.Display,
                 lineHeight = 31.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             article.blocks.forEach { block ->
                 ArticleBlockView(
                     block = block,
@@ -159,7 +165,7 @@ private fun ArticleBlockView(
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
                     .aspectRatio(ratio)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(AppRadius.Sm))
                     .background(com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush(scheme.surfaceContainerHighest.copy(alpha = 0.5f)))
                     .clickable { onOpenImage(block.url, block.alt) },
             ) {
@@ -177,9 +183,9 @@ private fun ArticleBlockView(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 14.dp)
+                    .padding(bottom = 12.dp)
                     .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(AppRadius.Sm))
                     .background(Color.Black)
                     .then(if (active) Modifier else Modifier.clickable { onPlayVideo(block) })
                     .onGloballyPositioned { coords -> onVideoBounds(articleVideoKey(block), coords.boundsInWindow()) },
@@ -199,7 +205,7 @@ private fun ArticleBlockView(
                     Modifier
                         .align(Alignment.Center)
                         .size(52.dp)
-                        .clip(RoundedCornerShape(26.dp))
+                        .clip(RoundedCornerShape(AppRadius.Lg))
                         .background(Color.Black.copy(alpha = 0.45f)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -207,15 +213,15 @@ private fun ArticleBlockView(
                         Icons.Rounded.PlayArrow,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(32.dp),
+                        modifier = Modifier.size(AppIcon.Lg),
                     )
                 }
                 Text(
                     text = label,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
-                    fontSize = 13.sp,
+                        .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                    fontSize = AppType.BodySmall,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White,
                     maxLines = 2,
@@ -228,10 +234,10 @@ private fun ArticleBlockView(
             if (block.text.isBlank()) return
             Text(
                 text = block.text,
-                modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
+                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
                 fontSize = if (block.level == 3) 15.sp else 16.sp,
                 lineHeight = 22.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
             )
         }
@@ -241,7 +247,7 @@ private fun ArticleBlockView(
             VodLinkText(
                 text = block.text,
                 modifier = Modifier.padding(bottom = 12.dp),
-                fontSize = 14.sp,
+                fontSize = AppType.Body,
                 lineHeight = 24.sp,
                 color = scheme.onSurface,
                 onOpenLink = onOpenLink,

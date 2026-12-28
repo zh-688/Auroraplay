@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import android.content.ClipData
@@ -806,7 +808,7 @@ private fun OnlineSubtitleSection(session: PlayerSession, state: OnlineSubtitleS
                 } else {
                     null
                 },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(AppRadius.Md),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
                     unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
@@ -1054,7 +1056,7 @@ private fun DanmakuDelayContent(session: PlayerSession, onDismiss: () -> Unit) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(AppRadius.Md))
                 .background(scheme.surfaceContainerHighest)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1123,7 +1125,7 @@ private fun DanmakuDelayContent(session: PlayerSession, onDismiss: () -> Unit) {
             ).forEach { (label, offset) ->
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(RoundedCornerShape(AppRadius.Pill))
                         .background(scheme.secondaryContainer)
                         .clickable {
                             if (offset == 0L) {
@@ -1179,7 +1181,7 @@ private fun DelayAdjustCard(
         Modifier
             .fillMaxWidth()
             .bringIntoViewRequester(cardRequester)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
     ) {
@@ -1206,7 +1208,7 @@ private fun DelayAdjustCard(
             singleLine = true,
             placeholder = { Text(if (title == "分钟") "输入分钟数" else "输入秒数，可带小数", fontSize = 13.sp) },
             suffix = { Text(if (title == "分钟") "分" else "秒", fontSize = 13.sp) },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(AppRadius.Md),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),

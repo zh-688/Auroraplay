@@ -1,5 +1,11 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -81,10 +87,10 @@ internal fun NavRange(
     }
     SettingsBlock(divider = divider) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontSize = 15.sp, color = scheme.onSurface, modifier = Modifier.weight(1f))
+            Text(title, fontSize = AppType.Title, color = scheme.onSurface, modifier = Modifier.weight(1f))
             TextButton(onClick = { editing = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 modifier = Modifier.semantics { contentDescription = "精确输入" + title }) {
-                Text(formatted, color = settingsAccent(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(formatted, color = settingsAccent(), fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold)
             }
             IconButton(onClick = { onChange(default); ThemeState.persistNavigation() },
                 enabled = kotlin.math.abs(value - default) > 0.0001f,
@@ -92,11 +98,11 @@ internal fun NavRange(
                     contentColor = scheme.onSurfaceVariant.copy(alpha = .65f),
                     disabledContentColor = scheme.onSurfaceVariant.copy(alpha = .22f),
                 ), modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Rounded.RestartAlt, contentDescription = "恢复" + title, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.RestartAlt, contentDescription = "恢复" + title, modifier = Modifier.size(AppIcon.Sm))
             }
         }
         if (hint != null) {
-            Text(hint, fontSize = 12.sp, lineHeight = 16.sp, color = scheme.onSurfaceVariant,
+            Text(hint, fontSize = AppType.BodySmall, lineHeight = 16.sp, color = scheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 2.dp))
         }
         Slider(
@@ -185,10 +191,10 @@ internal fun NavColorRow(title: String, color: Int?, fallback: Color, divider: B
             if (color != null) IconButton(onClick = { onChange(null) },
                 colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .65f)),
                 modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Rounded.RestartAlt, "恢复" + title, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.RestartAlt, "恢复" + title, modifier = Modifier.size(AppIcon.Sm))
             }
             Box(Modifier.size(28.dp).clip(CircleShape).background(color?.let(::Color) ?: fallback)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
+                .border(AppStroke, MaterialTheme.colorScheme.outlineVariant, CircleShape))
         })
     ColorPickerDialog(
         visible = picker,
@@ -200,6 +206,6 @@ internal fun NavColorRow(title: String, color: Int?, fallback: Color, divider: B
 
 @Composable
 internal fun NavEmpty(text: String) {
-    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp,
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = AppType.BodySmall, lineHeight = 17.sp,
         modifier = Modifier.fillMaxWidth().padding(16.dp))
 }

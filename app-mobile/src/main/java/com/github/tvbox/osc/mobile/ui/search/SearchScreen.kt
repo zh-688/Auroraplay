@@ -1,5 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.search
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.data.HawkKeys
 
@@ -267,7 +275,7 @@ private fun SearchTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ToolbarIconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回", tint = scheme.onSurface, modifier = Modifier.size(22.dp))
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回", tint = scheme.onSurface, modifier = Modifier.size(AppIcon.Md))
         }
         Box(
             Modifier
@@ -280,7 +288,7 @@ private fun SearchTopBar(
                 onValueChange = onInput,
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 16.sp,
+                    fontSize = AppType.Title,
                     color = scheme.onSurface,
                 ),
                 cursorBrush = SolidColor(scheme.primary),
@@ -295,7 +303,7 @@ private fun SearchTopBar(
                             if (state.input.isEmpty()) {
                                 Text(
                                     "搜索视频...",
-                                    fontSize = 15.sp,
+                                    fontSize = AppType.Title,
                                     color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
                                 )
                             }
@@ -308,7 +316,7 @@ private fun SearchTopBar(
                                         Icons.Rounded.Clear,
                                         contentDescription = "清空",
                                         tint = scheme.onSurface,
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(AppIcon.Sm),
                                     )
                                 }
                             }
@@ -321,10 +329,10 @@ private fun SearchTopBar(
             )
         }
         ToolbarIconButton(onClick = onOpenFilter) {
-            Icon(Icons.Rounded.FilterList, contentDescription = "指定搜索源", tint = scheme.onSurface, modifier = Modifier.size(22.dp))
+            Icon(Icons.Rounded.FilterList, contentDescription = "指定搜索源", tint = scheme.onSurface, modifier = Modifier.size(AppIcon.Md))
         }
         ToolbarIconButton(onClick = onSubmit) {
-            Icon(Icons.Rounded.Search, contentDescription = "搜索", tint = scheme.onSurface, modifier = Modifier.size(22.dp))
+            Icon(Icons.Rounded.Search, contentDescription = "搜索", tint = scheme.onSurface, modifier = Modifier.size(AppIcon.Md))
         }
         if (state.hasKeyword && state.tabs.isNotEmpty()) {
             if (isLandscape) {
@@ -333,7 +341,7 @@ private fun SearchTopBar(
                         if (sideBySide) Icons.Rounded.ViewAgenda else Icons.AutoMirrored.Rounded.ViewSidebar,
                         contentDescription = if (sideBySide) "切换到上下布局" else "切换到左右布局",
                         tint = scheme.onSurface,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(AppIcon.Md),
                     )
                 }
             }
@@ -342,7 +350,7 @@ private fun SearchTopBar(
                     if (state.resultViewMode == 0) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
                     contentDescription = if (state.resultViewMode == 0) "切换到列表视图" else "切换到网格视图",
                     tint = scheme.onSurface,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(AppIcon.Md),
                 )
             }
         }
@@ -355,7 +363,7 @@ private fun ToolbarIconButton(onClick: () -> Unit, content: @Composable () -> Un
     Box(
         Modifier
             .size(40.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(AppRadius.Lg))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
@@ -380,11 +388,11 @@ private fun HistoryView(state: SearchUiState, vm: SearchViewModel, confirmClear:
     ) {
         Surface(
             color = scheme.surfaceContainerHigh,
-            shape = themedShape(18.dp),
+            shape = themedShape(AppRadius.Lg),
             border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.14f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(Modifier.padding(14.dp)) {
+            Column(Modifier.padding(12.dp)) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -394,16 +402,16 @@ private fun HistoryView(state: SearchUiState, vm: SearchViewModel, confirmClear:
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(AppRadius.Lg))
                             .clickable(onClick = confirmClear),
                     ) {
                         Icon(
                             Icons.Rounded.ClearAll,
                             contentDescription = "清空",
                             tint = scheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(AppIcon.Sm),
                         )
-                        Text("清空", fontSize = 14.sp, color = scheme.onSurfaceVariant)
+                        Text("清空", fontSize = AppType.Body, color = scheme.onSurfaceVariant)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -428,12 +436,12 @@ private fun HistoryChipWrap(history: List<String>, onOpen: (String) -> Unit, onD
             Box(
                 Modifier
                     .widthIn(max = HistoryChipMaxWidth)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(AppRadius.Sm))
                     .background(scheme.surfaceVariant)
                     .combinedClickable(onClick = { onOpen(word) }, onLongClick = { onDelete(word) })
-                    .padding(horizontal = 11.dp, vertical = 5.dp),
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
             ) {
-                Text(word, fontSize = 14.sp, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(word, fontSize = AppType.Body, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -478,13 +486,13 @@ private fun SourceRail(state: SearchUiState, vm: SearchViewModel, modifier: Modi
         modifier
             .fillMaxHeight()
             .padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(AppRadius.Lg))
             .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
-            .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(18.dp)),
+            .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(AppRadius.Lg)),
     ) {
         LazyColumn(
             contentPadding = PaddingValues(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             itemsIndexed(state.tabs) { index, (key, name) ->
                 val selected = state.selectedTab == index
@@ -499,15 +507,15 @@ private fun SourceRail(state: SearchUiState, vm: SearchViewModel, modifier: Modi
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(AppRadius.Md))
                         .background(bg)
                         .border(
-                            1.dp,
+                            AppStroke,
                             if (selected) scheme.primary.copy(alpha = 0.55f) else Color.Transparent,
-                            RoundedCornerShape(14.dp),
+                            RoundedCornerShape(AppRadius.Md),
                         )
                         .clickable { vm.selectTab(index) }
-                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isAll) {
@@ -515,15 +523,15 @@ private fun SourceRail(state: SearchUiState, vm: SearchViewModel, modifier: Modi
                                 Icons.Rounded.Layers,
                                 contentDescription = null,
                                 tint = scheme.primary,
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(AppIcon.Sm),
                             )
                             Spacer(Modifier.width(4.dp))
                         }
                         Text(
                             name,
-                            fontSize = 14.sp,
+                            fontSize = AppType.Body,
                             lineHeight = 18.sp,
-                            fontWeight = if (selected || isAll) FontWeight.Bold else FontWeight.Normal,
+                            fontWeight = if (selected || isAll) FontWeight.SemiBold else FontWeight.Normal,
                             color = fg,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -588,8 +596,8 @@ private fun ResultsContent(
             )
         }
         state.resultViewMode == 1 -> LazyColumn(
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             items(items.size, key = { itemKeys[it] }) { index ->
@@ -605,9 +613,9 @@ private fun ResultsContent(
                 .coerceAtLeast(2)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 96.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(items.size, key = { itemKeys[it] }) { index ->
@@ -636,7 +644,7 @@ private fun ResultGridCard(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.75f)
-                .clip(themedShape(8.dp))
+                .clip(themedShape(AppRadius.Sm))
                 .background(scheme.surfaceVariant),
         ) {
             if (item.pic.isNotEmpty()) {
@@ -651,7 +659,7 @@ private fun ResultGridCard(
                     Icons.Rounded.Movie,
                     contentDescription = null,
                     tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp).align(Alignment.Center),
+                    modifier = Modifier.size(AppIcon.Sm).align(Alignment.Center),
                 )
             }
             if (item.yearText.isNotBlank() || item.year > 0) {
@@ -659,11 +667,11 @@ private fun ResultGridCard(
                     Modifier
                         .align(Alignment.TopEnd)
                         .padding(4.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(AppRadius.Sm))
                         .background(Color(0x8A000000))
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                 ) {
-                    Text(item.yearText.ifBlank { "${item.year}" }, fontSize = 10.sp, color = Color.White)
+                    Text(item.yearText.ifBlank { "${item.year}" }, fontSize = AppType.Caption, color = Color.White)
                 }
             }
             if (item.note.isNotEmpty()) {
@@ -674,11 +682,11 @@ private fun ResultGridCard(
                         .background(
                             Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.87f))),
                         )
-                        .padding(start = 6.dp, top = 12.dp, end = 6.dp, bottom = 4.dp),
+                        .padding(start = 4.dp, top = 12.dp, end = 4.dp, bottom = 4.dp),
                 ) {
                     Text(
                         stripHtml(item.note),
-                        fontSize = 11.sp,
+                        fontSize = AppType.Caption,
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -692,7 +700,7 @@ private fun ResultGridCard(
                     Modifier
                         .align(Alignment.BottomEnd)
                         .padding(4.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(AppRadius.Sm))
                         .background(scheme.primary.copy(alpha = 0.9f))
                         .padding(4.dp),
                 ) {
@@ -705,10 +713,10 @@ private fun ResultGridCard(
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             stripHtml(item.name),
-            fontSize = 13.sp,
+            fontSize = AppType.BodySmall,
             fontWeight = FontWeight.Medium,
             color = scheme.onSurface,
             maxLines = 1,
@@ -736,16 +744,16 @@ private fun ResultListCard(
     Box(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
-            .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(16.dp))
+            .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(AppRadius.Md))
             .clickable(onClick = onOpen),
     ) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.Top) {
+        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.Top) {
             Box(
                 Modifier
                     .size(width = 76.dp, height = 102.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(AppRadius.Sm))
                     .background(scheme.surfaceVariant),
             ) {
                 if (item.pic.isNotEmpty()) {
@@ -768,7 +776,7 @@ private fun ResultListCard(
                         Modifier
                             .align(Alignment.BottomEnd)
                             .padding(4.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(AppRadius.Sm))
                             .background(scheme.primary.copy(alpha = 0.9f))
                             .padding(4.dp),
                     ) {
@@ -785,7 +793,7 @@ private fun ResultListCard(
             Column(Modifier.weight(1f).height(102.dp)) {
                 Text(
                     stripHtml(item.name),
-                    fontSize = 15.sp,
+                    fontSize = AppType.Title,
                     lineHeight = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = fg,
@@ -795,29 +803,29 @@ private fun ResultListCard(
                 Spacer(Modifier.weight(1f))
                 if (meta.isNotEmpty() || note.isNotEmpty()) {
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         meta.forEach { text ->
                             Box(
                                 Modifier
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(AppRadius.Sm))
                                     .background(fg.copy(alpha = 0.10f))
-                                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
                             ) {
-                                Text(text, fontSize = 11.sp, lineHeight = 14.sp, color = fg.copy(alpha = 0.78f), maxLines = 1)
+                                Text(text, fontSize = AppType.Caption, lineHeight = 14.sp, color = fg.copy(alpha = 0.78f), maxLines = 1)
                             }
                         }
                         if (note.isNotEmpty()) {
                             Box(
                                 Modifier
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(AppRadius.Sm))
                                     .background(scheme.primary.copy(alpha = 0.20f))
-                                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
                             ) {
                                 Text(
                                     note,
-                                    fontSize = 11.sp,
+                                    fontSize = AppType.Caption,
                                     lineHeight = 14.sp,
                                     color = scheme.primary,
                                     fontWeight = FontWeight.Medium,
@@ -905,7 +913,7 @@ private fun SourceTopBar(state: SearchUiState, vm: SearchViewModel, modifier: Mo
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Rounded.Source, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Source, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(AppIcon.Sm))
             Spacer(Modifier.width(8.dp))
             Text("站源", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(8.dp))
@@ -924,13 +932,13 @@ private fun SourceTopBar(state: SearchUiState, vm: SearchViewModel, modifier: Mo
                 Row(
                     Modifier
                         .height(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(AppRadius.Sm))
                         .background(
                             if (selected) scheme.primaryContainer else scheme.surfaceVariant.copy(alpha = 0.3f),
                         )
                         .border(
                             if (selected) BorderStroke(2.dp, scheme.primary) else BorderStroke(0.dp, Color.Transparent),
-                            RoundedCornerShape(8.dp),
+                            RoundedCornerShape(AppRadius.Sm),
                         )
                         .clickable { vm.selectTab(index) }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -942,7 +950,7 @@ private fun SourceTopBar(state: SearchUiState, vm: SearchViewModel, modifier: Mo
                             Icons.Rounded.Layers,
                             contentDescription = null,
                             tint = if (selected) scheme.onPrimaryContainer else scheme.primary,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(AppIcon.Sm),
                         )
                         Spacer(Modifier.width(4.dp))
                     }
@@ -1003,14 +1011,14 @@ private fun SourceFilterSheet(
             // 全选 / 全不选：与左侧源栏同数值的玻璃胶囊，不再奶油实底大按钮
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 listOf("全选" to onSelectAll, "全不选" to onDeselectAll).forEachIndexed { index, (label, action) ->
-                    if (index > 0) Spacer(Modifier.width(10.dp))
+                    if (index > 0) Spacer(Modifier.width(8.dp))
                     Box(
                         Modifier
                             .weight(1f)
                             .height(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(AppRadius.Md))
                             .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
-                            .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(14.dp))
+                            .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(AppRadius.Md))
                             .clickable { action() },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1018,15 +1026,15 @@ private fun SourceFilterSheet(
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             // 源过滤输入框
             Row(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(AppRadius.Md))
                     .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
-                    .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(14.dp)),
+                    .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(AppRadius.Md)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -1038,7 +1046,7 @@ private fun SourceFilterSheet(
                 Box(
                     Modifier
                         .weight(1f)
-                        .padding(horizontal = 8.dp, vertical = 11.dp),
+                        .padding(horizontal = 8.dp, vertical = 12.dp),
                 ) {
                     BasicTextField(
                         value = query,
@@ -1085,8 +1093,8 @@ private fun SourceFilterSheet(
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.height(
                         // 行高 42（开关 22 + 上下内边距 20），行距 10，底部内边距 12
                         minOf(((filtered.size + 1) / 2) * 52 + 2, 420).dp,
@@ -1103,17 +1111,17 @@ private fun SourceFilterSheet(
                         )
                         Row(
                             Modifier
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(AppRadius.Md))
                                 .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
                                 .background(chipBg)
                                 .border(
-                                    1.dp,
+                                    AppStroke,
                                     if (enabled) scheme.primary.copy(alpha = 0.45f)
                                     else wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)),
-                                    RoundedCornerShape(14.dp),
+                                    RoundedCornerShape(AppRadius.Md),
                                 )
                                 .clickable(enabled = searchable) { onToggleSource(key) }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             CompactSwitch(
@@ -1121,7 +1129,7 @@ private fun SourceFilterSheet(
                                 enabled = searchable,
                                 onCheckedChange = { onToggleSource(key) },
                             )
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 name,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -1139,10 +1147,10 @@ private fun SourceFilterSheet(
                 Modifier
                     .fillMaxWidth()
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(AppRadius.Md))
                     .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
-                    .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(AppRadius.Md))
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -1196,12 +1204,12 @@ private fun CompactSwitch(
         Modifier
             .alpha(if (enabled) 1f else 0.45f)
             .size(width = 40.dp, height = 22.dp)
-            .clip(RoundedCornerShape(11.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(track)
             .border(
-                1.dp,
+                AppStroke,
                 if (checked) scheme.primary.copy(alpha = 0.6f) else fg.copy(alpha = 0.18f),
-                RoundedCornerShape(11.dp),
+                RoundedCornerShape(AppRadius.Md),
             )
             .clickable(enabled = enabled) { onCheckedChange(!checked) },
         contentAlignment = Alignment.CenterStart,

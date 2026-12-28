@@ -1,5 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import androidx.activity.compose.BackHandler
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -306,7 +314,7 @@ private fun FloatingLogBall(
                 .shadow(8.dp, shape)
                 .clip(shape)
                 .background(Brush.linearGradient(listOf(Color(0xFF232833), Color(0xFF14171F))))
-                .border(1.dp, Color.White.copy(alpha = 0.10f), shape),
+                .border(AppStroke, Color.White.copy(alpha = 0.10f), shape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -324,13 +332,13 @@ private fun FloatingLogBall(
                     .size(19.dp)
                     .clip(CircleShape)
                     .background(Color(0xFFEF4444))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.9f), CircleShape),
+                    .border(AppStroke, Color.White.copy(alpha = 0.9f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     if (unseenCount > 9) "9+" else "$unseenCount",
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = AppType.Caption,
+                    fontWeight = FontWeight.SemiBold,
                     color = Color.White,
                 )
             }
@@ -377,10 +385,10 @@ private fun FloatingLogPanel(
 
     Column(
         modifier
-            .shadow(24.dp, RoundedCornerShape(22.dp))
-            .clip(RoundedCornerShape(22.dp))
+            .shadow(24.dp, RoundedCornerShape(AppRadius.Lg))
+            .clip(RoundedCornerShape(AppRadius.Lg))
             .background(ConsolePanelBg)
-            .border(1.dp, ConsoleBorder, RoundedCornerShape(22.dp))
+            .border(AppStroke, ConsoleBorder, RoundedCornerShape(AppRadius.Lg))
             // 面板内部的空白区域点击也算在面板里，不应该冒泡到外层触发收起
             .pointerInput(Unit) { detectTapGestures {} }
             .testTag("floatingLogPanel"),
@@ -416,8 +424,8 @@ private fun FloatingLogPanel(
                 else -> LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    contentPadding = PaddingValues(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     items(visible, key = { it.raw.hashCode().toString() + it.hashCode() }) { entry ->
                         ConsoleEntryRow(entry)
@@ -429,23 +437,23 @@ private fun FloatingLogPanel(
                 visible = !pinnedToBottom && visible.isNotEmpty(),
                 enter = fadeIn(AppMotion.spec()) + scaleIn(AppMotion.spec(), initialScale = 0.85f),
                 exit = fadeOut(AppMotion.spec()) + scaleOut(AppMotion.spec(), targetScale = 0.85f),
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
             ) {
                 Row(
                     Modifier
-                        .shadow(6.dp, RoundedCornerShape(999.dp))
-                        .clip(RoundedCornerShape(999.dp))
+                        .shadow(6.dp, RoundedCornerShape(AppRadius.Pill))
+                        .clip(RoundedCornerShape(AppRadius.Pill))
                         .background(ConsoleAccent)
                         .clickable {
                             pinnedToBottom = true
                             scope.launch { if (visible.isNotEmpty()) listState.animateScrollToItem(visible.lastIndex) }
                         }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Rounded.ArrowDownward, contentDescription = null, tint = Color(0xFF07140D), modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("最新", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF07140D))
+                    Spacer(Modifier.width(4.dp))
+                    Text("最新", fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold, color = Color(0xFF07140D))
                 }
             }
         }
@@ -469,7 +477,7 @@ private fun FloatingLogPanelHeader(
         animationSpec = infiniteRepeatable(tween(1000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "floatingLogDotAlpha",
     )
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp, start = 14.dp, end = 10.dp, bottom = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp, start = 12.dp, end = 8.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 Icons.Rounded.Circle,
@@ -477,11 +485,11 @@ private fun FloatingLogPanelHeader(
                 tint = if (verbose) ConsoleAccent.copy(alpha = dotPulse) else ConsoleTextSecondary.copy(alpha = 0.5f),
                 modifier = Modifier.size(9.dp),
             )
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 "实时日志",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = AppType.Title,
+                fontWeight = FontWeight.SemiBold,
                 color = ConsoleTextPrimary,
                 modifier = Modifier.weight(1f),
             )
@@ -496,12 +504,12 @@ private fun FloatingLogPanelHeader(
             Box(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 Row(
                     Modifier.horizontalScroll(tagScroll),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     TagChip("全部", activeTag == null) { onTagChange(null) }
                     tags.forEach { tag -> TagChip(tag, activeTag == tag, dotColor = tagColor(tag)) { onTagChange(tag) } }
                     // 行尾留一点空白，最后一个 chip 不会被下面的渐隐遮罩盖住看不清
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(12.dp))
                 }
                 // 右边还能滑动时，渐隐出一条提示——而不是生硬地在边框处截断，
                 // 让人一眼就知道这一行没展示完，可以继续往右滑
@@ -528,29 +536,29 @@ private fun PanelIconButton(icon: androidx.compose.ui.graphics.vector.ImageVecto
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = label, tint = ConsoleTextSecondary, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = label, tint = ConsoleTextSecondary, modifier = Modifier.size(AppIcon.Sm))
     }
 }
 
 @Composable
 private fun TagChip(label: String, selected: Boolean, dotColor: Color? = null, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(999.dp)
+    val shape = RoundedCornerShape(AppRadius.Pill)
     Row(
         Modifier
             .clip(shape)
             .background(if (selected) ConsoleAccent.copy(alpha = 0.18f) else ConsoleCardBg)
-            .border(1.dp, if (selected) ConsoleAccent.copy(alpha = 0.6f) else ConsoleBorder, shape)
+            .border(AppStroke, if (selected) ConsoleAccent.copy(alpha = 0.6f) else ConsoleBorder, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (dotColor != null) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
         }
         Text(
             label,
-            fontSize = 11.5.sp,
+            fontSize = AppType.Caption,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) ConsoleAccent else ConsoleTextSecondary,
             maxLines = 1,
@@ -573,19 +581,19 @@ private fun FloatingPanelEmptyState(
     ) {
         Icon(Icons.Rounded.Terminal, contentDescription = null, tint = ConsoleTextSecondary.copy(alpha = 0.5f), modifier = Modifier.size(34.dp))
         Spacer(Modifier.height(12.dp))
-        Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = ConsoleTextPrimary)
-        Spacer(Modifier.height(6.dp))
-        Text(detail, fontSize = 12.sp, lineHeight = 17.sp, color = ConsoleTextSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(title, fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = ConsoleTextPrimary)
+        Spacer(Modifier.height(4.dp))
+        Text(detail, fontSize = AppType.BodySmall, lineHeight = 17.sp, color = ConsoleTextSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         if (actionText != null && onAction != null) {
             Spacer(Modifier.height(16.dp))
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(RoundedCornerShape(AppRadius.Pill))
                     .background(ConsoleAccent)
                     .clickable(onClick = onAction)
-                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                Text(actionText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF07140D))
+                Text(actionText, fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold, color = Color(0xFF07140D))
             }
         }
     }
@@ -598,22 +606,22 @@ private fun ConsoleEntryRow(entry: RuntimeEntry) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .background(ConsoleCardBg)
             .clickable { expanded = !expanded }
-            .padding(10.dp),
+            .padding(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(entry.time, fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = ConsoleTextSecondary)
+            Text(entry.time, fontSize = AppType.Caption, fontFamily = FontFamily.Monospace, color = ConsoleTextSecondary)
             entry.tag?.let { tag ->
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(5.dp))
+                        .clip(RoundedCornerShape(AppRadius.Sm))
                         .background(tagColor(tag).copy(alpha = 0.22f))
-                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
                 ) {
-                    Text(tag, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = tagColor(tag))
+                    Text(tag, fontSize = AppType.Caption, fontWeight = FontWeight.SemiBold, color = tagColor(tag))
                 }
             }
         }
@@ -622,7 +630,7 @@ private fun ConsoleEntryRow(entry: RuntimeEntry) {
             Text(
                 entry.message,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 11.5.sp,
+                fontSize = AppType.Caption,
                 lineHeight = 16.sp,
                 color = ConsoleTextPrimary,
                 maxLines = if (expanded) Int.MAX_VALUE else 3,

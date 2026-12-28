@@ -1,5 +1,11 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,7 +66,7 @@ fun ApiPickerDialog(
         val scheme = MaterialTheme.colorScheme
         Surface(
             color = Color.Transparent,
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(AppRadius.Lg),
             shadowElevation = 6.dp,
             modifier = Modifier.appDialogWidth(),
         ) {
@@ -68,7 +74,7 @@ fun ApiPickerDialog(
                 Modifier
                     .appDialogGlass(
                         solid = scheme.surfaceContainerHigh,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(AppRadius.Lg),
                         borderFallback = scheme.outlineVariant,
                     )
                     .padding(20.dp),
@@ -78,12 +84,12 @@ fun ApiPickerDialog(
                         Icons.Rounded.Api,
                         contentDescription = null,
                         tint = scheme.primary,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(AppIcon.Md),
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = "切换接口",
-                        fontSize = 18.sp,
+                        fontSize = AppType.Headline,
                         lineHeight = 24.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = scheme.onSurface,
@@ -94,7 +100,7 @@ fun ApiPickerDialog(
                             Icons.Rounded.Settings,
                             contentDescription = "接口管理",
                             tint = scheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(AppIcon.Sm),
                         )
                     }
                 }
@@ -117,13 +123,13 @@ fun ApiPickerDialog(
                         Spacer(Modifier.height(16.dp))
                         Text(
                             text = "暂无接口配置",
-                            fontSize = 16.sp,
+                            fontSize = AppType.Title,
                             color = scheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(8.dp))
                         TextButton(onClick = onManage) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(AppIcon.Sm))
+                            Spacer(Modifier.width(4.dp))
                             Text("添加接口")
                         }
                     }
@@ -189,7 +195,7 @@ private fun ApiPickerRow(name: String, selected: Boolean, onClick: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Text(
             text = name,
-            fontSize = 15.sp,
+            fontSize = AppType.Title,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) scheme.primary else scheme.onSurface,
             maxLines = 1,

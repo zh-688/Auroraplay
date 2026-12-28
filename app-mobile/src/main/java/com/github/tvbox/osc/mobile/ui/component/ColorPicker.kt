@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.component
 
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -84,7 +88,7 @@ fun ColorPickerDialog(
                         Modifier
                             .fillMaxWidth()
                             .height(170.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(AppRadius.Md))
                             .background(Brush.horizontalGradient(listOf(Color.White, Color.hsv(hue, 1f, 1f))))
                             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
                             .pointerInput(Unit) {
@@ -110,12 +114,12 @@ fun ColorPickerDialog(
                                 drawCircle(Color.White, radius = 11.dp.toPx(), center = center, style = Stroke(2.5.dp.toPx()))
                             },
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
                     Box(
                         Modifier
                             .fillMaxWidth()
                             .height(22.dp)
-                            .clip(RoundedCornerShape(11.dp))
+                            .clip(RoundedCornerShape(AppRadius.Md))
                             .background(Brush.horizontalGradient(HueStops))
                             .pointerInput(Unit) {
                                 fun pick(p: Offset) {
@@ -140,14 +144,14 @@ fun ColorPickerDialog(
                                 drawCircle(Color.White, radius = r - 2.dp.toPx(), center = Offset(x, r), style = Stroke(2.5.dp.toPx()))
                             },
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             Modifier
                                 .size(44.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(AppRadius.Sm))
                                 .background(color)
-                                .border(1.dp, scheme.outlineVariant, RoundedCornerShape(10.dp)),
+                                .border(AppStroke, scheme.outlineVariant, RoundedCornerShape(AppRadius.Sm)),
                         )
                         Spacer(Modifier.width(12.dp))
                         OutlinedTextField(
@@ -167,7 +171,7 @@ fun ColorPickerDialog(
                             singleLine = true,
                             label = { Text("HEX") },
                             textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, color = scheme.onSurface),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(AppRadius.Sm),
                             modifier = Modifier.weight(1f),
                         )
                     }

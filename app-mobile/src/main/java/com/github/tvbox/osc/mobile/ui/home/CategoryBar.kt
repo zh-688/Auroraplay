@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -186,7 +190,7 @@ private fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) {
     // 壁纸模式：分类 chip 使用半透明玻璃样式
     val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
     val hasWallpaper = wallpaper.isActive
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(AppRadius.Lg)
     val isLight = scheme.surface.luminance() > 0.5f
     val useLightText = wallpaper.useLightText
     // 壁纸下选中 chip 反色（浅字模式=白玻璃黑字，深字模式=黑玻璃白字），未选中随文字模式
@@ -253,12 +257,12 @@ private fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) {
                 shape = shape,
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = name,
-            fontSize = 15.sp,
+            fontSize = AppType.Title,
             // 裁掉 CJK 字体上下边距，使文字视觉大小与右侧 20dp 图标协调
             style = androidx.compose.ui.text.TextStyle(
                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
@@ -270,7 +274,7 @@ private fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) {
                     )
                 } else null,
             ),
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

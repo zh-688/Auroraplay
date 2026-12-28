@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.action
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -151,7 +155,7 @@ private fun InputDialog(state: ActionDialogState, visible: Boolean) {
                 if (message.isNotEmpty()) {
                     Text(
                         text = message,
-                        fontSize = 13.sp,
+                        fontSize = AppType.BodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -168,13 +172,13 @@ private fun InputDialog(state: ActionDialogState, visible: Boolean) {
                 if (options.isNotEmpty()) {
                     Box {
                         OutlinedButton(onClick = { selectOpen = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(selectedName.ifEmpty { "快速选择" }, fontSize = 13.sp)
+                            Text(selectedName.ifEmpty { "快速选择" }, fontSize = AppType.BodySmall)
                         }
                         AppDropdownMenu(expanded = selectOpen, onDismissRequest = { selectOpen = false }) {
                             options.forEach { option ->
                                 AppDropdownMenuItem(
                                     selected = option.value == text,
-                                    text = { Text(option.name, fontSize = 13.sp) },
+                                    text = { Text(option.name, fontSize = AppType.BodySmall) },
                                     onClick = {
                                         selectedName = option.name
                                         text = option.value
@@ -279,7 +283,7 @@ private fun MultiInputDialog(state: ActionDialogState, visible: Boolean) {
                 if (message.isNotEmpty()) {
                     Text(
                         message,
-                        fontSize = 13.sp,
+                        fontSize = AppType.BodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 12.dp),
                     )
@@ -327,7 +331,7 @@ private fun MultiInputDialog(state: ActionDialogState, visible: Boolean) {
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("旋转 ${angle.toInt()}°", fontSize = 12.sp)
+                        Text("旋转 ${angle.toInt()}°", fontSize = AppType.BodySmall)
                         androidx.compose.material3.Slider(
                             value = angle,
                             onValueChange = {
@@ -350,8 +354,8 @@ private fun MultiInputDialog(state: ActionDialogState, visible: Boolean) {
                     OutlinedTextField(
                         value = values[key].orEmpty(),
                         onValueChange = { values[key] = it },
-                        label = { Text(name, fontSize = 13.sp) },
-                        placeholder = { Text(input.str("tip"), fontSize = 13.sp) },
+                        label = { Text(name, fontSize = AppType.BodySmall) },
+                        placeholder = { Text(input.str("tip"), fontSize = AppType.BodySmall) },
                         readOnly = input.bool("readOnly"),
                         visualTransformation = if (input.bool("obscureText") || name.contains("密码")) {
                             androidx.compose.ui.text.input.PasswordVisualTransformation()
@@ -359,7 +363,7 @@ private fun MultiInputDialog(state: ActionDialogState, visible: Boolean) {
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 10.dp),
+                            .padding(bottom = 8.dp),
                     )
                 }
             }
@@ -394,7 +398,7 @@ private fun MenuDialog(state: ActionDialogState, visible: Boolean) {
                 if (message.isNotEmpty()) {
                     Text(
                         message,
-                        fontSize = 13.sp,
+                        fontSize = AppType.BodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 12.dp),
                     )
@@ -404,7 +408,7 @@ private fun MenuDialog(state: ActionDialogState, visible: Boolean) {
                         FilterChip(
                             selected = selected == index,
                             onClick = { selected = if (selected == index) -1 else index },
-                            label = { Text(option.name, fontSize = 13.sp) },
+                            label = { Text(option.name, fontSize = AppType.BodySmall) },
                         )
                     }
                 }
@@ -445,7 +449,7 @@ private fun SelectDialog(state: ActionDialogState, visible: Boolean) {
                 if (message.isNotEmpty()) {
                     Text(
                         message,
-                        fontSize = 13.sp,
+                        fontSize = AppType.BodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 12.dp),
                     )
@@ -457,7 +461,7 @@ private fun SelectDialog(state: ActionDialogState, visible: Boolean) {
                             onClick = {
                                 if (index in selected) selected.remove(index) else selected.add(index)
                             },
-                            label = { Text(option.name, fontSize = 13.sp) },
+                            label = { Text(option.name, fontSize = AppType.BodySmall) },
                         )
                     }
                 }
@@ -500,7 +504,7 @@ private fun MsgBoxDialog(state: ActionDialogState, visible: Boolean) {
                             .padding(bottom = 12.dp),
                     )
                 }
-                if (message.isNotEmpty()) Text(message, fontSize = 13.sp)
+                if (message.isNotEmpty()) Text(message, fontSize = AppType.BodySmall)
             }
         },
         confirmButton = {
@@ -518,12 +522,12 @@ private fun QrCodeView(data: String, size: Int, modifier: Modifier = Modifier) {
             contentDescription = null,
             modifier = modifier
                 .size(size.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(AppRadius.Sm))
                 .background(Color.White)
                 .padding(8.dp),
         )
     } else {
-        Text("二维码生成失败", fontSize = 12.sp, modifier = modifier)
+        Text("二维码生成失败", fontSize = AppType.BodySmall, modifier = modifier)
     }
 }
 

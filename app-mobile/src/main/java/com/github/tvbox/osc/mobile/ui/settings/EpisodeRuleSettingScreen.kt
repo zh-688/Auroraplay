@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -73,7 +75,7 @@ fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
                 SettingsBlock(divider = false) {
                     Text(
                         "还没有自定义规则。遇到预制规则认不出的集名，在这里加一条。",
-                        fontSize = 13.sp,
+                        fontSize = AppType.BodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -110,7 +112,7 @@ fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
             SettingsBlock(divider = false) {
                 Text(
                     "所有规则都没命中时：先整段去掉 [资源大小]、【1080P】、(国粤双语) 这类括号内容，再删掉 4K、1080p、H.264、5.13GB、Mbps、60帧、年份这些数字；然后取开头的编号，开头没有就取最后一个说得通的数字。",
-                    fontSize = 13.sp,
+                    fontSize = AppType.BodySmall,
                     lineHeight = 18.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -137,13 +139,13 @@ fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 SettingsTextField(name, { name = it }, placeholder = "名称（选填，例如 网盘大小前缀）")
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 SettingsTextField(
                     pattern,
                     { pattern = it; error = null },
                     placeholder = """正则，例如 \[[^\]]*]\s*0*(\d{1,4})""",
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 SettingsTextField(sample, { sample = it }, placeholder = "拿一段真实集名试试，例如 [1.4 GB]46.mp4")
                 Text(
                     text = when {
@@ -151,12 +153,12 @@ fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
                         sample.isBlank() || pattern.isBlank() -> "填个集名就能预览识别结果"
                         else -> "这条规则没识别出集号"
                     },
-                    fontSize = 12.sp,
+                    fontSize = AppType.BodySmall,
                     color = if (preview != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 error?.let {
-                    Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                    Text(it, fontSize = AppType.BodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 }
             }
         },

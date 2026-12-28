@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.wallpaper
 
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
@@ -196,7 +200,7 @@ fun WallpaperLibraryScreen(
         ) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
             ) {
                 items(categories.size) { index ->
@@ -229,8 +233,8 @@ fun WallpaperLibraryScreen(
                 Text(error ?: "加载失败", color = scheme.error, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(24.dp))
                 Button(onClick = { loadFirstPage() }) {
-                    Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(AppIcon.Sm))
+                    Spacer(Modifier.width(4.dp))
                     Text("重试")
                 }
             }
@@ -337,7 +341,7 @@ private fun LibraryWallpaperCard(
                 Icon(
                     Icons.Outlined.PhotoLibrary, null,
                     tint = scheme.outline,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(AppIcon.Lg),
                 )
             }
             else -> AsyncImage(
@@ -376,7 +380,7 @@ private fun LibraryWallpaperCard(
                             listOf(Color.Transparent, Color(0xCC000000)),
                         ),
                     )
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
                 Text(
                     title,
@@ -393,10 +397,10 @@ private fun LibraryWallpaperCard(
             Modifier
                 .align(Alignment.TopEnd)
                 .padding(8.dp)
-                .background(Color.Black.copy(alpha = 0.38f), RoundedCornerShape(6.dp))
-                .padding(5.dp),
+                .background(Color.Black.copy(alpha = 0.38f), RoundedCornerShape(AppRadius.Sm))
+                .padding(4.dp),
         ) {
-            Icon(Icons.Rounded.Wallpaper, "设为壁纸", tint = Color.White, modifier = Modifier.size(16.dp))
+            Icon(Icons.Rounded.Wallpaper, "设为壁纸", tint = Color.White, modifier = Modifier.size(AppIcon.Sm))
         }
     }
 }

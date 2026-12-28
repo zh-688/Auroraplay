@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -271,7 +273,7 @@ internal fun PlayerPanel(
                         .align(Alignment.CenterHorizontally)
                         .padding(top = 10.dp)
                         .size(width = 40.dp, height = 4.dp)
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(RoundedCornerShape(AppRadius.Pill))
                         .background(Color.White.copy(alpha = 0.3f)),
                 )
             }
@@ -351,7 +353,7 @@ private fun PanelHeader(
             Box(
                 Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(AppRadius.Lg))
                     .clickable(onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) {
@@ -407,7 +409,7 @@ internal fun PanelRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = if (compact) 42.dp else 48.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = if (compact) 7.dp else 10.dp),
@@ -489,12 +491,12 @@ internal fun PanelChip(
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(AppRadius.Pill))
             .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
             .border(
                 1.dp,
                 if (selected) scheme.primary.copy(alpha = 0.5f) else scheme.outlineVariant.copy(alpha = 0.6f),
-                RoundedCornerShape(999.dp),
+                RoundedCornerShape(AppRadius.Pill),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -534,7 +536,7 @@ internal fun CopyablePanelInfo(key: String, value: String, onClick: () -> Unit) 
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,

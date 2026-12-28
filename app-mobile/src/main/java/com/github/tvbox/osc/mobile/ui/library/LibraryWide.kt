@@ -1,5 +1,15 @@
 package com.github.tvbox.osc.mobile.ui.library
 
+import com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature
+
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import androidx.activity.compose.BackHandler
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.animation.AnimatedContent
@@ -284,10 +294,10 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                 item(key = "upnext", span = FullSpan, contentType = "shelf") {
                     Column(Modifier.bleed(16.dp)) {
                         SectionHeader("继续观看", "还没看完的", "${watching.size} 部", Modifier.padding(horizontal = m.gutter), top = 6.dp)
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(12.dp))
                         LazyRow(
-                            contentPadding = PaddingValues(start = m.gutter, end = m.gutter, top = 2.dp, bottom = 14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(if (m.compact) 14.dp else 18.dp),
+                            contentPadding = PaddingValues(start = m.gutter, end = m.gutter, top = 2.dp, bottom = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (m.compact) 12.dp else 16.dp),
                         ) {
                             items(watching, key = { "u:" + it.key }) { item ->
                                 UpNextCard(item, m.compact, onClick = { if (editing) toggle(item) else onOpenHistory(item) })
@@ -340,14 +350,14 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f)))),
                             )
                             Row(
-                                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 9.dp, vertical = 9.dp),
+                                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(Modifier.weight(1f)) {
                                     ProgressBar(item.progressRatio, MaterialTheme.colorScheme.primary, 3.5.dp, track = Color.White.copy(alpha = 0.28f))
                                 }
-                                Spacer(Modifier.width(7.dp))
-                                Text("${(item.progressRatio * 100).toInt()}%", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Spacer(Modifier.width(8.dp))
+                                Text("${(item.progressRatio * 100).toInt()}%", fontSize = AppType.Caption, fontWeight = FontWeight.SemiBold, color = Color.White)
                             }
                         }
                     }
@@ -509,10 +519,10 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
                 item(key = "sources", span = FullSpan, contentType = "shelf") {
                     Column(Modifier.bleed(16.dp)) {
                         SectionHeader("片库", "按站源浏览", "${sources.size} 个站源", Modifier.padding(horizontal = m.gutter), top = 6.dp)
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(12.dp))
                         LazyRow(
                             contentPadding = PaddingValues(start = m.gutter, end = m.gutter, top = 2.dp, bottom = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             item(key = "all") {
                                 CollectionCard("全部收藏", all.size, all.take(3).map { it.pic }, source == null, m.compact) { source = null }
@@ -887,7 +897,7 @@ private fun BoxScope.CinemaTopBar(
                 .fillMaxWidth()
                 .height(TopBarHeight)
                 .horizontalSafePadding()
-                .padding(start = gutter, end = gutter - 6.dp),
+                .padding(start = gutter, end = gutter - 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             var searchOpen by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
@@ -900,18 +910,18 @@ private fun BoxScope.CinemaTopBar(
             val searchFills = portrait && searchOpen && showTools && !editing
             if (searchFills) {
                 SearchPill(query, onQuery, searchHint, true, { searchOpen = it }, Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
                 TextPill("管理", onToggleEdit, PillStyle.Glass)
             } else {
                 // 标题顶对齐状态栏下 12dp，与设置页一级标题同一距离（原两行块居中约 10dp）
                 Column(Modifier.weight(1f).align(Alignment.Top).padding(top = 12.dp)) {
-                    Text(title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onBackground, letterSpacing = (-0.3).sp, maxLines = 1)
+                    Text(title, fontSize = AppType.Display, fontWeight = FontWeight.SemiBold, color = scheme.onBackground, letterSpacing = (-0.3).sp, maxLines = 1)
                     AnimatedContent(
                         targetState = subtitle,
                         transitionSpec = { AppMotion.softFade() },
                         label = "subtitle",
                     ) { text ->
-                        Text(text, fontSize = 12.5.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(text, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (showTools) {
@@ -923,11 +933,11 @@ private fun BoxScope.CinemaTopBar(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (edit) {
                                 TextPill("清空全部", onClearAll, PillStyle.DangerGhost)
-                                Spacer(Modifier.width(10.dp))
+                                Spacer(Modifier.width(8.dp))
                                 TextPill("完成", onToggleEdit, PillStyle.Filled)
                             } else {
                                 SearchPill(query, onQuery, searchHint, searchOpen, { searchOpen = it }, Modifier.width(searchWidth))
-                                Spacer(Modifier.width(10.dp))
+                                Spacer(Modifier.width(8.dp))
                                 TextPill("管理", onToggleEdit, PillStyle.Glass)
                             }
                         }
@@ -954,19 +964,19 @@ private fun BoxScope.SelectionDock(visible: Boolean, count: Int, allVisibleSelec
                 .shadow(28.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.45f))
                 .clip(CircleShape)
                 .background(wallpaperGlassBrush(scheme.surfaceContainerHigh, buttonScale))
-                .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.35f), buttonScale), CircleShape)
-                .padding(6.dp),
+                .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.35f), buttonScale), CircleShape)
+                .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AnimatedContent(targetState = count, transitionSpec = { AppMotion.softFade() }, label = "dockCount") { c ->
                 Text(
                     if (c == 0) "点选海报" else "已选 $c 项",
-                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 18.dp),
+                    fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = scheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
             TextPill(if (allVisibleSelected) "取消全选" else "全选", onSelectAll, PillStyle.Glass)
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
             TextPill("删除", onDelete, PillStyle.Danger, enabled = count > 0)
         }
     }
@@ -1048,7 +1058,7 @@ private fun <T> LandscapeHero(
                     translationY = off * 0.45f
                     alpha = (1f - off / (heroPx * 0.62f)).coerceIn(0f, 1f)
                 }
-                .padding(start = m.gutter, end = m.gutter, top = m.topInset, bottom = if (m.compact) 6.dp else 14.dp),
+                .padding(start = m.gutter, end = m.gutter, top = m.topInset, bottom = if (m.compact) 4.dp else 12.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             // 轮换圆点和主按钮同一行、贴在文字区右下角，不再单独占一行高度
@@ -1108,7 +1118,7 @@ private fun <T> PortraitHero(
                     translationY = off * 0.45f
                     alpha = (1f - off / (heroPx * 0.62f)).coerceIn(0f, 1f)
                 }
-                .padding(top = m.topInset + 6.dp, bottom = 6.dp),
+                .padding(top = m.topInset + 4.dp, bottom = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             CoverFlow(
@@ -1122,7 +1132,7 @@ private fun <T> PortraitHero(
                 onSelect = onIndex,
                 onOpenFront = onOpenFront,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             // 只组合当前一张信息卡。旧写法把六张全组合+全测量、只画当前一张，
             // 每张里的 Eyebrow 脉冲等无限动画也跟着白跑五份。
             // 高度稳定靠「记住见过的最高一张」：当前卡底对齐，矮卡不顶动下面的网格；
@@ -1143,7 +1153,7 @@ private fun <T> PortraitHero(
                 }
             }
             if (n > 1) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 HeroDots(n, index, progress, onIndex)
             }
         }
@@ -1246,7 +1256,7 @@ private fun HistoryHeroInfo(item: HistoryItem, m: CinemaMetrics, onPlay: () -> U
                 item.vodInfo.type.meaningful()?.let { firstTags(it) },
             )
             if (chips.isNotEmpty()) {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 MetaChips(chips)
             }
             Synopsis(item.vodInfo.des)
@@ -1286,7 +1296,7 @@ private fun FavoriteHeroInfo(item: FavoriteItem, total: Int, m: CinemaMetrics, o
         if (m.compact) {
             Text(
                 listOfNotNull(item.knownSource, "共 $total 部收藏").joinToString(" · "),
-                fontSize = 13.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         } else {
             MetaChips(listOfNotNull(item.knownSource, "收藏夹 · 共 $total 部"))
@@ -1311,7 +1321,7 @@ private fun HistoryHeroInfoPortrait(item: HistoryItem, m: CinemaMetrics, onPlay:
         item.watchedText?.let {
             Spacer(Modifier.height(4.dp))
             Text(
-                clean(it), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                clean(it), fontSize = AppType.Title, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                 color = scheme.onBackground.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -1322,25 +1332,25 @@ private fun HistoryHeroInfoPortrait(item: HistoryItem, m: CinemaMetrics, onPlay:
             item.vodInfo.type.meaningful()?.let { firstTags(it) },
         )
         if (meta.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
-                meta.joinToString("  ·  "), fontSize = 12.5.sp, color = scheme.onSurfaceVariant,
+                meta.joinToString("  ·  "), fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             )
         }
         if (item.hasProgress) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(if (m.compact) 150.dp else 220.dp)) {
                     ProgressBar(item.progressRatio, accent, 4.dp, track = scheme.onBackground.copy(alpha = 0.14f))
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     if (item.progressRatio < 0.01f) "刚开始" else "${(item.progressRatio * 100).toInt()}%",
-                    fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = scheme.onBackground,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold, color = scheme.onBackground,
+                    style = TextStyle(fontFeatureSettings = tabularFontFeature()),
                 )
-                Text("  ·  ${remainText(item)}", fontSize = 12.5.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                Text("  ·  ${remainText(item)}", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -1362,14 +1372,14 @@ private fun FavoriteHeroInfoPortrait(item: FavoriteItem, total: Int, m: CinemaMe
         Eyebrow("最近收藏", "${formatRelativeTime(item.updateTime)}加入", scheme.primary, pulse = false)
         Spacer(Modifier.height(8.dp))
         HeroTitle(clean(item.name), m, display = true)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             listOfNotNull("收藏于 ${formatDay(item.updateTime)}", item.knownSource).joinToString("  ·  "),
-            fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = scheme.onBackground.copy(alpha = 0.75f),
+            fontSize = AppType.Body, fontWeight = FontWeight.Medium, color = scheme.onBackground.copy(alpha = 0.75f),
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(4.dp))
-        Text("收藏夹 · 共 $total 部", fontSize = 12.5.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+        Text("收藏夹 · 共 $total 部", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
         Spacer(Modifier.height(16.dp))
         Row(Modifier.widthIn(max = 440.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             HeroPrimaryButton(Icons.Rounded.PlayArrow, "查看详情", onOpen, compact = false, modifier = Modifier.weight(1f))
@@ -1394,7 +1404,7 @@ private fun HeroTitle(text: String, m: CinemaMetrics, display: Boolean = false) 
         text,
         fontSize = size,
         lineHeight = size * 1.1f,
-        fontWeight = if (display) FontWeight.Black else FontWeight.ExtraBold,
+        fontWeight = if (display) FontWeight.SemiBold else FontWeight.SemiBold,
         letterSpacing = if (display) (-1.6).sp else (-1).sp,
         color = scheme.onBackground,
         // 片名两行只在主视觉很高时给，不然会把简介和按钮顶出去；收藏信息少，高的时候就给两行
@@ -1411,10 +1421,10 @@ private fun HeroTitle(text: String, m: CinemaMetrics, display: Boolean = false) 
 private fun Synopsis(des: String?) {
     val text = clean(des).replace(Regex("\\s+"), " ")
     if (text.length < 8) return
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(12.dp))
     Text(
         text,
-        fontSize = 14.sp, lineHeight = 21.sp,
+        fontSize = AppType.Body, lineHeight = 21.sp,
         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.70f),
         maxLines = 2, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.widthIn(max = 560.dp),
@@ -1433,20 +1443,20 @@ private fun HeroProgress(item: HistoryItem, compact: Boolean) {
             Text(
                 // 只看了几秒时写「刚开始」，比 0% 好看
                 if (item.progressRatio < 0.01f) "刚开始" else "${(item.progressRatio * 100).toInt()}%",
-                fontSize = 13.sp, fontWeight = FontWeight.Bold, color = scheme.onBackground,
-                style = TextStyle(fontFeatureSettings = "tnum"),
+                fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold, color = scheme.onBackground,
+                style = TextStyle(fontFeatureSettings = tabularFontFeature()),
             )
             if (compact) {
-                Spacer(Modifier.width(10.dp))
-                Text(remainText(item), fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                Spacer(Modifier.width(8.dp))
+                Text(remainText(item), fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
             }
         }
         if (!compact) {
             Spacer(Modifier.height(8.dp))
             Text(
                 "${formatDuration(item.vodInfo.playPosition / 1000)} / ${formatDuration(item.vodInfo.totalDuration / 1000)}  ·  ${remainText(item)}",
-                fontSize = 12.5.sp, color = scheme.onSurfaceVariant,
-                style = TextStyle(fontFeatureSettings = "tnum"),
+                fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant,
+                style = TextStyle(fontFeatureSettings = tabularFontFeature()),
             )
         }
     }
@@ -1464,7 +1474,7 @@ private fun HeroDots(count: Int, index: Int, progress: Animatable<Float, Animati
                 Modifier
                     .clip(CircleShape)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) }
-                    .padding(horizontal = 3.dp, vertical = 10.dp),
+                    .padding(horizontal = 3.dp, vertical = 8.dp),
             ) {
                 Box(
                     Modifier
@@ -1602,7 +1612,7 @@ private fun StackPoster(
                     drawRect(Brush.linearGradient(0f to Color.White.copy(alpha = 0.16f), 0.32f to Color.Transparent))
                 },
             )
-            Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.14f), shape))
+            Box(Modifier.fillMaxSize().border(AppStroke, Color.White.copy(alpha = 0.14f), shape))
         }
         Spacer(Modifier.height(8.dp))
         PosterReflection(pic, width, height, reflection, shape)
@@ -1648,7 +1658,7 @@ private fun PosterReflection(pic: String?, width: Dp, posterHeight: Dp, height: 
 private fun UpNextCard(item: HistoryItem, compact: Boolean, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val width = if (compact) 280.dp else 344.dp
-    val shape = themedShape(20.dp)
+    val shape = themedShape(AppRadius.Lg)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, AppMotion.microSpec(), label = "upNextPress")
@@ -1681,38 +1691,38 @@ private fun UpNextCard(item: HistoryItem, compact: Boolean, onClick: () -> Unit)
                 drawRect(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f)))
             },
         )
-        Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = 0.10f), shape))
+        Box(Modifier.fillMaxSize().border(AppStroke, Color.White.copy(alpha = 0.10f), shape))
         Row(Modifier.fillMaxSize().padding(12.dp)) {
             PosterImage(
                 pic, item.vodInfo.name,
                 Modifier
                     .fillMaxHeight()
                     .aspectRatio(2f / 3f, matchHeightConstraintsFirst = true)
-                    .shadow(10.dp, themedShape(12.dp))
-                    .clip(themedShape(12.dp)),
+                    .shadow(10.dp, themedShape(AppRadius.Md))
+                    .clip(themedShape(AppRadius.Md)),
             )
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 2.dp)) {
                 Text(
                     clean(item.vodInfo.name),
                     color = Color.White, fontSize = if (compact) 15.sp else 17.sp, lineHeight = if (compact) 19.sp else 22.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 item.watchedText?.let {
                     Spacer(Modifier.height(4.dp))
-                    Text(clean(it), color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(clean(it), color = Color.White.copy(alpha = 0.78f), fontSize = AppType.BodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        remainText(item), color = Color.White.copy(alpha = 0.88f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        remainText(item), color = Color.White.copy(alpha = 0.88f), fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, modifier = Modifier.weight(1f),
                     )
                     Box(Modifier.size(30.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.PlayArrow, "播放", tint = Color.Black, modifier = Modifier.size(19.dp))
+                        Icon(Icons.Rounded.PlayArrow, "播放", tint = Color.Black, modifier = Modifier.size(AppIcon.Sm))
                     }
                 }
-                Spacer(Modifier.height(9.dp))
+                Spacer(Modifier.height(8.dp))
                 ProgressBar(item.progressRatio, accent, 4.dp, track = Color.White.copy(alpha = 0.22f))
             }
         }
@@ -1724,7 +1734,7 @@ private fun UpNextCard(item: HistoryItem, compact: Boolean, onClick: () -> Unit)
 private fun CollectionCard(title: String, count: Int, pics: List<String>, selected: Boolean, compact: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val accent = scheme.primary
-    val shape = themedShape(22.dp)
+    val shape = themedShape(AppRadius.Lg)
     val h = if (compact) 108.dp else 128.dp
     val colWallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
     val bg by animateColorAsState(
@@ -1748,16 +1758,16 @@ private fun CollectionCard(title: String, count: Int, pics: List<String>, select
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MiniFan(pics, h - 24.dp)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.widthIn(max = 150.dp)) {
             Text(
-                title, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                title, fontSize = AppType.Title, fontWeight = FontWeight.SemiBold,
                 color = if (selected) accent else scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(4.dp))
-            Text("$count 部", fontSize = 12.5.sp, color = scheme.onSurfaceVariant)
+            Text("$count 部", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(8.dp))
     }
 }
 
@@ -1767,7 +1777,7 @@ private fun MiniFan(pics: List<String>, height: Dp) {
     val step = w * 0.34f
     val shown = pics.filter { it.isNotBlank() }.take(3)
     if (shown.isEmpty()) {
-        PosterImage(null, null, Modifier.width(w).height(height).clip(themedShape(10.dp)))
+        PosterImage(null, null, Modifier.width(w).height(height).clip(themedShape(AppRadius.Sm)))
         return
     }
     Box(Modifier.width(w + step * (shown.size - 1)).height(height)) {
@@ -1783,8 +1793,8 @@ private fun MiniFan(pics: List<String>, height: Dp) {
                         scaleY = s
                         transformOrigin = TransformOrigin(1f, 0.5f)
                     }
-                    .shadow(6.dp, themedShape(10.dp))
-                    .clip(themedShape(10.dp)),
+                    .shadow(6.dp, themedShape(AppRadius.Sm))
+                    .clip(themedShape(AppRadius.Sm)),
             ) {
                 PosterImage(shown[j], null, Modifier.fillMaxSize())
                 if (j > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f * j)))
@@ -1823,7 +1833,7 @@ private fun PosterCard(
     )
     val ring by animateColorAsState(if (selected && editing) accent else Color.Transparent, AppMotion.microSpec(), label = "posterRing")
     // 与首页海报卡同一外观：0.75 图、圆角随圆角风格；进度/时间信息行保留
-    val shape = themedShape(8.dp)
+    val shape = themedShape(AppRadius.Sm)
     Column(
         modifier.combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick),
     ) {
@@ -1843,10 +1853,10 @@ private fun PosterCard(
                 CheckBadge(selected, Modifier.align(Alignment.TopEnd).padding(8.dp))
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(4.dp))
+        Text(title, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(2.dp))
-        Text(meta, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(meta, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1859,24 +1869,24 @@ private fun CheckBadge(selected: Boolean, modifier: Modifier) {
             .size(26.dp)
             .clip(CircleShape)
             .background(bg)
-            .border(1.5.dp, Color.White.copy(alpha = if (selected) 0f else 0.9f), CircleShape),
+            .border(AppStroke, Color.White.copy(alpha = if (selected) 0f else 0.9f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(17.dp))
+        if (selected) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(AppIcon.Sm))
     }
 }
 
 @Composable
 private fun GlassBadge(text: String, icon: ImageVector?, modifier: Modifier) {
     Row(
-        modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.50f)).padding(start = 7.dp, end = 9.dp, top = 3.dp, bottom = 3.dp),
+        modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.50f)).padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Icon(icon, null, tint = Color.White, modifier = Modifier.size(12.dp))
             Spacer(Modifier.width(3.dp))
         }
-        Text(text, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(text, fontSize = AppType.Caption, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
 }
 
@@ -1884,7 +1894,7 @@ private fun GlassBadge(text: String, icon: ImageVector?, modifier: Modifier) {
 private fun AccentBadge(text: String, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     Text(
-        text, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = scheme.onPrimary,
+        text, fontSize = AppType.Caption, fontWeight = FontWeight.SemiBold, color = scheme.onPrimary,
         modifier = modifier.clip(CircleShape).background(scheme.primary).padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
@@ -1926,16 +1936,16 @@ private fun SectionHeader(title: String, hint: String?, trailing: String?, modif
     val scheme = MaterialTheme.colorScheme
     Row(modifier.fillMaxWidth().padding(top = top, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
         Text(
-            title, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onBackground, letterSpacing = (-0.3).sp,
+            title, fontSize = AppType.Display, fontWeight = FontWeight.SemiBold, color = scheme.onBackground, letterSpacing = (-0.3).sp,
             modifier = Modifier.alignByBaseline(),
         )
         if (!hint.isNullOrBlank()) {
             Spacer(Modifier.width(12.dp))
-            Text(hint, fontSize = 13.sp, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.alignByBaseline())
+            Text(hint, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.alignByBaseline())
         }
         Spacer(Modifier.weight(1f))
         if (!trailing.isNullOrBlank()) {
-            Text(trailing, fontSize = 13.sp, color = scheme.onSurfaceVariant, modifier = Modifier.alignByBaseline())
+            Text(trailing, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.alignByBaseline())
         }
     }
 }
@@ -2042,10 +2052,10 @@ private fun Eyebrow(text: String, trailing: String?, color: Color, pulse: Boolea
     val a by transition.animateFloat(1f, 0.25f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulseA")
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).graphicsLayer { alpha = if (pulse) a else 1f }.clip(CircleShape).background(color))
-        Spacer(Modifier.width(9.dp))
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = color, letterSpacing = 1.5.sp, maxLines = 1)
+        Spacer(Modifier.width(8.dp))
+        Text(text, fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold, color = color, letterSpacing = 1.5.sp, maxLines = 1)
         if (!trailing.isNullOrBlank()) {
-            Text("  ·  $trailing", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = scheme.onBackground.copy(alpha = 0.6f), maxLines = 1)
+            Text("  ·  $trailing", fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.onBackground.copy(alpha = 0.6f), maxLines = 1)
         }
     }
 }
@@ -2056,14 +2066,14 @@ private fun MetaChips(parts: List<String>) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         parts.filter { it.isNotBlank() }.take(4).forEach { part ->
             Text(
-                part, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = on.copy(alpha = 0.86f), maxLines = 1,
+                part, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = on.copy(alpha = 0.86f), maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .widthIn(max = 180.dp)
                     .clip(CircleShape)
                     .background(on.copy(alpha = 0.08f))
-                    .border(1.dp, on.copy(alpha = 0.10f), CircleShape)
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                    .border(AppStroke, on.copy(alpha = 0.10f), CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
     }
@@ -2074,13 +2084,13 @@ private fun StatStrip(stats: List<Pair<String, String>>) {
     val scheme = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
         stats.forEachIndexed { i, (label, value) ->
-            if (i > 0) Box(Modifier.padding(horizontal = 18.dp).width(1.dp).height(26.dp).background(scheme.outlineVariant.copy(alpha = 0.45f)))
+            if (i > 0) Box(Modifier.padding(horizontal = 16.dp).width(1.dp).height(26.dp).background(scheme.outlineVariant.copy(alpha = 0.45f)))
             Column {
                 Text(
-                    value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = scheme.onBackground, maxLines = 1,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    value, fontSize = AppType.Headline, fontWeight = FontWeight.SemiBold, color = scheme.onBackground, maxLines = 1,
+                    style = TextStyle(fontFeatureSettings = tabularFontFeature()),
                 )
-                Text(label, fontSize = 11.5.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                Text(label, fontSize = AppType.Caption, color = scheme.onSurfaceVariant, maxLines = 1)
             }
         }
     }
@@ -2106,7 +2116,7 @@ private fun PosterImage(pic: String?, name: String?, modifier: Modifier) {
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            Icon(Icons.Rounded.LiveTv, null, tint = scheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.size(28.dp))
+            Icon(Icons.Rounded.LiveTv, null, tint = scheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.size(AppIcon.Lg))
         }
     }
 }
@@ -2133,13 +2143,13 @@ private fun HeroPrimaryButton(icon: ImageVector, text: String, onClick: () -> Un
             .clip(CircleShape)
             .background(scheme.onBackground.scaledAlpha(buttonScale))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(start = if (compact) 18.dp else 24.dp, end = if (compact) 22.dp else 30.dp),
+            .padding(start = if (compact) 16.dp else 24.dp, end = if (compact) 20.dp else 28.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = filledFg(scheme), modifier = Modifier.size(if (compact) 22.dp else 27.dp))
         Spacer(Modifier.width(8.dp))
-        Text(text, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.Bold, color = filledFg(scheme), maxLines = 1)
+        Text(text, fontSize = if (compact) 15.sp else 17.sp, fontWeight = FontWeight.SemiBold, color = filledFg(scheme), maxLines = 1)
     }
 }
 
@@ -2163,7 +2173,7 @@ private fun GlassIconButton(icon: ImageVector, description: String, onClick: () 
             .size(size)
             .clip(CircleShape)
             .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.66f), buttonScale))
-            .border(1.dp, wallpaperGlassBorder(glassEdge(), buttonScale), CircleShape)
+            .border(AppStroke, wallpaperGlassBorder(glassEdge(), buttonScale), CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -2192,16 +2202,16 @@ private fun TextPill(text: String, onClick: () -> Unit, style: PillStyle, enable
             .clip(CircleShape)
             .then(
                 if (style == PillStyle.Glass) {
-                    Modifier.background(wallpaperGlassBrush(bg, buttonScale)).border(1.dp, wallpaperGlassBorder(glassEdge(), buttonScale), CircleShape)
+                    Modifier.background(wallpaperGlassBrush(bg, buttonScale)).border(AppStroke, wallpaperGlassBorder(glassEdge(), buttonScale), CircleShape)
                 } else {
                     Modifier.background(bg)
                 },
             )
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+        Text(text, fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
     }
 }
 
@@ -2224,26 +2234,26 @@ private fun SearchPill(
             .height(44.dp)
             .clip(CircleShape)
             .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.66f), buttonScale))
-            .border(1.dp, if (open) scheme.primary.copy(alpha = (0.6f * buttonScale).coerceIn(0f, 1f)) else wallpaperGlassBorder(glassEdge(), buttonScale), CircleShape)
+            .border(AppStroke, if (open) scheme.primary.copy(alpha = (0.6f * buttonScale).coerceIn(0f, 1f)) else wallpaperGlassBorder(glassEdge(), buttonScale), CircleShape)
             .clickable(enabled = !open) { onOpen(true) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.width(12.dp))
-        Icon(Icons.Rounded.Search, "搜索", tint = wallpaperGlassFg(scheme.onSurface), modifier = Modifier.size(20.dp))
+        Icon(Icons.Rounded.Search, "搜索", tint = wallpaperGlassFg(scheme.onSurface), modifier = Modifier.size(AppIcon.Sm))
         if (open) {
             Spacer(Modifier.width(8.dp))
             BasicTextField(
                 value = query,
                 onValueChange = onQuery,
                 singleLine = true,
-                textStyle = TextStyle(color = wallpaperGlassFg(scheme.onSurface), fontSize = 14.sp),
+                textStyle = TextStyle(color = wallpaperGlassFg(scheme.onSurface), fontSize = AppType.Body),
                 cursorBrush = SolidColor(scheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                 modifier = Modifier.weight(1f).focusRequester(focus),
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) Text(hint, fontSize = 14.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                        if (query.isEmpty()) Text(hint, fontSize = AppType.Body, color = scheme.onSurfaceVariant, maxLines = 1)
                         inner()
                     }
                 },
@@ -2256,7 +2266,7 @@ private fun SearchPill(
                 },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Close, "关闭搜索", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Close, "关闭搜索", tint = scheme.onSurfaceVariant, modifier = Modifier.size(AppIcon.Sm))
             }
             Spacer(Modifier.width(4.dp))
         }
@@ -2300,7 +2310,7 @@ private fun <T> SegmentRow(options: List<Pair<T, String>>, selected: T, onSelect
         Modifier
             .clip(CircleShape)
             .background(containerBg)
-            .border(1.dp, containerBorder, CircleShape)
+            .border(AppStroke, containerBorder, CircleShape)
             .padding(4.dp),
     ) {
         options.forEach { (value, label) ->
@@ -2324,8 +2334,8 @@ private fun <T> SegmentRow(options: List<Pair<T, String>>, selected: T, onSelect
             val fg by animateColorAsState(fgTarget, AppMotion.microSpec(), label = "segFg")
             Text(
                 label,
-                fontSize = 13.5.sp,
-                fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                fontSize = AppType.Body,
+                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                 color = fg,
                 // 壁纸白字加轻阴影，与分类胶囊一致，浅色区域也清晰
                 style = TextStyle(
@@ -2357,14 +2367,14 @@ private fun ClosableChip(text: String, onClose: () -> Unit) {
             .height(36.dp)
             .clip(CircleShape)
             .background(accent.copy(alpha = (0.14f * buttonScale).coerceIn(0f, 1f)))
-            .border(1.dp, accent.copy(alpha = (0.45f * buttonScale).coerceIn(0f, 1f)), CircleShape)
+            .border(AppStroke, accent.copy(alpha = (0.45f * buttonScale).coerceIn(0f, 1f)), CircleShape)
             .clickable(onClick = onClose)
-            .padding(start = 14.dp, end = 10.dp),
+            .padding(start = 12.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp))
-        Spacer(Modifier.width(6.dp))
-        Icon(Icons.Rounded.Close, "清除站源筛选", tint = accent, modifier = Modifier.size(16.dp))
+        Text(text, fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp))
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.Rounded.Close, "清除站源筛选", tint = accent, modifier = Modifier.size(AppIcon.Sm))
     }
 }
 
@@ -2374,7 +2384,7 @@ private fun NoResults(text: String) {
     Column(Modifier.fillMaxWidth().padding(vertical = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Rounded.SearchOff, null, tint = scheme.onSurfaceVariant.copy(alpha = 0.7f), modifier = Modifier.size(40.dp))
         Spacer(Modifier.height(12.dp))
-        Text(text, fontSize = 15.sp, color = scheme.onSurfaceVariant)
+        Text(text, fontSize = AppType.Title, color = scheme.onSurfaceVariant)
     }
 }
 
@@ -2391,16 +2401,16 @@ private fun CinemaEmpty(icon: ImageVector, title: String, message: String) {
                 Modifier
                     .graphicsLayer { translationY = (float - 0.5f) * 14.dp.toPx() }
                     .size(100.dp)
-                    .shadow(28.dp, RoundedCornerShape(32.dp), ambientColor = accent.copy(alpha = 0.4f), spotColor = accent.copy(alpha = 0.6f))
-                    .clip(RoundedCornerShape(32.dp))
+                    .shadow(28.dp, RoundedCornerShape(AppRadius.Lg), ambientColor = accent.copy(alpha = 0.4f), spotColor = accent.copy(alpha = 0.6f))
+                    .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.62f)))),
                 contentAlignment = Alignment.Center,
             ) { Icon(icon, null, tint = scheme.onPrimary, modifier = Modifier.size(48.dp)) }
         }
         Spacer(Modifier.height(16.dp))
-        Text(title, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = scheme.onBackground)
-        Spacer(Modifier.height(10.dp))
-        Text(message, fontSize = 15.sp, lineHeight = 23.sp, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(title, fontSize = AppType.Display, fontWeight = FontWeight.SemiBold, color = scheme.onBackground)
+        Spacer(Modifier.height(8.dp))
+        Text(message, fontSize = AppType.Title, lineHeight = 23.sp, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
@@ -2418,7 +2428,7 @@ private fun ConfirmWide(visible: Boolean, title: String, message: String, confir
         onConfirm = onConfirm,
         onDismiss = onDismiss,
     ) {
-        Text(shownMessage, fontSize = 14.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(shownMessage, fontSize = AppType.Body, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -265,7 +269,7 @@ fun rememberBackupActions(): BackupActions {
         ) {
             when (current) {
                 is BackupUiState.Busy ->
-                    Text("完成后会在这里显示结果。", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    Text("完成后会在这里显示结果。", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = AppType.BodySmall)
                 is BackupUiState.Preview -> {
                     BackupSummaryCard(current.summary)
                     SettingsFormHint(
@@ -284,17 +288,17 @@ fun rememberBackupActions(): BackupActions {
                 is BackupUiState.Saved -> Text(
                     "已保存接口配置、收藏、播放历史和设置。以后可以在“本地恢复”里选择这份文件重新导入。",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
+                    fontSize = AppType.BodySmall,
                     lineHeight = 19.sp,
                 )
                 BackupUiState.Restored -> Text(
                     "点击“重新启动”完成本次恢复，应用会立即重启一次。",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
+                    fontSize = AppType.BodySmall,
                     lineHeight = 19.sp,
                 )
                 is BackupUiState.Failed ->
-                    Text(current.message, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text(current.message, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = AppType.BodySmall, lineHeight = 19.sp)
                 BackupUiState.Idle -> Unit
             }
         }
@@ -362,12 +366,12 @@ internal fun BackupSummaryCard(summary: BackupSummary) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(scheme.onSurface.copy(alpha = 0.035f))
-            .padding(14.dp),
+            .padding(12.dp),
     ) {
-        Text(formatBackupTime(summary.createdAt), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
-        Spacer(Modifier.height(10.dp))
+        Text(formatBackupTime(summary.createdAt), fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+        Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             BackupSummaryStat("${summary.collections}", "收藏")
             BackupSummaryStat("${summary.records}", "播放历史")
@@ -379,7 +383,7 @@ internal fun BackupSummaryCard(summary: BackupSummary) {
 @Composable
 private fun BackupSummaryStat(value: String, label: String) {
     Column {
-        Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = settingsAccent())
-        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = AppType.Headline, fontWeight = FontWeight.SemiBold, color = settingsAccent())
+        Text(label, fontSize = AppType.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

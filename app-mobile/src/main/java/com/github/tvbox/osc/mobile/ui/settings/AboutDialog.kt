@@ -1,5 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import androidx.compose.foundation.Image
@@ -81,8 +89,8 @@ internal fun AboutDialog(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(18.dp)),
+                .clip(RoundedCornerShape(AppRadius.Lg))
+                .border(AppStroke, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(AppRadius.Lg)),
         ) {
             AboutLinkRow(Icons.Rounded.Public, SettingsTint.Teal, "上游官网（Koreplay）", SiteUrl.removePrefix("https://")) { openLink(SiteUrl) }
             SettingsDivider(start = 60.dp)
@@ -107,7 +115,7 @@ internal fun AboutDialog(
         )
         Text(
             "© 2026 劈卡",
-            fontSize = 11.sp,
+            fontSize = AppType.Caption,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
@@ -134,8 +142,8 @@ private fun AboutHero(version: String) {
         Box(
             Modifier
                 .size(72.dp)
-                .shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = scheme.primary.copy(alpha = 0.25f), spotColor = scheme.primary.copy(alpha = 0.35f))
-                .clip(RoundedCornerShape(22.dp))
+                .shadow(14.dp, RoundedCornerShape(AppRadius.Lg), ambientColor = scheme.primary.copy(alpha = 0.25f), spotColor = scheme.primary.copy(alpha = 0.35f))
+                .clip(RoundedCornerShape(AppRadius.Lg))
                 .background(scheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center,
         ) {
@@ -145,35 +153,35 @@ private fun AboutHero(version: String) {
                 Icon(Icons.Rounded.Info, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(34.dp))
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Text("拾光", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(12.dp))
+        Text("拾光", fontSize = AppType.Display, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+        Spacer(Modifier.height(4.dp))
         Text(
             if (version.isBlank()) "开发版" else "版本 $version",
-            fontSize = 12.sp,
+            fontSize = AppType.BodySmall,
             fontWeight = FontWeight.SemiBold,
             color = scheme.primary,
             modifier = Modifier
                 .clip(CircleShape)
                 .background(scheme.primary.copy(alpha = 0.10f))
-                .padding(horizontal = 10.dp, vertical = 3.dp),
+                .padding(horizontal = 8.dp, vertical = 3.dp),
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         // 静态文案，与 pyramid/build.gradle 的 Chaquopy/Python 配置同步；不为显示版本启动 Python 运行时（懒启动）。
         Text(
             "Python 3.13 · Chaquopy 17.2",
-            fontSize = 11.5.sp,
+            fontSize = AppType.Caption,
             fontWeight = FontWeight.Medium,
             color = scheme.onSurfaceVariant,
             modifier = Modifier
                 .clip(CircleShape)
                 .background(scheme.onSurface.copy(alpha = 0.05f))
-                .padding(horizontal = 10.dp, vertical = 3.dp),
+                .padding(horizontal = 8.dp, vertical = 3.dp),
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             "Android 手机与平板的原生媒体播放器",
-            fontSize = 12.5.sp,
+            fontSize = AppType.BodySmall,
             color = scheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
@@ -188,18 +196,18 @@ private fun AboutLinkRow(icon: ImageVector, color: Color, title: String, detail:
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 13.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingsIconTile(icon, color, 32.dp)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
+            Text(title, fontSize = AppType.Body, fontWeight = FontWeight.Medium, color = scheme.onSurface)
             Spacer(Modifier.height(2.dp))
-            Text(detail, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
-        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = "打开$title", tint = scheme.onSurfaceVariant.copy(alpha = 0.55f), modifier = Modifier.size(17.dp))
+        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = "打开$title", tint = scheme.onSurfaceVariant.copy(alpha = 0.55f), modifier = Modifier.size(AppIcon.Sm))
     }
 }
 
@@ -209,18 +217,18 @@ private fun AboutLicenseCard(onLicense: () -> Unit, onNotice: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(AppRadius.Lg))
             .background(scheme.onSurface.copy(alpha = 0.035f))
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("开源协议", fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface, modifier = Modifier.weight(1f))
+            Text("开源协议", fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = scheme.onSurface, modifier = Modifier.weight(1f))
             SettingsBadge("AGPL-3.0", color = SettingsTint.Green)
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             "本项目采用 AGPL-3.0 开源协议。上游代码与第三方组件遵循各自许可，详见「版权与来源声明」。",
-            fontSize = 12.5.sp,
+            fontSize = AppType.BodySmall,
             lineHeight = 18.sp,
             color = scheme.onSurfaceVariant,
         )

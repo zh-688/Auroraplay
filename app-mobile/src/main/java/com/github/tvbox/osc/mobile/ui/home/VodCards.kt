@@ -1,5 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -71,7 +79,7 @@ fun VodImage(
                 Icons.Rounded.Movie,
                 contentDescription = null,
                 tint = scheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(AppIcon.Lg),
             )
         }
     }
@@ -104,7 +112,7 @@ fun PosterCard(
     onLongClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = if (oval) CircleShape else themedShape(8.dp)
+    val shape = if (oval) CircleShape else themedShape(AppRadius.Sm)
     Column(
         modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
@@ -121,11 +129,11 @@ fun PosterCard(
                     Modifier
                         .align(Alignment.TopEnd)
                         .padding(4.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(AppRadius.Sm))
                         .background(Color(0x8A000000))
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                 ) {
-                    Text(item.yearText.ifBlank { "${item.year}" }, color = Color.White, fontSize = 10.sp)
+                    Text(item.yearText.ifBlank { "${item.year}" }, color = Color.White, fontSize = AppType.Caption)
                 }
             }
             if (item.note.isNotBlank()) {
@@ -136,12 +144,12 @@ fun PosterCard(
                         .background(
                             Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD000000))),
                         )
-                        .padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 4.dp),
+                        .padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
                 ) {
                     Text(
                         text = item.note,
                         color = Color.White,
-                        fontSize = 11.sp,
+                        fontSize = AppType.Caption,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.End,
@@ -150,10 +158,10 @@ fun PosterCard(
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = item.name,
-            fontSize = 13.sp,
+            fontSize = AppType.BodySmall,
             fontWeight = FontWeight.Medium,
             color = scheme.onSurface,
             maxLines = 1,
@@ -177,7 +185,7 @@ fun BannerCard(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(themedShape(12.dp))
+                .clip(themedShape(AppRadius.Md))
                 .background(wallpaperGlassBrush(scheme.surfaceContainerHighest.copy(alpha = 0.35f))),
         ) {
             VodImage(item, Modifier.fillMaxSize())
@@ -185,20 +193,20 @@ fun BannerCard(
                 Box(
                     Modifier
                         .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .padding(4.dp)
+                        .clip(RoundedCornerShape(AppRadius.Sm))
                         .background(Color(0xA6000000))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                 ) {
-                    Text(item.yearText.ifBlank { "${item.year}" }, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text(item.yearText.ifBlank { "${item.year}" }, color = Color.White, fontSize = AppType.Caption, fontWeight = FontWeight.SemiBold)
                 }
             }
             if (item.note.isNotBlank()) {
                 Text(
                     text = item.note,
                     color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = AppType.Caption,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(
@@ -206,15 +214,15 @@ fun BannerCard(
                     ),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 6.dp, bottom = 8.dp),
+                        .padding(end = 4.dp, bottom = 8.dp),
                 )
             }
         }
         Spacer(Modifier.height(3.dp))
         Text(
             text = item.name,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = AppType.Body,
+            fontWeight = FontWeight.SemiBold,
             color = scheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -237,7 +245,7 @@ fun ListCard(
         modifier
             .fillMaxWidth()
             .padding(bottom = 12.dp)
-            .clip(themedShape(12.dp))
+            .clip(themedShape(AppRadius.Md))
             .background(scheme.surfaceContainer)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(12.dp),
@@ -246,7 +254,7 @@ fun ListCard(
             Box(
                 Modifier
                     .size(LIST_IMAGE_WIDTH, LIST_IMAGE_HEIGHT)
-                    .clip(themedShape(8.dp))
+                    .clip(themedShape(AppRadius.Sm))
                     .background(scheme.surfaceVariant),
             ) {
                 VodImage(item, Modifier.fillMaxSize())
@@ -256,7 +264,7 @@ fun ListCard(
                 Text(
                     text = item.name,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -265,7 +273,7 @@ fun ListCard(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = item.yearText.ifBlank { "${item.year}" },
-                        fontSize = 12.sp,
+                        fontSize = AppType.BodySmall,
                         color = scheme.onSurfaceVariant,
                     )
                 }
@@ -273,13 +281,13 @@ fun ListCard(
                     Spacer(Modifier.height(8.dp))
                     Box(
                         Modifier
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(AppRadius.Sm))
                             .background(scheme.primaryContainer.copy(alpha = 0.5f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
                     ) {
                         Text(
                             text = item.note,
-                            fontSize = 12.sp,
+                            fontSize = AppType.BodySmall,
                             fontWeight = FontWeight.Medium,
                             color = scheme.primary,
                         )
@@ -303,27 +311,27 @@ fun CompactCard(
     Box(
         modifier
             .fillMaxWidth()
-            .padding(bottom = 10.dp)
-            .clip(themedShape(12.dp))
+            .padding(bottom = 8.dp)
+            .clip(themedShape(AppRadius.Md))
             .background(scheme.surfaceContainerHigh)
-            .border(0.8.dp, scheme.outlineVariant.copy(alpha = 0.45f), themedShape(12.dp))
+            .border(AppStroke, scheme.outlineVariant.copy(alpha = 0.45f), themedShape(AppRadius.Md))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
                     .size(44.dp)
-                    .clip(themedShape(10.dp))
+                    .clip(themedShape(AppRadius.Sm))
                     .background(scheme.surfaceVariant),
             ) {
                 VodImage(item, Modifier.fillMaxSize())
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = item.name,
-                    fontSize = 14.sp,
+                    fontSize = AppType.Body,
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurface,
                     maxLines = 1,
@@ -334,7 +342,7 @@ fun CompactCard(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = meta,
-                        fontSize = 11.5.sp,
+                        fontSize = AppType.Caption,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -345,13 +353,13 @@ fun CompactCard(
                 Spacer(Modifier.width(8.dp))
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(RoundedCornerShape(AppRadius.Pill))
                         .background(scheme.primaryContainer.copy(alpha = 0.7f))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Text(
                         text = item.note,
-                        fontSize = 11.sp,
+                        fontSize = AppType.Caption,
                         fontWeight = FontWeight.SemiBold,
                         color = scheme.primary,
                         maxLines = 1,
@@ -377,11 +385,11 @@ fun TextListCard(
         modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
-            .clip(themedShape(12.dp))
+            .clip(themedShape(AppRadius.Md))
             .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.72f)))
-            .border(0.8.dp, scheme.outlineVariant.copy(alpha = 0.35f), themedShape(12.dp))
+            .border(AppStroke, scheme.outlineVariant.copy(alpha = 0.35f), themedShape(AppRadius.Md))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -390,11 +398,11 @@ fun TextListCard(
                     .clip(CircleShape)
                     .background(scheme.onSurfaceVariant.copy(alpha = 0.7f)),
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = item.name,
-                    fontSize = 14.sp,
+                    fontSize = AppType.Body,
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurface,
                     maxLines = 1,
@@ -405,7 +413,7 @@ fun TextListCard(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = meta,
-                        fontSize = 11.5.sp,
+                        fontSize = AppType.Caption,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -413,10 +421,10 @@ fun TextListCard(
                 }
             }
             if (item.note.isNotBlank()) {
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = item.note,
-                    fontSize = 11.5.sp,
+                    fontSize = AppType.Caption,
                     fontWeight = FontWeight.Medium,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,
@@ -442,7 +450,7 @@ fun LargeCard(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(themedShape(16.dp))
+            .clip(themedShape(AppRadius.Md))
             .background(scheme.surfaceContainer)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
@@ -458,15 +466,15 @@ fun LargeCard(
                     Modifier
                         .align(Alignment.BottomEnd)
                         .padding(12.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(AppRadius.Sm))
                         .background(Color(0xB3000000))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Text(
                         text = item.note,
                         color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = AppType.BodySmall,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
@@ -479,7 +487,7 @@ fun LargeCard(
                 Text(
                     text = item.name,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -488,7 +496,7 @@ fun LargeCard(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = item.yearText.ifBlank { "${item.year}" },
-                        fontSize = 12.sp,
+                        fontSize = AppType.BodySmall,
                         color = scheme.onSurfaceVariant,
                     )
                 }
@@ -498,7 +506,7 @@ fun LargeCard(
                 Icons.Rounded.PlayCircle,
                 contentDescription = null,
                 tint = scheme.primary,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(AppIcon.Lg),
             )
         }
     }

@@ -1,5 +1,15 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature
+
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -54,7 +64,7 @@ private val clauseLooks: List<Pair<ImageVector, Color>> = listOf(
 /** 条款列表（不含外层滚动） */
 @Composable
 internal fun DisclaimerClauseList(modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Disclaimer.clauses.forEachIndexed { index, (head, body) ->
             val (icon, color) = clauseLooks.getOrElse(index) { Icons.Rounded.Gavel to SettingsTint.Brown }
             DisclaimerClauseCard(index + 1, head, body, icon, color)
@@ -69,33 +79,33 @@ private fun DisclaimerClauseCard(number: Int, head: String, body: String, icon: 
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(scheme.onSurface.copy(alpha = 0.035f))
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-            .padding(start = 14.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+            .border(AppStroke, scheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(AppRadius.Md))
+            .padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Box(
-            Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.14f)),
+            Modifier.size(32.dp).clip(RoundedCornerShape(AppRadius.Sm)).background(color.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(AppIcon.Sm))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     number.toString().padStart(2, '0'),
-                    fontSize = 11.sp,
+                    fontSize = AppType.Caption,
                     fontWeight = FontWeight.SemiBold,
                     color = color,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = tabularFontFeature()),
                 )
                 Spacer(Modifier.width(8.dp))
-                Text(head, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+                Text(head, fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
             }
-            Spacer(Modifier.height(5.dp))
-            Text(body, fontSize = 12.5.sp, lineHeight = 19.sp, color = scheme.onSurfaceVariant)
+            Spacer(Modifier.height(4.dp))
+            Text(body, fontSize = AppType.BodySmall, lineHeight = 19.sp, color = scheme.onSurfaceVariant)
         }
     }
 }
@@ -108,14 +118,14 @@ private fun DisclaimerFooterNote() {
         Modifier
             .fillMaxWidth()
             .padding(top = 2.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(accent.copy(alpha = 0.08f))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.TaskAlt, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(Disclaimer.FOOTER, fontSize = 12.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
+        Icon(Icons.Rounded.TaskAlt, contentDescription = null, tint = accent, modifier = Modifier.size(AppIcon.Sm))
+        Spacer(Modifier.width(8.dp))
+        Text(Disclaimer.FOOTER, fontSize = AppType.BodySmall, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
     }
 }
 
@@ -145,29 +155,29 @@ internal fun DisclaimerBadgeHeader() {
     Box(
         Modifier
             .size(56.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(AppRadius.Lg))
             .background(accent.copy(alpha = 0.12f))
-            .border(1.dp, accent.copy(alpha = 0.18f), RoundedCornerShape(18.dp)),
+            .border(AppStroke, accent.copy(alpha = 0.18f), RoundedCornerShape(AppRadius.Lg)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.Shield, contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
+        Icon(Icons.Rounded.Shield, contentDescription = null, tint = accent, modifier = Modifier.size(AppIcon.Lg))
     }
-    Spacer(Modifier.height(18.dp))
-    Text(Disclaimer.TITLE, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = scheme.onBackground)
+    Spacer(Modifier.height(16.dp))
+    Text(Disclaimer.TITLE, fontSize = AppType.Display, fontWeight = FontWeight.SemiBold, color = scheme.onBackground)
     Spacer(Modifier.height(8.dp))
-    Text(Disclaimer.LEAD, fontSize = 14.sp, lineHeight = 20.sp, color = scheme.onSurfaceVariant)
-    Spacer(Modifier.height(14.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(Disclaimer.LEAD, fontSize = AppType.Body, lineHeight = 20.sp, color = scheme.onSurfaceVariant)
+    Spacer(Modifier.height(12.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf("${Disclaimer.clauses.size} 项条款", "约 1 分钟读完").forEach {
             Text(
                 it,
-                fontSize = 11.sp,
+                fontSize = AppType.Caption,
                 fontWeight = FontWeight.Medium,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(scheme.onSurface.copy(alpha = 0.06f))
-                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
             )
         }
     }

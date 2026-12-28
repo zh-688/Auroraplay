@@ -2,20 +2,20 @@ package com.github.tvbox.osc.mobile.ui.theme
 
 import androidx.compose.ui.unit.dp
 
-val SpaceXs = 4.dp
-val SpaceSm = 8.dp
-val SpaceMd = 12.dp
-val SpaceLg = 16.dp
-val SpaceXl = 20.dp
-val SpaceXxl = 24.dp
-val SpaceXxxl = 32.dp
+// 旧常量名保留兼容，数值已吸附到 DesignTokens 的统一阶梯
+val SpaceXs = AppSpace.Xs
+val SpaceSm = AppSpace.Sm
+val SpaceMd = AppSpace.Md
+val SpaceLg = AppSpace.Page
+val SpaceXl = AppSpace.Lg
+val SpaceXxl = AppSpace.Xl
+val SpaceXxxl = AppSpace.Xxl
 
-// 圆角
-val RadiusSm = 10.dp
-val RadiusMd = 14.dp
-val RadiusLg = 18.dp
-val RadiusXl = 24.dp
-val RadiusPill = 999.dp
+val RadiusSm = AppRadius.Sm
+val RadiusMd = AppRadius.Md
+val RadiusLg = AppRadius.Lg
+val RadiusXl = AppRadius.Lg
+val RadiusPill = AppRadius.Pill
 
-// 页面左右边距
-val PagePadding = 20.dp
+/** 页面左右边距统一 16dp（搜索结果网格 12dp 特例保留，见 SearchScreen） */
+val PagePadding = AppSpace.Page

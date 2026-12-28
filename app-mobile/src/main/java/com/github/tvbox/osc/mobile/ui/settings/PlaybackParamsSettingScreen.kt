@@ -1,5 +1,11 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.AppDialogOptionRow
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
@@ -221,26 +227,26 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
                                 translationY = rowTranslation
                                 if (dragging) {
                                     shadowElevation = 14f
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = RoundedCornerShape(AppRadius.Md)
                                     clip = true
                                 }
                             }
                             .background(
                                 if (dragging) MaterialTheme.colorScheme.surface else Color.Transparent,
-                                RoundedCornerShape(12.dp),
+                                RoundedCornerShape(AppRadius.Md),
                             )
                             .onGloballyPositioned { coords ->
                                 val top = coords.positionInWindow().y - rowTranslation
                                 bounds["row:" + row.key] = top..(top + coords.size.height)
                                 boundsScroll = pageScrollState.value
                             }
-                            .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 row.label,
-                                fontSize = 15.sp,
+                                fontSize = AppType.Title,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
@@ -291,7 +297,7 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
                                 Icons.Rounded.DragIndicator,
                                 contentDescription = "拖动排序",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(AppIcon.Md),
                             )
                         }
                     }

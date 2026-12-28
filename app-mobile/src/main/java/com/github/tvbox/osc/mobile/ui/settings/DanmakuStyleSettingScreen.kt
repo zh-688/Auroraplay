@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import androidx.compose.foundation.ScrollState
@@ -179,7 +181,7 @@ private fun DanmakuShellGroup() {
                 if (testing) {
                     CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = settingsAccent())
                     Spacer(Modifier.width(8.dp))
-                    Text("测试中…", fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                    Text("测试中…", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
                 } else {
                     SettingsTopAction("测试连接", enabled = value.isNotBlank(), onClick = {
                         if (save()) {

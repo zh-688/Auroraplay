@@ -32,6 +32,7 @@ import com.github.tvbox.osc.mobile.security.ReleaseIntegrity
 import com.github.tvbox.osc.mobile.ui.KoreplayApp
 import com.github.tvbox.osc.mobile.ui.player.PipController
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
+import com.github.tvbox.osc.mobile.ui.theme.fontFactor
 import com.github.tvbox.osc.mobile.ui.theme.ThemeMode
 import com.github.tvbox.osc.util.AppManager
 import com.google.gson.JsonObject
@@ -121,7 +122,7 @@ class MainActivity : ComponentActivity(), MediaInfoProvider {
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
         if (ReleaseIntegrity.failure != null) return
-        val factor = ThemeState.config.value.fontScale.factor.also { ThemeState.appliedFontFactor = it }
+        val factor = ThemeState.config.value.fontFactor.also { ThemeState.appliedFontFactor = it }
         if (factor != 1f) {
             applyOverrideConfiguration(
                 Configuration().apply { fontScale = newBase.resources.configuration.fontScale * factor },

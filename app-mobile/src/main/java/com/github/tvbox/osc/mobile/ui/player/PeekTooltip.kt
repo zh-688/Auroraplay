@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -170,7 +172,7 @@ internal fun PeekTooltipOverlay() {
                 fontSize = 12.sp,
                 modifier = Modifier
                     .alpha(bubbleAlpha)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(AppRadius.Sm))
                     .background(Color(0xE614171B))
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )

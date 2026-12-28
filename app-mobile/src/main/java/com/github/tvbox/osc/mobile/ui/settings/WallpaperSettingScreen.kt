@@ -1,5 +1,11 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.ui.AppToast
@@ -244,7 +250,7 @@ fun WallpaperSettingScreen(
                         value = urlInput,
                         onValueChange = { urlInput = it },
                         placeholder = "输入图片 URL",
-                        leadingIcon = { Icon(Icons.Rounded.Link, null, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(Icons.Rounded.Link, null, modifier = Modifier.size(AppIcon.Sm)) },
                         trailingIcon = {
                             if (state.isDownloading) {
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -258,7 +264,7 @@ fun WallpaperSettingScreen(
                                         }
                                     }
                                 }) {
-                                    Icon(Icons.Rounded.Check, "应用", modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Rounded.Check, "应用", modifier = Modifier.size(AppIcon.Sm))
                                 }
                             }
                         },
@@ -310,7 +316,7 @@ fun WallpaperSettingScreen(
                                 Modifier
                                     .width(80.dp)
                                     .height(60.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(AppRadius.Md))
                                     .background(
                                         Brush.linearGradient(
                                             0f to preset.colors[0],
@@ -320,7 +326,7 @@ fun WallpaperSettingScreen(
                                     )
                                     .then(
                                         if (selected) {
-                                            Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                                            Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(AppRadius.Md))
                                         } else {
                                             Modifier
                                         },
@@ -333,7 +339,7 @@ fun WallpaperSettingScreen(
                             ) {
                                 Text(
                                     preset.name,
-                                    fontSize = 10.sp,
+                                    fontSize = AppType.Caption,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color.White,
                                     maxLines = 1,
@@ -368,8 +374,8 @@ fun WallpaperSettingScreen(
                     Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     state.history.forEach { item ->
                         HistoryThumb(
@@ -519,11 +525,11 @@ private fun HistoryThumb(
         Modifier
             .width(70.dp)
             .height(100.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .then(
                 if (isCurrent) {
                     Modifier
-                        .border(3.dp, scheme.primary, RoundedCornerShape(10.dp))
+                        .border(3.dp, scheme.primary, RoundedCornerShape(AppRadius.Sm))
                 } else Modifier,
             )
             .pointerInput(item.id) {
@@ -569,7 +575,7 @@ private fun HistoryThumb(
             Text(
                 item.name ?: "壁纸",
                 color = Color.White,
-                fontSize = 9.sp,
+                fontSize = AppType.Caption,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.align(Alignment.Center),
@@ -599,13 +605,13 @@ private fun CurrentImageRow(model: File?, title: String, subtitle: String, onCle
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(AppRadius.Sm))
                     .background(scheme.onSurface.copy(alpha = 0.06f)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -622,11 +628,11 @@ private fun CurrentImageRow(model: File?, title: String, subtitle: String, onCle
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 14.sp, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, fontSize = AppType.Body, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = onClear) {
-                Icon(Icons.Rounded.Close, "清除", modifier = Modifier.size(18.dp), tint = scheme.onSurfaceVariant)
+                Icon(Icons.Rounded.Close, "清除", modifier = Modifier.size(AppIcon.Sm), tint = scheme.onSurfaceVariant)
             }
         }
         SettingsDivider()
@@ -647,7 +653,7 @@ private fun TypeChip(
         WallpaperType.NETWORK -> Icons.Rounded.Cloud
         WallpaperType.GRADIENT -> Icons.Rounded.Gradient
     }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(AppRadius.Md)
     Column(
         modifier
             .clip(shape)
@@ -657,11 +663,11 @@ private fun TypeChip(
             .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, null, tint = if (selected) accent else scheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        Icon(icon, null, tint = if (selected) accent else scheme.onSurfaceVariant, modifier = Modifier.size(AppIcon.Md))
         Spacer(Modifier.height(4.dp))
         Text(
             type.label,
-            fontSize = 12.sp,
+            fontSize = AppType.BodySmall,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) accent else scheme.onSurfaceVariant,
         )
@@ -689,7 +695,7 @@ private fun TextModeChip(
                     .background(avatarBg, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("A", color = avatarFg, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("A", color = avatarFg, fontSize = AppType.Caption, fontWeight = FontWeight.SemiBold)
             }
         },
     )

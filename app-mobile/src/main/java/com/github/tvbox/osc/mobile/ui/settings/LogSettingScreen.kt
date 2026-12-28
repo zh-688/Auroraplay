@@ -1,5 +1,15 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
+import com.github.tvbox.osc.mobile.ui.theme.AppDividerAlpha
+
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.AppToast
 
@@ -381,7 +391,7 @@ private fun LogListPane(
 
         SettingsGroup(footer = "所有日志只保存在这台设备上，不会自动上传；导出或分享前请自行确认接收方。") {
             SettingsBlock(divider = false) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SettingsPrimaryButton(
                         text = if (totalBytes <= 0) "暂无日志可导出" else "导出全部日志（${formatBytes(totalBytes)}）",
                         enabled = totalBytes > 0 && !exporting,
@@ -412,18 +422,18 @@ private fun LogStatusCallout(crashCount: Int, totalBytes: Long) {
         Modifier
             .fillMaxWidth()
             .padding(top = 8.dp, bottom = 4.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(tint.copy(alpha = 0.10f))
-            .border(1.dp, tint.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
-            .padding(14.dp),
+            .border(AppStroke, tint.copy(alpha = 0.22f), RoundedCornerShape(AppRadius.Md))
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingsIconTile(if (stable) Icons.Rounded.Shield else Icons.Rounded.ErrorOutline, tint, 38.dp)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 if (stable) "运行稳定" else "发现 $crashCount 次崩溃记录",
-                fontSize = 16.sp,
+                fontSize = AppType.Title,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
             )
@@ -431,7 +441,7 @@ private fun LogStatusCallout(crashCount: Int, totalBytes: Long) {
             Text(
                 if (stable) "最近没有异常退出，日志共占用 ${formatBytes(totalBytes)}"
                 else "点击下方记录查看完整堆栈，日志共占用 ${formatBytes(totalBytes)}",
-                fontSize = 12.sp,
+                fontSize = AppType.BodySmall,
                 lineHeight = 16.sp,
                 color = scheme.onSurfaceVariant,
             )
@@ -458,7 +468,7 @@ private fun SelectableLogRow(
             .fillMaxWidth()
             .background(if (selected) accent.copy(alpha = 0.09f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(start = 14.dp),
+            .padding(start = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -468,39 +478,39 @@ private fun SelectableLogRow(
                 .clip(RoundedCornerShape(2.dp))
                 .background(if (selected) accent else Color.Transparent),
         )
-        Spacer(Modifier.width(11.dp))
+        Spacer(Modifier.width(12.dp))
         SettingsIconTile(icon, iconColor)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f).heightIn(min = 62.dp), contentAlignment = Alignment.CenterStart) {
             Row(
-                Modifier.fillMaxWidth().padding(end = 16.dp, top = 10.dp, bottom = 10.dp),
+                Modifier.fillMaxWidth().padding(end = 16.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                Column(Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
                         title,
-                        fontSize = 15.sp,
+                        fontSize = AppType.Title,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (selected) accent else scheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(2.dp))
-                    Text(subtitle, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(subtitle, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(value, fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                Text(value, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, maxLines = 1)
                 Spacer(Modifier.width(4.dp))
                 Icon(
                     Icons.Rounded.ChevronRight,
                     contentDescription = null,
                     tint = scheme.onSurfaceVariant.copy(alpha = 0.45f),
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(AppIcon.Sm),
                 )
             }
             if (divider) {
                 HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = scheme.outlineVariant.copy(alpha = 0.6f),
+                    thickness = AppStroke,
+                    color = scheme.outlineVariant.copy(alpha = AppDividerAlpha),
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
@@ -572,15 +582,15 @@ private fun LogDetailContent(
                     } else null,
                 )
                 if (query.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         "命中 ${filtered.size} / ${lines.size} 行",
-                        fontSize = 12.sp,
+                        fontSize = AppType.BodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 4.dp),
                     )
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 if (filtered.isEmpty()) {
                     SettingsEmpty(icon = Icons.Rounded.Search, title = "没有匹配的内容", detail = "换个关键词再试试")
                 } else {
@@ -602,19 +612,19 @@ private fun LogDetailContent(
 private fun DetailHeaderCard(file: DiagnosticLogger.LogFile) {
     val scheme = MaterialTheme.colorScheme
     val tint = if (file.crash) SettingsTint.Red else SettingsTint.Indigo
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         SettingsIconTile(if (file.crash) Icons.Rounded.BugReport else Icons.Rounded.Terminal, tint, 44.dp)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (file.crash) "崩溃日志" else "运行日志", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = scheme.onSurface)
+                Text(if (file.crash) "崩溃日志" else "运行日志", fontSize = AppType.Headline, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
                 Spacer(Modifier.width(8.dp))
                 SettingsBadge(if (file.crash) "CRASH" else "RUNTIME", color = tint)
             }
             Spacer(Modifier.height(4.dp))
             Text(
                 "${FullTimeFormat.format(Date(file.lastModified))} · ${formatBytes(file.size)} · ${file.name}",
-                fontSize = 12.sp,
+                fontSize = AppType.BodySmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -631,16 +641,16 @@ private fun InfoGrid(items: List<Pair<String, String>>) {
     SettingsSurface {
         Column(Modifier.padding(horizontal = 16.dp)) {
             items.forEachIndexed { index, (label, value) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.Top) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.Top) {
                     Icon(
                         iconForHeaderLabel(label),
                         contentDescription = null,
                         tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp).padding(top = 1.dp),
+                        modifier = Modifier.size(AppIcon.Sm).padding(top = 1.dp),
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Text(label, fontSize = 13.sp, color = scheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
-                    Text(value, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(label, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
+                    Text(value, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.onSurface, modifier = Modifier.weight(1f))
                 }
                 if (index < items.lastIndex) SettingsDivider(inset = false)
             }
@@ -657,19 +667,19 @@ private fun CodeBlock(text: String, query: String) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 120.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(scheme.onSurface.copy(alpha = 0.045f))
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(14.dp)),
+            .border(AppStroke, scheme.outlineVariant.copy(alpha = AppDividerAlpha), RoundedCornerShape(AppRadius.Md)),
     ) {
         SelectionContainer {
             Text(
                 text = content,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 12.5.sp,
+                fontSize = AppType.BodySmall,
                 lineHeight = 18.sp,
                 color = scheme.onSurface,
                 modifier = Modifier
-                    .padding(14.dp),
+                    .padding(12.dp),
             )
         }
     }
@@ -736,24 +746,24 @@ private fun RuntimeEntryRow(entry: RuntimeEntry, query: String) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(AppRadius.Md))
             .background(scheme.onSurface.copy(alpha = 0.035f))
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+            .border(AppStroke, scheme.outlineVariant.copy(alpha = 0.3f), RoundedCornerShape(AppRadius.Md))
             .padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(entry.time, fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = scheme.onSurfaceVariant)
+            Text(entry.time, fontSize = AppType.Caption, fontFamily = FontFamily.Monospace, color = scheme.onSurfaceVariant)
             entry.tag?.let { tag ->
                 Spacer(Modifier.width(8.dp))
                 SettingsBadge(tag, color = tagColor(tag))
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         SelectionContainer {
             Text(
                 text = highlighted,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 12.5.sp,
+                fontSize = AppType.BodySmall,
                 lineHeight = 17.sp,
                 color = scheme.onSurface,
                 maxLines = if (expanded) Int.MAX_VALUE else 4,
@@ -765,11 +775,11 @@ private fun RuntimeEntryRow(entry: RuntimeEntry, query: String) {
             Spacer(Modifier.height(4.dp))
             Text(
                 if (expanded) "收起" else "展开全部",
-                fontSize = 12.sp,
+                fontSize = AppType.BodySmall,
                 fontWeight = FontWeight.Medium,
                 color = settingsAccent(),
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(AppRadius.Sm))
                     .clickable { expanded = !expanded }
                     .padding(vertical = 2.dp),
             )
@@ -778,8 +788,8 @@ private fun RuntimeEntryRow(entry: RuntimeEntry, query: String) {
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Dns, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
-                Spacer(Modifier.width(5.dp))
-                Text("JSON 内容已格式化", fontSize = 11.sp, color = scheme.onSurfaceVariant)
+                Spacer(Modifier.width(4.dp))
+                Text("JSON 内容已格式化", fontSize = AppType.Caption, color = scheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(4.dp))
             val prettyHighlighted = remember(pretty, query) {
@@ -789,14 +799,14 @@ private fun RuntimeEntryRow(entry: RuntimeEntry, query: String) {
                 Text(
                     text = prettyHighlighted,
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp,
+                    fontSize = AppType.BodySmall,
                     lineHeight = 17.sp,
                     color = scheme.onSurface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(AppRadius.Sm))
                         .background(scheme.onSurface.copy(alpha = 0.04f))
-                        .padding(10.dp),
+                        .padding(8.dp),
                 )
             }
         }
@@ -812,7 +822,7 @@ private fun highlightMatches(text: String, query: String): AnnotatedString = bui
             break
         }
         append(rest.substring(0, idx))
-        withStyle(SpanStyle(background = Color(0xFFFFC94A).copy(alpha = 0.55f), fontWeight = FontWeight.Bold)) {
+        withStyle(SpanStyle(background = Color(0xFFFFC94A).copy(alpha = 0.55f), fontWeight = FontWeight.SemiBold)) {
             append(rest.substring(idx, idx + query.length))
         }
         rest = rest.substring(idx + query.length)
@@ -822,7 +832,7 @@ private fun highlightMatches(text: String, query: String): AnnotatedString = bui
 /** 详情页底部操作条：复制 / 删除 / 分享，取代原来挤在弹窗里的两个按钮 */
 @Composable
 private fun LogDetailActionBar(onShare: () -> Unit, onCopy: () -> Unit, onDelete: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingsSecondaryButton(text = "复制", icon = Icons.Rounded.ContentCopy, modifier = Modifier.weight(1f), onClick = onCopy)
         SettingsSecondaryButton(text = "删除", icon = Icons.Rounded.DeleteForever, danger = true, modifier = Modifier.weight(1f), onClick = onDelete)
         Box(Modifier.weight(1.3f)) { SettingsPrimaryButton(text = "分享", onClick = onShare) }

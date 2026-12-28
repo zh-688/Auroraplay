@@ -145,7 +145,7 @@ fun KoreplayTheme(config: ThemeConfig = ThemeConfig(), content: @Composable () -
     // 字号：资源配置里已带 Activity 创建时的倍率（MainActivity.attachBaseContext），
     // 这里只补上之后的改动，主窗口即时生效
     val density = adaptiveDensity(LocalDensity.current)
-    val fontRatio = config.fontScale.factor / ThemeState.appliedFontFactor
+    val fontRatio = config.fontFactor / ThemeState.appliedFontFactor
     val themedDensity = remember(density, fontRatio) {
         if (fontRatio == 1f) density else Density(density.density, density.fontScale * fontRatio)
     }

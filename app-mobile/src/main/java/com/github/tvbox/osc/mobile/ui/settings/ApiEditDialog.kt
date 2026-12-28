@@ -1,5 +1,11 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import androidx.activity.compose.BackHandler
@@ -96,7 +102,7 @@ fun ApiEditPage(
         ) {
             Text(
                 "支持 TVBox 配置链接和本地配置包",
-                fontSize = 13.sp,
+                fontSize = AppType.BodySmall,
                 color = scheme.onSurfaceVariant,
             )
             SettingsFormField(
@@ -121,7 +127,7 @@ fun ApiEditPage(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                     trailing = if (url.isEmpty()) null else ({
                         IconButton(onClick = { url = "" }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Rounded.Cancel, "清空", tint = scheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Cancel, "清空", tint = scheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.size(AppIcon.Sm))
                         }
                     }),
                 )
@@ -129,10 +135,10 @@ fun ApiEditPage(
                     mode = localConfig.mode,
                     onModeChange = localConfig.onModeChange,
                     enabled = !localConfig.busy,
-                    modifier = Modifier.padding(top = 14.dp),
+                    modifier = Modifier.padding(top = 12.dp),
                 )
                 ConfigSourceActions(
-                    modifier = Modifier.padding(top = 10.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                     localEnabled = !localConfig.busy,
                     onPaste = {
                         val text = clipboard.getText()?.text
@@ -158,27 +164,27 @@ fun ApiEditPage(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             OutlinedButton(
                 onClick = onDismiss,
                 enabled = !localConfig.busy,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(AppRadius.Md),
                 border = BorderStroke(1.dp, scheme.outlineVariant),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.onSurface),
                 modifier = Modifier.weight(1f).height(50.dp),
-            ) { Text("取消", fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+            ) { Text("取消", fontSize = AppType.Title, fontWeight = FontWeight.Medium) }
             Button(
                 onClick = ::submit,
                 enabled = !localConfig.busy,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(AppRadius.Md),
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 modifier = Modifier.weight(1.4f).height(50.dp),
             ) {
                 Text(
                     if (original == null) "添加" else "保存",
-                    fontSize = 15.sp,
+                    fontSize = AppType.Title,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                 )

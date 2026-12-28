@@ -1527,7 +1527,7 @@ private fun BottomNavBar(
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val themeConfig = com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig.current
-    val shape = com.github.tvbox.osc.mobile.ui.theme.themedShape(30.dp)
+    val shape = com.github.tvbox.osc.mobile.ui.theme.themedShape(AppRadius.Lg)
     // 壁纸模式下玻璃胶囊配色随文字模式反切
     val wallpaperState by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state
         .collectAsStateWithLifecycle()
@@ -1556,7 +1556,7 @@ private fun BottomNavBar(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
-            .padding(start = 32.dp, end = 32.dp, bottom = 10.dp)
+            .padding(start = 32.dp, end = 32.dp, bottom = 8.dp)
             .height(52.dp)
             .shadow(
                 elevation = 16.dp,
@@ -1568,7 +1568,7 @@ private fun BottomNavBar(
         Box(
             Modifier
                 .fillMaxSize()
-                .border(1.dp, scheme.outlineVariant, shape),
+                .border(AppStroke, scheme.outlineVariant, shape),
         ) {
             Row(
                 Modifier.fillMaxSize(),
@@ -1594,13 +1594,13 @@ private fun BottomNavBar(
                             imageVector = if (selected) entry.activeIcon else entry.icon,
                             contentDescription = entry.label,
                             tint = tint,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(AppIcon.Md),
                         )
                         if (themeConfig.navLabels) {
-                            Spacer(Modifier.height(5.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 text = entry.label,
-                                fontSize = 10.sp,
+                                fontSize = AppType.Caption,
                                 lineHeight = 12.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = tint,
@@ -1636,7 +1636,7 @@ private fun SideNavRail(
     val themeConfig = com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig.current
     val wallpaper by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state.collectAsStateWithLifecycle()
     val entries = visibleTabs()
-    val shape = com.github.tvbox.osc.mobile.ui.theme.themedShape(30.dp)
+    val shape = com.github.tvbox.osc.mobile.ui.theme.themedShape(AppRadius.Lg)
     val showLabels = themeConfig.navLabels
 
     // 选中色/未选中色沿用底栏的壁纸反切规则；选中底色深浅随玻璃明暗
@@ -1651,7 +1651,7 @@ private fun SideNavRail(
             WindowInsets.displayCutout.union(WindowInsets.navigationBarsIgnoringVisibility).only(WindowInsetsSides.Start),
         )
         .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
-        .padding(start = 10.dp, top = 8.dp, bottom = 8.dp)
+        .padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
         .width(NavRailWidth - 18.dp)
         .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.2f))
 
@@ -1659,7 +1659,7 @@ private fun SideNavRail(
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = 6.dp, horizontal = 5.dp),
+                .padding(vertical = 4.dp, horizontal = 4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -1669,7 +1669,7 @@ private fun SideNavRail(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(AppRadius.Md))
                         .background(if (selected) accent.copy(alpha = if (glassLight) 0.14f else 0.22f) else Color.Transparent)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -1683,12 +1683,12 @@ private fun SideNavRail(
                         imageVector = if (selected) entry.activeIcon else entry.icon,
                         contentDescription = entry.label,
                         tint = tint,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(AppIcon.Md),
                     )
                     if (showLabels) {
                         Text(
                             text = entry.label,
-                            fontSize = 10.sp,
+                            fontSize = AppType.Caption,
                             lineHeight = 12.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             color = tint,
@@ -1718,7 +1718,7 @@ private fun SideNavRail(
         tint = barTint,
         modifier = railModifier,
     ) {
-        Box(Modifier.border(1.dp, scheme.outlineVariant, shape)) { items() }
+        Box(Modifier.border(AppStroke, scheme.outlineVariant, shape)) { items() }
     }
 }
 

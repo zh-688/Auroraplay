@@ -594,7 +594,7 @@ private fun NavigationOverflow(expanded: Boolean, items: List<NavigationItem>, s
                 AppDropdownMenuItem(selected = item.key == selectedKey,
                     text = { Column { Text(item.label, fontWeight = if (item.key == selectedKey) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (item.key == selectedKey) scheme.primary else scheme.onSurface)
-                    if (!item.available) Text(item.unavailableReason ?: "暂不可用", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                    if (!item.available) Text(item.unavailableReason ?: "暂不可用", fontSize = AppType.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                     leadingIcon = {
                         val model = item.imageModel
                         if (model != null) {

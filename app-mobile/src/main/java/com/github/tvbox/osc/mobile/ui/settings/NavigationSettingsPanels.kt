@@ -1,5 +1,11 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -217,11 +223,11 @@ private fun NavPaletteStrip(colors: NavColors, dark: Boolean) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(
                             Modifier.fillMaxWidth().height(26.dp)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(AppRadius.Sm))
                                 .background(color)
-                                .border(1.dp, scheme.outlineVariant.copy(alpha = .5f), androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
+                                .border(AppStroke, scheme.outlineVariant.copy(alpha = .5f), androidx.compose.foundation.shape.RoundedCornerShape(AppRadius.Sm)),
                         )
-                        Text(label, fontSize = 10.sp, color = scheme.onSurfaceVariant,
+                        Text(label, fontSize = AppType.Caption, color = scheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp), maxLines = 1)
                     }
                 }

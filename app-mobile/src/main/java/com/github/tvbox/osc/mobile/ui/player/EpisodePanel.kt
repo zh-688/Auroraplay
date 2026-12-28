@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import com.github.tvbox.osc.mobile.ui.anim.ClearDialogDim
 
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
@@ -163,7 +165,7 @@ internal fun EpisodePanel(
         // 工具栏
         Row(
             modifier = if (hasSheetHeader) {
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp))
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(AppRadius.Md))
                     .background(scheme.surfaceContainerLow).horizontalScroll(rememberScrollState()).height(36.dp)
             } else Modifier.fillMaxWidth().height(45.dp).padding(horizontal = 14.dp),
             horizontalArrangement = if (hasSheetHeader) Arrangement.SpaceEvenly else Arrangement.Start,
@@ -207,7 +209,7 @@ internal fun EpisodePanel(
                 Modifier
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, top = 8.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(scheme.surfaceContainerHighest.copy(alpha = 0.5f))
                     .padding(horizontal = 4.dp, vertical = 4.dp)
                     .horizontalScroll(rememberScrollState()),
@@ -218,7 +220,7 @@ internal fun EpisodePanel(
                     Row(
                         Modifier
                             .padding(end = 8.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (selected) scheme.primaryContainer else Color.Transparent)
                             .clickable { onSelectSource(index) }
                             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -250,7 +252,7 @@ internal fun EpisodePanel(
                 Modifier
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, top = 8.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(scheme.surfaceContainerHighest.copy(alpha = 0.5f))
                     .padding(horizontal = 4.dp, vertical = 4.dp)
                     .horizontalScroll(rememberScrollState()),
@@ -268,7 +270,7 @@ internal fun EpisodePanel(
                     Row(
                         Modifier
                             .padding(end = 8.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (selected) scheme.primaryContainer else Color.Transparent)
                             .clickable { onSelectQuality(index) }
                             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -291,7 +293,7 @@ internal fun EpisodePanel(
                 Modifier
                     .fillMaxWidth()
                     .padding(start = 12.dp, end = 12.dp, top = 8.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(scheme.surfaceContainerHighest.copy(alpha = 0.5f))
                     .padding(horizontal = 4.dp, vertical = 4.dp)
                     .testTag("episodePanelRangeBar"),
@@ -304,7 +306,7 @@ internal fun EpisodePanel(
                     Box(
                         Modifier
                             .padding(end = 8.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (selected) scheme.primaryContainer else Color.Transparent)
                             .selectable(selected = selected, onClick = { paging.jumpTo(index * EpisodesPerPage) })
                             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -369,7 +371,7 @@ internal fun EpisodePanel(
                     Row(
                         Modifier
                             .height(38.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(AppRadius.Sm))
                             .background(
                                 if (isCurrent) scheme.primary.copy(alpha = 0.10f)
                                 else scheme.surfaceContainerHighest.copy(alpha = 0.35f),
@@ -377,7 +379,7 @@ internal fun EpisodePanel(
                             .border(
                                 width = if (isCurrent) 1.5.dp else 0.5.dp,
                                 color = if (isCurrent) scheme.primary else scheme.outlineVariant.copy(alpha = 0.35f),
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(AppRadius.Sm),
                             )
                             .combinedClickable(
                                 onClick = {
@@ -408,6 +410,8 @@ internal fun EpisodePanel(
                             fontSize = 13.sp,
                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
                             color = if (isCurrent) scheme.primary else scheme.onSurface,
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontFeatureSettings = com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature()),
                             maxLines = 1,
                             softWrap = false,
                             overflow = if (isCurrent) TextOverflow.Clip else TextOverflow.Ellipsis,
@@ -494,7 +498,7 @@ private fun CompactEpisodeOptions(
     }
     LazyRow(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)
-            .clip(RoundedCornerShape(18.dp)).background(scheme.surfaceContainerLow)
+            .clip(RoundedCornerShape(AppRadius.Lg)).background(scheme.surfaceContainerLow)
             .padding(4.dp).testTag("compactEpisodeOptions"),
         state = rememberSelectionRowState(options.indexOfFirst { it.key == focusKey }),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -508,7 +512,7 @@ private fun CompactEpisodeOptions(
                     color = scheme.onSurfaceVariant)
             } else {
                 Row(
-                    Modifier.heightIn(min = 30.dp).widthIn(max = 220.dp).clip(RoundedCornerShape(14.dp))
+                    Modifier.heightIn(min = 30.dp).widthIn(max = 220.dp).clip(RoundedCornerShape(AppRadius.Md))
                         .background(if (option.selected) scheme.primaryContainer else Color.Transparent)
                         .selectable(selected = option.selected, onClick = pick)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -574,7 +578,7 @@ internal fun EpisodeNameCard(label: String, name: String, onDismiss: () -> Unit,
         Column(
             Modifier
                 .widthIn(max = 380.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(AppRadius.Lg))
                 .background(cardBg)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -638,7 +642,7 @@ private fun RichEpisodeCell(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .background(
                 if (isCurrent) scheme.primary.copy(alpha = 0.10f)
                 else scheme.surfaceContainerHighest.copy(alpha = 0.35f),
@@ -646,7 +650,7 @@ private fun RichEpisodeCell(
             .border(
                 width = if (isCurrent) 1.5.dp else 0.5.dp,
                 color = if (isCurrent) scheme.primary else scheme.outlineVariant.copy(alpha = 0.35f),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(AppRadius.Sm),
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(8.dp),
@@ -655,7 +659,7 @@ private fun RichEpisodeCell(
         Box(
             Modifier
                 .size(width = 100.dp, height = 75.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(AppRadius.Sm))
                 .background(scheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {

@@ -1,5 +1,11 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.AppToast
 
@@ -346,7 +352,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
         ) {
         SettingsGroup(footer = "渲染在下次起播时生效。") {
             SettingsBlock(title = "Exo 渲染方式") {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RenderCard(
                         title = "SurfaceView",
                         tag = "推荐",
@@ -453,7 +459,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                                 else -> null
                             }
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 SettingsTextField(
@@ -490,9 +496,9 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                             }
                             Text(
                                 forwardError ?: "已保存 ${bufferForwardMin.value / 1_000}~${bufferForwardMax.value / 1_000} 秒，下次起播生效",
-                                fontSize = 12.sp,
+                                fontSize = AppType.BodySmall,
                                 color = if (forwardError != null) scheme.error else scheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 6.dp),
+                                modifier = Modifier.padding(top = 4.dp),
                             )
                         }
                     }
@@ -815,7 +821,7 @@ private fun RenderCard(
     val scheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
     val accent = settingsAccent()
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(AppRadius.Md)
     Column(
         modifier
             .clip(shape)
@@ -830,14 +836,14 @@ private fun RenderCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = AppType.BodySmall,
+                fontWeight = FontWeight.SemiBold,
                 color = if (selected) accent else scheme.onSurface,
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
             if (selected) {
-                Icon(Icons.Rounded.CheckCircle, null, tint = accent, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.CheckCircle, null, tint = accent, modifier = Modifier.size(AppIcon.Sm))
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -846,7 +852,7 @@ private fun RenderCard(
         points.forEach { point ->
             Text(
                 "· $point",
-                fontSize = 11.sp,
+                fontSize = AppType.Caption,
                 lineHeight = 16.sp,
                 color = scheme.onSurfaceVariant,
             )

@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.search
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -70,13 +74,13 @@ fun FolderBrowseScreen(
                     Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "返回",
                     tint = scheme.onSurface,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(AppIcon.Md),
                 )
             }
             Text(
                 text = state.title,
                 modifier = Modifier.weight(1f),
-                fontSize = 18.sp,
+                fontSize = AppType.Headline,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
                 maxLines = 1,
@@ -90,7 +94,7 @@ fun FolderBrowseScreen(
 
             state.message.isNotEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(state.message, fontSize = 13.sp, color = scheme.onSurfaceVariant)
+                    Text(state.message, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
                     TextButton(onClick = onRetry) { Text("重试") }
                 }
             }
@@ -122,7 +126,7 @@ private fun FolderGrid(
         state = gridState,
         columns = GridCells.Fixed(com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns((maxWidth - 32.dp).value.toInt())),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 40.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

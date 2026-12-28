@@ -1,5 +1,15 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
+import com.github.tvbox.osc.mobile.ui.theme.AppDividerAlpha
+
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
 
@@ -661,7 +671,7 @@ fun ApiConfigScreen(
                             .heightIn(max = 360.dp)
                             .verticalScroll(rememberScrollState()),
                     ) {
-                        Text(message, color = scheme.onSurfaceVariant, fontSize = 13.sp)
+                        Text(message, color = scheme.onSurfaceVariant, fontSize = AppType.BodySmall)
                     }
                 },
                 confirmButton = {
@@ -711,22 +721,22 @@ private fun InterfaceLoadingDialog(visible: Boolean, step: String) {
         ),
     ) {
         val scheme = MaterialTheme.colorScheme
-        Surface(shape = RoundedCornerShape(20.dp), color = Color.Transparent, shadowElevation = 6.dp) {
+        Surface(shape = RoundedCornerShape(AppRadius.Lg), color = Color.Transparent, shadowElevation = 6.dp) {
             Row(
                 Modifier
                     .appDialogGlass(
                         solid = scheme.surfaceContainerHigh,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(AppRadius.Lg),
                         borderFallback = scheme.outlineVariant,
                     )
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 androidx.compose.material3.CircularProgressIndicator(
                     Modifier.size(18.dp), strokeWidth = 2.dp,
                 )
-                Text(step, fontSize = 14.sp, color = scheme.onSurface)
+                Text(step, fontSize = AppType.Body, color = scheme.onSurface)
             }
         }
     }
@@ -755,7 +765,7 @@ private fun ApiConfigCard(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SettingsIconTile(
@@ -776,8 +786,8 @@ private fun ApiConfigCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = line.name,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = AppType.Title,
+                        fontWeight = FontWeight.SemiBold,
                         color = scheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -795,7 +805,7 @@ private fun ApiConfigCard(
                         line.isUnsupported -> "已不支持的接口 · " + line.url
                         else -> line.url
                     },
-                    fontSize = 12.5.sp,
+                    fontSize = AppType.BodySmall,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.MiddleEllipsis,
@@ -894,12 +904,12 @@ private fun CustomSourcesManagerPage(
         }
         Text(
             "目录：${LocalScriptSourceStore.managedDirectory().absolutePath}（按住右侧手柄拖动排序，放入或删除 .py/.js 后点右上角刷新）",
-            fontSize = 12.sp,
+            fontSize = AppType.BodySmall,
             lineHeight = 17.sp,
             color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
                 if (records.isEmpty()) {
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 40.dp),
@@ -912,7 +922,7 @@ private fun CustomSourcesManagerPage(
                             modifier = Modifier.size(48.dp),
                         )
                         Spacer(Modifier.height(12.dp))
-                        Text("暂无已添加的自定义站源", fontSize = 14.sp, color = scheme.onSurfaceVariant)
+                        Text("暂无已添加的自定义站源", fontSize = AppType.Body, color = scheme.onSurfaceVariant)
                     }
                 } else {
                     LazyColumn(
@@ -1055,22 +1065,22 @@ private fun CustomSourceRow(
     }
     Surface(
         color = if (dragging) scheme.surfaceContainerHighest else scheme.surfaceContainer,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(AppRadius.Md),
         // 独立页透壁纸时 surfaceContainer 透明，靠描边分层（拖动时主色描边）
         modifier = modifier.border(
             if (dragging) 1.5.dp else 1.dp,
             if (dragging) scheme.primary.copy(alpha = 0.8f) else scheme.outlineVariant,
-            RoundedCornerShape(14.dp),
+            RoundedCornerShape(AppRadius.Md),
         ),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(RoundedCornerShape(AppRadius.Md))
                     .background(
                         when (badge) {
                             "PY" -> SettingsTint.Blue
@@ -1080,15 +1090,15 @@ private fun CustomSourceRow(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(badge, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(badge, fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold, color = Color.White)
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     record.name,
                     color = scheme.onSurface,
-                    fontSize = 16.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = AppType.Title,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1102,7 +1112,7 @@ private fun CustomSourceRow(
                         if (keyTail.isBlank()) fileName else "$fileName · key …$keyTail"
                     },
                     color = scheme.onSurfaceVariant,
-                    fontSize = 12.5.sp,
+                    fontSize = AppType.BodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1111,17 +1121,17 @@ private fun CustomSourceRow(
                     Text(
                         "ext · ${record.ext}",
                         color = scheme.primary,
-                        fontSize = 12.sp,
+                        fontSize = AppType.BodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
             IconButton(onClick = onEdit, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Rounded.Edit, "编辑", tint = scheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                Icon(Icons.Rounded.Edit, "编辑", tint = scheme.onSurfaceVariant, modifier = Modifier.size(AppIcon.Sm))
             }
             IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Rounded.Delete, "删除", tint = scheme.error, modifier = Modifier.size(19.dp))
+                Icon(Icons.Rounded.Delete, "删除", tint = scheme.error, modifier = Modifier.size(AppIcon.Sm))
             }
             Box(
                 modifier = Modifier
@@ -1133,7 +1143,7 @@ private fun CustomSourceRow(
                     Icons.Rounded.DragIndicator,
                     contentDescription = "拖动排序",
                     tint = scheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(AppIcon.Sm),
                 )
             }
         }
@@ -1252,20 +1262,20 @@ private fun CustomSourceEditDialog(
                 OutlinedButton(
                     onClick = { onPickReplacement { pickReplacement.launch(arrayOf("*/*")) } },
                     modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(AppRadius.Md),
                 ) {
                     Icon(
                         Icons.Rounded.FolderOpen,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(AppIcon.Sm),
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("更换脚本文件", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("更换脚本文件", fontSize = AppType.Body, fontWeight = FontWeight.Medium)
                 }
                 if (replacementName != null) {
                     Text(
                         "已选择新文件，保存后将替换「$oldFileName」并删除旧文件；取消则不生效。",
-                        fontSize = 12.sp,
+                        fontSize = AppType.BodySmall,
                         color = scheme.onSurfaceVariant,
                     )
                 }
@@ -1397,12 +1407,12 @@ private fun SourceFormSheet(
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     Text(
                         title,
-                        fontSize = 19.sp,
+                        fontSize = AppType.Headline,
                         fontWeight = FontWeight.SemiBold,
                         color = scheme.onSurface,
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text(subtitle, fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                    Text(subtitle, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
                     Spacer(Modifier.height(16.dp))
                 }
                 Column(
@@ -1415,7 +1425,7 @@ private fun SourceFormSheet(
                     content()
                     Spacer(Modifier.height(4.dp))
                 }
-                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = AppDividerAlpha))
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -1426,16 +1436,16 @@ private fun SourceFormSheet(
                     TextButton(
                         onClick = { close {} },
                         modifier = Modifier.weight(1f).height(50.dp),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(AppRadius.Md),
                     ) {
-                        Text("取消", fontSize = 14.sp, color = scheme.onSurfaceVariant)
+                        Text("取消", fontSize = AppType.Body, color = scheme.onSurfaceVariant)
                     }
                     Button(
                         onClick = onConfirm,
                         modifier = Modifier.weight(1f).height(50.dp),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(AppRadius.Md),
                     ) {
-                        Text(confirmLabel, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(confirmLabel, fontSize = AppType.Body, fontWeight = FontWeight.Medium)
                     }
                 }
         }
@@ -1460,15 +1470,15 @@ private fun SourceField(
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = scheme.primary, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
+            Icon(icon, null, tint = scheme.primary, modifier = Modifier.size(AppIcon.Sm))
+            Spacer(Modifier.width(4.dp))
+            Text(label, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.onSurface)
             if (optional) {
-                Spacer(Modifier.width(6.dp))
-                Text("可选", fontSize = 11.sp, color = scheme.onSurfaceVariant)
+                Spacer(Modifier.width(4.dp))
+                Text("可选", fontSize = AppType.Caption, color = scheme.onSurfaceVariant)
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         SettingsTextField(
             value = value,
             onValueChange = onValueChange,
@@ -1488,11 +1498,11 @@ private fun SourceTypeSelector(selected: Int, onSelect: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Api, null, tint = scheme.primary, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("站源类型", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
+            Icon(Icons.Outlined.Api, null, tint = scheme.primary, modifier = Modifier.size(AppIcon.Sm))
+            Spacer(Modifier.width(4.dp))
+            Text("站源类型", fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.onSurface)
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
                 Triple(0, "T0", "XML"),
@@ -1503,26 +1513,26 @@ private fun SourceTypeSelector(selected: Int, onSelect: (Int) -> Unit) {
                 Column(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(AppRadius.Md))
                         .background(if (active) scheme.primary else scheme.onSurface.copy(alpha = 0.05f))
                         .border(
-                            1.dp,
+                            AppStroke,
                             if (active) scheme.primary else scheme.outlineVariant.copy(alpha = 0.7f),
-                            RoundedCornerShape(12.dp),
+                            RoundedCornerShape(AppRadius.Md),
                         )
                         .clickable { onSelect(value) }
-                        .padding(vertical = 10.dp),
+                        .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
                         title,
-                        fontSize = 15.sp,
+                        fontSize = AppType.Title,
                         fontWeight = FontWeight.SemiBold,
                         color = if (active) scheme.onPrimary else scheme.onSurface,
                     )
                     Text(
                         desc,
-                        fontSize = 11.sp,
+                        fontSize = AppType.Caption,
                         color = if (active) scheme.onPrimary.copy(alpha = 0.8f) else scheme.onSurfaceVariant,
                     )
                 }

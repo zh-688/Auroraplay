@@ -1,5 +1,11 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 
 import androidx.compose.foundation.background
@@ -160,7 +166,7 @@ fun FilterBar(
                                         Icons.Rounded.KeyboardArrowDown,
                                         contentDescription = "展开${group.name.ifEmpty { "筛选" }}",
                                         tint = scheme.primary,
-                                        modifier = Modifier.size(18.dp),
+                                        modifier = Modifier.size(AppIcon.Sm),
                                     )
                                 }
                             }
@@ -172,7 +178,7 @@ fun FilterBar(
         if (groups.size > maxRows) {
             Text(
                 text = "↕ 上下滑动查看更多筛选",
-                fontSize = 10.sp,
+                fontSize = AppType.Caption,
                 color = scheme.onSurface.copy(alpha = 0.45f),
                 textAlign = TextAlign.Center,
                 modifier = Modifier
@@ -198,7 +204,7 @@ fun FilterBar(
 @Composable
 private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(AppRadius.Md)
     val isLight = scheme.surface.luminance() > 0.5f
     // 壁纸下走半透明果冻底+描边（同 CategoryBar 分类 chip）：浅色主题壁纸下
     // 原来 unselected 底是全透明，只剩描边浮在壁纸上，与分类 chip 不一致
@@ -255,11 +261,11 @@ private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
                 shape = shape,
             )
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
         Text(
             text = name,
-            fontSize = 13.sp,
+            fontSize = AppType.BodySmall,
             style = androidx.compose.ui.text.TextStyle(
                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
             ),
@@ -328,12 +334,12 @@ private fun FilterOptionCell(
         Modifier
             .width(width)
             .height(46.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(AppRadius.Sm))
             .background(if (selected) scheme.primaryContainer else wallpaperSurface(scheme.surface))
             .border(
                 width = if (selected) 1.5.dp else 1.dp,
                 color = if (selected) scheme.primary else scheme.outlineVariant,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(AppRadius.Sm),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -341,9 +347,9 @@ private fun FilterOptionCell(
     ) {
         Text(
             text = option.name,
-            fontSize = 13.sp,
+            fontSize = AppType.BodySmall,
             color = if (selected) scheme.primary else scheme.onSurface,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

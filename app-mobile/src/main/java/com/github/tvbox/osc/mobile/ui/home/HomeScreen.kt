@@ -719,7 +719,7 @@ private fun ErrorBody(
         Text(
             text = "重试: ${message.ifBlank { "接口加载失败" }}",
             color = scheme.onSurface,
-            fontSize = 14.sp,
+            fontSize = AppType.Body,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(16.dp))

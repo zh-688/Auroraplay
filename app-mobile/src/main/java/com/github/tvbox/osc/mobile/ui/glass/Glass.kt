@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.glass
 
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.InteractionSource
@@ -38,7 +42,7 @@ import dev.chrisbanes.haze.glass.hazeGlass
 fun GlassSurface(
     hazeState: HazeState,
     modifier: Modifier = Modifier,
-    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
+    shape: RoundedCornerShape = RoundedCornerShape(AppRadius.Lg),
     radius: Dp = 24.dp,
     tint: Color = GlassBase.copy(alpha = 0.55f),
     content: @Composable BoxScope.() -> Unit,
@@ -72,7 +76,7 @@ fun GlassSurface(
 fun LiquidGlass(
     hazeState: HazeState,
     modifier: Modifier = Modifier,
-    shape: RoundedCornerShape = RoundedCornerShape(28.dp),
+    shape: RoundedCornerShape = RoundedCornerShape(AppRadius.Lg),
     tint: Color = GlassBase.copy(alpha = 0.62f),
     specularIntensity: Float = 0.18f,
     chromaticAberration: Float = 0.12f,
@@ -145,5 +149,5 @@ fun Modifier.appDialogGlass(solid: Color, shape: Shape, borderFallback: Color): 
         .clip(shape)
         .background(scrim)
         .background(brush)
-        .border(1.dp, borderColor, shape)
+        .border(AppStroke, borderColor, shape)
 }

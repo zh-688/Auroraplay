@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,11 +69,11 @@ fun EmptyState(
             textAlign = TextAlign.Center,
         )
         if (!message.isNullOrBlank()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 message,
                 color = scheme.onSurfaceVariant,
-                fontSize = 13.sp,
+                fontSize = AppType.BodySmall,
                 lineHeight = 19.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(max = 420.dp),

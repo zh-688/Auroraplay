@@ -1,5 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.theme.AppType
+
+import com.github.tvbox.osc.mobile.ui.theme.AppStroke
+
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.AppToast
@@ -232,7 +240,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
         if (settingsWide()) {
             // 宽屏：预览常驻左栏（不再是压在底部、要点开的抽屉），右栏是参数，两边各自滚动
             Row(
-                Modifier.weight(1f).readableWidth(SettingsWideWidth).padding(horizontal = 20.dp),
+                Modifier.weight(1f).readableWidth(SettingsWideWidth).padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Column(
@@ -438,7 +446,7 @@ AppMotion.spec()
     // 内容按展开后的固定高度布局，动画过程中只让卡片窗口张开，内容不被挤压
     val contentHeight = expandedHeight - headerHeight
     val keepContent = transition.currentState || transition.targetState
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(AppRadius.Lg)
     var drag by remember { mutableFloatStateOf(0f) }
     val summary = buildString {
         append(current.material.label)
@@ -448,12 +456,12 @@ AppMotion.spec()
     Column(
         modifier
             .fillMaxWidth()
-            .then(if (pinned) Modifier else Modifier.readableWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp))
+            .then(if (pinned) Modifier else Modifier.readableWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp))
             .height(height)
             .testTag("navSettingsPreview")
             .clip(shape)
             .background(scheme.surfaceContainer)
-            .border(1.dp, settingsBorder(), shape),
+            .border(AppStroke, settingsBorder(), shape),
     ) {
         Row(
             Modifier.fillMaxWidth().height(headerHeight).clickable(enabled = !pinned) { onExpandedChange(!expanded) }
@@ -474,30 +482,30 @@ AppMotion.spec()
                         }
                     }
                 }
-                .padding(start = 16.dp, end = 14.dp),
+                .padding(start = 16.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 Icons.Rounded.Visibility,
                 contentDescription = null,
                 tint = settingsAccent(),
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(AppIcon.Sm),
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 summary,
-                fontSize = 13.sp,
+                fontSize = AppType.BodySmall,
                 color = scheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (!pinned) Text(if (expanded) "收起" else "展开", fontSize = 12.sp, color = settingsAccent())
+            if (!pinned) Text(if (expanded) "收起" else "展开", fontSize = AppType.BodySmall, color = settingsAccent())
             if (!pinned) Icon(
                 if (expanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
                 contentDescription = null,
                 tint = settingsAccent(),
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(AppIcon.Sm),
             )
         }
         if (keepContent) {
@@ -522,7 +530,7 @@ AppMotion.spec()
                 textured = textured,
                 selectedKey = selected,
                 onSelect = { selected = it },
-                corner = RoundedCornerShape(bottomStart = 19.dp, bottomEnd = 19.dp),
+                corner = RoundedCornerShape(bottomStart = AppRadius.Lg, bottomEnd = AppRadius.Lg),
                 modifier = Modifier.weight(1f),
             )
             }
@@ -534,19 +542,19 @@ AppMotion.spec()
 private fun PreviewSwitch(label: String, on: Boolean, onClick: () -> Unit) {
     val accent = settingsAccent()
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(AppRadius.Sm)
     Text(
         label,
-        fontSize = 11.sp,
+        fontSize = AppType.Caption,
         fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
         color = if (on) accent else scheme.onSurfaceVariant,
         maxLines = 1,
         modifier = Modifier
             .clip(shape)
             .background(if (on) accent.copy(alpha = 0.12f) else settingsIdleFill())
-            .border(1.dp, if (on) accent.copy(alpha = 0.4f) else Color.Transparent, shape)
+            .border(AppStroke, if (on) accent.copy(alpha = 0.4f) else Color.Transparent, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
 
@@ -561,7 +569,7 @@ private fun NavigationPreviewCanvas(
     height: Dp? = null,
     selectedKey: String,
     onSelect: (String) -> Unit,
-    corner: RoundedCornerShape = RoundedCornerShape(12.dp),
+    corner: RoundedCornerShape = RoundedCornerShape(AppRadius.Md),
     modifier: Modifier = Modifier,
 ) {
     val haze = rememberHazeState()
@@ -582,9 +590,9 @@ private fun NavigationPreviewCanvas(
                     if (textured) {
                         PreviewBackdrop(dark)
                     } else {
-                        Column(Modifier.padding(18.dp)) {
-                            Text("你的内容，你的风格", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = previewScheme.onBackground)
-                            Text("点击导航体验选中效果", fontSize = 11.sp, color = previewScheme.onSurfaceVariant)
+                        Column(Modifier.padding(16.dp)) {
+                            Text("你的内容，你的风格", fontSize = AppType.Headline, fontWeight = FontWeight.SemiBold, color = previewScheme.onBackground)
+                            Text("点击导航体验选中效果", fontSize = AppType.Caption, color = previewScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -594,7 +602,7 @@ private fun NavigationPreviewCanvas(
                     modifier = if (vertical) {
                         Modifier
                             .align(if (config.railOnRight) Alignment.CenterEnd else Alignment.CenterStart)
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     } else {
                         Modifier.align(Alignment.BottomCenter).padding(bottom = bottomGap)
                     },
@@ -612,15 +620,15 @@ private fun PreviewBackdrop(dark: Boolean) {
         Triple("山野", Color(0xFF28655C), Color(0xFFA5BE7A)),
         Triple("夜航", Color(0xFF344C86), Color(0xFF9B92BE)),
     )
-    Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         samples.forEach { (name, start, end) ->
-            Box(Modifier.width(110.dp).fillMaxHeight().clip(RoundedCornerShape(14.dp))
+            Box(Modifier.width(110.dp).fillMaxHeight().clip(RoundedCornerShape(AppRadius.Md))
                 .background(Brush.linearGradient(listOf(if (dark) start.copy(alpha = .75f) else start, end)))) {
                 Box(Modifier.size(86.dp).align(Alignment.TopEnd).offset(x = 24.dp, y = (-20).dp)
                     .background(Color.White.copy(alpha = .18f), CircleShape))
                 Column(Modifier.align(Alignment.TopStart).padding(12.dp)) {
-                    Text(name, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text("精选 · 电影", color = Color.White.copy(alpha = .8f), fontSize = 9.sp)
+                    Text(name, color = Color.White, fontSize = AppType.Display, fontWeight = FontWeight.SemiBold)
+                    Text("精选 · 电影", color = Color.White.copy(alpha = .8f), fontSize = AppType.Caption)
                 }
             }
         }
@@ -631,10 +639,10 @@ private fun PreviewBackdrop(dark: Boolean) {
 private fun NavigationPresetSection(c: NavigationConfig) {
     SettingsGroupTitle("快速套用")
     NavigationPreset.entries.chunked(2).forEach { row ->
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { preset ->
                 val selected = c.enabled && c == c.withPreset(preset)
-                val shape = RoundedCornerShape(16.dp)
+                val shape = RoundedCornerShape(AppRadius.Md)
                 val accent = settingsAccent()
                 Column(
                     Modifier
@@ -644,13 +652,13 @@ private fun NavigationPresetSection(c: NavigationConfig) {
                         .border(if (selected) 1.5.dp else 1.dp, if (selected) accent else settingsBorder(), shape)
                         .testTag("navPreset-" + preset.name)
                         .clickable { changeNav { it.withPreset(preset) } }
-                        .padding(10.dp),
+                        .padding(8.dp),
                 ) {
                     PresetSketch(preset)
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             preset.label,
-                            fontSize = 13.sp,
+                            fontSize = AppType.BodySmall,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -660,7 +668,7 @@ private fun NavigationPresetSection(c: NavigationConfig) {
                     }
                     Text(
                         preset.description,
-                        fontSize = 10.sp,
+                        fontSize = AppType.Caption,
                         lineHeight = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -679,23 +687,23 @@ private fun NavigationPresetSection(c: NavigationConfig) {
 private fun PresetSketch(preset: NavigationPreset) {
     val accent = MaterialTheme.colorScheme.primary
     val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Movie, Icons.Rounded.CalendarMonth, Icons.Rounded.Settings)
-    Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp))
+    Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(AppRadius.Sm))
         .background(Brush.linearGradient(listOf(accent.copy(alpha = .12f), accent.copy(alpha = .025f)))),
         contentAlignment = Alignment.Center) {
         val separated = preset == NavigationPreset.ISLANDS
         val compact = preset == NavigationPreset.COMPACT
         Row(Modifier.fillMaxWidth(if (compact) .83f else .96f).height(29.dp)
-            .then(if (separated) Modifier else Modifier.clip(RoundedCornerShape(if (preset == NavigationPreset.FLAT) 4.dp else 24.dp))
+            .then(if (separated) Modifier else Modifier.clip(RoundedCornerShape(if (preset == NavigationPreset.FLAT) AppRadius.Sm else AppRadius.Lg))
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = .82f))),
             horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             icons.take(if (preset == NavigationPreset.SPLIT) 3 else 4).forEachIndexed { i, icon ->
                 Row(Modifier.clip(CircleShape).background(if (i == 0 || separated) accent.copy(alpha = .12f) else Color.Transparent)
-                    .padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    .padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(icon, null, tint = if (i == 0) accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
-                    if (preset == NavigationPreset.EXPAND && i == 0) Text("首页", fontSize = 7.sp, modifier = Modifier.padding(start = 3.dp))
+                    if (preset == NavigationPreset.EXPAND && i == 0) Text("首页", fontSize = AppType.Caption, modifier = Modifier.padding(start = 3.dp))
                 }
             }
-            if (preset == NavigationPreset.SPLIT) Icon(Icons.Rounded.Search, null, tint = accent, modifier = Modifier.size(23.dp).background(accent.copy(alpha = .12f), CircleShape).padding(5.dp))
+            if (preset == NavigationPreset.SPLIT) Icon(Icons.Rounded.Search, null, tint = accent, modifier = Modifier.size(AppIcon.Md).background(accent.copy(alpha = .12f), CircleShape).padding(4.dp))
         }
     }
 }
@@ -733,7 +741,7 @@ private fun NavigationSavedPanel(
                     divider = index < theme.navigationPresets.lastIndex,
                     trailing = {
                         IconButton(onClick = { delete = true }) {
-                            Icon(Icons.Rounded.DeleteOutline, "删除" + preset.name, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.DeleteOutline, "删除" + preset.name, modifier = Modifier.size(AppIcon.Sm))
                         }
                     },
                 )
@@ -807,15 +815,15 @@ private fun NavigationImportDialog(visible: Boolean, initial: String, items: Lis
     DialogGlassOverlay {
         AppAlertDialog(visible = visible, onDismissRequest = onDismiss, title = { Text("导入导航方案") }, text = {
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
-                Text("只替换导航配置。确认前先检查下面的预览；其他主题与我的预设保持不变。", fontSize = 12.sp, lineHeight = 18.sp)
-                Spacer(Modifier.height(10.dp))
+                Text("只替换导航配置。确认前先检查下面的预览；其他主题与我的预设保持不变。", fontSize = AppType.BodySmall, lineHeight = 18.sp)
+                Spacer(Modifier.height(8.dp))
                 SettingsTextField(value = text, onValueChange = { text = it.take(100_000); error = false },
                     label = "粘贴导航方案代码", singleLine = false, minLines = 3, maxLines = 5, isError = error,
                     supporting = if (error) "方案格式无效，请检查复制的内容" else null, modifier = Modifier.fillMaxWidth())
                 if (parsed != null) {
                     Spacer(Modifier.height(12.dp))
-                    Text("导入预览", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
+                    Text("导入预览", fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
                     NavigationPreviewCanvas(
                         items = items,
                         config = if (parsed.enabled) parsed else legacyNavigationConfig(theme.navLabels),
