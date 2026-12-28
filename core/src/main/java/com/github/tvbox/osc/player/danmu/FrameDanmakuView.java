@@ -80,6 +80,8 @@ public final class FrameDanmakuView extends FrameLayout {
     private boolean suppressed;
     private boolean hasContent;
     private boolean sampling;
+    /** 暂停后还允许的确认采样次数：seek 落点确认完就停，不再无限采样 */
+    private int pausedConfirmSamples;
     private boolean statsEnabled;
 
     public FrameDanmakuView(Context context) {
@@ -175,16 +177,21 @@ public final class FrameDanmakuView extends FrameLayout {
     void notifySeek(long positionMs) {
         long ns = System.nanoTime();
         run("seek", () -> engine.onSeek(positionMs, ns));
+        // 暂停 seek 的落点要靠随后几次采样确认（播放器位置异步到位），
+        // 给有限次确认采样，确认完/次数用完就停
+        pausedConfirmSamples = 12;
         sampleSoon();
     }
 
     void notifyPlay() {
+        pausedConfirmSamples = 0;
         sampleSoon();
     }
 
     void notifyPause() {
         long ns = System.nanoTime();
         run("pause", () -> engine.onPause(ns));
+        pausedConfirmSamples = Math.max(pausedConfirmSamples, 2);
         sampleSoon();
     }
 
@@ -309,6 +316,7 @@ public final class FrameDanmakuView extends FrameLayout {
 
     private void stopSampling() {
         sampling = false;
+        pausedConfirmSamples = 0;
         removeCallbacks(sampleTask);
     }
 
@@ -318,17 +326,29 @@ public final class FrameDanmakuView extends FrameLayout {
             return;
         }
         PlaybackSource src = source;
+        boolean playing = false;
         if (src != null) {
             try {
                 long pos = src.positionMs();
-                boolean playing = src.isPlaying();
+                playing = src.isPlaying();
                 float speed = src.speed();
                 long ns = System.nanoTime();
                 run("sample", () -> engine.onSample(pos, playing, speed, ns));
             } catch (Throwable ignored) {
             }
         }
-        postDelayed(sampleTask, engine.waitingForStart ? START_SAMPLE_INTERVAL_MS : SAMPLE_INTERVAL_MS);
+        if (playing) {
+            pausedConfirmSamples = 0;
+            postDelayed(sampleTask, engine.waitingForStart ? START_SAMPLE_INTERVAL_MS : SAMPLE_INTERVAL_MS);
+        } else if (pausedConfirmSamples > 0) {
+            // 暂停/seek 后的有限确认采样（100ms 一次，最多 12 次）
+            pausedConfirmSamples--;
+            postDelayed(sampleTask, 100L);
+        } else {
+            // 暂停且落点已确认：停采样。恢复播放、seek、重新可见、切集加载
+            // 都会经 sampleSoon 唤醒；缓冲恢复经状态变化 startIfReady→notifyPlay 唤醒。
+            sampling = false;
+        }
     }
 
     // ------------------------------------------------------------------ 窗口模式

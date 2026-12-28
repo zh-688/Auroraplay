@@ -64,6 +64,8 @@ public class DanmuLoadController implements DanmuController {
     private final Runnable playbackSample = this::samplePlayback;
     private boolean samplingPlayback;
     private int sampledClockGeneration;
+    /** 暂停后还允许的确认采样次数：seek 落点确认完就停，不再 100ms 无限采样 */
+    private int pausedConfirmSamples;
 
     public DanmuLoadController(MyVideoView videoView, DanmuStateListener controller, DanmakuView danmuView) {
         this.videoView = videoView;
@@ -76,9 +78,13 @@ public class DanmuLoadController implements DanmuController {
             this.videoView.setDanmuView(this.danmuView);
             this.videoView.setDanmuSeekListener(this::onDanmuSeek);
             this.videoView.setDanmuPlaybackListener(new MyVideoView.DanmuPlaybackListener() {
-                @Override public void onDanmuPlay() { samplePlaybackSoon(); }
+                @Override public void onDanmuPlay() {
+                    pausedConfirmSamples = 0;
+                    samplePlaybackSoon();
+                }
                 @Override public void onDanmuPause() {
                     playbackClock.pause(System.nanoTime());
+                    pausedConfirmSamples = Math.max(pausedConfirmSamples, 2);
                     samplePlaybackSoon();
                 }
                 @Override public void onDanmuSpeed(float speed) {
@@ -511,6 +517,8 @@ public class DanmuLoadController implements DanmuController {
         long targetPosition = Math.max(0, position);
         playbackClock.seek(targetPosition, System.nanoTime());
         sampledClockGeneration = playbackClock.generation();
+        // 暂停 seek 的落点要靠随后几次采样确认，给有限次，确认完就停
+        pausedConfirmSamples = 12;
         samplePlaybackSoon();
         // WS 实时弹幕只管"现在"，seek 后无需重载任何数据，也不能置 pendingPrepare
         if (liveMode) {
@@ -588,6 +596,7 @@ public class DanmuLoadController implements DanmuController {
 
     private void stopPlaybackSampling() {
         samplingPlayback = false;
+        pausedConfirmSamples = 0;
         playbackHandler.removeCallbacks(playbackSample);
     }
 
@@ -610,7 +619,18 @@ public class DanmuLoadController implements DanmuController {
             }
         }
         sampledClockGeneration = generation;
-        if (samplingPlayback) playbackHandler.postDelayed(playbackSample, 100L);
+        if (!samplingPlayback) return;
+        if (playing) {
+            pausedConfirmSamples = 0;
+            playbackHandler.postDelayed(playbackSample, 100L);
+        } else if (pausedConfirmSamples > 0) {
+            pausedConfirmSamples--;
+            playbackHandler.postDelayed(playbackSample, 100L);
+        } else {
+            // 暂停且落点已确认：停 100ms 采样。恢复播放、seek、状态变化
+            // （startIfReady）都会经 samplePlaybackSoon 唤醒；缓冲恢复同理。
+            samplingPlayback = false;
+        }
     }
 
     private boolean isVideoReady() {

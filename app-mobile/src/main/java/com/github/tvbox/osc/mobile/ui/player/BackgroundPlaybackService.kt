@@ -121,6 +121,18 @@ internal class BackgroundPlaybackService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val refresh = Runnable { refreshNotification() }
 
+    // 上次已发布给系统的快照：没变化就不重建通知/元数据/播放状态。
+    // 播放中进度由系统按 position+speed+更新时刻自行推算，不需要定时重发；
+    // 只在播放/暂停/seek/倍速/切集/时长变化等事件时刷新（见 refreshIfActive）。
+    private var hasSnapshot = false
+    private var snapshotTitle = ""
+    private var snapshotDuration = 0L
+    private var snapshotPlaying = false
+    private var snapshotBuffering = false
+    private var snapshotSpeed = 0f
+    private var snapshotPosition = 0L
+    private var snapshotActions = 0L
+
     override fun onCreate() {
         super.onCreate()
         synchronized(stateLock) {
@@ -167,7 +179,7 @@ internal class BackgroundPlaybackService : Service() {
             stopServiceNow(startId = startId, forceStop = action == ACTION_STOP)
             return START_NOT_STICKY
         }
-        refreshNotification()
+        refreshNotification(force = true)
         return START_NOT_STICKY
     }
 
@@ -175,6 +187,7 @@ internal class BackgroundPlaybackService : Service() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
+        hasSnapshot = false
         if (::mediaSession.isInitialized) {
             mediaSession.isActive = false
             mediaSession.release()
@@ -210,6 +223,7 @@ internal class BackgroundPlaybackService : Service() {
             lifecycle.onStoppedFromForeground()
         }
         mainHandler.removeCallbacks(refresh)
+        hasSnapshot = false
         if (wasForeground) {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         }
@@ -228,52 +242,86 @@ internal class BackgroundPlaybackService : Service() {
         }
     }
 
-    internal fun refreshFromOwner() {
+    internal fun refreshFromOwner(force: Boolean = false) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            refreshNotification()
+            refreshNotification(force)
+        } else if (force) {
+            mainHandler.post { refreshNotification(force = true) }
         } else {
             mainHandler.post(refresh)
         }
     }
 
-    private fun refreshNotification() {
+    private fun refreshNotification(force: Boolean = false) {
         mainHandler.removeCallbacks(refresh)
         if (!::mediaSession.isInitialized) return
         val inFg = synchronized(stateLock) { lifecycle.inForeground }
         if (!inFg) return
         val player = activePlayer() ?: return
+        val title = player.title
+        val duration = player.duration
+        val playing = player.playing
+        val buffering = player.buffering && !playing
+        val speed = player.speed
+        val position = player.position
         val actions = PlaybackStateCompat.ACTION_PLAY or
             PlaybackStateCompat.ACTION_PAUSE or
             PlaybackStateCompat.ACTION_PLAY_PAUSE or
-            (if (player.duration > 0) PlaybackStateCompat.ACTION_SEEK_TO else 0L) or
+            (if (duration > 0) PlaybackStateCompat.ACTION_SEEK_TO else 0L) or
             PlaybackStateCompat.ACTION_STOP or
             (if (previousEpisode != null) PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS else 0L) or
             (if (nextEpisode != null) PlaybackStateCompat.ACTION_SKIP_TO_NEXT else 0L)
-        mediaSession.setMetadata(
-            MediaMetadataCompat.Builder()
-                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, player.title)
-                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, player.duration)
-                .build(),
-        )
-        mediaSession.setPlaybackState(
-            PlaybackStateCompat.Builder()
-                .setActions(actions)
-                .setState(
-                    if (player.playing) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
-                    player.position,
-                    if (player.playing) 1f else 0f,
-                )
-                .build(),
-        )
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
-        // Activity 停止后 Compose 不再重组；系统媒体状态由服务自己同步。
-        // MediaSession 带 position+speed，系统会自行推算进度，不必每秒重建通知。
-        mainHandler.postDelayed(refresh, if (player.playing) 2_000L else 5_000L)
+        val metadataChanged = !hasSnapshot || title != snapshotTitle || duration != snapshotDuration
+        val notificationChanged = metadataChanged || playing != snapshotPlaying ||
+            buffering != snapshotBuffering
+        // 播放中位置变化不算变化：系统按上次锚点+倍速自行推算。暂停/seek（force）/
+        // 倍速/状态/可用动作变化才重发播放状态，暂停和播放都不再定时重建。
+        val stateChanged = force || !hasSnapshot || playing != snapshotPlaying ||
+            buffering != snapshotBuffering || speed != snapshotSpeed ||
+            actions != snapshotActions || (!playing && position != snapshotPosition)
+        if (!metadataChanged && !notificationChanged && !stateChanged) return
+        if (metadataChanged) {
+            mediaSession.setMetadata(
+                MediaMetadataCompat.Builder()
+                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
+                    .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, duration)
+                    .build(),
+            )
+        }
+        if (stateChanged) {
+            mediaSession.setPlaybackState(
+                PlaybackStateCompat.Builder()
+                    .setActions(actions)
+                    .setState(
+                        when {
+                            playing -> PlaybackStateCompat.STATE_PLAYING
+                            buffering -> PlaybackStateCompat.STATE_BUFFERING
+                            else -> PlaybackStateCompat.STATE_PAUSED
+                        },
+                        position,
+                        // 实际倍速（含长按临时倍速），系统据此推算进度；旧版写死 1f，
+                        // 2 倍速时通知进度必然越走越慢、靠定时重建硬掰回来
+                        if (playing) speed else 0f,
+                    )
+                    .build(),
+            )
+            snapshotPosition = position
+        }
+        if (notificationChanged) {
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+        }
+        hasSnapshot = true
+        snapshotTitle = title
+        snapshotDuration = duration
+        snapshotPlaying = playing
+        snapshotBuffering = buffering
+        snapshotSpeed = speed
+        snapshotActions = actions
     }
 
     private fun updatePlayback(action: () -> Unit) {
         action()
-        refreshNotification()
+        refreshNotification(force = true)
     }
 
     private fun stopPlayback() {
@@ -286,7 +334,8 @@ internal class BackgroundPlaybackService : Service() {
 
     private fun buildNotification(): Notification {
         val player = activePlayer()
-        val playing = player?.playing == true
+        // 缓冲中不是暂停：图标给暂停、通知保持 ongoing，免得被划掉误停
+        val playing = player?.playing == true || player?.buffering == true
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(player?.title?.substringBefore(" · ").orEmpty().ifBlank { "正在播放" })
@@ -336,6 +385,8 @@ internal class BackgroundPlaybackService : Service() {
             val owner: Any,
             val currentTitle: () -> String,
             val isPlaying: () -> Boolean,
+            val isBuffering: () -> Boolean,
+            val currentSpeed: () -> Float,
             val currentDuration: () -> Long,
             val currentPosition: () -> Long,
             val play: () -> Unit,
@@ -345,9 +396,11 @@ internal class BackgroundPlaybackService : Service() {
         ) {
             val title get() = currentTitle()
             val playing get() = isPlaying()
+            val buffering get() = isBuffering()
+            val speed get() = currentSpeed()
             val duration get() = currentDuration()
             val position get() = currentPosition()
-            fun togglePlay() { if (playing) pause() else play() }
+            fun togglePlay() { if (playing || buffering) pause() else play() }
         }
 
         private const val TAG = "BackgroundPlaybackSvc"
@@ -371,9 +424,12 @@ internal class BackgroundPlaybackService : Service() {
             val nextTarget = Target(
                 owner = session,
                 currentTitle = { session.title },
-                isPlaying = { session.playing },
-                currentDuration = { session.duration },
-                currentPosition = { session.position },
+                // 实时值，不依赖 1s ticker（暂停/后台时 ticker 可能已停）
+                isPlaying = { session.livePlaying },
+                isBuffering = { session.liveBuffering },
+                currentSpeed = { session.effectiveSpeed },
+                currentDuration = { session.liveDurationMs },
+                currentPosition = { session.livePositionMs },
                 play = session::play,
                 pause = session::pause,
                 seekTo = session::seekTo,
@@ -402,7 +458,7 @@ internal class BackgroundPlaybackService : Service() {
             }
             when (decision) {
                 BackgroundServiceStateMachine.StartDecision.REFRESH_RUNNING -> {
-                    running?.refreshFromOwner()
+                    running?.refreshFromOwner(force = true)
                 }
                 BackgroundServiceStateMachine.StartDecision.WAIT_FOR_PENDING_START -> Unit
                 BackgroundServiceStateMachine.StartDecision.START_FOREGROUND_SERVICE -> {
@@ -425,6 +481,19 @@ internal class BackgroundPlaybackService : Service() {
                     }
                 }
             }
+        }
+
+        /**
+         * 会话事件（状态变化/切集/seek/倍速）时刷新通知；服务没在跑、
+         * 或当前目标不是这个会话时是空操作。force 用于 seek 后重锚进度。
+         * 服务尚未创建（pending start）时不丢：onStartCommand 会强制刷新一次。
+         */
+        fun refreshIfActive(session: PlayerSession, force: Boolean = false) {
+            val running = synchronized(stateLock) {
+                if (target?.owner !== session) return
+                service
+            }
+            running?.refreshFromOwner(force)
         }
 
         fun disable(context: Context, session: PlayerSession) {

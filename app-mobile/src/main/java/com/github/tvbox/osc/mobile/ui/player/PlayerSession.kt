@@ -155,18 +155,51 @@ class PlayerSession(context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private val watchTimer = PlaybackWatchTimer()
     private var watchTimeActive = false
+    /** 前台有可见的进度/OSD 表面（控件/播放参数/屏显/迷你进度），由 PlayerHost 上报 */
+    private var uiRefreshVisible = false
+    /** Activity 是否在前台（ON_START/ON_STOP）；小窗期间仍是 STARTED，不算切后台 */
+    private var foreground = true
     private val ticker = object : Runnable {
         override fun run() {
             updateWatchTime()
             syncProgress()
-            // 会话还在（未结束/未出错）就持续轮询，不依赖 playing，防止状态卡死；
-            // 统一 1s 轮询（进度、播放参数、片头片尾、网速），省电且够用。
-            val state = videoView.currentPlayState
-            val alive = state != VideoView.STATE_IDLE &&
-                state != VideoView.STATE_ERROR &&
-                state != VideoView.STATE_PLAYBACK_COMPLETED
-            if (alive) main.postDelayed(this, 1_000L)
+            scheduleTicker()
         }
+    }
+
+    /**
+     * 1s ticker 门控。播放中（前台/后台播放/小窗）与准备/缓冲期照常跑：片尾自动
+     * 下一集、历史检查点、观看时长、状态自愈都靠它。暂停时只有前台且控件/播放
+     * 参数/屏显/迷你进度可见才跑（刷新缓冲百分比与网速）；暂停且 OSD 不可见、
+     * 或切后台且没在播时停，不再每秒空转。恢复靠状态变化/回前台/界面重新可见时
+     * [kickTicker] 立即补跑一拍再按门控决定去留。
+     */
+    private fun scheduleTicker() {
+        main.removeCallbacks(ticker)
+        val state = videoView.currentPlayState
+        val alive = state != VideoView.STATE_IDLE &&
+            state != VideoView.STATE_ERROR &&
+            state != VideoView.STATE_PLAYBACK_COMPLETED
+        if (!alive) return
+        val advancing = videoView.isPlaying ||
+            state == VideoView.STATE_PREPARING ||
+            state == VideoView.STATE_BUFFERING
+        if (advancing || (foreground && uiRefreshVisible)) {
+            main.postDelayed(ticker, 1_000L)
+        }
+    }
+
+    /** 立即同步一拍，之后由 ticker 自己按门控决定是否继续 */
+    private fun kickTicker() {
+        main.removeCallbacks(ticker)
+        main.post(ticker)
+    }
+
+    /** PlayerHost 上报进度/OSD 表面显隐；变可见时立刻补一拍，免得数值停在旧值 */
+    fun setUiRefreshVisible(visible: Boolean) {
+        if (uiRefreshVisible == visible) return
+        uiRefreshVisible = visible
+        if (visible && foreground) kickTicker() else scheduleTicker()
     }
 
     var title by mutableStateOf("")
@@ -505,12 +538,10 @@ class PlayerSession(context: Context) {
                 // （切集/搜索/自动匹配都是），pendingPrepare 要等到真正播放才开始，
                 // 这里不补刀的话弹幕永远出不来
                 danmuController?.startIfReady()
-                // ticker 只要会话还活着就一直跑，任何状态失同步 1s 内自愈
-                main.removeCallbacks(ticker)
-                val alive = state != VideoView.STATE_IDLE &&
-                    state != VideoView.STATE_ERROR &&
-                    state != VideoView.STATE_PLAYBACK_COMPLETED
-                if (alive) main.post(ticker)
+                // 状态变化立即补一拍同步，之后按门控决定是否继续 1s 轮询；
+                // 后台通知也只在状态变化时刷新，不再靠定时重建
+                kickTicker()
+                BackgroundPlaybackService.refreshIfActive(this@PlayerSession)
             }
         })
         ContextCompat.registerReceiver(
@@ -523,6 +554,16 @@ class PlayerSession(context: Context) {
 
     /** 快进快退步长，毫秒（设置 → 播放设置） */
     val seekStepMs: Long get() = PlaybackPrefs.seekStep * 1000L
+
+    /** 后台通知/MediaSession 读实时值，不依赖 1s ticker 是否在跑 */
+    internal val livePositionMs: Long get() = videoView.currentPosition.coerceAtLeast(0L)
+    internal val liveDurationMs: Long get() = videoView.duration.coerceAtLeast(0L)
+    internal val livePlaying: Boolean get() = videoView.isPlaying
+    internal val liveBuffering: Boolean
+        get() = videoView.currentPlayState == VideoView.STATE_BUFFERING ||
+            videoView.currentPlayState == VideoView.STATE_PREPARING
+    /** 当前实际倍速（含长按临时倍速），系统按它推算通知进度 */
+    internal val effectiveSpeed: Float get() = if (boostActive) longPressSpeed else speed
 
     fun skipBack() = skip(-seekStepMs)
 
@@ -685,8 +726,9 @@ class PlayerSession(context: Context) {
         repeat = runCatching {
             RepeatMode.valueOf(Hawk.get<String>(HawkKeys.PLAY_REPEAT, RepeatMode.Order.name))
         }.getOrDefault(RepeatMode.Order)
-        main.removeCallbacks(ticker)
-        main.post(ticker)
+        kickTicker()
+        // 切集/换片标题变了，后台通知立刻跟上（服务没在跑时是空操作）
+        BackgroundPlaybackService.refreshIfActive(this)
     }
 
     /**
@@ -788,34 +830,50 @@ class PlayerSession(context: Context) {
     fun togglePlay() {
         pauseOnPrepared = false
         videoView.setMute(muted)
-        if (videoView.isPlaying) videoView.pause() else videoView.start()    }
+        if (videoView.isPlaying) videoView.pause() else videoView.start()
+        kickTicker()
+    }
 
     fun play() {
         pauseOnPrepared = false
         videoView.setMute(muted)
         if (!videoView.isPlaying) videoView.start()
+        kickTicker()
     }
 
     fun pause() {
         pauseOnPrepared = false
         if (videoView.isPlaying) videoView.pause()
+        kickTicker()
     }
 
     /** 切到后台（且没开后台播放、没进小窗）时暂停，回前台接着播 */
     private var pausedByBackground = false
 
     fun onBackground() {
+        foreground = false
         // Background audio and picture-in-picture keep counting while actually playing.
         updateWatchTime(flush = true)
-        if (backgroundPlayback || !videoView.isPlaying) return
+        if (backgroundPlayback || !videoView.isPlaying) {
+            // 后台播放照常跑 ticker（片尾/历史/观看时长）；后台暂停则停掉，不空转
+            scheduleTicker()
+            return
+        }
         pausedByBackground = true
         pause()
+        // 停 ticker 前把位置/历史同步到暂停点，之后后台不再每秒醒
+        syncProgress()
+        scheduleTicker()
     }
 
     fun onForeground() {
-        if (!pausedByBackground) return
-        pausedByBackground = false
-        play()
+        foreground = true
+        if (pausedByBackground) {
+            pausedByBackground = false
+            play()
+        }
+        // 回前台立刻补一拍，进度/OSD 不停在切后台时的旧值
+        kickTicker()
     }
 
     fun toggleBackgroundPlayback() {
@@ -835,6 +893,8 @@ class PlayerSession(context: Context) {
         val target = if (duration > 0) ms.coerceIn(0L, duration) else ms
         seekPlayerTo(target)
         position = target
+        // 通知进度靠系统按锚点推算，seek 后必须重锚，否则通知进度停在旧位置
+        BackgroundPlaybackService.refreshIfActive(this, force = true)
     }
 
     fun skip(ms: Long) = seekTo(videoView.currentPosition + ms)
@@ -843,6 +903,7 @@ class PlayerSession(context: Context) {
         speed = value
         Hawk.put(HawkConfig.PLAY_SPEED, value)
         applyPlaybackSpeed()
+        BackgroundPlaybackService.refreshIfActive(this)
     }
 
     private fun applyPlaybackSpeed() {
@@ -1949,6 +2010,7 @@ class PlayerSession(context: Context) {
         if (active == boostActive) return
         boostActive = active
         applyPlaybackSpeed()
+        BackgroundPlaybackService.refreshIfActive(this)
         message = if (active) "${longPressSpeed}x 快进中" else ""
     }
 

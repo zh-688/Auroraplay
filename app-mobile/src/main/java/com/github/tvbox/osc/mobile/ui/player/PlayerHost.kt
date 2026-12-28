@@ -109,6 +109,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -239,11 +240,35 @@ fun PlayerHost(
             if (session.backgroundPlayback) BackgroundPlaybackService.disable(context, session)
         }
     }
+    // 上下集可用性变了（选集加载完/切集）同步 MediaSession 可用动作，
+    // 通知不再靠定时重建拾取这类变化
+    LaunchedEffect(session, hasPrev, hasNext) {
+        BackgroundPlaybackService.refreshIfActive(session)
+    }
     // 画中画进出：系统栏由系统接管，界面只留视频。
     // PipController.inPip 由 Activity 回调即时更新（变化时重启这里，控件立刻收起）；
-    // 轮询兜底多窗口等不回调的场景
+    // 轮询兜底多窗口等不回调的场景，但只在可能进出小窗时跑：已起播、前台
+    // （小窗期间 Activity 仍 STARTED）、且在播或已在小窗。暂停在前台时进小窗
+    // 只靠按钮，回调会重启这里立即核对；切后台（非小窗）系统不会再进小窗，
+    // 停轮询，回前台时 effect 重启先核对一次再决定是否继续。
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var lifecycleStarted by remember(lifecycle) {
+        mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> lifecycleStarted = true
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> lifecycleStarted = false
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     val pipNow = PipController.inPip
-    LaunchedEffect(activity, pipNow) {
+    val playingNow = session.playing
+    LaunchedEffect(activity, pipNow, started, lifecycleStarted, playingNow) {
         while (true) {
             val inPip = pipNow || activity?.isInPictureInPictureMode == true
             if (inPip != pip) {
@@ -255,6 +280,7 @@ fun PlayerHost(
                     locked = false
                 }
             }
+            if (!started || !lifecycleStarted || (!playingNow && !inPip)) break
             delay(1000)
         }
     }
@@ -287,7 +313,6 @@ fun PlayerHost(
     val enterPip: () -> Unit = { PipController.enter(context) }
 
     // 退到后台：没开后台播放就暂停（小窗里 Activity 不会 STOP，照常播）
-    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, session) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
@@ -352,6 +377,22 @@ fun PlayerHost(
     var chromeSettling by remember { mutableStateOf(false) }
     val chromeFormMismatch = chromeSettledForm != fullscreen
     val chromeHidden = chromeSettling || chromeFormMismatch || chromeSuppressed
+    // 暂停时 1s ticker 只为可见的进度/OSD 表面跑：控件（进度条）、播放参数、
+    // 屏显标题/进度/网速（纯时间项靠自己的时钟，不需要 ticker）、迷你进度。
+    // 详情小窗与全屏共用这一处判定；锁定/小窗/形态切换藏匿期都不算可见。
+    val tickerUiVisible = started && !pip && !chromeHidden && (
+        (controls && !locked) ||
+            (!locked && PlaybackPrefs.paramsOsdOn) ||
+            (!controls && !locked && (session.osdTitle || session.osdProgress || session.osdSpeed)) ||
+            showPlayerMiniProgress(
+                session.bottomProgress, fullscreen,
+                controls && !locked && !chromeHidden, pip, session.duration,
+            )
+        )
+    SideEffect { session.setUiRefreshVisible(tickerUiVisible) }
+    DisposableEffect(session) {
+        onDispose { session.setUiRefreshVisible(false) }
+    }
     LaunchedEffect(fullscreen) {
         if (!fullscreen) locked = false
         if (!chromeFormMismatch) {
@@ -2473,7 +2514,8 @@ private fun PlaybackParamsOsd(
 @Composable
 private fun OsdCorners(session: PlayerSession, safeInsets: WindowInsets) {
     val size = session.osdFontSize.sp
-    val clock = rememberClock(withSeconds = true)
+    // 时间项关着（包括四项全关）就不起每秒时钟；开着也只在前台醒（见 rememberClock）
+    val clock = rememberClock(withSeconds = true, enabled = session.osdTime)
     val pad = 12.dp
     // 四项各选角落（更多设置 → 屏显逐项设置）；同角多项按标题/时间/进度/网速
     // 固定顺序堆叠，右角整块与文字都右对齐。默认即原四角分散布局。
@@ -2572,9 +2614,27 @@ private fun osdDisplayTitle(title: String): String {
 // ---------------------------------------------------------------- 工具
 
 @Composable
-internal fun rememberClock(withSeconds: Boolean = false): String {
+internal fun rememberClock(withSeconds: Boolean = false, enabled: Boolean = true): String {
     var text by remember { mutableStateOf("") }
-    LaunchedEffect(withSeconds) {
+    // 切后台停醒：组合还挂着但界面看不见，每秒/每分钟醒一次纯属空转；
+    // 回前台 effect 重启立刻刷新，不停在旧时间。小窗期间仍 STARTED，照常走。
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var lifecycleStarted by remember(lifecycle) {
+        mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> lifecycleStarted = true
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> lifecycleStarted = false
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(withSeconds, enabled, lifecycleStarted) {
+        if (!enabled || !lifecycleStarted) return@LaunchedEffect
         val format = SimpleDateFormat(if (withSeconds) "HH:mm:ss" else "HH:mm", Locale.getDefault())
         while (true) {
             val now = System.currentTimeMillis()
@@ -2592,7 +2652,24 @@ internal fun rememberClock(withSeconds: Boolean = false): String {
 internal fun rememberBatteryLevel(): Int {
     val context = LocalContext.current
     var level by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(Unit) {
+    // 与时钟同门控：切后台停醒，回前台立刻重读
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var lifecycleStarted by remember(lifecycle) {
+        mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> lifecycleStarted = true
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> lifecycleStarted = false
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(lifecycleStarted) {
+        if (!lifecycleStarted) return@LaunchedEffect
         while (true) {
             val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             val raw = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
