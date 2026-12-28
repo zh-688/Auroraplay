@@ -158,6 +158,18 @@ private fun AboutHero(version: String) {
                 .background(scheme.primary.copy(alpha = 0.10f))
                 .padding(horizontal = 10.dp, vertical = 3.dp),
         )
+        Spacer(Modifier.height(6.dp))
+        // 静态文案，与 pyramid/build.gradle 的 Chaquopy/Python 配置同步；不为显示版本启动 Python 运行时（懒启动）。
+        Text(
+            "Python 3.13 · Chaquopy 17.2",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(scheme.onSurface.copy(alpha = 0.05f))
+                .padding(horizontal = 10.dp, vertical = 3.dp),
+        )
         Spacer(Modifier.height(10.dp))
         Text(
             "Android 手机与平板的原生媒体播放器",
