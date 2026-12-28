@@ -326,7 +326,8 @@ private fun HomeBody(
 
                     else -> {
                         // 切分类后台加载：旧网格原样留着不降不透明度（变淡后新数据
-                        // 到时恢复亮度会闪），不加加载提示，新数据到时条目淡入
+                        // 到时恢复亮度会闪），不加加载提示；新数据直接落位不做条目
+                        // 淡入——条目淡入叠封面交叉淡入会整屏透壁纸闪，只留封面一层
                         Box(Modifier.fillMaxSize()) {
                             HomeItemList(
                                 state = state,
@@ -363,7 +364,7 @@ internal fun HomeItemList(
     // 比例始终按源声明的走（手动切只换排版），条目自己带 style 时按条目
     val posterRatio = state.sourceStyle?.ratio?.takeIf { it > 0f } ?: POSTER_RATIO
     val oval = state.sourceStyle?.type.equals("oval", true)
-    // 网格不随分类销毁：切换加载中旧内容原样留着，新数据到时条目淡入并回顶部，不硬切闪屏
+    // 网格不随分类销毁：切换加载中旧内容原样留着，新数据直接落位并回顶部，不硬切闪屏
     var shownTypeId by remember { mutableStateOf(state.selectedTypeId) }
     LaunchedEffect(state.selectedTypeId, state.listSwitching) {
         if (!state.listSwitching) shownTypeId = state.selectedTypeId
@@ -493,7 +494,7 @@ private fun PosterGrid(
         gridItemsIndexed(state.items, key = { index, _ -> itemKeys[index] }) { index, item ->
             val itemOval = item.style?.type.equals("oval", true) ||
                 (item.style == null && oval)
-            RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = AppMotion.microSpec(), placementSpec = null, fadeOutSpec = null)) {
+            RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
                 PosterCard(
                     item,
                     // oval holder 始终按 1:1 裁切，不能沿用海报比例导致椭圆。
@@ -536,7 +537,7 @@ private fun BannerGrid(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         gridItemsIndexed(state.items, key = { index, _ -> itemKeys[index] }) { index, item ->
-            RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = AppMotion.microSpec(), placementSpec = null, fadeOutSpec = null)) {
+            RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
                 BannerCard(item, onClick = { onItemTap(item) }, onLongClick = { onItemLongPress(item) })
             }
         }
@@ -573,7 +574,7 @@ private fun CardList(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             gridItemsIndexed(state.items, key = { index, _ -> itemKeys[index] }) { index, item ->
-                RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = AppMotion.microSpec(), placementSpec = null, fadeOutSpec = null)) { itemContent(item) }
+                RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) { itemContent(item) }
             }
             if (state.loadingMore) {
                 item(span = { GridItemSpan(maxLineSpan) }) { LoadingMoreRow() }
