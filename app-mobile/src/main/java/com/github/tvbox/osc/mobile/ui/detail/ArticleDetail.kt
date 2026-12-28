@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.detail
 
+import com.github.tvbox.osc.mobile.ui.anim.ClearDialogDim
+
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import com.github.tvbox.osc.mobile.ui.adaptive.readableWidth
 import androidx.compose.animation.AnimatedVisibility
@@ -269,6 +271,7 @@ fun ArticleImageViewer(url: String, alt: String, onDismiss: () -> Unit) {
         onDismissRequest = { closing = true },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+            ClearDialogDim()
         AnimatedVisibility(
             visible = visible,
             enter = AppMotion.scrimEnter(),

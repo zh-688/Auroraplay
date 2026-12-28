@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LiveTv
@@ -35,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,12 +46,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.tvbox.osc.mobile.data.HomeTopAction
+import com.github.tvbox.osc.mobile.data.HomeTopBarPrefs
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperSurface
 
 /** 顶栏高度，不含状态栏 */
 val TopBarHeight = 56.dp
 
-/** 顶栏：接口入口 + 站源名 + 搜索/历史/收藏。 */
+/** 顶栏：接口入口 + 站源名 + 右上角按钮（搜索/历史/收藏/自定义站源，顺序显隐可在主题与外观里配）。 */
 @Composable
 fun HomeTopBar(
     sourceName: String,
@@ -60,6 +64,7 @@ fun HomeTopBar(
     onSearch: () -> Unit,
     onHistory: () -> Unit = {},
     onFavorite: () -> Unit = {},
+    onCustomSource: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
@@ -132,39 +137,27 @@ fun HomeTopBar(
                 modifier = Modifier.basicMarquee(velocity = 30.dp),
             )
         }
-        // 三图标统一 40x40 点击区（图标 24 居中），中心距与原 24+16 间距一致
-        Box(
-            Modifier.size(40.dp).clickable(onClick = onSearch),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.Search,
-                contentDescription = "搜索",
-                tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-        Box(
-            Modifier.size(40.dp).clickable(onClick = onHistory),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.History,
-                contentDescription = "播放历史",
-                tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-        Box(
-            Modifier.size(40.dp).clickable(onClick = onFavorite),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.FavoriteBorder,
-                contentDescription = "我的收藏",
-                tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp),
-            )
+        // 右上角按钮按配置顺序/显隐渲染，统一 40x40 点击区（图标 24 居中）
+        val topOrder by HomeTopBarPrefs.order.collectAsStateWithLifecycle()
+        val topHidden by HomeTopBarPrefs.hidden.collectAsStateWithLifecycle()
+        HomeTopBarPrefs.visible(topOrder, topHidden).forEach { action ->
+            val (icon, description, onClick) = when (action) {
+                HomeTopAction.SEARCH -> Triple(Icons.Rounded.Search, "搜索", onSearch)
+                HomeTopAction.HISTORY -> Triple(Icons.Rounded.History, "播放历史", onHistory)
+                HomeTopAction.FAVORITE -> Triple(Icons.Rounded.FavoriteBorder, "我的收藏", onFavorite)
+                HomeTopAction.CUSTOM_SOURCE -> Triple(Icons.Rounded.Extension, "自定义站源", onCustomSource)
+            }
+            Box(
+                Modifier.size(40.dp).clickable(onClick = onClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = description,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
     }
 }

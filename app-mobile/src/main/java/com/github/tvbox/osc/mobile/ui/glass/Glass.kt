@@ -130,7 +130,7 @@ fun LiquidGlass(
 /**
  * 弹窗容器玻璃底（居中弹窗/底部弹层/菜单共用）：弹窗是独立 Window，Haze
  * 采样不到后面的壁纸，做不了真模糊，改半透明复合底跟壁纸同色——壁纸激活时
- * 先铺 [wallpaperDialogScrim] 半透明黑/白罩（82%）压住背后页面、只透壁纸色调，再叠页面
+ * 先铺 [wallpaperDialogScrim] 半透明黑/白罩（明暗度可调，默认 82%）压住背后页面、只透壁纸色调，再叠页面
  * 玻璃面同数值的 [wallpaperGlassBrush] 渐变与 [wallpaperGlassBorder] 1dp
  * 细描边；文字走 DialogGlassOverlay 的壁纸文字色，不再是白色实底黑字。
  * 无壁纸时 scrim 与 brush 都回退 [solid] 全不透明，结果与原实底一致。

@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.anim.ClearDialogDim
+
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import com.github.tvbox.osc.mobile.ui.EmptyState
 
@@ -604,6 +606,7 @@ internal fun EpisodeNameOverlay(label: String, name: String, onDismiss: () -> Un
         onDismissRequest = { closeSignal++ },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+            ClearDialogDim()
         EpisodeNameCard(label, name, onDismiss, closeSignal)
     }
 }

@@ -248,12 +248,16 @@ fun DialogGlassOverlay(content: @Composable () -> Unit) {
 }
 
 /** 弹窗容器玻璃罩：壁纸激活时半透明黑（浅字）/白（深字），让背后壁纸透出同色；
- * 无壁纸回退 [fallback] 实色。alpha 0.82 与遮罩 dim 0.45 叠加，背后页面文字基本透不出，只留壁纸色调。 */
+ * 无壁纸回退 [fallback] 实色。不透明度由「主题与外观 → 弹窗背景」明暗度滑轨
+ * 控制（DialogGlassPrefs，默认 0.82），弹窗/底部弹层/菜单共用一处生效；
+ * 背景压暗已去掉，背后页面亮度只受这层罩影响。 */
 @Composable
 fun wallpaperDialogScrim(fallback: Color): Color {
     val state by WallpaperStore.state.collectAsStateWithLifecycle()
+    val alpha by com.github.tvbox.osc.mobile.data.DialogGlassPrefs.alpha
+        .collectAsStateWithLifecycle()
     return if (state.isActive) {
-        if (state.useLightText) Color.Black.copy(alpha = 0.82f) else Color.White.copy(alpha = 0.82f)
+        if (state.useLightText) Color.Black.copy(alpha = alpha) else Color.White.copy(alpha = alpha)
     } else fallback
 }
 

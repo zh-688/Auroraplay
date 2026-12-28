@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.detail
 
+import com.github.tvbox.osc.mobile.ui.anim.ClearDialogDim
+
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import com.github.tvbox.osc.mobile.ui.theme.detailTitleFontSize
@@ -847,6 +849,7 @@ fun DetailScreen(
             onDismissRequest = { posterOpen = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
+            ClearDialogDim()
             AnimatedVisibility(
                 visible = posterVisible,
                 enter = AppMotion.scrimEnter(),
@@ -1476,6 +1479,7 @@ private fun IntroDetailSheet(
             onDismissRequest = dismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
+            ClearDialogDim()
             DetailDialogNavBar(navAppearanceLight)
             Box(Modifier.fillMaxSize()) {
                 // 遮罩透明不压暗（同大面板 afcef97），只保留点空白关闭
@@ -1522,6 +1526,7 @@ private fun IntroDetailSheet(
             onDismissRequest = dismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
+            ClearDialogDim()
             DetailDialogNavBar(navAppearanceLight)
             Box(Modifier.fillMaxSize()) {
                 Box(

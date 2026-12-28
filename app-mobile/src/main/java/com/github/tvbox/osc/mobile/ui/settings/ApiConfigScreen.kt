@@ -119,6 +119,9 @@ fun ApiConfigScreen(
     onBack: () -> Unit,
     onApplied: () -> Unit,
     vm: ApiConfigViewModel = viewModel(),
+    // 首页右上角「自定义站源」直达：信号递增时自动打开自定义站源管理弹层
+    openCustomSourcesSignal: Int = 0,
+    onCustomSourcesOpened: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -140,6 +143,13 @@ fun ApiConfigScreen(
     var cardHeight by remember { mutableIntStateOf(0) }
     var showCustomSourceDialog by remember { mutableStateOf(false) }
     var showCustomSourcesDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(openCustomSourcesSignal) {
+        if (openCustomSourcesSignal > 0) {
+            showCustomSourcesDialog = true
+            // 信号消费即清零，之后从设置正常进接口配置不再自动弹
+            onCustomSourcesOpened()
+        }
+    }
     var storagePrompt by remember { mutableStateOf<StoragePermissionPrompt?>(null) }
 
     /** 已授权直接做；未授权先弹窗说明，去授权回来自动继续，取消/没授权则回调收尾。 */

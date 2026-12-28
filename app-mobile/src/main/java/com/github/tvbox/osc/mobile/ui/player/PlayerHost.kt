@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.anim.ClearDialogDim
+
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -616,6 +618,7 @@ fun PlayerHost(
                     decorFitsSystemWindows = false,
                 ),
             ) {
+            ClearDialogDim()
                 Box(Modifier.fillMaxSize().zIndex(3f)) { sheetContent() }
             }
         } else {

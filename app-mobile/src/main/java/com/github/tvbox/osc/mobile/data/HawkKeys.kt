@@ -70,6 +70,13 @@ object HawkKeys {
     // 字幕内容页自动定位当前句开关（SubtitleContentList 读写）
     const val SUB_CONTENT_AUTO_LOCATE = "mobile_sub_content_auto_locate"
 
+    // 首页右上角按钮顺序/隐藏（HomeTopBarPrefs 读写，逗号分隔的 HomeTopAction.key）
+    const val HOME_TOP_BAR_ORDER = "mobile_home_top_bar_order"
+    const val HOME_TOP_BAR_HIDDEN = "mobile_home_top_bar_hidden"
+
+    // 弹窗玻璃背景明暗度 0–1（DialogGlassPrefs 读写，默认 0.82）
+    const val DIALOG_GLASS_ALPHA = "mobile_dialog_glass_alpha"
+
     // 播放模式 / 弹幕偏移 / 壳子弹幕地址
     const val PLAY_REPEAT = "mobile_play_repeat"
     const val DANMAKU_OFFSET = "mobile_danmaku_offset"

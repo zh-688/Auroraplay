@@ -41,11 +41,19 @@ import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.BrightnessHigh
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -75,6 +83,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.github.tvbox.osc.mobile.data.DialogGlassPrefs
+import com.github.tvbox.osc.mobile.data.HomeTopAction
+import com.github.tvbox.osc.mobile.data.HomeTopBarPrefs
 import com.github.tvbox.osc.mobile.ui.component.ColorPickerDialog
 import com.github.tvbox.osc.mobile.ui.component.HueStops
 import com.github.tvbox.osc.mobile.ui.theme.AccentPresets
@@ -103,7 +114,7 @@ fun themeSubtitle(config: ThemeConfig): String {
 }
 
 /** 主题设置的二级页：枢纽页只放分组入口，细项都在各自页面里（同播放设置） */
-private enum class ThemeSection { Hub, Appearance, Color, Layout, Motion, Share }
+private enum class ThemeSection { Hub, Appearance, Color, Layout, Motion, HomeTop, Dialog, Share }
 
 /**
  * 主题与外观：枢纽（界面与外观 / 配色 / 字号与间距 / 动效与反馈 / 分享主题）+ 二级页。
@@ -123,6 +134,10 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
     var pickerInitial by remember { mutableStateOf<Int?>(null) }
     var scenePicker by remember { mutableStateOf<MotionScene?>(null) }
     var showImport by remember { mutableStateOf(false) }
+    var showDialogPreview by remember { mutableStateOf(false) }
+    val homeTopOrder by HomeTopBarPrefs.order.collectAsStateWithLifecycle()
+    val homeTopHidden by HomeTopBarPrefs.hidden.collectAsStateWithLifecycle()
+    val dialogAlpha by DialogGlassPrefs.alpha.collectAsStateWithLifecycle()
     var showReset by remember { mutableStateOf(false) }
 
     var section by remember { mutableStateOf(ThemeSection.Hub) }
@@ -188,6 +203,20 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     iconColor = SettingsTint.Orange,
                     subtitle = "速度" + config.motion.label + " · 触感" + (if (config.haptics) "开" else "关"),
                     onClick = { section = ThemeSection.Motion },
+                )
+                SettingsRow(
+                    title = "首页右上角",
+                    icon = Icons.Rounded.Home,
+                    iconColor = SettingsTint.Cyan,
+                    subtitle = HomeTopBarPrefs.summary(),
+                    onClick = { section = ThemeSection.HomeTop },
+                )
+                SettingsRow(
+                    title = "弹窗背景",
+                    icon = Icons.Rounded.BrightnessHigh,
+                    iconColor = SettingsTint.Indigo,
+                    subtitle = "明暗度 ${(dialogAlpha * 100).toInt()}% · 背景不压暗",
+                    onClick = { section = ThemeSection.Dialog },
                     divider = false,
                 )
             }
@@ -406,6 +435,92 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
 
         }
 
+        ThemeSection.HomeTop -> SettingsPage(
+            title = "首页右上角",
+            onBack = { section = ThemeSection.Hub },
+            aside = previewAside,
+        ) {
+        SettingsGroup(
+            "按钮",
+            footer = "开关控制显隐，上下箭头调整顺序，改完立即生效。" +
+                "自定义站源点开直达接口配置里的自定义站源管理。",
+        ) {
+            homeTopOrder.forEachIndexed { index, action ->
+                val icon = when (action) {
+                    HomeTopAction.SEARCH -> Icons.Rounded.Search
+                    HomeTopAction.HISTORY -> Icons.Rounded.History
+                    HomeTopAction.FAVORITE -> Icons.Rounded.FavoriteBorder
+                    HomeTopAction.CUSTOM_SOURCE -> Icons.Rounded.Extension
+                }
+                SettingsRow(
+                    title = action.label,
+                    icon = icon,
+                    divider = index != homeTopOrder.lastIndex,
+                    trailing = {
+                        IconButton(
+                            onClick = { HomeTopBarPrefs.move(action, -1) },
+                            enabled = index > 0,
+                        ) {
+                            Icon(Icons.Rounded.ArrowUpward, contentDescription = "上移${action.label}")
+                        }
+                        IconButton(
+                            onClick = { HomeTopBarPrefs.move(action, 1) },
+                            enabled = index < homeTopOrder.lastIndex,
+                        ) {
+                            Icon(Icons.Rounded.ArrowDownward, contentDescription = "下移${action.label}")
+                        }
+                        Switch(
+                            checked = action !in homeTopHidden,
+                            onCheckedChange = { HomeTopBarPrefs.setVisible(action, it) },
+                            colors = settingsSwitchColors(),
+                        )
+                    },
+                )
+            }
+        }
+        SettingsGroup("其他") {
+            SettingsRow(
+                title = "恢复默认",
+                subtitle = "搜索 · 播放历史 · 我的收藏 · 自定义站源，全部显示",
+                onClick = { HomeTopBarPrefs.reset() },
+                divider = false,
+            )
+        }
+        }
+
+        ThemeSection.Dialog -> SettingsPage(
+            title = "弹窗背景",
+            onBack = { section = ThemeSection.Hub },
+            aside = previewAside,
+        ) {
+        SettingsGroup(
+            "弹窗背景",
+            footer = "弹窗、底部弹层和菜单共用。背景压暗已去掉，背后页面保持原亮度；" +
+                "明暗度只在壁纸开启时生效，调低更透壁纸、调高更实。" +
+                "无壁纸时弹窗是主题实底，不受此值影响。",
+        ) {
+            SettingsBlock(title = "背景明暗度", hint = "0–100%，每步 1%，默认 82%", divider = false) {
+                SettingsStepper(
+                    title = "背景明暗度",
+                    value = (dialogAlpha * 100).toInt(),
+                    unit = "%",
+                    range = 0..100,
+                    onValueChange = { DialogGlassPrefs.set(it / 100f) },
+                    onReset = { DialogGlassPrefs.reset() },
+                    canReset = dialogAlpha != DialogGlassPrefs.DEFAULT_ALPHA,
+                )
+            }
+        }
+        SettingsGroup("预览") {
+            SettingsRow(
+                title = "预览弹窗",
+                subtitle = "点开看当前明暗度的实际效果",
+                onClick = { showDialogPreview = true },
+                divider = false,
+            )
+        }
+        }
+
         ThemeSection.Share -> SettingsPage(
             title = "分享主题",
             onBack = { section = ThemeSection.Hub },
@@ -435,6 +550,19 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
     val scene = rememberRetained(scenePicker)
     // 不包 BaseThemeOverlay：弹窗走 DialogGlassOverlay 壁纸同色玻璃，标题色随壁纸文字色，
     // 包实底覆写会把标题写死成浅色主题黑字，压在深色玻璃上看不清
+
+    AppAlertDialog(
+        visible = showDialogPreview,
+        onDismissRequest = { showDialogPreview = false },
+        title = { Text("弹窗预览") },
+        text = { Text("背景明暗度 ${(dialogAlpha * 100).toInt()}%，背后页面不压暗。") },
+        confirmButton = {
+            TextButton(
+                onClick = { showDialogPreview = false },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            ) { Text("知道了") }
+        },
+    )
     AppAlertDialog(
                 visible = scenePicker != null,
                 onDismissRequest = { scenePicker = null },

@@ -221,6 +221,8 @@ fun MobileRoot() {
     var homeSubPage by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showApiPicker by remember { mutableStateOf(false) }
+    // 首页右上角「自定义站源」直达信号：递增一次，接口配置页打开时自动弹出自定义站源管理
+    var openCustomSourcesSignal by remember { mutableIntStateOf(0) }
     var detailItem by remember { mutableStateOf<VodItem?>(null) }
     // 详情页的来路：从搜索结果/收藏/历史点进去的，返回时回那一页
     var detailOrigin by remember { mutableStateOf(Page.Tabs) }
@@ -817,6 +819,12 @@ fun MobileRoot() {
                                     navForward = true
                                     page = Page.Favorite
                                 },
+                                onCustomSource = {
+                                    apiVm.refresh()
+                                    openCustomSourcesSignal++
+                                    navForward = true
+                                    page = Page.ApiList
+                                },
                                 onEnsureSections = homeVm::ensureSections,
                                 onSubPageChanged = { homeSubPage = it },
                             )
@@ -930,6 +938,8 @@ fun MobileRoot() {
 
             Page.ApiList -> Box(Modifier.fillMaxSize()) {
                 ApiConfigScreen(
+                    openCustomSourcesSignal = openCustomSourcesSignal,
+                    onCustomSourcesOpened = { openCustomSourcesSignal = 0 },
                     onBack = {
                         navForward = false
                         page = Page.Tabs

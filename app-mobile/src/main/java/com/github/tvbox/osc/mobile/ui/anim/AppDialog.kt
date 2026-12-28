@@ -69,10 +69,27 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+
+/**
+ * 去掉 Dialog 窗口自带的背景压暗（dimAmount 置 0 并清 FLAG_DIM_BEHIND）：
+ * 弹窗整体背景不再压暗，背后页面保持原亮度。原生 Dialog 的详情/播放器
+ * 面板同样调用，与居中弹窗/底部弹层一致。
+ */
+@Composable
+fun ClearDialogDim() {
+    val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+    SideEffect {
+        dialogWindow?.let { window ->
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window.setDimAmount(0f)
+        }
+    }
+}
+
 /**
  * 全 App 统一的底部弹层外壳（批次2先行，批次3 复用同一文件）：
  * 照详情页简介面板写法——全屏 Dialog（decorFitsSystemWindows=false）、
- * 遮罩压暗 0.32（与居中弹窗同值，随进出渐变）+ 点空白/返回关闭、
+ * 遮罩透明不压暗 + 点空白/返回关闭、
  * AppMotion.sheetEnter/Exit 升起滑出、
  * 两段式挂载（先不可见挂载下一帧再 visible，关闭先播退出再回调卸载）。
  * 不用 ModalBottomSheet：Material 自带动画时长/遮罩变暗与 AppMotion 对不上，
@@ -100,11 +117,6 @@ fun AppBottomSheet(
         LaunchedEffect(Unit) {
             withFrameNanos { }
             if (!closing) visible = true
-        }
-        // 遮罩压暗随进出渐变，与居中弹窗 dim 0.45 同值，不瞬间变暗
-        val dim = remember { Animatable(0f) }
-        LaunchedEffect(visible) {
-            dim.animateTo(if (visible) 0.45f else 0f, AppMotion.spec())
         }
         val close: (after: () -> Unit) -> Unit = { after ->
             if (!closing) {
@@ -134,12 +146,12 @@ fun AppBottomSheet(
                         .isAppearanceLightNavigationBars = !scheme.onSurface.isDarkTone()
                 }
             }
+            ClearDialogDim()
             Box(Modifier.fillMaxSize()) {
-                // 遮罩压暗（透玻璃底时壁纸先被压一档）+ 点空白关闭
+                // 遮罩透明不压暗，只保留点空白关闭
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = dim.value))
                         .clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() },
@@ -212,7 +224,7 @@ fun rememberOpenEpoch(visible: Boolean): Int {
 /**
  * 全 App 统一的居中弹窗外壳（批次3）：直出直关的 Dialog 改走这里，
  * 进出都是 AppMotion 时长（320ms×动画倍率，关动画即时跟随）+ 淡入 + 0.96→1 缩放，
- * 遮罩 dim 随同一进度 0→0.45 渐变，不再瞬间变暗；关闭先播完退出动画才卸载。
+ * 背景不压暗（窗口 dim 清零）；关闭先播完退出动画才卸载。
  * 两段式挂载：visible 转 true 先以 progress=0 挂载、下一帧才动画到 1；
  * 转 false 动画回 0 后卸载。关闭期间整层拦截点击且忽略重复 dismiss，
  * 确认/取消回调在点击时已立即执行，这里只延迟视觉卸载。
@@ -251,15 +263,8 @@ fun AppDialog(
                     decorFitsSystemWindows = properties.decorFitsSystemWindows,
                 ),
             ) {
-                // 遮罩随进度渐变：dimAmount 每帧跟 progress 走，进出都不跳变
-                val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-                val dim = 0.45f * progress.value
-                SideEffect {
-                    dialogWindow?.let { window ->
-                        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                        window.setDimAmount(dim)
-                    }
-                }
+                // 背景不压暗：窗口 dim 清零，背后页面保持原亮度
+                ClearDialogDim()
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     // 全屏窗口没有「窗口外」，点空白关闭靠这层遮罩；内容层吞掉卡片内点击不透传
                     Box(

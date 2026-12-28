@@ -113,6 +113,7 @@ fun HomeScreen(
     onSearch: () -> Unit = {},
     onHistory: () -> Unit = {},
     onFavorite: () -> Unit = {},
+    onCustomSource: () -> Unit = {},
     onEnsureSections: () -> Unit = {},
     onSubPageChanged: (Boolean) -> Unit = {},
 ) {
@@ -153,6 +154,7 @@ fun HomeScreen(
                     onSearch = onSearch,
                         onHistory = onHistory,
                     onFavorite = onFavorite,
+                    onCustomSource = onCustomSource,
                 )
             }
         }
