@@ -575,20 +575,21 @@ fun SettingsRow(
         Box(
             Modifier
                 .weight(1f)
-                .heightIn(min = if (subtitle.isNullOrBlank()) 54.dp else 62.dp),
+                .heightIn(min = if (subtitle.isNullOrBlank()) 50.dp else 58.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             Row(
                 Modifier
                     .fillMaxWidth()
                     .alpha(if (enabled) 1f else 0.45f)
-                    .padding(end = 12.dp, top = 10.dp, bottom = 10.dp),
+                    .padding(end = 12.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f).padding(end = 10.dp)) {
                     Text(
                         title,
-                        fontSize = 15.sp,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Medium,
                         color = if (titleColor == Color.Unspecified) scheme.onSurface else titleColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -597,7 +598,7 @@ fun SettingsRow(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             subtitle,
-                            fontSize = 12.sp,
+                            fontSize = 12.5.sp,
                             lineHeight = 16.sp,
                             color = scheme.onSurfaceVariant,
                             maxLines = 3,
@@ -725,15 +726,15 @@ fun SettingsBlock(
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             if (title != null) {
-                Text(title, fontSize = 15.sp, color = scheme.onSurface)
+                Text(title, fontSize = 15.5.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
             }
             if (hint != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(hint, fontSize = 12.sp, lineHeight = 16.sp, color = scheme.onSurfaceVariant)
             }
-            if (title != null || hint != null) Spacer(Modifier.height(12.dp))
+            if (title != null || hint != null) Spacer(Modifier.height(10.dp))
             content()
         }
         if (divider) SettingsDivider()
@@ -853,7 +854,7 @@ fun SettingsChip(
                 shape,
             )
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -863,7 +864,7 @@ fun SettingsChip(
         }
         Text(
             label,
-            fontSize = 13.sp,
+            fontSize = 13.5.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) accent else scheme.onSurfaceVariant,
             maxLines = 1,
@@ -887,7 +888,7 @@ fun SettingsSlider(
     val scheme = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontSize = 14.sp, color = scheme.onSurface, modifier = Modifier.weight(1f))
+            Text(title, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface, modifier = Modifier.weight(1f))
             Text(
                 valueLabel,
                 fontSize = 13.sp,

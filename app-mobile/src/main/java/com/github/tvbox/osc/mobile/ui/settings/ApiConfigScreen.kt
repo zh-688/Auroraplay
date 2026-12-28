@@ -750,12 +750,12 @@ private fun ApiConfigCard(
     SettingsSurface(
         selected = current,
         onClick = onSelect,
-        modifier = modifier.padding(bottom = 10.dp),
+        modifier = modifier.padding(bottom = 8.dp),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SettingsIconTile(
@@ -776,8 +776,8 @@ private fun ApiConfigCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = line.name,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
                         color = scheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -795,7 +795,7 @@ private fun ApiConfigCard(
                         line.isUnsupported -> "已不支持的接口 · " + line.url
                         else -> line.url
                     },
-                    fontSize = 12.sp,
+                    fontSize = 12.5.sp,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.MiddleEllipsis,
@@ -899,7 +899,7 @@ private fun CustomSourcesManagerPage(
             color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
                 if (records.isEmpty()) {
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 40.dp),
@@ -922,7 +922,7 @@ private fun CustomSourcesManagerPage(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp),
                         contentPadding = PaddingValues(bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(reorderState.workingItems, key = { it.id }) { record ->
                             val dragging = reorderState.isDragging(record.id)
@@ -1064,7 +1064,7 @@ private fun CustomSourceRow(
         ),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 14.dp, bottom = 14.dp),
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -1082,28 +1082,27 @@ private fun CustomSourceRow(
             ) {
                 Text(badge, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     record.name,
                     color = scheme.onSurface,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.5.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "key · ${record.key}",
+                    if (isHttp) {
+                        record.apiUrl.orEmpty()
+                    } else {
+                        val fileName = record.path.substringAfterLast('/')
+                        val keyTail = record.key.takeLast(6)
+                        if (keyTail.isBlank()) fileName else "$fileName · key …$keyTail"
+                    },
                     color = scheme.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    if (isHttp) record.apiUrl.orEmpty() else record.path,
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
-                    fontSize = 11.sp,
+                    fontSize = 12.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1112,7 +1111,7 @@ private fun CustomSourceRow(
                     Text(
                         "ext · ${record.ext}",
                         color = scheme.primary,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
