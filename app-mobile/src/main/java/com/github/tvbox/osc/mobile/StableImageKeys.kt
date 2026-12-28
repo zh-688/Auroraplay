@@ -130,7 +130,7 @@ internal object ImageRetry : Interceptor {
     }
 
     private fun negativeResult(chain: Interceptor.Chain, why: String): ImageResult =
-        coil3.request.ErrorResult(null, java.io.IOException("image $why"), chain.request)
+        coil3.request.ErrorResult(null, chain.request, java.io.IOException("image $why"))
 
     private fun recordOutcome(key: String, host: String, result: ImageResult) {
         val now = android.os.SystemClock.elapsedRealtime()
