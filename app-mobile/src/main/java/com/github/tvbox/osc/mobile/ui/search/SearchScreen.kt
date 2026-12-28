@@ -458,7 +458,6 @@ private fun SourceRail(state: SearchUiState, vm: SearchViewModel, modifier: Modi
                 val selected = state.selectedTab == index
                 val isAll = key == SearchViewModel.ALL_SOURCE
                 val entry = if (isAll) null else state.entryOf(key)
-                val loading = !isAll && entry?.loading == true
                 val count = if (isAll) state.aggregated.size else entry?.items?.size ?: 0
                 Column(
                     Modifier
@@ -498,9 +497,6 @@ private fun SourceRail(state: SearchUiState, vm: SearchViewModel, modifier: Modi
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        if (loading) {
-                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = scheme.primary)
-                        }
                     }
                     if (count > 0) {
                         Text(
@@ -547,7 +543,8 @@ private fun ResultsContent(
     }
 
     when {
-        loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        // 已有结果直接展示，不再被整区加载圈盖住；还没结果才转圈
+        loading && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = scheme.onSurfaceVariant)
         }
         items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -864,7 +861,6 @@ private fun SourceTopBar(state: SearchUiState, vm: SearchViewModel, modifier: Mo
                 val selected = state.selectedTab == index
                 val isAll = key == SearchViewModel.ALL_SOURCE
                 val entry = if (isAll) null else state.entryOf(key)
-                val loading = !isAll && entry?.loading == true
                 val count = if (isAll) state.aggregated.size else entry?.items?.size ?: 0
                 Row(
                     Modifier
@@ -899,10 +895,7 @@ private fun SourceTopBar(state: SearchUiState, vm: SearchViewModel, modifier: Mo
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (loading) {
-                        Spacer(Modifier.width(8.dp))
-                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = scheme.primary)
-                    } else if (count > 0) {
+                    if (count > 0) {
                         Spacer(Modifier.width(8.dp))
                         Text(
                             "$count",
