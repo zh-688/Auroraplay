@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Palette
@@ -150,6 +151,30 @@ fun SettingsScreen(
                     },
                     onClick = onNavigationSetting,
                 )
+                SettingsRow(icon = Icons.Rounded.History, iconColor = SettingsTint.Cyan, title = "历史与收藏",
+                    value = LibraryDisplayPrefs.summary(), onClick = onLibrarySetting,
+                )
+                SettingsRow(icon = Icons.Rounded.Wallpaper, iconColor = SettingsTint.Indigo, title = "壁纸背景", value = wallpaperSubtitle(wallpaperState), onClick = onWallpaperSetting,
+                    divider = false,
+                )
+            }
+
+            SettingsGroup("服务与存储") {
+                SettingsRow(icon = Icons.Rounded.Backup, iconColor = SettingsTint.Blue, title = "本地备份",
+                    value = "备份 · 恢复", onClick = onLocalBackup)
+                SettingsRow(icon = Icons.Rounded.CleaningServices, iconColor = SettingsTint.Teal, title = "存储与缓存",
+                    value = cacheSize ?: "计算中…",
+                    onClick = onCacheManage,
+                )
+                SettingsRow(icon = Icons.Rounded.BugReport, iconColor = SettingsTint.Red, title = "日志与诊断",
+                    value = "崩溃日志 · 问题排查",
+                    onClick = onLogSettings,
+                    divider = false,
+                )
+            }
+        }
+        val tailGroups: @Composable () -> Unit = {
+            SettingsGroup("其他") {
                 SettingsRow(icon = Icons.Rounded.Gavel, iconColor = SettingsTint.Brown, title = "免责声明", onClick = { showDisclaimer = true })
                 SettingsRow(icon = Icons.Rounded.Info, iconColor = SettingsTint.Blue, title = "关于拾光",
                     value = "v${versionName(context)}",
