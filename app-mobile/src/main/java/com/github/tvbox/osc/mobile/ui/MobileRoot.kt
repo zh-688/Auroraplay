@@ -700,8 +700,6 @@ fun MobileRoot() {
         WallpaperBackground(
             Modifier.fillMaxSize(),
             hazeState = hazeState,
-            claimSystemBarIcons = page != Page.ThemeSetting &&
-                page != Page.WallpaperSetting && page != Page.WallpaperLibrary,
         ) {
         AnimatedContent(
             targetState = page,
@@ -942,18 +940,12 @@ fun MobileRoot() {
                 )
             }
 
-            // 主题页不铺壁纸，底色直接展示当前主题
-            Page.ThemeSetting -> Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(com.github.tvbox.osc.mobile.ui.wallpaper.LocalWallpaperBaseScheme.current?.background ?: MaterialTheme.colorScheme.background),
-            ) {
-                com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
-                    com.github.tvbox.osc.mobile.ui.settings.ThemeSettingScreen(onBack = {
-                        navForward = false
-                        page = Page.Tabs
-                    })
-                }
+            // 主题页与其它二级页一致透根层壁纸；预览卡内部自带原主题配色
+            Page.ThemeSetting -> Box(Modifier.fillMaxSize()) {
+                com.github.tvbox.osc.mobile.ui.settings.ThemeSettingScreen(onBack = {
+                    navForward = false
+                    page = Page.Tabs
+                })
             }
 
             Page.NavigationSetting -> Box(Modifier.fillMaxSize()) {
@@ -1056,37 +1048,25 @@ fun MobileRoot() {
                 })
             }
 
-            // 壁纸设置/壁纸库页本体不铺壁纸，仅保持主题底色
-            Page.WallpaperSetting -> Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(com.github.tvbox.osc.mobile.ui.wallpaper.LocalWallpaperBaseScheme.current?.background ?: MaterialTheme.colorScheme.background),
-            ) {
-                com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
-                    com.github.tvbox.osc.mobile.ui.settings.WallpaperSettingScreen(
-                        onBack = {
-                            navForward = false
-                            page = Page.Tabs
-                        },
-                        onOpenLibrary = {
-                            navForward = true
-                            page = Page.WallpaperLibrary
-                        },
-                    )
-                }
+            // 壁纸设置/壁纸库与其它二级页一致透根层壁纸，不再实底覆盖
+            Page.WallpaperSetting -> Box(Modifier.fillMaxSize()) {
+                com.github.tvbox.osc.mobile.ui.settings.WallpaperSettingScreen(
+                    onBack = {
+                        navForward = false
+                        page = Page.Tabs
+                    },
+                    onOpenLibrary = {
+                        navForward = true
+                        page = Page.WallpaperLibrary
+                    },
+                )
             }
 
-            Page.WallpaperLibrary -> Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(com.github.tvbox.osc.mobile.ui.wallpaper.LocalWallpaperBaseScheme.current?.background ?: MaterialTheme.colorScheme.background),
-            ) {
-                com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
-                    com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperLibraryScreen(onBack = {
-                        navForward = false
-                        page = Page.WallpaperSetting
-                    })
-                }
+            Page.WallpaperLibrary -> Box(Modifier.fillMaxSize()) {
+                com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperLibraryScreen(onBack = {
+                    navForward = false
+                    page = Page.WallpaperSetting
+                })
             }
 
             Page.Search -> Box(Modifier.fillMaxSize()) {

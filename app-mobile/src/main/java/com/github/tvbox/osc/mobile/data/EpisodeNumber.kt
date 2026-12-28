@@ -1,11 +1,17 @@
 package com.github.tvbox.osc.mobile.data
 
+import com.orhanobut.hawk.Hawk
+
 /**
  * 集号归一化。弹幕匹配、格子标签统一从这里取，不再各写一套正则。
  * 先走用户自定义规则，再走预制规则（[EpisodeRules]），都没命中才自动清洗兜底；
  * 分辨率、码率、体积、编码、年份里的数字不当集号，解析不出返回 null，兜底交给调用方。
  */
 object EpisodeNumber {
+
+    /** 集号匹配总开关，默认开；关时 [parse] 一律返回 null，调用方退回原始集名 */
+    val matchEnabled: Boolean
+        get() = Hawk.get(HawkKeys.EPISODE_MATCH, true)
 
     /** 预处理：先摘掉分辨率/体积/编码/年份这些数字，再找集号 */
     private val noise = listOf(
@@ -44,8 +50,9 @@ object EpisodeNumber {
         return number.toIntOrNull() ?: chineseNumber(number)
     }
 
-    /** 解析集号；认不出返回 null */
+    /** 解析集号；认不出返回 null。总开关关时整套识别停用，直接返回 null */
     fun parse(name: String?): Int? {
+        if (!matchEnabled) return null
         val raw = name?.trim().orEmpty()
         if (raw.isEmpty()) return null
         byRules(raw)?.let { return it }

@@ -262,9 +262,12 @@ internal fun ProSettingSlider(
     onReset: () -> Unit,
     onChange: (Float) -> Unit,
     onCommit: (Float) -> Unit = {},
+    // 紧凑档（字幕面板）：上下边距与轨道高各压一档，重置按钮触控补到 40dp
+    compact: Boolean = false,
+    resetLabel: String = "重置",
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = if (compact) 2.dp else 6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "$label $valueLabel",
@@ -275,17 +278,17 @@ internal fun ProSettingSlider(
             TextButton(
                 onClick = onReset,
                 contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.height(28.dp),
+                modifier = Modifier.height(if (compact) 40.dp else 28.dp),
             ) {
-                Text("重置", color = scheme.primary, fontSize = 12.sp)
+                Text(resetLabel, color = scheme.primary, fontSize = 12.sp)
             }
         }
         val fraction = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, end = 10.dp, bottom = 6.dp)
-                .height(44.dp)
+                .padding(start = 10.dp, end = 10.dp, bottom = if (compact) 2.dp else 6.dp)
+                .height(if (compact) 40.dp else 44.dp)
                 .testTag("proSettingSliderTrack")
                 .pointerInput(range) {
                     awaitEachGesture {

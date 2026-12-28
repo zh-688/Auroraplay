@@ -79,7 +79,7 @@ private enum class WallpaperSection { Hub, Source, History, Effect }
 
 /**
  * 壁纸设置页：枢纽（启用开关 / 壁纸库 / 沉浸式详情 / 来源与图片 / 历史壁纸 / 效果与文字）+ 二级页。
- * 本页无壁纸背景，固定主题色；组件来自 SettingsKit。
+ * 本页与其它二级页一致透根层壁纸；组件来自 SettingsKit。
  */
 @Composable
 fun WallpaperSettingScreen(
@@ -123,7 +123,7 @@ fun WallpaperSettingScreen(
             },
             scrollState = hubScrollState,
         ) {
-            SettingsGroup(footer = "开启后首页、设置和各配置页铺上壁纸；本页固定使用主题底色，方便调整。") {
+            SettingsGroup(footer = "开启后首页、设置和各配置页铺上壁纸，本页也一样，调整效果当场可见。") {
                 SettingsSwitchRow(
                     title = "启用壁纸背景",
                     icon = Icons.Rounded.Wallpaper,
@@ -445,44 +445,50 @@ fun WallpaperSettingScreen(
         }
     }
 
-    // 清空历史确认
+    // 清空历史确认（弹窗恢复原主题实底，页面本体透壁纸）
+    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+    val dialogScheme = MaterialTheme.colorScheme
     AppAlertDialog(
         visible = showClearHistory,
         onDismissRequest = { showClearHistory = false },
-        containerColor = scheme.surface,
-        title = { Text("清空历史", color = scheme.onSurface) },
-        text = { Text("确定要清空所有历史壁纸吗？", color = scheme.onSurfaceVariant) },
+        containerColor = dialogScheme.surface,
+        title = { Text("清空历史", color = dialogScheme.onSurface) },
+        text = { Text("确定要清空所有历史壁纸吗？", color = dialogScheme.onSurfaceVariant) },
         confirmButton = {
             TextButton(onClick = {
                 WallpaperStore.clearHistory()
                 showClearHistory = false
                 AppToast.show(context, "已清空历史")
-            }) { Text("确定", color = scheme.primary) }
+            }) { Text("确定", color = dialogScheme.primary) }
         },
         dismissButton = {
             TextButton(onClick = { showClearHistory = false }) { Text("取消") }
         },
     )
+    }
 
     // 删除单条历史确认
     val target = rememberRetained(deleteTarget)
+    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+    val dialogScheme = MaterialTheme.colorScheme
     AppAlertDialog(
         visible = deleteTarget != null,
         onDismissRequest = { deleteTarget = null },
-        containerColor = scheme.surface,
-        title = { Text("删除壁纸", color = scheme.onSurface) },
-        text = { Text("确定要删除\"${target?.name ?: "壁纸"}\"吗？", color = scheme.onSurfaceVariant) },
+        containerColor = dialogScheme.surface,
+        title = { Text("删除壁纸", color = dialogScheme.onSurface) },
+        text = { Text("确定要删除\"${target?.name ?: "壁纸"}\"吗？", color = dialogScheme.onSurfaceVariant) },
         confirmButton = {
             TextButton(onClick = {
                 target?.let { WallpaperStore.removeHistoryItem(it) }
                 deleteTarget = null
                 AppToast.show(context, "已删除")
-            }) { Text("删除", color = scheme.primary) }
+            }) { Text("删除", color = dialogScheme.primary) }
         },
         dismissButton = {
             TextButton(onClick = { deleteTarget = null }) { Text("取消") }
         },
     )
+    }
 }
 
 /** 当前历史项是否是正在使用的壁纸 */

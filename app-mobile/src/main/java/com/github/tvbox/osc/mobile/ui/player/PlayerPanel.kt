@@ -363,24 +363,25 @@ private fun PanelHeader(title: String, subtitle: String?, hideTitle: Boolean = f
     }
 }
 
-/** 面板里的一行：左标题，右侧值或勾 */
+/** 面板里的一行：左标题，右侧值或勾。[compact] 时行高压一档（42dp，触控仍 ≥40dp） */
 @Composable
 internal fun PanelRow(
     title: String,
     detail: String? = null,
     selected: Boolean = false,
     icon: ImageVector? = null,
+    compact: Boolean = false,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = if (compact) 42.dp else 48.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = if (compact) 7.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -434,13 +435,17 @@ internal fun PanelDivider() {
 }
 
 @Composable
-internal fun PanelSection(title: String) {
+internal fun PanelSection(title: String, compact: Boolean = false) {
     Text(
         text = title,
         fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 12.dp, top = 16.dp, bottom = 6.dp),
+        modifier = Modifier.padding(
+            start = 12.dp,
+            top = if (compact) 10.dp else 16.dp,
+            bottom = if (compact) 4.dp else 6.dp,
+        ),
     )
 }
 

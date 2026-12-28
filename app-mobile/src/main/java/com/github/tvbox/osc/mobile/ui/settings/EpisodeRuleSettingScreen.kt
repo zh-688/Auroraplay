@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.data.EpisodeNumber
+import com.github.tvbox.osc.mobile.data.HawkKeys
+import com.orhanobut.hawk.Hawk
 import com.github.tvbox.osc.mobile.data.EpisodeRule
 import com.github.tvbox.osc.mobile.data.EpisodeRules
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
@@ -31,6 +33,7 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 /** 集号匹配规则：上面是自定义规则（可无限添加），下面是预制规则和自动兜底的说明。 */
 @Composable
 fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
+    var matchEnabled by remember { mutableStateOf(EpisodeNumber.matchEnabled) }
     var rules by remember { mutableStateOf(EpisodeRules.load()) }
     var editing by remember { mutableStateOf<EpisodeRule?>(null) }
     var editorOpen by remember { mutableStateOf(false) }
@@ -45,6 +48,21 @@ fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
         onBack = onBack,
         intro = "从集名里认出这是第几集，弹幕匹配靠它。自定义规则排最前，命中就用；没命中再走预制规则，最后还有一步自动清洗兜底。",
     ) {
+        SettingsGroup(
+            footer = "关掉后整套集号识别停用：弹幕按原始集名匹配，选集显示原名。下面规则保留可编辑，试规则也不受开关影响，重新打开立即恢复。",
+        ) {
+            SettingsSwitchRow(
+                title = "集号匹配",
+                subtitle = if (matchEnabled) "从集名识别第几集" else "已停用，弹幕与选集都用原始集名",
+                checked = matchEnabled,
+                divider = false,
+                onCheckedChange = {
+                    matchEnabled = it
+                    Hawk.put(HawkKeys.EPISODE_MATCH, it)
+                },
+            )
+        }
+
         SettingsGroup(
             title = "自定义规则",
             footer = "正则用 Java / Kotlin 标准语法（java.util.regex）：括号分组、前后查找、\\d \\s 这些都能用。命中后取第 1 个括号里的内容当集数，没写括号就取整段；保存后立即生效，加之前可以拿一段真实集名试试。",

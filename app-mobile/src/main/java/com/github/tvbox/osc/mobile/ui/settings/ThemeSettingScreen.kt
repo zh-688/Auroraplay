@@ -508,9 +508,19 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
     }
 }
 
-/** 预览卡：海报、标签、按钮、开关、进度条和底栏，所有选项改动在这里即时可见 */
+/**
+ * 预览卡：海报、标签、按钮、开关、进度条和底栏，所有选项改动在这里即时可见。
+ * 页面本体透壁纸，预览框内部恢复原主题配色，看到的才是主题本身的样子。
+ */
 @Composable
 private fun ThemePreviewCard() {
+    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+        ThemePreviewCardContent()
+    }
+}
+
+@Composable
+private fun ThemePreviewCardContent() {
     val scheme = MaterialTheme.colorScheme
     val config = LocalThemeConfig.current
     Column(

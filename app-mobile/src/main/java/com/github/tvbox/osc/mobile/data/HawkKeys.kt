@@ -64,6 +64,12 @@ object HawkKeys {
     const val OSD_FONT = "mobile_osd_font"
     const val BOTTOM_PROGRESS = "mobile_btm_progress"
 
+    // 集号匹配总开关（EpisodeNumber 读、集号规则页写；关=整套集号识别停用）
+    const val EPISODE_MATCH = "mobile_episode_match"
+
+    // 字幕内容页自动定位当前句开关（SubtitleContentList 读写）
+    const val SUB_CONTENT_AUTO_LOCATE = "mobile_sub_content_auto_locate"
+
     // 播放模式 / 弹幕偏移 / 壳子弹幕地址
     const val PLAY_REPEAT = "mobile_play_repeat"
     const val DANMAKU_OFFSET = "mobile_danmaku_offset"
