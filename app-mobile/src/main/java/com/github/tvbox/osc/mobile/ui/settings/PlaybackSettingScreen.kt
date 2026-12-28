@@ -419,6 +419,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                             "滑杆选上限，下限自动取上限的一半"
                         },
                         divider = false,
+                        horizontalInset = false,
                     ) {
                         SettingsChoices(
                             listOf(false to "滑杆档位", true to "自定义上下限"),
@@ -514,6 +515,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                                 "内存优先：内存到顶立即停下载，哪怕时长还没攒够，省内存但弱网更容易卡"
                             },
                             divider = false,
+                            horizontalInset = false,
                         ) {
                             SettingsChoices(
                                 listOf(0 to "时间优先", 1 to "内存优先"),

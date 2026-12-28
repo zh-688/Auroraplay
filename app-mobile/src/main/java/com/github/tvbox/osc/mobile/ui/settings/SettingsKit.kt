@@ -714,7 +714,8 @@ fun SettingsRadioRow(
 
 /**
  * 组内的自由内容块（选项组、滑条、输入框、预览），带统一内边距。
- * [title]/[hint] 是块上方的小字标签。
+ * [title]/[hint] 是块上方的小字标签。嵌套在另一块内时传 [horizontalInset] = false，
+ * 否则两层 16dp 水平内边距叠加，内容比同组其他项多缩进一截。
  */
 @Composable
 fun SettingsBlock(
@@ -722,11 +723,17 @@ fun SettingsBlock(
     title: String? = null,
     hint: String? = null,
     divider: Boolean = true,
+    horizontalInset: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(
+                horizontal = if (horizontalInset) 16.dp else 0.dp,
+                vertical = 12.dp,
+            ),
+        ) {
             if (title != null) {
                 Text(title, fontSize = 15.5.sp, fontWeight = FontWeight.Medium, color = scheme.onSurface)
             }
