@@ -34,7 +34,7 @@ import org.json.JSONObject
 
 private const val LOCAL_CONFIG_GROUP = "local_configs"
 
-/** self.local 的 per-源 JSON 数据（cacheDir/py/host-local/*.json，只收 .json）。 */
+/** self.local 的 per-源 JSON 数据（cacheDir/py/host-local 目录下的 .json 文件）。 */
 private const val HOST_LOCAL_GROUP = "host_local"
 
 data class BackupSummary(
