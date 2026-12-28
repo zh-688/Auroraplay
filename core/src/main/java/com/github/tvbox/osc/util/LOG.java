@@ -39,6 +39,8 @@ public class LOG {
      * 输出可通过 logcat 统一检索的调试链路。长内容会自动分段，适合接口原文。
      */
     public static void trace(String flow, String sourceKey, String sourceName, String phase, String detail) {
+        // 接口原文（含签名链接）只在「记录详细运行日志」开关打开时才输出，关着不刷 logcat
+        if (!DiagnosticLogger.isVerboseEnabled()) return;
         StringBuilder prefix = new StringBuilder("Koreplay-debug/");
         if (flow != null) prefix.append(flow);
         prefix.append(" [");

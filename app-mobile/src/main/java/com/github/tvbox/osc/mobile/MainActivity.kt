@@ -168,10 +168,7 @@ class MainActivity : ComponentActivity(), MediaInfoProvider, me.jessyan.autosize
             showStartupFailure(it)
             return
         }
-        com.github.tvbox.osc.mobile.plugins.OpenSourceStarRepository.init(this)
-        if (com.github.tvbox.osc.mobile.BuildConfig.DEBUG && intent?.getBooleanExtra("debug_skip_star_startup", false) == true) {
-            com.github.tvbox.osc.mobile.plugins.OpenSourceStarRepository.dismissStartupForSession()
-        }
+        // 千星计划已退役：冷启动不再初始化星标仓库，避免 GitHub API + Shields 竞速请求占启动。
         publishExternalScriptIntent(intent)
         // Compose installs its own callbacks after this one. This callback is the
         // fallback for a back press at the root screen, where finishing is valid.

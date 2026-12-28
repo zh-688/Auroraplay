@@ -774,20 +774,14 @@ private fun CinemaScaffoldBody(
     }
 }
 
-/** 氛围底：焦点影片的海报放大、强模糊、缓慢漂移地铺满整页，再压一层底色；换片时整页一起换色 */
+/** 氛围底：焦点影片的海报放大、强模糊、静态铺满整页，再压一层底色；换片时整页一起换色。
+ * 不再无限漂移：整屏 80dp 模糊逐帧重绘在滚走/被详情盖住时也停不下来，纯耗电。 */
 @Composable
 private fun AmbientBackdrop(pic: String?, collapse: State<Float>, portrait: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val bg = scheme.background
     val accent = scheme.primary
     val dark = bg.luminance() < 0.4f
-    val drift = rememberInfiniteTransition(label = "ambientDrift")
-    val t by drift.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(28_000, easing = LinearEasing), RepeatMode.Reverse),
-        label = "ambientT",
-    )
     Crossfade(targetState = pic, animationSpec = tween(900), label = "ambient") { url ->
         if (!url.isNullOrBlank()) {
             AsyncImage(
@@ -797,11 +791,9 @@ private fun AmbientBackdrop(pic: String?, collapse: State<Float>, portrait: Bool
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val s = 1.18f + 0.10f * t
-                        scaleX = s
-                        scaleY = s
-                        translationX = (t - 0.5f) * size.width * 0.05f
-                        translationY = (0.5f - t) * size.height * 0.03f
+                        // 原漂移中位缩放，静态定格
+                        scaleX = 1.23f
+                        scaleY = 1.23f
                         alpha = 1f
                     }
                     .blur(80.dp),

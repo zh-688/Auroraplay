@@ -316,6 +316,7 @@ public class JsSpider extends Spider {
     @Override
     public void destroy() {
         if (!destroyed.compareAndSet(false, true)) return;
+        if (global != null) global.destroy();
         try {
             executor.submit(() -> {
                 try {

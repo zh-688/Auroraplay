@@ -32,6 +32,7 @@ public class Global {
     private QuickJSContext runtime;
     public ExecutorService executor;
     private final Timer timer;
+    private volatile boolean destroyed;
     private final String httpTag;
     private volatile String func;
 
@@ -376,13 +377,24 @@ public class Global {
     @Keep
     @Function
     public void setTimeout(JSFunction func, Integer delay) {
+        if (destroyed || func == null) return;
         func.hold();
-        timer.schedule(new TimerTask() {
-            @Override
-            public void run() {
-                if (!executor.isShutdown()) executor.submit(() -> {func.call();});
-            }
-        }, delay);
+        try {
+            timer.schedule(new TimerTask() {
+                @Override
+                public void run() {
+                    if (!destroyed && !executor.isShutdown()) executor.submit(() -> {func.call();});
+                }
+            }, delay == null ? 0L : Math.max(0L, delay.longValue()));
+        } catch (IllegalStateException ignored) {
+            // 源销毁与 setTimeout 并发时 Timer 已取消，直接丢弃
+        }
+    }
+
+    /** 源销毁时取消 Timer 线程与未触发任务，不再靠 executor 关停兜底 */
+    public void destroy() {
+        destroyed = true;
+        timer.cancel();
     }
 
     private Callback getCallback(JSFunction complete, Req req) {

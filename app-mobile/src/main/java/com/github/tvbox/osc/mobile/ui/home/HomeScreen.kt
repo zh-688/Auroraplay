@@ -495,6 +495,7 @@ private fun PosterGrid(
         lastVisibleIndex = { gridState.lastVisibleIndex() },
         onLoadMore = onLoadMore,
     )
+    val itemKeys = remember(state.items) { uniqueKeysOf(state.items) }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
     // 按实际可用宽度算列数：横屏/平板自动加列，侧边导航让出的宽度不算
     val columns = gridColumns(
@@ -510,7 +511,7 @@ private fun PosterGrid(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        gridItemsIndexed(state.items, key = { _, it -> uniqueKeyOf(state.items, it) }) { index, item ->
+        gridItemsIndexed(state.items, key = { index, _ -> itemKeys[index] }) { index, item ->
             val itemOval = item.style?.type.equals("oval", true) ||
                 (item.style == null && oval)
             RefreshEntrance(index, columns, gridState) {
@@ -544,6 +545,7 @@ private fun BannerGrid(
         lastVisibleIndex = { gridState.lastVisibleIndex() },
         onLoadMore = onLoadMore,
     )
+    val itemKeys = remember(state.items) { uniqueKeysOf(state.items) }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
     val columns = gridColumns(listWidthDp(maxWidth), ListDisplayStyle.Banner)
     LazyVerticalGrid(
@@ -554,7 +556,7 @@ private fun BannerGrid(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        gridItemsIndexed(state.items, key = { _, it -> uniqueKeyOf(state.items, it) }) { index, item ->
+        gridItemsIndexed(state.items, key = { index, _ -> itemKeys[index] }) { index, item ->
             RefreshEntrance(index, columns, gridState) {
                 BannerCard(item, onClick = { onItemTap(item) }, onLongClick = { onItemLongPress(item) })
             }
@@ -580,6 +582,7 @@ private fun CardList(
         lastVisibleIndex = { gridState.lastVisibleIndex() },
         onLoadMore = onLoadMore,
     )
+    val itemKeys = remember(state.items) { uniqueKeysOf(state.items) }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val inner = maxWidth
         val columns = if (maxWidth < 600.dp) 1 else com.github.tvbox.osc.mobile.ui.adaptive.adaptiveColumns(inner, minCardWidth, 12.dp, max = 4)
@@ -590,7 +593,7 @@ private fun CardList(
             contentPadding = PaddingValues(top = 8.dp, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            gridItemsIndexed(state.items, key = { _, it -> uniqueKeyOf(state.items, it) }) { index, item ->
+            gridItemsIndexed(state.items, key = { index, _ -> itemKeys[index] }) { index, item ->
                 RefreshEntrance(index, columns, gridState) { itemContent(item) }
             }
             if (state.loadingMore) {
@@ -642,15 +645,18 @@ private fun LazyGridState.lastVisibleIndex(): Int =
 
 private fun VodItem.keyOf(): String = id.ifEmpty { name + pic }
 
-/** 站源列表可能出现完全相同的条目（站源聚合常见），key 重复会崩 LazyList —— 附首个索引去重 */
-private fun uniqueKeyOf(items: List<VodItem>, item: VodItem): String {
-    val base = item.keyOf()
-    var seen = 0
-    for (candidate in items) {
-        if (candidate === item) return if (seen == 0) base else "$base#$seen"
-        if (candidate.keyOf() == base) seen++
+/**
+ * 站源列表可能出现完全相同的条目（站源聚合常见），key 重复会崩 LazyList —— 重复项附序号去重。
+ * 照搜索页写法一次 O(n) 预计算全部 key；旧写法每个 item 全表扫描是 O(n²)。
+ */
+private fun uniqueKeysOf(items: List<VodItem>): List<String> {
+    val seen = HashMap<String, Int>()
+    return items.map { item ->
+        val base = item.keyOf()
+        val n = seen.getOrDefault(base, 0)
+        seen[base] = n + 1
+        if (n == 0) base else "$base#$n"
     }
-    return base
 }
 
 private fun gridColumns(

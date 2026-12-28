@@ -888,25 +888,7 @@ fun MobileRoot() {
                     // 玻璃胶囊后面才不会出现硬切线
                 }
 
-                if (tab == Tab.Home && !homeSubPage && !imeVisible &&
-                    !showApiPicker) {
-                    val starState = com.github.tvbox.osc.mobile.plugins.rememberOpenSourceStarState()
-                    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
-                        com.github.tvbox.osc.mobile.plugins.OpenSourceStarStartupDialog(
-                            state = starState,
-                            onStar = {
-                                com.github.tvbox.osc.mobile.plugins.OpenSourceStarRepository.dismissStartupForSession()
-                                com.github.tvbox.osc.mobile.plugins.openOpenSourceStarRepo(context)
-                            },
-                            onDismissOnce = {
-                                com.github.tvbox.osc.mobile.plugins.OpenSourceStarRepository.dismissStartupForSession()
-                            },
-                            onNeverRemind = {
-                                com.github.tvbox.osc.mobile.plugins.OpenSourceStarRepository.dismissStartupForever(context)
-                            },
-                        )
-                    }
-                }
+                // 千星启动弹窗已退役（恒不显示），首页不再挂载星标状态/初始化请求。
                 }
                 } // LocalNavRailInset
             }

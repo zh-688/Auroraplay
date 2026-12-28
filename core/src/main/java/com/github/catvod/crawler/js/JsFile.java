@@ -76,9 +76,11 @@ public class JsFile {
     @Function
     public boolean open(String mode) {
         try {
-            close();
+            closeStream();
             boolean append = "a".equals(mode);
             out = new FileOutputStream(file, append);
+            // 显式 close 注销后又重新打开：恢复注册，buffer:3 按 id 找文件才找得到
+            live.put(id, this);
             return true;
         } catch (Exception e) {
             return false;
@@ -88,6 +90,13 @@ public class JsFile {
     @Keep
     @Function
     public boolean close() {
+        // 关闭即从静态注册表注销，避免每个 JSFile 永久驻留泄漏
+        live.remove(id, this);
+        return closeStream();
+    }
+
+    /** 只关流不注销：open 重开 / rename 换名后对象还要继续用 */
+    private boolean closeStream() {
         try {
             if (out != null) out.close();
             out = null;
@@ -141,7 +150,7 @@ public class JsFile {
     @Function
     public boolean rename(String target) {
         try {
-            close();
+            closeStream();
             return file.renameTo(resolve(target));
         } catch (Exception e) {
             return false;
