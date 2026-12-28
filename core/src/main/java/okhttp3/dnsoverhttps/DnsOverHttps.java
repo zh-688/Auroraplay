@@ -33,13 +33,11 @@ import java.util.concurrent.CountDownLatch;
 
 import okhttp3.CacheControl;
 import okhttp3.Call;
-import okhttp3.Callback;
 import okhttp3.Dns;
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Protocol;
-import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
@@ -304,7 +302,7 @@ public class DnsOverHttps implements Dns {
 
     private Call enqueueLookup(final String hostname, final int type, final LookupState state) {
         Call call = client.newCall(buildRequest(hostname, type));
-        call.enqueue(new Callback() {
+        call.enqueue(new okhttp3.Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
                 state.fail(type, e);
@@ -323,7 +321,7 @@ public class DnsOverHttps implements Dns {
     }
 
     private byte[] executeRequestsSync(String hostname, int type) throws IOException {
-        Request request = buildRequest(hostname, type);
+        okhttp3.Request request = buildRequest(hostname, type);
         Response response = getCacheOnlyResponse(request);
         if (response == null) {
             response = client.newCall(request).execute();
@@ -380,10 +378,10 @@ public class DnsOverHttps implements Dns {
     }
 
     private @Nullable
-    Response getCacheOnlyResponse(Request request) {
+    Response getCacheOnlyResponse(okhttp3.Request request) {
         if (!post && client.cache() != null) {
             try {
-                Request cacheRequest = request.newBuilder().cacheControl(CacheControl.FORCE_CACHE).build();
+                okhttp3.Request cacheRequest = request.newBuilder().cacheControl(CacheControl.FORCE_CACHE).build();
 
                 Response cacheResponse = client.newCall(cacheRequest).execute();
 
@@ -418,8 +416,8 @@ public class DnsOverHttps implements Dns {
         }
     }
 
-    private Request buildRequest(String hostname, int type) {
-        Request.Builder requestBuilder = new Request.Builder().header("Accept", DNS_MESSAGE.toString());
+    private okhttp3.Request buildRequest(String hostname, int type) {
+        okhttp3.Request.Builder requestBuilder = new okhttp3.Request.Builder().header("Accept", DNS_MESSAGE.toString());
 
         ByteString query = DnsRecordCodec.encodeQuery(hostname, type);
 
