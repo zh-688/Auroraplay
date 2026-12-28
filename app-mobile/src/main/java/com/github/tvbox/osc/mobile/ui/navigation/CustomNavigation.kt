@@ -269,7 +269,7 @@ fun SharedNavigationBar(
         val selectedIndex = entries.indexOfFirst { it.key == selectedKey }.let { if (it < 0 && menu.any { e -> e.key == selectedKey }) entries.lastIndex else it }
         val lensY by androidx.compose.animation.core.animateDpAsState(
             5.dp + (railHeight + config.itemGapDp.dp) * selectedIndex.coerceAtLeast(0),
-            if (animate) tween(duration, easing = AppMotion.Easing) else snap(), label = "railLensY")
+            if (animate) AppMotion.specWith(duration) else snap(), label = "railLensY")
         val docked = config.layout == NavLayout.DOCKED
         val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
         val extraWidth = if (docked) dockedRail.calculateStartPadding(layoutDirection) + dockedRail.calculateEndPadding(layoutDirection) else 0.dp
@@ -353,7 +353,7 @@ fun SharedNavigationBar(
         val expandedIndex = entries.indexOfFirst { it.key == selectedKey }.takeIf { it >= 0 }
         val animatedWeights = entries.indices.map { index ->
             val weight by animateFloatAsState(if (config.expandSelected && config.horizontalLabels && index == expandedIndex) 1.75f else 1f,
-                if (animate) tween(duration, easing = AppMotion.Easing) else snap(), label = "navigationItemWidth")
+                if (animate) AppMotion.specWith(duration) else snap(), label = "navigationItemWidth")
             weight
         }
         // Rapid selections can overlap easing curves. Keep their total expansion within the capacity budget.
@@ -503,11 +503,11 @@ private fun navShape(config: NavigationConfig): RoundedCornerShape = when (confi
 private fun NavButton(item: NavigationItem, selected: Boolean, config: NavigationConfig, palette: NavPalette,
     animate: Boolean, duration: Int, modifier: Modifier, sharedLens: Boolean = false, onClick: () -> Unit, onLongClick: () -> Unit) {
     val iconColor by animateColorAsState(if (selected) palette.selected else palette.inactive,
-        animationSpec = if (animate) tween(duration, easing = AppMotion.Easing) else snap(), label = "navIconColor")
+        animationSpec = if (animate) AppMotion.specWith(duration) else snap(), label = "navIconColor")
     val labelColor by animateColorAsState(if (selected) palette.selectedLabel else palette.label,
-        animationSpec = if (animate) tween(duration, easing = AppMotion.Easing) else snap(), label = "navLabelColor")
+        animationSpec = if (animate) AppMotion.specWith(duration) else snap(), label = "navLabelColor")
     val scale by animateFloatAsState(if (!config.animateIcons || !animate || selected) 1f else 0.93f,
-        animationSpec = if (animate) tween(duration, easing = AppMotion.Easing) else snap(), label = "navIconScale")
+        animationSpec = if (animate) AppMotion.specWith(duration) else snap(), label = "navIconScale")
     val showLabel = config.labels == NavLabels.ALWAYS || config.labels == NavLabels.SELECTED && selected
     val icon = when (config.iconStyle) { NavIconStyle.ADAPTIVE -> if (selected) item.activeIcon else item.icon; NavIconStyle.FILLED -> item.activeIcon; NavIconStyle.OUTLINED -> item.icon }
     val innerShape = RoundedCornerShape(config.cornerDp.dp.coerceAtLeast(8.dp))
@@ -572,8 +572,8 @@ private fun SlidingLens(selectedIndex: Int, weights: List<Float>, config: Naviga
         val unit = (maxWidth - gaps) / weights.sum()
         val targetX = unit * weights.take(selectedIndex).sum() + config.itemGapDp.dp * selectedIndex
         val targetWidth = unit * weights[selectedIndex]
-        val x by androidx.compose.animation.core.animateDpAsState(targetX, if (animate) tween(duration, easing = AppMotion.Easing) else snap(), label = "navLensX")
-        val width by androidx.compose.animation.core.animateDpAsState(targetWidth, if (animate) tween(duration, easing = AppMotion.Easing) else snap(), label = "navLensWidth")
+        val x by androidx.compose.animation.core.animateDpAsState(targetX, if (animate) AppMotion.specWith(duration) else snap(), label = "navLensX")
+        val width by androidx.compose.animation.core.animateDpAsState(targetWidth, if (animate) AppMotion.specWith(duration) else snap(), label = "navLensWidth")
         val shape = RoundedCornerShape(config.cornerDp.dp.coerceAtLeast(8.dp))
         Box(Modifier.offset(x = x).width(width).fillMaxHeight().padding(config.indicatorInsetDp.dp)
             .clip(shape).background(palette.indicator.copy(alpha = config.indicatorOpacity))

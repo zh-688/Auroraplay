@@ -566,7 +566,7 @@ private fun StorageDonut(report: CacheReport?, diameter: Dp, stroke: Dp, numberS
     val track = scheme.onSurface.copy(alpha = 0.07f)
     val reveal by animateFloatAsState(
         targetValue = if (report == null) 0f else 1f,
-        animationSpec = tween(1100, easing = FastOutSlowInEasing),
+        animationSpec = AppMotion.slowSpec(),
         label = "donutReveal",
     )
     val segments = remember(report) {
@@ -626,7 +626,7 @@ private fun StorageDonut(report: CacheReport?, diameter: Dp, stroke: Dp, numberS
 private fun AnimatedBytes(bytes: Long?, numberSize: TextUnit, color: Color, unitColor: Color) {
     val animated by animateFloatAsState(
         targetValue = (bytes ?: 0L).toFloat(),
-        animationSpec = tween(900, easing = FastOutSlowInEasing),
+        animationSpec = AppMotion.slowSpec(),
         label = "cacheTotal",
     )
     val (number, unit) = splitBytes(animated.toLong())
@@ -752,8 +752,8 @@ private fun DeviceStorageBar(report: CacheReport?) {
     val app = (report?.total ?: 0L).coerceAtMost(used)
     val other = used - app
     val denominator = deviceTotal.coerceAtLeast(1L).toFloat()
-    val appFraction by animateFloatAsState(app / denominator, tween(1000, easing = FastOutSlowInEasing), label = "deviceApp")
-    val otherFraction by animateFloatAsState(other / denominator, tween(1000, easing = FastOutSlowInEasing), label = "deviceOther")
+    val appFraction by animateFloatAsState(app / denominator, AppMotion.slowSpec(), label = "deviceApp")
+    val otherFraction by animateFloatAsState(other / denominator, AppMotion.slowSpec(), label = "deviceOther")
     if (report == null || deviceTotal <= 0L) return
 
     val track = scheme.onSurface.copy(alpha = 0.07f)
@@ -1017,7 +1017,7 @@ private fun MetricTile(
 private fun ShareBar(fraction: Float, color: Color, height: Dp = 6.dp) {
     val animated by animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = tween(900, easing = FastOutSlowInEasing),
+        animationSpec = AppMotion.slowSpec(),
         label = "shareBar",
     )
     Box(

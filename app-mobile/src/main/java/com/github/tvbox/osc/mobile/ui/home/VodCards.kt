@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.ui.anim.pressCombinedClickable
+
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppStroke
@@ -114,7 +116,7 @@ fun PosterCard(
     val scheme = MaterialTheme.colorScheme
     val shape = if (oval) CircleShape else themedShape(AppRadius.Sm)
     Column(
-        modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        modifier.pressCombinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Box(
             Modifier
@@ -180,7 +182,7 @@ fun BannerCard(
     onLongClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+    Column(modifier.pressCombinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -247,7 +249,7 @@ fun ListCard(
             .padding(bottom = 12.dp)
             .clip(themedShape(AppRadius.Md))
             .background(scheme.surfaceContainer)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .pressCombinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(12.dp),
     ) {
         Row {
@@ -315,7 +317,7 @@ fun CompactCard(
             .clip(themedShape(AppRadius.Md))
             .background(scheme.surfaceContainerHigh)
             .border(AppStroke, scheme.outlineVariant.copy(alpha = 0.45f), themedShape(AppRadius.Md))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .pressCombinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -388,7 +390,7 @@ fun TextListCard(
             .clip(themedShape(AppRadius.Md))
             .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.72f)))
             .border(AppStroke, scheme.outlineVariant.copy(alpha = 0.35f), themedShape(AppRadius.Md))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .pressCombinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -452,7 +454,7 @@ fun LargeCard(
             .fillMaxWidth()
             .clip(themedShape(AppRadius.Md))
             .background(scheme.surfaceContainer)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .pressCombinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Box(
             Modifier

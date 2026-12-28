@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.ui.anim.pressClickable
+
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
@@ -260,7 +262,7 @@ private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
                 },
                 shape = shape,
             )
-            .clickable { onClick() }
+            .pressClickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
         Text(

@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.ui.anim.pressClickable
+
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
@@ -256,7 +258,7 @@ private fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) {
                 },
                 shape = shape,
             )
-            .clickable(onClick = onClick)
+            .pressClickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {

@@ -87,6 +87,12 @@ import kotlinx.coroutines.launch
 fun Modifier.appDialogWidth(max: androidx.compose.ui.unit.Dp = 400.dp): Modifier =
     this.padding(horizontal = 24.dp).widthIn(min = 280.dp, max = max).fillMaxWidth()
 
+/** 弹窗动画样式开关（主题与外观 → 动效与反馈）：关=弹窗/底弹层直接出现消失 */
+@Composable
+private fun dialogMotionOff(): Boolean =
+    com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig.current.dialogMotion ==
+        com.github.tvbox.osc.mobile.ui.theme.DialogMotion.OFF
+
 /** 弹窗内选中行统一圆角，与切换接口/站源选择一致 */
 val AppDialogOptionShape = RoundedCornerShape(AppRadius.Md)
 
@@ -125,6 +131,7 @@ fun AppBottomSheet(
 ) {
     DialogGlassOverlay {
         val scheme = MaterialTheme.colorScheme
+        val sheetMotionOff = dialogMotionOff()
         val scope = rememberCoroutineScope()
         var visible by remember { mutableStateOf(false) }
         var closing by remember { mutableStateOf(false) }
@@ -141,7 +148,7 @@ fun AppBottomSheet(
                 // 只延迟卸载让滑出动画播完；动作改的父级状态不卸载本弹层
                 after()
                 scope.launch {
-                    delay(AppMotion.Duration.toLong())
+                    delay(if (sheetMotionOff) 0L else AppMotion.SlowDuration.toLong())
                     onDismiss()
                 }
             }
@@ -174,8 +181,8 @@ fun AppBottomSheet(
                 )
                 AnimatedVisibility(
                     visible = visible,
-                    enter = AppMotion.sheetEnter(),
-                    exit = AppMotion.sheetExit(),
+                    enter = if (sheetMotionOff) androidx.compose.animation.EnterTransition.None else AppMotion.sheetEnter(),
+                    exit = if (sheetMotionOff) androidx.compose.animation.ExitTransition.None else AppMotion.sheetExit(),
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
                     Column(
@@ -256,13 +263,22 @@ fun AppDialog(
         var mounted by remember { mutableStateOf(visible) }
         val progress = remember { Animatable(0f) }
         val epoch = rememberOpenEpoch(visible)
-        LaunchedEffect(visible) {
+        val dialogMotion = com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig.current.dialogMotion
+        LaunchedEffect(visible, dialogMotion) {
             if (visible) {
                 mounted = true
-                withFrameNanos { }
-                progress.animateTo(1f, AppMotion.spec())
+                if (dialogMotion == com.github.tvbox.osc.mobile.ui.theme.DialogMotion.OFF) {
+                    progress.snapTo(1f)
+                } else {
+                    withFrameNanos { }
+                    progress.animateTo(1f, AppMotion.spec())
+                }
             } else if (mounted) {
-                progress.animateTo(0f, AppMotion.spec())
+                if (dialogMotion == com.github.tvbox.osc.mobile.ui.theme.DialogMotion.OFF) {
+                    progress.snapTo(0f)
+                } else {
+                    progress.animateTo(0f, AppMotion.spec())
+                }
                 mounted = false
             }
         }
@@ -295,7 +311,14 @@ fun AppDialog(
                         Modifier
                             .graphicsLayer {
                                 alpha = progress.value
-                                val scale = 0.96f + 0.04f * progress.value
+                                // 淡入放大：0.96→1；纯淡入/关：不缩放
+                                val scale = if (dialogMotion ==
+                                    com.github.tvbox.osc.mobile.ui.theme.DialogMotion.SCALE_FADE
+                                ) {
+                                    0.96f + 0.04f * progress.value
+                                } else {
+                                    1f
+                                }
                                 scaleX = scale
                                 scaleY = scale
                             }
@@ -435,7 +458,7 @@ fun AppDialogOptionRow(
                 .heightIn(min = 48.dp)
                 .clip(AppDialogOptionShape)
                 .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-                .clickable(onClick = onClick)
+                .pressClickable(pressedScale = 0.99f, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

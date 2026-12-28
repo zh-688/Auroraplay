@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.detail
 
+import com.github.tvbox.osc.mobile.ui.anim.pressCombinedClickable
+
+import com.github.tvbox.osc.mobile.ui.anim.pressClickable
+
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppStroke
@@ -1783,7 +1787,7 @@ private fun SourceSelector(
                             else scheme.outlineVariant.copy(alpha = 0.55f),
                             shape = RoundedCornerShape(AppRadius.Md),
                         )
-                        .clickable { onSelect(index) }
+                        .pressClickable { onSelect(index) }
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1846,7 +1850,7 @@ private fun QualitySelector(
                             else scheme.outlineVariant.copy(alpha = 0.55f),
                             shape = RoundedCornerShape(AppRadius.Md),
                         )
-                        .clickable { onSelect(index) }
+                        .pressClickable { onSelect(index) }
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -2099,7 +2103,7 @@ private fun EpisodeCell(
                     else -> Modifier
                 },
             )
-            .combinedClickable(
+            .pressCombinedClickable(
                 onClick = onClick,
                 onLongClick = { fullName = episode.name.ifBlank { "第${index + 1}集" } },
             ),

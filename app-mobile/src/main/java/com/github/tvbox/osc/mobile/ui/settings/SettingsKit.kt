@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.ui.anim.verticalEdgeFade
+
+import com.github.tvbox.osc.mobile.ui.anim.pressClickable
+
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppStroke
@@ -275,6 +279,7 @@ fun SettingsPage(
                         .weight(0.56f)
                         .fillMaxHeight()
                         .then(insets)
+                        .verticalEdgeFade(pageScrollState.canScrollBackward, pageScrollState.canScrollForward)
                         .verticalScroll(pageScrollState)
                         .padding(bottom = 28.dp),
                 ) {
@@ -286,7 +291,8 @@ fun SettingsPage(
                 Modifier
                     .weight(1f)
                     .then(insets)
-                    .verticalScroll(pageScrollState)
+                    .verticalEdgeFade(pageScrollState.canScrollBackward, pageScrollState.canScrollForward)
+                        .verticalScroll(pageScrollState)
                     .readableWidth(maxWidth)
                     .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
             ) {
@@ -309,6 +315,7 @@ fun SettingsPage(
                     Modifier
                         .weight(1f)
                         .then(insets)
+                        .verticalEdgeFade(pageScrollState.canScrollBackward, pageScrollState.canScrollForward)
                         .verticalScroll(pageScrollState)
                         .readableWidth(maxWidth)
                         .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
@@ -574,7 +581,7 @@ fun SettingsRow(
     Row(
         modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.pressClickable(enabled = enabled, pressedScale = 0.99f, onClick = onClick) else Modifier)
             .padding(start = if (icon != null) 12.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -870,7 +877,7 @@ fun SettingsChip(
                 if (selected) accent else settingsBorder(),
                 shape,
             )
-            .clickable(enabled = enabled, onClick = onClick)
+            .pressClickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,

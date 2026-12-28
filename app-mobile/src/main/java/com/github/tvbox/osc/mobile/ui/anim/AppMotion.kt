@@ -35,20 +35,36 @@ import com.github.tvbox.osc.mobile.ui.theme.ThemeState
  * 底部 tab 淡入淡出。
  */
 object AppMotion {
-    private const val BaseDuration = 320
+    // 时长只剩三档：快 160（微交互/按压/选中色）/ 中 260（页面/弹窗/标签）/
+    // 慢 360（底弹层/面板/数据条）。全部随「动效与反馈 → 界面切换速度」缩放，
+    // 速度关 = 0；分场景转场样式（SceneMotion）只选几何，不改时长语义。
+    const val FastMillis = 160
+    const val MediumMillis = 260
+    const val SlowMillis = 360
 
-    /** 统一时长（毫秒），随主题设置里的动画速度缩放，关闭时为 0 */
-    val Duration: Int get() = (BaseDuration * ThemeState.config.value.motion.factor).toInt()
+    private fun scaled(base: Int): Int =
+        (base * ThemeState.config.value.motion.factor).toInt()
 
-    /** 统一缓动：Material emphasized（快出慢收） */
+    /** 中档时长（毫秒）：页面与弹窗进出 */
+    val Duration: Int get() = scaled(MediumMillis)
+    val FastDuration: Int get() = scaled(FastMillis)
+    val SlowDuration: Int get() = scaled(SlowMillis)
+
+    /** 统一缓动：Material emphasized（快出慢收，底弹层上滑减速同走这条） */
     val Easing = CubicBezierEasing(0.20f, 0.0f, 0.0f, 1.0f)
 
     fun <T> spec(): TweenSpec<T> = tween(durationMillis = Duration, easing = Easing)
+    fun <T> fastSpec(): TweenSpec<T> = tween(durationMillis = FastDuration, easing = Easing)
+    fun <T> slowSpec(): TweenSpec<T> = tween(durationMillis = SlowDuration, easing = Easing)
 
-    /** 微交互时长：选中色、按压缩放、开关、边框这类小反馈，160ms 随倍率缩放，关闭时为 0 */
-    val MicroDuration: Int get() = (160 * ThemeState.config.value.motion.factor).toInt()
+    /** 已有独立时长语义处（自定义导航 NavMotion、底栏显隐）收口到这里，缓动统一 */
+    fun <T> specWith(durationMillis: Int): TweenSpec<T> =
+        tween(durationMillis = durationMillis, easing = Easing)
 
-    fun <T> microSpec(): TweenSpec<T> = tween(durationMillis = MicroDuration, easing = Easing)
+    /** 微交互时长 = 快档 */
+    val MicroDuration: Int get() = FastDuration
+
+    fun <T> microSpec(): TweenSpec<T> = fastSpec()
 
     /** 列表 animateItem 的位移：保留默认弹簧手感，动画关闭时直接落位不滑 */
     fun itemPlacementSpec(): FiniteAnimationSpec<IntOffset> =
@@ -116,10 +132,10 @@ object AppMotion {
         fadeIn(tween(durationMillis = Duration, delayMillis = Duration / 3, easing = Easing)) togetherWith
             fadeOut(tween(durationMillis = Duration * 2 / 3, easing = Easing))
 
-    /** 底部升起的面板（播放器竖屏弹层、底部选集面板） */
-    fun sheetEnter(): EnterTransition = slideInVertically(spec()) { it } + fadeIn(spec())
+    /** 底部升起的面板（播放器竖屏弹层、底部选集面板）：慢档上滑减速 */
+    fun sheetEnter(): EnterTransition = slideInVertically(slowSpec()) { it } + fadeIn(slowSpec())
 
-    fun sheetExit(): ExitTransition = slideOutVertically(spec()) { it } + fadeOut(spec())
+    fun sheetExit(): ExitTransition = slideOutVertically(slowSpec()) { it } + fadeOut(slowSpec())
 
     /**
      * 详情简介（内嵌与弹窗形态）：纯淡入淡出，不位移、不改高度。

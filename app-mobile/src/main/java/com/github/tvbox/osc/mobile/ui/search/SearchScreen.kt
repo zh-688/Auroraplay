@@ -1,5 +1,9 @@
 package com.github.tvbox.osc.mobile.ui.search
 
+import com.github.tvbox.osc.mobile.ui.anim.pressClickable
+
+import com.github.tvbox.osc.mobile.ui.anim.verticalEdgeFade
+
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppStroke
@@ -595,14 +599,19 @@ private fun ResultsContent(
                 actions = { FilledTonalButton(onClick = { vm.search() }) { Text("重试") } },
             )
         }
-        state.resultViewMode == 1 -> LazyColumn(
+        state.resultViewMode == 1 -> {
+            val resultListState = androidx.compose.foundation.lazy.rememberLazyListState()
+            LazyColumn(
+            state = resultListState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize()
+                .verticalEdgeFade(resultListState.canScrollBackward, resultListState.canScrollForward),
         ) {
             items(items.size, key = { itemKeys[it] }) { index ->
                 val item = items[index]
                 ResultListCard(item, onOpen = { onOpenItem(item) }, modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = null))
+            }
             }
         }
         else -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -611,12 +620,15 @@ private fun ResultsContent(
             val contentWidth = (maxWidth - 24.dp).value.toInt()
             val columns = (com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns(contentWidth) - 1)
                 .coerceAtLeast(2)
+            val resultGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
             LazyVerticalGrid(
+                state = resultGridState,
                 columns = GridCells.Fixed(columns),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize()
+                    .verticalEdgeFade(resultGridState.canScrollBackward, resultGridState.canScrollForward),
             ) {
                 items(items.size, key = { itemKeys[it] }) { index ->
                     val item = items[index]
@@ -638,7 +650,7 @@ private fun ResultGridCard(
     Column(
         modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpen),
+            .pressClickable(onClick = onOpen),
     ) {
         Box(
             Modifier

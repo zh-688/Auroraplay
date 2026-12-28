@@ -149,6 +149,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
 
     var pickerInitial by remember { mutableStateOf<Int?>(null) }
     var scenePicker by remember { mutableStateOf<MotionScene?>(null) }
+    var showDialogMotionPicker by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
     val homeTopOrder by HomeTopBarPrefs.order.collectAsStateWithLifecycle()
     val homeTopHidden by HomeTopBarPrefs.hidden.collectAsStateWithLifecycle()
@@ -470,6 +471,33 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                 divider = false,
             )
         }
+        SettingsGroup("界面统一与动效", footer = "改完立即生效。动画时长只有快/中/慢三档，统一由上面的界面切换速度缩放；速度关掉时按压与滑动也不动。") {
+            SettingsSwitchRow(
+                title = "按压反馈",
+                subtitle = "卡片、按钮、胶囊按下轻微缩小变暗，松手回弹；关闭回系统水波纹",
+                checked = config.pressFeedback,
+                onCheckedChange = { on -> ThemeState.update { it.copy(pressFeedback = on) } },
+            )
+            SettingsSwitchRow(
+                title = "底栏指示器滑动",
+                subtitle = "经典底栏选中胶囊滑到新标签；自定义导航的指示器在导航设置里选",
+                checked = config.navIndicatorSlide,
+                onCheckedChange = { on -> ThemeState.update { it.copy(navIndicatorSlide = on) } },
+            )
+            SettingsSwitchRow(
+                title = "列表边缘渐隐",
+                subtitle = "首页、搜索、收藏历史、设置页滚动时，上下边缘渐隐提示还有内容",
+                checked = config.listEdgeFade,
+                onCheckedChange = { on -> ThemeState.update { it.copy(listEdgeFade = on) } },
+            )
+            SettingsRow(
+                title = "弹窗动画样式",
+                subtitle = "居中弹窗进出方式；底弹层始终上滑减速，关则直接出现",
+                value = config.dialogMotion.label,
+                onClick = { showDialogMotionPicker = true },
+                divider = false,
+            )
+        }
 
         }
 
@@ -662,6 +690,34 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     ) { Text("取消") }
                 },
             )
+
+    AppAlertDialog(
+        visible = showDialogMotionPicker,
+        onDismissRequest = { showDialogMotionPicker = false },
+        title = { Text("弹窗动画样式") },
+        text = {
+            Column {
+                com.github.tvbox.osc.mobile.ui.theme.DialogMotion.entries.forEachIndexed { index, style ->
+                    AppDialogOptionRow(
+                        title = style.label,
+                        description = style.hint,
+                        selected = config.dialogMotion == style,
+                        divider = index != com.github.tvbox.osc.mobile.ui.theme.DialogMotion.entries.lastIndex,
+                        onClick = {
+                            ThemeState.update { it.copy(dialogMotion = style) }
+                            showDialogMotionPicker = false
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { showDialogMotionPicker = false },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            ) { Text("取消") }
+        },
+    )
 
     val pickerColor = rememberRetained(pickerInitial)
     ColorPickerDialog(

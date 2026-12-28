@@ -1261,10 +1261,10 @@ fun MobileRoot() {
                 modifier = Modifier.align(if (shellLandscape) {
                     if (endRail) Alignment.CenterEnd else Alignment.CenterStart
                 } else Alignment.BottomCenter),
-                enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(visibilityDuration, easing = AppMotion.Easing)) { it } +
-                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(visibilityDuration, easing = AppMotion.Easing)),
-                exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(visibilityDuration, easing = AppMotion.Easing)) { it } +
-                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(visibilityDuration, easing = AppMotion.Easing)),
+                enter = androidx.compose.animation.slideInVertically(AppMotion.specWith(visibilityDuration)) { it } +
+                    androidx.compose.animation.fadeIn(AppMotion.specWith(visibilityDuration)),
+                exit = androidx.compose.animation.slideOutVertically(AppMotion.specWith(visibilityDuration)) { it } +
+                    androidx.compose.animation.fadeOut(AppMotion.specWith(visibilityDuration)),
             ) {
             SharedNavigationBar(
                 items = navigationItems,
@@ -1570,12 +1570,34 @@ private fun BottomNavBar(
                 .fillMaxSize()
                 .border(AppStroke, scheme.outlineVariant, shape),
         ) {
+            val navEntries = visibleTabs()
+            // 选中胶囊指示器滑动（开关在动效与反馈；关=回到只有图标变色的原样）。
+            // 自定义导航有自己的指示器设置，这里只管经典底栏，不双控。
+            if (themeConfig.navIndicatorSlide && navEntries.isNotEmpty()) {
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val itemWidth = maxWidth / navEntries.size
+                    val selectedIndex = navEntries.indexOf(current).coerceAtLeast(0)
+                    val capsuleX by androidx.compose.animation.core.animateDpAsState(
+                        itemWidth * selectedIndex + 8.dp,
+                        AppMotion.spec(),
+                        label = "navCapsuleX",
+                    )
+                    Box(
+                        Modifier
+                            .offset(x = capsuleX)
+                            .align(Alignment.CenterStart)
+                            .width((itemWidth - 16.dp).coerceAtLeast(0.dp))
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(AppRadius.Pill))
+                            .background(scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha)),
+                    )
+                }
+            }
             Row(
                 Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val navEntries = visibleTabs()
                 navEntries.forEach { entry ->
                     val selected = entry == current
                     val tint = if (selected) scheme.primary else inactiveTint

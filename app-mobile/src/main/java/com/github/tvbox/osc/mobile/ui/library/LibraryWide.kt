@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.library
 
+import com.github.tvbox.osc.mobile.ui.anim.verticalEdgeFade
+
 import com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature
 
 import com.github.tvbox.osc.mobile.ui.theme.AppType
@@ -266,7 +268,8 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
         LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Fixed(m.columns),
-            modifier = Modifier.fillMaxSize().horizontalSafePadding(),
+            modifier = Modifier.fillMaxSize().horizontalSafePadding()
+                .verticalEdgeFade(gridState.canScrollBackward, gridState.canScrollForward),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (heroVisible) 0.dp else m.topInset + 8.dp, bottom = m.bottom),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -491,7 +494,8 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
         LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Fixed(m.columns),
-            modifier = Modifier.fillMaxSize().horizontalSafePadding(),
+            modifier = Modifier.fillMaxSize().horizontalSafePadding()
+                .verticalEdgeFade(gridState.canScrollBackward, gridState.canScrollForward),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (heroVisible) 0.dp else m.topInset + 8.dp, bottom = m.bottom),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1067,8 +1071,8 @@ private fun <T> LandscapeHero(
                     targetState = pool[index],
                     contentKey = { keyOf(it) },
                     transitionSpec = {
-                        (fadeIn(tween(520, delayMillis = 140)) + slideInVertically(tween(560, delayMillis = 140, easing = FastOutSlowInEasing)) { it / 12 }) togetherWith
-                            fadeOut(tween(220))
+                        (fadeIn(AppMotion.spec()) + slideInVertically(AppMotion.spec()) { it / 12 }) togetherWith
+                            fadeOut(AppMotion.microSpec())
                     },
                     label = "heroInfo",
                 ) { item -> info(item) }
@@ -1204,10 +1208,10 @@ private fun <T> CoverFlow(
                     // 从一侧换到另一侧（转了一圈）：先从当前那侧淡出，再从另一侧进来，不从中间穿过
                     val cur = pos.value
                     if (cur * target < 0f && abs(target - cur) >= 1.5f) {
-                        pos.animateTo(sign(cur) * 2f, tween(320, easing = FastOutSlowInEasing))
+                        pos.animateTo(sign(cur) * 2f, AppMotion.spec())
                         pos.snapTo(sign(target) * 2f)
                     }
-                    pos.animateTo(target, tween(640, easing = FastOutSlowInEasing))
+                    pos.animateTo(target, AppMotion.slowSpec())
                 }
                 val p = pos.value
                 if (abs(p) < 1.995f || abs(target) < 2f) {
@@ -1469,7 +1473,7 @@ private fun HeroDots(count: Int, index: Int, progress: Animatable<Float, Animati
     Row(verticalAlignment = Alignment.CenterVertically) {
         repeat(count) { i ->
             val active = i == index
-            val w by animateDpAsState(if (active) 30.dp else 7.dp, tween(420, easing = FastOutSlowInEasing), label = "dotW")
+            val w by animateDpAsState(if (active) 30.dp else 7.dp, AppMotion.spec(), label = "dotW")
             Box(
                 Modifier
                     .clip(CircleShape)
@@ -1539,10 +1543,10 @@ private fun <T> PosterStack(
                 LaunchedEffect(target) {
                     // 前排换到最后时：先从左侧飞出淡掉，再从最后面悄悄回到队尾
                     if (pos.value < 0.5f && target >= 2f) {
-                        pos.animateTo(-1f, tween(380, easing = FastOutSlowInEasing))
+                        pos.animateTo(-1f, AppMotion.spec())
                         pos.snapTo(3f)
                     }
-                    pos.animateTo(target, tween(760, easing = FastOutSlowInEasing))
+                    pos.animateTo(target, AppMotion.slowSpec())
                 }
                 val p = pos.value
                 if (p < 2.995f || target < 3f) {
@@ -2098,7 +2102,7 @@ private fun StatStrip(stats: List<Pair<String, String>>) {
 
 @Composable
 private fun ProgressBar(ratio: Float, color: Color, height: Dp, track: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)) {
-    val animated by animateFloatAsState(ratio.coerceIn(0f, 1f), tween(700, easing = FastOutSlowInEasing), label = "libProgress")
+    val animated by animateFloatAsState(ratio.coerceIn(0f, 1f), AppMotion.slowSpec(), label = "libProgress")
     Box(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height)).background(track)) {
         if (animated > 0f) Box(Modifier.fillMaxWidth(animated).fillMaxHeight().clip(RoundedCornerShape(height)).background(color))
     }

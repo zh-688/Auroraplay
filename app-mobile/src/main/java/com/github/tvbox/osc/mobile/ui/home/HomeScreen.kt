@@ -487,7 +487,7 @@ private fun PosterGrid(
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Fixed(columns),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().verticalEdgeFade(gridState.canScrollBackward, gridState.canScrollForward),
         contentPadding = PaddingValues(top = 8.dp, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -532,7 +532,7 @@ private fun BannerGrid(
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Fixed(columns),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().verticalEdgeFade(gridState.canScrollBackward, gridState.canScrollForward),
         contentPadding = PaddingValues(top = 8.dp, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -570,7 +570,7 @@ private fun CardList(
         LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Fixed(columns),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().verticalEdgeFade(gridState.canScrollBackward, gridState.canScrollForward),
             contentPadding = PaddingValues(top = 8.dp, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

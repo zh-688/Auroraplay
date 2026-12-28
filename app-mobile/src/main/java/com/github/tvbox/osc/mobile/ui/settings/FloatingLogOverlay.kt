@@ -167,7 +167,7 @@ fun FloatingLogOverlayHost(onOpenFullLog: () -> Unit) {
     }
     BackHandler(enabled = expanded) { expanded = false }
 
-    val ballAlpha by animateFloatAsState(if (idle) 0.52f else 1f, tween(260), label = "floatingLogAlpha")
+    val ballAlpha by animateFloatAsState(if (idle) 0.52f else 1f, AppMotion.spec(), label = "floatingLogAlpha")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current

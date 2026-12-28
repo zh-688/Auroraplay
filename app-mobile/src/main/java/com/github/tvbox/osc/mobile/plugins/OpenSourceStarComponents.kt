@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.plugins
 
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
+
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
@@ -190,7 +192,7 @@ private fun StarProgressTrack(
     val dark = pluginUiDark()
     val animated by animateFloatAsState(
         targetValue = if (progress > 0f) progress.coerceAtLeast(0.02f) else 0f,
-        animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing),
+        animationSpec = AppMotion.slowSpec(),
         label = "star-progress",
     )
     val fillBrush = if (unlocked) {

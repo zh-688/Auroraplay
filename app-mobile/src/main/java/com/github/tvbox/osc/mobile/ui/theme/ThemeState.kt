@@ -53,6 +53,13 @@ enum class SceneMotion(val label: String, val hint: String) {
     OFF("关闭", "直接切换，无动画"),
 }
 
+/** 居中弹窗进出样式；底弹层恒为上滑减速，关=全部直接出现/消失 */
+enum class DialogMotion(val label: String, val hint: String) {
+    SCALE_FADE("淡入放大", "淡入并从 96% 放大落位"),
+    FADE("纯淡入", "只淡入淡出，不缩放"),
+    OFF("关闭", "弹窗与底弹层直接出现/消失"),
+}
+
 /** 可单独选动画的场景 */
 enum class MotionScene(val title: String, val subtitle: String) {
     SECONDARY("二级页", "搜索、收藏、历史等页面进出"),
@@ -110,6 +117,13 @@ data class ThemeConfig(
     val motion: MotionSpeed = MotionSpeed.NORMAL,
     val sceneMotion: SceneMotionConfig = SceneMotionConfig(),
     val haptics: Boolean = true,
+    /** 按压反馈：卡片/按钮按下 0.97 + 轻微变暗，松手回弹（替代强弱不一的 ripple） */
+    val pressFeedback: Boolean = true,
+    /** 经典底栏选中胶囊指示器滑动（自定义导航的指示器在导航设置里单独选，不双控） */
+    val navIndicatorSlide: Boolean = true,
+    /** 列表滚动边缘渐隐（首页/搜索/收藏历史/设置页） */
+    val listEdgeFade: Boolean = true,
+    val dialogMotion: DialogMotion = DialogMotion.SCALE_FADE,
     val navLabels: Boolean = true,
     val navigation: NavigationConfig = NavigationConfig(),
     val navigationPresets: List<SavedNavigationPreset> = emptyList(),
@@ -283,6 +297,10 @@ internal object ThemeCodec {
             addProperty("settings", c.sceneMotion.settings.name)
         })
         addProperty("haptics", c.haptics)
+        addProperty("pressFeedback", c.pressFeedback)
+        addProperty("navIndicatorSlide", c.navIndicatorSlide)
+        addProperty("listEdgeFade", c.listEdgeFade)
+        addProperty("dialogMotion", c.dialogMotion.name)
         addProperty("navLabels", c.navLabels)
         add("navigation", NavigationCodec.encodeObject(c.navigation))
         add("navigationPresets", NavigationCodec.encodePresets(c.navigationPresets))
@@ -328,6 +346,10 @@ internal object ThemeCodec {
                 )
             } ?: d.sceneMotion,
             haptics = o.bool("haptics", d.haptics),
+            pressFeedback = o.bool("pressFeedback", d.pressFeedback),
+            navIndicatorSlide = o.bool("navIndicatorSlide", d.navIndicatorSlide),
+            listEdgeFade = o.bool("listEdgeFade", d.listEdgeFade),
+            dialogMotion = o.enumOf("dialogMotion", d.dialogMotion),
             navLabels = navLabels,
             navigation = o.get("navigation")?.takeIf { it.isJsonObject }?.asJsonObject
                 ?.let { NavigationCodec.decodeObject(it, legacyNavigation) } ?: legacyNavigation,
