@@ -64,9 +64,11 @@ public final class PythonNet {
     /** Returns {metadataJson, bodyBytes}; metadata {code, headers, url, error?}. */
     public Object[] reqParts(String url, String optionsJson) {
         JSONObject meta = new JSONObject();
+        Executed executed = null;
         try {
             JSONObject options = parse(optionsJson);
-            try (Response response = execute(url, options)) {
+            executed = execute(url, options);
+            try (Response response = executed.response) {
                 meta.put("code", response.code());
                 JSONObject headers = new JSONObject();
                 for (String name : response.headers().names()) {
@@ -85,12 +87,15 @@ public final class PythonNet {
             } catch (Exception ignored) {
             }
             return new Object[]{meta.toString(), new byte[0]};
+        } finally {
+            if (executed != null) com.github.catvod.crawler.Spider.unregisterSearchCall(executed.call);
         }
     }
 
     public void download(String url, String optionsJson, String path) throws Exception {
         JSONObject options = parse(optionsJson);
-        try (Response response = execute(url, options)) {
+        Executed executed = execute(url, options);
+        try (Response response = executed.response) {
             if (!response.isSuccessful() || response.body() == null) {
                 throw new IllegalStateException("download failed: " + response.code());
             }
@@ -103,16 +108,20 @@ public final class PythonNet {
                 int read;
                 while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
             }
+        } finally {
+            com.github.catvod.crawler.Spider.unregisterSearchCall(executed.call);
         }
     }
 
     public static final class Stream {
         private final Response response;
+        private final okhttp3.Call call;
         private final InputStream in;
         private final String metadata;
 
-        Stream(Response response) throws Exception {
-            this.response = response;
+        Stream(Executed executed) throws Exception {
+            this.response = executed.response;
+            this.call = executed.call;
             this.in = response.body() == null ? null : response.body().byteStream();
             JSONObject meta = new JSONObject();
             meta.put("code", response.code());
@@ -141,12 +150,24 @@ public final class PythonNet {
         }
 
         public void close() {
+            com.github.catvod.crawler.Spider.unregisterSearchCall(call);
             response.close();
         }
     }
 
     public Stream openStream(String url, String optionsJson) throws Exception {
         return new Stream(execute(url, parse(optionsJson)));
+    }
+
+    /** 已发出的请求：响应 + Call 本体，Call 登记在搜索登记表里供暂停/超时真取消。 */
+    private static final class Executed {
+        final Response response;
+        final okhttp3.Call call;
+
+        Executed(Response response, okhttp3.Call call) {
+            this.response = response;
+            this.call = call;
+        }
     }
 
     public String getCookie(String url) {
@@ -180,7 +201,7 @@ public final class PythonNet {
         return true;
     }
 
-    private Response execute(String url, JSONObject options) throws Exception {
+    private Executed execute(String url, JSONObject options) throws Exception {
         Request request = buildRequest(url, options);
         long timeout = options.optLong("timeout", 10000);
         OkHttpClient client = com.github.catvod.net.OkHttp.client().newBuilder()
@@ -191,7 +212,15 @@ public final class PythonNet {
                 .readTimeout(timeout, TimeUnit.MILLISECONDS)
                 .writeTimeout(timeout, TimeUnit.MILLISECONDS)
                 .build();
-        return client.newCall(request).execute();
+        okhttp3.Call call = client.newCall(request);
+        // 在搜索作用域里才登记；详情/播放的请求不登记，取消搜索不误伤
+        com.github.catvod.crawler.Spider.registerSearchCall(call);
+        try {
+            return new Executed(call.execute(), call);
+        } catch (Exception error) {
+            com.github.catvod.crawler.Spider.unregisterSearchCall(call);
+            throw error;
+        }
     }
 
     private Request buildRequest(String url, JSONObject options) throws Exception {

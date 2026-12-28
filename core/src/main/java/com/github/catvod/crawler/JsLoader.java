@@ -54,6 +54,13 @@ public class JsLoader {
         }
     }
 
+    /** 只停某个源的搜索请求（单源超时用，不连带其他源）。 */
+    public static void stopSearch(String key) {
+        if (key == null) return;
+        Spider spider = spiders.get(key);
+        if (spider != null) spider.cancelSearch();
+    }
+
     private boolean loadClassLoader(String jar, String key) {
         boolean success = false;
         Class<?> classInit = null;

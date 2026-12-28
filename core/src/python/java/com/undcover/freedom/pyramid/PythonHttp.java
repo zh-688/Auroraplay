@@ -22,6 +22,7 @@ public final class PythonHttp {
 
     public static String request(String method, String url, String headersJson, String body, boolean followRedirects) {
         JSONObject result = new JSONObject();
+        okhttp3.Call call = null;
         try {
             Request.Builder builder = new Request.Builder().url(url);
             if (headersJson != null && !headersJson.isEmpty()) {
@@ -42,7 +43,10 @@ public final class PythonHttp {
             if (!followRedirects) {
                 client = client.newBuilder().followRedirects(false).followSslRedirects(false).build();
             }
-            try (Response response = client.newCall(request).execute()) {
+            call = client.newCall(request);
+            // 在搜索作用域里才登记，暂停/超时可真掐断；详情/播放不登记
+            com.github.catvod.crawler.Spider.registerSearchCall(call);
+            try (Response response = call.execute()) {
                 result.put("status_code", response.code());
                 JSONObject responseHeaders = new JSONObject();
                 for (String name : response.headers().names()) {
@@ -57,6 +61,8 @@ public final class PythonHttp {
                 result.put("error", error.toString());
             } catch (Exception ignored) {
             }
+        } finally {
+            if (call != null) com.github.catvod.crawler.Spider.unregisterSearchCall(call);
         }
         return result.toString();
     }

@@ -63,12 +63,41 @@ internal object StableImageKeys : Interceptor {
 }
 
 /**
- * 网络图片失败自动重试：封面偶发拉不到（源站抖动、连接被重置、5xx/429），
- * 以前直接落占位图，要下拉刷新整页才出；现在同一请求隔 0.4s、1.2s 再试两次。
- * 只重试网络类失败，404/403 这类确定性错误不重试，免得白等；取消不重试。
- * 失败结果 Coil 本就不写内存/磁盘缓存，重试成功即正常入缓存。
+ * 网络图片失败自动重试 + 负缓存 + 429 退避（审计批次D）。
+ *
+ * 重试：封面偶发拉不到（源站抖动、连接被重置、5xx）隔 0.4s、1.2s 再试两次；
+ * 404/403 等确定性错误不重试；取消不重试。
+ *
+ * 负缓存：最终失败的地址记一段时间（确定性错误 10 分钟、网络类 2 分钟），
+ * 期间同地址直接落占位图不再发请求——原来列表来回滚动/切分类回来，
+ * 挂掉的图床每张封面都要重新等一轮超时+重试。键用去签名参数的稳定键，
+ * 签名地址每次变也能命中。成功即清掉该键负缓存。
+ *
+ * 429 退避：收到 429 不再立刻重试（越重试越限流），该主机进入冷却
+ * （60 秒起、连续 429 翻倍到 5 分钟封顶），冷却期内该主机新请求直接
+ * 落占位图；同理主机短时间连续失败多次（图床挂了）也熔断 60 秒，
+ * 不让整页封面逐张把超时等满。冷却只挡新请求，已在内存/磁盘缓存的图
+ * 不受影响（负缓存键只记失败过的地址，成功过的地址不会被记）。
  */
 internal object ImageRetry : Interceptor {
+
+    private const val NEGATIVE_DETERMINISTIC_MS = 10 * 60_000L
+    private const val NEGATIVE_TRANSIENT_MS = 2 * 60_000L
+    private const val MAX_NEGATIVE_ENTRIES = 512
+    private const val HOST_FAILURE_THRESHOLD = 8
+    private const val HOST_FAILURE_WINDOW_MS = 30_000L
+    private const val HOST_COOLDOWN_MS = 60_000L
+    private const val HOST_429_BASE_MS = 60_000L
+    private const val HOST_429_MAX_MS = 5 * 60_000L
+
+    /** 稳定键 -> 负缓存到期时刻（elapsedRealtime） */
+    private val negative = LinkedHashMap<String, Long>(64, 0.75f, true)
+    /** host -> 冷却到期时刻 */
+    private val hostCooldownUntil = HashMap<String, Long>()
+    /** host -> 当前 429 退避时长（连续 429 翻倍，成功清零） */
+    private val host429Backoff = HashMap<String, Long>()
+    /** host -> 窗口内失败时刻列表 */
+    private val hostFailures = HashMap<String, ArrayDeque<Long>>()
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val url = when (val data = chain.request.data) {
@@ -79,19 +108,83 @@ internal object ImageRetry : Interceptor {
         if (url == null || (!url.startsWith("http://") && !url.startsWith("https://"))) {
             return chain.proceed()
         }
+        val key = StableImageKeys.stableKey(url) ?: url
+        val host = runCatching { java.net.URI(url).host }.getOrNull().orEmpty()
+        val now = android.os.SystemClock.elapsedRealtime()
+        synchronized(negative) {
+            val until = negative[key]
+            if (until != null && until > now) return negativeResult(chain, "negative cache")
+            if (until != null) negative.remove(key)
+            val cooldown = hostCooldownUntil[host]
+            if (cooldown != null && cooldown > now) return negativeResult(chain, "host cooldown")
+        }
         var result = chain.proceed()
         for (waitMs in longArrayOf(400L, 1200L)) {
-            val error = result as? coil3.request.ErrorResult ?: return result
-            if (!retryable(error.throwable)) return result
+            val error = result as? coil3.request.ErrorResult ?: break
+            if (!retryable(error.throwable)) break
             kotlinx.coroutines.delay(waitMs)
             result = chain.proceed()
         }
+        recordOutcome(key, host, result)
         return result
+    }
+
+    private fun negativeResult(chain: Interceptor.Chain, why: String): ImageResult =
+        coil3.request.ErrorResult(null, java.io.IOException("image $why"), chain.request)
+
+    private fun recordOutcome(key: String, host: String, result: ImageResult) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        synchronized(negative) {
+            if (result is coil3.request.SuccessResult) {
+                negative.remove(key)
+                host429Backoff.remove(host)
+                hostFailures.remove(host)
+                return
+            }
+            val error = result as? coil3.request.ErrorResult ?: return
+            val t = error.throwable
+            if (t is kotlinx.coroutines.CancellationException) return
+            val code = (t as? coil3.network.HttpException)?.response?.code
+            when {
+                code == 429 -> {
+                    // 429 不记单图负缓存（图本身没问题，是主机限流），只退避主机
+                    val backoff = ((host429Backoff[host] ?: 0L) * 2)
+                        .coerceIn(HOST_429_BASE_MS, HOST_429_MAX_MS)
+                    host429Backoff[host] = backoff
+                    hostCooldownUntil[host] = now + backoff
+                }
+                code != null && code < 500 -> putNegative(key, now + NEGATIVE_DETERMINISTIC_MS)
+                else -> {
+                    putNegative(key, now + NEGATIVE_TRANSIENT_MS)
+                    // 主机连续失败熔断：图床挂了时整页封面不再逐张等超时
+                    val failures = hostFailures.getOrPut(host) { ArrayDeque() }
+                    failures.addLast(now)
+                    while (failures.isNotEmpty() && now - failures.first() > HOST_FAILURE_WINDOW_MS) {
+                        failures.removeFirst()
+                    }
+                    if (failures.size >= HOST_FAILURE_THRESHOLD) {
+                        hostCooldownUntil[host] = now + HOST_COOLDOWN_MS
+                        failures.clear()
+                    }
+                }
+            }
+        }
+    }
+
+    /** 调用方须持有 negative 锁 */
+    private fun putNegative(key: String, until: Long) {
+        negative[key] = until
+        val it = negative.entries.iterator()
+        while (negative.size > MAX_NEGATIVE_ENTRIES && it.hasNext()) {
+            it.next()
+            it.remove()
+        }
     }
 
     private fun retryable(t: Throwable): Boolean = when (t) {
         is kotlinx.coroutines.CancellationException -> false
-        is coil3.network.HttpException -> t.response.code == 429 || t.response.code >= 500
+        // 429 立刻重试只会加重限流，交给主机退避，不在单图上重试
+        is coil3.network.HttpException -> t.response.code >= 500
         is java.io.IOException -> true
         else -> false
     }

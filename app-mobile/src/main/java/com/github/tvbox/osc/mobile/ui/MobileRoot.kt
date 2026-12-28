@@ -252,6 +252,18 @@ fun MobileRoot() {
     }
 
     val homeVm: HomeViewModel = viewModel()
+    // 内存紧张兜底：系统 trim 时放掉首页分类缓存（屏幕上的列表不动），
+    // 回调在主线程，与 ViewModel 的缓存访问同线程。
+    DisposableEffect(homeVm) {
+        val callbacks = object : android.content.ComponentCallbacks2 {
+            override fun onTrimMemory(level: Int) = homeVm.trimCaches(level)
+            override fun onConfigurationChanged(newConfig: android.content.res.Configuration) = Unit
+            @Deprecated("Deprecated in Java")
+            override fun onLowMemory() = homeVm.trimCaches(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL)
+        }
+        context.applicationContext.registerComponentCallbacks(callbacks)
+        onDispose { context.applicationContext.unregisterComponentCallbacks(callbacks) }
+    }
     val homeState by homeVm.state.collectAsStateWithLifecycle()
     // 首页的提示（刷新失败、站源动作的 msg 等）：之前没人接，提示一直发不出来
     val homeActionMessage by homeVm.actionMessage.collectAsStateWithLifecycle()

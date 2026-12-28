@@ -127,6 +127,18 @@ object WallpaperStore {
         }.getOrNull().orEmpty().filter { item ->
             // 过滤掉已经不存在的文件
             item.typeName == WallpaperType.GRADIENT || File(item.path).exists()
+        }.let { items ->
+            // 旧数据历史可能超上限：截断并删掉溢出项的缓存文件（本地/网络都删，
+            // 但不删当前正在用的本地/缓存路径，免得壁纸当场失效）
+            if (items.size <= MAX_HISTORY) items
+            else {
+                val keepPaths = setOf(
+                    Hawk.get<String>(KEY_LOCAL_PATH, "") ?: "",
+                    Hawk.get<String>(KEY_CACHED_PATH, "") ?: "",
+                )
+                items.drop(MAX_HISTORY).forEach { deleteHistoryFile(it, keepPaths) }
+                items.take(MAX_HISTORY)
+            }
         }
         return WallpaperState(
             enabled = Hawk.get<Boolean>(KEY_ENABLED, false) ?: false,
@@ -201,15 +213,52 @@ object WallpaperStore {
     suspend fun setLocalImage(context: Context, pickedUri: Uri): Boolean = withContext(Dispatchers.IO) {
         val dir = cacheDir(context)
         val id = md5(pickedUri.toString())
-        val ext = ".jpg"
-        val dest = File(dir, "local_$id$ext")
-        runCatching {
+        // 先写临时文件：限量流式复制（超 30MB 中止）、校验图片魔数，
+        // 都过了才原子改名，失败不留半截文件、也不覆盖正在用的旧壁纸
+        val tmp = File(dir, "local_$id.tmp")
+        val ext = runCatching {
             context.contentResolver.openInputStream(pickedUri)?.use { input ->
-                dest.outputStream().use { input.copyTo(it) }
-            } ?: return@withContext false
-        }.getOrElse { return@withContext false }
+                copyBoundedWithMagic(input, tmp)
+            }
+        }.getOrNull()
+        if (ext == null) {
+            runCatching { tmp.delete() }
+            return@withContext false
+        }
+        val dest = File(dir, "local_$id$ext")
+        if (!tmp.renameTo(dest)) {
+            runCatching { tmp.copyTo(dest, overwrite = true); tmp.delete() }
+                .getOrElse { return@withContext false }
+        }
         applyLocalPath(dest.absolutePath)
         true
+    }
+
+    /**
+     * 流式复制到 tmp 并认魔数：最多写 [MAX_WALLPAPER_BYTES]，超了中止返回 null；
+     * 头 12 字节认不出图片格式也返回 null。不整文件读进内存。
+     */
+    private fun copyBoundedWithMagic(input: java.io.InputStream, tmp: File): String? {
+        val head = ByteArray(12)
+        var headLen = 0
+        var total = 0L
+        tmp.outputStream().use { out ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > MAX_WALLPAPER_BYTES) return null
+                if (headLen < head.size) {
+                    val take = minOf(read, head.size - headLen)
+                    System.arraycopy(buffer, 0, head, headLen, take)
+                    headLen += take
+                }
+                out.write(buffer, 0, read)
+            }
+        }
+        if (headLen < head.size) return null
+        return imageExtOf(head)
     }
 
     /** 直接采用缓存目录内已有文件（历史切换同路径） */
@@ -279,16 +328,23 @@ object WallpaperStore {
                     // 非 2xx / 无体 / 超上限都不落盘，缓存路径保持空，背景层在线加载
                     if (!response.isSuccessful || body == null) return@use
                     if (body.contentLength() > MAX_WALLPAPER_BYTES) return@use
-                    val bytes = body.bytes()
-                    if (bytes.size > MAX_WALLPAPER_BYTES) return@use
-                    // 校验图片魔数：200 返回的 HTML 错误页不能存成壁纸图
-                    val ext = imageExtOf(bytes) ?: return@use
                     if (seq != downloadSeq.get()) return@use
                     val id = md5(url)
+                    // 流式落临时文件：contentLength 可能撒谎或缺失，边写边限量，
+                    // 不把整张图（上限 30MB）读进内存；魔数不对（HTML 错误页）不落盘
+                    val tmp = File(cacheDir(context), "$id.tmp")
+                    val ext = body.byteStream().use { copyBoundedWithMagic(it, tmp) }
+                    if (ext == null) {
+                        runCatching { tmp.delete() }
+                        return@use
+                    }
+                    if (seq != downloadSeq.get()) {
+                        // 下载期间用户已换图：旧图不落盘、不进历史，不留孤儿文件
+                        runCatching { tmp.delete() }
+                        return@use
+                    }
                     val file = File(cacheDir(context), "$id$ext")
                     // 临时文件写完再原子改名，写一半不被背景层读到
-                    val tmp = File(cacheDir(context), "$id$ext.tmp")
-                    tmp.writeBytes(bytes)
                     if (!tmp.renameTo(file)) {
                         tmp.copyTo(file, overwrite = true)
                         tmp.delete()
@@ -323,6 +379,8 @@ object WallpaperStore {
             at(0) == 0x47 && at(1) == 0x49 && at(2) == 0x46 -> ".gif"
             at(0) == 0x52 && at(1) == 0x49 && at(2) == 0x46 && at(3) == 0x46 &&
                 at(8) == 0x57 && at(9) == 0x45 && at(10) == 0x42 && at(11) == 0x50 -> ".webp"
+            // HEIC/AVIF：ftyp 盒子，本地相册选图常见，不能因为认不出就拒绝导入
+            at(4) == 0x66 && at(5) == 0x74 && at(6) == 0x79 && at(7) == 0x70 -> ".heic"
             else -> null
         }
     }
@@ -339,12 +397,9 @@ object WallpaperStore {
         current.add(0, item)
         while (current.size > MAX_HISTORY) {
             val removed = current.removeAt(current.lastIndex)
-            // 溢出的缓存网络图连文件一起删
-            if (removed.typeName == WallpaperType.NETWORK &&
-                removed.path.contains("wallpaper_cache")
-            ) {
-                runCatching { File(removed.path).delete() }
-            }
+            // 溢出的缓存文件连文件一起删，本地图和网络图一样（原来只删网络图，
+            // 本地壁纸文件在 wallpaper_cache 里只增不减）
+            deleteHistoryFile(removed)
         }
         update { it.copy(history = current) }
         saveHistory(current)
@@ -377,21 +432,30 @@ object WallpaperStore {
 
     fun removeHistoryItem(item: WallpaperHistoryItem) {
         val current = _state.value.history.filterNot { it.id == item.id }
-        if (item.typeName == WallpaperType.NETWORK && item.path.contains("wallpaper_cache")) {
-            runCatching { File(item.path).delete() }
-        }
+        deleteHistoryFile(item)
         update { it.copy(history = current) }
         saveHistory(current)
     }
 
     fun clearHistory() {
-        _state.value.history.forEach { item ->
-            if (item.typeName == WallpaperType.NETWORK && item.path.contains("wallpaper_cache")) {
-                runCatching { File(item.path).delete() }
-            }
-        }
+        _state.value.history.forEach { item -> deleteHistoryFile(item) }
         update { it.copy(history = emptyList()) }
         saveHistory(emptyList())
+    }
+
+    /**
+     * 删历史项在 wallpaper_cache 里的文件（本地/网络都删）。
+     * 当前正在用的本地路径/网络缓存路径不删，免得删历史把当前壁纸删没；
+     * keepPaths 供 load() 时 state 还没建好、只能从 Hawk 读当前路径用。
+     */
+    private fun deleteHistoryFile(
+        item: WallpaperHistoryItem,
+        keepPaths: Set<String> = setOf(_state.value.localPath, _state.value.cachedNetworkPath),
+    ) {
+        if (item.typeName == WallpaperType.GRADIENT) return
+        if (!item.path.contains("wallpaper_cache")) return
+        if (item.path in keepPaths) return
+        runCatching { File(item.path).delete() }
     }
 
     private fun saveHistory(history: List<WallpaperHistoryItem>) {

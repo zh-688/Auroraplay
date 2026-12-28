@@ -1078,6 +1078,9 @@ public class SourceViewModel extends ViewModel {
         int type = sourceBean.getType();
         trace("search", sourceBean, "开始", "method=searchContent wd=" + safe(wd) + " quick=false requestTag=" + requestTag);
         if (usesSpider(sourceBean)) {
+            // 标记搜索作用域：宿主网络层把在飞请求登记到这个源名下，
+            // 暂停/单源超时才能真掐断同步爬虫里挂着的请求
+            String previousScope = Spider.beginSearchScope(sourceKey);
             try {
                 Spider sp = ApiConfig.get().getCSP(sourceBean);
                 String search = sp.searchContent(wd, false);
@@ -1090,12 +1093,14 @@ public class SourceViewModel extends ViewModel {
             } catch (Throwable th) {
                 LOG.e("SourceViewModel", th);
                 json(result, "", sourceBean.getKey(), searchToken);
+            } finally {
+                Spider.endSearchScope(previousScope);
             }
         } else if (type == 0 || type == 1) {
             OkGoHelper.get(sourceBean.getApi())
                     .params("wd", wd)
                     .params(type == 1 ? "ac" : null, type == 1 ? "detail" : null)
-                    .tag(requestTag)
+                    .tag(requestTag + "|" + sourceKey)
                     .execute(new OkGoHelper.StringCallback() {
 
                         @Override
@@ -1126,7 +1131,7 @@ public class SourceViewModel extends ViewModel {
             String extend=sourceBean.getExt();
             extend=getFixUrlDirect(extend);
             OkGoHelper.GetRequest request = OkGoHelper.get(sourceBean.getApi())
-                    .tag(requestTag)
+                    .tag(requestTag + "|" + sourceKey)
                     .params("wd", searchWd)
                     .params("ac" ,"detail")
                     .params("quick" ,"false");

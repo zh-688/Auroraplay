@@ -36,8 +36,9 @@ public interface CacheDao {
     @Query("select *from cache where `key`=:key")
     Cache getCache(String key);
 
-    @Query("select *from cache where `key` like :prefix || '%'")
-    List<Cache> getByPrefix(String prefix);
+    /** 预载限量版：进度表再大也只把前 limit 行读进内存（无时间列，顺序不保证）。 */
+    @Query("select *from cache where `key` like :prefix || '%' limit :limit")
+    List<Cache> getByPrefixLimit(String prefix, int limit);
 
     //只能传递对象昂,删除时根据Cache中的主键 来比对的
     @Delete

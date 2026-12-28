@@ -9,7 +9,10 @@ import org.json.JSONObject;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
+import okhttp3.Call;
 import okhttp3.Dns;
 import okhttp3.OkHttpClient;
 
@@ -138,6 +141,62 @@ public class Spider {
      */
     public void cancelSearch() {
 
+    }
+
+    // ---- 搜索真取消登记表（审计批次D）----
+    // 爬虫 searchContent 是同步阻塞调用，协程 cancel / 线程 interrupt 都掐不断
+    // 里面正在等的 OkHttp 请求。SourceViewModel 在调 searchContent 前用
+    // beginSearchScope(sourceKey) 标记当前线程，宿主网络层（py 的 self.net /
+    // 旧 fetch）把在飞 Call 登记进来，暂停/超时按 sourceKey 真 cancel。
+    // jar 爬虫自己发的请求没登记、掐不断，只能等它自己超时返回（见汇报）。
+    private static final ThreadLocal<String> SEARCH_SCOPE = new ThreadLocal<>();
+    private static final Map<String, Set<Call>> SEARCH_CALLS = new ConcurrentHashMap<>();
+
+    /** 标记当前线程正在为 sourceKey 跑搜索，返回旧标记供恢复。 */
+    public static String beginSearchScope(String sourceKey) {
+        String previous = SEARCH_SCOPE.get();
+        if (sourceKey == null || sourceKey.isEmpty()) SEARCH_SCOPE.remove();
+        else SEARCH_SCOPE.set(sourceKey);
+        return previous;
+    }
+
+    public static void endSearchScope(String previous) {
+        if (previous == null) SEARCH_SCOPE.remove();
+        else SEARCH_SCOPE.set(previous);
+    }
+
+    /** 宿主网络层发请求前登记；不在搜索作用域里则不登记、返回 false。 */
+    public static boolean registerSearchCall(Call call) {
+        String key = SEARCH_SCOPE.get();
+        if (key == null || call == null) return false;
+        SEARCH_CALLS.computeIfAbsent(key, k -> ConcurrentHashMap.newKeySet()).add(call);
+        return true;
+    }
+
+    public static void unregisterSearchCall(Call call) {
+        if (call == null) return;
+        for (Set<Call> calls : SEARCH_CALLS.values()) calls.remove(call);
+    }
+
+    /** 掐断某个源搜索中登记的全部在飞请求，返回掐了几个。 */
+    public static int cancelSearchCalls(String sourceKey) {
+        if (sourceKey == null) return 0;
+        Set<Call> calls = SEARCH_CALLS.remove(sourceKey);
+        if (calls == null) return 0;
+        int count = 0;
+        for (Call call : calls) {
+            try {
+                call.cancel();
+                count++;
+            } catch (Throwable ignored) {
+            }
+        }
+        return count;
+    }
+
+    /** 掐断全部源搜索中登记的在飞请求（暂停/换词/清空时用）。 */
+    public static void cancelAllSearchCalls() {
+        for (String key : SEARCH_CALLS.keySet()) cancelSearchCalls(key);
     }
 
     /**

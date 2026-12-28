@@ -275,6 +275,12 @@ public class PythonSpider extends Spider {
      * @param quick
      * @return
      */
+    @Override
+    public void cancelSearch() {
+        // 掐断本源搜索中经宿主网络层（self.net / 旧 fetch）登记的在飞请求
+        Spider.cancelSearchCalls(name);
+    }
+
     public String searchContent(String key, boolean quick) {
         PyLog.nw("searchContent" + "-" + name, paramLog(key, quick));
         PyObject po = app.callAttr("searchContent", pySpider, key, quick);

@@ -34,8 +34,9 @@ object NavigationIconEmbed {
 
     private fun inlineRef(context: Context, ref: String): String {
         val file = NavigationIconImages.fileOf(context, ref) ?: return ref
+        // 先看文件长度再读，异常大文件不整包进内存
+        if (file.length() > MAX_INLINE_BYTES) return ref
         val bytes = runCatching { file.readBytes() }.getOrNull() ?: return ref
-        if (bytes.size > MAX_INLINE_BYTES) return ref
         val mime = if (file.name.endsWith(".svg")) SVG_MIME else PNG_MIME
         return mime + Base64.encodeToString(bytes, Base64.NO_WRAP)
     }

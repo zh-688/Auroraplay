@@ -8,7 +8,6 @@ import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
@@ -25,6 +24,8 @@ object NavigationIconImages {
     private const val FOLDER = "nav_icons"
     private const val SIDE_PX = 192
     private const val MAX_SVG_BYTES = 256 * 1024
+    /** 图标源图上限：最终只存 192px 方图，源图再大也用不上；整文件读入前先掐住。 */
+    private const val MAX_SOURCE_BYTES = 8 * 1024 * 1024
     private const val USER_AGENT =
         "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
     private val namePattern = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
@@ -50,12 +51,27 @@ object NavigationIconImages {
         return File(dir(context), name).takeIf { it.isFile }
     }
 
-    /** 相册选图：居中裁成正方形再存 */
+    /** 相册选图：居中裁成正方形再存；超上限直接拒绝，不整文件读进内存 */
     suspend fun saveLocal(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
         val bytes = runCatching {
-            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            context.contentResolver.openInputStream(uri)?.use { readBounded(it, MAX_SOURCE_BYTES) }
         }.getOrNull() ?: return@withContext null
         save(context, bytes)
+    }
+
+    /** 最多读 limit+1 字节，超了返回 null；流多长都不整包进内存。 */
+    private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > limit) return null
+            out.write(buffer, 0, read)
+        }
+        return out.toByteArray()
     }
 
     /**
@@ -65,7 +81,7 @@ object NavigationIconImages {
         val text = raw.trim()
         when {
             text.isEmpty() -> null
-            looksLikeSvg(text) -> saveSvg(context, text.toByteArray())
+            looksLikeSvg(text) -> if (text.length > MAX_SVG_BYTES) null else saveSvg(context, text.toByteArray())
             text.startsWith("data:", ignoreCase = true) -> saveDataUri(context, text)
             text.startsWith("http://") || text.startsWith("https://") -> download(context, text)
             else -> null
@@ -81,6 +97,8 @@ object NavigationIconImages {
     /** 单图标导出：SVG 给源码，位图给 data URI，对方粘进「链接/代码」就能用 */
     fun exportText(context: Context, ref: String?): String? {
         val file = fileOf(context, ref) ?: return null
+        // 旧版本存下的异常大文件不整包读入导出
+        if (file.length() > MAX_SOURCE_BYTES) return null
         val bytes = runCatching { file.readBytes() }.getOrNull() ?: return null
         return if (file.name.endsWith(".svg")) String(bytes, Charsets.UTF_8)
         else "data:image/png;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
@@ -92,6 +110,8 @@ object NavigationIconImages {
         runCatching { android.util.Base64.decode(payload, android.util.Base64.DEFAULT) }.getOrNull()
 
     private fun dataUriBytes(uri: String): ByteArray? {
+        // base64 膨胀约 4/3，解码前先按文本长度掐上限
+        if (uri.length > MAX_SOURCE_BYTES / 3 * 4 + 1024) return null
         val comma = uri.indexOf(',')
         if (comma < 0) return null
         val head = uri.substring(0, comma)
@@ -108,16 +128,19 @@ object NavigationIconImages {
                 .apply { runCatching { java.net.URI(url) }.getOrNull()?.host?.let { header("Referer", "https://$it/") } }
                 .build()
             http.newCall(request).execute().use { response ->
-                if (response.isSuccessful) response.body?.bytes() else null
+                val body = response.body
+                if (!response.isSuccessful || body == null) null
+                else if (body.contentLength() > MAX_SOURCE_BYTES) null
+                else body.byteStream().use { readBounded(it, MAX_SOURCE_BYTES) }
             }
         }.getOrNull() ?: return null
         return save(context, bytes)
     }
 
     private fun save(context: Context, bytes: ByteArray): String? {
-        if (bytes.isEmpty()) return null
+        if (bytes.isEmpty() || bytes.size > MAX_SOURCE_BYTES) return null
         if (looksLikeSvg(String(bytes, Charsets.UTF_8))) return saveSvg(context, bytes)
-        val bitmap = runCatching { ByteArrayInputStream(bytes).use { squareSource(it) } }.getOrNull() ?: return null
+        val bitmap = runCatching { squareSource(bytes) }.getOrNull() ?: return null
         val square = runCatching { cropSquare(bitmap) }.getOrElse { bitmap }
         val png = ByteArrayOutputStream().use { out ->
             square.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -141,9 +164,8 @@ object NavigationIconImages {
         return IMAGE_PREFIX + name
     }
 
-    /** 解码前先按目标尺寸取样，避免整张大图进内存 */
-    private fun squareSource(input: ByteArrayInputStream): Bitmap? {
-        val bytes = input.readBytes()
+    /** 解码前先按目标尺寸取样，避免整张大图进内存；直接用已有字节，不再复制一份 */
+    private fun squareSource(bytes: ByteArray): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null

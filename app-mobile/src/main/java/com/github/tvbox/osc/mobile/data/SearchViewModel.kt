@@ -150,6 +150,10 @@ class SearchViewModel : ViewModel() {
     fun search(keywordRaw: String? = null, restrictSourceKey: String? = null) {
         val word = (keywordRaw ?: _state.value.input).trim()
         if (word.isEmpty()) return
+        // 同词去重：同一词正在搜（且没暂停）时重复触发直接忽略，
+        // 不把整轮源请求推倒重来（连点搜索/回车+按钮双触发常见）
+        val current = _state.value
+        if (!searchPaused && current.searching && current.keyword == word && restrictSourceKey == null) return
         HistoryHelper.setSearchHistory(word)
         resultOrder.clear()
         orderCounter.set(0)
@@ -209,8 +213,25 @@ class SearchViewModel : ViewModel() {
     /**
      * 指定站源快搜：只搜指定源，不走搜索页状态，结果交给调用方。
      */
+    /** 快搜在飞去重：同源同词并发只发一份，后来者等同一结果 */
+    private val quickSearchInFlight = HashMap<String, kotlinx.coroutines.Deferred<List<VodItem>>>()
+
     suspend fun quickSearch(word: String, sourceKey: String): List<VodItem> {
         if (word.isBlank() || sourceKey.isBlank()) return emptyList()
+        val dedupeKey = "$sourceKey\u0000$word"
+        val deferred = synchronized(quickSearchInFlight) {
+            quickSearchInFlight[dedupeKey] ?: viewModelScope.async {
+                try {
+                    quickSearchOnce(word, sourceKey)
+                } finally {
+                    synchronized(quickSearchInFlight) { quickSearchInFlight.remove(dedupeKey) }
+                }
+            }.also { quickSearchInFlight[dedupeKey] = it }
+        }
+        return deferred.await()
+    }
+
+    private suspend fun quickSearchOnce(word: String, sourceKey: String): List<VodItem> {
         return try {
             val source = SourceViewModel()
             val xml = source.detailFallbackSearchResult.request {
@@ -418,6 +439,9 @@ class SearchViewModel : ViewModel() {
                 mainHandler.post {
                     runCatching {
                         if (markFinished(task.sourceKey, task.token)) {
+                            // 真掐断这个源挂着的请求（py 登记表/JS 搜索 tag/接口 tag），
+                            // 不只取消协程——同步爬虫调用取消协程掐不断，还占着线程池线程
+                            cancelSourceNetwork(task.sourceKey)
                             runningJobs.remove(task.sourceKey)?.cancel()
                             startedTasks.remove(task)
                             publishResult(task, emptyList())
@@ -480,9 +504,17 @@ class SearchViewModel : ViewModel() {
         searchDispatcher = null
     }
 
+    /** 只掐某个源的搜索请求（单源超时用），其他源照常跑 */
+    private fun cancelSourceNetwork(sourceKey: String) {
+        runCatching { OkGoHelper.cancelTag("$SEARCH_REQUEST_TAG|$sourceKey") }
+        runCatching { com.github.catvod.crawler.Spider.cancelSearchCalls(sourceKey) }
+        runCatching { JsLoader.stopSearch(sourceKey) }
+    }
+
     /** 掐断还挂在网络上的搜索请求和搜索中的 JS 请求，详情/播放不受影响 */
     private fun cancelNetwork() {
-        runCatching { OkGoHelper.cancelTag(SEARCH_REQUEST_TAG) }
+        runCatching { OkGoHelper.cancelTagPrefix(SEARCH_REQUEST_TAG) }
+        runCatching { com.github.catvod.crawler.Spider.cancelAllSearchCalls() }
         runCatching { JsLoader.stopSearch() }
     }
 

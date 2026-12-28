@@ -494,6 +494,15 @@ public class OkGoHelper {
         }
     }
 
+    /** 按 tag 前缀取消：搜索请求 tag 是「detail_fallback_search|sourceKey」，整轮取消用前缀、单源超时用完整 tag。 */
+    public static void cancelTagPrefix(String prefix) {
+        if (prefix == null || prefix.isEmpty()) return;
+        for (Call call : IN_FLIGHT) {
+            Object tag = call.request().tag();
+            if (tag instanceof String && ((String) tag).startsWith(prefix)) call.cancel();
+        }
+    }
+
     /** 同步 GET(原 OkGo execute);调用方负责关闭返回的 Response。 */
     public static Response executeGet(String url, Map<String, String> headers) throws IOException {
         Request.Builder builder = new Request.Builder().url(url).get();

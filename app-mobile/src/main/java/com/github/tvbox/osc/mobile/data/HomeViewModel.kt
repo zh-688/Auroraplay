@@ -91,8 +91,47 @@ class HomeViewModel : ViewModel() {
         val sourceStyle: VodStyle?,
     )
     
-    /** 分类列表缓存，无筛选时先出缓存 */
-    private val categoryCache = HashMap<String, Feed>()
+    /**
+     * 分类列表缓存，无筛选时先出缓存。access-order LRU + 总条目淘汰
+     * （审计批次D）：长会话里逐个点分类、分区预览逐个拉、补页把多页合并
+     * 进同一条目，原来 HashMap 无上限，条目和合并后的视频列表只增不减，
+     * 还与 state.items/sections 的 VodItem 副本双份驻留。写入统一走
+     * [putCategoryCache] 按条目数/视频总数淘汰最久未用的分类；被淘汰的
+     * 分类下次点进去照常联网拉，不影响正确性。staleFeeds 来自快照，
+     * 快照写盘已限 16 个分类×60 条，本身有界，不再单独淘汰。
+     */
+    private val categoryCache = LinkedHashMap<String, Feed>(16, 0.75f, true)
+
+    /** 写分类缓存并淘汰：条目数或视频总数超上限时从最久未用开始删，刚写的保留。 */
+    private fun putCategoryCache(key: String, feed: Feed) {
+        categoryCache[key] = feed
+        var totalVideos = categoryCache.values.sumOf { it.videos.size }
+        val it = categoryCache.entries.iterator()
+        while ((categoryCache.size > MaxCachedCategories || totalVideos > MaxCachedVideos) && it.hasNext()) {
+            val eldest = it.next()
+            if (eldest.key == key) continue
+            totalVideos -= eldest.value.videos.size
+            it.remove()
+        }
+    }
+
+    /**
+     * 内存紧张兜底（MobileRoot 的 ComponentCallbacks2 转发）：
+     * 中等压力只放掉非当前分类的缓存与快照旧页；严重压力连当前分类缓存
+     * 一起放（屏幕上的 state.items 不动，用户正在看的列表不闪），
+     * 下次切分类/刷新照常联网。分区预览的 items 在 state 里，不在此清。
+     */
+    fun trimCaches(level: Int) {
+        val currentKey = cacheKeyOf(_state.value.selectedTypeId, emptyMap())
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+            categoryCache.clear()
+            // 快照旧页留当前分类一份：离线回来还有内容可看，磁盘快照本身不动
+            staleFeeds.keys.retainAll(setOf(currentKey))
+        } else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            categoryCache.keys.retainAll(setOf(currentKey))
+            staleFeeds.keys.retainAll(setOf(currentKey))
+        }
+    }
 
     /** 首页快照里各分类的第一页：先拿来显示，联网拿到新的就替换（先旧后新） */
     private val staleFeeds = HashMap<String, Feed>()
@@ -685,7 +724,7 @@ class HomeViewModel : ViewModel() {
             val page = loadedPageOf(if (movie.page > 0) movie.page else 0, 1)
             val videos = movie.videoList.orEmpty()
             val feed = Feed(page, pageCountOf(movie.pagecount, page, videos.isEmpty()), movie.pagesize, videos, videos.size)
-            categoryCache[key] = feed
+            putCategoryCache(key, feed)
             staleFeeds.remove(key)
             // 快照存的总页数可能过时，翻页按最新的走
             if (_state.value.selectedTypeId == typeId && folderId == null) {
@@ -948,7 +987,7 @@ class HomeViewModel : ViewModel() {
                         val videos = it.videoList.orEmpty()
                         Feed(page, pageCountOf(it.pagecount, page, videos.isEmpty()), it.pagesize, videos, videos.size)
                             .also { f ->
-                                categoryCache[cacheKey] = f
+                                putCategoryCache(cacheKey, f)
                                 staleFeeds.remove(cacheKey)
                                 scheduleSnapshotSave()
                             }
@@ -1151,7 +1190,7 @@ class HomeViewModel : ViewModel() {
             lastPageSize = videos.size,
         )
         if (sortData != null && refresh && filters.isEmpty()) {
-            categoryCache[cacheKey] = feed
+            putCategoryCache(cacheKey, feed)
             staleFeeds.remove(cacheKey)
             scheduleSnapshotSave()
             // 首页分区里有这个分类的话一起换成新的
@@ -1192,13 +1231,20 @@ class HomeViewModel : ViewModel() {
             if (sortData != null && filters.isEmpty()) {
                 val cached = categoryCache[cacheKey]
                 val cachedVideos = mergeVideos(cached?.videos.orEmpty(), feed.videos)
-                categoryCache[cacheKey] = Feed(
-                    page = feed.page,
-                    pageCount = pageCount,
-                    limit = feed.limit.takeIf { it > 0 } ?: cached?.limit ?: 0,
-                    videos = cachedVideos,
-                    lastPageSize = feed.lastPageSize,
-                )
+                if (cachedVideos.size > MaxCachedVideosPerCategory) {
+                    // 合并页数太多：整条缓存放掉，切回该分类重新拉第一页，
+                    // 不截断列表（截断后 page 与条数对不上，补页会跳页）。
+                    // 屏幕上的 state.items 不受影响，当前滚动不丢。
+                    categoryCache.remove(cacheKey)
+                } else {
+                    putCategoryCache(cacheKey, Feed(
+                        page = feed.page,
+                        pageCount = pageCount,
+                        limit = feed.limit.takeIf { it > 0 } ?: cached?.limit ?: 0,
+                        videos = cachedVideos,
+                        lastPageSize = feed.lastPageSize,
+                    ))
+                }
             }
             _state.update {
                 it.copy(
@@ -1558,6 +1604,11 @@ class HomeViewModel : ViewModel() {
     private companion object {
         /** 分类请求的最长等待：源不回包时放掉互斥锁，别把后面所有分类一起卡住 */
         const val RequestTimeoutMs = 30_000L
+
+        /** 分类缓存淘汰上限：条目数 / 全部条目视频总数 / 单分类合并条数 */
+        const val MaxCachedCategories = 12
+        const val MaxCachedVideos = 1500
+        const val MaxCachedVideosPerCategory = 600
 
         /** 一天内的快照冷启动后原样保留；再旧的接口就绪后照常换成最新 */
         const val KeepSnapshotMs = 24L * 60 * 60 * 1000
