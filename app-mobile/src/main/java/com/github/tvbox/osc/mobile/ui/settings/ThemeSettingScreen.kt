@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.tvbox.osc.mobile.data.DialogGlassPrefs
+import com.github.tvbox.osc.mobile.data.UiAlphaPrefs
 import com.github.tvbox.osc.mobile.data.HomeTopAction
 import com.github.tvbox.osc.mobile.data.HomeTopBarPrefs
 import com.github.tvbox.osc.mobile.ui.component.ColorPickerDialog
@@ -138,6 +139,8 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
     val homeTopOrder by HomeTopBarPrefs.order.collectAsStateWithLifecycle()
     val homeTopHidden by HomeTopBarPrefs.hidden.collectAsStateWithLifecycle()
     val dialogAlpha by DialogGlassPrefs.alpha.collectAsStateWithLifecycle()
+    val cardScale by UiAlphaPrefs.cardScale.collectAsStateWithLifecycle()
+    val navScale by UiAlphaPrefs.navScale.collectAsStateWithLifecycle()
     var showReset by remember { mutableStateOf(false) }
 
     var section by remember { mutableStateOf(ThemeSection.Hub) }
@@ -212,10 +215,10 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     onClick = { section = ThemeSection.HomeTop },
                 )
                 SettingsRow(
-                    title = "弹窗背景",
+                    title = "界面透明度",
                     icon = Icons.Rounded.BrightnessHigh,
                     iconColor = SettingsTint.Indigo,
-                    subtitle = "明暗度 ${(dialogAlpha * 100).toInt()}% · 背景不压暗",
+                    subtitle = "弹窗 ${(dialogAlpha * 100).toInt()}% · 卡片 ${(cardScale * 100).toInt()}% · 底栏 ${(navScale * 100).toInt()}%",
                     onClick = { section = ThemeSection.Dialog },
                     divider = false,
                 )
@@ -489,13 +492,13 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         }
 
         ThemeSection.Dialog -> SettingsPage(
-            title = "弹窗背景",
+            title = "界面透明度",
             onBack = { section = ThemeSection.Hub },
             aside = previewAside,
         ) {
         SettingsGroup(
-            "弹窗背景",
-            footer = "弹窗、底部弹层和菜单共用。背景压暗已去掉，背后页面保持原亮度；" +
+            "弹窗 / 底部弹层 / 菜单",
+            footer = "三者共用。背景压暗已去掉，背后页面保持原亮度；" +
                 "明暗度只在壁纸开启时生效，调低更透壁纸、调高更实。" +
                 "无壁纸时弹窗是主题实底，不受此值影响。",
         ) {
@@ -508,6 +511,35 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     onValueChange = { DialogGlassPrefs.set(it / 100f) },
                     onReset = { DialogGlassPrefs.reset() },
                     canReset = dialogAlpha != DialogGlassPrefs.DEFAULT_ALPHA,
+                )
+            }
+        }
+        SettingsGroup(
+            "玻璃卡片 / 底部导航",
+            footer = "倍率：100% 是原数值，调低更透、调高更实，改完立即生效。" +
+                "玻璃卡片只在壁纸开启时生效（分类胶囊、详情元信息等玻璃面）；" +
+                "底部导航是默认底栏/侧栏，自定义导航的玻璃参数在导航设置里配。",
+        ) {
+            SettingsBlock(title = "玻璃卡片透明度", hint = "0–200%，默认 100%") {
+                SettingsStepper(
+                    title = "玻璃卡片透明度",
+                    value = (cardScale * 100).toInt(),
+                    unit = "%",
+                    range = 0..200,
+                    onValueChange = { UiAlphaPrefs.setCardScale(it / 100f) },
+                    onReset = { UiAlphaPrefs.setCardScale(UiAlphaPrefs.DEFAULT_SCALE) },
+                    canReset = cardScale != UiAlphaPrefs.DEFAULT_SCALE,
+                )
+            }
+            SettingsBlock(title = "底部导航透明度", hint = "0–200%，默认 100%", divider = false) {
+                SettingsStepper(
+                    title = "底部导航透明度",
+                    value = (navScale * 100).toInt(),
+                    unit = "%",
+                    range = 0..200,
+                    onValueChange = { UiAlphaPrefs.setNavScale(it / 100f) },
+                    onReset = { UiAlphaPrefs.setNavScale(UiAlphaPrefs.DEFAULT_SCALE) },
+                    canReset = navScale != UiAlphaPrefs.DEFAULT_SCALE,
                 )
             }
         }
@@ -555,7 +587,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         visible = showDialogPreview,
         onDismissRequest = { showDialogPreview = false },
         title = { Text("弹窗预览") },
-        text = { Text("背景明暗度 ${(dialogAlpha * 100).toInt()}%，背后页面不压暗。") },
+        text = { Text("弹窗明暗度 ${(dialogAlpha * 100).toInt()}%，背后页面不压暗；卡片 ${(cardScale * 100).toInt()}%、底栏 ${(navScale * 100).toInt()}% 在页面上直接看。") },
         confirmButton = {
             TextButton(
                 onClick = { showDialogPreview = false },

@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
+import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
 
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.AppDialog
@@ -717,16 +718,23 @@ private fun InterfaceLoadingDialog(visible: Boolean, step: String) {
             dismissOnBackPress = false, dismissOnClickOutside = false,
         ),
     ) {
-        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
+        val scheme = MaterialTheme.colorScheme
+        Surface(shape = RoundedCornerShape(16.dp), color = Color.Transparent, shadowElevation = 6.dp) {
             Row(
-                Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                Modifier
+                    .appDialogGlass(
+                        solid = scheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(16.dp),
+                        borderFallback = scheme.outlineVariant,
+                    )
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 androidx.compose.material3.CircularProgressIndicator(
                     Modifier.size(18.dp), strokeWidth = 2.dp,
                 )
-                Text(step, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text(step, fontSize = 14.sp, color = scheme.onSurface)
             }
         }
     }

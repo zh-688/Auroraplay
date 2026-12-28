@@ -77,6 +77,10 @@ object HawkKeys {
     // 弹窗玻璃背景明暗度 0–1（DialogGlassPrefs 读写，默认 0.82）
     const val DIALOG_GLASS_ALPHA = "mobile_dialog_glass_alpha"
 
+    // 界面透明度倍率 0–2（UiAlphaPrefs 读写，默认 1 = 原数值）：玻璃卡片 / 底部导航
+    const val UI_CARD_ALPHA = "mobile_ui_card_alpha"
+    const val UI_NAV_ALPHA = "mobile_ui_nav_alpha"
+
     // 播放模式 / 弹幕偏移 / 壳子弹幕地址
     const val PLAY_REPEAT = "mobile_play_repeat"
     const val DANMAKU_OFFSET = "mobile_danmaku_offset"

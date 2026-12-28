@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.ui.anim.AppDialog
+import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
 import com.github.tvbox.osc.mobile.data.ApiLine
 
 /** 切换接口弹窗，对应 _ApiConfigSelectorDialog */
@@ -51,37 +53,50 @@ fun ApiPickerDialog(
     onManage: () -> Unit,
     onSwitch: (ApiLine) -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
     AppDialog(visible = visible, onDismissRequest = onDismiss) {
+        // scheme 在弹窗内取：AppDialog 已包 DialogGlassOverlay，壁纸下是玻璃文字色；
+        // 在外面取会拿到页面/实底主题色，容器再铺 surface 就是白卡
+        val scheme = MaterialTheme.colorScheme
         Surface(
-            color = scheme.surface,
-            shape = RoundedCornerShape(16.dp),
+            color = Color.Transparent,
+            shape = RoundedCornerShape(20.dp),
+            shadowElevation = 6.dp,
             modifier = Modifier
-                .width(320.dp)
-                .heightIn(max = minOf(400.dp, com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.7f, 0.8f))),
+                .padding(horizontal = 24.dp)
+                .widthIn(min = 280.dp, max = 400.dp)
+                .fillMaxWidth(),
         ) {
-            Column(Modifier.padding(16.dp)) {
+            Column(
+                Modifier
+                    .appDialogGlass(
+                        solid = scheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(20.dp),
+                        borderFallback = scheme.outlineVariant,
+                    )
+                    .padding(20.dp),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         Icons.Rounded.Api,
                         contentDescription = null,
                         tint = scheme.primary,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = "切换接口",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = scheme.onSurface,
                     )
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onManage) {
+                    IconButton(onClick = onManage, modifier = Modifier.size(40.dp)) {
                         Icon(
                             Icons.Rounded.Settings,
                             contentDescription = "接口管理",
                             tint = scheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
@@ -92,7 +107,7 @@ fun ApiPickerDialog(
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .padding(32.dp),
+                            .padding(vertical = 20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Icon(
@@ -115,11 +130,14 @@ fun ApiPickerDialog(
                         }
                     }
                 } else {
+                    // 高度按条数定（行 52dp + 间距 4dp），上限 320dp 内滚动：
+                    // 只给 heightIn(max) 时滚动列会撑到上限，条数少时底部一大片空白
                     Column(
                         Modifier
                             .fillMaxWidth()
+                            .height(minOf(lines.size * 56 - 4, 320).dp)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         lines.forEach { line ->
                             ApiPickerRow(
@@ -141,11 +159,11 @@ private fun ApiPickerRow(name: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) scheme.primaryContainer.copy(alpha = 0.3f) else Color.Transparent)
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
@@ -170,11 +188,11 @@ private fun ApiPickerRow(name: String, selected: Boolean, onClick: () -> Unit) {
                 )
             }
         }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(12.dp))
         Text(
             text = name,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            fontSize = 15.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) scheme.primary else scheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

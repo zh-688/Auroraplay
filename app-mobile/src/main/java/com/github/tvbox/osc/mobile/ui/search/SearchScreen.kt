@@ -990,7 +990,8 @@ private fun SourceFilterSheet(
         Column(
             Modifier
                 .fillMaxWidth()
-                .height(sheetHeight),
+                // 高度随内容、上限 78% 屏高：写死全高时源少底部一大片空白
+                .heightIn(max = sheetHeight),
         ) {
             Spacer(Modifier.height(4.dp))
             // 全选 / 全不选：填充式，不再描边
@@ -1074,7 +1075,9 @@ private fun SourceFilterSheet(
                     contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(CardSpace),
                     verticalArrangement = Arrangement.spacedBy(CardSpace),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.height(
+                        minOf(((filtered.size + 1) / 2) * 48 + 8, 420).dp,
+                    ),
                 ) {
                     items(filtered.size) { index ->
                         val (key, name, searchable) = filtered[index]

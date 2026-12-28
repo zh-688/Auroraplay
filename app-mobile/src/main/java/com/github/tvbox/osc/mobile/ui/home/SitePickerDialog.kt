@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -79,7 +80,7 @@ import com.github.tvbox.osc.mobile.data.SiteFilter
 import com.github.tvbox.osc.mobile.data.SiteItem
 import com.github.tvbox.osc.mobile.ui.component.rememberReorderableLazyListState
 import com.github.tvbox.osc.mobile.ui.component.reorderDragHandle
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
 import com.orhanobut.hawk.Hawk
 
 
@@ -114,19 +115,30 @@ fun SitePickerDialog(
     val canDrag = manageMode && keyword.isBlank() && tag.isEmpty()
     val firstSiteKey = sites.firstOrNull()?.key.orEmpty()
 
-    BaseThemeOverlay {
-        val scheme = MaterialTheme.colorScheme
+    // 不包 BaseThemeOverlay：那会把主题顶回实底，弹窗成白卡；
+    // scheme 取页面壁纸配色（文字色对），弹窗内再取 DialogGlassOverlay 的玻璃配色
+    val scheme = MaterialTheme.colorScheme
+    run {
         AppDialog(visible = visible, onDismissRequest = onDismiss) {
+            val dialogScheme = MaterialTheme.colorScheme
             Surface(
-                color = scheme.surface,
-                shape = RoundedCornerShape(16.dp),
-                // 横屏：高度按屏高收（手机横放 500dp 放不下），宽度放到 560dp 排三列
+                color = Color.Transparent,
+                shape = RoundedCornerShape(20.dp),
+                shadowElevation = 6.dp,
+                // 横屏宽度放到 560dp 排三列；高度随内容（列表按条数定高，见下），不再写死 520dp
                 modifier = Modifier
                     .fillMaxWidth(0.94f)
-                    .widthIn(max = if (com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape) 560.dp else 360.dp)
-                    .height(minOf(520.dp, com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.82f, 0.86f))),
+                    .widthIn(max = if (com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape) 560.dp else 360.dp),
             ) {
-                Column(Modifier.padding(16.dp)) {
+                Column(
+                    Modifier
+                        .appDialogGlass(
+                            solid = dialogScheme.surfaceContainerHigh,
+                            shape = RoundedCornerShape(20.dp),
+                            borderFallback = dialogScheme.outlineVariant,
+                        )
+                        .padding(16.dp),
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextField(
                             value = keyword,
@@ -134,25 +146,25 @@ fun SitePickerDialog(
                             modifier = Modifier.weight(1f),
                             singleLine = true,
                             placeholder = {
-                                Text("搜索源...", fontSize = 14.sp, color = scheme.onSurfaceVariant)
+                                Text("搜索源...", fontSize = 14.sp, color = dialogScheme.onSurfaceVariant)
                             },
                             leadingIcon = {
                                 Icon(
                                     Icons.Rounded.Search,
                                     contentDescription = null,
-                                    tint = scheme.onSurfaceVariant,
+                                    tint = dialogScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp),
                                 )
                             },
                             shape = RoundedCornerShape(12.dp),
                             colors = TextFieldDefaults.colors(
-                                focusedContainerColor = scheme.surfaceVariant,
-                                unfocusedContainerColor = scheme.surfaceVariant,
+                                focusedContainerColor = dialogScheme.surfaceVariant,
+                                unfocusedContainerColor = dialogScheme.surfaceVariant,
                                 focusedIndicatorColor = Color.Transparent,
                                 unfocusedIndicatorColor = Color.Transparent,
-                                cursorColor = scheme.primary,
-                                focusedTextColor = scheme.onSurface,
-                                unfocusedTextColor = scheme.onSurface,
+                                cursorColor = dialogScheme.primary,
+                                focusedTextColor = dialogScheme.onSurface,
+                                unfocusedTextColor = dialogScheme.onSurface,
                             ),
                         )
                         if (!manageMode) {
@@ -163,8 +175,8 @@ fun SitePickerDialog(
                                     Hawk.put(HawkKeys.SOURCE_DIALOG_GRID_MODE, gridMode)
                                 },
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = scheme.surfaceVariant,
-                                    contentColor = scheme.primary,
+                                    containerColor = dialogScheme.surfaceVariant,
+                                    contentColor = dialogScheme.primary,
                                 ),
                             ) {
                                 Icon(
@@ -180,7 +192,7 @@ fun SitePickerDialog(
                                     Modifier
                                         .height(40.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(scheme.primary)
+                                        .background(dialogScheme.primary)
                                         .clickable { manageMode = false }
                                         .padding(horizontal = 12.dp),
                                     contentAlignment = Alignment.Center,
@@ -189,7 +201,7 @@ fun SitePickerDialog(
                                         Icon(
                                             Icons.Rounded.Check,
                                             contentDescription = null,
-                                            tint = scheme.onPrimary,
+                                            tint = dialogScheme.onPrimary,
                                             modifier = Modifier.size(16.dp),
                                         )
                                         Spacer(Modifier.width(4.dp))
@@ -197,7 +209,7 @@ fun SitePickerDialog(
                                             "完成",
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = scheme.onPrimary,
+                                            color = dialogScheme.onPrimary,
                                         )
                                     }
                                 }
@@ -205,8 +217,8 @@ fun SitePickerDialog(
                                 IconButton(
                                     onClick = { manageMode = true },
                                     colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                        containerColor = scheme.surfaceVariant,
-                                        contentColor = scheme.primary,
+                                        containerColor = dialogScheme.surfaceVariant,
+                                        contentColor = dialogScheme.primary,
                                     ),
                                 ) {
                                     Icon(
@@ -255,7 +267,7 @@ fun SitePickerDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(scheme.surfaceVariant.copy(alpha = 0.55f))
+                                .background(dialogScheme.surfaceVariant.copy(alpha = 0.55f))
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -266,7 +278,7 @@ fun SitePickerDialog(
                                     "筛选中暂不支持拖动，仍可置顶或删除"
                                 },
                                 fontSize = 11.5.sp,
-                                color = scheme.onSurfaceVariant,
+                                color = dialogScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
                             )
                             if (!canDrag) {
@@ -275,7 +287,7 @@ fun SitePickerDialog(
                                     text = "清空筛选",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = scheme.primary,
+                                    color = dialogScheme.primary,
                                     modifier = Modifier.clickable {
                                         keyword = ""
                                         tag = ""
@@ -289,18 +301,28 @@ fun SitePickerDialog(
                         Text(
                             text = "长按站源可快捷置顶或删除，点右上角进入排序管理",
                             fontSize = 11.sp,
-                            color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
+                            color = dialogScheme.onSurfaceVariant.copy(alpha = 0.8f),
                             modifier = Modifier.padding(horizontal = 2.dp),
                         )
                     }
 
                     Spacer(Modifier.height(8.dp))
+                    // 列表高度按条数定、上限内滚动：Lazy 填满可用高，只给上限时
+                    // 条数少底部一大片空白（原写死 520dp 同理）
+                    val landscape = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape
+                    val listHeight = when {
+                        shown.isEmpty() -> 96.dp
+                        manageMode -> (shown.size * 64 - 6).dp
+                        gridMode -> (((shown.size + if (landscape) 2 else 1) / if (landscape) 3 else 2) * 68 - 8).dp
+                        else -> (shown.size * 60).dp
+                    }.coerceAtMost(minOf(380.dp, com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.58f, 0.62f)))
+                    Box(Modifier.fillMaxWidth().height(listHeight)) {
                     when {
                         shown.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
                                 text = if (keyword.isBlank()) "暂无站源" else "未找到匹配的站源",
                                 fontSize = 14.sp,
-                                color = scheme.onSurfaceVariant,
+                                color = dialogScheme.onSurfaceVariant,
                             )
                         }
 
@@ -329,6 +351,7 @@ fun SitePickerDialog(
                             onPick = onPick,
                             onLongPress = { actionSite = it },
                         )
+                    }
                     }
                 }
             }

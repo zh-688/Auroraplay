@@ -69,6 +69,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.github.tvbox.osc.mobile.ui.anim.AppDialog
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
+import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperDialogScrim
 
 /*
  * 设置里的表单弹窗（新增接口……）：一套统一的高级感外观。
@@ -120,10 +122,14 @@ fun SettingsFormDialog(
                         .fillMaxWidth()
                         .heightIn(max = (screenHeight - 48).coerceAtLeast(320).dp)
                         .shadow(24.dp, CardShape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.28f))
-                        .clip(CardShape)
-                        .background(scheme.surface)
-                        .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.07f), Color.Transparent), endY = 420f))
-                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), CardShape),
+                        // 容器走弹窗玻璃底（壁纸同色、明暗度可调），不再铺 surface 白卡；
+                        // scheme 在 AppDialog 内取，已是 DialogGlassOverlay 玻璃配色
+                        .appDialogGlass(
+                            solid = scheme.surfaceContainerHigh,
+                            shape = CardShape,
+                            borderFallback = scheme.outlineVariant,
+                        )
+                        .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.07f), Color.Transparent), endY = 420f)),
                 ) {
                     // 头部
                     Row(
@@ -146,7 +152,7 @@ fun SettingsFormDialog(
                     }
                     // 表单（超高时只有这里滚动）：下面还有内容时底部渐隐、按钮上方出一条分隔线，不会被硬切一刀
                     val scroll = rememberScrollState()
-                    val surface = scheme.surface
+                    val surface = wallpaperDialogScrim(scheme.surfaceContainerHigh)
                     Box(Modifier.weight(1f, fill = false)) {
                         Column(
                             Modifier

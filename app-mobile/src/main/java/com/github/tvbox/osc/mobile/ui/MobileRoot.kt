@@ -1444,11 +1444,14 @@ private fun BottomNavBar(
     val wallpaperState by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state
         .collectAsStateWithLifecycle()
     val wallpaperActive = wallpaperState.isActive
+    // 底部导航透明度倍率（界面透明度设置，默认 1 = 原数值）
+    val navScale by com.github.tvbox.osc.mobile.data.UiAlphaPrefs.navScale
+        .collectAsStateWithLifecycle()
     val barTint = if (wallpaperActive) {
-        if (wallpaperState.useLightText) Color.White.copy(alpha = 0.15f)
-        else Color.Black.copy(alpha = 0.21f)
+        if (wallpaperState.useLightText) Color.White.copy(alpha = (0.15f * navScale).coerceIn(0f, 1f))
+        else Color.Black.copy(alpha = (0.21f * navScale).coerceIn(0f, 1f))
     } else {
-        scheme.surface.copy(alpha = 0.70f)
+        scheme.surface.copy(alpha = (0.70f * navScale).coerceIn(0f, 1f))
     }
     val inactiveTint = if (wallpaperActive) {
         if (wallpaperState.useLightText) Color.Black.copy(alpha = 0.87f)
@@ -1609,10 +1612,16 @@ private fun SideNavRail(
         }
     }
 
+    val navScale by com.github.tvbox.osc.mobile.data.UiAlphaPrefs.navScale
+        .collectAsStateWithLifecycle()
     val barTint = if (wallpaper.isActive) {
-        if (wallpaper.useLightText) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.21f)
+        if (wallpaper.useLightText) {
+            Color.White.copy(alpha = (0.15f * navScale).coerceIn(0f, 1f))
+        } else {
+            Color.Black.copy(alpha = (0.21f * navScale).coerceIn(0f, 1f))
+        }
     } else {
-        scheme.surface.copy(alpha = 0.70f)
+        scheme.surface.copy(alpha = (0.70f * navScale).coerceIn(0f, 1f))
     }
     GlassSurface(
         hazeState = hazeState,

@@ -275,11 +275,17 @@ fun wallpaperSurface(fallback: Color): Color {
 @Composable
 fun wallpaperGlassBrush(fallback: Color): Brush {
     val state by WallpaperStore.state.collectAsStateWithLifecycle()
+    // 玻璃卡片透明度倍率（界面透明度设置，默认 1 = 原数值）
+    val scale by com.github.tvbox.osc.mobile.data.UiAlphaPrefs.cardScale.collectAsStateWithLifecycle()
     return if (state.isActive) {
         Brush.linearGradient(
             colorStops = arrayOf(
-                0f to Color.White.copy(alpha = 0.22f),
-                0.7f to if (state.useLightText) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.12f),
+                0f to Color.White.copy(alpha = (0.22f * scale).coerceIn(0f, 1f)),
+                0.7f to if (state.useLightText) {
+                    Color.White.copy(alpha = (0.20f * scale).coerceIn(0f, 1f))
+                } else {
+                    Color.White.copy(alpha = (0.12f * scale).coerceIn(0f, 1f))
+                },
             ),
             start = Offset.Zero,
             end = Offset.Infinite,
