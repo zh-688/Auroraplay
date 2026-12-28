@@ -413,7 +413,7 @@ class PlayerSession(context: Context) {
         danmakuView.isFocusable = false
         host.addView(danmakuView, FrameLayout.LayoutParams(-1, -1))
         subtitleView.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        subtitleView.setPadding(48, 0, 48, 72)
+        subtitleView.setPadding(48, 0, 48, 0)
         subtitleView.setTextSize(subtitleSize.toFloat())
         subtitleView.visibility = View.GONE
         subtitleView.isClickable = false
@@ -422,7 +422,7 @@ class PlayerSession(context: Context) {
             FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL),
         )
         secondarySubtitleView.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        secondarySubtitleView.setPadding(48, 0, 48, 72)
+        secondarySubtitleView.setPadding(48, 0, 48, 0)
         secondarySubtitleView.setTextSize(subtitleSize * 0.85f)
         secondarySubtitleView.visibility = View.GONE
         secondarySubtitleView.isClickable = false
@@ -982,8 +982,9 @@ class PlayerSession(context: Context) {
         // 字体内边距已在 SimpleSubtitleView 关掉，这里再减 descent；
         // 减完为负（0% 且无黑边）时 padding 不能为负，改用 translationY 下移。
         // 代价：0% 时下伸字母尾巴会被画面底裁掉，上移 1% 即可避开。
-        val viewportHeight = exoSubtitleView.viewportHeightPx.takeIf { it > 0 } ?: height
-        val base = exoSubtitleView.viewportBottomGapPx(height) +
+        val viewportHeight = exoSubtitleView.viewportHeightPx(host.width, height)
+            .takeIf { it > 0 } ?: height
+        val base = exoSubtitleView.viewportBottomGapPx(host.width, height) +
             (viewportHeight * subtitleOffsetPercent / 100f).toInt()
         applySubtitleBottom(subtitleView, base - subtitleView.paint.fontMetrics.descent.toInt())
         // 副字幕叠在主字幕上方：主字幕约两行高 + 间距，字号/上移跟随主字幕，
@@ -1575,6 +1576,7 @@ class PlayerSession(context: Context) {
         subtitleView.visibility = if (subtitleOn && !useExo) View.VISIBLE else View.GONE
         secondarySubtitleView.visibility =
             if (subtitleOn && secondarySubtitleUrl.isNotBlank()) View.VISIBLE else View.GONE
+        layoutExternalSubtitle()
     }
 
     private fun clearSubtitleOutput() {

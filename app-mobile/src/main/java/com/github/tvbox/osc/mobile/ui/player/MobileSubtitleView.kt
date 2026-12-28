@@ -60,12 +60,24 @@ internal class MobileSubtitleView(context: Context) : FrameLayout(context) {
         output.setBottomPosition(percent.coerceIn(0, 60) / 100f)
     }
 
-    /** 视频视口高（px），外挂字幕百分比与内挂同一基数；未布局时 0 */
-    internal val viewportHeightPx: Int get() = output.measuredHeight
+    /**
+     * 视频视口高（px），外挂字幕百分比与内挂同一基数。
+     * 按当前视频几何现算，不读 output.measuredHeight：用外挂字幕时本视图
+     * 是 GONE、不参与测量，measuredHeight 是详情小窗等旧尺寸的残值，
+     * 拿它算黑边会把外挂字幕垫高一截。
+     */
+    internal fun viewportHeightPx(hostWidth: Int, hostHeight: Int): Int {
+        if (hostWidth <= 0 || hostHeight <= 0) return 0
+        if (screenScale == VideoView.SCREEN_SCALE_MATCH_PARENT) return hostHeight
+        return measureHelper.doMeasure(
+            MeasureSpec.makeMeasureSpec(hostWidth, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(hostHeight, MeasureSpec.EXACTLY),
+        )[1].coerceIn(0, hostHeight)
+    }
 
     /** 视频视口底边距 host 底边的黑边高（px），外挂字幕贴视频底而非 host 底 */
-    internal fun viewportBottomGapPx(hostHeight: Int): Int =
-        if (output.measuredHeight > 0) ((hostHeight - output.measuredHeight) / 2).coerceAtLeast(0) else 0
+    internal fun viewportBottomGapPx(hostWidth: Int, hostHeight: Int): Int =
+        ((hostHeight - viewportHeightPx(hostWidth, hostHeight)) / 2).coerceAtLeast(0)
 
     fun setSubtitleStyle(color: Int, stroke: Boolean) {
         output.setStyle(CaptionStyleCompat(color, Color.TRANSPARENT, Color.TRANSPARENT,

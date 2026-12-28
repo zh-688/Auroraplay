@@ -138,6 +138,13 @@ public class SimpleSubtitleView extends TextView
         text = text.replaceAll("\\\\N", "<br />");
         text = text.replaceAll("\\{[\\s\\S]*?\\}", "");
         text = text.replaceAll("^.*?,.*?,.*?,.*?,.*?,.*?,.*?,.*?,.*?,", "");
+        // 解析器（SRT/STL 等）每行后都拼 <br />，最后一行也不例外。尾部
+        // <br /> 经 Html.fromHtml 变成尾部换行，TextView 会多出一行空行：
+        // gravity=BOTTOM 时空行贴底、字形被顶高一整行，字幕上移 0%
+        // 看着离画面底还有一截（2026-12-28 截图实证，间隙约一行高）。
+        // 首尾的空行都去掉，只留行与行之间的换行。
+        text = text.replaceAll("(?i)^(<br\\s*/?>|\\s)+", "");
+        text = text.replaceAll("(?i)(<br\\s*/?>|\\s)+$", "");
         return text;
     }
 
@@ -226,6 +233,14 @@ public class SimpleSubtitleView extends TextView
     protected void onDetachedFromWindow() {
         destroy();
         super.onDetachedFromWindow();
+    }
+
+    @Override
+    public void setPadding(int left, int top, int right, int bottom) {
+        super.setPadding(left, top, right, bottom);
+        // 描边层与主层同框绘制，padding 必须一致：此前只给主层设底距，
+        // 上移百分比/黑边底距非零时描边留在原地、与填充错位。
+        if (backGroundText != null) backGroundText.setPadding(left, top, right, bottom);
     }
 
     @Override
