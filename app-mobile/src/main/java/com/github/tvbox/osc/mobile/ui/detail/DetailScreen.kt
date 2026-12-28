@@ -185,13 +185,15 @@ private sealed interface DetailInlineSlot {
     data object Intro : DetailInlineSlot
 }
 
-/** 平级面板的进出场：从播放器下缘向下展开、收回时向上收到下缘 */
+/** 平级面板的进出场：整块从播放器下缘下滑落位、收回时上滑回下缘；
+ * clipToBounds 把滑出槽位的那截裁掉，不压页签行/播放器 */
 @Composable
 private fun InlineDetailSlot(visible: Boolean, content: @Composable () -> Unit) {
     AnimatedVisibility(
         visible = visible,
         enter = AppMotion.inlineEnter(),
         exit = AppMotion.inlineExit(),
+        modifier = Modifier.clipToBounds(),
     ) {
         content()
     }
@@ -667,7 +669,7 @@ fun DetailScreen(
                         Box(Modifier.fillMaxSize()) {
                         // 内嵌面板不覆写实底：透根层壁纸，文字走壁纸配色；无壁纸回主题色
                         CompositionLocalProvider(LocalPlayerPanelInline provides true) {
-                            // 面板↔简介互换淡入淡出；整块进出仍走 InlineDetailSlot 的展开/收回
+                            // 面板↔简介互换淡入淡出；整块进出走 InlineDetailSlot 的刚性下滑/上滑
                             AnimatedContent(
                                 targetState = shownInlineSlot,
                                 transitionSpec = { AppMotion.softFade() },
@@ -1461,9 +1463,10 @@ private fun IntroDetailSheet(
         // 内嵌槽位是叠在页签内容之上的（InlineDetailSlot 覆盖同一区域），
         // 不能透根层壁纸：壁纸下 scheme.background 透明，下层简介/播放源/选集
         // 会透出来与详情文字重叠。与弹窗形态同一套：面板内铺 WallpaperBackground
-        // 不透明壁纸层盖住下层；无壁纸时它回主题底色。
+        // 不透明壁纸层盖住下层；无壁纸时它回主题底色。alignToWindow 让壁纸按
+        // 全屏取景与根层逐像素对齐，只按面板高度铺会重新 Crop、看起来换了张壁纸。
         MaterialTheme(colorScheme = baseScheme) {
-            WallpaperBackground(Modifier.fillMaxSize()) {
+            WallpaperBackground(Modifier.fillMaxSize(), alignToWindow = true) {
                 Box(
                     Modifier.fillMaxSize().then(consumeClicks),
                     contentAlignment = Alignment.TopCenter,
@@ -1496,8 +1499,8 @@ private fun IntroDetailSheet(
                 )
                 AnimatedVisibility(
                     visible = visible,
-                    enter = AppMotion.sheetEnter(),
-                    exit = AppMotion.sheetExit(),
+                    enter = AppMotion.sheetSlideEnter(),
+                    exit = AppMotion.sheetSlideExit(),
                     modifier = Modifier.fillMaxSize().padding(top = anchorTop),
                 ) {
                     MaterialTheme(colorScheme = baseScheme) {
@@ -1506,6 +1509,7 @@ private fun IntroDetailSheet(
                                 .fillMaxSize()
                                 .clip(RoundedCornerShape(topStart = sheetRadius, topEnd = sheetRadius))
                                 .testTag("detailIntroSheet"),
+                            alignToWindow = true,
                         ) {
                             Box(
                                 Modifier.fillMaxSize().then(consumeClicks),
@@ -1542,8 +1546,8 @@ private fun IntroDetailSheet(
                 )
                 AnimatedVisibility(
                     visible = visible,
-                    enter = AppMotion.sheetEnter(),
-                    exit = AppMotion.sheetExit(),
+                    enter = AppMotion.sheetSlideEnter(),
+                    exit = AppMotion.sheetSlideExit(),
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
                     MaterialTheme(colorScheme = baseScheme) {
@@ -1554,6 +1558,7 @@ private fun IntroDetailSheet(
                                 .height(com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.7f))
                                 .clip(RoundedCornerShape(topStart = sheetRadius, topEnd = sheetRadius))
                                 .testTag("detailIntroSheet"),
+                            alignToWindow = true,
                         ) {
                             Column(
                                 Modifier

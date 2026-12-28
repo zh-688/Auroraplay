@@ -3,12 +3,10 @@ package com.github.tvbox.osc.mobile.ui.anim
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -23,7 +21,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.PathEasing
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Path
 import com.github.tvbox.osc.mobile.ui.theme.SceneMotion
@@ -124,15 +121,27 @@ object AppMotion {
 
     fun sheetExit(): ExitTransition = slideOutVertically(spec()) { it } + fadeOut(spec())
 
+    /** 不透明大面板（详情简介弹窗形态）：只滑不淡，半透明会透出下层文字、
+     * 壁纸也跟着变淡，与根层壁纸对不上 */
+    fun sheetSlideEnter(): EnterTransition = slideInVertically(spec()) { it }
+
+    fun sheetSlideExit(): ExitTransition = slideOutVertically(spec()) { it }
+
     /** 右侧滑入的面板（播放器横屏弹层、剧情侧板） */
     fun panelEnter(): EnterTransition = slideInHorizontally(spec()) { it } + fadeIn(spec())
 
     fun panelExit(): ExitTransition = slideOutHorizontally(spec()) { it } + fadeOut(spec())
 
-    /** 详情页竖屏的平级面板：从播放器下缘向下展开、收回时向上收回到下缘 */
-    fun inlineEnter(): EnterTransition = expandVertically(spec(), expandFrom = Alignment.Top) + fadeIn(spec())
+    /**
+     * 详情页竖屏的平级面板：整块从播放器下缘刚性下滑落位、收回时上滑回下缘。
+     * 不用 expand/shrink 高度动画：高度逐帧变会让面板内壁纸的 Crop 裁切和
+     * 文字排版跟着挤压重排，看着发涩；也不叠淡入，半透明会透出下层页签文字。
+     * 纯位移走图层平移，面板内容与壁纸相对位置全程不变（宿主负责 clipToBounds
+     * 把滑出槽位的那截裁掉，不压到页签行和播放器）。
+     */
+    fun inlineEnter(): EnterTransition = slideInVertically(spec()) { -it }
 
-    fun inlineExit(): ExitTransition = shrinkVertically(spec(), shrinkTowards = Alignment.Top) + fadeOut(spec())
+    fun inlineExit(): ExitTransition = slideOutVertically(spec()) { -it }
 
     /** 弹层遮罩 */
     fun scrimEnter(): EnterTransition = fadeIn(spec())
