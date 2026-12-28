@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -81,8 +82,8 @@ import kotlinx.coroutines.launch
  * 弹窗整体背景不再压暗，背后页面保持原亮度。原生 Dialog 的详情/播放器
  * 面板同样调用，与居中弹窗/底部弹层一致。
  */
-/** 居中弹窗统一宽度：左右各留 24dp，上限 400dp（宽屏表单/网格类传 480dp） */
-fun Modifier.appDialogWidth(max: androidx.compose.ui.unit.Dp = 400.dp): Modifier =
+/** 居中弹窗统一宽度：左右各留 24dp，上限 360dp 紧凑版式（宽屏表单/网格类传 480dp） */
+fun Modifier.appDialogWidth(max: androidx.compose.ui.unit.Dp = 360.dp): Modifier =
     this.padding(horizontal = 24.dp).widthIn(min = 280.dp, max = max).fillMaxWidth()
 
 /** 弹窗动画样式开关（主题与外观 → 动效与反馈）：关=弹窗/底弹层直接出现消失 */
@@ -113,7 +114,7 @@ fun ClearDialogDim() {
  * 两段式挂载（先不可见挂载下一帧再 visible，关闭先播退出再回调卸载）。
  * 不用 ModalBottomSheet：Material 自带动画时长/遮罩变暗与 AppMotion 对不上，
  * 代价是没有下拉拖拽关闭。容器玻璃底（见 appDialogGlass）：壁纸下半透明罩透出壁纸同色，无壁纸回 scheme.surface 实底；文字走 DialogGlassOverlay 壁纸文字色。
- * 顶部圆角 28dp（M3 extra-large）与居中弹窗统一，保留 32x4 拖拽柄图样与既有面板对齐，
+ * 顶部圆角 20dp 与居中弹窗统一（28dp 实测整块发笨），保留 32x4 拖拽柄图样与既有面板对齐，
  * 内容边距由各面板按 16dp 给。
  *
  * [content] 收到 close：close { 动作 } 立即执行动作（点选即刻生效，不等动画），
@@ -189,7 +190,7 @@ fun AppBottomSheet(
                             .fillMaxWidth()
                             .appDialogGlass(
                                 solid = scheme.surface,
-                                shape = RoundedCornerShape(topStart = AppRadius.Xl, topEnd = AppRadius.Xl),
+                                shape = RoundedCornerShape(topStart = AppRadius.Lg, topEnd = AppRadius.Lg),
                                 borderFallback = scheme.outlineVariant,
                             )
                             // 拦截点击，不透传到遮罩误关
@@ -202,7 +203,7 @@ fun AppBottomSheet(
                     ) {
                         Box(
                             Modifier
-                                .padding(vertical = 12.dp)
+                                .padding(vertical = 8.dp)
                                 .width(32.dp)
                                 .height(4.dp)
                                 .clip(RoundedCornerShape(2.dp))
@@ -342,8 +343,8 @@ fun AppDialog(
 }
 
 /**
- * M3 AlertDialog 的统一动画版，版式按 M3：宽统一 appDialogWidth（左右 24dp、上限 400dp）、圆角 28dp、内边距左右/上 24dp 下 16dp、图标居中（有图标时标题居中）、
- * 图标→标题 12dp、标题→正文 12dp、正文→按钮 16dp、按钮靠右间距 4dp；
+ * M3 AlertDialog 的统一动画版，紧凑版式：宽统一 appDialogWidth（左右 24dp、上限 360dp）、圆角 20dp、内边距左右 16dp/上 20dp/下 12dp、图标居中（有图标时标题居中）、
+ * 图标→标题 12dp、标题→正文 8dp、正文→按钮 8dp、按钮靠右间距 8dp；标题左缩进 12dp 与选项文字对齐；
  * 标题 18sp 半粗、正文 bodyMedium。容器玻璃底（见 appDialogGlass）：默认实底
  * surfaceContainerHigh，调用方显式传的 containerColor（如 surface）作玻璃的
  * 主题底色——壁纸下叠页面玻璃渐变+细描边透出压暗壁纸，无壁纸即该色实底，
@@ -366,7 +367,7 @@ fun AppAlertDialog(
         Box(Modifier.padding(vertical = 24.dp)) {
             Surface(
                 modifier = Modifier.appDialogWidth(),
-                shape = RoundedCornerShape(AppRadius.Xl),
+                shape = RoundedCornerShape(AppRadius.Lg),
                 // 底色由内层玻璃复合绘制，Surface 只留形状/阴影/内容色
                 color = Color.Transparent,
                 shadowElevation = 6.dp,
@@ -375,11 +376,11 @@ fun AppAlertDialog(
                     Modifier
                         .appDialogGlass(
                             solid = containerColor ?: scheme.surfaceContainerHigh,
-                            shape = RoundedCornerShape(AppRadius.Xl),
+                            shape = RoundedCornerShape(AppRadius.Lg),
                             borderFallback = scheme.outlineVariant,
                         )
-                        // M3 弹窗内边距：左右/上 24dp，按钮区下 16dp，不留空尾巴
-                        .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
+                        // 紧凑内边距：左右 16dp、上 20dp、下 12dp（24dp 实测太空、整块发笨）
+                        .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
                 ) {
                     if (icon != null) {
                         CompositionLocalProvider(LocalContentColor provides scheme.secondary) {
@@ -397,14 +398,14 @@ fun AppAlertDialog(
                                 ),
                             ) {
                                 Box(
-                                    Modifier.fillMaxWidth(),
+                                    Modifier.fillMaxWidth().padding(start = if (icon != null) 0.dp else 12.dp),
                                     contentAlignment = if (icon != null) Alignment.Center else Alignment.CenterStart,
                                 ) { title() }
                             }
                         }
                     }
                     if (text != null) {
-                        if (icon != null || title != null) Spacer(Modifier.height(12.dp))
+                        if (icon != null || title != null) Spacer(Modifier.height(8.dp))
                         CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
                             ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
                                 // 不用 weight：带 weight 的 Column 会撑满可用高度，
@@ -418,7 +419,7 @@ fun AppAlertDialog(
                             }
                         }
                     }
-                    if (icon != null || title != null || text != null) Spacer(Modifier.height(16.dp))
+                    if (icon != null || title != null || text != null) Spacer(Modifier.height(8.dp))
                     // 取消/确认仍右下排布，仅间距收紧；按钮本体由调用方给，不改其触控区
                     Row(
                         Modifier.fillMaxWidth(),
@@ -437,10 +438,10 @@ fun AppAlertDialog(
 }
 
 /**
- * 选择类弹窗的统一选项行：行高收紧但触控不低于 48dp，标题 15sp、
- * 说明 12.5sp 次级色；选中行主题色色调底 14dp 圆角（无描边）+ 同色对勾、标题半粗，
- * 未选中透明底。只留选中框、不画行间横线：横线与选中框上下贴在一起重合显杂乱
- *（二级页动画弹窗实测），行间靠 4dp 间距分层。[divider] 参数保留兼容旧调用，
+ * 选择类弹窗的统一选项行：紧凑行高约 49dp（触控不低于 48dp），标题 15.5sp、
+ * 说明 12.5sp 次级色；每项一圈描边围住（未选淡描边），选中行主色描边+高亮底 14dp 圆角 + 同色对勾、标题半粗，
+ * 未选中透明底。不画行间横线：横线与选项圈上下贴在一起重合显杂乱
+ *（二级页动画弹窗实测），行间靠 6dp 间距分层。[divider] 参数保留兼容旧调用，
  * 不再绘制。颜色全走当前主题（弹窗内即 DialogGlassOverlay
  * 壁纸玻璃配色），明暗自适应。供各选择弹窗/弹层接入，替代各自手写的行。
  */
@@ -454,7 +455,7 @@ fun AppDialogOptionRow(
     divider: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+    Column(modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -462,24 +463,30 @@ fun AppDialogOptionRow(
                 .clip(AppDialogOptionShape)
                 // M3 选中态只用色调底分层，不再叠描边方框（线框叠加显杂乱）
                 .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
+                // 每项一圈描边围住：未选淡描边，选中主色描边+高亮底
+                .border(
+                    width = 1.dp,
+                    color = if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.55f),
+                    shape = AppDialogOptionShape,
+                )
                 .pressClickable(pressedScale = 0.99f, onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
                     title,
                     fontSize = AppType.Title,
-                    lineHeight = 20.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    lineHeight = 19.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     color = scheme.onSurface,
                 )
                 if (description != null) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(1.dp))
                     Text(
                         description,
                         fontSize = AppType.BodySmall,
-                        lineHeight = 16.sp,
+                        lineHeight = 15.sp,
                         color = scheme.onSurfaceVariant,
                     )
                 }
