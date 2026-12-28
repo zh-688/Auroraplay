@@ -1107,8 +1107,8 @@ class HomeViewModel : ViewModel() {
         // 源里抛异常也算这一次请求失败，别把 listPhase 留在 Loading
         val movie = try {
             when {
-                currentFolder != null -> fetchFolderList(folderSourceKey, currentFolder, page)
-                sortData != null -> fetchList(sortData, page)
+                currentFolder != null -> fetchFolderList(folderSourceKey, currentFolder, page) { requestId == listRequestId }
+                sortData != null -> fetchList(sortData, page) { requestId == listRequestId }
                 else -> null
             }
         } catch (e: Throwable) {
@@ -1268,7 +1268,13 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    private suspend fun fetchList(sortData: MovieSort.SortData, page: Int): Movie? = listMutex.withLock {
+    private suspend fun fetchList(
+        sortData: MovieSort.SortData,
+        page: Int,
+        stillValid: () -> Boolean = { true },
+    ): Movie? = listMutex.withLock {
+        // 排队期间用户已切分类/刷新：旧请求直接跳过，不真发网络请求占通道
+        if (!stillValid()) return@withLock null
         val requestSource = SourceViewModel()
         activeListSources += requestSource
         try {
@@ -1281,7 +1287,13 @@ class HomeViewModel : ViewModel() {
     }
 
     /** 文件夹按条目自己的站源和 id 拉，不能拿首页分类的 sortData 去问 */
-    private suspend fun fetchFolderList(sourceKey: String, id: String, page: Int): Movie? = listMutex.withLock {
+    private suspend fun fetchFolderList(
+        sourceKey: String,
+        id: String,
+        page: Int,
+        stillValid: () -> Boolean = { true },
+    ): Movie? = listMutex.withLock {
+        if (!stillValid()) return@withLock null
         val requestSource = SourceViewModel()
         activeListSources += requestSource
         try {

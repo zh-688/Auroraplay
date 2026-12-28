@@ -267,7 +267,8 @@ fun ApiConfigScreen(
     }
 
     // 横屏/平板：让开挖孔，整页限宽居中
-    if (!customSourcesOnly) Column(Modifier.fillMaxSize().adaptivePage()) {
+    // 编辑接口是独立页面：打开时整页替换列表（壁纸透底，不叠在列表上）
+    if (!customSourcesOnly && !showEdit) Column(Modifier.fillMaxSize().adaptivePage()) {
         SettingsTopBar(title = "接口配置", onBack = onBack) {
             SettingsTopIcon(Icons.Rounded.Refresh, "刷新本地 py/js 站源") { syncLocalScripts(force = true) }
             SettingsTopIcon(Icons.Rounded.Link, "添加自定义站源") {
@@ -406,8 +407,7 @@ fun ApiConfigScreen(
         }
     }
 
-    ApiEditDialog(
-        visible = showEdit,
+    if (showEdit) ApiEditPage(
         original = editing,
         onDismiss = { showEdit = false },
         onConfirm = { name, url ->
@@ -801,6 +801,10 @@ private fun ApiConfigCard(
                     overflow = TextOverflow.MiddleEllipsis,
                 )
             }
+            // 编辑直接放卡片上，不用先开菜单
+            IconButton(onClick = onEdit) {
+                Icon(Icons.Rounded.Edit, contentDescription = "编辑", tint = scheme.onSurfaceVariant)
+            }
             Box(Modifier.padding(horizontal = 4.dp)) { dragHandle() }
             Box {
                 IconButton(onClick = { menu = true }) {
@@ -816,11 +820,6 @@ private fun ApiConfigCard(
                             text = { Text("刷新本地脚本", color = scheme.onSurface) },
                             leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null, tint = scheme.onSurfaceVariant) },
                             onClick = { menu = false; onRefreshScripts() },
-                        )
-                        AppDropdownMenuItem(
-                            text = { Text("编辑", color = scheme.onSurface) },
-                            leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null, tint = scheme.onSurfaceVariant) },
-                            onClick = { menu = false; onEdit() },
                         )
                         AppDropdownMenuItem(
                             text = { Text("复制链接", color = scheme.onSurface) },

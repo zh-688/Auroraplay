@@ -5,11 +5,6 @@ import com.github.tvbox.osc.mobile.data.HawkKeys
 
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import com.github.tvbox.osc.mobile.ui.EmptyState
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.animation.core.animateDpAsState
@@ -52,7 +47,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.CallMerge
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ClearAll
 import androidx.compose.material.icons.rounded.FilterList
@@ -86,7 +80,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Size
@@ -107,7 +100,6 @@ import coil3.compose.AsyncImage
 import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import com.github.tvbox.osc.mobile.ui.anim.AppBottomSheet
-import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
 import com.github.tvbox.osc.mobile.data.SearchUiState
 import com.github.tvbox.osc.mobile.data.SearchViewModel
 import com.github.tvbox.osc.mobile.data.VodItem
@@ -155,11 +147,6 @@ fun SearchScreen(
         }
     }
 
-    // 联想浮层显示时返回先收浮层，不直接退出搜索页（与筛选面板同一写法）
-    androidx.activity.compose.BackHandler(
-        enabled = state.showSuggestions && (state.suggestionsLoading || state.suggestions.isNotEmpty()),
-    ) { vm.hideSuggestions() }
-
     Box(Modifier.fillMaxSize().background(scheme.background)) {
         Column(Modifier.fillMaxSize().horizontalSafePadding()) {
             SearchTopBar(
@@ -168,7 +155,7 @@ fun SearchScreen(
                 focusRequester = focusRequester,
                 onBack = onBack,
                 onInput = vm::onInput,
-                onSubmit = { vm.hideSuggestions(); vm.search() },
+                onSubmit = { vm.search() },
                 onClear = vm::clearInput,
                 onOpenFilter = {
                     // 先收键盘清焦点再开弹层：顶栏输入框还占着焦点时 Dialog 窗口抢焦点，
@@ -184,17 +171,6 @@ fun SearchScreen(
                     !state.hasKeyword -> HistoryView(state, vm, confirmClear = { confirmClearHistory = true })
                     isLandscape -> LandscapeResultsView(state, vm, onOpenItem)
                     else -> PortraitResultsView(state, vm, onOpenItem)
-                }
-                // 联想浮层淡入+微升起，不再硬切出现/消失（打字频繁，用微交互时长）
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = state.showSuggestions &&
-                        (state.suggestionsLoading || state.suggestions.isNotEmpty()),
-                    enter = fadeIn(com.github.tvbox.osc.mobile.ui.anim.AppMotion.microSpec()) +
-                        slideInVertically(com.github.tvbox.osc.mobile.ui.anim.AppMotion.microSpec()) { -it / 16 },
-                    exit = fadeOut(com.github.tvbox.osc.mobile.ui.anim.AppMotion.microSpec()) +
-                        slideOutVertically(com.github.tvbox.osc.mobile.ui.anim.AppMotion.microSpec()) { -it / 16 },
-                ) {
-                    SuggestionsOverlay(state, vm)
                 }
             }
         }
@@ -355,85 +331,6 @@ private fun ToolbarIconButton(onClick: () -> Unit, content: @Composable () -> Un
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
-}
-
-// ---- 搜索建议浮层（贴顶栏下沿，底部圆角 16，限高 400） ----
-
-@Composable
-private fun SuggestionsOverlay(state: SearchUiState, vm: SearchViewModel) {
-    if (!state.suggestionsLoading && state.suggestions.isEmpty()) return
-    // 浮层与弹窗统一：壁纸同色玻璃罩压住下面的历史卡，字体随壁纸文字色
-    DialogGlassOverlay {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .fillMaxSize()
-            .clickable(
-                indication = null,
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-            ) { vm.hideSuggestions() },
-    ) {
-        Surface(
-            color = androidx.compose.ui.graphics.Color.Transparent,
-            shadowElevation = 8.dp,
-            shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .appDialogGlass(
-                    solid = scheme.surfaceContainerHigh,
-                    shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
-                    borderFallback = scheme.outlineVariant,
-                ),
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                if (state.suggestionsLoading && state.suggestions.isEmpty()) {
-                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    }
-                } else {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp)
-                            .heightIn(max = 400.dp),
-                    ) {
-                        state.suggestions.forEach { suggestion ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable { vm.onSuggestionSelected(suggestion) }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Search,
-                                    contentDescription = null,
-                                    tint = scheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    suggestion,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(
-                                    Icons.AutoMirrored.Rounded.CallMerge,
-                                    contentDescription = null,
-                                    tint = scheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                    modifier = Modifier.size(16.dp).rotate(-45f),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    }
 }
 
 // ---- 未搜索：只展示搜索历史 ----
@@ -635,6 +532,16 @@ private fun ResultsContent(
     val isAll = key == SearchViewModel.ALL_SOURCE
     val items = if (isAll) state.aggregated else state.entryOf(key)?.items.orEmpty()
     val loading = !isAll && state.entryOf(key)?.loading == true
+    // 稳定 key：聚合结果陆续到达/插入时，已显示卡片不按下标错位重载封面
+    val itemKeys = remember(items) {
+        val seen = HashMap<String, Int>()
+        items.map { item ->
+            val base = item.sourceKey + "|" + item.id + "|" + item.name
+            val n = seen.getOrDefault(base, 0)
+            seen[base] = n + 1
+            if (n == 0) base else base + "#" + n
+        }
+    }
 
     when {
         loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -652,7 +559,7 @@ private fun ResultsContent(
             verticalArrangement = Arrangement.spacedBy(CardSpace),
             modifier = Modifier.fillMaxSize(),
         ) {
-            items(items.size) { index ->
+            items(items.size, key = { itemKeys[it] }) { index ->
                 val item = items[index]
                 ResultListCard(item, onOpen = { onOpenItem(item) })
             }
@@ -670,7 +577,7 @@ private fun ResultsContent(
                 verticalArrangement = Arrangement.spacedBy(CardSpace),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(items.size) { index ->
+                items(items.size, key = { itemKeys[it] }) { index ->
                     val item = items[index]
                     ResultGridCard(item, onOpen = { onOpenItem(item) })
                 }

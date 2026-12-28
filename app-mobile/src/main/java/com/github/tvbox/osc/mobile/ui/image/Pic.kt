@@ -36,36 +36,46 @@ private fun autoReferer(url: String): String? {
     }
 }
 
-/** 解析 TVBox 图片地址，规则同 core 的 ImgUtil.getUrl */
-private fun parse(raw: String): Pair<String, NetworkHeaders?> {
+/** 解析 TVBox 图片地址，规则同 core 的 ImgUtil.getUrl；按已知标记切分，地址/头值里的 @ 不截断 */
+private fun parse(rawInput: String): Pair<String, NetworkHeaders?> {
+    val raw = rawInput.trim()
     if (raw.startsWith("data:")) return raw to null
-    val url = raw.substringBefore('@')
+    val markers = listOf("@Headers=", "@Cookie=", "@Referer=", "@User-Agent=")
+    // 地址段 = 第一个已知标记之前；没有标记时整串就是地址（里面带 @ 也保留）
+    val firstMarker = markers.map { raw.indexOf(it) }.filter { it >= 0 }.minOrNull()
+    var url = if (firstMarker == null) raw else raw.substring(0, firstMarker)
+    if (url.startsWith("//")) url = "https:$url"
     if (url.isEmpty()) return "" to null
 
     val builder = NetworkHeaders.Builder()
     var hasHeader = false
     var hasReferer = false
 
-    raw.substringAfter("@Headers=", "")
-        .takeIf { it.isNotEmpty() }
-        ?.substringBefore('@')
-        ?.let { encoded ->
-            runCatching { JsonParser.parseString(Uri.decode(encoded)).asJsonObject }
-                .getOrNull()
-                ?.entrySet()
-                ?.forEach { (k, v) ->
-                    builder.set(k, v.asString)
-                    hasHeader = true
-                    if (k.equals("Referer", ignoreCase = true)) hasReferer = true
-                }
-        }
+    // 标记段：值取到下一个已知标记之前，值里含 @ 不切断
+    fun segment(marker: String): String? {
+        val at = raw.indexOf(marker)
+        if (at < 0) return null
+        val from = at + marker.length
+        val next = markers.map { raw.indexOf(it, from) }.filter { it >= 0 }.minOrNull() ?: raw.length
+        return raw.substring(from, next).takeIf { it.isNotEmpty() }
+    }
 
-    fun valueOf(key: String): String? =
-        raw.substringAfter("@$key=", "").takeIf { it.isNotEmpty() }?.substringBefore('@')
+    segment("@Headers=")?.let { encoded ->
+        runCatching { JsonParser.parseString(Uri.decode(encoded)).asJsonObject }
+            .getOrNull()
+            ?.entrySet()
+            ?.forEach { (k, v) ->
+                // 单条头值非字符串只丢单条，不连带丢掉 Referer
+                val value = runCatching { v.asString }.getOrNull() ?: return@forEach
+                builder.set(k, value)
+                hasHeader = true
+                if (k.equals("Referer", ignoreCase = true)) hasReferer = true
+            }
+    }
 
-    valueOf("Cookie")?.let { builder.set("Cookie", it); hasHeader = true }
-    valueOf("User-Agent")?.let { builder.set("User-Agent", it); hasHeader = true }
-    valueOf("Referer")?.let { builder.set("Referer", it); hasHeader = true; hasReferer = true }
+    segment("@Cookie=")?.let { builder.set("Cookie", it); hasHeader = true }
+    segment("@User-Agent=")?.let { builder.set("User-Agent", it); hasHeader = true }
+    segment("@Referer=")?.let { builder.set("Referer", it); hasHeader = true; hasReferer = true }
 
     // 地址没带 Referer 时按域名补一个，防盗链的图才拉得到
     if (!hasReferer) {

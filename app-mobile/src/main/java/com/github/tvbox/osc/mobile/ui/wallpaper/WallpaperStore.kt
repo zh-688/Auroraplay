@@ -94,12 +94,16 @@ object WallpaperStore {
     private const val KEY_TEXT_MODE = "wallpaperTextMode"
     private const val KEY_HISTORY = "wallpaperHistory"
     private const val MAX_HISTORY = 20
+    private const val MAX_WALLPAPER_BYTES = 30L * 1024 * 1024
 
     private val gson = Gson()
     private val http = OkHttpClient.Builder()
         .connectTimeout(25, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .build()
+
+    /** 网络壁纸下载序号：连点多张时只认最后一次，慢的旧下载不覆盖新图 */
+    private val downloadSeq = java.util.concurrent.atomic.AtomicInteger(0)
 
     private val _state = MutableStateFlow(load())
     val state: StateFlow<WallpaperState> = _state.asStateFlow()
@@ -235,29 +239,32 @@ object WallpaperStore {
         Hawk.put(KEY_CACHED_PATH, "")
     }
 
-    /** 设置网络壁纸 URL 并缓存：有缓存先用缓存，否则下载 */
+    /** 设置网络壁纸 URL 并缓存：换图先清旧缓存路径，下载期间在线加载新图，不拿旧图冒充 */
     suspend fun setNetworkUrl(context: Context, url: String, name: String? = null) =
         withContext(Dispatchers.IO) {
+            val seq = downloadSeq.incrementAndGet()
             if (url.isEmpty()) {
                 update { it.copy(networkUrl = "", cachedNetworkPath = "") }
                 Hawk.put(KEY_NETWORK_URL, "")
                 Hawk.put(KEY_CACHED_PATH, "")
                 return@withContext
             }
-            update { it.copy(networkUrl = url) }
+            update { it.copy(networkUrl = url, cachedNetworkPath = "") }
             Hawk.put(KEY_NETWORK_URL, url)
+            Hawk.put(KEY_CACHED_PATH, "")
 
             val id = md5(url)
             val existing = _state.value.history.firstOrNull { it.id == id }
             if (existing != null && File(existing.path).exists()) {
+                if (seq != downloadSeq.get()) return@withContext
                 update { it.copy(cachedNetworkPath = existing.path) }
                 Hawk.put(KEY_CACHED_PATH, existing.path)
                 return@withContext
             }
-            downloadAndCache(context, url, name)
+            downloadAndCache(context, url, name, seq)
         }
 
-    private suspend fun downloadAndCache(context: Context, url: String, name: String?) =
+    private suspend fun downloadAndCache(context: Context, url: String, name: String?, seq: Int) =
         withContext(Dispatchers.IO) {
             update { it.copy(isDownloading = true) }
             try {
@@ -268,37 +275,57 @@ object WallpaperStore {
                     }
                     .build()
                 http.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) {
-                        val body = response.body?.bytes() ?: return@use
-                        val id = md5(url)
-                        val contentType = response.header("Content-Type") ?: ""
-                        val ext = when {
-                            contentType.contains("png") -> ".png"
-                            contentType.contains("gif") -> ".gif"
-                            contentType.contains("webp") -> ".webp"
-                            else -> ".jpg"
-                        }
-                        val file = File(cacheDir(context), "$id$ext")
-                        file.writeBytes(body)
-                        update { it.copy(cachedNetworkPath = file.absolutePath) }
-                        Hawk.put(KEY_CACHED_PATH, file.absolutePath)
-                        addToHistory(
-                            WallpaperHistoryItem(
-                                id = id,
-                                type = WallpaperType.NETWORK.value,
-                                path = file.absolutePath,
-                                originalUrl = url,
-                                name = name ?: extractNameFromUrl(url),
-                            ),
-                        )
+                    val body = response.body
+                    // 非 2xx / 无体 / 超上限都不落盘，缓存路径保持空，背景层在线加载
+                    if (!response.isSuccessful || body == null) return@use
+                    if (body.contentLength() > MAX_WALLPAPER_BYTES) return@use
+                    val bytes = body.bytes()
+                    if (bytes.size > MAX_WALLPAPER_BYTES) return@use
+                    // 校验图片魔数：200 返回的 HTML 错误页不能存成壁纸图
+                    val ext = imageExtOf(bytes) ?: return@use
+                    if (seq != downloadSeq.get()) return@use
+                    val id = md5(url)
+                    val file = File(cacheDir(context), "$id$ext")
+                    // 临时文件写完再原子改名，写一半不被背景层读到
+                    val tmp = File(cacheDir(context), "$id$ext.tmp")
+                    tmp.writeBytes(bytes)
+                    if (!tmp.renameTo(file)) {
+                        tmp.copyTo(file, overwrite = true)
+                        tmp.delete()
                     }
+                    if (seq != downloadSeq.get()) return@use
+                    update { it.copy(cachedNetworkPath = file.absolutePath) }
+                    Hawk.put(KEY_CACHED_PATH, file.absolutePath)
+                    addToHistory(
+                        WallpaperHistoryItem(
+                            id = id,
+                            type = WallpaperType.NETWORK.value,
+                            path = file.absolutePath,
+                            originalUrl = url,
+                            name = name ?: extractNameFromUrl(url),
+                        ),
+                    )
                 }
             } catch (_: Exception) {
-                update { it.copy(cachedNetworkPath = "") }
+                // 下载失败保持在线加载，不清 networkUrl
             } finally {
-                update { it.copy(isDownloading = false) }
+                if (seq == downloadSeq.get()) update { it.copy(isDownloading = false) }
             }
         }
+
+    /** 按魔数认图片格式，认不出返回 null */
+    private fun imageExtOf(bytes: ByteArray): String? {
+        if (bytes.size < 12) return null
+        fun at(i: Int) = bytes[i].toInt() and 0xFF
+        return when {
+            at(0) == 0xFF && at(1) == 0xD8 && at(2) == 0xFF -> ".jpg"
+            at(0) == 0x89 && at(1) == 0x50 && at(2) == 0x4E && at(3) == 0x47 -> ".png"
+            at(0) == 0x47 && at(1) == 0x49 && at(2) == 0x46 -> ".gif"
+            at(0) == 0x52 && at(1) == 0x49 && at(2) == 0x46 && at(3) == 0x46 &&
+                at(8) == 0x57 && at(9) == 0x45 && at(10) == 0x42 && at(11) == 0x50 -> ".webp"
+            else -> null
+        }
+    }
 
     private fun extractNameFromUrl(url: String): String =
         url.substringBefore('?').substringAfterLast('/').substringBefore('.')

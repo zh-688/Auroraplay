@@ -130,7 +130,7 @@ private fun InputDialog(state: ActionDialogState, visible: Boolean) {
             ) {
                 if (imageUrl.isNotEmpty()) {
                     AsyncImage(
-                        model = actionImageModel(imageUrl),
+                        model = remember(imageUrl) { actionImageModel(imageUrl) },
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
@@ -308,7 +308,7 @@ private fun MultiInputDialog(state: ActionDialogState, visible: Boolean) {
                             },
                     ) {
                         AsyncImage(
-                            model = actionImageModel(outerImage),
+                            model = remember(outerImage) { actionImageModel(outerImage) },
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
@@ -316,7 +316,7 @@ private fun MultiInputDialog(state: ActionDialogState, visible: Boolean) {
                                 .clip(CircleShape),
                         )
                         AsyncImage(
-                            model = actionImageModel(innerImage),
+                            model = remember(innerImage) { actionImageModel(innerImage) },
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
@@ -491,7 +491,7 @@ private fun MsgBoxDialog(state: ActionDialogState, visible: Boolean) {
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                 if (imageUrl.isNotEmpty()) {
                     AsyncImage(
-                        model = actionImageModel(imageUrl),
+                        model = remember(imageUrl) { actionImageModel(imageUrl) },
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier

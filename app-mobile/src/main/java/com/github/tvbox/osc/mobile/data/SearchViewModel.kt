@@ -17,7 +17,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,10 +24,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 import java.util.Collections
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -63,9 +58,6 @@ data class SearchUiState(
     val history: List<String> = emptyList(),
     /** 0 网格 / 1 列表 */
     val resultViewMode: Int = Hawk.get(HawkKeys.SEARCH_VIEW_MODE, 0),
-    val suggestions: List<String> = emptyList(),
-    val suggestionsLoading: Boolean = false,
-    val showSuggestions: Boolean = false,
     /** 指定搜索源：被屏蔽的源 key（Hawk），以及只搜默认源开关 */
     val blockedSources: Set<String> = emptySet(),
     val onlyDefaultSource: Boolean = false,
@@ -85,7 +77,6 @@ class SearchViewModel : ViewModel() {
     private val _state = MutableStateFlow(SearchUiState())
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
 
-    private var suggestJob: kotlinx.coroutines.Job? = null
     private val resultOrder = HashMap<String, Int>()
     private val orderCounter = AtomicInteger(0)
 
@@ -120,81 +111,17 @@ class SearchViewModel : ViewModel() {
         }
     }
 
-    // ---- 输入与建议 ----
+    // ---- 输入 ----
 
     fun onInput(text: String) {
         _state.update { it.copy(input = text) }
-        if (text.isBlank()) {
-            suggestJob?.cancel()
-            _state.update { it.copy(suggestions = emptyList(), showSuggestions = false, suggestionsLoading = false) }
-            return
-        }
-        suggestJob?.cancel()
-        suggestJob = viewModelScope.launch {
-            delay(300)
-            fetchSuggestions(text.trim())
-        }
-    }
-
-    /** 搜索建议：爱奇艺 + 腾讯视频联想词两个公开接口 */
-    private suspend fun fetchSuggestions(keyword: String) {
-        _state.update { it.copy(suggestionsLoading = true, showSuggestions = true) }
-        val merged = LinkedHashSet<String>()
-        coroutineScope {
-            val iqiyi = async { runCatching { fetchIqiyiSuggestions(keyword) }.getOrDefault(emptyList()) }
-            val tencent = async { runCatching { fetchTencentSuggestions(keyword) }.getOrDefault(emptyList()) }
-            merged.addAll(iqiyi.await())
-            merged.addAll(tencent.await())
-        }
-        _state.update {
-            it.copy(suggestions = merged.take(15), suggestionsLoading = false)
-        }
-    }
-
-    private suspend fun fetchIqiyiSuggestions(keyword: String): List<String> = withContext(Dispatchers.IO) {
-        val url = "https://suggest.video.iqiyi.com/?if=mobile&key=${urlEncode(keyword)}"
-        val json = httpGetJson(url, ua = DESKTOP_UA) ?: return@withContext emptyList()
-        if (json.optString("code") != "A00000") return@withContext emptyList()
-        val data = json.optJSONArray("data") ?: return@withContext emptyList()
-        (0 until data.length()).mapNotNull { data.optJSONObject(it)?.optString("name")?.takeIf { s -> s.isNotEmpty() } }
-    }
-
-    private suspend fun fetchTencentSuggestions(keyword: String): List<String> = withContext(Dispatchers.IO) {
-        val url = "https://tv.aiseet.atianqi.com/i-tvbin/qtv_video/search/get_search_smart_box" +
-            "?format=json&page_num=0&page_size=20&key=${urlEncode(keyword)}"
-        val json = httpGetJson(url, ua = DESKTOP_UA) ?: return@withContext emptyList()
-        if (json.optJSONObject("result")?.optInt("ret", -1) != 0) return@withContext emptyList()
-        val groupData = json.optJSONObject("data")
-            ?.optJSONObject("search_data")
-            ?.optJSONArray("vecGroupData")
-            ?.optJSONObject(0)
-            ?.optJSONArray("group_data")
-            ?: return@withContext emptyList()
-        (0 until groupData.length()).mapNotNull { i ->
-            groupData.optJSONObject(i)
-                ?.optJSONObject("cell_info")
-                ?.optString("title")
-                ?.replace(Regex("</?hl>"), "")
-                ?.takeIf { s -> s.isNotEmpty() }
-        }
-    }
-
-    fun onSuggestionSelected(text: String) {
-        _state.update { it.copy(input = text, showSuggestions = false, suggestions = emptyList()) }
-        search(text)
-    }
-
-    fun hideSuggestions() {
-        _state.update { it.copy(showSuggestions = false) }
     }
 
     fun clearInput() {
-        suggestJob?.cancel()
         _state.update {
             it.copy(
                 input = "", keyword = "", searching = false,
                 tabs = emptyList(), selectedTab = 0, results = emptyMap(), aggregated = emptyList(),
-                suggestions = emptyList(), showSuggestions = false,
             )
         }
     }
@@ -212,7 +139,6 @@ class SearchViewModel : ViewModel() {
     fun search(keywordRaw: String? = null, restrictSourceKey: String? = null) {
         val word = (keywordRaw ?: _state.value.input).trim()
         if (word.isEmpty()) return
-        suggestJob?.cancel()
         HistoryHelper.setSearchHistory(word)
         resultOrder.clear()
         orderCounter.set(0)
@@ -222,7 +148,6 @@ class SearchViewModel : ViewModel() {
                 tabs = listOf(ALL_SOURCE to "全部"), selectedTab = 0,
                 results = emptyMap(), aggregated = emptyList(),
                 history = searchHistory(),
-                showSuggestions = false, suggestions = emptyList(),
             )
         }
         beginSearch(word, restrictSourceKey)
@@ -605,7 +530,6 @@ class SearchViewModel : ViewModel() {
         searchTokenSeq.incrementAndGet()
         currentToken = ""
         searchPaused = false
-        suggestJob?.cancel()
         stopSearchRuntime()
         cancelNetwork()
         synchronized(waitingTasks) { waitingTasks.clear() }
@@ -613,7 +537,7 @@ class SearchViewModel : ViewModel() {
         startedKeys.clear()
         releasedKeys.clear()
         startedTasks.clear()
-        _state.update { it.copy(searching = false, showSuggestions = false) }
+        _state.update { it.copy(searching = false) }
     }
 
     override fun onCleared() {
@@ -641,9 +565,6 @@ class SearchViewModel : ViewModel() {
         const val ALL_SOURCE = "__all__"
         private const val BLOCKED_SOURCES_KEY = "mobile_search_blocked_sources"
         private const val ONLY_DEFAULT_KEY = "mobile_search_only_default"
-        private const val DESKTOP_UA =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-
         /** core 搜索请求的 tag，暂停/换词时按它掐断 */
         private const val SEARCH_REQUEST_TAG = "detail_fallback_search"
 
@@ -655,23 +576,4 @@ class SearchViewModel : ViewModel() {
         private const val SEARCH_MAX_THREADS = 24
     }
 }
-
-// ---- 轻量 HTTP + JSON 工具（联想词用，主网络栈仍走 core） ----
-
-internal fun urlEncode(value: String): String = URLEncoder.encode(value, "UTF-8")
-
-internal fun httpGetJson(
-    url: String,
-    headers: Map<String, String> = emptyMap(),
-    ua: String = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36",
-): JSONObject? = runCatching {
-    val conn = URL(url).openConnection() as HttpURLConnection
-    conn.connectTimeout = 5000
-    conn.readTimeout = 5000
-    conn.requestMethod = "GET"
-    conn.setRequestProperty("User-Agent", ua)
-    headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
-    if (conn.responseCode !in 200..299) return null
-    conn.inputStream.bufferedReader().use { it.readText() }.let { JSONObject(it) }
-}.getOrNull()
 
