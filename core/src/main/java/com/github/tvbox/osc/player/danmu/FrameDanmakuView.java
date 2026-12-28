@@ -333,7 +333,8 @@ public final class FrameDanmakuView extends FrameLayout {
                 playing = src.isPlaying();
                 float speed = src.speed();
                 long ns = System.nanoTime();
-                run("sample", () -> engine.onSample(pos, playing, speed, ns));
+                boolean playingSample = playing;
+                run("sample", () -> engine.onSample(pos, playingSample, speed, ns));
             } catch (Throwable ignored) {
             }
         }
