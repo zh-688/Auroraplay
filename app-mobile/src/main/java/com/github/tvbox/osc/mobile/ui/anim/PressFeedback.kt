@@ -2,6 +2,7 @@ package com.github.tvbox.osc.mobile.ui.anim
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.InteractionSource
@@ -36,15 +37,18 @@ fun Modifier.pressFeedback(
     pressedScale: Float = 0.97f,
 ): Modifier {
     val config = LocalThemeConfig.current
-    if (!config.pressFeedback || config.motion == MotionSpeed.OFF) return this
+    // 开关只决定按压时动不动，不决定有没有这一层：壁纸玻璃上带 graphicsLayer 与不带
+    // 合成方式不同，关掉就撤层会让选项胶囊的半透明底色/描边被玻璃层吞掉、只剩文字
+    //（动效与反馈页顶部「界面切换速度」实测）。两种状态同层，关时 scale/alpha 恒为 1。
+    val enabled = config.pressFeedback && config.motion != MotionSpeed.OFF
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        if (pressed) pressedScale else 1f,
+        if (enabled && pressed) pressedScale else 1f,
         AppMotion.fastSpec(),
         label = "pressScale",
     )
     val alpha by animateFloatAsState(
-        if (pressed) 0.92f else 1f,
+        if (enabled && pressed) 0.92f else 1f,
         AppMotion.fastSpec(),
         label = "pressAlpha",
     )
@@ -63,12 +67,16 @@ fun Modifier.pressClickable(
 ): Modifier {
     val config = LocalThemeConfig.current
     val source = remember { MutableInteractionSource() }
-    return if (config.pressFeedback && config.motion != MotionSpeed.OFF) {
-        this.pressFeedback(source, pressedScale)
-            .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)
-    } else {
-        this.clickable(enabled = enabled, onClick = onClick)
-    }
+    val pressOn = config.pressFeedback && config.motion != MotionSpeed.OFF
+    // 两种状态修饰链结构一致（都带 pressFeedback 层），只差 indication：
+    // 开 = 缩放变暗无水波纹，关 = 系统水波纹。结构随开关变会让胶囊样式跟着变样。
+    return this.pressFeedback(source, pressedScale)
+        .clickable(
+            interactionSource = source,
+            indication = if (pressOn) null else LocalIndication.current,
+            enabled = enabled,
+            onClick = onClick,
+        )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -80,15 +88,13 @@ fun Modifier.pressCombinedClickable(
 ): Modifier {
     val config = LocalThemeConfig.current
     val source = remember { MutableInteractionSource() }
-    return if (config.pressFeedback && config.motion != MotionSpeed.OFF) {
-        this.pressFeedback(source, pressedScale)
-            .combinedClickable(
-                interactionSource = source, indication = null,
-                onClick = onClick, onLongClick = onLongClick,
-            )
-    } else {
-        this.combinedClickable(onClick = onClick, onLongClick = onLongClick)
-    }
+    val pressOn = config.pressFeedback && config.motion != MotionSpeed.OFF
+    return this.pressFeedback(source, pressedScale)
+        .combinedClickable(
+            interactionSource = source,
+            indication = if (pressOn) null else LocalIndication.current,
+            onClick = onClick, onLongClick = onLongClick,
+        )
 }
 
 /**
