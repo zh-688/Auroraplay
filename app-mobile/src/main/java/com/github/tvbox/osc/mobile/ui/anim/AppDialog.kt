@@ -101,10 +101,10 @@ fun AppBottomSheet(
             withFrameNanos { }
             if (!closing) visible = true
         }
-        // 遮罩压暗随进出渐变，与居中弹窗 dim 0.32 同值，不瞬间变暗
+        // 遮罩压暗随进出渐变，与居中弹窗 dim 0.45 同值，不瞬间变暗
         val dim = remember { Animatable(0f) }
         LaunchedEffect(visible) {
-            dim.animateTo(if (visible) 0.32f else 0f, AppMotion.spec())
+            dim.animateTo(if (visible) 0.45f else 0f, AppMotion.spec())
         }
         val close: (after: () -> Unit) -> Unit = { after ->
             if (!closing) {
@@ -212,7 +212,7 @@ fun rememberOpenEpoch(visible: Boolean): Int {
 /**
  * 全 App 统一的居中弹窗外壳（批次3）：直出直关的 Dialog 改走这里，
  * 进出都是 AppMotion 时长（320ms×动画倍率，关动画即时跟随）+ 淡入 + 0.96→1 缩放，
- * 遮罩 dim 随同一进度 0→0.32 渐变，不再瞬间变暗；关闭先播完退出动画才卸载。
+ * 遮罩 dim 随同一进度 0→0.45 渐变，不再瞬间变暗；关闭先播完退出动画才卸载。
  * 两段式挂载：visible 转 true 先以 progress=0 挂载、下一帧才动画到 1；
  * 转 false 动画回 0 后卸载。关闭期间整层拦截点击且忽略重复 dismiss，
  * 确认/取消回调在点击时已立即执行，这里只延迟视觉卸载。
@@ -253,7 +253,7 @@ fun AppDialog(
             ) {
                 // 遮罩随进度渐变：dimAmount 每帧跟 progress 走，进出都不跳变
                 val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-                val dim = 0.32f * progress.value
+                val dim = 0.45f * progress.value
                 SideEffect {
                     dialogWindow?.let { window ->
                         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)

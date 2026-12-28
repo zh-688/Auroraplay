@@ -248,12 +248,12 @@ fun DialogGlassOverlay(content: @Composable () -> Unit) {
 }
 
 /** 弹窗容器玻璃罩：壁纸激活时半透明黑（浅字）/白（深字），让背后壁纸透出同色；
- * 无壁纸回退 [fallback] 实色。alpha 与遮罩 dim 0.32 叠加后文字仍可读。 */
+ * 无壁纸回退 [fallback] 实色。alpha 0.82 与遮罩 dim 0.45 叠加，背后页面文字基本透不出，只留壁纸色调。 */
 @Composable
 fun wallpaperDialogScrim(fallback: Color): Color {
     val state by WallpaperStore.state.collectAsStateWithLifecycle()
     return if (state.isActive) {
-        if (state.useLightText) Color.Black.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.45f)
+        if (state.useLightText) Color.Black.copy(alpha = 0.82f) else Color.White.copy(alpha = 0.82f)
     } else fallback
 }
 

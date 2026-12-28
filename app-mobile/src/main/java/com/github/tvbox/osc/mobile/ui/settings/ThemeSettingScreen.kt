@@ -433,13 +433,12 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
     }
 
     val scene = rememberRetained(scenePicker)
-    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
-            val scheme = MaterialTheme.colorScheme
-            AppAlertDialog(
+    // 不包 BaseThemeOverlay：弹窗走 DialogGlassOverlay 壁纸同色玻璃，标题色随壁纸文字色，
+    // 包实底覆写会把标题写死成浅色主题黑字，压在深色玻璃上看不清
+    AppAlertDialog(
                 visible = scenePicker != null,
                 onDismissRequest = { scenePicker = null },
-                containerColor = scheme.surface,
-                title = { Text("${scene?.title}动画", color = scheme.onSurface) },
+                title = { Text("${scene?.title}动画") },
                 text = {
                     Column {
                         // 弹窗在 BaseThemeOverlay 内，settingsAccent() 本就退化为 primary，
@@ -468,7 +467,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     ) { Text("取消") }
                 },
             )
-    }
 
     val pickerColor = rememberRetained(pickerInitial)
     ColorPickerDialog(
@@ -497,23 +495,19 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         },
     )
 
-    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
-        val scheme = MaterialTheme.colorScheme
-            AppAlertDialog(
+    AppAlertDialog(
                 visible = showReset,
                 onDismissRequest = { showReset = false },
-                containerColor = scheme.surface,
-                title = { Text("恢复默认外观", color = scheme.onSurface) },
-                text = { Text("强调色、深浅模式和界面选项都会恢复默认，最近自定义的颜色会保留。", color = scheme.onSurfaceVariant) },
+                title = { Text("恢复默认外观") },
+                text = { Text("强调色、深浅模式和界面选项都会恢复默认，最近自定义的颜色会保留。") },
                 confirmButton = {
                     TextButton(onClick = {
                         showReset = false
                         ThemeState.reset()
-                    }) { Text("恢复", color = scheme.primary) }
+                    }) { Text("恢复", color = MaterialTheme.colorScheme.primary) }
                 },
                 dismissButton = { TextButton(onClick = { showReset = false }) { Text("取消") } },
             )
-    }
 }
 
 /**
