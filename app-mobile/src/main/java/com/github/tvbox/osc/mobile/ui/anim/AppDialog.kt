@@ -75,6 +75,13 @@ import kotlinx.coroutines.launch
  * 弹窗整体背景不再压暗，背后页面保持原亮度。原生 Dialog 的详情/播放器
  * 面板同样调用，与居中弹窗/底部弹层一致。
  */
+/** 居中弹窗统一宽度：左右各留 24dp，上限 400dp（宽屏表单/网格类传 480dp） */
+fun Modifier.appDialogWidth(max: androidx.compose.ui.unit.Dp = 400.dp): Modifier =
+    this.padding(horizontal = 24.dp).widthIn(min = 280.dp, max = max).fillMaxWidth()
+
+/** 弹窗内选中行统一圆角，与切换接口/站源选择一致 */
+val AppDialogOptionShape = RoundedCornerShape(14.dp)
+
 @Composable
 fun ClearDialogDim() {
     val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
@@ -306,8 +313,7 @@ fun AppDialog(
 }
 
 /**
- * M3 AlertDialog 的统一动画版，版式收紧一档：宽 280–480dp（手机屏宽内不变，
- * 只压平板/横屏上限）、圆角 20dp、内边距 20dp、图标居中（有图标时标题居中）、
+ * M3 AlertDialog 的统一动画版，版式收紧一档：宽统一 appDialogWidth（左右 24dp、上限 400dp，、圆角 20dp、内边距 20dp、图标居中（有图标时标题居中）、
  * 图标→标题 12dp、标题→正文 12dp、正文→按钮 16dp、按钮靠右间距 4dp；
  * 标题 18sp 半粗、正文 bodyMedium。容器玻璃底（见 appDialogGlass）：默认实底
  * surfaceContainerHigh，调用方显式传的 containerColor（如 surface）作玻璃的
@@ -328,9 +334,9 @@ fun AppAlertDialog(
 ) {
     AppDialog(visible = visible, onDismissRequest = onDismissRequest) {
         val scheme = MaterialTheme.colorScheme
-        Box(Modifier.padding(horizontal = 24.dp, vertical = 24.dp)) {
+        Box(Modifier.padding(vertical = 24.dp)) {
             Surface(
-                modifier = Modifier.widthIn(min = 280.dp, max = 480.dp).fillMaxWidth(),
+                modifier = Modifier.appDialogWidth(),
                 shape = RoundedCornerShape(20.dp),
                 // 底色由内层玻璃复合绘制，Surface 只留形状/阴影/内容色
                 color = Color.Transparent,
@@ -399,7 +405,7 @@ fun AppAlertDialog(
 
 /**
  * 选择类弹窗的统一选项行：行高收紧但触控不低于 48dp，标题 15sp、
- * 说明 12.5sp 次级色；选中行主题色 12% 浅底胶囊 + 同色对勾、标题半粗，
+ * 说明 12.5sp 次级色；选中行主题色 12% 浅底 14dp 圆角 + 同色对勾、标题半粗，
  * 未选中透明底。分隔线按需开（[divider]），贴行底无额外上下间距，
  * 比旧版「线上下各留白」压一档。颜色全走当前主题（弹窗内即 DialogGlassOverlay
  * 壁纸玻璃配色），明暗自适应。供各选择弹窗/弹层接入，替代各自手写的行。
@@ -419,7 +425,7 @@ fun AppDialogOptionRow(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(percent = 50))
+                .clip(AppDialogOptionShape)
                 .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 8.dp),

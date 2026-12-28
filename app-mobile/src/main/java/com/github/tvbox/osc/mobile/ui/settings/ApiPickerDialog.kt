@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +39,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.ui.anim.AppDialog
+import com.github.tvbox.osc.mobile.ui.anim.AppDialogOptionShape
+import com.github.tvbox.osc.mobile.ui.anim.appDialogWidth
 import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
 import com.github.tvbox.osc.mobile.data.ApiLine
 
@@ -61,10 +62,7 @@ fun ApiPickerDialog(
             color = Color.Transparent,
             shape = RoundedCornerShape(20.dp),
             shadowElevation = 6.dp,
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .widthIn(min = 280.dp, max = 400.dp)
-                .fillMaxWidth(),
+            modifier = Modifier.appDialogWidth(),
         ) {
             Column(
                 Modifier
@@ -160,7 +158,7 @@ private fun ApiPickerRow(name: String, selected: Boolean, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(AppDialogOptionShape)
             .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),

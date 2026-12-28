@@ -711,12 +711,12 @@ private fun InterfaceLoadingDialog(visible: Boolean, step: String) {
         ),
     ) {
         val scheme = MaterialTheme.colorScheme
-        Surface(shape = RoundedCornerShape(16.dp), color = Color.Transparent, shadowElevation = 6.dp) {
+        Surface(shape = RoundedCornerShape(20.dp), color = Color.Transparent, shadowElevation = 6.dp) {
             Row(
                 Modifier
                     .appDialogGlass(
                         solid = scheme.surfaceContainerHigh,
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         borderFallback = scheme.outlineVariant,
                     )
                     .padding(horizontal = 20.dp, vertical = 18.dp),

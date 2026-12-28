@@ -4,6 +4,8 @@ import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.AppDialog
+import com.github.tvbox.osc.mobile.ui.anim.AppDialogOptionShape
+import com.github.tvbox.osc.mobile.ui.anim.appDialogWidth
 import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.data.HawkKeys
@@ -26,7 +28,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -125,10 +126,10 @@ fun SitePickerDialog(
                 color = Color.Transparent,
                 shape = RoundedCornerShape(20.dp),
                 shadowElevation = 6.dp,
-                // 横屏宽度放到 560dp 排三列；高度随内容（列表按条数定高，见下），不再写死 520dp
-                modifier = Modifier
-                    .fillMaxWidth(0.94f)
-                    .widthIn(max = if (com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape) 560.dp else 360.dp),
+                // 宽度与切换接口弹窗统一（左右 24dp、上限 400dp）；横屏三列放宽到 480dp
+                modifier = Modifier.appDialogWidth(
+                    max = if (com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape) 480.dp else 400.dp,
+                ),
             ) {
                 Column(
                     Modifier
@@ -143,7 +144,7 @@ fun SitePickerDialog(
                         TextField(
                             value = keyword,
                             onValueChange = { keyword = it },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).height(44.dp),
                             singleLine = true,
                             placeholder = {
                                 Text("搜索源...", fontSize = 14.sp, color = dialogScheme.onSurfaceVariant)
@@ -153,7 +154,7 @@ fun SitePickerDialog(
                                     Icons.Rounded.Search,
                                     contentDescription = null,
                                     tint = dialogScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                             },
                             shape = RoundedCornerShape(12.dp),
@@ -174,6 +175,7 @@ fun SitePickerDialog(
                                     gridMode = !gridMode
                                     Hawk.put(HawkKeys.SOURCE_DIALOG_GRID_MODE, gridMode)
                                 },
+                                modifier = Modifier.size(44.dp),
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                                     containerColor = dialogScheme.surfaceVariant,
                                     contentColor = dialogScheme.primary,
@@ -190,7 +192,7 @@ fun SitePickerDialog(
                             if (manageMode) {
                                 Box(
                                     Modifier
-                                        .height(40.dp)
+                                        .height(44.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(dialogScheme.primary)
                                         .clickable { manageMode = false }
@@ -216,6 +218,7 @@ fun SitePickerDialog(
                             } else {
                                 IconButton(
                                     onClick = { manageMode = true },
+                                    modifier = Modifier.size(44.dp),
                                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                                         containerColor = dialogScheme.surfaceVariant,
                                         contentColor = dialogScheme.primary,
@@ -504,8 +507,8 @@ private fun SiteList(
                 Modifier
                     .fillMaxWidth()
                     .height(60.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (selected) scheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
+                    .clip(AppDialogOptionShape)
+                    .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
                     .combinedClickable(
                         onClick = { onPick(site.key) },
                         onLongClick = if (canManage) {
@@ -593,12 +596,12 @@ private fun SiteGrid(
                 Modifier
                     .fillMaxWidth()
                     .height(60.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) scheme.primaryContainer.copy(alpha = 0.7f) else scheme.surfaceVariant.copy(alpha = 0.3f))
+                    .clip(AppDialogOptionShape)
+                    .background(if (selected) scheme.primary.copy(alpha = 0.12f) else scheme.surfaceVariant.copy(alpha = 0.3f))
                     .border(
                         width = if (selected) 2.dp else 1.dp,
                         color = if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.1f),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = AppDialogOptionShape,
                     )
                     .combinedClickable(
                         onClick = { onPick(site.key) },
@@ -689,11 +692,11 @@ private fun ManageableSiteList(
                         }
                     }
                     .height(58.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(AppDialogOptionShape)
                     .background(
                         when {
                             dragging -> scheme.surfaceContainerHighest
-                            selected -> scheme.primaryContainer.copy(alpha = 0.55f)
+                            selected -> scheme.primary.copy(alpha = 0.12f)
                             else -> scheme.surfaceVariant.copy(alpha = 0.35f)
                         },
                     )
@@ -702,7 +705,7 @@ private fun ManageableSiteList(
                             Modifier.border(
                                 width = if (dragging) 1.5.dp else 1.dp,
                                 color = scheme.primary.copy(alpha = if (dragging) 0.85f else 0.45f),
-                                shape = RoundedCornerShape(10.dp),
+                                shape = AppDialogOptionShape,
                             )
                         } else Modifier,
                     )

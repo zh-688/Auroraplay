@@ -113,12 +113,12 @@ fun SettingsFormDialog(
             val accent = scheme.primary
             val screenHeight = LocalConfiguration.current.screenHeightDp
             Box(
-                Modifier.fillMaxSize().imePadding().padding(horizontal = 20.dp, vertical = 24.dp),
+                Modifier.fillMaxSize().imePadding().padding(horizontal = 24.dp, vertical = 24.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(
                     Modifier
-                        .widthIn(max = 520.dp)
+                        .widthIn(max = 480.dp)
                         .fillMaxWidth()
                         .heightIn(max = (screenHeight - 48).coerceAtLeast(320).dp)
                         .shadow(24.dp, CardShape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.28f))
