@@ -73,8 +73,20 @@ def _java_request(session, method, url, kwargs):
 
 _JAVA_FALLBACK_STATUS = (403, 429, 495, 496, 497, 525, 526, 527)
 
+def _is_local_file_url(url):
+    try:
+        u = parse.urlparse(str(url))
+    except Exception:
+        return False
+    return u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost") and u.path.startswith("/file/")
+
 if not getattr(_session_request, "_tvbox_java_http_fallback", False):
     def _tvbox_session_request(self, method, url, **kwargs):
+        # 本机 /file/ 必须带进程令牌，令牌只由 Java OkHttp 拦截器加；
+        # Python requests 直连会被 403 且响应体为空，下载到的 py 是空文件
+        # （module has no attribute 'Spider'），故回环 /file/ 一律走 Java 层。
+        if _PythonHttp is not None and not kwargs.get("stream") and _is_local_file_url(url):
+            return _java_request(self, method, url, kwargs)
         if _PythonHttp is None or not str(url).lower().startswith("https://") or kwargs.get("stream"):
             return _session_request(self, method, url, **kwargs)
         try:
@@ -104,6 +116,12 @@ def redirectResponse(tUrl):
 def downloadFile(name,url):
     try:
         rsp = redirectResponse(url)
+        # 非 200/空响应绝不落盘：写空文件会让 loadFromDisk 报
+        # module has no attribute 'Spider'，且覆盖掉之前能用的缓存副本
+        if rsp.status_code != 200 or not rsp.content:
+            print(name + ' download failed status=' + str(rsp.status_code))
+            print(url)
+            return
         with open(name,'wb') as f:
             f.write(rsp.content)
         print(url)
