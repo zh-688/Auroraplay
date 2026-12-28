@@ -227,13 +227,34 @@ class HomeViewModel : ViewModel() {
         folderId = null
         folderSourceKey = ""
         sortDataList.firstOrNull { it.id == typeId }?.filterSelect = HashMap()
+        // 指哪打哪：没加载过的分类点下立刻切过去（清旧内容进加载态），
+        // 不等数据回来才换页；有缓存/快照/精选的 loadList 同帧就能铺上，
+        // 旧内容留到那一帧直接替换，不闪加载圈
+        val instantKey = cacheKeyOf(typeId, emptyMap())
+        val instant = typeId == RECOMMEND_TYPE_ID ||
+            categoryCache.containsKey(instantKey) || staleFeeds[instantKey]?.videos?.isNotEmpty() == true
         _state.update {
-            it.copy(
-                selectedTypeId = typeId,
-                canGoBack = false,
-                // 旧内容还留着时样式先不动，新数据到了 loadList 会按新条目重算
-                sourceStyle = if (it.items.isEmpty()) declaredStyle ?: categoryStyle(typeId) else it.sourceStyle,
-            )
+            if (instant) {
+                it.copy(
+                    selectedTypeId = typeId,
+                    canGoBack = false,
+                    // 旧内容还留着时样式先不动，新数据到了 loadList 会按新条目重算
+                    sourceStyle = if (it.items.isEmpty()) declaredStyle ?: categoryStyle(typeId) else it.sourceStyle,
+                )
+            } else {
+                it.copy(
+                    selectedTypeId = typeId,
+                    canGoBack = false,
+                    items = emptyList(),
+                    page = 1,
+                    pageCount = 1,
+                    listPhase = LoadPhase.Loading,
+                    listMessage = "",
+                    listSwitching = false,
+                    loadingMore = false,
+                    sourceStyle = declaredStyle ?: categoryStyle(typeId),
+                )
+            }
         }
         applyFilters(typeId)
         viewModelScope.launch { loadList(refresh = true) }
@@ -1062,7 +1083,7 @@ class HomeViewModel : ViewModel() {
             }
         }
 
-        // 切分类 / 筛选 / 下拉刷新 / 快照换新：只要屏幕上有旧内容就留着，
+        // 筛选 / 下拉刷新 / 快照换新 / 有缓存切分类：只要屏幕上有旧内容就留着，
         // 后台加载新的一页，到了再整体替换，不整页闪成加载圈。
         // 连点分类时 invalidateListRequests 已让旧请求失效，只认最后一次。
         val keepWhileRefreshing = refresh &&
