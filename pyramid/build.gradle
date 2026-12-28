@@ -3,11 +3,11 @@ plugins {
     id 'com.chaquo.python'
 }
 
-// Chaquopy 17 使用 Python 3.10，兼容 ARM32 / ARM64；宿主解释器须匹配。
+// Chaquopy 17.2 + Python 3.13（仅 64 位 ABI，本项目 arm64-only）；宿主解释器须同为 3.13。
 // Windows 上 PATH 里的 python 可能是 Microsoft Store 占位符（exit 9009），
-// 不能直接用：依次试 py 启动器、常见安装路径、PATH，逐个验明是真 3.10 再用，
+// 不能直接用：依次试 py 启动器、常见安装路径、PATH，逐个验明是真 3.13 再用，
 // 免得每台机器都要改系统设置。pythonExe 配置仍可手动指定、优先级最高。
-def probePython310 = { List<String> cmd ->
+def probePython313 = { List<String> cmd ->
     try {
         def proc = new ProcessBuilder(cmd + ['-c',
                 'import sys; print(sys.version_info[0]); print(sys.version_info[1]); print(sys.executable)'])
@@ -17,7 +17,7 @@ def probePython310 = { List<String> cmd ->
             return null
         }
         def lines = out.readLines().collect { it.trim() }.findAll { it }
-        if (lines.size() >= 3 && lines[0] == '3' && lines[1] == '10' && new File(lines[2]).isFile()) {
+        if (lines.size() >= 3 && lines[0] == '3' && lines[1] == '13' && new File(lines[2]).isFile()) {
             return lines[2]
         }
     } catch (Exception ignored) {
@@ -32,23 +32,23 @@ def resolveBuildPython = {
     if (!System.getProperty('os.name').toLowerCase().contains('windows')) {
         return 'python3'
     }
-    def candidates = [['py', '-3.10'], ['py', '-3']]
+    def candidates = [['py', '-3.13'], ['py', '-3']]
     def localAppData = System.getenv('LOCALAPPDATA')
     def programFiles = System.getenv('ProgramFiles')
     def userProfile = System.getenv('USERPROFILE')
-    [localAppData ? "${localAppData}\\Programs\\Python\\Python310\\python.exe" : null,
-     userProfile ? "${userProfile}\\AppData\\Local\\Programs\\Python\\Python310\\python.exe" : null,
-     programFiles ? "${programFiles}\\Python310\\python.exe" : null,
-     'C:\\Python310\\python.exe'].findAll { it && new File(it).isFile() }
+    [localAppData ? "${localAppData}\\Programs\\Python\\Python313\\python.exe" : null,
+     userProfile ? "${userProfile}\\AppData\\Local\\Programs\\Python\\Python313\\python.exe" : null,
+     programFiles ? "${programFiles}\\Python313\\python.exe" : null,
+     'C:\\Python313\\python.exe'].findAll { it && new File(it).isFile() }
             .each { candidates << [it] }
     candidates += [['python'], ['python3']]
     for (cmd in candidates) {
-        def exe = probePython310(cmd)
+        def exe = probePython313(cmd)
         if (exe) {
             return exe
         }
     }
-    throw new org.gradle.api.GradleException('未找到 Python 3.10：请安装 Python 3.10，或在 ~/.gradle/gradle.properties 里写 pythonExe=<python.exe 路径>')
+    throw new org.gradle.api.GradleException('未找到 Python 3.13：请安装 Python 3.13（python.org，勾选 py launcher），或在 ~/.gradle/gradle.properties 里写 pythonExe=<python.exe 路径>')
 }
 def buildPythonExe = resolveBuildPython()
 def pythonRequirements = file('requirements-lock.txt')
@@ -174,7 +174,7 @@ android {
         minSdk 35
         targetSdk 36
         python {
-            version '3.10'
+            version '3.13'
             buildPython(buildPythonExe)
             // 发 .py 源码不发字节码：字节码的编码细节（引用/驻留、安装时刻）每次构建都不同，
             // 会让 python 插件每次发布都被判成「有变化」而重发
@@ -189,7 +189,6 @@ android {
                 // 直接和传递依赖统一锁定，避免重复发布时自动升级插件内容。
                 options "--constraint", pythonRequirements.absolutePath
                 install "lxml"
-                install "ujson"
                 install "pyquery==2.0.2"
                 install "requests"
                 install "jsonpath"
