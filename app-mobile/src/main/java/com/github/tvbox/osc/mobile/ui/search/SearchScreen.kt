@@ -717,7 +717,8 @@ private fun ResultGridCard(
     }
 }
 
-/** 列表结果卡：80x110 封面 + 标题/年份/备注 chip，两列排布 */
+/** 列表结果卡：玻璃卡底与左侧源栏同数值，76x102 封面 + 标题置顶、元信息胶囊贴底，右侧空间用满不留空 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ResultListCard(
     item: VodItem,
@@ -725,19 +726,26 @@ private fun ResultListCard(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        color = scheme.surfaceContainer,
-        shape = themedShape(12.dp),
-        modifier = modifier
+    val fg = wallpaperGlassFg(scheme.onSurface)
+    val meta = listOf(
+        item.yearText.ifBlank { if (item.year > 0) "${item.year}" else "" },
+        stripHtml(item.type),
+        stripHtml(item.area),
+    ).filter { it.isNotBlank() }.distinct()
+    val note = stripHtml(item.note)
+    Box(
+        modifier
             .fillMaxWidth()
-            .clip(themedShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
+            .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(16.dp))
             .clickable(onClick = onOpen),
     ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.Top) {
             Box(
                 Modifier
-                    .size(width = 80.dp, height = 110.dp)
-                    .clip(themedShape(8.dp))
+                    .size(width = 76.dp, height = 102.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(scheme.surfaceVariant),
             ) {
                 if (item.pic.isNotEmpty()) {
@@ -774,32 +782,50 @@ private fun ResultListCard(
                 }
             }
             Spacer(Modifier.width(12.dp))
-            Column {
+            Column(Modifier.weight(1f).height(102.dp)) {
                 Text(
                     stripHtml(item.name),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = fg,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (item.year > 0) {
-                    Spacer(Modifier.height(4.dp))
-                    Text("${item.year}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                }
-                if (item.note.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(scheme.primaryContainer.copy(alpha = 0.5f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                Spacer(Modifier.weight(1f))
+                if (meta.isNotEmpty() || note.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text(
-                            stripHtml(item.note),
-                            fontSize = 12.sp,
-                            color = scheme.primary,
-                            fontWeight = FontWeight.Medium,
-                        )
+                        meta.forEach { text ->
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(fg.copy(alpha = 0.10f))
+                                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                            ) {
+                                Text(text, fontSize = 11.sp, lineHeight = 14.sp, color = fg.copy(alpha = 0.78f), maxLines = 1)
+                            }
+                        }
+                        if (note.isNotEmpty()) {
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(scheme.primary.copy(alpha = 0.20f))
+                                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    note,
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
+                                    color = scheme.primary,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
             }
