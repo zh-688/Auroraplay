@@ -981,6 +981,9 @@ private fun SourceFilterSheet(
     onOnlyDefault: (Boolean) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // 弹层是壁纸玻璃底，内部控件统一走玻璃数值+壁纸文字色，不再用实色灰块/奶油按钮
+    val fg = wallpaperGlassFg(scheme.onSurface)
+    val muted = fg.copy(alpha = 0.62f)
     val configuration = LocalConfiguration.current
     val sheetHeight = configuration.screenHeightDp.dp * 0.78f
     var query by remember { mutableStateOf("") }
@@ -997,47 +1000,52 @@ private fun SourceFilterSheet(
                 // 高度随内容、上限 78% 屏高：写死全高时源少底部一大片空白
                 .heightIn(max = sheetHeight),
         ) {
-            Spacer(Modifier.height(4.dp))
-            // 全选 / 全不选：填充式，不再描边
+            // 全选 / 全不选：与左侧源栏同数值的玻璃胶囊，不再奶油实底大按钮
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                FilledTonalButton(
-                    onClick = onSelectAll,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                ) { Text("全选") }
-                Spacer(Modifier.width(12.dp))
-                FilledTonalButton(
-                    onClick = onDeselectAll,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                ) { Text("全不选") }
+                listOf("全选" to onSelectAll, "全不选" to onDeselectAll).forEachIndexed { index, (label, action) ->
+                    if (index > 0) Spacer(Modifier.width(10.dp))
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
+                            .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(14.dp))
+                            .clickable { action() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = fg)
+                    }
+                }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             // 源过滤输入框
             Row(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
+                    .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(14.dp)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     Icons.Rounded.Search,
                     contentDescription = null,
-                    tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 12.dp).size(20.dp),
+                    tint = muted,
+                    modifier = Modifier.padding(start = 12.dp).size(18.dp),
                 )
                 Box(
                     Modifier
                         .weight(1f)
-                        .padding(horizontal = 8.dp, vertical = 12.dp),
+                        .padding(horizontal = 8.dp, vertical = 11.dp),
                 ) {
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
                         singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = fg),
+                        cursorBrush = SolidColor(scheme.primary),
                         decorationBox = { inner ->
                             Box(Modifier.fillMaxWidth()) {
                                 Box(Modifier.fillMaxWidth().padding(end = if (query.isNotEmpty()) 32.dp else 0.dp)) { inner() }
@@ -1045,14 +1053,14 @@ private fun SourceFilterSheet(
                                     Text(
                                         "请输入内容搜索",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = scheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                        color = muted.copy(alpha = 0.55f),
                                     )
                                 }
                                 if (query.isNotEmpty()) {
                                     Icon(
                                         Icons.Rounded.Clear,
                                         contentDescription = "清空",
-                                        tint = scheme.onSurfaceVariant,
+                                        tint = muted,
                                         modifier = Modifier
                                             .align(Alignment.CenterEnd)
                                             .size(18.dp)
@@ -1070,27 +1078,40 @@ private fun SourceFilterSheet(
                     Text(
                         if (query.isEmpty()) "暂无站源" else "未找到匹配的站源",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
+                        color = muted,
                     )
                 }
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(CardSpace),
-                    verticalArrangement = Arrangement.spacedBy(CardSpace),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.height(
-                        minOf(((filtered.size + 1) / 2) * 48 + 8, 420).dp,
+                        // 行高 42（开关 22 + 上下内边距 20），行距 10，底部内边距 12
+                        minOf(((filtered.size + 1) / 2) * 52 + 2, 420).dp,
                     ),
                 ) {
                     items(filtered.size) { index ->
                         val (key, name, searchable) = filtered[index]
                         val enabled = searchable && key !in state.blockedSources
+                        // 选中主色浅底+主色描边（同左侧源栏），未选玻璃底，不再整片灰块
+                        val chipBg by animateColorAsState(
+                            if (enabled) scheme.primary.copy(alpha = 0.16f) else Color.Transparent,
+                            animationSpec = AppMotion.microSpec(),
+                            label = "sourceChipBg",
+                        )
                         Row(
                             Modifier
-                                .clip(themedShape(12.dp))
-                                .background(scheme.surfaceContainerHighest.copy(alpha = 0.3f))
-                                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.1f), themedShape(12.dp))
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
+                                .background(chipBg)
+                                .border(
+                                    1.dp,
+                                    if (enabled) scheme.primary.copy(alpha = 0.45f)
+                                    else wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)),
+                                    RoundedCornerShape(14.dp),
+                                )
                                 .clickable(enabled = searchable) { onToggleSource(key) }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1104,7 +1125,8 @@ private fun SourceFilterSheet(
                             Text(
                                 name,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                fontWeight = if (enabled) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (enabled) fg else muted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1112,16 +1134,19 @@ private fun SourceFilterSheet(
                     }
                 }
             }
-            // 底部：只搜默认源
+            // 底部：只搜默认源，玻璃卡与上方控件同边距同圆角，不再整幅灰带
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(scheme.surfaceContainerHighest.copy(alpha = 0.3f))
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
+                    .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("只搜默认源", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("只搜默认源", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = fg)
                     Spacer(Modifier.height(2.dp))
                     Text(
                         if (state.onlyDefaultSource) {
@@ -1130,7 +1155,7 @@ private fun SourceFilterSheet(
                             "打开后将只搜索首页选择的源，不建议开启"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
+                        color = muted,
                     )
                 }
                 Spacer(Modifier.width(12.dp))
@@ -1143,7 +1168,7 @@ private fun SourceFilterSheet(
     }
 }
 
-/** 紧凑开关：36x20，M3 原生 Switch 无法缩小到该尺寸 */
+/** 紧凑开关：40x22，M3 原生 Switch 无法缩小到该尺寸。开=主色轨道+白圆点，关=半透明轨道+描边+灰圆点 */
 @Composable
 private fun CompactSwitch(
     checked: Boolean,
@@ -1151,30 +1176,42 @@ private fun CompactSwitch(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val fg = wallpaperGlassFg(scheme.onSurface)
     val track by animateColorAsState(
-        if (checked) scheme.primary else scheme.surfaceVariant,
+        if (checked) scheme.primary else fg.copy(alpha = 0.16f),
         animationSpec = AppMotion.microSpec(),
         label = "switchTrack",
     )
+    val dotColor by animateColorAsState(
+        if (checked) Color.White else fg.copy(alpha = 0.55f),
+        animationSpec = AppMotion.microSpec(),
+        label = "switchDotColor",
+    )
     val dotX by animateDpAsState(
-        if (checked) 18.dp else 2.dp,
+        if (checked) 20.dp else 2.dp,
         animationSpec = AppMotion.microSpec(),
         label = "switchDot",
     )
     Box(
         Modifier
-            .size(width = 36.dp, height = 20.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (enabled) track else scheme.surfaceVariant.copy(alpha = 0.5f))
+            .alpha(if (enabled) 1f else 0.45f)
+            .size(width = 40.dp, height = 22.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(track)
+            .border(
+                1.dp,
+                if (checked) scheme.primary.copy(alpha = 0.6f) else fg.copy(alpha = 0.18f),
+                RoundedCornerShape(11.dp),
+            )
             .clickable(enabled = enabled) { onCheckedChange(!checked) },
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
             Modifier
                 .offset(x = dotX)
-                .size(16.dp)
+                .size(18.dp)
                 .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(scheme.surface),
+                .background(dotColor),
         )
     }
 }
