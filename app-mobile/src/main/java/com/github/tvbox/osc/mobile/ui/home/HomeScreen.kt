@@ -9,11 +9,7 @@ import androidx.compose.material.icons.rounded.Movie
 
 import androidx.compose.material.icons.Icons
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.WindowInsets
@@ -330,7 +326,7 @@ private fun HomeBody(
 
                     else -> {
                         // 切分类后台加载：旧网格原样留着不降不透明度（变淡后新数据
-                        // 到时恢复亮度会闪），只靠顶部小指示提示正在换新内容
+                        // 到时恢复亮度会闪），不加加载提示，新数据到时条目淡入
                         Box(Modifier.fillMaxSize()) {
                             HomeItemList(
                                 state = state,
@@ -342,28 +338,6 @@ private fun HomeBody(
                         }
                     }
                 }
-                }
-            }
-            // 切分类小指示：不挡操作，告诉用户正在换新内容
-            androidx.compose.animation.AnimatedVisibility(
-                visible = state.listSwitching,
-                enter = fadeIn(AppMotion.microSpec()),
-                exit = fadeOut(AppMotion.microSpec()),
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .background(scheme.surfaceContainerHigh, RoundedCornerShape(50))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        color = scheme.primary,
-                        strokeWidth = 2.dp,
-                    )
-                    Text("加载中", color = scheme.onSurface, fontSize = 12.sp)
                 }
             }
         }
@@ -389,15 +363,20 @@ internal fun HomeItemList(
     // 比例始终按源声明的走（手动切只换排版），条目自己带 style 时按条目
     val posterRatio = state.sourceStyle?.ratio?.takeIf { it > 0f } ?: POSTER_RATIO
     val oval = state.sourceStyle?.type.equals("oval", true)
-    // 网格身份跟随屏幕上实际内容：切换加载中保留旧网格滚动位置，新数据到才换新网格回顶部
+    // 网格不随分类销毁：切换加载中旧内容原样留着，新数据到时条目淡入并回顶部，不硬切闪屏
     var shownTypeId by remember { mutableStateOf(state.selectedTypeId) }
     LaunchedEffect(state.selectedTypeId, state.listSwitching) {
         if (!state.listSwitching) shownTypeId = state.selectedTypeId
     }
-    key(shownTypeId, effectiveStyle, posterRatio, oval) {
+    key(effectiveStyle, posterRatio, oval) {
         // 所有样式都走网格（列表样式在宽屏上并排多列），滚动位置统一读网格
         val gridState = rememberLazyGridState()
         com.github.tvbox.osc.mobile.ui.adaptive.NavigationScrollToTop(gridState)
+        LaunchedEffect(shownTypeId) {
+            if (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0) {
+                gridState.scrollToItem(0)
+            }
+        }
         LaunchedEffect(gridState) {
             var last = -1
             snapshotFlow {
@@ -514,7 +493,7 @@ private fun PosterGrid(
         gridItemsIndexed(state.items, key = { index, _ -> itemKeys[index] }) { index, item ->
             val itemOval = item.style?.type.equals("oval", true) ||
                 (item.style == null && oval)
-            RefreshEntrance(index, columns, gridState) {
+            RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = AppMotion.microSpec(), placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = null)) {
                 PosterCard(
                     item,
                     // oval holder 始终按 1:1 裁切，不能沿用海报比例导致椭圆。
@@ -557,7 +536,7 @@ private fun BannerGrid(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         gridItemsIndexed(state.items, key = { index, _ -> itemKeys[index] }) { index, item ->
-            RefreshEntrance(index, columns, gridState) {
+            RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = AppMotion.microSpec(), placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = null)) {
                 BannerCard(item, onClick = { onItemTap(item) }, onLongClick = { onItemLongPress(item) })
             }
         }
@@ -594,7 +573,7 @@ private fun CardList(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             gridItemsIndexed(state.items, key = { index, _ -> itemKeys[index] }) { index, item ->
-                RefreshEntrance(index, columns, gridState) { itemContent(item) }
+                RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = AppMotion.microSpec(), placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = null)) { itemContent(item) }
             }
             if (state.loadingMore) {
                 item(span = { GridItemSpan(maxLineSpan) }) { LoadingMoreRow() }
@@ -753,11 +732,11 @@ private fun ErrorBody(
 
 /** 刷新结束时按行淡入上浮；没有刷新反馈（LocalRefreshPulse 为空）时原样放内容 */
 @Composable
-private fun RefreshEntrance(index: Int, columns: Int, grid: LazyGridState, content: @Composable () -> Unit) {
+private fun RefreshEntrance(index: Int, columns: Int, grid: LazyGridState, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val pulse = LocalRefreshPulse.current
     if (pulse == null) {
-        content()
+        Box(modifier, propagateMinConstraints = true) { content() }
         return
     }
-    Box(Modifier.refreshEntrance(pulse, index, columns, grid), propagateMinConstraints = true) { content() }
+    Box(modifier.refreshEntrance(pulse, index, columns, grid), propagateMinConstraints = true) { content() }
 }

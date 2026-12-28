@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.data.CategoryItem
+import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
 import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
@@ -188,7 +190,7 @@ private fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) {
     val isLight = scheme.surface.luminance() > 0.5f
     val useLightText = wallpaper.useLightText
     // 壁纸下选中 chip 反色（浅字模式=白玻璃黑字，深字模式=黑玻璃白字），未选中随文字模式
-    val jellyBg = when {
+    val jellyBgTarget = when {
         hasWallpaper && selected ->
             if (useLightText) Color.White.copy(alpha = 0.38f) else Color.Black.copy(alpha = 0.35f)
         hasWallpaper ->
@@ -196,7 +198,7 @@ private fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) {
         selected -> scheme.primary.copy(alpha = 0.38f)
         else -> Color.White.copy(alpha = 0.12f)
     }
-    val jellyBorder = when {
+    val jellyBorderTarget = when {
         hasWallpaper && selected ->
             if (useLightText) Color.White.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.45f)
         hasWallpaper ->
@@ -204,13 +206,24 @@ private fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) {
         selected -> scheme.primary.copy(alpha = 0.75f)
         else -> Color.White.copy(alpha = 0.35f)
     }
-    val topLight = Color.White.copy(alpha = if (selected) 0.28f else 0.22f)
-    val textColor = when {
+    val topLightTarget = Color.White.copy(alpha = if (selected) 0.28f else 0.22f)
+    val textColorTarget = when {
         hasWallpaper && selected -> if (useLightText) Color.Black.copy(alpha = 0.87f) else Color.White
         hasWallpaper -> wallpaper.textColor()
         selected -> scheme.onPrimaryContainer
         else -> scheme.onSurface
     }
+    // 选中态颜色过渡，不硬切
+    val jellyBg by animateColorAsState(jellyBgTarget, AppMotion.microSpec(), label = "chipBg")
+    val jellyBorder by animateColorAsState(jellyBorderTarget, AppMotion.microSpec(), label = "chipBorder")
+    val topLight by animateColorAsState(topLightTarget, AppMotion.microSpec(), label = "chipLight")
+    val textColor by animateColorAsState(textColorTarget, AppMotion.microSpec(), label = "chipText")
+    val lightBg by animateColorAsState(
+        if (selected) scheme.primaryContainer else scheme.surface, AppMotion.microSpec(), label = "chipLightBg",
+    )
+    val lightBorder by animateColorAsState(
+        if (selected) scheme.primary else scheme.outlineVariant, AppMotion.microSpec(), label = "chipLightBorder",
+    )
     // 壁纸白字加轻阴影：浅色区域也清晰；仅白字时加
     val whiteTextShadow = hasWallpaper && (useLightText != selected)
     Box(
@@ -219,7 +232,7 @@ private fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) {
             .clip(shape)
             .then(
                 if (!hasWallpaper && isLight) {
-                    Modifier.background(if (selected) scheme.primaryContainer else scheme.surface)
+                    Modifier.background(lightBg)
                 } else {
                     Modifier.background(
                         Brush.linearGradient(
@@ -233,7 +246,7 @@ private fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) {
             .border(
                 width = if (selected) 1.2.dp else 0.8.dp,
                 color = if (!hasWallpaper && isLight) {
-                    if (selected) scheme.primary else scheme.outlineVariant
+                    lightBorder
                 } else {
                     jellyBorder
                 },
