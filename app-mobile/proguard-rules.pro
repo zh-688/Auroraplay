@@ -6,12 +6,17 @@
 # 四大组件、View 构造、layout onClick、enum values/valueOf、Parcelable CREATOR、
 # Serializable 成员、native 方法等平台约定默认文件已覆盖，这里不再重复抄模板。
 #
-# 策略：开优化、不混淆。
+# 策略：开优化 + 只混淆内部类（深层优化四批之三，2026-12-28）。
 #   - 已删 -dontoptimize：R8 做内联/类合并/无用参数剔除等优化；
 #     R8 不支持 -optimizations/-optimizationpasses 细粒度开关（写了也被忽略），
 #     控制优化范围只能靠 keep 规则的 allowoptimization 修饰符，见下方分组。
-#   - 保留 -dontobfuscate：jar/py/js 源与宿主靠类名/方法名/字段名约定互调，
-#     改名收益（体积）远小于把源站弄坏的风险；崩溃堆栈也可直接读。
+#   - 已删 -dontobfuscate：内部类（mobile UI/data、player、subtitle、server、
+#     viewmodel、doikki 非 exo 部分及三方库内部类）改短名，dex 体积与方法数受益；
+#     宿主 API 面（下方一、二、三组）整包保留不改名，jar/py/js 源的类名/方法名/
+#     字段名约定不变。代价：内部类崩溃堆栈需 mapping.txt 还原（R8 默认产出，
+#     在 app-mobile/build/outputs/mapping/universalRelease/，发版留存）。
+#   - 回滚隔离：单独 revert 本批提交，或在本文件加回一行 -dontobfuscate，
+#     即回到「开优化不混淆」，不影响批1 OkHttp 升级。
 #   - 已删的死规则（依赖/代码早已不存在，留着只是误导）：loadsir、bugly、
 #     crosswalk/chromium/cronet、com.dueeeke（dkplayer-ui 已删）、TV 端
 #     ui.tv.widget、ILicensingService、org.xmlpull、gson examples、
@@ -22,7 +27,7 @@
 #   - core/proguard-rules.pro 未被任何模块引用（无 consumerProguardFiles 接线），
 #     是死文件、从未生效；删除需单独走文件删除，本批不动它，别误以为它在管事。
 
--dontobfuscate
+# （无 -dontobfuscate：混淆开启，保名范围由下方 keep 规则划定）
 # Signature 保 Gson 泛型与 Kotlin 元数据；SourceFile+LineNumberTable 保堆栈可读
 # （旧 -renamesourcefileattribute 会把文件名抹成字面量 SourceFile，已删）。
 -keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod,*Annotation*
@@ -32,17 +37,22 @@
 # 宿主方法。这些类/成员即使应用内没人调也可能被源站调，整包保留、
 # 不收缩不优化（无 allowshrinking/allowoptimization），这是保源站兼容的底线。
 # ---------------------------------------------------------------------------
--keep class com.github.catvod.Proxy { *; }
--keep class com.github.catvod.crawler.* { *; }
--keep class com.github.catvod.net.** { *; }
--keep class com.github.tvbox.osc.util.net.** { *; }
--keep class com.github.tvbox.osc.bean.ProxyRule { *; }
--keepclassmembers class com.github.tvbox.osc.base.App {
-    public android.app.Activity getCurrentActivity();
-}
-# JS 源请求/响应靠 Gson 反射填字段，类被合并会解析失败
--keep class com.github.catvod.crawler.js.Req { *; }
--keep class com.github.catvod.crawler.js.Res { *; }
+# catvod 全包：Spider 基类/SpiderApi/JarLoader、net.OkHttp/OkDns、js 宿主
+# （Global/JsFile/local 的 @Function 反射扫描、Req/Res 的 Gson 填字段）、
+# python 宿主桥、Proxy——jar/py/js 源都可能按名引用，整包保名不收缩不优化。
+-keep class com.github.catvod.** { *; }
+# tvbox 宿主面：bean（JSON/XML 源模型+Gson/XStream/Serializable）、api（ApiConfig
+# 等源站入口）、base（App.getCurrentActivity 等）、util（OkGoHelper/Proxy/文件/
+# 解析工具，jar 源常见引用面）、cache（Room 实体+进度缓存）、event、security。
+-keep class com.github.tvbox.osc.bean.** { *; }
+-keep class com.github.tvbox.osc.api.** { *; }
+-keep class com.github.tvbox.osc.base.** { *; }
+-keep class com.github.tvbox.osc.util.** { *; }
+-keep class com.github.tvbox.osc.cache.** { *; }
+-keep class com.github.tvbox.osc.event.** { *; }
+-keep class com.github.tvbox.osc.security.** { *; }
+# vendored DoH 公开类名（okhttp3.dnsoverhttps.DnsOverHttps，jar 源可能引用）
+-keep class okhttp3.dnsoverhttps.** { *; }
 # jar 源（含 Go 代理 jar）直接用 okhttp/okio/gson 字节码引用
 -keep class okhttp3.** { *; }
 -keep class okio.** { *; }
@@ -74,7 +84,14 @@
 -keep class com.github.tvbox.osc.bean.VodInfo$* { <fields>; <init>(...); }
 -keep class com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperHistoryItem { <fields>; <init>(...); }
 -keep class com.github.tvbox.osc.mobile.data.LocalScriptSourceStore$Record { <fields>; <init>(...); }
+# mobile 内部类改名，但字段名全保：Gson/Hawk/备份 JSON 按字段名存取，
+# 改字段名会让旧存档静默读空；只保字段不保类/方法，混淆收益基本不损。
 -keepclassmembers class com.github.tvbox.osc.mobile.** { <fields>; }
+# 枚举常量名全保：设置以枚举 name 落盘（如 EpisodeDisplayMode.name 存 Hawk、
+# 读回按 name 匹配），改名会让已存设置静默回默认。
+-keepclassmembers enum * { <fields>; }
+# Serializable 字段名保（bean/cache 类名已在宿主面整包保名，这里兜底内部类）
+-keepclassmembers class com.github.tvbox.osc.** implements java.io.Serializable { <fields>; }
 -keepclassmembers,allowobfuscation class * {
     @com.google.gson.annotations.SerializedName <fields>;
 }
@@ -111,6 +128,8 @@
 -keep,allowshrinking,allowoptimization class android.support.v4.media.** { *; }
 -keep,allowshrinking,allowoptimization class fi.iki.elonen.** { *; }
 -keep,allowshrinking,allowoptimization class com.google.zxing.** { *; }
+# DanmakuFlameMaster 老 AAR：只保名、允许收缩优化，防其内部反射/资源约定被改名打断
+-keep,allowshrinking,allowoptimization class master.flame.danmaku.** { *; }
 
 # ---------------------------------------------------------------------------
 # 五、告警静音（可选依赖缺失类；删掉可能让 R8 因缺类报错，保守保留）
