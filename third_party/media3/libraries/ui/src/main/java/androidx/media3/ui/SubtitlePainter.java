@@ -333,7 +333,7 @@ import org.checkerframework.checker.nullness.qual.RequiresNonNull;
     Alignment textAlignment = cueTextAlignment == null ? Alignment.ALIGN_CENTER : cueTextAlignment;
     textLayout =
         new StaticLayout(
-            cueText, textPaint, availableWidth, textAlignment, spacingMult, spacingAdd, true);
+            cueText, textPaint, availableWidth, textAlignment, spacingMult, spacingAdd, false);
     int textHeight = textLayout.getHeight();
     int textWidth = 0;
     int lineCount = textLayout.getLineCount();
@@ -401,7 +401,17 @@ import org.checkerframework.checker.nullness.qual.RequiresNonNull;
         textTop = parentTop;
       }
     } else {
-      textTop = parentBottom - textHeight - (int) (parentHeight * bottomPaddingFraction);
+      // 拾光：底边锚点按文字基线算，不按行高框算。行高框底部含 descent
+      // （给 g/y 等下伸字母留的），中文字形底边在基线上，不补偿的话
+      // bottomPaddingFraction=0 时字幕离画面底仍有 descent 一截，到不了最低部。
+      // StaticLayout 的 includePad 已关（见上），这里再补 descent，
+      // 基线正好落在 parentBottom - bottomPadding，再叠 bottomPosition 上移。
+      // 代价：0% 时下伸字母尾巴会被画面底裁掉，上移 1% 即可避开。
+      textTop =
+          parentBottom
+              - textHeight
+              - (int) (parentHeight * bottomPaddingFraction)
+              + (int) textPaint.getFontMetrics().descent;
     }
 
     textTop = textTop - (int) (bottomPositionReferenceHeight * bottomPosition);
@@ -413,10 +423,10 @@ import org.checkerframework.checker.nullness.qual.RequiresNonNull;
     // Update the derived drawing variables.
     this.textLayout =
         new StaticLayout(
-            cueText, textPaint, textWidth, textAlignment, spacingMult, spacingAdd, true);
+            cueText, textPaint, textWidth, textAlignment, spacingMult, spacingAdd, false);
     this.edgeLayout =
         new StaticLayout(
-            cueTextEdge, textPaint, textWidth, textAlignment, spacingMult, spacingAdd, true);
+            cueTextEdge, textPaint, textWidth, textAlignment, spacingMult, spacingAdd, false);
     this.textLeft = textLeft;
     this.textTop = textTop;
     this.textPaddingX = textPaddingX;

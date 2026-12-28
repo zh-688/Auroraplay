@@ -942,6 +942,8 @@ class PlayerSession(context: Context) {
         subtitleView.setTextSize(subtitleSize.toFloat())
         secondarySubtitleView.setTextSize(subtitleSize * 0.85f)
         exoSubtitleView.setSubtitleSize(subtitleSize)
+        // 字号变了 descent 补偿跟着变，贴底位置按新字号重算
+        layoutExternalSubtitle()
         if (persist) Hawk.put(HawkKeys.SUB_TEXT_SIZE, subtitleSize)
     }
 
@@ -965,21 +967,38 @@ class PlayerSession(context: Context) {
     }
 
     private fun layoutExternalSubtitle() {
-        val height = host.height.takeIf { it > 0 }
-            ?: return subtitleView.setPadding(48, 0, 48, 0)
-        // 0% = 最低部：字幕底边贴视频视口底边，不留手势条安全距；
-        // 上移百分比按视频视口高线性叠加。内挂字幕同一公式
-        //（bottomPaddingFraction=0 + bottomPosition=百分比）。
-        val viewportHeight = exoSubtitleView.viewportHeightPx.takeIf { it > 0 } ?: height
-        val bottom = exoSubtitleView.viewportBottomGapPx(height) +
-            (viewportHeight * subtitleOffsetPercent / 100f).toInt()
-        if (subtitleView.paddingBottom != bottom) subtitleView.setPadding(48, 0, 48, bottom)
-        // 副字幕叠在主字幕上方：主字幕约两行高 + 间距，字号/上移跟随主字幕
-        val density = host.resources.displayMetrics.density
-        val secondaryBottom = bottom + (subtitleSize * 2.8f * density).toInt()
-        if (secondarySubtitleView.paddingBottom != secondaryBottom) {
-            secondarySubtitleView.setPadding(48, 0, 48, secondaryBottom)
+        val height = host.height.takeIf { it > 0 } ?: run {
+            subtitleView.setPadding(48, 0, 48, 0)
+            subtitleView.translationY = 0f
+            secondarySubtitleView.translationY = 0f
+            return
         }
+        // 0% = 最低部：文字基线贴视频视口底边，不留手势条安全距；
+        // 上移百分比按视频视口高线性叠加。内挂字幕同一公式
+        //（bottomPaddingFraction=0 + bottomPosition=百分比，SubtitlePainter
+        // 同样补 descent 按基线锚定）。
+        // 此前只把行高框底边贴到视口底：框内含 descent（给 g/y 下伸字母留的）
+        // 加字体内边距，中文字形底边在基线上，看着离底还有一截，到不了最低部。
+        // 字体内边距已在 SimpleSubtitleView 关掉，这里再减 descent；
+        // 减完为负（0% 且无黑边）时 padding 不能为负，改用 translationY 下移。
+        // 代价：0% 时下伸字母尾巴会被画面底裁掉，上移 1% 即可避开。
+        val viewportHeight = exoSubtitleView.viewportHeightPx.takeIf { it > 0 } ?: height
+        val base = exoSubtitleView.viewportBottomGapPx(height) +
+            (viewportHeight * subtitleOffsetPercent / 100f).toInt()
+        applySubtitleBottom(subtitleView, base - subtitleView.paint.fontMetrics.descent.toInt())
+        // 副字幕叠在主字幕上方：主字幕约两行高 + 间距，字号/上移跟随主字幕，
+        // 基线锚定与主字幕同一套（减副字幕自己的 descent）
+        val density = host.resources.displayMetrics.density
+        val secondaryBottom = base + (subtitleSize * 2.8f * density).toInt() -
+            secondarySubtitleView.paint.fontMetrics.descent.toInt()
+        applySubtitleBottom(secondarySubtitleView, secondaryBottom)
+    }
+
+    /** 底距为负时 padding 钳到 0、超出部分用 translationY 下移补齐 */
+    private fun applySubtitleBottom(view: SimpleSubtitleView, bottom: Int) {
+        val padding = bottom.coerceAtLeast(0)
+        if (view.paddingBottom != padding) view.setPadding(48, 0, 48, padding)
+        view.translationY = (-bottom).coerceAtLeast(0).toFloat()
     }
 
     /** 字幕颜色，0 白 / 1 黄 / 2 粉 */

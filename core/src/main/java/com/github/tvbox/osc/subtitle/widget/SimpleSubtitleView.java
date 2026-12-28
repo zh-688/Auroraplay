@@ -92,6 +92,11 @@ public class SimpleSubtitleView extends TextView
     }
 
     private void init() {
+        // 关字体内边距：默认 includeFontPadding 会在文字上下各留一截，
+        // 字幕位置 0% 时底边看着离画面底还有几 dp，怎么调都到不了最低部。
+        // 描边层与主层必须一致，否则描边与文字错位。
+        setIncludeFontPadding(false);
+        backGroundText.setIncludeFontPadding(false);
         mSubtitleEngine = new DefaultSubtitleEngine();
         mSubtitleEngine.setOnSubtitlePreparedListener(this);
         mSubtitleEngine.setOnSubtitleChangeListener(this);

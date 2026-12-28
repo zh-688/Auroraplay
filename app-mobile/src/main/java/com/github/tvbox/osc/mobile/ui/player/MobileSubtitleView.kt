@@ -23,9 +23,10 @@ internal class MobileSubtitleView(context: Context) : FrameLayout(context) {
         output.isClickable = false
         // 0% 就是最低部：不留手势条安全距，也不用 Media3 默认的
         // bottomPaddingFraction 0.08（画面高度 8%，横屏约 29dp、竖屏约 64dp，
-        // 以前显示 0% 字幕却明显不在最低部）。字幕底边直接贴视频视口底边，
-        // 文字行高在底边之上，不会被裁切；上移百分比在此基础上线性叠加，
-        // 与外挂字幕 layoutExternalSubtitle 同一公式。
+        // 以前显示 0% 字幕却明显不在最低部）。文字基线直接贴视频视口底边
+        //（SubtitlePainter 关字体内边距并补 descent 按基线锚定，
+        // 0% 时 g/y 下伸尾巴会被底边裁掉，上移 1% 避开）；
+        // 上移百分比在此基础上线性叠加，与外挂字幕 layoutExternalSubtitle 同一公式。
         output.setBottomPaddingFraction(0f)
         addView(output)
     }
