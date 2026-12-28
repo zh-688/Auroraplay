@@ -501,20 +501,15 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         ThemeSection.Dialog -> SettingsPage(
             title = "界面透明度",
             onBack = { section = ThemeSection.Hub },
-            aside = previewAside,
-        ) {
-        // 实时预览放页顶：三条滑轨拖动时样机立刻变，不用点开弹窗看；
-        // 样机用与真实弹窗/玻璃卡片/底栏同一套数值（appDialogGlass /
-        // wallpaperGlassBrush / MobileRoot 底栏 tint 公式），不是示意图。
-        SettingsGroup(
-            "实时预览",
-            footer = "拖下面滑轨，样机立刻跟着变。底栏样机是默认底栏的 tint 公式；" +
-                "自定义导航在导航设置的玻璃参数之上同样乘这个倍率。",
-        ) {
-            SettingsBlock(divider = false) {
+            // 实时预览顶部常驻：竖屏固定在顶栏下、滑轨区单独滚动，划到底也不被遮挡；
+            // 宽屏走 aside 左栏固定。样机用与真实弹窗/玻璃卡片/底栏同一套数值
+            // （appDialogGlass / wallpaperGlassBrush / MobileRoot 底栏 tint 公式），不是示意图。
+            aside = {
+                Spacer(Modifier.height(4.dp))
                 UiAlphaPreview(dialogAlpha, cardScale, navScale, buttonScale)
-            }
-        }
+            },
+            stickyAside = true,
+        ) {
         SettingsGroup(
             "弹窗 / 底部弹层 / 菜单",
             footer = "三者共用。背景压暗已去掉，背后页面保持原亮度；" +

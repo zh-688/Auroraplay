@@ -217,7 +217,8 @@ internal fun settingsWide(): Boolean {
  *   改参数时预览一直在眼前；
  * - 没给 aside 且 [columns] 为真：分组按原顺序排成左右两栏（先排满左栏再排右栏，两栏高度尽量拉平），
  *   分组标题不会和它的内容拆到两栏，组下的说明也跟着自己的组。
- * 竖屏时 aside 放在内容最上面。
+ * 竖屏时 aside 放在内容最上面；[stickyAside] 为真时竖屏 aside 固定在顶栏下常驻，
+ * 只有下面的设置项滚动（实时预览这类边调边看的内容用）。
  */
 @Composable
 fun SettingsPage(
@@ -228,6 +229,7 @@ fun SettingsPage(
     actions: @Composable RowScope.() -> Unit = {},
     bottomBar: (@Composable () -> Unit)? = null,
     aside: (@Composable ColumnScope.() -> Unit)? = null,
+    stickyAside: Boolean = false,
     columns: Boolean = true,
     // 调用方上提的滚动状态：进二级页再返回时保持位置；不传则页内自记
     scrollState: ScrollState? = null,
@@ -282,17 +284,29 @@ fun SettingsPage(
                 val scope = this
                 SettingsColumns(gap = 24.dp) { with(scope) { content() } }
             }
-            else -> Column(
-                Modifier
-                    .weight(1f)
-                    .then(insets)
-                    .verticalScroll(pageScrollState)
-                    .readableWidth(maxWidth)
-                    .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
-            ) {
-                if (intro != null) SettingsIntro(intro)
-                if (aside != null) aside()
-                content()
+            else -> {
+                // 常驻 aside：固定在顶栏下不随滚动，滑轨区单独滚动，预览不被遮挡
+                if (stickyAside && aside != null) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .readableWidth(maxWidth)
+                            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                        content = aside,
+                    )
+                }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .then(insets)
+                        .verticalScroll(pageScrollState)
+                        .readableWidth(maxWidth)
+                        .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
+                ) {
+                    if (intro != null) SettingsIntro(intro)
+                    if (aside != null && !stickyAside) aside()
+                    content()
+                }
             }
         }
         if (bottomBar != null) {
