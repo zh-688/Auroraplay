@@ -654,7 +654,8 @@ class PlayerSession(context: Context) {
         }
         val captured = request
         // doikki 的 start() 在已播放状态只会继续旧流，setUrl 不会触发重新 prepare；
-        // 切集/换线路必须先释放回 IDLE，start() 才会走 startPlay() 用新地址起播
+        // 切集/换线路必须先软释放回 IDLE（保留播放器实例复用），
+        // start() 才会走 startPlay() 用新地址起播
         if (videoView.currentPlayState != VideoView.STATE_IDLE) {
             releasePlayer()
         }
@@ -1455,7 +1456,8 @@ class PlayerSession(context: Context) {
         danmuController = null
         runCatching { subtitleView.destroy() }
         runCatching { secondarySubtitleView.destroy() }
-        releasePlayer()
+        // 退出详情：真释放播放器，不留复用实例。
+        releasePlayer(hard = true)
     }
 
     private fun beanSelected(list: List<TrackInfoBean>) = list.any { it.selected }
@@ -2226,10 +2228,14 @@ class PlayerSession(context: Context) {
         videoView.seekTo(positionMs)
     }
 
-    private fun releasePlayer() {
+    /**
+     * 默认软释放：切集/换线/重载/换剧只停旧源，播放器实例留给下一集复用；
+     * hard=true 仅退出详情（release）时真释放。
+     */
+    private fun releasePlayer(hard: Boolean = false) {
         updateWatchTime(playing = false, flush = true)
         if (playing) position = videoView.currentPosition
-        videoView.release()
+        if (hard) videoView.release() else videoView.releaseForReuse()
     }
 
     private fun syncProgress() {

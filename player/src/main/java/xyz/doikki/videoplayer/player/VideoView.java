@@ -247,7 +247,11 @@ public class VideoView<P extends AbstractPlayer> extends FrameLayout
      * 初始化播放器
      */
     protected void initPlayer() {
-        mMediaPlayer = mPlayerFactory.createPlayer(getContext());
+        // 切集/换线经 releaseForReuse 保留下来的实例直接复用，只换数据源；
+        // 本应用工厂恒为 EXO，不存在跨内核复用。真释放后 mMediaPlayer 为 null 走新建。
+        if (mMediaPlayer == null) {
+            mMediaPlayer = mPlayerFactory.createPlayer(getContext());
+        }
         mMediaPlayer.setPlayerEventListener(this);
         mMediaPlayer.setLive(mIsLive);
         setInitOptions();
@@ -411,18 +415,44 @@ public class VideoView<P extends AbstractPlayer> extends FrameLayout
         mPlayerContainer.setKeepScreenOn(true);
     }
     /**
-     * 释放播放器
+     * 释放播放器（真释放，退出详情时调用）
      */
     public void release() {
+        releaseInternal(false);
+    }
+
+    /**
+     * 切集/换线/重载用的软释放：停旧源、拆渲染层、存进度、回 IDLE，
+     * 但保留播放器实例供下一集复用（状态在下次 initPlayer 时逐项重置）。
+     * 退出详情必须走 {@link #release()} 真释放，否则解码器与内部线程常驻。
+     */
+    public void releaseForReuse() {
+        releaseInternal(true);
+    }
+
+    private void releaseInternal(boolean keepPlayer) {
         if (mAudioFocusHelper != null) {
             mAudioFocusHelper.abandonFocus();
             mAudioFocusHelper = null;
         }
+        if (!keepPlayer && isInIdleState() && mMediaPlayer != null) {
+            // 软释放后已回 IDLE 但实例还留着等复用；退出时真释放不能被 IDLE 跳过，
+            // 否则换剧等待中退出会泄漏播放器。进度已在软释放时保存，这里只释放实例。
+            mMediaPlayer.release();
+            mMediaPlayer = null;
+        }
         if (!isInIdleState()) {
-            //释放播放器
             if (mMediaPlayer != null) {
-                mMediaPlayer.release();
-                mMediaPlayer = null;
+                if (keepPlayer) {
+                    // 先摘事件监听再停源，旧源的状态回调不得把 IDLE 冲回缓冲/播放；
+                    // 下次 initPlayer 会重新挂监听。reset 只停源清队列，不清选择器状态。
+                    mMediaPlayer.setPlayerEventListener(null);
+                    mMediaPlayer.reset();
+                } else {
+                    //释放播放器
+                    mMediaPlayer.release();
+                    mMediaPlayer = null;
+                }
             }
             //释放renderView
             if (mRenderView != null) {

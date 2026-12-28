@@ -87,6 +87,19 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
     }
 
     /**
+     * 播放器实例复用时回到全新选择器状态：重新锁定最低码率、清手动目标与
+     * 待生效标记、忘掉上一源的正常视频组与 adaptive 子集记录。
+     * 解码档位（audioMode/videoMode）是设置不是源状态，不在此清，
+     * 由 setDecodeModes 按当前设置重设。同集重载保留解锁走的是
+     * 会话层在起播后显式 unlock/restore，不受此重置影响。
+     */
+    public void resetForNewSource() {
+        videoState.reset();
+        rendererDecisions.setLength(0);
+        setParameters(Parameters.DEFAULT);
+    }
+
+    /**
      * 同集重载保留已手动解锁状态。若已有手动目标描述则继续按目标轨走，
      * 否则恢复标准自适应（仍只在原 adaptive 子集内选轨）。
      */
@@ -466,6 +479,15 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
         private boolean manualSwitchPending;
         private long manualSwitchPendingSinceMs;
         private final Map<TrackGroup, int[]> adaptiveAllowedByGroup = new IdentityHashMap<>();
+
+        synchronized void reset() {
+            mode = VideoMode.LOCKED_LOWEST;
+            manualDescriptor = null;
+            lastNormalVideoGroup = null;
+            manualSwitchPending = false;
+            manualSwitchPendingSinceMs = 0L;
+            adaptiveAllowedByGroup.clear();
+        }
 
         synchronized void selectManual(ManualVideoTrackDescriptor descriptor, boolean pending) {
             mode = VideoMode.MANUAL;

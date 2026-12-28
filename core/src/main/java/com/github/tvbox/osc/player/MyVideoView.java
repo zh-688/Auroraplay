@@ -169,6 +169,14 @@ public class MyVideoView extends VideoView implements DrawHandler.Callback {
         if (danmuPlaybackListener != null) danmuPlaybackListener.onDanmuRelease();
     }
 
+    /** 切集软释放：弹幕照常拆（下一集重建），只保留播放器实例复用。 */
+    @Override
+    public void releaseForReuse() {
+        super.releaseForReuse();
+        if (haveDanmu()) danmuView.release();
+        if (danmuPlaybackListener != null) danmuPlaybackListener.onDanmuRelease();
+    }
+
     private boolean haveDanmu() {
         return danmuView != null && danmuView.isPrepared();
     }

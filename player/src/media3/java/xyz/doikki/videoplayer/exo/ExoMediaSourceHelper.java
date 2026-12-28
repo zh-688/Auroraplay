@@ -63,9 +63,20 @@ public final class ExoMediaSourceHelper {
         sDiskCacheEnabled = enabled;
     }
 
+    /**
+     * 播放器专用超时：通用客户端 20 秒对起播太钝，死连接要等满 20 秒才报错重试。
+     * 连接 6 秒（TCP+TLS 握手，慢站也够）；读 10 秒是相邻两次读之间的空闲上限，
+     * 不是整片下载上限，持续有数据的大分片/渐进式文件不受影响，卡死无数据 10 秒
+     * 就断开走重试/回退。写超时沿用注入客户端（播放全是 GET，无请求体）。
+     */
+    private static final long PLAYER_CONNECT_TIMEOUT_MS = 6_000L;
+    private static final long PLAYER_READ_TIMEOUT_MS = 10_000L;
+
     private final Context mAppContext;
     private Cache mCache;
     private OkHttpClient mClient;
+    /** 由 mClient 派生的播放器专用客户端缓存；mClient 更换（DNS 重载）时失效重派生。 */
+    private OkHttpClient mPlayerClient;
 
     private ExoMediaSourceHelper(Context context) {
         mAppContext = context.getApplicationContext();
@@ -84,6 +95,7 @@ public final class ExoMediaSourceHelper {
 
     public synchronized void setOkClient(OkHttpClient client) {
         mClient = client;
+        mPlayerClient = null;
     }
 
     public MediaSource getMediaSource(String uri) {
@@ -382,10 +394,25 @@ public final class ExoMediaSourceHelper {
         return new androidx.media3.datasource.DefaultDataSource.Factory(mAppContext, getHttpDataSourceFactory(headers));
     }
 
-    /** Shares connections across sources without sharing their request properties. */
+    /**
+     * 播放器专用客户端：从注入的通用客户端 newBuilder 派生，共享连接池与
+     * dispatcher（DNS/代理/证书/拦截器全部沿用），只收紧连接/读超时。
+     * 注入客户端本身还被本地代理、封面图等共用，不能直接改它的超时。
+     * callTimeout 显式关掉：它是整次调用上限，会截断长分片与渐进式大文件。
+     * 本客户端只供播放数据源（HLS/DASH/渐进式/ISO 探测/外挂 PGS，磁盘缓存的
+     * 上游也走它），字幕文本、弹幕、源站请求不经过这里，不受影响。
+     */
     private synchronized OkHttpClient getOkClient() {
-        if (mClient == null) mClient = new OkHttpClient.Builder().build();
-        return mClient;
+        if (mPlayerClient == null) {
+            OkHttpClient.Builder builder = mClient != null
+                    ? mClient.newBuilder() : new OkHttpClient.Builder();
+            mPlayerClient = builder
+                    .connectTimeout(PLAYER_CONNECT_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    .readTimeout(PLAYER_READ_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    .callTimeout(0, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    .build();
+        }
+        return mPlayerClient;
     }
 
     // A factory belongs to one MediaSource. Share connections, never mutable source headers.

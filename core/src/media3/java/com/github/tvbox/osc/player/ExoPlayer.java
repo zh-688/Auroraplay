@@ -63,14 +63,39 @@ public class ExoPlayer extends ExoMediaPlayer {
     private OnCuesListener onCuesListener;
     private boolean defaultSubtitleTrackSelected;
     private boolean defaultSubtitleTrackSelectionClosed;
+    /** 字幕监听只随内部实例加一次；复用时重复 add 会导致 cues/默认字幕重复触发。 */
+    private boolean cuesListenerAdded;
+    /**
+     * 建内部实例时才生效的设置指纹（缓冲策略 + DV 输出）：实例复用后这些
+     * 设置在设置页改完、回详情切集时必须仍能生效（此前每集新建天然生效），
+     * 指纹变了就只重建内部 ExoPlayer，其余情况复用。解码档位是动态的，
+     * 每次 initPlayer 按 Hawk 重设，不进指纹。
+     */
+    private String builtSettingsFingerprint;
 
     public ExoPlayer(Context context) {
         super(context);
         setLoadControl(new ManualSwitchLoadControl(buildLoadControl(), this));
         dolbyVisionOutputPolicy = Hawk.get(DV_OUTPUT_KEY, DolbyVisionOutputPolicy.AUTO);
         setRenderersFactory(buildRenderersFactory(context));
+        builtSettingsFingerprint = settingsFingerprint();
         LOG.i("echo-exo-default-load-control");
         memory = AudioTrackMemory.getInstance(context);
+    }
+
+    /** buildLoadControl 与 DV 策略读到的全部 Hawk 输入，任一变化都要重建。 */
+    private static String settingsFingerprint() {
+        return Hawk.get(HawkConfig.EXO_BUFFER_MODE, 0) + "/"
+                + Hawk.get(BUFFER_START_KEY, 1_000) + "/"
+                + Hawk.get(BUFFER_REBUFFER_KEY, 2_000) + "/"
+                + Hawk.get(BUFFER_FORWARD_KEY, 50_000) + "/"
+                + Hawk.get(BUFFER_BACK_KEY, 30_000) + "/"
+                + Hawk.get(BUFFER_MEMORY_KEY, 0) + "/"
+                + Hawk.get(BUFFER_PRIORITY_KEY, 0) + "/"
+                + Hawk.get(BUFFER_FORWARD_CUSTOM_KEY, false) + "/"
+                + Hawk.get(BUFFER_FORWARD_MIN_KEY, 25_000) + "/"
+                + Hawk.get(BUFFER_FORWARD_MAX_KEY, 50_000) + "/"
+                + Hawk.get(DV_OUTPUT_KEY, DolbyVisionOutputPolicy.AUTO);
     }
 
     @Override
@@ -78,8 +103,21 @@ public class ExoPlayer extends ExoMediaPlayer {
         com.github.tvbox.osc.security.ExecutionGuard.require("media3");
         setDecodeModes(Hawk.get(AUDIO_DECODE_KEY, MobileDecodeTrackSelector.AUTO),
                 Hawk.get(VIDEO_DECODE_KEY, MobileDecodeTrackSelector.AUTO));
+        String fingerprint = settingsFingerprint();
+        if (!fingerprint.equals(builtSettingsFingerprint)) {
+            builtSettingsFingerprint = fingerprint;
+            dolbyVisionOutputPolicy = Hawk.get(DV_OUTPUT_KEY, DolbyVisionOutputPolicy.AUTO);
+            setLoadControl(new ManualSwitchLoadControl(buildLoadControl(), this));
+            setRenderersFactory(buildRenderersFactory(mAppContext));
+            releaseInternalPlayerForRebuild();
+            cuesListenerAdded = false;
+        }
+        // 内部实例不存在（首次/真释放后）时 super 会新建，监听必须重新加。
+        if (mInternalPlayer == null) cuesListenerAdded = false;
         super.initPlayer();
         mInternalPlayer.setTextOffsetMs(internalSubtitleDelayUs / 1000);
+        if (cuesListenerAdded) return;
+        cuesListenerAdded = true;
         mInternalPlayer.addListener(new Player.Listener() {
             @Override
             public void onTracksChanged(Tracks tracks) {

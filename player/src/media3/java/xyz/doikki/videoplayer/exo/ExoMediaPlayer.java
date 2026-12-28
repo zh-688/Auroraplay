@@ -99,8 +99,19 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         mMediaSourceHelper = ExoMediaSourceHelper.getInstance(context);
     }
 
+    /**
+     * 初始化/复用播放器。已有实例时不释放重建，只停掉旧源并逐项重置状态
+     * （见 {@link #resetForReuse()}），切集/换线只换 MediaSource；
+     * 真正释放只在 {@link #release()}（退出详情）发生。
+     * 注意解码器本身在 stop 时就已随渲染器停用释放，复用省的是播放器
+     * 内部线程、轨道选择器、加载控制与分析器等对象的重建，不是解码器常驻。
+     */
     @Override
     public void initPlayer() {
+        if (mInternalPlayer != null) {
+            resetForReuse();
+            return;
+        }
         if (mLoadControl == null) {
             mLoadControl = new DefaultLoadControl.Builder()
                     .setBufferDurationsMs(15_000, 30_000, 1_000, 3_000)
@@ -128,6 +139,9 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
                 .setBandwidthMeter(DefaultBandwidthMeter.getSingletonInstance(mAppContext))
                 .setAnalyticsCollector(new DefaultAnalyticsCollector(Clock.DEFAULT))
                 .build();
+        // 选择器可能跨实例复用（释放后重建/缓冲设置变更重建），源状态必须清干净；
+        // 全新选择器走这里也是无操作级别的默认值。
+        resetSelectorState();
         setOptions();
 
         // 播放器日志（当开启日志且 mTrackSelector 为 MappingTrackSelector 时）
@@ -137,6 +151,75 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         if(trackSelector == null)trackSelector=(DefaultTrackSelector)mTrackSelector;
         mInternalPlayer.addListener(this);
         mInternalPlayer.addAnalyticsListener(mDiagnostics);
+    }
+
+    /** 轨道选择器回到默认：清全部 override/禁用类型/语言偏好，并重新锁定最低码率。 */
+    private void resetSelectorState() {
+        if (mTrackSelector instanceof MobileDecodeTrackSelector) {
+            ((MobileDecodeTrackSelector) mTrackSelector).resetForNewSource();
+        } else if (mTrackSelector instanceof DefaultTrackSelector) {
+            ((DefaultTrackSelector) mTrackSelector)
+                    .setParameters(DefaultTrackSelector.Parameters.DEFAULT);
+        }
+    }
+
+    /**
+     * 复用同一 ExoPlayer 播新源前的显式重置，逐项对齐此前「每集新建实例」
+     * 的初始状态。会话层随后重设的（倍速在 PREPARED、字幕绑定/延时、
+     * 同集重载的手动轨恢复）不在此预设，只清回默认。
+     */
+    private void resetForReuse() {
+        // ISO 探测作废，旧源的异步回调不得落到新源上。
+        mIsoProbeGeneration++;
+        mIsoProbePending = false;
+        // 停旧源并清空队列；渲染面先摘掉，VideoView 随后重建渲染层重新绑定。
+        mInternalPlayer.stop();
+        mInternalPlayer.clearMediaItems();
+        mInternalPlayer.setVideoSurface(null);
+        // 轨道：override/禁用/偏好全清，最低码率重新锁定，手动目标与待生效清除。
+        resetSelectorState();
+        // 播放参数回默认：倍速 1（会话层 PREPARED 时重设）、不循环、不随机、音量满
+        // （VideoView.setOptions 紧接着按静音状态重设音量与循环）。
+        mSpeedPlaybackParameters = null;
+        mInternalPlayer.setPlaybackParameters(PlaybackParameters.DEFAULT);
+        mInternalPlayer.setRepeatMode(Player.REPEAT_MODE_OFF);
+        mInternalPlayer.setShuffleModeEnabled(false);
+        mInternalPlayer.setVolume(1f);
+        // 本类源状态：与 setDataSource 的重置保持一致，提前清掉防旧源残留被误用。
+        mIsPreparing = false;
+        mRetriedAsHls = false;
+        mRetriedVideoSoftware = false;
+        mDiagnostics.reset();
+        mExternalPgsUri = null;
+        mSelectExternalPgs = false;
+        mRendererDecisionsLogged = false;
+        mMediaSource = null;
+        currentPlayPath = null;
+        currentHeaders = null;
+        mIsIsoSource = false;
+        resetRenderingState();
+        mOnRenderedFirstFrameListener = null;
+        // playWhenReady 回到初始策略（默认自动播放）。
+        setOptions();
+    }
+
+    /**
+     * 只释放内部 ExoPlayer、保留本对象与选择器/加载控制等字段，
+     * 供子类在缓冲/DV 等建实例时才生效的设置变更后重建内部实例。
+     * 下一次 initPlayer 走新建路径并重置选择器状态。
+     */
+    protected final void releaseInternalPlayerForRebuild() {
+        mIsoProbeGeneration++;
+        mIsoProbePending = false;
+        if (mInternalPlayer != null) {
+            mInternalPlayer.removeListener(this);
+            mInternalPlayer.release();
+            mInternalPlayer = null;
+        }
+        mIsPreparing = false;
+        mSpeedPlaybackParameters = null;
+        resetRenderingState();
+        mOnRenderedFirstFrameListener = null;
     }
 
     public final void setDecodeModes(int audioMode, int videoMode) {
@@ -578,19 +661,18 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         mInternalPlayer.seekTo(time);
     }
 
+    /** 真释放（退出详情时调用）；切集走 initPlayer 复用，不经过这里。 */
     @Override
     public void release() {
-        mIsoProbeGeneration++;
-        mIsoProbePending = false;
-        if (mInternalPlayer != null) {
-            mInternalPlayer.removeListener(this);
-            mInternalPlayer.release();
-            mInternalPlayer = null;
-        }
-        mIsPreparing = false;
-        mSpeedPlaybackParameters = null;
-        resetRenderingState();
-        mOnRenderedFirstFrameListener = null;
+        releaseInternalPlayerForRebuild();
+        mMediaSource = null;
+        currentPlayPath = null;
+        currentHeaders = null;
+        mExternalPgsUri = null;
+        mSelectExternalPgs = false;
+        mRetriedAsHls = false;
+        mRetriedVideoSoftware = false;
+        mDiagnostics.reset();
     }
 
     @Override
