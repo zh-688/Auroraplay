@@ -16,6 +16,7 @@
 package androidx.media3.exoplayer;
 
 import static java.lang.Math.max;
+import static java.lang.Math.min;
 
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.common.util.Util;
@@ -123,6 +124,36 @@ public final class DecoderCounters {
   public int videoFrameProcessingOffsetCount;
 
   /**
+   * The total number of compressed sample bytes queued to the decoder since the last {@link
+   * #resetMeasuredInputSamples()}, excluding any adaptive reconfiguration (initialization) data
+   * prepended to a sample. Together with {@link #measuredInputSampleMinPtsUs}, {@link
+   * #measuredInputSampleMaxPtsUs} and {@link #measuredInputSampleCount} this gives the measured
+   * input bitrate of the track actually being decoded, for formats that declare no per-track
+   * bitrate. It is a cumulative average since the last reset, not a sliding window.
+   *
+   * <p>Note: Use {@link #addMeasuredInputSample(long, long)} to update this field instead of
+   * updating it directly.
+   */
+  public long measuredInputSampleBytes;
+
+  /**
+   * The smallest presentation timestamp, in microseconds, of the samples counted in {@link
+   * #measuredInputSampleBytes}, or {@link Long#MAX_VALUE} if no sample has been counted since the
+   * last {@link #resetMeasuredInputSamples()}.
+   */
+  public long measuredInputSampleMinPtsUs = Long.MAX_VALUE;
+
+  /**
+   * The largest presentation timestamp, in microseconds, of the samples counted in {@link
+   * #measuredInputSampleBytes}, or {@link Long#MIN_VALUE} if no sample has been counted since the
+   * last {@link #resetMeasuredInputSamples()}.
+   */
+  public long measuredInputSampleMaxPtsUs = Long.MIN_VALUE;
+
+  /** The number of samples counted in {@link #measuredInputSampleBytes}. */
+  public int measuredInputSampleCount;
+
+  /**
    * Should be called to ensure counter values are made visible across threads. The playback thread
    * should call this method after updating the counter values. Any other thread should call this
    * method before reading the counters.
@@ -151,6 +182,51 @@ public final class DecoderCounters {
     droppedToKeyframeCount += other.droppedToKeyframeCount;
     addVideoFrameProcessingOffsets(
         other.totalVideoFrameProcessingOffsetUs, other.videoFrameProcessingOffsetCount);
+    if (other.measuredInputSampleCount > 0) {
+      // An empty side keeps its sentinel min/max, so only adopt the other side's range when this
+      // side has no samples of its own; otherwise widen the range to cover both.
+      measuredInputSampleMinPtsUs =
+          measuredInputSampleCount == 0
+              ? other.measuredInputSampleMinPtsUs
+              : min(measuredInputSampleMinPtsUs, other.measuredInputSampleMinPtsUs);
+      measuredInputSampleMaxPtsUs =
+          measuredInputSampleCount == 0
+              ? other.measuredInputSampleMaxPtsUs
+              : max(measuredInputSampleMaxPtsUs, other.measuredInputSampleMaxPtsUs);
+      measuredInputSampleBytes += other.measuredInputSampleBytes;
+      measuredInputSampleCount += other.measuredInputSampleCount;
+    }
+  }
+
+  /**
+   * Adds one sample queued to the decoder to the measured input totals.
+   *
+   * @param sampleBytes The compressed size of the sample in bytes, excluding any adaptive
+   *     reconfiguration data prepended to it. Non-positive sizes are ignored.
+   * @param presentationTimeUs The presentation timestamp of the sample in microseconds, on the
+   *     media timeline (without any skipped-flush offset applied for the codec).
+   */
+  public void addMeasuredInputSample(long sampleBytes, long presentationTimeUs) {
+    if (sampleBytes <= 0) {
+      return;
+    }
+    measuredInputSampleBytes += sampleBytes;
+    measuredInputSampleMinPtsUs = min(measuredInputSampleMinPtsUs, presentationTimeUs);
+    measuredInputSampleMaxPtsUs = max(measuredInputSampleMaxPtsUs, presentationTimeUs);
+    measuredInputSampleCount++;
+  }
+
+  /**
+   * Clears the measured input totals, so the next {@link #addMeasuredInputSample(long, long)}
+   * starts a new measurement window. Called when the input format changes or the presentation
+   * timestamp jumps (for example after a seek), so samples from the previous track variant or
+   * position do not pollute the measured bitrate.
+   */
+  public void resetMeasuredInputSamples() {
+    measuredInputSampleBytes = 0;
+    measuredInputSampleMinPtsUs = Long.MAX_VALUE;
+    measuredInputSampleMaxPtsUs = Long.MIN_VALUE;
+    measuredInputSampleCount = 0;
   }
 
   /**
@@ -185,7 +261,11 @@ public final class DecoderCounters {
             + "maxConsecutiveDroppedBuffers=%s\n "
             + "droppedToKeyframeEvents=%s\n "
             + "totalVideoFrameProcessingOffsetUs=%s\n "
-            + "videoFrameProcessingOffsetCount=%s\n}",
+            + "videoFrameProcessingOffsetCount=%s\n "
+            + "measuredInputSampleBytes=%s\n "
+            + "measuredInputSampleMinPtsUs=%s\n "
+            + "measuredInputSampleMaxPtsUs=%s\n "
+            + "measuredInputSampleCount=%s\n}",
         decoderInitCount,
         decoderReleaseCount,
         queuedInputBufferCount,
@@ -197,6 +277,10 @@ public final class DecoderCounters {
         maxConsecutiveDroppedBufferCount,
         droppedToKeyframeCount,
         totalVideoFrameProcessingOffsetUs,
-        videoFrameProcessingOffsetCount);
+        videoFrameProcessingOffsetCount,
+        measuredInputSampleBytes,
+        measuredInputSampleMinPtsUs,
+        measuredInputSampleMaxPtsUs,
+        measuredInputSampleCount);
   }
 }

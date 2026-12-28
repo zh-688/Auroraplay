@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -86,6 +87,10 @@ internal fun PlayerPanel(
     onDismiss: () -> Unit,
     /** 固定在面板底部的栏（不随内容滚动，如字幕「添加所选」）；null 时不占位 */
     footer: (@Composable ColumnScope.() -> Unit)? = null,
+    /** 标题行最右侧的控件（如字幕内容的自动定位/定位当前/搜索）；null 时标题行与原来一致 */
+    headerActions: (@Composable RowScope.() -> Unit)? = null,
+    /** true 时标题/副标题让位，[headerActions] 占满标题行可用宽（如展开的搜索输入框） */
+    headerActionsExpanded: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // 按窗口宽高比判横屏：平板横放、折叠屏展开后的横向窗口都走右侧抽屉
@@ -112,8 +117,15 @@ internal fun PlayerPanel(
                     onClick = {},
                 ),
         ) {
-            if (title != null && !(hideTitle && onBack == null)) {
-                PanelHeader(title = title, subtitle = subtitle, hideTitle = hideTitle, onBack = onBack)
+            if ((title != null || headerActions != null) && !(hideTitle && onBack == null && headerActions == null)) {
+                PanelHeader(
+                    title = title,
+                    subtitle = subtitle,
+                    hideTitle = hideTitle,
+                    onBack = onBack,
+                    headerActions = headerActions,
+                    headerActionsExpanded = headerActionsExpanded,
+                )
             } else if (title != null) {
                 Spacer(Modifier.height(10.dp))
             }
@@ -263,12 +275,14 @@ internal fun PlayerPanel(
                         .background(Color.White.copy(alpha = 0.3f)),
                 )
             }
-            if (title != null && !(hideTitle && onBack == null)) {
+            if ((title != null || headerActions != null) && !(hideTitle && onBack == null && headerActions == null)) {
                 PanelHeader(
                     title = title,
                     subtitle = subtitle,
                     hideTitle = hideTitle,
                     onBack = onBack,
+                    headerActions = headerActions,
+                    headerActionsExpanded = headerActionsExpanded,
                 )
             } else if (title != null && !useBottom) {
                 Spacer(Modifier.height(12.dp))
@@ -311,16 +325,25 @@ internal fun PlayerPanel(
 }
 
 @Composable
-private fun PanelHeader(title: String, subtitle: String?, hideTitle: Boolean = false, onBack: (() -> Unit)?) {
+private fun PanelHeader(
+    title: String?,
+    subtitle: String?,
+    hideTitle: Boolean = false,
+    onBack: (() -> Unit)?,
+    headerActions: (@Composable RowScope.() -> Unit)? = null,
+    headerActionsExpanded: Boolean = false,
+) {
     val scheme = MaterialTheme.colorScheme
+    // 右侧控件展开（如搜索输入框 48dp）时上下边距收一档，标题行总高与平时一致，列表不跳
+    val expanded = headerActionsExpanded && headerActions != null
     Row(
         Modifier
             .fillMaxWidth()
             .padding(
                 start = if (onBack != null) 10.dp else 18.dp,
                 end = 12.dp,
-                top = 10.dp,
-                bottom = if (hideTitle) 2.dp else 10.dp,
+                top = if (expanded) 6.dp else 10.dp,
+                bottom = if (expanded) 6.dp else if (hideTitle) 2.dp else 10.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -341,25 +364,31 @@ private fun PanelHeader(title: String, subtitle: String?, hideTitle: Boolean = f
             }
             Spacer(Modifier.width(4.dp))
         }
-        Column(Modifier.weight(1f)) {
-            if (!hideTitle) Text(
-                text = title,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!hideTitle && !subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    fontSize = 12.sp,
-                    color = scheme.onSurfaceVariant,
+        if (!expanded) {
+            // 标题/副标题（文件名）只占左侧剩余宽，过长省略，不挤右侧控件
+            Column(Modifier.weight(1f)) {
+                if (!hideTitle && title != null) Text(
+                    text = title,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (!hideTitle && !subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        fontSize = 12.sp,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+            if (headerActions != null) Spacer(Modifier.width(8.dp))
         }
+        // 展开时控件自己用 weight(1f) 占满返回键右侧的可用宽；未展开时贴最右
+        headerActions?.invoke(this)
     }
 }
 

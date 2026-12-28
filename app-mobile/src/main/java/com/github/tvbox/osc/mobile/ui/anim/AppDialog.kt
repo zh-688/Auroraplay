@@ -25,15 +25,22 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -47,13 +54,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
 import com.github.tvbox.osc.mobile.ui.theme.isDarkTone
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 import kotlinx.coroutines.delay
@@ -62,11 +72,14 @@ import kotlinx.coroutines.launch
 /**
  * 全 App 统一的底部弹层外壳（批次2先行，批次3 复用同一文件）：
  * 照详情页简介面板写法——全屏 Dialog（decorFitsSystemWindows=false）、
- * 透明遮罩不压暗只保留点空白/返回关闭、AppMotion.sheetEnter/Exit 升起滑出、
+ * 遮罩压暗 0.32（与居中弹窗同值，随进出渐变）+ 点空白/返回关闭、
+ * AppMotion.sheetEnter/Exit 升起滑出、
  * 两段式挂载（先不可见挂载下一帧再 visible，关闭先播退出再回调卸载）。
  * 不用 ModalBottomSheet：Material 自带动画时长/遮罩变暗与 AppMotion 对不上，
- * 代价是没有下拉拖拽关闭。容器实底 scheme.surface（壁纸下由 BaseThemeOverlay
- * 恢复原主题），顶部保留 40x4 拖拽柄图样与既有面板对齐，内容边距由各面板按 16dp 给。
+ * 代价是没有下拉拖拽关闭。容器玻璃底（见 appDialogGlass）：壁纸下透出压暗的
+ * 壁纸，无壁纸回 scheme.surface 实底；文字走 BaseThemeOverlay 恢复的原主题。
+ * 顶部圆角 20dp 与居中弹窗统一，保留 40x4 拖拽柄图样与既有面板对齐，
+ * 内容边距由各面板按 16dp 给。
  *
  * [content] 收到 close：close { 动作 } 立即执行动作（点选即刻生效，不等动画），
  * 退出动画照常播，播完才回调 [onDismiss] 卸载；宿主 onPick 里不要再顺手关弹窗，
@@ -88,6 +101,11 @@ fun AppBottomSheet(
         LaunchedEffect(Unit) {
             withFrameNanos { }
             if (!closing) visible = true
+        }
+        // 遮罩压暗随进出渐变，与居中弹窗 dim 0.32 同值，不瞬间变暗
+        val dim = remember { Animatable(0f) }
+        LaunchedEffect(visible) {
+            dim.animateTo(if (visible) 0.32f else 0f, AppMotion.spec())
         }
         val close: (after: () -> Unit) -> Unit = { after ->
             if (!closing) {
@@ -118,10 +136,11 @@ fun AppBottomSheet(
                 }
             }
             Box(Modifier.fillMaxSize()) {
-                // 遮罩透明不压暗，只保留点空白关闭
+                // 遮罩压暗（透玻璃底时壁纸先被压一档）+ 点空白关闭
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .background(Color.Black.copy(alpha = dim.value))
                         .clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() },
@@ -137,8 +156,11 @@ fun AppBottomSheet(
                         modifier
                             .widthIn(max = 640.dp)
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                            .background(scheme.surface)
+                            .appDialogGlass(
+                                solid = scheme.surface,
+                                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                                borderFallback = scheme.outlineVariant,
+                            )
                             // 拦截点击，不透传到遮罩误关
                             .clickable(
                                 indication = null,
@@ -280,12 +302,14 @@ fun AppDialog(
 }
 
 /**
- * M3 AlertDialog 的统一动画版：版式照 Material3 原版数值复刻——
- * 宽 280–560dp、圆角 28dp、内边距 24dp、图标 24dp 居中（有图标时标题居中）、
- * 图标→标题 16dp、标题→正文 16dp、正文→按钮 24dp、按钮靠右间距 8dp；
- * 标题 headlineSmall、正文 bodyMedium，默认容器 surfaceContainerHigh，
- * 调用方显式传的 containerColor（如 surface）优先。正文超高时只滚正文，
- * 标题与按钮固定。visible 语义同 [AppDialog]。
+ * M3 AlertDialog 的统一动画版，版式收紧一档：宽 280–480dp（手机屏宽内不变，
+ * 只压平板/横屏上限）、圆角 20dp、内边距 20dp、图标居中（有图标时标题居中）、
+ * 图标→标题 12dp、标题→正文 12dp、正文→按钮 16dp、按钮靠右间距 4dp；
+ * 标题 18sp 半粗、正文 bodyMedium。容器玻璃底（见 appDialogGlass）：默认实底
+ * surfaceContainerHigh，调用方显式传的 containerColor（如 surface）作玻璃的
+ * 主题底色——壁纸下叠页面玻璃渐变+细描边透出压暗壁纸，无壁纸即该色实底，
+ * 不再被显式 containerColor 顶成纯实底。文字走原主题明暗，不写死。
+ * 正文超高时只滚正文，标题与按钮固定。visible 语义同 [AppDialog]。
  */
 @Composable
 fun AppAlertDialog(
@@ -302,21 +326,36 @@ fun AppAlertDialog(
         val scheme = MaterialTheme.colorScheme
         Box(Modifier.padding(horizontal = 24.dp, vertical = 24.dp)) {
             Surface(
-                modifier = Modifier.widthIn(min = 280.dp, max = 560.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                color = containerColor ?: scheme.surfaceContainerHigh,
+                modifier = Modifier.widthIn(min = 280.dp, max = 480.dp).fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                // 底色由内层玻璃复合绘制，Surface 只留形状/阴影/内容色
+                color = Color.Transparent,
                 shadowElevation = 6.dp,
             ) {
-                Column(Modifier.padding(24.dp)) {
+                Column(
+                    Modifier
+                        .appDialogGlass(
+                            solid = containerColor ?: scheme.surfaceContainerHigh,
+                            shape = RoundedCornerShape(20.dp),
+                            borderFallback = scheme.outlineVariant,
+                        )
+                        .padding(20.dp),
+                ) {
                     if (icon != null) {
                         CompositionLocalProvider(LocalContentColor provides scheme.secondary) {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { icon() }
                         }
                     }
                     if (title != null) {
-                        if (icon != null) Spacer(Modifier.height(16.dp))
+                        if (icon != null) Spacer(Modifier.height(12.dp))
                         CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
-                            ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
+                            ProvideTextStyle(
+                                MaterialTheme.typography.headlineSmall.copy(
+                                    fontSize = 18.sp,
+                                    lineHeight = 24.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                            ) {
                                 Box(
                                     Modifier.fillMaxWidth(),
                                     contentAlignment = if (icon != null) Alignment.Center else Alignment.CenterStart,
@@ -325,7 +364,7 @@ fun AppAlertDialog(
                         }
                     }
                     if (text != null) {
-                        if (icon != null || title != null) Spacer(Modifier.height(16.dp))
+                        if (icon != null || title != null) Spacer(Modifier.height(12.dp))
                         CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
                             ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
                                 Box(
@@ -336,19 +375,85 @@ fun AppAlertDialog(
                             }
                         }
                     }
-                    if (icon != null || title != null || text != null) Spacer(Modifier.height(24.dp))
+                    if (icon != null || title != null || text != null) Spacer(Modifier.height(16.dp))
+                    // 取消/确认仍右下排布，仅间距收紧；按钮本体由调用方给，不改其触控区
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
                         if (dismissButton != null) {
                             dismissButton()
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(4.dp))
                         }
                         confirmButton()
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * 选择类弹窗的统一选项行：行高收紧但触控不低于 48dp，标题 15sp、
+ * 说明 12.5sp 次级色；选中行主题色 12% 浅底胶囊 + 同色对勾、标题半粗，
+ * 未选中透明底。分隔线按需开（[divider]），贴行底无额外上下间距，
+ * 比旧版「线上下各留白」压一档。颜色全走当前主题（弹窗内即 BaseThemeOverlay
+ * 恢复的原主题），明暗自适应。供各选择弹窗/弹层接入，替代各自手写的行。
+ */
+@Composable
+fun AppDialogOptionRow(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    divider: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = scheme.onSurface,
+                )
+                if (description != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        description,
+                        fontSize = 12.5.sp,
+                        lineHeight = 16.sp,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (selected) {
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        if (divider) {
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                color = scheme.outlineVariant.copy(alpha = 0.5f),
+            )
         }
     }
 }

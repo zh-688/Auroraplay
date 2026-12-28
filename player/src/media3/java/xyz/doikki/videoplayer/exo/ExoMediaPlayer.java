@@ -158,7 +158,10 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
 
     /**
      * 播放参数 OSD 用：当前选中轨道的格式与实时状态，键与移动端 ParamRow.key 对应。
-     * 码率优先轨道声明值；无声明（单清单源）用分片实测兜底并标注。
+     * 总码率优先轨道声明值；无声明（单清单源）用分片实测兜底并标注。
+     * video_bitrate/audio_bitrate 只放按轨实测值并标注「（实测）」，不放声明值：
+     * 分离声明优先由会话层保证，混流无分离声明时才读这里的实测兜底，
+     * 无实测样本时不放该键（会话层显示未知）。
      */
     public final Map<String, String> getPlaybackParams() {
         Map<String, String> info = new java.util.LinkedHashMap<>();
@@ -181,6 +184,14 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
             info.put("bitrate", measured > 0
                     ? String.format(java.util.Locale.ROOT, "%.2f Mbps（实测）", measured / 1_000_000d)
                     : "未知");
+        }
+        long measuredVideoBitrate = mDiagnostics.measuredTrackBitrateBps(C.TRACK_TYPE_VIDEO);
+        if (measuredVideoBitrate > 0) {
+            info.put("video_bitrate", measuredBitrateLabel(measuredVideoBitrate));
+        }
+        long measuredAudioBitrate = mDiagnostics.measuredTrackBitrateBps(C.TRACK_TYPE_AUDIO);
+        if (measuredAudioBitrate > 0) {
+            info.put("audio_bitrate", measuredBitrateLabel(measuredAudioBitrate));
         }
         if (video != null) info.put("video_codec", codecLabel(video));
         if (audio != null) {
@@ -313,6 +324,14 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
 
     /** 分片实测码率，供视轨名在无声明值时兜底（仅当前选中轨有样本）。 */
     protected final long measuredBitrateBps() { return mDiagnostics.measuredBitrateBps(); }
+
+    /** 按轨实测码率标签，格式与会话层声明值一致：≥1 Mbps 两位小数 Mbps，其余整数 Kbps。 */
+    private static String measuredBitrateLabel(long bitrateBps) {
+        String value = bitrateBps >= 1_000_000L
+                ? String.format(java.util.Locale.ROOT, "%.2f Mbps", bitrateBps / 1_000_000d)
+                : (bitrateBps / 1000L) + " Kbps";
+        return value + "（实测）";
+    }
 
     protected final int renderedFps() { return mDiagnostics.renderedFps(); }
 

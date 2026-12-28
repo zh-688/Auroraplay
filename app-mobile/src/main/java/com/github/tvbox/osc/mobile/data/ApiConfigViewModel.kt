@@ -168,6 +168,30 @@ class ApiConfigViewModel : ViewModel() {
         }
     }
 
+    /** 更换一条自定义站源的脚本文件；成功后重新激活聚合，新文件立即生效。 */
+    fun replaceCustomSourceFile(
+        activity: Activity,
+        record: LocalScriptSourceStore.Record,
+        uri: Uri,
+        onDone: (LocalScriptSourceStore.ReplaceResult) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val result = storeCall(
+                LocalScriptSourceStore.ReplaceResult(LocalScriptSourceStore.ReplaceStatus.FAILED),
+            ) {
+                LocalScriptSourceStore.replaceScriptFile(activity.applicationContext, record, uri)
+            }
+            if (!result.ok) {
+                onDone(result)
+                return@launch
+            }
+            ensureCustomSourceLine()
+            activate(activity, LocalScriptSourceStore.aggregateApi()) {
+                onDone(result)
+            }
+        }
+    }
+
     fun deleteCustomSource(
         activity: Activity,
         id: String,

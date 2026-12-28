@@ -55,6 +55,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -486,6 +487,32 @@ fun ApiConfigScreen(
                     }
                 }
             },
+            // 点「更换脚本文件」先走权限引导（同批量导入：授权回来自动打开文件选择），
+            // 保存时再走一遍 onReplace 的引导兜底，权限中途被关也不会丢这次编辑。
+            onPickReplacement = { launchPicker ->
+                withStoragePermission(
+                    message = "更换脚本文件要把新文件写入共享存储 Shiguang/sources 目录并删除旧文件，需要先开启「所有文件访问」权限。开启后会自动打开文件选择。",
+                    deniedMessage = "未开启所有文件访问权限，未更换脚本文件",
+                ) { launchPicker() }
+            },
+            onReplace = { record, uri, done ->
+                withStoragePermission(
+                    message = "更换脚本文件要把新文件写入共享存储 Shiguang/sources 目录并删除旧文件，需要先开启「所有文件访问」权限。开启后会自动保存这次更换。",
+                    deniedMessage = "", // 同上，管理器自己提示
+                    onCancelled = {
+                        done(
+                            LocalScriptSourceStore.ReplaceResult(
+                                LocalScriptSourceStore.ReplaceStatus.NO_PERMISSION,
+                            ),
+                        )
+                    },
+                ) {
+                    vm.replaceCustomSourceFile(activity, record, uri) { result ->
+                        if (result.ok) onApplied()
+                        done(result)
+                    }
+                }
+            },
             onReorder = { orderedKeys, done ->
                 withStoragePermission(
                     message = "保存站源排序要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
@@ -820,6 +847,8 @@ private fun CustomSourcesManagerDialog(
     onUpdate: (LocalScriptSourceStore.Record, (Boolean) -> Unit) -> Unit,
     onDelete: (LocalScriptSourceStore.Record, (Boolean) -> Unit) -> Unit,
     onReorder: (List<String>, (Boolean) -> Unit) -> Unit,
+    onPickReplacement: (() -> Unit) -> Unit,
+    onReplace: (LocalScriptSourceStore.Record, Uri, (LocalScriptSourceStore.ReplaceResult) -> Unit) -> Unit,
 ) {
     var records by remember { mutableStateOf(LocalScriptSourceStore.records()) }
     var editing by remember { mutableStateOf<LocalScriptSourceStore.Record?>(null) }
@@ -963,21 +992,55 @@ private fun CustomSourcesManagerDialog(
             CustomSourceEditDialog(
                 record = record,
                 onDismiss = { editing = null },
-                onConfirm = { updated ->
-                    onUpdate(updated) { ok ->
-                        if (ok) {
-                            records = LocalScriptSourceStore.records()
-                            editing = null
-                            AppToast.show(context, "已更新自定义站源")
-                        } else {
-                            AppToast.show(
-                                context,
-                                if (LocalConfig.hasStoragePermission()) {
-                                    "保存失败，key 可能与其他站源重复"
-                                } else {
-                                    "未开启所有文件访问权限，未保存编辑"
-                                },
-                            )
+                onPickReplacement = onPickReplacement,
+                onConfirm = { updated, replacementUri ->
+                    if (replacementUri == null) {
+                        onUpdate(updated) { ok ->
+                            if (ok) {
+                                records = LocalScriptSourceStore.records()
+                                editing = null
+                                AppToast.show(context, "已更新自定义站源")
+                            } else {
+                                AppToast.show(
+                                    context,
+                                    if (LocalConfig.hasStoragePermission()) {
+                                        "保存失败，key 可能与其他站源重复"
+                                    } else {
+                                        "未开启所有文件访问权限，未保存编辑"
+                                    },
+                                )
+                            }
+                        }
+                    } else {
+                        onReplace(updated, replacementUri) { result ->
+                            when (result.status) {
+                                LocalScriptSourceStore.ReplaceStatus.SUCCESS -> {
+                                    records = LocalScriptSourceStore.records()
+                                    editing = null
+                                    AppToast.show(context, "已更换脚本文件")
+                                }
+                                // 失败都留在编辑页，已选文件和已填内容保留，可改选或重试。
+                                LocalScriptSourceStore.ReplaceStatus.IN_USE -> AppToast.show(
+                                    context,
+                                    "所选文件已是站源「${result.conflictName.orEmpty()}」在用的文件，未更换",
+                                )
+                                LocalScriptSourceStore.ReplaceStatus.INVALID_FILE -> AppToast.show(
+                                    context,
+                                    "所选文件不是可读取的 .py/.js 脚本，未保存",
+                                )
+                                LocalScriptSourceStore.ReplaceStatus.NO_PERMISSION -> AppToast.show(
+                                    context,
+                                    "未开启所有文件访问权限，未保存编辑",
+                                )
+                                LocalScriptSourceStore.ReplaceStatus.FAILED -> AppToast.show(
+                                    context,
+                                    if (LocalConfig.hasStoragePermission()) {
+                                        "保存失败，key 可能与其他站源重复"
+                                    } else {
+                                        "未开启所有文件访问权限，未保存编辑"
+                                    },
+                                )
+                            }
                         }
                     }
                 },
@@ -1121,9 +1184,11 @@ private fun CustomSourceRow(
 private fun CustomSourceEditDialog(
     record: LocalScriptSourceStore.Record,
     onDismiss: () -> Unit,
-    onConfirm: (LocalScriptSourceStore.Record) -> Unit,
+    onPickReplacement: (() -> Unit) -> Unit,
+    onConfirm: (LocalScriptSourceStore.Record, Uri?) -> Unit,
 ) {
     val context = LocalContext.current
+    val scheme = MaterialTheme.colorScheme
     var name by remember(record.id) { mutableStateOf(record.name) }
     var key by remember(record.id) { mutableStateOf(record.key) }
     var api by remember(record.id) { mutableStateOf(record.apiUrl.orEmpty()) }
@@ -1131,10 +1196,43 @@ private fun CustomSourceEditDialog(
     var header by remember(record.id) { mutableStateOf(record.header.orEmpty()) }
     var type by remember(record.id) { mutableIntStateOf(record.siteType ?: 4) }
     val isHttp = record.path.isBlank()
+    // 待更换的新脚本：选好只在编辑页显示，保存才真正替换，取消不生效。
+    var replacementUri by remember(record.id) { mutableStateOf<Uri?>(null) }
+    var replacementName by remember(record.id) { mutableStateOf<String?>(null) }
+    // 名称自动跟随过的新文件名；再改选文件时只跟随自动值，用户手改过的名称不动。
+    var autoFollowedName by remember(record.id) { mutableStateOf<String?>(null) }
+    val oldFileName = record.path.substringAfterLast('/')
+    val oldBaseName = oldFileName.substringBeforeLast('.', oldFileName)
+    val pickReplacement = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            val pickedName = LocalScriptSourceStore.pickedScriptName(context, uri)
+            val conflictName = LocalScriptSourceStore.replacementConflictName(context, record.id, uri)
+            when {
+                pickedName.isNullOrBlank() || !LocalScriptSourceStore.isScriptFileName(pickedName) ->
+                    AppToast.show(context, "请选择 .py 或 .js 脚本文件")
+                conflictName != null ->
+                    AppToast.show(context, "所选文件已是站源「$conflictName」在用的文件，未更换")
+                else -> {
+                    replacementUri = uri
+                    replacementName = pickedName
+                    val newBaseName = pickedName.substringBeforeLast('.', pickedName)
+                    if (newBaseName.isNotBlank() &&
+                        (name.trim() == oldBaseName || name.trim() == oldFileName ||
+                            name.trim() == autoFollowedName)
+                    ) {
+                        name = newBaseName
+                        autoFollowedName = newBaseName
+                    }
+                }
+            }
+        }
+    }
 
     SourceFormSheet(
         title = "编辑自定义站源",
-        subtitle = if (isHttp) "修改接口地址与扩展参数" else "本地脚本仅可修改名称与参数",
+        subtitle = if (isHttp) "修改接口地址与扩展参数" else "可修改名称、参数，或更换脚本文件",
         confirmLabel = "保存",
         onDismiss = onDismiss,
         onConfirm = {
@@ -1150,6 +1248,7 @@ private fun CustomSourceEditDialog(
                         ext = ext.trim().takeIf { it.isNotBlank() },
                         header = header.trim().takeIf { it.isNotBlank() },
                     ),
+                    replacementUri,
                 )
             }
         },
@@ -1168,19 +1267,48 @@ private fun CustomSourceEditDialog(
             onValueChange = { key = it },
             placeholder = "唯一标识，不可与其它站源重复",
         )
-        SourceField(
-            label = if (isHttp) "站源 API" else "脚本文件",
-            icon = Icons.Rounded.Link,
-            value = if (isHttp) api else record.path,
-            onValueChange = { if (isHttp) api = it },
-            placeholder = "https://...",
-            readOnly = !isHttp,
-            singleLine = isHttp,
-            minLines = if (isHttp) 1 else 2,
-            maxLines = 3,
-        )
         if (isHttp) {
+            SourceField(
+                label = "站源 API",
+                icon = Icons.Rounded.Link,
+                value = api,
+                onValueChange = { api = it },
+                placeholder = "https://...",
+            )
             SourceTypeSelector(selected = type, onSelect = { type = it })
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SourceField(
+                    label = "脚本文件",
+                    icon = Icons.Rounded.Link,
+                    value = replacementName ?: record.path,
+                    onValueChange = {},
+                    readOnly = true,
+                    singleLine = replacementName != null,
+                    minLines = if (replacementName != null) 1 else 2,
+                    maxLines = 3,
+                )
+                OutlinedButton(
+                    onClick = { onPickReplacement { pickReplacement.launch(arrayOf("*/*")) } },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.FolderOpen,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("更换脚本文件", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }
+                if (replacementName != null) {
+                    Text(
+                        "已选择新文件，保存后将替换「$oldFileName」并删除旧文件；取消则不生效。",
+                        fontSize = 12.sp,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         SourceField(
             label = "ext 扩展参数",

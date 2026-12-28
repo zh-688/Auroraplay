@@ -1,7 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.component
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,18 +12,31 @@ import androidx.compose.material3.MenuItemColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 
 /**
  * 全 App 统一的小下拉菜单（批次B）：五处 DropdownMenu 收口到这里，
- * 与播放器小菜单 ProMenuPopover 同一套数值语言——圆角 18dp、容器内边距
- * 由 M3 菜单给、选中项 12dp 圆角底色块（主色 12% 透明，播放器里是暖金
- * 13%，非播放器面跟随主题主色）。容器 surfaceContainerHigh 与确认/表单
- * 弹窗同族，壁纸下经 BaseThemeOverlay 恢复原主题（原先只有两处手动包，
- * 其余三处在壁纸下会吃到透明化色板，现统一）。
+ * 与播放器小菜单 ProMenuPopover 同一套数值语言——选中项 12dp 圆角
+ * 底色块（主色 12% 透明，与选择弹窗 AppDialogOptionRow 选中底同值；
+ * 播放器里是暖金 13%，非播放器面跟随主题主色）。
+ * 容器与居中弹窗同款玻璃底（批次5补）：圆角 20dp、appDialogGlass
+ * （surfaceContainerHigh 88% + 壁纸玻璃渐变 + 1dp 细描边，borderFallback
+ * outlineVariant），壁纸下透出壁纸、无壁纸即实底，明暗都走
+ * BaseThemeOverlay 恢复的原主题（原先只有两处手动包，其余三处在壁纸下
+ * 会吃到透明化色板，现统一）。
+ * 底色由 modifier 的玻璃复合绘制，DropdownMenu 的 containerColor 必须
+ * 透明，否则实底盖住玻璃（同 AppAlertDialog 的 Surface 透明写法）；
+ * 阴影同理挪到玻璃 clip 外层手绘 8dp，DropdownMenu 自带 shadowElevation
+ * 在 clip 内会被裁掉，故置 0 不重复画。
  * 动画仍是 M3 菜单自带的锚点展开+淡入：自绘 Popup 能对齐 AppMotion
  * 时长，但要重做锚点定位/贴边翻转/超高滚动，代价大于收益，保留。
+ * 代价是玻璃底与阴影在 M3 展开动画层之外，容器先整块出现、条目再
+ * 淡入缩放，关闭时容器随卸载消失；真机若觉突兀，再考虑给容器加
+ * 同步淡入或自绘 Popup，本批不预先叠动画。
  */
 @Composable
 fun AppDropdownMenu(
@@ -35,17 +47,20 @@ fun AppDropdownMenu(
 ) {
     BaseThemeOverlay {
         val scheme = MaterialTheme.colorScheme
+        val shape = RoundedCornerShape(20.dp)
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = onDismissRequest,
-            modifier = modifier.border(
-                width = 0.5.dp,
-                color = scheme.outlineVariant.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(18.dp),
-            ),
-            shape = RoundedCornerShape(18.dp),
-            containerColor = scheme.surfaceContainerHigh,
-            shadowElevation = 8.dp,
+            modifier = modifier
+                .shadow(8.dp, shape, clip = false)
+                .appDialogGlass(
+                    solid = scheme.surfaceContainerHigh,
+                    shape = shape,
+                    borderFallback = scheme.outlineVariant,
+                ),
+            shape = shape,
+            containerColor = Color.Transparent,
+            shadowElevation = 0.dp,
             content = content,
         )
     }

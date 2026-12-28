@@ -153,6 +153,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
 import com.github.tvbox.osc.mobile.ui.wallpaper.secondaryTextColor
 import com.github.tvbox.osc.mobile.ui.theme.isDarkTone
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.FlowRow
+import com.github.tvbox.osc.mobile.ui.wallpaper.LocalWallpaperBaseScheme
+import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperBackground
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBorder
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush
 
 /** 沉浸内容区配色：容器全透明贴海报，chips 只有微玻璃 */
 private val ImmersiveColorScheme = androidx.compose.material3.darkColorScheme(
@@ -657,8 +663,7 @@ fun DetailScreen(
                 if (inlineHost) {
                     InlineDetailSlot(visible = inlineSlot != DetailInlineSlot.Page) {
                         Box(Modifier.fillMaxSize()) {
-                        // 面板不跟壁纸配色走，实底
-                        com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+                        // 内嵌面板不覆写实底：透根层壁纸，文字走壁纸配色；无壁纸回主题色
                         CompositionLocalProvider(LocalPlayerPanelInline provides true) {
                             // 面板↔简介互换淡入淡出；整块进出仍走 InlineDetailSlot 的展开/收回
                             AnimatedContent(
@@ -704,7 +709,6 @@ fun DetailScreen(
                                 DetailInlineSlot.Page -> Unit
                             }
                             }
-                        }
                         }
                         }
                     }
@@ -1408,8 +1412,11 @@ private fun IntroCard(
     }
 }
 
-/** T4IntroDetailPanel：全屏时默认 70% 屏高，非全屏时从播放器底边铺到窗口底部。
- *  详情正文独立滚动，不改变外层限位。 */
+/**
+ * 详情面板三形态统一壁纸：内嵌透根层壁纸；锚定/全屏弹窗是独立 Window，
+ * 面板内复用 [WallpaperBackground] 铺同一壁纸。无壁纸回主题底色，明暗走主题色。
+ * 全屏时默认 70% 屏高，非全屏时从播放器底边铺到窗口底部；正文独立滚动。
+ */
 @Composable
 private fun IntroDetailSheet(
     info: DetailInfo,
@@ -1424,35 +1431,52 @@ private fun IntroDetailSheet(
 ) {
     // onDismiss 是 toggle：退出动画期间再点空白/关闭/返回会把 summaryExpanded 重新打开，必须拦住
     val dismiss = { if (visible) onDismiss() }
-    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
     val scheme = MaterialTheme.colorScheme
+    // 弹窗内 WallpaperBackground 需要原主题作底再派生壁纸配色（不是实底覆写）；
+    // 当前已在壁纸配色下时取回原主题，无壁纸即当前主题。
+    val baseScheme = LocalWallpaperBaseScheme.current ?: scheme
+    val wallpaper by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state
+        .collectAsStateWithLifecycle()
+    // 弹窗导航栏图标跟随面板底：壁纸看文字深浅模式，无壁纸看主题底色明暗
+    val navAppearanceLight = if (wallpaper.isActive) {
+        !wallpaper.useLightText
+    } else {
+        !baseScheme.background.isDarkTone()
+    }
     val sheetRadius = 16.dp
+    // 面板空白处吃掉触点：内嵌别穿透到页签内容，弹窗别落到遮罩上误关
+    val consumeClicks = Modifier.clickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null,
+        onClick = {},
+    )
     if (inline) {
-        Column(
+        Box(
             Modifier
                 .fillMaxSize()
-                .background(scheme.surface)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .testTag("detailIntroSheet"),
+                // 壁纸下 scheme.background 透明、透根层壁纸；无壁纸/沉浸时是主题底色
+                .background(scheme.background)
+                .then(consumeClicks),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            IntroDetailSheetContent(info, loading, onDismiss, onOpenLink, scheme)
+            // 大屏内嵌内容限宽居中，手机宽度不到上限、不受影响
+            Column(
+                Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .testTag("detailIntroSheet"),
+            ) {
+                IntroDetailSheetContent(info, loading, onOpenLink)
+            }
         }
     } else if (anchorTop != null) {
         Dialog(
             onDismissRequest = dismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
-            // 弹窗有独立 Window，底部图标应跟随面板底色，而不是后面的沉浸播放页。
-            val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-            SideEffect {
-                dialogWindow?.let { window ->
-                    @Suppress("DEPRECATION")
-                    window.navigationBarColor = android.graphics.Color.TRANSPARENT
-                    window.isNavigationBarContrastEnforced = false
-                    WindowCompat.getInsetsController(window, window.decorView)
-                        .isAppearanceLightNavigationBars = !scheme.surface.isDarkTone()
-                }
-            }
+            DetailDialogNavBar(navAppearanceLight)
             Box(Modifier.fillMaxSize()) {
                 // 遮罩透明不压暗（同大面板 afcef97），只保留点空白关闭
                 Box(
@@ -1464,17 +1488,28 @@ private fun IntroDetailSheet(
                     exit = AppMotion.sheetExit(),
                     modifier = Modifier.fillMaxSize().padding(top = anchorTop),
                 ) {
-                    Column(
-                        Modifier
-                            // Dialog 是 edge-to-edge，配置中的 screenHeightDp 可能不含系统栏，
-                            // 不能用它计算底边；旋转和系统栏恢复后直接跟随窗口重新测量。
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(topStart = sheetRadius, topEnd = sheetRadius))
-                            .background(scheme.surface)
-                            .testTag("detailIntroSheet")
-                            .windowInsetsPadding(WindowInsets.navigationBars),
-                    ) {
-                        IntroDetailSheetContent(info, loading, dismiss, onOpenLink, scheme)
+                    MaterialTheme(colorScheme = baseScheme) {
+                        WallpaperBackground(
+                            Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(topStart = sheetRadius, topEnd = sheetRadius))
+                                .testTag("detailIntroSheet"),
+                        ) {
+                            Box(
+                                Modifier.fillMaxSize().then(consumeClicks),
+                                contentAlignment = Alignment.TopCenter,
+                            ) {
+                                Column(
+                                    Modifier
+                                        .widthIn(max = 720.dp)
+                                        .fillMaxWidth()
+                                        .fillMaxHeight()
+                                        .windowInsetsPadding(WindowInsets.navigationBars),
+                                ) {
+                                    IntroDetailSheetContent(info, loading, onOpenLink)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1487,6 +1522,7 @@ private fun IntroDetailSheet(
             onDismissRequest = dismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
+            DetailDialogNavBar(navAppearanceLight)
             Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier.fillMaxSize().clickable(onClick = dismiss),
@@ -1497,64 +1533,180 @@ private fun IntroDetailSheet(
                     exit = AppMotion.sheetExit(),
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
-                    Column(
-                        Modifier
-                            .widthIn(max = 640.dp)
-                            .fillMaxWidth()
-                            .height(com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.7f))
-                            .clip(RoundedCornerShape(topStart = sheetRadius, topEnd = sheetRadius))
-                            .background(scheme.surface)
-                            .testTag("detailIntroSheet")
-                            .windowInsetsPadding(WindowInsets.navigationBars),
-                    ) {
-                        IntroDetailSheetContent(info, loading, dismiss, onOpenLink, scheme)
+                    MaterialTheme(colorScheme = baseScheme) {
+                        WallpaperBackground(
+                            Modifier
+                                .widthIn(max = 640.dp)
+                                .fillMaxWidth()
+                                .height(com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.7f))
+                                .clip(RoundedCornerShape(topStart = sheetRadius, topEnd = sheetRadius))
+                                .testTag("detailIntroSheet"),
+                        ) {
+                            Column(
+                                Modifier
+                                    .fillMaxSize()
+                                    .then(consumeClicks)
+                                    .windowInsetsPadding(WindowInsets.navigationBars),
+                            ) {
+                                IntroDetailSheetContent(info, loading, onOpenLink)
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/** 详情弹窗独立 Window 的导航栏：透明底，图标深浅跟随面板底（壁纸文字模式/主题底色） */
+@Composable
+private fun DetailDialogNavBar(appearanceLight: Boolean) {
+    val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+    SideEffect {
+        dialogWindow?.let { window ->
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            window.isNavigationBarContrastEnforced = false
+            WindowCompat.getInsetsController(window, window.decorView)
+                .isAppearanceLightNavigationBars = appearanceLight
+        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.IntroDetailSheetContent(
     info: DetailInfo,
     loading: Boolean,
-    onDismiss: () -> Unit,
     onOpenLink: (VodLinkSpan) -> Unit,
-    scheme: androidx.compose.material3.ColorScheme,
 ) {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("详情", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            }
+    // 壁纸下 onSurface/onSurfaceVariant/outlineVariant 已是壁纸文字色/次级色/描边色，
+    // 无壁纸即主题色，三形态共用同一套取色、不写死明暗。
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "详情",
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    Column(
+        Modifier
+            .weight(1f)
+            .verticalScroll(rememberScrollState())
+            // 底部 32dp + 外层导航栏 inset（windowInsetsPadding），不再留 100dp 空白
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 32.dp),
+    ) {
+        Text(
+            info.name,
+            fontSize = 18.sp,
+            lineHeight = 25.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSurface,
+        )
+        val capsules = listOf(
+            info.type,
+            info.area,
+            info.year.takeIf { it > 0 }?.toString().orEmpty(),
+        ).filter { it.isNotBlank() }
+        val rows = listOf(
+            "备注" to info.remarks,
+            "演职人员" to info.actor,
+            "导演" to info.director,
+        ).filter { it.second.isNotBlank() }
+        if (capsules.isNotEmpty() || rows.isNotEmpty()) {
+            // 元信息玻璃区：底/描边与首页分类胶囊同数值（wallpaperGlassBrush/Border），
+            // 无壁纸回主题容器色+细描边；简介正文不进这张卡。
+            val glassShape = RoundedCornerShape(20.dp)
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState())
-                    .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 100.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .clip(glassShape)
+                    .background(wallpaperGlassBrush(scheme.surfaceContainerLow))
+                    .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant), glassShape)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                Text(info.name, fontSize = detailTitleFontSize(16), lineHeight = detailTitleLineHeight(), fontWeight = FontWeight.Medium)
-                Text(
-                    listOf(info.type, info.area, info.year.takeIf { it > 0 }?.toString().orEmpty())
-                        .filter { it.isNotBlank() }.joinToString(" · "),
-                    fontSize = 12.sp, color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                val sections = listOf(
-                    "备注" to info.remarks,
-                    "演职人员" to info.actor,
-                    "导演" to info.director,
-                    "简介" to if (loading) "正在加载简介…" else stripHtml(info.content).ifBlank { "暂无简介" },
-                )
-                sections.filter { it.second.isNotBlank() }.forEach { (title, content) ->
-                    Text("$title：", fontSize = 16.sp, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
-                    VodLinkText(
-                        text = stripHtml(content),
-                        fontSize = 14.sp,
-                        lineHeight = 21.sp,
-                        color = scheme.onSurfaceVariant,
-                        onOpenLink = onOpenLink,
-                    )
+                if (capsules.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        capsules.forEach { label ->
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(scheme.onSurface.copy(alpha = 0.08f))
+                                    .border(1.dp, scheme.outlineVariant, RoundedCornerShape(50))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    label,
+                                    fontSize = 12.5.sp,
+                                    color = scheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (rows.isNotEmpty()) {
+                    Column(
+                        Modifier.padding(top = if (capsules.isNotEmpty()) 12.dp else 0.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        rows.forEach { (label, value) ->
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(
+                                    label,
+                                    fontSize = 13.sp,
+                                    lineHeight = 20.sp,
+                                    color = scheme.onSurfaceVariant,
+                                    modifier = Modifier.width(56.dp),
+                                )
+                                Box(Modifier.weight(1f)) {
+                                    VodLinkText(
+                                        text = stripHtml(value),
+                                        fontSize = 14.sp,
+                                        lineHeight = 20.sp,
+                                        color = scheme.onSurface,
+                                        onOpenLink = onOpenLink,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
+        }
+        // 简介：细分隔线 + 小标题，正文直接贴壁纸/底色，不加厚卡
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 20.dp)
+                .height(1.dp)
+                .background(scheme.outlineVariant),
+        )
+        Text(
+            "简介",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSurface,
+            modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+        )
+        VodLinkText(
+            text = if (loading) "正在加载简介…" else stripHtml(info.content).ifBlank { "暂无简介" },
+            fontSize = 14.5.sp,
+            lineHeight = 22.sp,
+            color = scheme.onSurfaceVariant,
+            onOpenLink = onOpenLink,
+        )
+    }
 }
 
 @Composable

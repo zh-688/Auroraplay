@@ -18,6 +18,8 @@ import android.view.Gravity
 import android.view.PixelCopy
 import android.view.View
 import android.widget.FrameLayout
+import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaChapter
 import androidx.media3.common.MediaEdition
 import androidx.compose.runtime.getValue
@@ -1975,7 +1977,8 @@ class PlayerSession(context: Context) {
         // 订阅 1s 轮询：暂停/seek 后也重取实际轨码率，不停在切轨前的值
         @Suppress("UNUSED_EXPRESSION") osdTick
         if (!PlaybackPrefs.paramsOsdOn) return emptyList()
-        val exo = videoView.mediaPlayer.installedExo()?.playbackParams.orEmpty()
+        val exoPlayer = videoView.mediaPlayer.installedExo()
+        val exo = exoPlayer?.playbackParams.orEmpty()
         fun selectedLabel(kind: TrackKind): String =
             tracks(kind).firstOrNull { it.selected }?.label().orEmpty()
         val values = HashMap(exo)
@@ -1983,6 +1986,19 @@ class PlayerSession(context: Context) {
         values["startup"] = xyz.doikki.videoplayer.player.StartupTiming.summary().ifBlank { "未知" }
         values["network"] = formatOsdSpeed(tcpSpeed)
         values["traffic"] = formatTrafficBytes(sessionTrafficBytes)
+        // 视频/音频单独码率：分离声明值优先；混流源无分离声明时用内核同名键的
+        // 按轨实测兜底（内核负责标注「实测」），都没有显示未知，绝不估算，
+        // 也不拿总码率拆分冒充单轨。两行都关时不取实际轨格式，零额外开销。
+        if (PlaybackPrefs.paramRowVisible(surface, PlaybackPrefs.ParamRow.VIDEO_BITRATE)) {
+            values["video_bitrate"] = declaredTrackBitrateLabel(
+                exoPlayer?.actualTrackFormat(C.TRACK_TYPE_VIDEO), video = true,
+            ) ?: exo["video_bitrate"]?.takeIf { it.isNotBlank() } ?: "未知"
+        }
+        if (PlaybackPrefs.paramRowVisible(surface, PlaybackPrefs.ParamRow.AUDIO_BITRATE)) {
+            values["audio_bitrate"] = declaredTrackBitrateLabel(
+                exoPlayer?.actualTrackFormat(C.TRACK_TYPE_AUDIO), video = false,
+            ) ?: exo["audio_bitrate"]?.takeIf { it.isNotBlank() } ?: "未知"
+        }
         values["position"] = "${formatTime(position)}/${formatTime(duration)}"
         values["speed"] = formatSpeedLabel(speed)
         selectedLabel(TrackKind.Video).takeIf { it.isNotBlank() }?.let { values["video_track"] = it }
@@ -1996,6 +2012,36 @@ class PlayerSession(context: Context) {
         return PlaybackPrefs.paramRowOrder(surface)
             .filter { PlaybackPrefs.paramRowVisible(surface, it) }
             .map { it.label to (values[it.key] ?: "未知") }
+    }
+
+    /**
+     * 单轨声明码率标签，无分离声明返回 null（交给按轨实测/未知兜底）。
+     * 混流源的实际轨格式是 variant 格式，同时带视频与音频信息，其
+     * bitrate/averageBitrate 是音视频总声明（BANDWIDTH/AVERAGE-BANDWIDTH），
+     * 拆不开，不能冒充单轨声明；格式与轨类型对不上（如下游兜底把 variant
+     * 格式当音轨格式返回）同样不认。只有分离表示（DASH 音/视频 Representation、
+     * 独立音轨、渐进式文件单轨格式）的声明才是单轨声明。
+     * 格式与视轨名码率标签一致：≥1 Mbps 显示两位小数 Mbps，其余整数 Kbps。
+     */
+    private fun declaredTrackBitrateLabel(format: Format?, video: Boolean): String? {
+        if (format == null) return null
+        val codecs = format.codecs.orEmpty().lowercase(java.util.Locale.ROOT)
+        val hasVideo = (format.width > 0 && format.height > 0) ||
+            format.sampleMimeType?.startsWith("video/") == true ||
+            listOf("avc", "hev", "hvc", "vp09", "vp9", "av01", "mp4v", "dvh").any { it in codecs }
+        val hasAudio = format.channelCount > 0 || format.sampleRate > 0 ||
+            format.sampleMimeType?.startsWith("audio/") == true ||
+            listOf("mp4a", "ac-3", "ec-3", "opus", "vorbis").any { it in codecs }
+        if (hasVideo && hasAudio) return null
+        if (video && !hasVideo) return null
+        if (!video && !hasAudio) return null
+        val bitrate = if (format.bitrate > 0) format.bitrate else format.averageBitrate
+        if (bitrate <= 0) return null
+        return if (bitrate >= 1_000_000) {
+            "%.2f Mbps".format(java.util.Locale.ROOT, bitrate / 1_000_000.0)
+        } else {
+            "${bitrate / 1000} Kbps"
+        }
     }
 
     /** 播放信息，设置面板用 */

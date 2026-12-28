@@ -47,6 +47,10 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     @Nullable private volatile Format downstreamVideoFormat;
     @Nullable private volatile Format downstreamAudioFormat;
     @Nullable private DecoderCounters videoDecoderCounters;
+    @Nullable private DecoderCounters audioDecoderCounters;
+    // Disabled 后 counters 保留供诊断快照，但实测码率不能再报已停用轨的旧值。
+    private boolean videoRendererEnabled;
+    private boolean audioRendererEnabled;
     private final long[] measuredBytes = new long[8];
     private final long[] measuredDurationMs = new long[8];
     private int measuredIndex;
@@ -68,6 +72,9 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
         downstreamVideoFormat = null;
         downstreamAudioFormat = null;
         videoDecoderCounters = null;
+        audioDecoderCounters = null;
+        videoRendererEnabled = false;
+        audioRendererEnabled = false;
         measuredIndex = 0;
         measuredCount = 0;
         PlaybackEventLog.clear();
@@ -121,6 +128,7 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     @Override
     public void onVideoEnabled(EventTime time, DecoderCounters counters) {
         videoDecoderCounters = counters;
+        videoRendererEnabled = true;
         recentFrameWindowStartMs = SystemClock.elapsedRealtime();
         windowStartRenderedCount = counters.renderedOutputBufferCount;
         latestRenderedFps = -1;
@@ -129,6 +137,19 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     @Override
     public void onVideoDisabled(EventTime time, DecoderCounters counters) {
         videoDecoderCounters = counters;
+        videoRendererEnabled = false;
+    }
+
+    @Override
+    public void onAudioEnabled(EventTime time, DecoderCounters counters) {
+        audioDecoderCounters = counters;
+        audioRendererEnabled = true;
+    }
+
+    @Override
+    public void onAudioDisabled(EventTime time, DecoderCounters counters) {
+        audioDecoderCounters = counters;
+        audioRendererEnabled = false;
     }
 
     @Override
@@ -343,6 +364,32 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
             durationMs += measuredDurationMs[i];
         }
         return durationMs <= 0 ? 0 : bytes * 8000L / durationMs;
+    }
+
+    /**
+     * 按轨实测码率：该轨渲染器实际送进解码器的压缩样本字节 ÷ 样本 pts 跨度，
+     * 自上次格式变化/seek 跳变重置起累计（非滑动窗口，越播越接近整轨平均）。
+     * 末样本的时长无从得知，按平均样本间隔补一个间隔：
+     * 时长 = 跨度 + 跨度/(样本数-1)，间隔越均匀、跨度越长误差越小。
+     * 样本不足 2 个或跨度不足 1 秒返回 0（调用方显示未知，绝不估算）；
+     * bypass 模式不经解码器送样，同样返回 0。
+     */
+    public long measuredTrackBitrateBps(int trackType) {
+        boolean enabled = trackType == C.TRACK_TYPE_VIDEO ? videoRendererEnabled
+                : (trackType == C.TRACK_TYPE_AUDIO && audioRendererEnabled);
+        DecoderCounters counters = trackType == C.TRACK_TYPE_VIDEO ? videoDecoderCounters
+                : trackType == C.TRACK_TYPE_AUDIO ? audioDecoderCounters
+                : null;
+        if (!enabled || counters == null) return 0;
+        counters.ensureUpdated();
+        long count = counters.measuredInputSampleCount;
+        long bytes = counters.measuredInputSampleBytes;
+        if (count < 2 || bytes <= 0) return 0;
+        // 样本数 ≥2 时 min/max 必为真实 pts，不会是空窗口的哨兵值。
+        long spanUs = counters.measuredInputSampleMaxPtsUs - counters.measuredInputSampleMinPtsUs;
+        if (spanUs < 1_000_000L) return 0;
+        double durationUs = spanUs + spanUs / (double) (count - 1);
+        return Math.round(bytes * 8_000_000d / durationUs);
     }
 
     private static String describeFormat(Format format) {

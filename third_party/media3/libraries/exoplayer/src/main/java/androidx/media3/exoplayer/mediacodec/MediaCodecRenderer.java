@@ -1588,6 +1588,9 @@ public abstract class MediaCodecRenderer extends BaseRenderer {
         buffer.clear();
         codecReconfigurationState = RECONFIGURATION_STATE_WRITE_PENDING;
       }
+      // Samples queued from now on belong to the new format (for example another adaptive
+      // variant), so restart the measured input bitrate window instead of mixing both.
+      decoderCounters.resetMeasuredInputSamples();
       onInputFormatChanged(formatHolder);
       return true;
     }
@@ -1694,6 +1697,12 @@ public abstract class MediaCodecRenderer extends BaseRenderer {
 
     onQueueInputBuffer(buffer);
     int flags = getCodecBufferFlags(buffer);
+    // Capture the sample as it is about to be queued, before resetInputBuffer() clears it and
+    // before the skipped-flush offset shifts the timestamp off the media timeline. The queued
+    // size includes any adaptive reconfiguration data prepended to the sample, which is not part
+    // of the sample itself and must not count towards the measured input bitrate.
+    long samplePresentationTimeUs = presentationTimeUs;
+    int sampleBytes = checkNotNull(buffer.data).limit() - adaptiveReconfigurationBytes;
     presentationTimeUs += skippedFlushOffsetUs;
     if (bufferEncrypted) {
       checkNotNull(codec)
@@ -1721,6 +1730,18 @@ public abstract class MediaCodecRenderer extends BaseRenderer {
     codecReceivedBuffers = true;
     codecReconfigurationState = RECONFIGURATION_STATE_NONE;
     decoderCounters.queuedInputBufferCount++;
+    if (samplePresentationTimeUs != C.TIME_UNSET) {
+      // A timestamp jump means the samples before and after it are not one continuous track
+      // segment (a seek, or a discontinuity): restart the measured window at this sample. The
+      // backwards tolerance covers out-of-order (B-frame) presentation timestamps.
+      if (decoderCounters.measuredInputSampleCount > 0
+          && (samplePresentationTimeUs < decoderCounters.measuredInputSampleMaxPtsUs - 2_000_000
+              || samplePresentationTimeUs
+                  > decoderCounters.measuredInputSampleMaxPtsUs + 10_000_000)) {
+        decoderCounters.resetMeasuredInputSamples();
+      }
+      decoderCounters.addMeasuredInputSample(sampleBytes, samplePresentationTimeUs);
+    }
     return true;
   }
 

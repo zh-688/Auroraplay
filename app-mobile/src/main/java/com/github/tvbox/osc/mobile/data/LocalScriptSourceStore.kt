@@ -56,6 +56,16 @@ object LocalScriptSourceStore {
         val changed: Boolean get() = added > 0 || removed > 0
     }
 
+    /** 更换脚本文件的结果：界面按状态分别提示，IN_USE 带占用它的站源名。 */
+    enum class ReplaceStatus { SUCCESS, IN_USE, INVALID_FILE, NO_PERMISSION, FAILED }
+
+    data class ReplaceResult(
+        val status: ReplaceStatus,
+        val conflictName: String? = null,
+    ) {
+        val ok: Boolean get() = status == ReplaceStatus.SUCCESS
+    }
+
     fun aggregateApi(): String = LocalConfigSources.SCRIPT_CATALOG_URL
 
     fun configName(): String = CUSTOM_CONFIG_NAME
@@ -278,8 +288,33 @@ object LocalScriptSourceStore {
 
     fun importUris(context: Context, uris: List<Uri>): Int = importSources(uris) { uri ->
         val name = displayName(context, uri) ?: return@importSources null
-        val identity = if (uri.scheme == "file") uri.path?.let { File(it).canonicalPath } else uri.toString()
-        ScriptInput(name, identity ?: return@importSources null) { context.contentResolver.openInputStream(uri) }
+        val identity = scriptIdentity(uri) ?: return@importSources null
+        ScriptInput(name, identity) { context.contentResolver.openInputStream(uri) }
+    }
+
+    /** 来源标识的原始串：file:// 用真实路径，其余用 Uri 本身；导入与更换共用，去重口径一致。 */
+    private fun scriptIdentity(uri: Uri): String? =
+        if (uri.scheme == "file") uri.path?.let { File(it).canonicalPath } else uri.toString()
+
+    /** 所选文件的文件名（不含目录），界面选好后先显示它，保存才真正替换。 */
+    fun pickedScriptName(context: Context, uri: Uri): String? =
+        displayName(context, uri)?.substringAfterLast('/')?.substringAfterLast('\\')
+
+    fun isScriptFileName(name: String): Boolean = extension(name) != null
+
+    /**
+     * 选文件时先行拒绝：所选文件已是另一条站源在用的，返回那条站源名。
+     * 只查来源标识与真实路径、不读内容；保存时 [replaceScriptFile] 再全查一遍（含旧记录的内容比对）。
+     */
+    fun replacementConflictName(context: Context, recordId: String, uri: Uri): String? {
+        val identity = scriptIdentity(uri) ?: return null
+        val sourceId = digest(identity)
+        val resolved = LocalConfig.fromContentUri(context, uri)?.let { canonicalPathOf(File(it)) }
+        return records().firstOrNull { other ->
+            other.id != recordId && (other.sourceId == sourceId ||
+                (resolved != null && other.path.isNotBlank() &&
+                    canonicalPathOf(File(other.path)) == resolved))
+        }?.name
     }
 
     fun importFiles(files: List<File>): Int = importSources(files) { file ->
@@ -373,6 +408,162 @@ object LocalScriptSourceStore {
             header = record.header?.trim()?.takeIf { it.isNotBlank() },
         )
         return persist(merged)
+    }
+
+    /**
+     * 给一条本地脚本站源更换脚本文件（py/js 互换都行），[edited] 是编辑页当前填的名称/key/ext/header：
+     * - 条目的 id、顺序不变，key/ext/header 按编辑页保存，不因换文件被重置；
+     * - 名称若还是旧文件名（不带扩展名或带扩展名）自动跟随新文件名，自定义名不动；
+     * - 新文件复制进托管目录、旧文件删除、sources.json 重建；
+     * - 来源标识更新为新文件：之后再导入同一文件认到这条更新内容，不重复新增；
+     *   记录路径指向目录里的新文件，目录同步直接认领，不当新增；
+     * - 所选文件已是另一条站源在用的（来源标识、真实路径，或无来源标识的旧记录同名同内容）直接拒绝。
+     * 落盘失败时回滚新文件并恢复旧文件，记录保持原样。
+     */
+    @Synchronized
+    fun replaceScriptFile(context: Context, edited: Record, uri: Uri): ReplaceResult {
+        val cleanName = edited.name.trim()
+        val cleanKey = edited.key.trim()
+        if (cleanName.isBlank() || cleanKey.isBlank()) return ReplaceResult(ReplaceStatus.FAILED)
+        val directory = managedDirectory()
+        if (!canWriteManagedDirectory(directory)) return ReplaceResult(ReplaceStatus.NO_PERMISSION)
+        val display = pickedScriptName(context, uri)?.takeIf { it.isNotBlank() }
+            ?: return ReplaceResult(ReplaceStatus.INVALID_FILE)
+        val ext = extension(display) ?: return ReplaceResult(ReplaceStatus.INVALID_FILE)
+        val identity = scriptIdentity(uri) ?: return ReplaceResult(ReplaceStatus.INVALID_FILE)
+        val sourceId = digest(identity)
+        val current = records()
+        val index = current.indexOfFirst { it.id == edited.id }
+        if (index < 0) return ReplaceResult(ReplaceStatus.FAILED)
+        val original = current[index]
+        if (original.path.isBlank()) return ReplaceResult(ReplaceStatus.FAILED)
+        if (current.withIndex().any { it.index != index && it.value.key == cleanKey }) {
+            return ReplaceResult(ReplaceStatus.FAILED)
+        }
+        val resolvedPath = LocalConfig.fromContentUri(context, uri)?.let { canonicalPathOf(File(it)) }
+        val conflict = current.firstOrNull { other ->
+            other.id != original.id && (other.sourceId == sourceId ||
+                (resolvedPath != null && other.path.isNotBlank() &&
+                    canonicalPathOf(File(other.path)) == resolvedPath))
+        }
+        if (conflict != null) return ReplaceResult(ReplaceStatus.IN_USE, conflict.name)
+        if (!directory.isDirectory) directory.mkdirs()
+        if (!directory.isDirectory) return ReplaceResult(ReplaceStatus.FAILED)
+
+        val oldFile = File(original.path)
+        val oldCanonical = canonicalPathOf(oldFile)
+        val directoryCanonical = canonicalPathOf(directory)
+        val followName = cleanName == oldFile.nameWithoutExtension || cleanName == oldFile.name
+        val newBaseName = display.substringBeforeLast('.', display)
+        val finalName = if (followName && newBaseName.isNotBlank()) newBaseName else cleanName
+
+        fun mergedWith(targetPath: String, targetType: String, targetSourceId: String?): List<Record> =
+            current.toMutableList().also { merged ->
+                merged[index] = original.copy(
+                    name = finalName,
+                    key = cleanKey,
+                    path = targetPath,
+                    type = targetType,
+                    apiUrl = null,
+                    siteType = edited.siteType ?: original.siteType,
+                    ext = edited.ext?.trim()?.takeIf { it.isNotBlank() },
+                    header = edited.header?.trim()?.takeIf { it.isNotBlank() },
+                    sourceId = targetSourceId,
+                )
+            }
+
+        // 选的就是当前文件本身：只保存编辑页的字段改动，路径与来源标识都不动。
+        if (resolvedPath != null && resolvedPath == oldCanonical) {
+            val merged = mergedWith(original.path, original.type, original.sourceId)
+            return if (persist(merged, directory)) {
+                ReplaceResult(ReplaceStatus.SUCCESS)
+            } else {
+                ReplaceResult(ReplaceStatus.FAILED)
+            }
+        }
+
+        var temp: File? = null
+        var backup: File? = null
+        var placedTarget: File? = null
+        try {
+            // 所选文件已在托管目录里又不属于任何站源（手动放进去还没同步）：原地认领，
+            // 不复制出副本，免得下次目录同步把原文件当新增再登记一条。
+            val adoptFile = resolvedPath?.let(::File)?.takeIf {
+                // 只认领目录直属文件：子目录里的文件目录同步扫不到，认领后会被同步当已删除移除。
+                it.isFile && it.parentFile?.let { parent -> canonicalPathOf(parent) } == directoryCanonical
+            }
+            val target: File
+            if (adoptFile != null) {
+                target = adoptFile
+            } else {
+                val staging = File.createTempFile(".replace-", ".tmp", directory)
+                temp = staging
+                val stream = context.contentResolver.openInputStream(uri)
+                    ?: return ReplaceResult(ReplaceStatus.INVALID_FILE)
+                stream.use { staging.outputStream().use(it::copyTo) }
+                // 无来源标识的旧记录：同名同内容即同一文件，已被另一条占用则拒绝（口径同导入去重）。
+                val legacyConflict = current.firstOrNull { other ->
+                    if (other.id == original.id || other.sourceId != null || other.path.isBlank()) {
+                        false
+                    } else {
+                        val file = File(other.path)
+                        file.name.equals(display, ignoreCase = true) && file.isFile &&
+                            file.length() == staging.length() &&
+                            MD5.getFileMd5(file).let { it.isNotEmpty() && it == MD5.getFileMd5(staging) }
+                    }
+                }
+                if (legacyConflict != null) {
+                    return ReplaceResult(ReplaceStatus.IN_USE, legacyConflict.name)
+                }
+                target = if (display.equals(oldFile.name, ignoreCase = true) &&
+                    isInside(oldCanonical, directoryCanonical)
+                ) {
+                    // 新旧同名：覆盖自己那份文件，路径不变。
+                    oldFile
+                } else {
+                    File(directory, uniqueFileName(directory, display))
+                }
+                if (target == oldFile && oldFile.isFile) {
+                    val saved = File.createTempFile(".replace-backup-", ".tmp", directory)
+                    backup = saved
+                    saved.delete()
+                    if (!oldFile.renameTo(saved)) return ReplaceResult(ReplaceStatus.FAILED)
+                }
+                Files.move(
+                    staging.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+                temp = null
+                placedTarget = target
+            }
+            val merged = mergedWith(target.absolutePath, ext, sourceId)
+            if (!persist(merged, directory)) {
+                placedTarget?.delete()
+                placedTarget = null
+                val saved = backup
+                if (saved != null && saved.isFile && saved.renameTo(oldFile)) backup = null
+                return ReplaceResult(ReplaceStatus.FAILED)
+            }
+            backup?.delete()
+            backup = null
+            if (target.absolutePath != original.path) {
+                deleteManagedScriptFile(original, merged, directory)
+            }
+            return ReplaceResult(ReplaceStatus.SUCCESS)
+        } catch (_: Exception) {
+            placedTarget?.delete()
+            val saved = backup
+            if (saved != null && saved.isFile && !oldFile.exists() && saved.renameTo(oldFile)) {
+                backup = null
+            }
+            return ReplaceResult(ReplaceStatus.FAILED)
+        } finally {
+            temp?.delete()
+            // 旧文件已恢复/已成功替换才清备份；恢复失败时留着备份文件，别把旧内容也删掉。
+            if (oldFile.exists()) backup?.delete()
+        }
     }
 
     @Synchronized

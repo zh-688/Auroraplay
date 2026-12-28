@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.AppDialogOptionRow
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 
 import androidx.compose.foundation.background
@@ -9,6 +10,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -331,8 +333,10 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
             title = { Text("${surface.label}显示位置", color = scheme.onSurface) },
             text = {
                 Column {
+                    // 同主题页：BaseThemeOverlay 内 settingsAccent() 即 primary，
+                    // 共享行 primary 选中底/对勾与原逻辑同色，不额外撞壁纸
                     PlaybackPrefs.ParamsOsdPosition.entries.forEachIndexed { index, position ->
-                        SettingsRadioRow(
+                        AppDialogOptionRow(
                             title = position.label,
                             selected = PlaybackPrefs.paramsOsdPosition(surface) == position,
                             divider = index != PlaybackPrefs.ParamsOsdPosition.entries.lastIndex,
@@ -346,7 +350,11 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showPositionPicker = false }) { Text("取消") }
+                // 取消单按钮右下紧凑（AppAlertDialog 已右对齐），只收内边距不缩触控区
+                TextButton(
+                    onClick = { showPositionPicker = false },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                ) { Text("取消") }
             },
         )
     }

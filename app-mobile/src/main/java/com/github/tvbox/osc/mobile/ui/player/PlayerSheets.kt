@@ -234,6 +234,8 @@ internal fun PlayerSheets(
             }
             val viewingTrack = viewing
             if (viewingTrack != null) {
+                // 控件在标题行、列表在内容区，状态上提到这一层共用；换一条字幕重新建
+                val contentState = remember(viewingTrack.first.url) { SubtitleContentState() }
                 PlayerPanel(
                     title = "字幕内容",
                     subtitle = viewingTrack.first.label.ifBlank { if (viewingTrack.second) "副字幕" else "外挂字幕" },
@@ -242,8 +244,10 @@ internal fun PlayerSheets(
                     visible = visible,
                     onBack = { viewing = null },
                     onDismiss = onDismiss,
+                    headerActions = { SubtitleContentHeaderActions(contentState) },
+                    headerActionsExpanded = contentState.searchExpanded,
                 ) {
-                    SubtitleContentList(session = session, track = viewingTrack.first, secondary = viewingTrack.second)
+                    SubtitleContentList(session = session, track = viewingTrack.first, secondary = viewingTrack.second, state = contentState)
                 }
             } else PlayerPanel(
                 title = "字幕",

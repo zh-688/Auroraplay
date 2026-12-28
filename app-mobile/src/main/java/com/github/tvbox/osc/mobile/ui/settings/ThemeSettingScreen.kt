@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
+import com.github.tvbox.osc.mobile.ui.anim.AppDialogOptionRow
 import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.ui.AppToast
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -440,10 +442,12 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                 title = { Text("${scene?.title}动画", color = scheme.onSurface) },
                 text = {
                     Column {
+                        // 弹窗在 BaseThemeOverlay 内，settingsAccent() 本就退化为 primary，
+                        // 共享行用 primary 选中底/对勾与原逻辑同色，不额外撞壁纸
                         SceneMotion.entries.forEachIndexed { index, style ->
-                            SettingsRadioRow(
+                            AppDialogOptionRow(
                                 title = style.label,
-                                subtitle = style.hint,
+                                description = style.hint,
                                 selected = scene?.let { config.sceneMotion[it] } == style,
                                 divider = index != SceneMotion.entries.lastIndex,
                                 onClick = {
@@ -457,7 +461,11 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { scenePicker = null }) { Text("取消") }
+                    // 取消单按钮右下紧凑（AppAlertDialog 已右对齐），只收内边距不缩触控区
+                    TextButton(
+                        onClick = { scenePicker = null },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    ) { Text("取消") }
                 },
             )
     }

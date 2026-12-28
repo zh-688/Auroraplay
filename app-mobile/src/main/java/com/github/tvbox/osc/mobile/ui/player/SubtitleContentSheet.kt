@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,10 +32,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,11 +49,111 @@ import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.data.ExternalSubtitle
 import com.github.tvbox.osc.mobile.data.HawkKeys
 import com.orhanobut.hawk.Hawk
-import kotlinx.coroutines.launch
 import com.github.tvbox.osc.subtitle.SubtitleLoadSuccessResult
 import com.github.tvbox.osc.subtitle.SubtitleLoader
 
 private data class SubtitleCueLine(val startMs: Long, val endMs: Long, val text: String)
+
+/**
+ * 字幕内容页状态上提：自动定位/定位当前/搜索控件在面板标题行最右侧，
+ * 列表在内容区，两处共用这一份状态（横屏抽屉/竖屏底栏/详情内嵌同一标题行）。
+ * [currentIndex] 由列表回写（定位按钮是否可用），[locateRequests] 是点「定位当前」
+ * 的计数，列表监听它滚动；其余字段标题行直接读写。
+ */
+internal class SubtitleContentState {
+    var query by mutableStateOf("")
+    var searchExpanded by mutableStateOf(false)
+    var autoLocate by mutableStateOf(Hawk.get(HawkKeys.SUB_CONTENT_AUTO_LOCATE, true))
+    var currentIndex by mutableStateOf(-1)
+    var locateRequests by mutableStateOf(0)
+        private set
+
+    fun setAutoLocate(value: Boolean) {
+        autoLocate = value
+        Hawk.put(HawkKeys.SUB_CONTENT_AUTO_LOCATE, value)
+    }
+
+    fun requestLocate() {
+        locateRequests++
+    }
+
+    /** 清空并关闭搜索：恢复标题与右侧控件，列表回到全量 */
+    fun closeSearch() {
+        query = ""
+        searchExpanded = false
+    }
+}
+
+/**
+ * 标题行最右侧控件：自动定位开关 +「定位当前」+ 搜索图标（最右），触控均 ≥40dp。
+ * 点搜索后输入框在标题行展开占满可用宽（标题让位由 PlayerPanel 处理）并自动聚焦，
+ * 清空/关闭恢复。颜色全走 MaterialTheme：浮层是固定深色 scheme，详情内嵌跟随主题。
+ */
+@Composable
+internal fun RowScope.SubtitleContentHeaderActions(state: SubtitleContentState) {
+    val searchFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(state.searchExpanded) {
+        if (state.searchExpanded) {
+            runCatching { searchFocus.requestFocus() }
+            keyboard?.show()
+        }
+    }
+    if (state.searchExpanded) {
+        OutlinedTextField(
+            value = state.query,
+            onValueChange = { state.query = it },
+            singleLine = true,
+            placeholder = { Text("搜索字幕内容", fontSize = 13.sp) },
+            trailingIcon = {
+                IconButton(
+                    onClick = {
+                        state.closeSearch()
+                        keyboard?.hide()
+                    },
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.Clear,
+                        contentDescription = "清空并关闭搜索",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            },
+            modifier = Modifier.weight(1f).height(48.dp).focusRequester(searchFocus),
+        )
+    } else {
+        Switch(
+            checked = state.autoLocate,
+            onCheckedChange = { state.setAutoLocate(it) },
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+            ),
+            // 约束到 40dp 高：触控仍 ≥40dp，又不把标题行撑高（默认最小触控 48dp）
+            modifier = Modifier.height(40.dp),
+        )
+        Spacer(Modifier.width(2.dp))
+        Text("自动定位", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+        TextButton(
+            onClick = { state.requestLocate() },
+            enabled = state.currentIndex >= 0,
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+            modifier = Modifier.height(40.dp),
+        ) { Text("定位当前", fontSize = 12.sp) }
+        IconButton(
+            onClick = { state.searchExpanded = true },
+            modifier = Modifier.size(40.dp),
+        ) {
+            Icon(
+                Icons.Rounded.Search,
+                contentDescription = "搜索字幕内容",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
 
 /**
  * 字幕全文查看：外挂/在线文本字幕整表（时间 + 文本），可搜索、点条目跳转，
@@ -65,14 +167,10 @@ internal fun SubtitleContentList(
     session: PlayerSession,
     track: ExternalSubtitle,
     secondary: Boolean,
+    state: SubtitleContentState,
 ) {
     var cues by remember(track.url) { mutableStateOf<List<SubtitleCueLine>?>(null) }
     var failed by remember(track.url) { mutableStateOf(false) }
-    var query by remember(track.url) { mutableStateOf("") }
-    var searchExpanded by remember(track.url) { mutableStateOf(false) }
-    var autoLocate by remember {
-        mutableStateOf(Hawk.get(HawkKeys.SUB_CONTENT_AUTO_LOCATE, true))
-    }
     LaunchedEffect(track.url) {
         SubtitleLoader.loadSubtitle(track.url, object : SubtitleLoader.Callback {
             override fun onSuccess(result: SubtitleLoadSuccessResult?) {
@@ -102,102 +200,30 @@ internal fun SubtitleContentList(
     val delay = if (secondary) session.secondarySubtitleDelay else session.subtitleDelay
     val position = session.position
     val all = cues.orEmpty()
-    val shown = remember(all, query) {
-        if (query.isBlank()) all else all.filter { it.text.contains(query.trim(), ignoreCase = true) }
+    val shown = remember(all, state.query) {
+        if (state.query.isBlank()) all else all.filter { it.text.contains(state.query.trim(), ignoreCase = true) }
     }
     val currentIndex = shown.indexOfFirst {
         position in (it.startMs + delay)..(it.endMs + delay).coerceAtLeast(it.startMs + delay)
     }
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
+    // 当前句回写给标题行：「定位当前」是否可用与它一致
+    SideEffect { state.currentIndex = currentIndex }
     // 自动定位开且未展开搜索时跟随当前句（打开、当前句变化、关搜索、重新打开开关都会定位）；
     // 开关关或搜索中不自动滚，手动滑不会被下一句拽回去，高亮与点行跳转不受影响
-    LaunchedEffect(currentIndex, autoLocate, searchExpanded) {
-        if (autoLocate && !searchExpanded && currentIndex >= 0) {
+    LaunchedEffect(currentIndex, state.autoLocate, state.searchExpanded) {
+        if (state.autoLocate && !state.searchExpanded && currentIndex >= 0) {
             listState.animateScrollToItem((currentIndex - 2).coerceAtLeast(0))
         }
     }
-    val searchFocus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(searchExpanded) {
-        if (searchExpanded) {
-            runCatching { searchFocus.requestFocus() }
-            keyboard?.show()
+    // 标题行点「定位当前」：计数变化时滚到当前句（搜索中列表是过滤结果，同样定位）
+    LaunchedEffect(state.locateRequests) {
+        if (state.locateRequests > 0 && currentIndex >= 0) {
+            listState.animateScrollToItem((currentIndex - 2).coerceAtLeast(0))
         }
     }
+    // 控件已移到标题行，列表直接顶到标题行下方，省一行
     Column(Modifier.fillMaxSize()) {
-        // 顶部一行：左自动定位开关，右「定位当前」+ 搜索图标（最右）；
-        // 点搜索展开输入框占满整行，清空/关闭收起并恢复全量
-        if (searchExpanded) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    placeholder = { Text("搜索字幕内容", fontSize = 13.sp) },
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                query = ""
-                                searchExpanded = false
-                                keyboard?.hide()
-                            },
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Icon(
-                                Icons.Rounded.Clear,
-                                contentDescription = "清空并关闭搜索",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    },
-                    modifier = Modifier.weight(1f).height(48.dp).focusRequester(searchFocus),
-                )
-            }
-        } else {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Switch(
-                    checked = autoLocate,
-                    onCheckedChange = {
-                        autoLocate = it
-                        Hawk.put(HawkKeys.SUB_CONTENT_AUTO_LOCATE, it)
-                    },
-                    colors = SwitchDefaults.colors(
-                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    ),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("自动定位", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.weight(1f))
-                TextButton(
-                    onClick = {
-                        if (currentIndex >= 0) scope.launch {
-                            listState.animateScrollToItem((currentIndex - 2).coerceAtLeast(0))
-                        }
-                    },
-                    enabled = currentIndex >= 0,
-                    modifier = Modifier.height(40.dp),
-                ) { Text("定位当前", fontSize = 12.sp) }
-                IconButton(
-                    onClick = { searchExpanded = true },
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(
-                        Icons.Rounded.Search,
-                        contentDescription = "搜索字幕内容",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
         when {
             failed -> Text(
                 "这条字幕读不出内容，换一条试试",
@@ -209,7 +235,7 @@ internal fun SubtitleContentList(
                 CircularProgressIndicator()
             }
             shown.isEmpty() -> Text(
-                "没搜到包含「$query」的句子",
+                "没搜到包含「${state.query}」的句子",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),

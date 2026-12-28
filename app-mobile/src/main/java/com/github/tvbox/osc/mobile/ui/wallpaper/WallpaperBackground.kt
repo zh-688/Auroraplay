@@ -151,7 +151,8 @@ private fun NetworkWallpaperImage(url: String, blur: Float, fit: ContentScale = 
 
 /**
  * 壁纸主题覆写：内容区 surface 全系透明，卡片浮在壁纸上，靠 outlineVariant 细描边分层，文字/图标随深浅切换。
- * 弹窗/输入框等需要实底的组件用 [BaseThemeOverlay] 恢复原主题。
+ * 弹窗/输入框用 [BaseThemeOverlay] 恢复原主题（文字明暗随主题）；弹窗容器在此
+ * 之上叠高不透明度玻璃底（appDialogGlass 复合 [wallpaperGlassBrush]），不是纯实底。
  */
 private fun wallpaperScheme(
     base: ColorScheme,
@@ -183,7 +184,8 @@ private fun wallpaperScheme(
 val LocalWallpaperBaseScheme = androidx.compose.runtime.staticCompositionLocalOf<ColorScheme?> { null }
 
 /**
- * 恢复壁纸外的原主题：弹窗/输入框等需要实底可读的组件包这层；
+ * 恢复壁纸外的原主题：弹窗/输入框等需要主题文字可读的组件包这层；
+ * 弹窗容器玻璃底在 overlay 内叠加（见 appDialogGlass），overlay 本身不画底。
  * 无壁纸时原样透传。
  */
 @Composable

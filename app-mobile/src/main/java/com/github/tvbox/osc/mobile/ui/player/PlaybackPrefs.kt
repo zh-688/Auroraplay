@@ -260,6 +260,9 @@ object PlaybackPrefs {
         RESOLUTION("resolution", "分辨率", true),
         FRAME_RATE("frame_rate", "帧率", true),
         BITRATE("bitrate", "码率", true),
+        // 单独码率默认关：声明值优先，混流无分离声明时按轨实测兜底，都没有显示未知
+        VIDEO_BITRATE("video_bitrate", "视频码率", false),
+        AUDIO_BITRATE("audio_bitrate", "音频码率", false),
         VIDEO_CODEC("video_codec", "视频编码", true),
         DECODE_MODE("decode_mode", "解码方式", true),
         AUDIO_CODEC("audio_codec", "音频编码", false),
@@ -334,7 +337,7 @@ object PlaybackPrefs {
         Hawk.put(KEY_PARAMS_TRAFFIC_MIGRATED, true)
     }
 
-    /** 播放参数各行顺序，与逐行开关独立保存；没存过用旧单套顺序播种，新行自动补入（本次流量补在网速后，其余末尾） */
+    /** 播放参数各行顺序，与逐行开关独立保存；没存过用旧单套顺序播种，新行自动补入（本次流量补在网速后、视频/音频码率补在码率后，其余末尾） */
     private fun loadParamsOrder(surface: ParamsSurface): List<ParamRow> {
         val raw = Hawk.get<String?>(keyParamsOrder(surface), null)
             ?: Hawk.get(KEY_PARAMS_ORDER, "")
@@ -345,7 +348,14 @@ object PlaybackPrefs {
             val withTraffic = if (ParamRow.TRAFFIC in missing && ParamRow.NETWORK in saved) {
                 saved.toMutableList().apply { add(indexOf(ParamRow.NETWORK) + 1, ParamRow.TRAFFIC) }
             } else saved
-            withTraffic + missing.filter { it !in withTraffic }
+            val missingBitrates = listOf(ParamRow.VIDEO_BITRATE, ParamRow.AUDIO_BITRATE)
+                .filter { it in missing }
+            val withBitrates = if (missingBitrates.isNotEmpty() && ParamRow.BITRATE in withTraffic) {
+                withTraffic.toMutableList().apply {
+                    addAll(indexOf(ParamRow.BITRATE) + 1, missingBitrates)
+                }
+            } else withTraffic
+            withBitrates + missing.filter { it !in withBitrates }
         }
     }
 
