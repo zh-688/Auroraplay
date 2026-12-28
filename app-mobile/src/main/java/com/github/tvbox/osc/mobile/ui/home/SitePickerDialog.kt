@@ -490,6 +490,7 @@ private fun SiteQuickActionRow(
     tint: Color,
     onClick: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
