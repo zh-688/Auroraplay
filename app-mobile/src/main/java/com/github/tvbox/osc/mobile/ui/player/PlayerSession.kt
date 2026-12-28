@@ -1988,16 +1988,24 @@ class PlayerSession(context: Context) {
         values["traffic"] = formatTrafficBytes(sessionTrafficBytes)
         // 视频/音频单独码率：分离声明值优先；混流源无分离声明时用内核同名键的
         // 按轨实测兜底（内核负责标注「实测」），都没有显示未知，绝不估算，
-        // 也不拿总码率拆分冒充单轨。两行都关时不取实际轨格式，零额外开销。
-        if (PlaybackPrefs.paramRowVisible(surface, PlaybackPrefs.ParamRow.VIDEO_BITRATE)) {
-            values["video_bitrate"] = declaredTrackBitrateLabel(
-                exoPlayer?.actualTrackFormat(C.TRACK_TYPE_VIDEO), video = true,
-            ) ?: exo["video_bitrate"]?.takeIf { it.isNotBlank() } ?: "未知"
-        }
-        if (PlaybackPrefs.paramRowVisible(surface, PlaybackPrefs.ParamRow.AUDIO_BITRATE)) {
-            values["audio_bitrate"] = declaredTrackBitrateLabel(
-                exoPlayer?.actualTrackFormat(C.TRACK_TYPE_AUDIO), video = false,
-            ) ?: exo["audio_bitrate"]?.takeIf { it.isNotBlank() } ?: "未知"
+        // 也不拿总码率拆分冒充单轨。判断声明是否分离要看另一轨（见
+        // declaredTrackBitrateLabel），所以任一行开着就两轨格式一起取；
+        // 两行都关时不取，零额外开销。
+        val showVideoBitrate = PlaybackPrefs.paramRowVisible(surface, PlaybackPrefs.ParamRow.VIDEO_BITRATE)
+        val showAudioBitrate = PlaybackPrefs.paramRowVisible(surface, PlaybackPrefs.ParamRow.AUDIO_BITRATE)
+        if (showVideoBitrate || showAudioBitrate) {
+            val videoFormat = exoPlayer?.actualTrackFormat(C.TRACK_TYPE_VIDEO)
+            val audioFormat = exoPlayer?.actualTrackFormat(C.TRACK_TYPE_AUDIO)
+            if (showVideoBitrate) {
+                values["video_bitrate"] = declaredTrackBitrateLabel(
+                    videoFormat, video = true, otherFormat = audioFormat,
+                ) ?: exo["video_bitrate"]?.takeIf { it.isNotBlank() } ?: "未知"
+            }
+            if (showAudioBitrate) {
+                values["audio_bitrate"] = declaredTrackBitrateLabel(
+                    audioFormat, video = false, otherFormat = videoFormat,
+                ) ?: exo["audio_bitrate"]?.takeIf { it.isNotBlank() } ?: "未知"
+            }
         }
         values["position"] = "${formatTime(position)}/${formatTime(duration)}"
         values["speed"] = formatSpeedLabel(speed)
@@ -2016,14 +2024,18 @@ class PlayerSession(context: Context) {
 
     /**
      * 单轨声明码率标签，无分离声明返回 null（交给按轨实测/未知兜底）。
-     * 混流源的实际轨格式是 variant 格式，同时带视频与音频信息，其
-     * bitrate/averageBitrate 是音视频总声明（BANDWIDTH/AVERAGE-BANDWIDTH），
-     * 拆不开，不能冒充单轨声明；格式与轨类型对不上（如下游兜底把 variant
-     * 格式当音轨格式返回）同样不认。只有分离表示（DASH 音/视频 Representation、
-     * 独立音轨、渐进式文件单轨格式）的声明才是单轨声明。
+     * 混流源的 variant 格式 bitrate/averageBitrate 是音视频总声明
+     * （BANDWIDTH/AVERAGE-BANDWIDTH），拆不开，不能冒充单轨声明。麻烦在
+     * variant 格式映射回视轨后往往只剩视频字段（分辨率/视频编码），音频字段
+     * 被剥掉，看着像纯视频格式，光看本轨分不出来——所以要结合另一轨判断：
+     * 另一轨存在却没有自己的声明码率时，本轨声明无法证明是单轨的（混流总和
+     * 正是这个形态：视频 401 Kbps = 总码率、音频无声明），不认，改走实测。
+     * HLS 的 BANDWIDTH 按规范含音频，独立音轨时也含，不认视频声明。
+     * 只有分离表示（DASH 音/视频 Representation 各有声明、独立音轨声明、
+     * 无另一轨的单轨文件）的声明才是单轨声明；宁可实测，不拿总和冒充。
      * 格式与视轨名码率标签一致：≥1 Mbps 显示两位小数 Mbps，其余整数 Kbps。
      */
-    private fun declaredTrackBitrateLabel(format: Format?, video: Boolean): String? {
+    private fun declaredTrackBitrateLabel(format: Format?, video: Boolean, otherFormat: Format?): String? {
         if (format == null) return null
         val codecs = format.codecs.orEmpty().lowercase(java.util.Locale.ROOT)
         val hasVideo = (format.width > 0 && format.height > 0) ||
@@ -2037,6 +2049,17 @@ class PlayerSession(context: Context) {
         if (!video && !hasAudio) return null
         val bitrate = if (format.bitrate > 0) format.bitrate else format.averageBitrate
         if (bitrate <= 0) return null
+        if (otherFormat != null) {
+            val otherBitrate = if (otherFormat.bitrate > 0) otherFormat.bitrate else otherFormat.averageBitrate
+            if (video) {
+                val container = format.containerMimeType.orEmpty().lowercase(java.util.Locale.ROOT)
+                if ("mpegurl" in container) return null
+                if (otherBitrate <= 0 || otherBitrate == bitrate) return null
+            } else if (otherBitrate > 0 && bitrate == otherBitrate) {
+                // 音频声明与视频声明一模一样，只能是总和被复制到了音轨格式上，不认
+                return null
+            }
+        }
         return if (bitrate >= 1_000_000) {
             "%.2f Mbps".format(java.util.Locale.ROOT, bitrate / 1_000_000.0)
         } else {
