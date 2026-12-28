@@ -552,7 +552,7 @@ private fun PreviewSwitch(label: String, on: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .clip(shape)
             .background(if (on) accent.copy(alpha = 0.12f) else settingsIdleFill())
-            .border(AppStroke, if (on) accent.copy(alpha = 0.4f) else Color.Transparent, shape)
+            .border(if (on) 1.5.dp else AppStroke, if (on) accent else scheme.outlineVariant, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
     )

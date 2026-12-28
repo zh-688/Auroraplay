@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -343,8 +344,10 @@ fun AppDialog(
 }
 
 /**
- * M3 AlertDialog 的统一动画版，紧凑版式：宽统一 appDialogWidth（左右 24dp、上限 360dp）、圆角 20dp、内边距左右 16dp/上 20dp/下 12dp、图标居中（有图标时标题居中）、
- * 图标→标题 12dp、标题→正文 8dp、正文→按钮 8dp、按钮靠右间距 8dp；标题左缩进 12dp 与选项文字对齐；
+ * M3 AlertDialog 的统一动画版，紧凑版式：宽统一 appDialogWidth（左右 24dp、上限 360dp）、圆角 20dp、内边距左右 16dp/上 16dp/下 8dp、图标居中（有图标时标题居中）、
+ * 图标→标题 12dp、标题→正文 8dp、正文→按钮 4dp、按钮靠右间距 8dp；标题左缩进 12dp 与选项文字对齐；
+ * 上下留空按字形算对称：标题字形距顶约 19dp，按钮最小触控高收 40dp 后按钮字形距底约 18dp
+ * （原上 20/下 12 加按钮 48dp 触控高，底部字形距底约 33dp，截图实测上下明显不一样）；
  * 标题 18sp 半粗、正文 bodyMedium。容器玻璃底（见 appDialogGlass）：默认实底
  * surfaceContainerHigh，调用方显式传的 containerColor（如 surface）作玻璃的
  * 主题底色——壁纸下叠页面玻璃渐变+细描边透出压暗壁纸，无壁纸即该色实底，
@@ -379,8 +382,8 @@ fun AppAlertDialog(
                             shape = RoundedCornerShape(AppRadius.Lg),
                             borderFallback = scheme.outlineVariant,
                         )
-                        // 紧凑内边距：左右 16dp、上 20dp、下 12dp（24dp 实测太空、整块发笨）
-                        .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
+                        // 紧凑内边距：左右 16dp、上 16dp、下 8dp（配合按钮 40dp 触控高，上下字形留空对称）
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
                 ) {
                     if (icon != null) {
                         CompositionLocalProvider(LocalContentColor provides scheme.secondary) {
@@ -419,17 +422,20 @@ fun AppAlertDialog(
                             }
                         }
                     }
-                    if (icon != null || title != null || text != null) Spacer(Modifier.height(8.dp))
-                    // 取消/确认仍右下排布，仅间距收紧；按钮本体由调用方给，不改其触控区
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        if (dismissButton != null) {
-                            dismissButton()
-                            Spacer(Modifier.width(8.dp))
+                    if (icon != null || title != null || text != null) Spacer(Modifier.height(4.dp))
+                    // 取消/确认仍右下排布；按钮最小触控高收 40dp（默认 48dp 把底部撑空，
+                    // 与顶部留空明显不对称），40dp 仍是常用触控下限
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            if (dismissButton != null) {
+                                dismissButton()
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            confirmButton()
                         }
-                        confirmButton()
                     }
                 }
             }
@@ -439,8 +445,9 @@ fun AppAlertDialog(
 
 /**
  * 选择类弹窗的统一选项行：紧凑行高约 49dp（触控不低于 48dp），标题 15.5sp、
- * 说明 12.5sp 次级色；每项一圈描边围住（未选淡描边），选中行主色描边+高亮底 14dp 圆角 + 同色对勾、标题半粗，
- * 未选中透明底。不画行间横线：横线与选项圈上下贴在一起重合显杂乱
+ * 说明 12.5sp；每项一圈描边围住，照海报网格弹层样式——线条粗亮：选中 1.5dp 主色圈+
+ * primaryContainer 高亮底+标题/说明变主色+同色对勾，未选 1dp outlineVariant 全亮圈+surface 底。
+ * 不画行间横线：横线与选项圈上下贴在一起重合显杂乱
  *（二级页动画弹窗实测），行间靠 6dp 间距分层。[divider] 参数保留兼容旧调用，
  * 不再绘制。颜色全走当前主题（弹窗内即 DialogGlassOverlay
  * 壁纸玻璃配色），明暗自适应。供各选择弹窗/弹层接入，替代各自手写的行。
@@ -461,12 +468,11 @@ fun AppDialogOptionRow(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clip(AppDialogOptionShape)
-                // M3 选中态只用色调底分层，不再叠描边方框（线框叠加显杂乱）
-                .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
-                // 每项一圈描边围住：未选淡描边，选中主色描边+高亮底
+                // 照海报网格弹层：选中高亮底，未选 surface 底，每项一圈粗亮描边围住
+                .background(if (selected) scheme.primaryContainer else scheme.surface)
                 .border(
-                    width = 1.dp,
-                    color = if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.55f),
+                    width = if (selected) 1.5.dp else 1.dp,
+                    color = if (selected) scheme.primary else scheme.outlineVariant,
                     shape = AppDialogOptionShape,
                 )
                 .pressClickable(pressedScale = 0.99f, onClick = onClick)
@@ -479,7 +485,8 @@ fun AppDialogOptionRow(
                     fontSize = AppType.Title,
                     lineHeight = 19.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = scheme.onSurface,
+                    // 选中字体变主色（同海报网格弹层）
+                    color = if (selected) scheme.primary else scheme.onSurface,
                 )
                 if (description != null) {
                     Spacer(Modifier.height(1.dp))
@@ -487,7 +494,7 @@ fun AppDialogOptionRow(
                         description,
                         fontSize = AppType.BodySmall,
                         lineHeight = 15.sp,
-                        color = scheme.onSurfaceVariant,
+                        color = if (selected) scheme.primary.copy(alpha = 0.75f) else scheme.onSurfaceVariant,
                     )
                 }
             }

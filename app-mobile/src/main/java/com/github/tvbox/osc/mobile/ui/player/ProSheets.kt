@@ -160,9 +160,16 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier, large: B
     Row(
         modifier
             .fillMaxWidth()
+            // 每项一圈粗亮描边围住（照海报网格弹层），项间 4dp 间距圈不贴
+            .padding(2.dp)
             .heightIn(min = if (large) 50.dp else 44.dp)
-            .clip(RoundedCornerShape(if (large) AppRadius.Md else AppRadius.Md))
-            .background(if (item.selected) selectedColor.copy(alpha = 0.13f) else Color.Transparent)
+            .clip(RoundedCornerShape(AppRadius.Md))
+            .background(if (item.selected) selectedColor.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.06f))
+            .border(
+                width = if (item.selected) 1.5.dp else 1.dp,
+                color = if (item.selected) selectedColor else Color.White.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(AppRadius.Md),
+            )
             .clickable { item.onClick() }
             .padding(
                 start = if (large) 14.dp else 12.dp,

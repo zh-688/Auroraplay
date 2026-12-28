@@ -514,8 +514,9 @@ private fun SourceRail(state: SearchUiState, vm: SearchViewModel, modifier: Modi
                         .clip(RoundedCornerShape(AppRadius.Md))
                         .background(bg)
                         .border(
-                            AppStroke,
-                            if (selected) scheme.primary.copy(alpha = 0.55f) else Color.Transparent,
+                            if (selected) 1.5.dp else AppStroke,
+                            if (selected) scheme.primary
+                            else wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.55f)),
                             RoundedCornerShape(AppRadius.Md),
                         )
                         .clickable { vm.selectTab(index) }
@@ -536,7 +537,8 @@ private fun SourceRail(state: SearchUiState, vm: SearchViewModel, modifier: Modi
                             fontSize = AppType.Body,
                             lineHeight = 18.sp,
                             fontWeight = if (selected || isAll) FontWeight.SemiBold else FontWeight.Normal,
-                            color = fg,
+                            // 选中字体变主色
+                            color = if (selected) scheme.primary else fg,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -949,7 +951,7 @@ private fun SourceTopBar(state: SearchUiState, vm: SearchViewModel, modifier: Mo
                             if (selected) scheme.primaryContainer else scheme.surfaceVariant.copy(alpha = 0.3f),
                         )
                         .border(
-                            if (selected) BorderStroke(2.dp, scheme.primary) else BorderStroke(0.dp, Color.Transparent),
+                            if (selected) BorderStroke(1.5.dp, scheme.primary) else BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
                             RoundedCornerShape(AppRadius.Sm),
                         )
                         .clickable { vm.selectTab(index) }
@@ -961,7 +963,7 @@ private fun SourceTopBar(state: SearchUiState, vm: SearchViewModel, modifier: Mo
                         Icon(
                             Icons.Rounded.Layers,
                             contentDescription = null,
-                            tint = if (selected) scheme.onPrimaryContainer else scheme.primary,
+                            tint = scheme.primary,
                             modifier = Modifier.size(AppIcon.Sm),
                         )
                         Spacer(Modifier.width(4.dp))
@@ -970,7 +972,8 @@ private fun SourceTopBar(state: SearchUiState, vm: SearchViewModel, modifier: Mo
                         name,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (selected || isAll) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+                        // 选中字体变主色（同海报网格弹层）
+                        color = if (selected) scheme.primary else scheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -979,7 +982,7 @@ private fun SourceTopBar(state: SearchUiState, vm: SearchViewModel, modifier: Mo
                         Text(
                             "$count",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) scheme.onPrimaryContainer else scheme.primary,
+                            color = scheme.primary,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }

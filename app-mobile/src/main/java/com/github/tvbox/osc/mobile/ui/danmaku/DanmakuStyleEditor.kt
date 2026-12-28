@@ -849,8 +849,15 @@ private fun FontRow(font: DanmakuFont, selected: Boolean, onClick: () -> Unit, o
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(AppRadius.Sm))
-            .background(if (selected) accent.copy(alpha = 0.10f) else Color.Transparent)
+            // 每项一圈粗亮描边围住（照海报网格弹层），行间 6dp 间距圈不贴
+            .padding(vertical = 3.dp)
+            .clip(RoundedCornerShape(AppRadius.Md))
+            .background(if (selected) accent.copy(alpha = 0.14f) else scheme.surfaceContainerHighest.copy(alpha = 0.45f))
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) accent else scheme.outlineVariant,
+                shape = RoundedCornerShape(AppRadius.Md),
+            )
             .clickable(onClick = onClick)
             .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -867,7 +874,8 @@ private fun FontRow(font: DanmakuFont, selected: Boolean, onClick: () -> Unit, o
                 "弹幕字体 Aa 123 前方高能",
                 fontSize = 16.sp,
                 fontFamily = family,
-                color = scheme.onSurface,
+                // 选中字体变主色
+                color = if (selected) accent else scheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

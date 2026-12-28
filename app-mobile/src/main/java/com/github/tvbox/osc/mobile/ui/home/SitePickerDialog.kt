@@ -4,13 +4,9 @@ import androidx.compose.material.icons.rounded.Source
 
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
-import com.github.tvbox.osc.mobile.ui.theme.AppStroke
-
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
-
-import com.github.tvbox.osc.mobile.ui.theme.AppDividerAlpha
 
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 
@@ -61,7 +57,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerticalAlignTop
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -344,9 +339,9 @@ fun SitePickerDialog(
                     val landscape = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape
                     val listHeight = when {
                         shown.isEmpty() -> 96.dp
-                        manageMode -> (shown.size * 52 - 4).dp
+                        manageMode -> (shown.size * 54 - 6).dp
                         gridMode -> (((shown.size + if (landscape) 2 else 1) / if (landscape) 3 else 2) * 58 - 8).dp
-                        else -> (shown.size * 48).dp
+                        else -> (shown.size * 54 - 6).dp
                     }.coerceAtMost(minOf(380.dp, com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.58f, 0.62f)))
                     Box(Modifier.fillMaxWidth().height(listHeight)) {
                     when {
@@ -407,7 +402,7 @@ fun SitePickerDialog(
                     )
                 },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (!isFirst) {
                             SiteQuickActionRow(
                                 icon = Icons.Rounded.VerticalAlignTop,
@@ -430,10 +425,6 @@ fun SitePickerDialog(
                                 Hawk.put(HawkKeys.SOURCE_DIALOG_SELECTED_TAG, "")
                                 manageMode = true
                             },
-                        )
-                        HorizontalDivider(
-                            color = scheme.outlineVariant.copy(alpha = AppDividerAlpha),
-                            modifier = Modifier.padding(vertical = 4.dp),
                         )
                         SiteQuickActionRow(
                             icon = Icons.Rounded.DeleteOutline,
@@ -502,9 +493,12 @@ private fun SiteQuickActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(AppRadius.Sm))
+            .clip(RoundedCornerShape(AppRadius.Md))
+            // 快捷操作行同选择弹窗：每项一圈粗亮描边，不再横线分隔
+            .background(scheme.surface)
+            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(AppRadius.Md))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(AppIcon.Sm))
@@ -529,7 +523,7 @@ private fun SiteList(
         val index = sites.indexOfFirst { it.key == activeKey }
         if (index > 0) listState.scrollToItem(index - 1)
     }
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         items(sites, key = { it.key }) { site ->
             val selected = site.key == activeKey
             Row(
@@ -537,7 +531,13 @@ private fun SiteList(
                     .fillMaxWidth()
                     .height(48.dp)
                     .clip(AppDialogOptionShape)
-                    .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                    // 照海报网格弹层：每项一圈粗亮描边，选中高亮底+主色字
+                    .background(if (selected) scheme.primaryContainer else scheme.surface)
+                    .border(
+                        width = if (selected) 1.5.dp else 1.dp,
+                        color = if (selected) scheme.primary else scheme.outlineVariant,
+                        shape = AppDialogOptionShape,
+                    )
                     .combinedClickable(
                         onClick = { onPick(site.key) },
                         onLongClick = if (canManage) {
@@ -626,10 +626,10 @@ private fun SiteGrid(
                     .fillMaxWidth()
                     .height(50.dp)
                     .clip(AppDialogOptionShape)
-                    .background(if (selected) scheme.primary.copy(alpha = 0.12f) else scheme.surfaceVariant.copy(alpha = 0.3f))
+                    .background(if (selected) scheme.primaryContainer else scheme.surface)
                     .border(
-                        width = if (selected) 2.dp else 1.dp,
-                        color = if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.1f),
+                        width = if (selected) 1.5.dp else 1.dp,
+                        color = if (selected) scheme.primary else scheme.outlineVariant,
                         shape = AppDialogOptionShape,
                     )
                     .combinedClickable(
@@ -701,7 +701,7 @@ private fun ManageableSiteList(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         items(reorderState.workingItems, key = { it.key }) { site ->
             val selected = site.key == activeKey
@@ -725,18 +725,19 @@ private fun ManageableSiteList(
                     .background(
                         when {
                             dragging -> scheme.surfaceContainerHighest
-                            selected -> scheme.primary.copy(alpha = 0.12f)
-                            else -> scheme.surfaceVariant.copy(alpha = 0.35f)
+                            selected -> scheme.primaryContainer
+                            else -> scheme.surface
                         },
                     )
-                    .then(
-                        if (dragging || selected) {
-                            Modifier.border(
-                                width = if (dragging) 1.5.dp else 1.dp,
-                                color = scheme.primary.copy(alpha = if (dragging) 0.85f else 0.45f),
-                                shape = AppDialogOptionShape,
-                            )
-                        } else Modifier,
+                    // 每项一圈粗亮描边：拖拽/选中主色粗圈，未选 outlineVariant 全亮圈
+                    .border(
+                        width = if (dragging || selected) 1.5.dp else 1.dp,
+                        color = when {
+                            dragging -> scheme.primary.copy(alpha = 0.85f)
+                            selected -> scheme.primary
+                            else -> scheme.outlineVariant
+                        },
+                        shape = AppDialogOptionShape,
                     )
                     .padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -832,9 +833,11 @@ private fun TagChip(text: String, selected: Boolean, onClick: () -> Unit) {
         Modifier
             .height(36.dp)
             .clip(RoundedCornerShape(AppRadius.Md))
-            .background(if (selected) scheme.primaryContainer else scheme.surfaceVariant.copy(alpha = 0.5f))
-            .then(
-                if (selected) Modifier.border(AppStroke, scheme.primary, RoundedCornerShape(AppRadius.Md)) else Modifier,
+            .background(if (selected) scheme.primaryContainer else scheme.surface)
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) scheme.primary else scheme.outlineVariant,
+                shape = RoundedCornerShape(AppRadius.Md),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 4.dp),

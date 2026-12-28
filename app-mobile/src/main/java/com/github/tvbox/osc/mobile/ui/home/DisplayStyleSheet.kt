@@ -50,7 +50,7 @@ fun DisplayStyleSheet(
                     .fillMaxWidth()
                     .heightIn(max = com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.6f, 0.62f))
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
             ) {
                 ListDisplayStyle.entries.forEach { style ->
                     val isSelected = style == selected

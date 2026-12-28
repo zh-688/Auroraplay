@@ -77,7 +77,8 @@ fun ApiPickerDialog(
                         shape = RoundedCornerShape(AppRadius.Lg),
                         borderFallback = scheme.outlineVariant,
                     )
-                    .padding(20.dp),
+                    // 上下留空对称：标题行 40dp，字形距顶约 19dp；末项圈距底 16dp
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -117,14 +118,14 @@ fun ApiPickerDialog(
                         modifier = Modifier.padding(vertical = 20.dp),
                     )
                 } else {
-                    // 高度按条数定（行 52dp + 间距 4dp），上限 320dp 内滚动：
+                    // 高度按条数定（行 52dp + 间距 6dp），上限 320dp 内滚动：
                     // 只给 heightIn(max) 时滚动列会撑到上限，条数少时底部一大片空白
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .height(minOf(lines.size * 56 - 4, 320).dp)
+                            .height(minOf(lines.size * 58 - 6, 320).dp)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         lines.forEach { line ->
                             ApiPickerRow(
@@ -148,7 +149,13 @@ private fun ApiPickerRow(name: String, selected: Boolean, onClick: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clip(AppDialogOptionShape)
-            .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
+            // 照海报网格弹层：每项一圈粗亮描边，选中高亮底+主色字
+            .background(if (selected) scheme.primaryContainer else scheme.surface)
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) scheme.primary else scheme.outlineVariant,
+                shape = AppDialogOptionShape,
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -179,7 +186,7 @@ private fun ApiPickerRow(name: String, selected: Boolean, onClick: () -> Unit) {
         Text(
             text = name,
             fontSize = AppType.Title,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = if (selected) scheme.primary else scheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

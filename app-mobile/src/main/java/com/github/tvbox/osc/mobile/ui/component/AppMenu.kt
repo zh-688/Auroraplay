@@ -3,15 +3,18 @@ package com.github.tvbox.osc.mobile.ui.component
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.MenuItemColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -68,10 +71,10 @@ fun AppDropdownMenu(
 }
 
 /**
- * 统一菜单项：[selected] 时给 12dp 圆角底色块（左右各内缩 6dp，
- * 同 ProMenuPopover 容器 6dp 内边距+格子 12dp 圆角），文字加粗与否
- * 由调用方在 text 里给（选中项建议 SemiBold+主色）。[colors] 不传走
- * M3 默认，危险项（删除）等显式传色不受影响。
+ * 统一菜单项：每项一圈粗亮描边围住（照海报网格弹层），选中 1.5dp 主色圈+
+ * 高亮底+文字变主色，未选 1dp outlineVariant 全亮圈+surface 底；
+ * 项间 4dp 间距，圈与圈不贴。文字加粗与否由调用方在 text 里给。
+ * [colors] 不传走 M3 默认，危险项（删除）等显式传色不受影响。
  */
 @Composable
 fun AppDropdownMenuItem(
@@ -86,16 +89,22 @@ fun AppDropdownMenuItem(
 ) {
     val scheme = MaterialTheme.colorScheme
     DropdownMenuItem(
-        text = text,
-        onClick = onClick,
-        modifier = if (selected) {
-            modifier
-                .padding(horizontal = 4.dp)
-                .clip(RoundedCornerShape(AppRadius.Md))
-                .background(scheme.primary.copy(alpha = 0.12f))
-        } else {
-            modifier
+        text = {
+            // 选中字体变主色；调用方 text 里写死的颜色不受影响
+            CompositionLocalProvider(
+                LocalContentColor provides if (selected) scheme.primary else scheme.onSurface,
+            ) { text() }
         },
+        onClick = onClick,
+        modifier = modifier
+            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(AppRadius.Md))
+            .background(if (selected) scheme.primaryContainer else scheme.surface)
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) scheme.primary else scheme.outlineVariant,
+                shape = RoundedCornerShape(AppRadius.Md),
+            ),
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
         enabled = enabled,

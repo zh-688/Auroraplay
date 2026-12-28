@@ -512,6 +512,7 @@ private fun iconSourceLabel(icon: String, pool: List<NavigationItem>): String = 
 private fun RecentIconTile(ref: String, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val context = LocalContext.current
     val accent = settingsAccent()
+    val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(AppRadius.Sm)
     val file = remember(ref) { NavigationIconImages.fileOf(context, ref) }
     Box(
@@ -520,7 +521,7 @@ private fun RecentIconTile(ref: String, selected: Boolean, onClick: () -> Unit, 
             .testTag("navRecentIcon")
             .clip(shape)
             .background(if (selected) accent.copy(alpha = .14f) else settingsIdleFill())
-            .border(AppStroke, if (selected) accent else Color.Transparent, shape)
+            .border(if (selected) 1.5.dp else AppStroke, if (selected) accent else scheme.outlineVariant, shape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -553,7 +554,7 @@ private fun IconActionChip(label: String, selected: Boolean, enabled: Boolean = 
         modifier = Modifier
             .clip(shape)
             .background(if (selected) accent.copy(alpha = .12f) else settingsIdleFill())
-            .border(AppStroke, if (selected) accent.copy(alpha = .4f) else Color.Transparent, shape)
+            .border(if (selected) 1.5.dp else AppStroke, if (selected) accent else scheme.outlineVariant, shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     )
@@ -577,7 +578,7 @@ private fun IconGrid(pool: List<NavigationItem>, selected: String, onSelect: (St
                             .height(40.dp)
                             .clip(shape)
                             .background(if (on) accent.copy(alpha = .14f) else settingsIdleFill())
-                            .border(AppStroke, if (on) accent else Color.Transparent, shape)
+                            .border(if (on) 1.5.dp else AppStroke, if (on) accent else scheme.outlineVariant, shape)
                             .clickable { onSelect(ref) },
                         contentAlignment = Alignment.Center,
                     ) {

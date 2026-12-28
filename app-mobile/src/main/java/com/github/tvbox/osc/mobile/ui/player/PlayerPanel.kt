@@ -408,9 +408,19 @@ internal fun PanelRow(
     Row(
         Modifier
             .fillMaxWidth()
+            // 每项一圈粗亮描边围住（照海报网格弹层），行间 6dp 间距圈不贴
+            .padding(vertical = 3.dp)
             .heightIn(min = if (compact) 42.dp else 48.dp)
             .clip(RoundedCornerShape(AppRadius.Md))
-            .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
+            .background(
+                if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha)
+                else scheme.surfaceContainerHighest.copy(alpha = 0.35f),
+            )
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) scheme.primary else Color.White.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(AppRadius.Md),
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = if (compact) 7.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -453,16 +463,10 @@ internal fun PanelRow(
     }
 }
 
-/** 行间分隔线，克制一点 */
+/** 行间间隔：选项行自带一圈描边，不再画分隔线（线框重合显杂乱），只留 2dp 间隔 */
 @Composable
 internal fun PanelDivider() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp)
-            .height(1.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
-    )
+    Spacer(Modifier.height(2.dp))
 }
 
 @Composable

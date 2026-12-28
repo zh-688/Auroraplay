@@ -730,7 +730,7 @@ internal fun DanmakuSearchSheet(
                         Modifier
                             .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else scheme.surfaceContainerHighest)
-                            .border(1.dp, if (selected) scheme.primary else Color.Transparent, RoundedCornerShape(AppRadius.Md))
+                            .border(if (selected) 1.5.dp else 1.dp, if (selected) scheme.primary else Color.White.copy(alpha = 0.35f), RoundedCornerShape(AppRadius.Md))
                             .clickable {
                                 shellSource = source
                                 if (keyword.isNotBlank()) performSearch()
@@ -780,8 +780,8 @@ internal fun DanmakuSearchSheet(
                             .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else scheme.surfaceContainerHighest)
                             .border(
-                                1.5.dp,
-                                if (selected) scheme.primary else Color.Transparent,
+                                if (selected) 1.5.dp else 1.dp,
+                                if (selected) scheme.primary else Color.White.copy(alpha = 0.35f),
                                 RoundedCornerShape(AppRadius.Md),
                             )
                             .clickable {
@@ -831,7 +831,7 @@ internal fun DanmakuSearchSheet(
                         Modifier
                             .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else scheme.surfaceContainerHighest)
-                            .border(1.dp, if (selected) scheme.primary else Color.Transparent, RoundedCornerShape(AppRadius.Md))
+                            .border(if (selected) 1.5.dp else 1.dp, if (selected) scheme.primary else Color.White.copy(alpha = 0.35f), RoundedCornerShape(AppRadius.Md))
                             .clickable { selectedSource = source }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
@@ -1006,7 +1006,7 @@ private fun ShellTabChip(label: String, selected: Boolean, onClick: () -> Unit) 
         Modifier
             .clip(RoundedCornerShape(AppRadius.Md))
             .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else scheme.surfaceContainerHighest)
-            .border(1.dp, if (selected) scheme.primary else Color.Transparent, RoundedCornerShape(AppRadius.Md))
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) scheme.primary else Color.White.copy(alpha = 0.35f), RoundedCornerShape(AppRadius.Md))
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {

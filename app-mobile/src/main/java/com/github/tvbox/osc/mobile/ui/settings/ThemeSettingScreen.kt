@@ -904,8 +904,13 @@ private fun Swatch(
         Box(
             Modifier
                 .size(40.dp)
-                .then(if (selected) Modifier.border(2.dp, scheme.onSurface, CircleShape) else Modifier)
-                .padding(if (selected) 4.dp else 0.dp)
+                // 每颗色盘一圈描边围住：选中 2dp 主色粗圈，未选 1dp outlineVariant 亮圈
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) scheme.primary else scheme.outlineVariant,
+                    shape = CircleShape,
+                )
+                .padding(4.dp)
                 .clip(CircleShape)
                 .background(color),
             contentAlignment = Alignment.Center,
@@ -924,7 +929,8 @@ private fun Swatch(
             label,
             fontSize = AppType.Caption,
             lineHeight = 12.sp,
-            color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+            // 选中字体变主色
+            color = if (selected) scheme.primary else scheme.onSurfaceVariant,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
         )
@@ -946,6 +952,8 @@ private fun PickerSwatch(onClick: () -> Unit) {
         Box(
             Modifier
                 .size(40.dp)
+                .border(1.dp, scheme.outlineVariant, CircleShape)
+                .padding(4.dp)
                 .clip(CircleShape)
                 .background(Brush.sweepGradient(HueStops)),
             contentAlignment = Alignment.Center,
