@@ -16,7 +16,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
 /**
  * 全 App 统一的小下拉菜单（批次B）：五处 DropdownMenu 收口到这里，
@@ -24,10 +24,9 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
  * 底色块（主色 12% 透明，与选择弹窗 AppDialogOptionRow 选中底同值；
  * 播放器里是暖金 13%，非播放器面跟随主题主色）。
  * 容器与居中弹窗同款玻璃底（批次5补）：圆角 20dp、appDialogGlass
- * （surfaceContainerHigh 88% + 壁纸玻璃渐变 + 1dp 细描边，borderFallback
+ * （半透明罩透壁纸 + 玻璃渐变 + 1dp 细描边，borderFallback
  * outlineVariant），壁纸下透出壁纸、无壁纸即实底，明暗都走
- * BaseThemeOverlay 恢复的原主题（原先只有两处手动包，其余三处在壁纸下
- * 会吃到透明化色板，现统一）。
+ * DialogGlassOverlay 壁纸文字色。
  * 底色由 modifier 的玻璃复合绘制，DropdownMenu 的 containerColor 必须
  * 透明，否则实底盖住玻璃（同 AppAlertDialog 的 Surface 透明写法）；
  * 阴影同理挪到玻璃 clip 外层手绘 8dp，DropdownMenu 自带 shadowElevation
@@ -45,7 +44,7 @@ fun AppDropdownMenu(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    BaseThemeOverlay {
+    DialogGlassOverlay {
         val scheme = MaterialTheme.colorScheme
         val shape = RoundedCornerShape(20.dp)
         DropdownMenu(

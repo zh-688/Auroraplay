@@ -65,7 +65,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
 import com.github.tvbox.osc.mobile.ui.theme.isDarkTone
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -76,8 +76,7 @@ import kotlinx.coroutines.launch
  * AppMotion.sheetEnter/Exit 升起滑出、
  * 两段式挂载（先不可见挂载下一帧再 visible，关闭先播退出再回调卸载）。
  * 不用 ModalBottomSheet：Material 自带动画时长/遮罩变暗与 AppMotion 对不上，
- * 代价是没有下拉拖拽关闭。容器玻璃底（见 appDialogGlass）：壁纸下透出压暗的
- * 壁纸，无壁纸回 scheme.surface 实底；文字走 BaseThemeOverlay 恢复的原主题。
+ * 代价是没有下拉拖拽关闭。容器玻璃底（见 appDialogGlass）：壁纸下半透明罩透出壁纸同色，无壁纸回 scheme.surface 实底；文字走 DialogGlassOverlay 壁纸文字色。
  * 顶部圆角 20dp 与居中弹窗统一，保留 40x4 拖拽柄图样与既有面板对齐，
  * 内容边距由各面板按 16dp 给。
  *
@@ -92,7 +91,7 @@ fun AppBottomSheet(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.(close: (after: () -> Unit) -> Unit) -> Unit,
 ) {
-    BaseThemeOverlay {
+    DialogGlassOverlay {
         val scheme = MaterialTheme.colorScheme
         val scope = rememberCoroutineScope()
         var visible by remember { mutableStateOf(false) }
@@ -132,7 +131,7 @@ fun AppBottomSheet(
                     window.navigationBarColor = android.graphics.Color.TRANSPARENT
                     window.isNavigationBarContrastEnforced = false
                     WindowCompat.getInsetsController(window, window.decorView)
-                        .isAppearanceLightNavigationBars = !scheme.surface.isDarkTone()
+                        .isAppearanceLightNavigationBars = !scheme.onSurface.isDarkTone()
                 }
             }
             Box(Modifier.fillMaxSize()) {
@@ -226,7 +225,7 @@ fun AppDialog(
     properties: DialogProperties = DialogProperties(),
     content: @Composable () -> Unit,
 ) {
-    BaseThemeOverlay {
+    DialogGlassOverlay {
         var mounted by remember { mutableStateOf(visible) }
         val progress = remember { Animatable(0f) }
         val epoch = rememberOpenEpoch(visible)
@@ -397,8 +396,8 @@ fun AppAlertDialog(
  * 选择类弹窗的统一选项行：行高收紧但触控不低于 48dp，标题 15sp、
  * 说明 12.5sp 次级色；选中行主题色 12% 浅底胶囊 + 同色对勾、标题半粗，
  * 未选中透明底。分隔线按需开（[divider]），贴行底无额外上下间距，
- * 比旧版「线上下各留白」压一档。颜色全走当前主题（弹窗内即 BaseThemeOverlay
- * 恢复的原主题），明暗自适应。供各选择弹窗/弹层接入，替代各自手写的行。
+ * 比旧版「线上下各留白」压一档。颜色全走当前主题（弹窗内即 DialogGlassOverlay
+ * 壁纸玻璃配色），明暗自适应。供各选择弹窗/弹层接入，替代各自手写的行。
  */
 @Composable
 fun AppDialogOptionRow(

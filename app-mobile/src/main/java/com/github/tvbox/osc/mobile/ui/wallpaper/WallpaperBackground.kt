@@ -151,8 +151,8 @@ private fun NetworkWallpaperImage(url: String, blur: Float, fit: ContentScale = 
 
 /**
  * 壁纸主题覆写：内容区 surface 全系透明，卡片浮在壁纸上，靠 outlineVariant 细描边分层，文字/图标随深浅切换。
- * 弹窗/输入框用 [BaseThemeOverlay] 恢复原主题（文字明暗随主题）；弹窗容器在此
- * 之上叠高不透明度玻璃底（appDialogGlass 复合 [wallpaperGlassBrush]），不是纯实底。
+ * 弹窗/底弹层/菜单用 [DialogGlassOverlay] 跟壁纸同色玻璃（文字随壁纸文字色）；
+ * 输入框等仍可用 [BaseThemeOverlay] 恢复原主题。
  */
 private fun wallpaperScheme(
     base: ColorScheme,
@@ -201,6 +201,60 @@ fun BaseThemeOverlay(content: @Composable () -> Unit) {
             }
         }
     }
+}
+
+/**
+ * 弹窗/底弹层/菜单的壁纸同色玻璃配色：壁纸激活时文字/次级文字/描边随壁纸
+ * 文字模式（浅字壁纸→白字，深字壁纸→黑字），surface 全系改半透明黑/白玻璃，
+ * 不再恢复浅色主题实底——容器底由 appDialogGlass 铺半透明罩让壁纸透出，
+ * 弹窗颜色即壁纸颜色压暗/提亮一档。主色（选中/按钮）保留原主题。
+ * 无壁纸时退回 [BaseThemeOverlay]，与原实底弹窗一致。
+ * 内层再包 [BaseThemeOverlay] 时因 LocalWallpaperBaseScheme 已清零而透传，
+ * 不会把玻璃配色顶回实底。
+ */
+@Composable
+fun DialogGlassOverlay(content: @Composable () -> Unit) {
+    val state by WallpaperStore.state.collectAsStateWithLifecycle()
+    if (!state.isActive) {
+        BaseThemeOverlay(content)
+        return
+    }
+    val base = LocalWallpaperBaseScheme.current ?: MaterialTheme.colorScheme
+    val lightText = state.useLightText
+    // 内层卡片/输入框底：浅字壁纸叠白玻璃、深字壁纸叠黑玻璃，半透明不发白
+    val card = if (lightText) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
+    val cardLow = if (lightText) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
+    val scheme = base.copy(
+        background = Color.Transparent,
+        onBackground = state.textColor(),
+        onSurface = state.textColor(),
+        onSurfaceVariant = state.secondaryTextColor(),
+        surfaceTint = Color.Transparent,
+        surface = cardLow,
+        surfaceVariant = card,
+        surfaceContainerLow = cardLow,
+        surfaceContainer = card,
+        surfaceContainerHigh = card,
+        surfaceContainerHighest = card,
+        outline = state.borderColor(),
+        outlineVariant = state.borderColor(),
+    )
+    CompositionLocalProvider(
+        LocalWallpaperBaseScheme provides null,
+        LocalContentColor provides state.textColor(),
+    ) {
+        MaterialTheme(colorScheme = scheme) { content() }
+    }
+}
+
+/** 弹窗容器玻璃罩：壁纸激活时半透明黑（浅字）/白（深字），让背后壁纸透出同色；
+ * 无壁纸回退 [fallback] 实色。alpha 与遮罩 dim 0.32 叠加后文字仍可读。 */
+@Composable
+fun wallpaperDialogScrim(fallback: Color): Color {
+    val state by WallpaperStore.state.collectAsStateWithLifecycle()
+    return if (state.isActive) {
+        if (state.useLightText) Color.Black.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.45f)
+    } else fallback
 }
 
 // ──────── 取色辅助（供显式打补丁的组件使用） ────────

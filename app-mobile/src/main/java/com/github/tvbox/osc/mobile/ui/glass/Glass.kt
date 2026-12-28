@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.tvbox.osc.mobile.ui.theme.GlassBase
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBorder
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperDialogScrim
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
@@ -127,21 +128,22 @@ fun LiquidGlass(
 }
 
 /**
- * 弹窗容器玻璃底（居中弹窗/底部弹层共用）：弹窗是独立 Window，Haze 采样不到
- * 后面的壁纸，做不了真模糊，改用高不透明度复合底——先铺主题实底 [solid] 的
- * 88%，再叠页面玻璃面同数值的 [wallpaperGlassBrush]（白 22%→20%/12% 渐变）
- * 与 [wallpaperGlassBorder] 1dp 细描边，透出被遮罩压暗的壁纸但不洗白文字；
- * 文字仍走 BaseThemeOverlay 恢复的原主题明暗，不随壁纸文字色翻转。
- * 无壁纸时 brush 回退为 [solid] 全不透明渐变，盖住 88% 层，结果与原实底一致。
- * [solid] 按不透明色传入（surface / surfaceContainerHigh 等），内部统一降 alpha。
+ * 弹窗容器玻璃底（居中弹窗/底部弹层/菜单共用）：弹窗是独立 Window，Haze
+ * 采样不到后面的壁纸，做不了真模糊，改半透明复合底跟壁纸同色——壁纸激活时
+ * 先铺 [wallpaperDialogScrim] 半透明黑/白罩（45%）让背后壁纸透出，再叠页面
+ * 玻璃面同数值的 [wallpaperGlassBrush] 渐变与 [wallpaperGlassBorder] 1dp
+ * 细描边；文字走 DialogGlassOverlay 的壁纸文字色，不再是白色实底黑字。
+ * 无壁纸时 scrim 与 brush 都回退 [solid] 全不透明，结果与原实底一致。
+ * [solid] 按不透明色传入（surface / surfaceContainerHigh 等），仅无壁纸时用。
  */
 @Composable
 fun Modifier.appDialogGlass(solid: Color, shape: Shape, borderFallback: Color): Modifier {
     val brush = wallpaperGlassBrush(solid)
+    val scrim = wallpaperDialogScrim(solid)
     val borderColor = wallpaperGlassBorder(borderFallback)
     return this
         .clip(shape)
-        .background(solid.copy(alpha = 0.88f))
+        .background(scrim)
         .background(brush)
         .border(1.dp, borderColor, shape)
 }
