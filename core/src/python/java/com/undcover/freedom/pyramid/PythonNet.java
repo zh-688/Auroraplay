@@ -76,7 +76,7 @@ public final class PythonNet {
                 }
                 meta.put("headers", headers);
                 meta.put("url", response.request().url().toString());
-                byte[] body = com.github.catvod.net.OkHttp.readBytesCapped(response.body());
+                byte[] body = com.github.catvod.net.OkHttp.readBytesCapped(response.body(), com.github.catvod.net.OkHttp.MAX_LARGE_BODY_BYTES);
                 return new Object[]{meta.toString(), body};
             }
         } catch (Throwable error) {

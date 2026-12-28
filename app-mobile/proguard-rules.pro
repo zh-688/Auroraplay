@@ -63,6 +63,11 @@
 -keep class com.orhanobut.hawk.** { *; }
 # QuickJS 宿主：JNI + @Function 反射扫描
 -keep class com.whl.quickjs.** { *; }
+# jar 源常直接借宿主库解析/发事件：jsoup、EventBus、编码探测整包保名不收缩，
+# 否则混淆改名后 jar 字节码引用找不到类，整站失效（自带同库的 jar 不受影响）。
+-keep class org.jsoup.** { *; }
+-keep class org.greenrobot.eventbus.** { *; }
+-keep class org.mozilla.universalchardet.** { *; }
 # Python 宿主（pyramid/chaquo）整包保留在 core/proguard-python.pro
 
 # ---------------------------------------------------------------------------
@@ -126,7 +131,8 @@
 -keep,allowshrinking,allowoptimization class com.github.tvbox.osc.player.Exo** { *; }
 # androidx.media 旧包名类（MediaSessionCompat 等），只保名不整包留
 -keep,allowshrinking,allowoptimization class android.support.v4.media.** { *; }
--keep,allowshrinking,allowoptimization class fi.iki.elonen.** { *; }
+# NanoHTTPD 是 jar/本地服务常见宿主面，整包保留，不只保名
+-keep class fi.iki.elonen.** { *; }
 -keep,allowshrinking,allowoptimization class com.google.zxing.** { *; }
 # DanmakuFlameMaster 老 AAR：只保名、允许收缩优化，防其内部反射/资源约定被改名打断
 -keep,allowshrinking,allowoptimization class master.flame.danmaku.** { *; }

@@ -316,7 +316,7 @@ public class ApiConfig {
                     } else if (response.body() == null) {
                         error = "empty body";
                     } else {
-                        result = FindResult(com.github.catvod.net.OkHttp.readStringCapped(response.body()), configKey);
+                        result = FindResult(com.github.catvod.net.OkHttp.readStringCapped(response.body(), com.github.catvod.net.OkHttp.MAX_LARGE_BODY_BYTES), configKey);
                         if (apiUrl.startsWith("clan")) {
                             result = clanContentFix(clanToAddress(apiUrl), result);
                         }
@@ -391,7 +391,7 @@ public class ApiConfig {
                     } else if (response.body() == null) {
                         error = "empty body";
                     } else if (isJarInImg) {
-                        String respData = com.github.catvod.net.OkHttp.readStringCapped(response.body());
+                        String respData = com.github.catvod.net.OkHttp.readStringCapped(response.body(), com.github.catvod.net.OkHttp.MAX_LARGE_BODY_BYTES);
                         LOG.i("echo---jar Response: " + respData);
                         byte[] imgJar = getImgJar(respData);
                         if (imgJar == null || imgJar.length == 0) {

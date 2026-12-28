@@ -70,8 +70,9 @@ internal object StableImageKeys : Interceptor {
  *
  * 负缓存：最终失败的地址记一段时间（确定性错误 10 分钟、网络类 2 分钟），
  * 期间同地址直接落占位图不再发请求——原来列表来回滚动/切分类回来，
- * 挂掉的图床每张封面都要重新等一轮超时+重试。键用去签名参数的稳定键，
- * 签名地址每次变也能命中。成功即清掉该键负缓存。
+ * 挂掉的图床每张封面都要重新等一轮超时+重试。键用完整地址（含签名）：
+ * 接口换了新签名就是新地址，立刻重试，不被旧签名的失败挡满 10 分钟。
+ * 成功即清掉该键负缓存。图片本身的正缓存仍走 StableImageKeys 稳定键。
  *
  * 429 退避：收到 429 不再立刻重试（越重试越限流），该主机进入冷却
  * （60 秒起、连续 429 翻倍到 5 分钟封顶），冷却期内该主机新请求直接
@@ -108,7 +109,7 @@ internal object ImageRetry : Interceptor {
         if (url == null || (!url.startsWith("http://") && !url.startsWith("https://"))) {
             return chain.proceed()
         }
-        val key = StableImageKeys.stableKey(url) ?: url
+        val key = url
         val host = runCatching { java.net.URI(url).host }.getOrNull().orEmpty()
         val now = android.os.SystemClock.elapsedRealtime()
         synchronized(negative) {

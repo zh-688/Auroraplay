@@ -104,7 +104,7 @@ public class DanmakuApi {
 
                 @Override
                 public void onResponse(@NonNull Call call, @NonNull Response response) {
-                    if (!isCurrentSearch(seq)) return;
+                    if (!isCurrentSearch(seq)) { response.close(); return; }
                     try {
                         String body = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                         String url = parseUrl(body);
@@ -121,6 +121,8 @@ public class DanmakuApi {
                     } catch (Throwable th) {
                         LOG.e("echo-danmaku search parse error: " + th.getMessage());
                         notifyNotFound(callback, seq);
+                    } finally {
+                        response.close();
                     }
                 }
             });
@@ -284,7 +286,7 @@ public class DanmakuApi {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) {
-                if (!isCurrentSearch(seq)) return;
+                if (!isCurrentSearch(seq)) { response.close(); return; }
                 try {
                     String body = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                     EpisodeMatch episodeMatch = findEpisodeFromSearchEpisodes(body, simpleEpisode);
@@ -304,6 +306,8 @@ public class DanmakuApi {
                     LOG.e("echo-danmaku builtin episode parse error: " + th.getMessage());
                     if (tryNextEpisodeQuery(apiUrl, name, episode, callback, seq, queryMode)) return;
                     searchBuiltinAnime(baseUrl, simpleName, simpleEpisode, callback, seq, true);
+                } finally {
+                    response.close();
                 }
             }
         });
@@ -330,7 +334,7 @@ public class DanmakuApi {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) {
-                if (!isCurrentSearch(seq)) return;
+                if (!isCurrentSearch(seq)) { response.close(); return; }
                 try {
                     String body = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                     String animeId = findAnimeId(body);
@@ -342,6 +346,8 @@ public class DanmakuApi {
                 } catch (Throwable th) {
                     LOG.e("echo-danmaku builtin anime parse error: " + th.getMessage());
                     if (notifyOnEmpty) notifyNotFound(callback, seq);
+                } finally {
+                    response.close();
                 }
             }
         });
@@ -360,7 +366,7 @@ public class DanmakuApi {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) {
-                if (!isCurrentSearch(seq)) return;
+                if (!isCurrentSearch(seq)) { response.close(); return; }
                 try {
                     String body = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                     EpisodeMatch episodeMatch = findEpisode(body, episode);
@@ -373,6 +379,8 @@ public class DanmakuApi {
                 } catch (Throwable th) {
                     LOG.e("echo-danmaku builtin bangumi parse error: " + th.getMessage());
                     notifyNotFound(callback, seq);
+                } finally {
+                    response.close();
                 }
             }
         });
@@ -396,7 +404,7 @@ public class DanmakuApi {
 
             @Override
             public void onResponse(@NonNull Call call, @NonNull Response response) {
-                if (!isCurrentSearch(seq)) return;
+                if (!isCurrentSearch(seq)) { response.close(); return; }
                 try {
                     String body = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                     final String xml = commentJsonToXml(body);
@@ -413,6 +421,8 @@ public class DanmakuApi {
                 } catch (Throwable th) {
                     LOG.e("echo-danmaku builtin comment parse error: " + th.getMessage());
                     notifyNotFound(callback, seq);
+                } finally {
+                    response.close();
                 }
             }
         });

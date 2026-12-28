@@ -69,7 +69,7 @@ public class Connect {
 
     public static JSObject success(QuickJSContext ctx, Req req, Response res) {
         try {
-            byte[] bytes = com.github.catvod.net.OkHttp.readBytesCapped(res.body());
+            byte[] bytes = com.github.catvod.net.OkHttp.readBytesCapped(res.body(), com.github.catvod.net.OkHttp.MAX_LARGE_BODY_BYTES);
             JsSpiderDiag.response(res.request() == null ? "" : res.request().url().toString(), res.code(), bytes);
             JSObject jsObject = ctx.createNewJSObject();
             JSObject jsHeader = ctx.createNewJSObject();

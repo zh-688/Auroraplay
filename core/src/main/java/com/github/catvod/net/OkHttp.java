@@ -28,25 +28,37 @@ import okio.BufferedSource;
 public class OkHttp {
 
     private static final long TIMEOUT = TimeUnit.SECONDS.toMillis(30);
-    /** 文本/字节响应体封顶：接口/HTML/播放列表/字幕/弹幕都远小于此；超了直接报错，不截断（截断的 JSON 更难查），也不让异常大响应把内存吃光。流式下载/播放分片不走这里。 */
+    /** 普通响应体封顶：HTML/播放列表/弹幕等远小于此；超了直接报错，不截断
+     * （截断的 JSON 更难查），也不让异常大响应把内存吃光。流式下载/播放分片不走这里。 */
     public static final long MAX_BODY_BYTES = 32L * 1024 * 1024;
+    /** 大响应档：聚合配置、base64 内嵌 jar、带内嵌字体的字幕、源脚本下载大文件。
+     * 只给明确的大文件入口用，普通入口仍走 32MB。 */
+    public static final long MAX_LARGE_BODY_BYTES = 128L * 1024 * 1024;
 
     public static byte[] readBytesCapped(ResponseBody body) throws IOException {
+        return readBytesCapped(body, MAX_BODY_BYTES);
+    }
+
+    public static byte[] readBytesCapped(ResponseBody body, long maxBytes) throws IOException {
         if (body == null) return new byte[0];
         long declared = body.contentLength();
-        if (declared > MAX_BODY_BYTES) throw new IOException("response body too large: " + declared);
+        if (declared > maxBytes) throw new IOException("response body too large: " + declared);
         BufferedSource source = body.source();
         Buffer buffer = new Buffer();
         // 多读 1 字节判超限：Content-Length 可缺失/说谎（gzip 解压后更大），以实际读到的为准
-        while (buffer.size() <= MAX_BODY_BYTES) {
-            long read = source.read(buffer, Math.min(64 * 1024L, MAX_BODY_BYTES + 1 - buffer.size()));
+        while (buffer.size() <= maxBytes) {
+            long read = source.read(buffer, Math.min(64 * 1024L, maxBytes + 1 - buffer.size()));
             if (read == -1) break;
         }
-        if (buffer.size() > MAX_BODY_BYTES) throw new IOException("response body too large: >" + MAX_BODY_BYTES);
+        if (buffer.size() > maxBytes) throw new IOException("response body too large: >" + maxBytes);
         return buffer.readByteArray();
     }
 
     public static String readStringCapped(ResponseBody body) throws IOException {
+        return readStringCapped(body, MAX_BODY_BYTES);
+    }
+
+    public static String readStringCapped(ResponseBody body, long maxBytes) throws IOException {
         if (body == null) return "";
         Charset charset = StandardCharsets.UTF_8;
         MediaType type = body.contentType();
@@ -54,7 +66,7 @@ public class OkHttp {
             Charset declared = type.charset(StandardCharsets.UTF_8);
             if (declared != null) charset = declared;
         }
-        String text = new String(readBytesCapped(body), charset);
+        String text = new String(readBytesCapped(body, maxBytes), charset);
         // ResponseBody.string() 原本会吃掉 BOM，这里补上，免得 m3u8/JSON 头多一个 \uFEFF
         return text.startsWith("\uFEFF") ? text.substring(1) : text;
     }

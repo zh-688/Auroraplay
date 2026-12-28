@@ -26,10 +26,12 @@ import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import okhttp3.CacheControl;
 import okhttp3.Dns;
@@ -72,6 +74,9 @@ public class DnsOverHttps implements Dns {
     /** 按 DNS 记录 TTL 的内存缓存：DoH 服务端不一定给 HTTP 缓存头，原来只靠 dohcache 时同一域名反复真查。TTL 封顶 1 小时，0 不缓存。 */
     private static final long MAX_TTL_SECONDS = 3600;
     private static final int MAX_CACHE_ENTRIES = 512;
+    /** A 先到后给 AAAA 的短宽限：同批并发查询通常相差很小，等这一小会儿能把 v6
+     * 一并交给 OkHttp 做连接回退；AAAA 慢/无响应时最多多等这么久，不等齐。 */
+    private static final long IPV6_GRACE_MS = 250;
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
     private static final class Cached {
@@ -172,10 +177,12 @@ public class DnsOverHttps implements Dns {
         return byteArrayOutputStream.toByteArray();
     }
 
-    /** 一次查询的 A/AAAA 汇合状态：A 有结果就拍板，不等 AAAA（不少网络 AAAA 慢/无响应，原来 latch 等齐把每次解析都拖住）。 */
+    /** 一次查询的 A/AAAA 汇合状态：A 有结果先拍板，再短等 AAAA 合并做 v6 回退；
+     * A 空/失败才等 AAAA 兜底。AAAA 慢/无响应最多多等 IPV6_GRACE_MS，不等齐。 */
     private static final class LookupState {
         final boolean includeIPv6;
         final CountDownLatch decided = new CountDownLatch(1);
+        final CountDownLatch bothDone = new CountDownLatch(1);
         final List<Exception> failures = new ArrayList<>(2);
         List<InetAddress> aAddresses = new ArrayList<>();
         List<InetAddress> aaaaAddresses = new ArrayList<>();
@@ -200,6 +207,7 @@ public class DnsOverHttps implements Dns {
                 aaaaDone = true;
             }
             if (isDecidedLocked()) decided.countDown();
+            if (aDone && aaaaDone) bothDone.countDown();
         }
 
         synchronized void fail(int type, Exception error) {
@@ -207,6 +215,7 @@ public class DnsOverHttps implements Dns {
             if (type == DnsRecordCodec.TYPE_A) aDone = true;
             else aaaaDone = true;
             if (isDecidedLocked()) decided.countDown();
+            if (aDone && aaaaDone) bothDone.countDown();
         }
 
         private boolean isDecidedLocked() {
@@ -232,13 +241,14 @@ public class DnsOverHttps implements Dns {
         }
 
         LookupState state = new LookupState(includeIPv6);
-        // 先看 HTTP 缓存：A 命中就连 AAAA 都不发
+        // 先看 HTTP 缓存：A/AAAA 都查缓存，命中就合并，不为 v6 额外发网络请求
         DnsRecordCodec.Decoded aCached = tryCacheOnly(hostname, DnsRecordCodec.TYPE_A, state);
         if (aCached != null) state.complete(DnsRecordCodec.TYPE_A, aCached);
-        if (!state.isDecided() && includeIPv6) {
+        if (includeIPv6) {
             DnsRecordCodec.Decoded aaaaCached = tryCacheOnly(hostname, DnsRecordCodec.TYPE_AAAA, state);
             if (aaaaCached != null) state.complete(DnsRecordCodec.TYPE_AAAA, aaaaCached);
         }
+        boolean aFromCache = aCached != null && !aCached.addresses.isEmpty();
 
         List<okhttp3.Call> pending = new ArrayList<>(2);
         if (!state.isDecided()) {
@@ -250,23 +260,33 @@ public class DnsOverHttps implements Dns {
             }
             try {
                 state.decided.await();
+                // A 已有结果但 AAAA 还在飞：短等合并 v6，OkHttp 连接 v4 失败时能回退 v6。
+                // A 来自缓存时不为 AAAA 发起/等待网络（上面只查了缓存），保持缓存命中零等待。
+                boolean waitV6;
+                synchronized (state) {
+                    waitV6 = includeIPv6 && !aFromCache && !state.aAddresses.isEmpty() && !state.aaaaDone;
+                }
+                if (waitV6) state.bothDone.await(IPV6_GRACE_MS, TimeUnit.MILLISECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 synchronized (state) {
                     state.failures.add(e);
                 }
             }
-            // A 已拍板时把还没回来的 AAAA 掐掉，不占连接
+            // 宽限后还没回来的 AAAA 掐掉，不占连接
             for (okhttp3.Call call : pending) call.cancel();
         }
 
         List<InetAddress> results;
         long ttl;
         synchronized (state) {
-            results = new ArrayList<>(state.aAddresses);
-            // A 有结果时不拼 AAAA（它可能还没回来/已被取消）；A 空时才用 AAAA 兜底
-            if (state.aAddresses.isEmpty()) results.addAll(state.aaaaAddresses);
-            ttl = state.aAddresses.isEmpty() ? state.aaaaTtl : state.aTtl;
+            // A 在前、AAAA 在后合并去重：OkHttp 先试 v4，失败自动回退 v6
+            LinkedHashSet<InetAddress> merged = new LinkedHashSet<>(state.aAddresses);
+            merged.addAll(state.aaaaAddresses);
+            results = new ArrayList<>(merged);
+            // 缓存时长取两类记录里较短的正 TTL，任一类过期就重查
+            if (state.aTtl > 0 && state.aaaaTtl > 0) ttl = Math.min(state.aTtl, state.aaaaTtl);
+            else ttl = Math.max(state.aTtl, state.aaaaTtl);
         }
         if (!results.isEmpty()) {
             storeCache(key, results, ttl);
