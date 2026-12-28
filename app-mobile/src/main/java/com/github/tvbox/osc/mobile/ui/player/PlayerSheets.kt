@@ -490,7 +490,7 @@ private fun SubtitleSheetContent(
     var tab by remember { mutableStateOf(0) }
     val tabs = listOf("字幕", "副字幕", "样式", "延时")
     SingleChoiceSegmentedButtonRow(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, top = 6.dp, bottom = 2.dp),
+        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp),
     ) {
         tabs.forEachIndexed { index, label ->
             SegmentedButton(
