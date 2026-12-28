@@ -424,7 +424,8 @@ private fun navigationPalette(config: NavigationConfig): NavPalette {
         NavColorMode.CUSTOM -> colors.background?.let(::Color) ?: scheme.surface
     }
     val light = base.luminance() > 0.45f
-    return remember(config, scheme, base, colors, glass, light) {
+    val navScale by com.github.tvbox.osc.mobile.data.UiAlphaPrefs.navScale.collectAsStateWithLifecycle()
+    return remember(config, scheme, base, colors, glass, light, navScale) {
     val readable = if (light) Color(0xFF1B1D23) else Color(0xFFF6F7FA)
     fun pick(value: Int?, fallback: Color) = if (config.colorMode == NavColorMode.CUSTOM) value?.let(::Color) ?: fallback else fallback
     val gradientEnd = pick(colors.gradientEnd, scheme.primaryContainer)
@@ -438,7 +439,6 @@ private fun navigationPalette(config: NavigationConfig): NavPalette {
         else -> {
             // 与 NavGlassSurface 同口径：界面透明度底栏倍率乘在玻璃 tint 上，
             // 对比度估算才和实际底色一致
-            val navScale by com.github.tvbox.osc.mobile.data.UiAlphaPrefs.navScale.collectAsStateWithLifecycle()
             val tintAlpha = ((1f - glass.transmission * (1f - glass.tintStrength)) * navScale).coerceIn(0f, 1f)
             val tint = base.copy(alpha = tintAlpha)
             ((0..8).map { step -> Color(step / 8f, step / 8f, step / 8f) } + scheme.background).flatMap { backdrop ->
