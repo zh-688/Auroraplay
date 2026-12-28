@@ -1,279 +1,127 @@
-#############################################
+# 拾光 release R8 规则（深层优化四批之二，2026-12-28）
 #
-# 对于一些基本指令的添加
+# 生效集合（app-mobile/build.gradle release 一处写明）：
+#   proguard-android-optimize.txt（AGP 默认）+ 本文件 + core/proguard-python.pro
+#   + 各依赖 AAR/本地 media3 模块自带的 consumer rules + manifest/布局生成规则。
+# 四大组件、View 构造、layout onClick、enum values/valueOf、Parcelable CREATOR、
+# Serializable 成员、native 方法等平台约定默认文件已覆盖，这里不再重复抄模板。
 #
-#############################################
--optimizationpasses 5
-# 内嵌版：不再拆插件。仍保持不混淆/不优化——spider jar、python/quickjs 宿主与
-# 主题DIY 大量靠反射与类名约定，R8 只做裁剪，保名优先于体积。
--dontoptimize
+# 策略：开优化、不混淆。
+#   - 已删 -dontoptimize：R8 做内联/类合并/无用参数剔除等优化；
+#     R8 不支持 -optimizations/-optimizationpasses 细粒度开关（写了也被忽略），
+#     控制优化范围只能靠 keep 规则的 allowoptimization 修饰符，见下方分组。
+#   - 保留 -dontobfuscate：jar/py/js 源与宿主靠类名/方法名/字段名约定互调，
+#     改名收益（体积）远小于把源站弄坏的风险；崩溃堆栈也可直接读。
+#   - 已删的死规则（依赖/代码早已不存在，留着只是误导）：loadsir、bugly、
+#     crosswalk/chromium/cronet、com.dueeeke（dkplayer-ui 已删）、TV 端
+#     ui.tv.widget、ILicensingService、org.xmlpull、gson examples、
+#     ThrowableFailureEvent（无子类/未用 AsyncExecutor）、自定义 Gson
+#     TypeAdapter 规则（全仓无子类）、xstream 子转换器重复规则（整包 keep 已覆盖）、
+#     R$* 整包 keep 与 On*Listener 成员 keep（模板残留，挡资源/代码收缩）、
+#     RecyclerView$LayoutManager keep（无 layoutManager 属性引用）。
+#   - core/proguard-rules.pro 未被任何模块引用（无 consumerProguardFiles 接线），
+#     是死文件、从未生效；删除需单独走文件删除，本批不动它，别误以为它在管事。
+
 -dontobfuscate
--dontusemixedcaseclassnames
--dontskipnonpubliclibraryclasses
--dontskipnonpubliclibraryclassmembers
--dontpreverify
--verbose
--printmapping proguardMapping.txt
--optimizations !code/simplification/cast,!field/*,!class/merging/*
--keepattributes *Annotation*,InnerClasses
--keepattributes EnclosingMethod, InnerClasses
--keepattributes *Annotation*
--keepattributes Signature
--keepattributes LineNumberTable
--renamesourcefileattribute SourceFile
+# Signature 保 Gson 泛型与 Kotlin 元数据；SourceFile+LineNumberTable 保堆栈可读
+# （旧 -renamesourcefileattribute 会把文件名抹成字面量 SourceFile，已删）。
+-keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod,*Annotation*
 
-# 重新包装所有重命名的包并放在给定的单一包中
-
-# 将包里的类混淆成n个再重新打包到一个统一的package中  会覆盖flattenpackagehierarchy选项
-
-# 把混淆类中的方法名也混淆了
-#############################################
-#
-# Android开发中一些需要保留的公共部分
-#
-#############################################
-
-# 保留我们使用的四大组件，自定义的Application等等这些类不被混淆
-# 因为这些子类都有可能被外部调用
--keep public class * extends android.app.Activity
--keep public class * extends android.app.Application.**
--keep public class * extends android.app.Service
--keep public class * extends android.content.BroadcastReceiver
--keep public class * extends android.content.ContentProvider
--keep public class * extends android.app.backup.BackupAgentHelper
--keep public class * extends android.preference.Preference
--keep public class * extends android.view.View
--keep public class com.android.vending.licensing.ILicensingService.**
-
-# 保留support下的所有类及其内部类
--keep class android.support.** {*;}
-# 保留继承的
-
--dontwarn com.google.android.material.**
--dontnote com.google.android.material.**
--dontwarn androidx.**
-#-keep public class * extends androidx.**
-
--keep class org.xmlpull.v1.** {*;}
-
-# 保留R下面的资源
--keep class **.R$* {*;}
-
-# 保留本地native方法不被混淆
--keepclasseswithmembernames class * {
-    native <methods>;
+# ---------------------------------------------------------------------------
+# 一、宿主 API 面：外部 jar 源 dex 以本应用类加载器为父加载，py/js 源按名字调
+# 宿主方法。这些类/成员即使应用内没人调也可能被源站调，整包保留、
+# 不收缩不优化（无 allowshrinking/allowoptimization），这是保源站兼容的底线。
+# ---------------------------------------------------------------------------
+-keep class com.github.catvod.Proxy { *; }
+-keep class com.github.catvod.crawler.* { *; }
+-keep class com.github.catvod.net.** { *; }
+-keep class com.github.tvbox.osc.util.net.** { *; }
+-keep class com.github.tvbox.osc.bean.ProxyRule { *; }
+-keepclassmembers class com.github.tvbox.osc.base.App {
+    public android.app.Activity getCurrentActivity();
 }
-
-# 保留在Activity中的方法参数是view的方法，
-# 这样以来我们在layout中写的onClick就不会被影响
--keepclassmembers class * extends android.app.Activity{
-    public void *(android.view.View);
-}
-
-# 保留枚举类不被混淆
--keepclassmembers enum * {
-    public static **[] values();
-    public static ** valueOf(java.lang.String);
-}
-
-# 保留我们自定义控件（继承自View）不被混淆
--keep public class * extends android.view.View{
-    *** get*();
-    void set*(***);
-    public <init>(android.content.Context);
-    public <init>(android.content.Context, android.util.AttributeSet);
-    public <init>(android.content.Context, android.util.AttributeSet, int);
-}
-
--keep public class * extends androidx.recyclerview.widget.RecyclerView$LayoutManager{
-    *** get*();
-    void set*(***);
-    public <init>(android.content.Context);
-    public <init>(android.content.Context, android.util.AttributeSet);
-    public <init>(android.content.Context, android.util.AttributeSet, int);
-}
-
--keep class com.orhanobut.hawk.** { *; }
-
-# 保留Parcelable序列化类不被混淆
--keep class * implements android.os.Parcelable {
-    public static final android.os.Parcelable$Creator *;
-}
-
-# 保留Serializable序列化的类不被混淆
--keepclassmembers class * implements java.io.Serializable {
-    static final long serialVersionUID;
-    private static final java.io.ObjectStreamField[] serialPersistentFields;
-    !static !transient <fields>;
-    !private <fields>;
-    !private <methods>;
-    private void writeObject(java.io.ObjectOutputStream);
-    private void readObject(java.io.ObjectInputStream);
-    java.lang.Object writeReplace();
-    java.lang.Object readResolve();
-}
-
-# 对于带有回调函数的onXXEvent、**On*Listener的，不能被混淆
--keepclassmembers class * {
-    void *(**On*Event);
-    void *(**On*Listener);
-}
--keep class org.crosswalk.engine.** { *; }
--keep class org.chromium.** { *; }
--dontwarn android.view.**
--dontwarn android.media.**
--dontwarn org.chromium.**
-#okhttp
--dontwarn okhttp3.**
-#okio
--dontwarn okio.**
-#loadsir
--dontwarn com.kingja.loadsir.**
--keep class com.kingja.loadsir.** {*;}
-#gson
-# Gson specific classes
--dontwarn sun.misc.**
-#-keep class com.google.gson.stream.** { *; }
-# Application classes that will be serialized/deserialized over Gson
--keep class com.google.gson.examples.android.model.** { <fields>; }
-# Prevent proguard from stripping interface information from TypeAdapter, TypeAdapterFactory,
-# JsonSerializer, JsonDeserializer instances (so they can be used in @JsonAdapter)
--keep class * extends com.google.gson.TypeAdapter
--keep class * implements com.google.gson.TypeAdapterFactory
--keep class * implements com.google.gson.JsonSerializer
--keep class * implements com.google.gson.JsonDeserializer
-# Prevent R8 from leaving Data object members always null
--keepclassmembers,allowobfuscation class * {
-  @com.google.gson.annotations.SerializedName <fields>;
-}
-# Gson 通过字段名反序列化源站首页分类和影片列表。
--keepclassmembers class com.github.tvbox.osc.bean.AbsJson {
-  <fields>;
-}
--keepclassmembers class com.github.tvbox.osc.bean.AbsJson$* {
-  <fields>;
-}
--keepclassmembers class com.github.tvbox.osc.bean.AbsSortJson {
-  <fields>;
-}
--keepclassmembers class com.github.tvbox.osc.bean.AbsSortJson$* {
-  <fields>;
-}
--keep,allowobfuscation,allowoptimization class * extends com.google.gson.reflect.TypeToken
-#xstream
--keep class com.thoughtworks.xstream.converters.extended.SubjectConverter { *; }
--keep class com.thoughtworks.xstream.converters.extended.ThrowableConverter { *; }
--keep class com.thoughtworks.xstream.converters.extended.StackTraceElementConverter { *; }
--keep class com.thoughtworks.xstream.converters.extended.CurrencyConverter { *; }
--keep class com.thoughtworks.xstream.converters.extended.RegexPatternConverter { *; }
--keep class com.thoughtworks.xstream.converters.extended.CharsetConverter { *; }
+# JS 源请求/响应靠 Gson 反射填字段，类被合并会解析失败
+-keep class com.github.catvod.crawler.js.Req { *; }
+-keep class com.github.catvod.crawler.js.Res { *; }
+# jar 源（含 Go 代理 jar）直接用 okhttp/okio/gson 字节码引用
+-keep class okhttp3.** { *; }
+-keep class okio.** { *; }
+-keep class com.google.gson.** { *; }
+# XStream 按注解+反射解析 XML 源，转换器注册带反射，整包保留
 -keep class com.thoughtworks.xstream.** { *; }
-#eventbus
+# Hawk 内部走 Gson 反射存取
+-keep class com.orhanobut.hawk.** { *; }
+# QuickJS 宿主：JNI + @Function 反射扫描
+-keep class com.whl.quickjs.** { *; }
+# Python 宿主（pyramid/chaquo）整包保留在 core/proguard-python.pro
+
+# ---------------------------------------------------------------------------
+# 二、反射序列化模型：Gson/XStream 按字段名填值。字段与无参构造保留、
+# 类本身不参与合并优化；方法仍可收缩。mobile 宽字段规则保留作 Hawk/备份
+# JSON 的兜底（只保字段，不保类，UI 类照常收缩优化）。
+# ---------------------------------------------------------------------------
+-keep class com.github.tvbox.osc.bean.AbsJson { <fields>; <init>(...); }
+-keep class com.github.tvbox.osc.bean.AbsJson$* { <fields>; <init>(...); }
+-keep class com.github.tvbox.osc.bean.AbsSortJson { <fields>; <init>(...); }
+-keep class com.github.tvbox.osc.bean.AbsSortJson$* { <fields>; <init>(...); }
+-keep class com.github.tvbox.osc.bean.AbsXml { <fields>; <init>(...); }
+-keep class com.github.tvbox.osc.bean.AbsSortXml { <fields>; <init>(...); }
+-keep class com.github.tvbox.osc.bean.Movie { <fields>; <init>(...); }
+-keep class com.github.tvbox.osc.bean.Movie$* { <fields>; <init>(...); }
+-keep class com.github.tvbox.osc.bean.MovieSort { <fields>; <init>(...); }
+-keep class com.github.tvbox.osc.bean.MovieSort$* { <fields>; <init>(...); }
+-keep class com.github.tvbox.osc.bean.VodInfo { <fields>; <init>(...); }
+-keep class com.github.tvbox.osc.bean.VodInfo$* { <fields>; <init>(...); }
+-keep class com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperHistoryItem { <fields>; <init>(...); }
+-keep class com.github.tvbox.osc.mobile.data.LocalScriptSourceStore$Record { <fields>; <init>(...); }
+-keepclassmembers class com.github.tvbox.osc.mobile.** { <fields>; }
+-keepclassmembers,allowobfuscation class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
+# TypeToken 匿名子类靠 Signature 捕获泛型，不许优化合并掉
+-keep,allowobfuscation class * extends com.google.gson.reflect.TypeToken
+
+# ---------------------------------------------------------------------------
+# 三、框架反射入口
+# ---------------------------------------------------------------------------
+# EventBus 按 @Subscribe 注解反射投递
 -keepclassmembers class * {
     @org.greenrobot.eventbus.Subscribe <methods>;
 }
 -keep enum org.greenrobot.eventbus.ThreadMode { *; }
-# And if you use AsyncExecutor:
--keepclassmembers class * extends org.greenrobot.eventbus.util.ThrowableFailureEvent {
-    <init>(java.lang.Throwable);
-}
-#bugly
--dontwarn com.tencent.bugly.**
--keep public class com.tencent.bugly.**{*;}
--keep class android.support.**{*;}
-
-#dkplayer
--keep class com.dueeeke.videoplayer.** { *; }
--dontwarn com.dueeeke.videoplayer.**
-
-
-# ExoPlayer
--keep class androidx.media3.** { *; }
--dontwarn androidx.media3.**
-
-# 实体类
-#-keep class com.github.tvbox.osc.bean.** { *; }
-#CardView
--keep class com.github.tvbox.osc.ui.tv.widget.card.**{*;}
-#ViewObj
--keep class com.github.tvbox.osc.ui.tv.widget.ViewObj{
-    <methods>;
-}
-
--keep class com.github.catvod.Proxy { *; }
--keep class com.github.catvod.crawler.*{*;}
--keep class com.github.catvod.net.** { *; }
--keepclassmembers class com.github.tvbox.osc.base.App {
-    public android.app.Activity getCurrentActivity();
-}
--keep class com.github.tvbox.osc.bean.ProxyRule { *; }
--keep class com.github.tvbox.osc.util.net.** { *; }
-# quickjs引擎
-#-keep class com.github.tvbox.quickjs.** {*;}
--keep class com.whl.quickjs.** {*;}
-# 支持影视的ali相关的jar
--keep class com.google.gson.**{*;}
-# Zxing
--keep class com.google.zxing.**{*;}
--keepclassmembers enum * {
-    public static **[] values();
-    public static ** valueOf(java.lang.String);
-}
-# Cronet支持http3
--keep class com.google.net.cronet.**{*;}
--keep class org.chromium.net.**{*;}
-
-# Nano
--keep class fi.iki.elonen.** { *; }
-
-# Python支持
-#-keep public class com.undcover.freedom.pyramid.** { *; }
-#-dontwarn com.undcover.freedom.pyramid.**
-#-keep public class com.chaquo.python.** { *; }
-#-dontwarn com.chaquo.python.**
-
-# xstream 可选驱动的引用，Android 上不加载
--dontwarn com.bea.xml.stream.MXParserFactory -dontwarn com.bea.xml.stream.XMLOutputFactoryBase -dontwarn com.ctc.wstx.stax.WstxInputFactory -dontwarn com.ctc.wstx.stax.WstxOutputFactory -dontwarn java.awt.BorderLayout -dontwarn java.awt.Color -dontwarn java.awt.Component -dontwarn java.awt.Container -dontwarn java.awt.Dimension -dontwarn java.awt.Font -dontwarn java.awt.LayoutManager -dontwarn java.awt.Rectangle -dontwarn java.awt.Toolkit -dontwarn java.awt.Window -dontwarn java.awt.datatransfer.Clipboard -dontwarn java.awt.datatransfer.ClipboardOwner -dontwarn java.awt.datatransfer.StringSelection -dontwarn java.awt.datatransfer.Transferable -dontwarn java.awt.event.ActionEvent -dontwarn java.awt.event.ActionListener -dontwarn java.awt.event.ItemListener -dontwarn java.awt.event.WindowEvent -dontwarn java.awt.event.WindowListener -dontwarn java.beans.BeanInfo -dontwarn java.beans.IntrospectionException -dontwarn java.beans.Introspector -dontwarn java.beans.PropertyDescriptor -dontwarn java.beans.PropertyEditor -dontwarn javax.activation.ActivationDataFlavor -dontwarn javax.swing.AbstractAction -dontwarn javax.swing.AbstractButton -dontwarn javax.swing.BorderFactory -dontwarn javax.swing.Box -dontwarn javax.swing.BoxLayout -dontwarn javax.swing.Icon -dontwarn javax.swing.ImageIcon -dontwarn javax.swing.JButton -dontwarn javax.swing.JCheckBox -dontwarn javax.swing.JComboBox -dontwarn javax.swing.JDialog -dontwarn javax.swing.JFrame -dontwarn javax.swing.JLabel -dontwarn javax.swing.JPanel -dontwarn javax.swing.JScrollPane -dontwarn javax.swing.JTable -dontwarn javax.swing.JToolBar -dontwarn javax.swing.ListSelectionModel -dontwarn javax.swing.SwingUtilities -dontwarn javax.swing.border.Border -dontwarn javax.swing.border.TitledBorder -dontwarn javax.swing.event.ListSelectionListener -dontwarn javax.swing.plaf.FontUIResource -dontwarn javax.swing.table.AbstractTableModel -dontwarn javax.swing.table.DefaultTableCellRenderer -dontwarn javax.swing.table.JTableHeader -dontwarn javax.swing.table.TableCellRenderer -dontwarn javax.swing.table.TableColumn -dontwarn javax.swing.table.TableColumnModel -dontwarn javax.swing.table.TableModel -dontwarn javax.xml.bind.DatatypeConverter -dontwarn javax.xml.stream.Location -dontwarn javax.xml.stream.XMLInputFactory -dontwarn javax.xml.stream.XMLOutputFactory -dontwarn javax.xml.stream.XMLStreamException -dontwarn javax.xml.stream.XMLStreamReader -dontwarn javax.xml.stream.XMLStreamWriter -dontwarn net.sf.cglib.proxy.Callback -dontwarn net.sf.cglib.proxy.CallbackFilter -dontwarn net.sf.cglib.proxy.Enhancer -dontwarn net.sf.cglib.proxy.Factory -dontwarn net.sf.cglib.proxy.NoOp -dontwarn net.sf.cglib.proxy.Proxy -dontwarn nu.xom.Attribute -dontwarn nu.xom.Builder -dontwarn nu.xom.Document -dontwarn nu.xom.Element -dontwarn nu.xom.Elements -dontwarn nu.xom.Node -dontwarn nu.xom.ParentNode -dontwarn nu.xom.ParsingException -dontwarn nu.xom.Text -dontwarn nu.xom.ValidityException -dontwarn org.codehaus.jettison.AbstractXMLStreamWriter -dontwarn org.codehaus.jettison.mapped.Configuration -dontwarn org.codehaus.jettison.mapped.MappedNamespaceConvention -dontwarn org.codehaus.jettison.mapped.MappedXMLInputFactory -dontwarn org.codehaus.jettison.mapped.MappedXMLOutputFactory -dontwarn org.dom4j.Attribute -dontwarn org.dom4j.Branch -dontwarn org.dom4j.Document -dontwarn org.dom4j.DocumentException -dontwarn org.dom4j.DocumentFactory -dontwarn org.dom4j.Element -dontwarn org.dom4j.io.OutputFormat -dontwarn org.dom4j.io.SAXReader -dontwarn org.dom4j.io.XMLWriter -dontwarn org.dom4j.tree.DefaultElement -dontwarn org.jdom.Attribute -dontwarn org.jdom.Content -dontwarn org.jdom.DefaultJDOMFactory -dontwarn org.jdom.Document -dontwarn org.jdom.Element -dontwarn org.jdom.JDOMException -dontwarn org.jdom.JDOMFactory -dontwarn org.jdom.Text -dontwarn org.jdom.input.SAXBuilder -dontwarn org.jdom2.Attribute -dontwarn org.jdom2.Content -dontwarn org.jdom2.DefaultJDOMFactory -dontwarn org.jdom2.Document -dontwarn org.jdom2.Element -dontwarn org.jdom2.JDOMException -dontwarn org.jdom2.JDOMFactory -dontwarn org.jdom2.Text -dontwarn org.jdom2.input.SAXBuilder -dontwarn org.joda.time.DateTime -dontwarn org.joda.time.DateTimeZone -dontwarn org.joda.time.format.DateTimeFormatter -dontwarn org.joda.time.format.ISODateTimeFormat -dontwarn org.kxml2.io.KXmlParser -dontwarn org.xmlpull.mxp1.MXParser
-
-#############################################
-# Room：生成的 AppDataBase_Impl 靠类名反射加载，
-# 被 -repackageclasses 改名后会抛 Failed to create an instance
-#############################################
+# Room 生成的 *_Impl 靠类名反射加载
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
 -keep class com.github.tvbox.osc.data.** { *; }
-# ===== app-mobile 专属补充（Compose/R8 时代规则，TV 共用文件未动） =====
-# Go 多线程代理（GoProxyManager）反射调用 okhttp 构造请求，必须整包保留
--keep class okhttp3.** {*;}
--keep class okio.** {*;}
--dontwarn okhttp3.**
--dontwarn okio.**
-# Gson 反射：保留被序列化模型字段名（Hawk 存对象走 Gson）
--keep class com.google.gson.reflect.TypeToken { *; }
--keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
--keepclassmembers,allowobfuscation class * {
-    @com.google.gson.annotations.SerializedName <fields>;
-}
--keepclassmembers class com.github.tvbox.osc.mobile.** { <fields>; }
-# Kotlin 元数据（R8 默认处理，双保险）
--dontwarn kotlin.**
-# 移动端不用的模块告警静音
-
-# 启动边界保名
+# 启动/完整性边界保名
 -keep class com.github.tvbox.osc.mobile.bootstrap.** { *; }
 -keep class com.github.tvbox.osc.mobile.security.** { *; }
 -keep class com.github.tvbox.osc.mobile.MobileApp { *; }
 -keep class com.github.tvbox.osc.mobile.MainActivity { *; }
 
-# JS 源的请求/响应参数靠 Gson 反射填字段，混淆后类被合并会解析失败
--keep class com.github.catvod.crawler.js.Req { *; }
--keep class com.github.catvod.crawler.js.Res { *; }
+# ---------------------------------------------------------------------------
+# 四、窄化组：只保名字（全局不混淆本就保名），允许收缩未用代码、
+# 允许 R8 内部优化。media3 上游 consumer rules 已覆盖其反射构造
+# （扩展渲染器/数据源工厂/提取器），正常应用本就对它开优化；
+# 旧整包 keep 把未用模块（ui 控件、dash 等）全留下了。
+# ---------------------------------------------------------------------------
+-keep,allowshrinking,allowoptimization class androidx.media3.** { *; }
+-keep,allowshrinking,allowoptimization class xyz.doikki.videoplayer.exo.** { *; }
+-keep,allowshrinking,allowoptimization class com.github.tvbox.osc.player.Exo** { *; }
+# androidx.media 旧包名类（MediaSessionCompat 等），只保名不整包留
+-keep,allowshrinking,allowoptimization class android.support.v4.media.** { *; }
+-keep,allowshrinking,allowoptimization class fi.iki.elonen.** { *; }
+-keep,allowshrinking,allowoptimization class com.google.zxing.** { *; }
 
-# media3 组件整包 keep：播放器靠反射/服务加载解码器与数据源
--keep class androidx.media3.container.** { *; }
--keep class androidx.media3.database.** { *; }
--keep class androidx.media3.datasource.** { *; }
--keep class androidx.media3.decoder.** { *; }
--keep class androidx.media3.extractor.** { *; }
--keep class androidx.media3.exoplayer.** { *; }
--keep class xyz.doikki.videoplayer.exo.** { *; }
--keep class com.github.tvbox.osc.player.Exo** { *; }
+# ---------------------------------------------------------------------------
+# 五、告警静音（可选依赖缺失类；删掉可能让 R8 因缺类报错，保守保留）
+# ---------------------------------------------------------------------------
+-dontwarn com.google.android.material.**
+-dontnote com.google.android.material.**
+-dontwarn androidx.**
+-dontwarn android.view.**
+-dontwarn android.media.**
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn sun.misc.**
+# xstream 可选驱动的引用，Android 上不加载
+-dontwarn com.bea.xml.stream.MXParserFactory -dontwarn com.bea.xml.stream.XMLOutputFactoryBase -dontwarn com.ctc.wstx.stax.WstxInputFactory -dontwarn com.ctc.wstx.stax.WstxOutputFactory -dontwarn java.awt.BorderLayout -dontwarn java.awt.Color -dontwarn java.awt.Component -dontwarn java.awt.Container -dontwarn java.awt.Dimension -dontwarn java.awt.Font -dontwarn java.awt.LayoutManager -dontwarn java.awt.Rectangle -dontwarn java.awt.Toolkit -dontwarn java.awt.Window -dontwarn java.awt.datatransfer.Clipboard -dontwarn java.awt.datatransfer.ClipboardOwner -dontwarn java.awt.datatransfer.StringSelection -dontwarn java.awt.datatransfer.Transferable -dontwarn java.awt.event.ActionEvent -dontwarn java.awt.event.ActionListener -dontwarn java.awt.event.ItemListener -dontwarn java.awt.event.WindowEvent -dontwarn java.awt.event.WindowListener -dontwarn java.beans.BeanInfo -dontwarn java.beans.IntrospectionException -dontwarn java.beans.Introspector -dontwarn java.beans.PropertyDescriptor -dontwarn java.beans.PropertyEditor -dontwarn javax.activation.ActivationDataFlavor -dontwarn javax.swing.AbstractAction -dontwarn javax.swing.AbstractButton -dontwarn javax.swing.BorderFactory -dontwarn javax.swing.Box -dontwarn javax.swing.BoxLayout -dontwarn javax.swing.Icon -dontwarn javax.swing.ImageIcon -dontwarn javax.swing.JButton -dontwarn javax.swing.JCheckBox -dontwarn javax.swing.JComboBox -dontwarn javax.swing.JDialog -dontwarn javax.swing.JFrame -dontwarn javax.swing.JLabel -dontwarn javax.swing.JPanel -dontwarn javax.swing.JScrollPane -dontwarn javax.swing.JTable -dontwarn javax.swing.JToolBar -dontwarn javax.swing.ListSelectionModel -dontwarn javax.swing.SwingUtilities -dontwarn javax.swing.border.Border -dontwarn javax.swing.border.TitledBorder -dontwarn javax.swing.event.ListSelectionListener -dontwarn javax.swing.plaf.FontUIResource -dontwarn javax.swing.table.AbstractTableModel -dontwarn javax.swing.table.DefaultTableCellRenderer -dontwarn javax.swing.table.JTableHeader -dontwarn javax.swing.table.TableCellRenderer -dontwarn javax.swing.table.TableColumn -dontwarn javax.swing.table.TableColumnModel -dontwarn javax.swing.table.TableModel -dontwarn javax.xml.bind.DatatypeConverter -dontwarn javax.xml.stream.Location -dontwarn javax.xml.stream.XMLInputFactory -dontwarn javax.xml.stream.XMLOutputFactory -dontwarn javax.xml.stream.XMLStreamException -dontwarn javax.xml.stream.XMLStreamReader -dontwarn javax.xml.stream.XMLStreamWriter -dontwarn net.sf.cglib.proxy.Callback -dontwarn net.sf.cglib.proxy.CallbackFilter -dontwarn net.sf.cglib.proxy.Enhancer -dontwarn net.sf.cglib.proxy.Factory -dontwarn net.sf.cglib.proxy.NoOp -dontwarn net.sf.cglib.proxy.Proxy -dontwarn nu.xom.Attribute -dontwarn nu.xom.Builder -dontwarn nu.xom.Document -dontwarn nu.xom.Element -dontwarn nu.xom.Elements -dontwarn nu.xom.Node -dontwarn nu.xom.ParentNode -dontwarn nu.xom.ParsingException -dontwarn nu.xom.Text -dontwarn nu.xom.ValidityException -dontwarn org.codehaus.jettison.AbstractXMLStreamWriter -dontwarn org.codehaus.jettison.mapped.Configuration -dontwarn org.codehaus.jettison.mapped.MappedNamespaceConvention -dontwarn org.codehaus.jettison.mapped.MappedXMLInputFactory -dontwarn org.codehaus.jettison.mapped.MappedXMLOutputFactory -dontwarn org.dom4j.Attribute -dontwarn org.dom4j.Branch -dontwarn org.dom4j.Document -dontwarn org.dom4j.DocumentException -dontwarn org.dom4j.DocumentFactory -dontwarn org.dom4j.Element -dontwarn org.dom4j.io.OutputFormat -dontwarn org.dom4j.io.SAXReader -dontwarn org.dom4j.io.XMLWriter -dontwarn org.dom4j.tree.DefaultElement -dontwarn org.jdom.Attribute -dontwarn org.jdom.Content -dontwarn org.jdom.DefaultJDOMFactory -dontwarn org.jdom.Document -dontwarn org.jdom.Element -dontwarn org.jdom.JDOMException -dontwarn org.jdom.JDOMFactory -dontwarn org.jdom.Text -dontwarn org.jdom.input.SAXBuilder -dontwarn org.jdom2.Attribute -dontwarn org.jdom2.Content -dontwarn org.jdom2.DefaultJDOMFactory -dontwarn org.jdom2.Document -dontwarn org.jdom2.Element -dontwarn org.jdom2.JDOMException -dontwarn org.jdom2.JDOMFactory -dontwarn org.jdom2.Text -dontwarn org.jdom2.input.SAXBuilder -dontwarn org.joda.time.DateTime -dontwarn org.joda.time.DateTimeZone -dontwarn org.joda.time.format.DateTimeFormatter -dontwarn org.joda.time.format.ISODateTimeFormat -dontwarn org.kxml2.io.KXmlParser -dontwarn org.xmlpull.mxp1.MXParser

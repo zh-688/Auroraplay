@@ -155,7 +155,6 @@ android {
                 // arm64 only (fork): host APK and runtime plugins ship arm64-v8a.
                 abiFilters 'arm64-v8a'
             }
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), rootProject.file('app-mobile/proguard-rules.pro'), rootProject.file('core/proguard-python.pro')
         }
     }
 
@@ -192,7 +191,8 @@ android {
             vcsInfo.include = false
             // 资源收缩：按名字引用的资源在 res/raw/keep.xml 里显式保留（主题DIY走 assets，不受影响）
             shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), rootProject.file('app-mobile/proguard-rules.pro')
+            // R8 规则只在此一处声明：默认优化规则 + 应用规则 + Python 宿主规则
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), rootProject.file('app-mobile/proguard-rules.pro'), rootProject.file('core/proguard-python.pro')
             if (hasReleaseSigning) {
                 signingConfig signingConfigs.release
             }
