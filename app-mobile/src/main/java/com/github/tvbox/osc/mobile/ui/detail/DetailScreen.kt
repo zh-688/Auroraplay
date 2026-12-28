@@ -899,7 +899,9 @@ private fun IntroTab(
     val wallpaperActive = wallpaper.isActive
     val scope = rememberCoroutineScope()
     val pageState = rememberScrollState()
-    var visibleGridHeight by remember { mutableIntStateOf(0) }
+    // 只给定位副作用读（见 rememberEpisodePanelPaging 的 lambda），不在组合里读：
+    // 页面滚动时 boundsInWindow 逐帧变，若用 by 委托在顶层读，每帧都会整块重组简介页。
+    val visibleGridHeight = remember { mutableIntStateOf(0) }
     val gate = remember(pageState) { DetailScrollGate(pageState) }
     val baseInlineHeight = inlineEpisodeHeight()
     val landscapeWindow = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape
@@ -913,7 +915,7 @@ private fun IntroTab(
         reversed = state.reversed,
         displayMode = mode,
         identityKey = state.info?.id to state.info?.sourceKey,
-        visibleHeight = visibleGridHeight,
+        visibleHeight = { visibleGridHeight.intValue },
     )
     val pageItems = paging.items
     val compact = mode == EpisodeDisplayMode.SHORT
@@ -1015,7 +1017,9 @@ private fun IntroTab(
                                 columns = if (compact) GridCells.Adaptive(82.dp) else GridCells.Fixed(1),
                                 modifier = Modifier.fillMaxSize().testTag("detailEpisodeViewport").onGloballyPositioned {
                                     // 详情页可裁掉网格下半截，定位时只计入实际露出的高度。
-                                    visibleGridHeight = it.boundsInWindow().height.toInt()
+                                    // 无组合读者，逐帧写不触发重组；同值不写，省失效记账。
+                                    val h = it.boundsInWindow().height.toInt()
+                                    if (visibleGridHeight.intValue != h) visibleGridHeight.intValue = h
                                 },
                                 overscrollEffect = null,
                                 contentPadding = PaddingValues(

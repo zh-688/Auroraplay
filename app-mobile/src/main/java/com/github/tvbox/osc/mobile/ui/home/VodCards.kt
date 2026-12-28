@@ -20,10 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BrokenImage
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,7 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.AsyncImage
 import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 
@@ -54,7 +52,12 @@ const val POSTER_RATIO = 0.75f
 private val LIST_IMAGE_WIDTH = 88.dp
 private val LIST_IMAGE_HEIGHT = 110.dp
 
-/** 图片：加载中转圈，失败给个占位图标，图片为空直接占位 */
+/**
+ * 图片：静态占位图标垫底，封面好了直接盖上（自带 180ms 淡入）。
+ * 不用 SubcomposeAsyncImage + 每卡转圈：快速滚动时每张新卡都要多一层子组合，
+ * 转圈还是每卡一个无限动画；静态占位零动画、零子组合，滚动只剩解码本身。
+ * 加载失败/为空同样停在占位图标上，不再单独区分破图图标。
+ */
 @Composable
 fun VodImage(
     item: VodItem,
@@ -78,31 +81,15 @@ fun VodImage(
         return
     }
 
-    SubcomposeAsyncImage(
-        model = rememberPicModel(item.pic),
-        contentDescription = item.name,
-        contentScale = contentScale,
-        modifier = modifier,
-        loading = {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    strokeWidth = 2.dp,
-                    color = scheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        },
-        error = {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Rounded.BrokenImage,
-                    contentDescription = null,
-                    tint = scheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        },
-    )
+    Box(modifier, contentAlignment = Alignment.Center) {
+        placeholder()
+        AsyncImage(
+            model = rememberPicModel(item.pic),
+            contentDescription = item.name,
+            contentScale = contentScale,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
 }
 
 /** 海报网格卡片：年份角标 + 底部备注渐变；ratio/oval 由源声明的 style 决定 */

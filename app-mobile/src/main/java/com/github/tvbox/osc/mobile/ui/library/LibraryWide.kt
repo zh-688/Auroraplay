@@ -87,8 +87,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -1125,22 +1123,23 @@ private fun <T> PortraitHero(
                 onOpenFront = onOpenFront,
             )
             Spacer(Modifier.height(10.dp))
-            // Adjacent slides may have different title lengths, metadata and progress rows.
-            // Reserve the tallest slide and place only the current one so the grid never moves.
-            Layout(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = m.gutter),
-                content = {
-                    pool.forEachIndexed { slide, item -> key(keyOf(item)) {
-                        val semantics = if (slide == index) Modifier else Modifier.clearAndSetSemantics { }
-                        Box(semantics) { info(item) }
-                    } }
-                },
-            ) { measurables, constraints ->
-                val slides = measurables.map { it.measure(constraints) }
-                val height = slides.maxOf { it.height }
-                val active = slides[index]
-                layout(constraints.maxWidth, height) {
-                    active.placeRelative((constraints.maxWidth - active.width) / 2, height - active.height)
+            // 只组合当前一张信息卡。旧写法把六张全组合+全测量、只画当前一张，
+            // 每张里的 Eyebrow 脉冲等无限动画也跟着白跑五份。
+            // 高度稳定靠「记住见过的最高一张」：当前卡底对齐，矮卡不顶动下面的网格；
+            // 代价是首轮轮换到更高的一张时高度会长一次（之后不再动），换池子/版式重置。
+            var reservedPx by remember(pool, m) { mutableIntStateOf(0) }
+            val density = LocalDensity.current
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = m.gutter)
+                    .heightIn(min = with(density) { reservedPx.toDp() }),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                key(keyOf(pool[index])) {
+                    Box(Modifier.onSizeChanged { if (it.height > reservedPx) reservedPx = it.height }) {
+                        info(pool[index])
+                    }
                 }
             }
             if (n > 1) {

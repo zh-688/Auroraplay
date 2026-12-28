@@ -56,7 +56,9 @@ internal fun rememberEpisodePanelPaging(
     reversed: Boolean,
     displayMode: EpisodeDisplayMode?,
     identityKey: Any? = null,
-    visibleHeight: Int = 0,
+    // lambda 而非 Int：调用方滚动时逐帧更新这个值，若按值传入会在组合期被读、逐帧重组整页；
+    // 这里只在 LaunchedEffect 里调用一次读最新值，组合期不读。
+    visibleHeight: () -> Int = { 0 },
 ): EpisodePanelPaging {
     val grid = rememberLazyGridState()
     val position = when {
@@ -69,7 +71,7 @@ internal fun rememberEpisodePanelPaging(
     }
     LaunchedEffect(paging, displayMode) {
         if (position >= 0 && paging.page == position / EpisodesPerPage) {
-            grid.revealEpisode(position % EpisodesPerPage, visibleHeight)
+            grid.revealEpisode(position % EpisodesPerPage, visibleHeight())
         } else if (position < 0 && count > 0) {
             grid.scrollToItem(0)
         }
