@@ -195,31 +195,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                         (if (config.tint <= 0f) "关闭" else "${(config.tint * 100).toInt()}%") +
                         (if (config.brandColors) " · 保留品牌色" else " · 统一图标色"),
                     onClick = { section = ThemeSection.Color },
-                    divider = false,
-                )
-            }
-            SettingsGroup("界面") {
-                SettingsRow(
-                    title = "字号与间距",
-                    icon = Icons.Rounded.TextFields,
-                    iconColor = SettingsTint.Teal,
-                    subtitle = "字体" + config.fontScale.label + " · 圆角" + config.corner.label +
-                        " · 详情标题" + detailTitleSize + "sp",
-                    onClick = { section = ThemeSection.Layout },
-                )
-                SettingsRow(
-                    title = "动效与反馈",
-                    icon = Icons.Rounded.Gesture,
-                    iconColor = SettingsTint.Orange,
-                    subtitle = "速度" + config.motion.label + " · 触感" + (if (config.haptics) "开" else "关"),
-                    onClick = { section = ThemeSection.Motion },
-                )
-                SettingsRow(
-                    title = "首页右上角",
-                    icon = Icons.Rounded.Home,
-                    iconColor = SettingsTint.Cyan,
-                    subtitle = HomeTopBarPrefs.summary(),
-                    onClick = { section = ThemeSection.HomeTop },
                 )
                 SettingsRow(
                     title = "界面透明度",
@@ -230,7 +205,32 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     divider = false,
                 )
             }
-            SettingsGroup("其他") {
+            SettingsGroup("布局与动效") {
+                SettingsRow(
+                    title = "字号与间距",
+                    icon = Icons.Rounded.TextFields,
+                    iconColor = SettingsTint.Teal,
+                    subtitle = "字体" + config.fontScale.label + " · 圆角" + config.corner.label +
+                        " · 详情标题" + detailTitleSize + "sp",
+                    onClick = { section = ThemeSection.Layout },
+                )
+                SettingsRow(
+                    title = "首页右上角",
+                    icon = Icons.Rounded.Home,
+                    iconColor = SettingsTint.Cyan,
+                    subtitle = HomeTopBarPrefs.summary(),
+                    onClick = { section = ThemeSection.HomeTop },
+                )
+                SettingsRow(
+                    title = "动效与反馈",
+                    icon = Icons.Rounded.Gesture,
+                    iconColor = SettingsTint.Orange,
+                    subtitle = "速度" + config.motion.label + " · 触感" + (if (config.haptics) "开" else "关"),
+                    onClick = { section = ThemeSection.Motion },
+                    divider = false,
+                )
+            }
+            SettingsGroup("分享") {
                 SettingsRow(
                     title = "分享主题",
                     icon = Icons.Rounded.Share,

@@ -141,22 +141,7 @@ fun WallpaperSettingScreen(
                 )
             }
 
-            SettingsGroup(
-                "详情页",
-                footer = "沉浸详情版式，背景图用详情页封面；启用壁纸时让位给壁纸。",
-            ) {
-                SettingsSwitchRow(
-                    title = "沉浸式详情",
-                    icon = Icons.Rounded.PhotoLibrary,
-                    iconColor = SettingsTint.Teal,
-                    subtitle = "详情页铺满封面大图 + 暗色玻璃版式，",
-                    checked = com.github.tvbox.osc.mobile.ui.detail.DetailBackgroundPrefs.immersive,
-                    onCheckedChange = { com.github.tvbox.osc.mobile.ui.detail.DetailBackgroundPrefs.immersive = it },
-                    divider = false,
-                )
-            }
-
-            SettingsGroup("壁纸") {
+            SettingsGroup("图片与效果") {
                 SettingsRow(
                     title = "来源与图片",
                     icon = Icons.Rounded.Wallpaper,
@@ -184,6 +169,22 @@ fun WallpaperSettingScreen(
                     divider = false,
                 )
             }
+
+            SettingsGroup(
+                "详情页",
+                footer = "沉浸详情版式，背景图用详情页封面；启用壁纸时让位给壁纸。",
+            ) {
+                SettingsSwitchRow(
+                    title = "沉浸式详情",
+                    icon = Icons.Rounded.PhotoLibrary,
+                    iconColor = SettingsTint.Teal,
+                    subtitle = "详情页铺满封面大图 + 暗色玻璃版式",
+                    checked = com.github.tvbox.osc.mobile.ui.detail.DetailBackgroundPrefs.immersive,
+                    onCheckedChange = { com.github.tvbox.osc.mobile.ui.detail.DetailBackgroundPrefs.immersive = it },
+                    divider = false,
+                )
+            }
+
         }
 
         WallpaperSection.Source -> SettingsPage(

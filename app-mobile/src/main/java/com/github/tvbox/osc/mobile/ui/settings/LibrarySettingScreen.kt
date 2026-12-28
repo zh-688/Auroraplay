@@ -43,6 +43,7 @@ fun LibrarySettingScreen(onBack: () -> Unit) {
 
     SettingsPage(title = "历史与收藏", onBack = onBack) {
         SettingsGroup(
+            "版式",
             footer = "播放历史和我的收藏共用这套开关。关掉大海报后，进页面直接是海报墙；" +
                 "搜索、管理、删除不受影响。",
         ) {
@@ -64,7 +65,10 @@ fun LibrarySettingScreen(onBack: () -> Unit) {
                 subtitle = "历史的「继续观看」宽卡、收藏的「片库」站源合集",
                 checked = LibraryDisplayPrefs.shelf.also { tick },
                 onCheckedChange = { LibraryDisplayPrefs.shelf = it; tick++ },
+                divider = false,
             )
+        }
+        SettingsGroup("信息与氛围") {
             SettingsSwitchRow(
                 title = "观看统计",
                 subtitle = "本周看过、累计观看等数字",

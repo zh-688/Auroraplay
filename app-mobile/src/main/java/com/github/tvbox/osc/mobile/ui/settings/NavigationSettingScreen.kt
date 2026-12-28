@@ -355,7 +355,7 @@ private fun NavigationRoot(
     NavigationPresetSection(c)
 
 
-    SettingsGroup("外观") {
+    SettingsGroup("导航栏定制") {
         val sections = listOf(NavSection.ITEMS, NavSection.LAYOUT, NavSection.ICONS, NavSection.GLASS, NavSection.COLORS)
         sections.forEachIndexed { index, entry ->
             SettingsRow(
@@ -371,7 +371,7 @@ private fun NavigationRoot(
         }
     }
 
-    SettingsGroup("更多", footer = "主导航只出现在主页面。全屏播放和二级页面继续使用各自的导航方式。") {
+    SettingsGroup("动效与方案", footer = "主导航只出现在主页面。全屏播放和二级页面继续使用各自的导航方式。") {
         val sections = listOf(NavSection.ACTIONS, NavSection.SAVED)
         sections.forEachIndexed { index, entry ->
             SettingsRow(
