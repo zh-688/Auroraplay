@@ -315,9 +315,9 @@ fun SitePickerDialog(
                     val landscape = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape
                     val listHeight = when {
                         shown.isEmpty() -> 96.dp
-                        manageMode -> (shown.size * 64 - 6).dp
-                        gridMode -> (((shown.size + if (landscape) 2 else 1) / if (landscape) 3 else 2) * 68 - 8).dp
-                        else -> (shown.size * 60).dp
+                        manageMode -> (shown.size * 60 - 6).dp
+                        gridMode -> (((shown.size + if (landscape) 2 else 1) / if (landscape) 3 else 2) * 64 - 8).dp
+                        else -> (shown.size * 54).dp
                     }.coerceAtMost(minOf(380.dp, com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.58f, 0.62f)))
                     Box(Modifier.fillMaxWidth().height(listHeight)) {
                     when {
@@ -506,7 +506,7 @@ private fun SiteList(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(60.dp)
+                    .height(54.dp)
                     .clip(AppDialogOptionShape)
                     .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
                     .combinedClickable(
@@ -525,7 +525,7 @@ private fun SiteList(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = site.name,
-                            fontSize = 14.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (selected) scheme.primary else scheme.onSurface,
                             maxLines = 1,
@@ -595,7 +595,7 @@ private fun SiteGrid(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(60.dp)
+                    .height(56.dp)
                     .clip(AppDialogOptionShape)
                     .background(if (selected) scheme.primary.copy(alpha = 0.12f) else scheme.surfaceVariant.copy(alpha = 0.3f))
                     .border(
@@ -618,7 +618,7 @@ private fun SiteGrid(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = site.name,
-                        fontSize = 13.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (selected) scheme.primary else scheme.onSurface,
                         maxLines = 1,
@@ -691,7 +691,7 @@ private fun ManageableSiteList(
                             shadowElevation = 10f
                         }
                     }
-                    .height(58.dp)
+                    .height(54.dp)
                     .clip(AppDialogOptionShape)
                     .background(
                         when {
@@ -716,7 +716,7 @@ private fun ManageableSiteList(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = site.name,
-                            fontSize = 13.5.sp,
+                            fontSize = 15.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (selected) scheme.primary else scheme.onSurface,
                             maxLines = 1,
