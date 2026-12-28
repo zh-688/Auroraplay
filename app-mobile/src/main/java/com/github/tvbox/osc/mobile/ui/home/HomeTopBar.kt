@@ -48,6 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.data.HomeTopAction
 import com.github.tvbox.osc.mobile.data.HomeTopBarPrefs
+import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+import com.github.tvbox.osc.mobile.ui.theme.AppType
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperSurface
 
 /** 顶栏高度，不含状态栏 */

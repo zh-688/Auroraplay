@@ -4,6 +4,8 @@ package com.github.tvbox.osc.mobile.ui.home
 
 import com.github.tvbox.osc.mobile.ui.EmptyState
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
+import com.github.tvbox.osc.mobile.ui.anim.verticalEdgeFade
+import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import androidx.compose.material.icons.rounded.Movie
 
