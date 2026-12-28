@@ -28,7 +28,7 @@ import com.github.tvbox.osc.mobile.data.HawkKeys
 import com.orhanobut.hawk.Hawk
 import com.github.tvbox.osc.mobile.data.EpisodeRule
 import com.github.tvbox.osc.mobile.data.EpisodeRules
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
 /** 集号匹配规则：上面是自定义规则（可无限添加），下面是预制规则和自动兜底的说明。 */
 @Composable
@@ -128,7 +128,7 @@ fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
         if (pattern.isBlank() || sample.isBlank()) null
         else EpisodeNumber.test(EpisodeRules.create(name, pattern.trim()), sample)
     }
-    BaseThemeOverlay {
+    DialogGlassOverlay {
     AppAlertDialog(
         visible = editorOpen,
         onDismissRequest = { editorOpen = false },

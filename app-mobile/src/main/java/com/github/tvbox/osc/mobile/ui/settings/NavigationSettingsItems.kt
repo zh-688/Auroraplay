@@ -49,7 +49,7 @@ import com.github.tvbox.osc.mobile.ui.navigation.withOverride
 import com.github.tvbox.osc.mobile.ui.theme.*
 import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenu
 import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenuItem
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import kotlinx.coroutines.launch
 
 private val placements = listOf("主栏", "更多", "隐藏")
@@ -323,7 +323,7 @@ private fun EditNavigationItem(
     }
     val current = remember(icon, name, item.key) { item.withOverride(NavItemOverride(name, icon), pool, context) }
 
-    BaseThemeOverlay {
+    DialogGlassOverlay {
         AppAlertDialog(
             visible = visible,
             onDismissRequest = onDismiss,

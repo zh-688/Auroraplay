@@ -33,7 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.github.tvbox.osc.mobile.ui.settings.SettingsFormDialog
 import com.github.tvbox.osc.mobile.ui.settings.SettingsTint
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import com.github.tvbox.osc.util.LocalConfigSources
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -162,7 +162,7 @@ fun rememberLocalConfigActions(title: String, onPicked: (api: String, name: Stri
 
     val imported = rememberRetained(pending)
     if (imported != null) {
-        BaseThemeOverlay {
+        DialogGlassOverlay {
             AppAlertDialog(
                 visible = pending != null,
                 onDismissRequest = {
@@ -195,7 +195,7 @@ fun rememberLocalConfigActions(title: String, onPicked: (api: String, name: Stri
     val failure = rememberRetained(error)
     if (failure != null) {
         val needsFolder = failure is LocalConfigImporter.NeedDirectoryException
-        BaseThemeOverlay {
+        DialogGlassOverlay {
             AppAlertDialog(
                 visible = error != null,
                 onDismissRequest = { error = null },

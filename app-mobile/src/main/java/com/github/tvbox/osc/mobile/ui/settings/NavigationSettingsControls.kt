@@ -28,7 +28,7 @@ import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.component.ColorPickerDialog
 import com.github.tvbox.osc.mobile.ui.theme.*
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import kotlin.math.roundToInt
 
 internal fun changeNav(transform: (NavigationConfig) -> NavigationConfig) =
@@ -132,7 +132,7 @@ internal fun NavRange(
         ThemeState.persistNavigation()
         editing = false
     }
-    BaseThemeOverlay {
+    DialogGlassOverlay {
         AppAlertDialog(
             visible = editing,
             onDismissRequest = { editing = false },

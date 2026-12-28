@@ -90,7 +90,7 @@ import com.github.tvbox.osc.mobile.ui.theme.*
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
 import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenu
 import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenuItem
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
 import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
 import coil3.compose.AsyncImage
@@ -585,8 +585,8 @@ private fun SlidingLens(selectedIndex: Int, weights: List<Float>, config: Naviga
 private fun NavigationOverflow(expanded: Boolean, items: List<NavigationItem>, selectedKey: String,
     onDismiss: () -> Unit, onSelect: (String) -> Unit,
     quickAction: NavQuickAction? = null, onQuickAction: (NavQuickAction) -> Unit = {}) {
-    // AppDropdownMenu 内部已包 BaseThemeOverlay（壁纸下恢复原主题）
-    BaseThemeOverlay {
+    // 菜单与弹窗统一：外层先给玻璃配色，菜单项字体随壁纸文字色
+    DialogGlassOverlay {
         val scheme = MaterialTheme.colorScheme
         AppDropdownMenu(expanded = expanded, onDismissRequest = onDismiss,
             modifier = Modifier.heightIn(max = 420.dp)) {

@@ -877,21 +877,17 @@ private fun BoxScope.CinemaTopBar(
 ) {
     val scheme = MaterialTheme.colorScheme
     val bg = scheme.background
-    val line = scheme.outlineVariant
     Box(
         Modifier
             .align(Alignment.TopCenter)
             .fillMaxWidth()
             .height(statusTop + TopBarHeight)
             .drawBehind {
-                // 底色连状态栏那一截一起盖住，滚上去的海报不会从状态栏底下透出来
+                // 底色连状态栏那一截一起盖住，滚上去的海报不会从状态栏底下透出来。
+                // 不画底部分隔线（下滑时那条横线不要，标题与内容重叠是既定版式）。
+                // 壁纸激活时不画实底（bg 的 RGB 保留、alpha 拉回会整块盖住壁纸）
                 val a = collapse.value
-                if (a > 0f) {
-                    // 壁纸激活时不画实底（bg 的 RGB 保留、alpha 被 copy 拉回 0.97 会整块盖住壁纸），
-                    // 只留底部分隔线；无壁纸保持原实底
-                    if (!onWallpaper) drawRect(bg.copy(alpha = 0.97f * a))
-                    drawRect(line.copy(alpha = 0.40f * a), topLeft = Offset(0f, size.height - 1f), size = Size(size.width, 1f))
-                }
+                if (a > 0f && !onWallpaper) drawRect(bg.copy(alpha = 0.97f * a))
             }
             .padding(top = statusTop),
     ) {

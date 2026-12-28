@@ -67,7 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.github.tvbox.osc.mobile.ui.anim.AppDialog
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperDialogScrim
@@ -108,7 +108,7 @@ fun SettingsFormDialog(
         onDismissRequest = { if (!loading) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = !loading),
     ) {
-        BaseThemeOverlay {
+        DialogGlassOverlay {
             val scheme = MaterialTheme.colorScheme
             val accent = scheme.primary
             val screenHeight = LocalConfiguration.current.screenHeightDp

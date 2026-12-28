@@ -73,6 +73,7 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperType
 import java.io.File
 import kotlinx.coroutines.launch
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
 /** 壁纸设置的二级页：枢纽页只放开关与分组入口，细项都在各自页面里（同播放设置） */
 private enum class WallpaperSection { Hub, Source, History, Effect }
@@ -447,7 +448,7 @@ fun WallpaperSettingScreen(
     }
 
     // 清空历史确认（弹窗恢复原主题实底，页面本体透壁纸）
-    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+    DialogGlassOverlay {
     val dialogScheme = MaterialTheme.colorScheme
     AppAlertDialog(
         visible = showClearHistory,
@@ -470,7 +471,7 @@ fun WallpaperSettingScreen(
 
     // 删除单条历史确认
     val target = rememberRetained(deleteTarget)
-    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+    DialogGlassOverlay {
     val dialogScheme = MaterialTheme.colorScheme
     AppAlertDialog(
         visible = deleteTarget != null,

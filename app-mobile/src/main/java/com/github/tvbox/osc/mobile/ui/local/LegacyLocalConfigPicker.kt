@@ -29,7 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -142,7 +142,7 @@ internal fun rememberLegacyLocalConfigPicker(
     val retainedPermissionTarget = rememberRetained(permissionTarget)
     val shownPermissionError = rememberRetained(permissionError)
     if (retainedPermissionTarget != null) {
-        BaseThemeOverlay {
+        DialogGlassOverlay {
             AppAlertDialog(
                 visible = permissionTarget != null,
                 onDismissRequest = { permissionTarget = null; permissionError = null },
@@ -174,7 +174,7 @@ internal fun rememberLegacyLocalConfigPicker(
 
     val configs = rememberRetained(candidates)
     if (configs != null) {
-        BaseThemeOverlay {
+        DialogGlassOverlay {
             AppAlertDialog(
                 visible = candidates != null,
                 onDismissRequest = { if (!busy) candidates = null },
@@ -205,7 +205,7 @@ internal fun rememberLegacyLocalConfigPicker(
 
     val failure = rememberRetained(error)
     if (failure != null) {
-        BaseThemeOverlay {
+        DialogGlassOverlay {
             AppAlertDialog(
                 visible = error != null,
                 onDismissRequest = { error = null },

@@ -86,7 +86,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import com.github.tvbox.osc.mobile.ui.anim.AppBottomSheet
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Hub
@@ -120,9 +120,9 @@ fun ApiConfigScreen(
     onBack: () -> Unit,
     onApplied: () -> Unit,
     vm: ApiConfigViewModel = viewModel(),
-    // 首页右上角「自定义站源」直达：信号递增时自动打开自定义站源管理弹层
-    openCustomSourcesSignal: Int = 0,
-    onCustomSourcesOpened: () -> Unit = {},
+    // 自定义站源独立页（首页右上角直达/接口页编辑进入），不再用底部弹层
+    customSourcesOnly: Boolean = false,
+    onOpenCustomSources: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -143,14 +143,6 @@ fun ApiConfigScreen(
     var dragDelta by remember { mutableFloatStateOf(0f) }
     var cardHeight by remember { mutableIntStateOf(0) }
     var showCustomSourceDialog by remember { mutableStateOf(false) }
-    var showCustomSourcesDialog by remember { mutableStateOf(false) }
-    LaunchedEffect(openCustomSourcesSignal) {
-        if (openCustomSourcesSignal > 0) {
-            showCustomSourcesDialog = true
-            // 信号消费即清零，之后从设置正常进接口配置不再自动弹
-            onCustomSourcesOpened()
-        }
-    }
     var storagePrompt by remember { mutableStateOf<StoragePermissionPrompt?>(null) }
 
     /** 已授权直接做；未授权先弹窗说明，去授权回来自动继续，取消/没授权则回调收尾。 */
@@ -275,7 +267,7 @@ fun ApiConfigScreen(
     }
 
     // 横屏/平板：让开挖孔，整页限宽居中
-    Column(Modifier.fillMaxSize().adaptivePage()) {
+    if (!customSourcesOnly) Column(Modifier.fillMaxSize().adaptivePage()) {
         SettingsTopBar(title = "接口配置", onBack = onBack) {
             SettingsTopIcon(Icons.Rounded.Refresh, "刷新本地 py/js 站源") { syncLocalScripts(force = true) }
             SettingsTopIcon(Icons.Rounded.Link, "添加自定义站源") {
@@ -347,7 +339,7 @@ fun ApiConfigScreen(
                         },
                         onEdit = {
                             if (LocalScriptSourceStore.isAggregate(line.url)) {
-                                showCustomSourcesDialog = true
+                                onOpenCustomSources()
                             } else {
                                 editing = line
                                 showEdit = true
@@ -462,9 +454,9 @@ fun ApiConfigScreen(
         )
     }
 
-    if (showCustomSourcesDialog) {
-        CustomSourcesManagerDialog(
-            onDismiss = { showCustomSourcesDialog = false },
+    if (customSourcesOnly) {
+        CustomSourcesManagerPage(
+            onBack = onBack,
             onRefresh = { showFeedback, done ->
                 syncLocalScripts(
                     activateIfAvailable = showFeedback,
@@ -541,7 +533,7 @@ fun ApiConfigScreen(
 
     val prompt = rememberRetained(storagePrompt)
     if (prompt != null) {
-        BaseThemeOverlay {
+        DialogGlassOverlay {
             val dialogScheme = MaterialTheme.colorScheme
             AppAlertDialog(
                 visible = storagePrompt != null,
@@ -584,7 +576,7 @@ fun ApiConfigScreen(
 
     val line = rememberRetained(deleting)
     if (line != null) {
-        BaseThemeOverlay {
+        DialogGlassOverlay {
         val scheme = MaterialTheme.colorScheme
         AppAlertDialog(
             visible = deleting != null,
@@ -612,7 +604,7 @@ fun ApiConfigScreen(
         }
     }
 
-    BaseThemeOverlay {
+    DialogGlassOverlay {
         val scheme = MaterialTheme.colorScheme
         val customSourceCount = rememberRetained(
             if (confirmClearCustomSources) LocalScriptSourceStore.records().size else null,
@@ -653,7 +645,7 @@ fun ApiConfigScreen(
 
     val message = rememberRetained(failMessage)
     if (message != null) {
-        BaseThemeOverlay {
+        DialogGlassOverlay {
             val scheme = MaterialTheme.colorScheme
             AppAlertDialog(
                 visible = failMessage != null,
@@ -814,7 +806,7 @@ private fun ApiConfigCard(
                 IconButton(onClick = { menu = true }) {
                     Icon(Icons.Rounded.MoreVert, contentDescription = "更多操作", tint = scheme.onSurfaceVariant)
                 }
-                BaseThemeOverlay {
+                DialogGlassOverlay {
                     val scheme = MaterialTheme.colorScheme
                     AppDropdownMenu(
                         expanded = menu,
@@ -859,8 +851,8 @@ private fun formatScriptSyncMessage(result: LocalScriptSourceStore.SyncResult): 
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
-private fun CustomSourcesManagerDialog(
-    onDismiss: () -> Unit,
+private fun CustomSourcesManagerPage(
+    onBack: () -> Unit,
     onRefresh: (Boolean, (LocalScriptSourceStore.SyncResult) -> Unit) -> Unit,
     onUpdate: (LocalScriptSourceStore.Record, (Boolean) -> Unit) -> Unit,
     onDelete: (LocalScriptSourceStore.Record, (Boolean) -> Unit) -> Unit,
@@ -889,59 +881,26 @@ private fun CustomSourcesManagerDialog(
         onRefresh(false) { records = LocalScriptSourceStore.records() }
     }
 
-    // 标题含目录路径说明，保留标题文字；无关闭叉，点空白/返回/「完成」关闭，遮罩不压暗
-    AppBottomSheet(onDismiss = onDismiss) { close ->
-        val scheme = MaterialTheme.colorScheme
-        val maxSheetHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.85f)
-        Column(Modifier.fillMaxWidth().heightIn(max = maxSheetHeight)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "自定义站源",
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = scheme.onSurface,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        if (records.isNotEmpty()) {
-                            Box(
-                                Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(scheme.primaryContainer)
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    "${records.size}",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = scheme.onPrimaryContainer,
-                                )
-                            }
-                        }
-                        Spacer(Modifier.weight(1f))
-                        IconButton(
-                            onClick = {
-                                onRefresh(true) { records = LocalScriptSourceStore.records() }
-                            },
-                        ) {
-                            Icon(
-                                Icons.Rounded.Refresh,
-                                contentDescription = "刷新本地目录",
-                                tint = scheme.primary,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "目录：${LocalScriptSourceStore.managedDirectory().absolutePath}（按住右侧手柄拖动排序，放入或删除 .py/.js 后点右上角刷新）",
-                        fontSize = 12.sp,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                }
+    // 独立页面（不再是底部弹层）：顶栏返回+刷新，目录说明在顶栏下，列表占满剩余高度；
+    // 背景透根层壁纸，文字走壁纸文字色，卡片靠描边分层。
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().adaptivePage()) {
+        SettingsTopBar(
+            title = if (records.isEmpty()) "自定义站源" else "自定义站源 · ${records.size}",
+            onBack = onBack,
+        ) {
+            SettingsTopIcon(Icons.Rounded.Refresh, "刷新本地目录") {
+                onRefresh(true) { records = LocalScriptSourceStore.records() }
+            }
+        }
+        Text(
+            "目录：${LocalScriptSourceStore.managedDirectory().absolutePath}（按住右侧手柄拖动排序，放入或删除 .py/.js 后点右上角刷新）",
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        Spacer(Modifier.height(14.dp))
                 if (records.isEmpty()) {
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 40.dp),
@@ -960,10 +919,10 @@ private fun CustomSourcesManagerDialog(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
-                            .weight(1f, fill = false)
+                            .weight(1f)
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp),
-                        contentPadding = PaddingValues(bottom = 8.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(reorderState.workingItems, key = { it.id }) { record ->
@@ -987,21 +946,6 @@ private fun CustomSourcesManagerDialog(
                                 dragModifier = Modifier.reorderDragHandle(reorderState, record.id),
                             )
                         }
-                    }
-                }
-                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    Button(
-                        onClick = { close {} },
-                        modifier = Modifier.height(50.dp).width(120.dp),
-                        shape = RoundedCornerShape(16.dp),
-                    ) {
-                        Text("完成", fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
         }
@@ -1091,7 +1035,6 @@ private fun CustomSourcesManagerDialog(
                 dismissButton = { TextButton(onClick = { deleting = null }) { Text("取消") } },
             )
         }
-    }
 }
 
 /** 自定义站源列表中的单条卡片。 */
@@ -1114,9 +1057,11 @@ private fun CustomSourceRow(
     Surface(
         color = if (dragging) scheme.surfaceContainerHighest else scheme.surfaceContainer,
         shape = RoundedCornerShape(14.dp),
-        modifier = modifier.then(
-            if (dragging) Modifier.border(1.5.dp, scheme.primary.copy(alpha = 0.8f), RoundedCornerShape(14.dp))
-            else Modifier,
+        // 独立页透壁纸时 surfaceContainer 透明，靠描边分层（拖动时主色描边）
+        modifier = modifier.border(
+            if (dragging) 1.5.dp else 1.dp,
+            if (dragging) scheme.primary.copy(alpha = 0.8f) else scheme.outlineVariant,
+            RoundedCornerShape(14.dp),
         ),
     ) {
         Row(

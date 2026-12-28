@@ -93,7 +93,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -161,6 +160,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
 /** 底部/侧边导航的一项：首页 / 设置。按 [key] 比较，状态保存（rememberSaveable）也按 key。 */
 private class Tab private constructor(
@@ -180,11 +180,11 @@ private class Tab private constructor(
     }
 }
 
-private enum class Page { Tabs, Detail, ApiList, ThemeSetting, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, DetailChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, LibrarySetting, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder }
+private enum class Page { Tabs, Detail, ApiList, ThemeSetting, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, DetailChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, LibrarySetting, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder, CustomSources }
 
 /** 设置子页面：进出走「设置页」场景动画（接口配置也从设置进） */
 private val settingsPages = setOf(
-    Page.ApiList, Page.ThemeSetting, Page.NavigationSetting,
+    Page.ApiList, Page.CustomSources, Page.ThemeSetting, Page.NavigationSetting,
     Page.DanmakuStyleSetting, Page.PlaybackSetting, Page.EpisodeRuleSetting,
     Page.ChromeButtonSetting, Page.DetailChromeButtonSetting, Page.PlaybackParamsSetting, Page.WallpaperSetting, Page.LibrarySetting,
     Page.WallpaperLibrary, Page.CacheManage, Page.LogSettings,
@@ -221,8 +221,8 @@ fun MobileRoot() {
     var homeSubPage by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showApiPicker by remember { mutableStateOf(false) }
-    // 首页右上角「自定义站源」直达信号：递增一次，接口配置页打开时自动弹出自定义站源管理
-    var openCustomSourcesSignal by remember { mutableIntStateOf(0) }
+    // 自定义站源独立页的来路：首页右上角直达返回首页，接口页编辑进入返回接口页
+    var customSourcesOrigin by remember { mutableStateOf(Page.Tabs) }
     var detailItem by remember { mutableStateOf<VodItem?>(null) }
     // 详情页的来路：从搜索结果/收藏/历史点进去的，返回时回那一页
     var detailOrigin by remember { mutableStateOf(Page.Tabs) }
@@ -584,6 +584,10 @@ fun MobileRoot() {
                 navForward = false
                 page = Page.Tabs
             }
+            page == Page.CustomSources -> {
+                navForward = false
+                page = customSourcesOrigin
+            }
             page == Page.ApiList ||
                 page == Page.WallpaperSetting || page == Page.ThemeSetting || page == Page.DanmakuStyleSetting || page == Page.PlaybackSetting ||
                 page == Page.LibrarySetting || page == Page.CacheManage || page == Page.LogSettings || page == Page.LocalBackup ||
@@ -821,9 +825,9 @@ fun MobileRoot() {
                                 },
                                 onCustomSource = {
                                     apiVm.refresh()
-                                    openCustomSourcesSignal++
+                                    customSourcesOrigin = Page.Tabs
                                     navForward = true
-                                    page = Page.ApiList
+                                    page = Page.CustomSources
                                 },
                                 onEnsureSections = homeVm::ensureSections,
                                 onSubPageChanged = { homeSubPage = it },
@@ -938,11 +942,27 @@ fun MobileRoot() {
 
             Page.ApiList -> Box(Modifier.fillMaxSize()) {
                 ApiConfigScreen(
-                    openCustomSourcesSignal = openCustomSourcesSignal,
-                    onCustomSourcesOpened = { openCustomSourcesSignal = 0 },
+                    onOpenCustomSources = {
+                        customSourcesOrigin = Page.ApiList
+                        navForward = true
+                        page = Page.CustomSources
+                    },
                     onBack = {
                         navForward = false
                         page = Page.Tabs
+                    },
+                    onApplied = {
+                        activity?.let { homeVm.load(it) }
+                    },
+                )
+            }
+
+            Page.CustomSources -> Box(Modifier.fillMaxSize()) {
+                ApiConfigScreen(
+                    customSourcesOnly = true,
+                    onBack = {
+                        navForward = false
+                        page = customSourcesOrigin
                     },
                     onApplied = {
                         activity?.let { homeVm.load(it) }
@@ -1371,7 +1391,7 @@ fun MobileRoot() {
 
     val prompt = rememberRetained(storagePrompt)
     if (prompt != null) {
-        com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+        DialogGlassOverlay {
             val dialogScheme = MaterialTheme.colorScheme
             AppAlertDialog(
                 visible = storagePrompt != null,

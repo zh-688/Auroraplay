@@ -87,7 +87,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
 /*
  * 设置 → 日志与诊断。
@@ -253,7 +253,7 @@ fun LogSettingScreen(onBack: () -> Unit) {
         }
     }
 
-    BaseThemeOverlay {
+    DialogGlassOverlay {
         AppAlertDialog(
             visible = confirmClearAll,
             onDismissRequest = { confirmClearAll = false },
@@ -272,7 +272,7 @@ fun LogSettingScreen(onBack: () -> Unit) {
         )
     }
 
-    BaseThemeOverlay {
+    DialogGlassOverlay {
         AppAlertDialog(
             visible = confirmDeleteSelected,
             onDismissRequest = { confirmDeleteSelected = false },

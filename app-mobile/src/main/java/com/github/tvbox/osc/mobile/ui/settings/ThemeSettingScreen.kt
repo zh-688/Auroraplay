@@ -110,6 +110,7 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBorder
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassFg
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
 /** 设置页入口副标题：强调色名 · 外观模式 */
 fun themeSubtitle(config: ThemeConfig): String {
@@ -916,7 +917,7 @@ private fun ImportThemeDialog(visible: Boolean, initial: String, onDismiss: () -
     val scheme = MaterialTheme.colorScheme
     val epoch = rememberOpenEpoch(visible)
     var code by remember(epoch) { mutableStateOf(initial) }
-    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+    DialogGlassOverlay {
     val scheme = MaterialTheme.colorScheme
         AppAlertDialog(
             visible = visible,

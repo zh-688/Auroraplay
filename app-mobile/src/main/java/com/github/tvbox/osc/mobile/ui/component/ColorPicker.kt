@@ -41,6 +41,7 @@ import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.theme.parseHexColor
 import com.github.tvbox.osc.mobile.ui.theme.toHexColor
 import com.github.tvbox.osc.mobile.ui.theme.toHsv
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
 /** 彩虹色相条 */
 val HueStops = listOf(
@@ -70,7 +71,7 @@ fun ColorPickerDialog(
     var hex by remember(epoch) { mutableStateOf(initial.toHexColor()) }
     val color = Color.hsv(hue, sat, value)
 
-    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+    DialogGlassOverlay {
     val scheme = MaterialTheme.colorScheme
         AppAlertDialog(
             visible = visible,

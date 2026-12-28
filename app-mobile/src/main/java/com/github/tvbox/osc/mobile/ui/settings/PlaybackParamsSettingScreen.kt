@@ -3,6 +3,7 @@ package com.github.tvbox.osc.mobile.ui.settings
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.AppDialogOptionRow
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -324,7 +325,7 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
             }
         }
     }
-    BaseThemeOverlay {
+    DialogGlassOverlay {
         val scheme = MaterialTheme.colorScheme
         AppAlertDialog(
             visible = showPositionPicker,

@@ -119,7 +119,7 @@ import com.github.tvbox.osc.mobile.ui.theme.isDark
 import com.github.tvbox.osc.mobile.ui.theme.withPreset
 import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenu
 import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenuItem
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -786,7 +786,7 @@ private fun NavigationSaveDialog(visible: Boolean, onDismiss: () -> Unit, onSave
     val epoch = rememberOpenEpoch(visible)
     var name by remember(epoch) { mutableStateOf("") }
     var error by remember(epoch) { mutableStateOf(false) }
-    BaseThemeOverlay {
+    DialogGlassOverlay {
         AppAlertDialog(visible = visible, onDismissRequest = onDismiss, title = { Text("保存导航预设") }, text = {
             SettingsTextField(value = name, onValueChange = { name = it.take(24); error = false }, label = "预设名称",
                 singleLine = true, isError = error,
@@ -804,7 +804,7 @@ private fun NavigationImportDialog(visible: Boolean, initial: String, items: Lis
     var dark by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf(items.firstOrNull { it.available }?.key ?: "home") }
     val parsed = remember(text) { NavigationCodec.decode(text) }
-    BaseThemeOverlay {
+    DialogGlassOverlay {
         AppAlertDialog(visible = visible, onDismissRequest = onDismiss, title = { Text("导入导航方案") }, text = {
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                 Text("只替换导航配置。确认前先检查下面的预览；其他主题与我的预设保持不变。", fontSize = 12.sp, lineHeight = 18.sp)
@@ -836,7 +836,7 @@ private fun NavigationImportDialog(visible: Boolean, initial: String, items: Lis
 
 @Composable
 internal fun NavigationConfirmDialog(visible: Boolean, title: String, body: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    BaseThemeOverlay {
+    DialogGlassOverlay {
         AppAlertDialog(visible = visible, onDismissRequest = onDismiss, title = { Text(title) }, text = { Text(body) },
             confirmButton = { TextButton(onClick = onConfirm) { Text(confirm) } },
             dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } })

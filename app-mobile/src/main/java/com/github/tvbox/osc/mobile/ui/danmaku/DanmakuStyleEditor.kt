@@ -71,6 +71,7 @@ import com.github.tvbox.osc.mobile.ui.component.ColorPickerDialog
 import com.github.tvbox.osc.player.danmu.DanmuStyle
 import com.github.tvbox.osc.util.DanmuHelper
 import kotlinx.coroutines.launch
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
 /** 一套可一键替换的随机色池 */
 private data class PoolPreset(val name: String, val colors: IntArray)
@@ -571,7 +572,7 @@ fun DanmakuStyleEditor(state: DanmakuStyleState, modifier: Modifier = Modifier, 
 
     val font = rememberRetained(deleteFont)
     if (font != null) {
-        com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+        DialogGlassOverlay {
         val scheme = MaterialTheme.colorScheme
         AppAlertDialog(
             visible = deleteFont != null,
@@ -632,7 +633,7 @@ private fun GradientEditorDialog(
     var stops by remember(epoch) { mutableStateOf(initial.take(MAX_STOPS).ifEmpty { listOf(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt()) }) }
     var editing by remember(epoch) { mutableStateOf<Int?>(null) }
 
-    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+    DialogGlassOverlay {
     val scheme = MaterialTheme.colorScheme
         AppAlertDialog(
             visible = visible,

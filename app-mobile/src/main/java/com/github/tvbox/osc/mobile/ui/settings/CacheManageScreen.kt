@@ -105,7 +105,7 @@ import com.github.tvbox.osc.mobile.cache.CacheStats
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import com.github.tvbox.osc.mobile.ui.adaptive.readableWidth
 import com.github.tvbox.osc.mobile.ui.adaptive.windowLayout
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -215,7 +215,7 @@ fun CacheManageScreen(onBack: () -> Unit, onSpiderCleared: () -> Unit) {
     if (kind != null) {
         val look = lookOf(kind)
         val size = report?.of(kind)?.bytes ?: 0L
-        BaseThemeOverlay {
+        DialogGlassOverlay {
             val scheme = MaterialTheme.colorScheme
             AppAlertDialog(
                 visible = confirmKind != null,
@@ -245,7 +245,7 @@ fun CacheManageScreen(onBack: () -> Unit, onSpiderCleared: () -> Unit) {
     // 默认勾选不需要重新下载就能恢复的；爬虫包清了首页要重载，让用户自己决定
     val epoch = rememberOpenEpoch(pickerOpen)
     var picked by remember(epoch) { mutableStateOf(candidates.map { it.kind }.filter { it != CacheKind.Spider && it != CacheKind.Home }.toSet()) }
-    BaseThemeOverlay {
+    DialogGlassOverlay {
         val scheme = MaterialTheme.colorScheme
         val total = candidates.filter { it.kind in picked }.sumOf { it.bytes }
         AppAlertDialog(

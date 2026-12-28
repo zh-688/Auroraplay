@@ -105,8 +105,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.github.tvbox.osc.api.ApiConfig
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import com.github.tvbox.osc.mobile.ui.anim.AppBottomSheet
+import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
 import com.github.tvbox.osc.mobile.data.SearchUiState
 import com.github.tvbox.osc.mobile.data.SearchViewModel
 import com.github.tvbox.osc.mobile.data.VodItem
@@ -200,8 +201,8 @@ fun SearchScreen(
     }
 
     if (showFilterSheet) {
-        // 面板要压住壁纸：恢复原主题取实底配色
-        BaseThemeOverlay {
+        // 底弹层与弹窗统一：壁纸同色玻璃，字体随壁纸文字色
+        DialogGlassOverlay {
             SourceFilterSheet(
                 state = state,
                 onDismiss = { showFilterSheet = false },
@@ -213,7 +214,7 @@ fun SearchScreen(
         }
     }
 
-    BaseThemeOverlay {
+    DialogGlassOverlay {
         val scheme = MaterialTheme.colorScheme
         AppAlertDialog(
             visible = confirmClearHistory,
@@ -361,8 +362,8 @@ private fun ToolbarIconButton(onClick: () -> Unit, content: @Composable () -> Un
 @Composable
 private fun SuggestionsOverlay(state: SearchUiState, vm: SearchViewModel) {
     if (!state.suggestionsLoading && state.suggestions.isEmpty()) return
-    // 浮层要压住下面的历史卡，壁纸模式下也得实底：恢复原主题取色
-    BaseThemeOverlay {
+    // 浮层与弹窗统一：壁纸同色玻璃罩压住下面的历史卡，字体随壁纸文字色
+    DialogGlassOverlay {
     val scheme = MaterialTheme.colorScheme
     Box(
         Modifier
@@ -373,12 +374,17 @@ private fun SuggestionsOverlay(state: SearchUiState, vm: SearchViewModel) {
             ) { vm.hideSuggestions() },
     ) {
         Surface(
-            color = scheme.surfaceContainerHigh,
+            color = androidx.compose.ui.graphics.Color.Transparent,
             shadowElevation = 8.dp,
             shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .align(Alignment.TopCenter),
+                .align(Alignment.TopCenter)
+                .appDialogGlass(
+                    solid = scheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
+                    borderFallback = scheme.outlineVariant,
+                ),
         ) {
             Column(Modifier.fillMaxWidth()) {
                 if (state.suggestionsLoading && state.suggestions.isEmpty()) {

@@ -26,7 +26,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
 /** 同一份管理界面用于设置页和搜索面板，保存后立即生效。 */
 @Composable
@@ -70,7 +70,7 @@ internal fun LogvarSourceManager(onChanged: () -> Unit = {}) {
     var name by remember(epoch) { mutableStateOf(original?.name.orEmpty()) }
     var url by remember(epoch) { mutableStateOf(original?.url.orEmpty()) }
     var error by remember(epoch) { mutableStateOf<String?>(null) }
-    BaseThemeOverlay {
+    DialogGlassOverlay {
     AppAlertDialog(
         visible = editorOpen,
         onDismissRequest = { editorOpen = false },
@@ -111,7 +111,7 @@ internal fun LogvarSourceManager(onChanged: () -> Unit = {}) {
 @Composable
 internal fun LogvarSourceManageDialog(visible: Boolean, onChanged: () -> Unit, onDismiss: () -> Unit) {
     val epoch = rememberOpenEpoch(visible)
-    BaseThemeOverlay {
+    DialogGlassOverlay {
     AppAlertDialog(
         visible = visible,
         onDismissRequest = onDismiss,

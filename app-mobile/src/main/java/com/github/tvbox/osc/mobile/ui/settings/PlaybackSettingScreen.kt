@@ -68,6 +68,7 @@ import com.github.tvbox.osc.mobile.ui.player.FullscreenOrientation
 import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
 import com.github.tvbox.osc.util.DanmuHelper
 import com.github.tvbox.osc.util.PlayerHelper
+import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
 /** 设置页入口副标题：渲染 · 自动画中画 */
 fun playbackSubtitle(): String = buildList {
@@ -776,7 +777,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
 
     }
 
-    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
+    DialogGlassOverlay {
         val scheme = MaterialTheme.colorScheme
             AppAlertDialog(
                 visible = showReset,
