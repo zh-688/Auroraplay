@@ -185,14 +185,15 @@ private sealed interface DetailInlineSlot {
     data object Intro : DetailInlineSlot
 }
 
-/** 平级面板的进出场：整块从播放器下缘下滑落位、收回时上滑回下缘；
- * clipToBounds 把滑出槽位的那截裁掉，不压页签行/播放器 */
+/** 平级面板的进出场：播放器面板整块从播放器下缘下滑落位、收回时上滑回下缘，
+ * clipToBounds 把滑出槽位的那截裁掉，不压页签行/播放器；
+ * 简介纯淡入淡出（滑动被否），不位移也就不会挤压壁纸取景 */
 @Composable
-private fun InlineDetailSlot(visible: Boolean, content: @Composable () -> Unit) {
+private fun InlineDetailSlot(visible: Boolean, fade: Boolean, content: @Composable () -> Unit) {
     AnimatedVisibility(
         visible = visible,
-        enter = AppMotion.inlineEnter(),
-        exit = AppMotion.inlineExit(),
+        enter = if (fade) AppMotion.introFadeEnter() else AppMotion.inlineEnter(),
+        exit = if (fade) AppMotion.introFadeExit() else AppMotion.inlineExit(),
         modifier = Modifier.clipToBounds(),
     ) {
         content()
@@ -665,14 +666,26 @@ fun DetailScreen(
             } // MaterialTheme
                 }
                 if (inlineHost) {
-                    InlineDetailSlot(visible = inlineSlot != DetailInlineSlot.Page) {
+                    InlineDetailSlot(visible = inlineSlot != DetailInlineSlot.Page, fade = shownInlineSlot is DetailInlineSlot.Intro) {
                         Box(Modifier.fillMaxSize()) {
                         // 内嵌面板不覆写实底：透根层壁纸，文字走壁纸配色；无壁纸回主题色
                         CompositionLocalProvider(LocalPlayerPanelInline provides true) {
-                            // 面板↔简介互换淡入淡出；整块进出走 InlineDetailSlot 的刚性下滑/上滑
+                            // 面板↔简介互换淡入淡出；从页签进出走 InlineDetailSlot
+                            // 的整块动画，这里不再叠一层淡入（双层 alpha 壁纸会先变淡）
                             AnimatedContent(
                                 targetState = shownInlineSlot,
-                                transitionSpec = { AppMotion.softFade() },
+                                transitionSpec = {
+                                    if (initialState is DetailInlineSlot.Page ||
+                                        targetState is DetailInlineSlot.Page
+                                    ) {
+                                        androidx.compose.animation.ContentTransform(
+                                            androidx.compose.animation.EnterTransition.None,
+                                            androidx.compose.animation.ExitTransition.None,
+                                        )
+                                    } else {
+                                        AppMotion.softFade()
+                                    }
+                                },
                                 label = "inlineSlotSwap",
                                 modifier = Modifier.fillMaxSize(),
                             ) { shown ->
@@ -1499,8 +1512,8 @@ private fun IntroDetailSheet(
                 )
                 AnimatedVisibility(
                     visible = visible,
-                    enter = AppMotion.sheetSlideEnter(),
-                    exit = AppMotion.sheetSlideExit(),
+                    enter = AppMotion.introFadeEnter(),
+                    exit = AppMotion.introFadeExit(),
                     modifier = Modifier.fillMaxSize().padding(top = anchorTop),
                 ) {
                     MaterialTheme(colorScheme = baseScheme) {
@@ -1531,7 +1544,7 @@ private fun IntroDetailSheet(
             }
         }
     } else {
-        // 与锚定形态同一套：Dialog + 底部升起淡入淡出、遮罩透明不压暗；
+        // 与锚定形态同一套：Dialog + 纯淡入淡出、遮罩透明不压暗；
         // 不再用 ModalBottomSheet（Material 自带动画时长/遮罩与 AppMotion 对不上），
         // 代价是没有下拉拖拽关闭，点空白/返回照常。
         Dialog(
@@ -1546,8 +1559,8 @@ private fun IntroDetailSheet(
                 )
                 AnimatedVisibility(
                     visible = visible,
-                    enter = AppMotion.sheetSlideEnter(),
-                    exit = AppMotion.sheetSlideExit(),
+                    enter = AppMotion.introFadeEnter(),
+                    exit = AppMotion.introFadeExit(),
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
                     MaterialTheme(colorScheme = baseScheme) {

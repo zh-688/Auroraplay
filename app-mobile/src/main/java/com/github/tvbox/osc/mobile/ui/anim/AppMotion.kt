@@ -121,11 +121,15 @@ object AppMotion {
 
     fun sheetExit(): ExitTransition = slideOutVertically(spec()) { it } + fadeOut(spec())
 
-    /** 不透明大面板（详情简介弹窗形态）：只滑不淡，半透明会透出下层文字、
-     * 壁纸也跟着变淡，与根层壁纸对不上 */
-    fun sheetSlideEnter(): EnterTransition = slideInVertically(spec()) { it }
+    /**
+     * 详情简介（内嵌与弹窗形态）：纯淡入淡出，不位移、不改高度。
+     * 之前整块下滑/上滑被否（不好看，且滑动中壁纸对齐测量易错位）；
+     * 面板内壁纸与根层同取景，淡入时壁纸本身不变、只有文字浮现，
+     * 下层页签文字只在淡入途中短暂透出，落位后被不透明壁纸层盖住。
+     */
+    fun introFadeEnter(): EnterTransition = fadeIn(spec())
 
-    fun sheetSlideExit(): ExitTransition = slideOutVertically(spec()) { it }
+    fun introFadeExit(): ExitTransition = fadeOut(spec())
 
     /** 右侧滑入的面板（播放器横屏弹层、剧情侧板） */
     fun panelEnter(): EnterTransition = slideInHorizontally(spec()) { it } + fadeIn(spec())
@@ -137,7 +141,8 @@ object AppMotion {
      * 不用 expand/shrink 高度动画：高度逐帧变会让面板内壁纸的 Crop 裁切和
      * 文字排版跟着挤压重排，看着发涩；也不叠淡入，半透明会透出下层页签文字。
      * 纯位移走图层平移，面板内容与壁纸相对位置全程不变（宿主负责 clipToBounds
-     * 把滑出槽位的那截裁掉，不压到页签行和播放器）。
+     * 把滑出槽位的那截裁掉，不压到页签行和播放器）。简介不走这套（纯淡入，
+     * 见 introFadeEnter），只有播放器平级面板（视轨/字幕等）用。
      */
     fun inlineEnter(): EnterTransition = slideInVertically(spec()) { -it }
 

@@ -4,9 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,12 +20,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import androidx.compose.material3.ColorScheme
@@ -43,15 +45,23 @@ import com.github.tvbox.osc.mobile.ui.theme.SystemBarIconPriority
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 
+/** 根层壁纸在窗口中的位置与像素尺寸，供面板形态按根层取景对齐 */
+private class WallpaperRootFrame {
+    val frame = mutableStateOf<Pair<IntOffset, IntSize>?>(null)
+}
+
+private val LocalWallpaperRootFrame = staticCompositionLocalOf<WallpaperRootFrame?> { null }
+
 /**
  * 壁纸背景容器：未启用时使用普通主题底色；
  * 启用且有效时叠加壁纸层（不透明度/模糊）、深色遮罩和内容层。
  * 内容层的 MaterialTheme 覆写为壁纸配色：文字/图标深浅随 textMode 切换，卡片容器透明，描边使用 outlineVariant。
  * [hazeState] 传入时壁纸层注册为 Haze 源，使玻璃组件能采样壁纸。
- * [alignToWindow] 面板形态（只占窗口一部分）用：壁纸层按整窗尺寸铺、反向偏移
- * 面板在窗口中的位置，取景与根层全屏壁纸逐像素对齐。只按面板尺寸铺时
- * ContentScale.Crop 会按面板宽高比重新裁切，看起来像换了一张壁纸；
- * 对齐后进出动画中壁纸在窗口里静止、只有内容滑过它，也不再逐帧变裁切。
+ * [alignToWindow] 面板形态（只占窗口一部分）用：壁纸层按根层壁纸的实际像素
+ * 尺寸铺、反向偏移面板相对根层的位置，取景与根层逐像素对齐。只按面板尺寸
+ * 铺时 ContentScale.Crop 会按面板宽高比重新裁切，看起来像换了一张壁纸；
+ * 按窗口尺寸换算 dp 再铺也会因窗口与根层实际尺寸不一致而错位（壁纸上移），
+ * 所以这里全程像素：根层实测尺寸 + 面板相对根层的位置，不经 dp 换算。
  */
 @Composable
 fun WallpaperBackground(
@@ -75,37 +85,49 @@ fun WallpaperBackground(
         priority = SystemBarIconPriority.Wallpaper,
     )
 
-    // 面板在窗口中的位置（含进出动画的图层位移）：壁纸层反向偏移抵消，
-    // 动画中壁纸保持窗口静止。首帧位置未测得时只铺底色，不先按错误裁切闪一帧。
-    // 位置只在 offset 的布局阶段读，动画逐帧更新不触发内容重组；
+    // 根层（非对齐形态）把自己在窗口中的位置与像素尺寸登记给内容层，
+    // 面板形态据此按根层取景对齐；对齐形态读祖先登记的那份
+    val ownRootFrame = remember { WallpaperRootFrame() }
+    val ancestorRootFrame = LocalWallpaperRootFrame.current
+    val rootFrameState: MutableState<Pair<IntOffset, IntSize>?>? =
+        if (alignToWindow) ancestorRootFrame?.frame else null
+    // 面板在窗口中的位置：壁纸层反向偏移抵消。首帧位置未测得时只铺底色，
+    // 不先按错误裁切闪一帧；位置只在 layout 阶段读，更新不触发内容重组，
     // measured 只翻一次，决定首帧之后才铺壁纸层
     val panelPosState = remember { mutableStateOf(IntOffset.Zero) }
     var measured by remember { mutableStateOf(false) }
     val containerSize = LocalWindowInfo.current.containerSize
-    val density = LocalDensity.current
     Box(
         modifier.then(
-            if (alignToWindow) {
-                Modifier.clipToBounds().onGloballyPositioned { coords ->
-                    val pos = coords.positionInWindow()
-                    panelPosState.value = IntOffset(pos.x.roundToInt(), pos.y.roundToInt())
+            (if (alignToWindow) Modifier.clipToBounds() else Modifier).onGloballyPositioned { coords ->
+                val pos = coords.positionInWindow()
+                val offset = IntOffset(pos.x.roundToInt(), pos.y.roundToInt())
+                if (alignToWindow) {
+                    if (panelPosState.value != offset) panelPosState.value = offset
                     if (!measured) measured = true
+                } else {
+                    val frame = offset to coords.size
+                    if (ownRootFrame.frame.value != frame) ownRootFrame.frame.value = frame
                 }
-            } else {
-                Modifier
             },
         ),
     ) {
         if (!alignToWindow || measured) {
-            // 壁纸层：对齐形态按整窗尺寸铺并反向偏移，普通形态铺满自身
+            // 壁纸层：对齐形态按根层实测像素尺寸铺并反向偏移面板相对根层
+            // 的位置（无根层登记时退回窗口尺寸）；普通形态铺满自身。
+            // 全程像素 layout，不经 dp 换算，避免窗口/根层尺寸差造成错位
             val layerModifier = if (alignToWindow) {
-                with(density) {
-                    Modifier
-                        .requiredSize(containerSize.width.toDp(), containerSize.height.toDp())
-                        .offset {
-                            val pos = panelPosState.value
-                            IntOffset(-pos.x, -pos.y)
-                        }
+                Modifier.layout { measurable, _ ->
+                    val root = rootFrameState?.value
+                    val layerSize = root?.second ?: containerSize
+                    val rootPos = root?.first ?: IntOffset.Zero
+                    val placeable = measurable.measure(
+                        Constraints.fixed(layerSize.width, layerSize.height),
+                    )
+                    layout(0, 0) {
+                        val panelPos = panelPosState.value
+                        placeable.place(rootPos.x - panelPos.x, rootPos.y - panelPos.y)
+                    }
                 }
             } else {
                 Modifier.matchParentSize()
@@ -131,6 +153,7 @@ fun WallpaperBackground(
             Box(Modifier.matchParentSize().background(scheme.background))
         }
         CompositionLocalProvider(
+            LocalWallpaperRootFrame provides if (alignToWindow) ancestorRootFrame else ownRootFrame,
             LocalWallpaperBaseScheme provides scheme,
             LocalContentColor provides state.textColor(),
         ) {
