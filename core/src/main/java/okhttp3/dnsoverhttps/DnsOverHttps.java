@@ -32,7 +32,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 
 import okhttp3.CacheControl;
-import okhttp3.Call;
 import okhttp3.Dns;
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
@@ -241,7 +240,7 @@ public class DnsOverHttps implements Dns {
             if (aaaaCached != null) state.complete(DnsRecordCodec.TYPE_AAAA, aaaaCached);
         }
 
-        List<Call> pending = new ArrayList<>(2);
+        List<okhttp3.Call> pending = new ArrayList<>(2);
         if (!state.isDecided()) {
             if (state.needsNetwork(DnsRecordCodec.TYPE_A)) {
                 pending.add(enqueueLookup(hostname, DnsRecordCodec.TYPE_A, state));
@@ -258,7 +257,7 @@ public class DnsOverHttps implements Dns {
                 }
             }
             // A 已拍板时把还没回来的 AAAA 掐掉，不占连接
-            for (Call call : pending) call.cancel();
+            for (okhttp3.Call call : pending) call.cancel();
         }
 
         List<InetAddress> results;
@@ -300,16 +299,16 @@ public class DnsOverHttps implements Dns {
         }
     }
 
-    private Call enqueueLookup(final String hostname, final int type, final LookupState state) {
-        Call call = client.newCall(buildRequest(hostname, type));
+    private okhttp3.Call enqueueLookup(final String hostname, final int type, final LookupState state) {
+        okhttp3.Call call = client.newCall(buildRequest(hostname, type));
         call.enqueue(new okhttp3.Callback() {
             @Override
-            public void onFailure(Call call, IOException e) {
+            public void onFailure(okhttp3.Call call, IOException e) {
                 state.fail(type, e);
             }
 
             @Override
-            public void onResponse(Call call, Response response) {
+            public void onResponse(okhttp3.Call call, Response response) {
                 try {
                     state.complete(type, readResponse(hostname, response));
                 } catch (Exception e) {
