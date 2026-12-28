@@ -105,6 +105,8 @@ import com.github.tvbox.osc.mobile.ui.theme.themedShape
 import com.github.tvbox.osc.mobile.ui.theme.toHexColor
 import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
+import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
+import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBorder
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassFg
