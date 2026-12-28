@@ -1416,8 +1416,8 @@ private fun IntroCard(
 }
 
 /**
- * 详情面板三形态统一壁纸：内嵌透根层壁纸；锚定/全屏弹窗是独立 Window，
- * 面板内复用 [WallpaperBackground] 铺同一壁纸。无壁纸回主题底色，明暗走主题色。
+ * 详情面板三形态统一壁纸：内嵌槽位叠在页签内容之上、锚定/全屏弹窗是独立 Window，
+ * 三形态都在面板内复用 [WallpaperBackground] 铺同一壁纸盖住下层。无壁纸回主题底色，明暗走主题色。
  * 全屏时默认 70% 屏高，非全屏时从播放器底边铺到窗口底部；正文独立滚动。
  */
 @Composable
@@ -1454,24 +1454,28 @@ private fun IntroDetailSheet(
         onClick = {},
     )
     if (inline) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                // 壁纸下 scheme.background 透明、透根层壁纸；无壁纸/沉浸时是主题底色
-                .background(scheme.background)
-                .then(consumeClicks),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            // 大屏内嵌内容限宽居中，手机宽度不到上限、不受影响
-            Column(
-                Modifier
-                    .widthIn(max = 720.dp)
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .testTag("detailIntroSheet"),
-            ) {
-                IntroDetailSheetContent(info, loading, onOpenLink)
+        // 内嵌槽位是叠在页签内容之上的（InlineDetailSlot 覆盖同一区域），
+        // 不能透根层壁纸：壁纸下 scheme.background 透明，下层简介/播放源/选集
+        // 会透出来与详情文字重叠。与弹窗形态同一套：面板内铺 WallpaperBackground
+        // 不透明壁纸层盖住下层；无壁纸时它回主题底色。
+        MaterialTheme(colorScheme = baseScheme) {
+            WallpaperBackground(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier.fillMaxSize().then(consumeClicks),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    // 大屏内嵌内容限宽居中，手机宽度不到上限、不受影响
+                    Column(
+                        Modifier
+                            .widthIn(max = 720.dp)
+                            .fillMaxWidth()
+                            .fillMaxHeight()
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .testTag("detailIntroSheet"),
+                    ) {
+                        IntroDetailSheetContent(info, loading, onOpenLink)
+                    }
+                }
             }
         }
     } else if (anchorTop != null) {
