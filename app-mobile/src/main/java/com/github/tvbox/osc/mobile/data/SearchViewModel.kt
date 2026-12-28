@@ -235,7 +235,7 @@ class SearchViewModel : ViewModel() {
         return try {
             val source = SourceViewModel()
             val xml = source.detailFallbackSearchResult.request {
-                withContext(Dispatchers.IO) { source.getDetailFallbackSearch(sourceKey, word, "q${System.currentTimeMillis()}") }
+                withContext(Dispatchers.IO) { source.getDetailFallbackSearch(sourceKey, word, "q${System.currentTimeMillis()}", true) }
             }
             xml?.movie?.videoList.orEmpty()
                 .filter { !it.id.isNullOrBlank() }

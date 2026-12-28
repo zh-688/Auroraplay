@@ -8,14 +8,12 @@ import com.github.tvbox.osc.util.OkGoHelper
 import java.io.IOException
 import java.util.Base64
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 
@@ -312,7 +310,6 @@ object MobilePlayResolver {
     private fun jsonObject(value: String): JSONObject? = runCatching { JSONObject(value) }.getOrNull()
 
     private object RuntimeBackend : Backend {
-        private val fallbackClient by lazy { OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build() }
         private val extensionExecutor = Executors.newFixedThreadPool(3) { runnable -> Thread(runnable, "mobile-play-parser").apply { isDaemon = true } }
 
         override fun configuration(): Configuration {
@@ -343,7 +340,7 @@ object MobilePlayResolver {
             MobileWebSniffRules.safeHeaders(headers).forEach { (name, value) ->
                 if (!name.equals("TVBox-Format", true)) request.header(name, value)
             }
-            val response = (OkGoHelper.getDefaultClient() ?: fallbackClient).newCall(request.build()).awaitTextResponse()
+            val response = OkGoHelper.getDefaultClient().newCall(request.build()).awaitTextResponse()
             if (!response.isSuccessful) throw IOException("解析器请求失败：HTTP ${response.code}")
             return jsonObject(response.body) ?: throw IOException("解析器没有返回有效 JSON")
         }

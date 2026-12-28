@@ -97,10 +97,12 @@ object WallpaperStore {
     private const val MAX_WALLPAPER_BYTES = 30L * 1024 * 1024
 
     private val gson = Gson()
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(25, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .build()
+    // 从默认客户端派生（代理/共享 DNS/hosts 全继承），取用时才建，不挡冷启动
+    private fun http(): OkHttpClient =
+        com.github.tvbox.osc.util.OkGoHelper.getDefaultClient().newBuilder()
+            .connectTimeout(25, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .build()
 
     /** 网络壁纸下载序号：连点多张时只认最后一次，慢的旧下载不覆盖新图 */
     private val downloadSeq = java.util.concurrent.atomic.AtomicInteger(0)
@@ -323,7 +325,7 @@ object WallpaperStore {
                         WallpaperLibraryApi.getImageHeaders(url).forEach { (k, v) -> header(k, v) }
                     }
                     .build()
-                http.newCall(request).execute().use { response ->
+                http().newCall(request).execute().use { response ->
                     val body = response.body
                     // 非 2xx / 无体 / 超上限都不落盘，缓存路径保持空，背景层在线加载
                     if (!response.isSuccessful || body == null) return@use

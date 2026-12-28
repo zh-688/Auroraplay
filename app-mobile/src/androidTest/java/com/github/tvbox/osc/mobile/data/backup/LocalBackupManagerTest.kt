@@ -220,6 +220,33 @@ class LocalBackupManagerTest {
         assertTrue(restored.get<String>("koreplay_local_script_sources").contains(moved.scriptsDir.absolutePath))
     }
 
+    @Test fun hostLocalJsonRoundTripsAndTmpIsExcluded() {
+        val hostLocal = store.hostLocalDir.apply { mkdirs() }
+        File(hostLocal, "abc123.json").writeText("{\"token\":\"x\"}")
+        File(hostLocal, "abc123.json.tmp").writeText("half-written")
+        File(hostLocal, "notes.txt").writeText("not json")
+        val archive = archive()
+        val exported = LocalBackupManager.exportToFile(store, archive)
+        // seed 的 3 个文件 + host_local 的 1 个 json，tmp/txt 不进备份
+        assertEquals(4, exported.files)
+        File(hostLocal, "abc123.json").writeText("changed")
+        File(hostLocal, "extra.json").writeText("extra")
+        LocalBackupManager.restoreFile(store, archive)
+        assertEquals("{\"token\":\"x\"}", File(hostLocal, "abc123.json").readText())
+        assertFalse(File(hostLocal, "extra.json").exists())
+    }
+
+    @Test fun oldBackupWithoutHostLocalKeepsCurrentSelfLocalData() {
+        val archive = archive()
+        LocalBackupManager.exportToFile(store, archive)
+        // 模拟旧版备份：manifest 里没有 host_local 组
+        rewriteArchive(archive) { manifest, _ -> manifest.getJSONObject("roots").remove("host_local") }
+        val hostLocal = store.hostLocalDir.apply { mkdirs() }
+        File(hostLocal, "keep.json").writeText("keep")
+        LocalBackupManager.restoreFile(store, archive)
+        assertEquals("keep", File(hostLocal, "keep.json").readText())
+    }
+
     @Test fun corruptedHawkCipherIsRejectedBeforeWriting() {
         val hawk = DefaultHawkFacade(HawkBuilder(isolated))
         assertTrue(hawk.put("api_url", "https://example.test/source.json"))

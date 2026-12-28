@@ -182,8 +182,8 @@ public class Parser extends BaseDanmakuParser {
     }
 
     private static OkHttpClient buildHttpClient(boolean unsafeSsl) {
-        OkHttpClient base = OkGoHelper.getDefaultClient();
-        OkHttpClient.Builder builder = base != null ? base.newBuilder() : new OkHttpClient.Builder().proxySelector(OkGoHelper.proxySelector()).proxyAuthenticator(OkGoHelper.proxyAuthenticator());
+        // 从默认客户端派生：代理/共享 DNS、/file 令牌全继承，只改超时与证书口径
+        OkHttpClient.Builder builder = OkGoHelper.getDefaultClient().newBuilder();
         builder.readTimeout(HTTP_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         builder.writeTimeout(HTTP_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         builder.connectTimeout(HTTP_TIMEOUT_MS, TimeUnit.MILLISECONDS);

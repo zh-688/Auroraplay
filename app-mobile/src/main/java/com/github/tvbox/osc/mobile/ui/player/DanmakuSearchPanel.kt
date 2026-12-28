@@ -149,12 +149,12 @@ internal object ShellDanmakuApi {
     /** 服务端按 key/名称/单字解析的九个源 */
     val sources = listOf("爱", "酷", "疼", "忙", "碧", "美", "韩", "港", "弹")
 
-    private val client by lazy {
-        okhttp3.OkHttpClient.Builder()
+    // 从默认客户端派生（代理/共享 DNS/hosts 全继承），取用时才建
+    private fun client(): okhttp3.OkHttpClient =
+        com.github.tvbox.osc.util.OkGoHelper.getDefaultClient().newBuilder()
             .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .build()
-    }
 
     private suspend fun get(url: String): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val request = okhttp3.Request.Builder()
@@ -163,7 +163,7 @@ internal object ShellDanmakuApi {
             .header("Accept", "*/*")
             .get()
             .build()
-        client.newCall(request).execute().use { response ->
+        client().newCall(request).execute().use { response ->
             val body = com.github.catvod.net.OkHttp.readStringCapped(response.body)
             if (!response.isSuccessful) throw IOException("弹幕服务请求失败 (HTTP ${response.code})")
             body

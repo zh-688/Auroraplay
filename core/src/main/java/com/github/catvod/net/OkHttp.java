@@ -3,7 +3,6 @@ package com.github.catvod.net;
 import androidx.collection.ArrayMap;
 import com.github.tvbox.osc.util.LOG;
 
-import com.github.tvbox.osc.util.SSL.SSLSocketFactoryCompat;
 import com.github.tvbox.osc.util.OkGoHelper;
 
 import java.io.IOException;
@@ -12,11 +11,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-import javax.net.ssl.SSLSocketFactory;
-import javax.net.ssl.X509TrustManager;
 
 import okhttp3.Call;
-import okhttp3.ConnectionPool;
 import okhttp3.FormBody;
 import okhttp3.Headers;
 import okhttp3.HttpUrl;
@@ -62,21 +58,19 @@ public class OkHttp {
         // ResponseBody.string() 原本会吃掉 BOM，这里补上，免得 m3u8/JSON 头多一个 \uFEFF
         return text.startsWith("\uFEFF") ? text.substring(1) : text;
     }
-    private static OkDns dns;
     private static OkHttpClient client;
 
-    public static synchronized OkDns dns() {
-        if (dns == null) dns = new OkDns();
-        return dns;
+    /** 全应用单一共享解析器（见 OkDns）：源/py/jar 经 Spider.safeDns 拿到的也是它。 */
+    public static OkDns dns() {
+        return OkGoHelper.sharedDns();
     }
 
     public static synchronized OkHttpClient client() {
         if (client != null) return client;
-        OkHttpClient base = OkGoHelper.getDefaultClient();
-        if (base != null) return client = base.newBuilder().dns(dns()).build();
-        OkHttpClient.Builder builder = new OkHttpClient.Builder().connectionPool(new ConnectionPool(10, 5, TimeUnit.MINUTES)).dns(dns()).proxySelector(OkGoHelper.proxySelector()).proxyAuthenticator(OkGoHelper.proxyAuthenticator()).connectTimeout(TIMEOUT, TimeUnit.MILLISECONDS).readTimeout(TIMEOUT, TimeUnit.MILLISECONDS).writeTimeout(TIMEOUT, TimeUnit.MILLISECONDS);
-        setOkHttpSsl(builder);
-        return client = builder.build();
+        // 从默认客户端派生：连接池/代理/共享 DNS、/file 令牌拦截器全部继承，
+        // 不再覆盖一份自己的解析器（旧口径 hosts 对源请求不生效的来源）。
+        // getDefaultClient 懒建恒非空，旧的裸 Builder 兜底分支已无可达路径，删。
+        return client = OkGoHelper.getDefaultClient().newBuilder().build();
     }
 
     public static OkHttpClient player() {
@@ -94,14 +88,13 @@ public class OkHttp {
     }
 
     public static OkHttpClient noRedirect(long timeout) {
-        OkHttpClient base = OkGoHelper.getNoRedirectClient();
-        if (base == null) base = client();
-        return base.newBuilder().dns(dns()).connectTimeout(timeout, TimeUnit.MILLISECONDS).readTimeout(timeout, TimeUnit.MILLISECONDS).writeTimeout(timeout, TimeUnit.MILLISECONDS).followRedirects(false).followSslRedirects(false).build();
+        return OkGoHelper.getNoRedirectClient().newBuilder().connectTimeout(timeout, TimeUnit.MILLISECONDS).readTimeout(timeout, TimeUnit.MILLISECONDS).writeTimeout(timeout, TimeUnit.MILLISECONDS).followRedirects(false).followSslRedirects(false).build();
     }
 
     public static synchronized void reset() {
+        // 只丢派生客户端（代理规则变了要重派生）；共享解析器是单例，
+        // hosts 每次 lookup 读最新配置、DoH 由 reloadDns 重建，不用重置。
         client = null;
-        dns = null;
     }
 
     public static synchronized void resetClient() {
@@ -204,24 +197,6 @@ public class OkHttp {
 
     private static Headers headers(Map<String, String> headers) {
         return headers == null ? new Headers.Builder().build() : Headers.of(headers);
-    }
-
-    private static void setOkHttpSsl(OkHttpClient.Builder builder) {
-        // 严格校验:平台信任管理器 + 主机名校验,只借 Compat 打开 TLS 协议版本
-        try {
-            javax.net.ssl.TrustManagerFactory factory = javax.net.ssl.TrustManagerFactory.getInstance(
-                    javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
-            factory.init((java.security.KeyStore) null);
-            for (javax.net.ssl.TrustManager tm : factory.getTrustManagers()) {
-                if (tm instanceof X509TrustManager) {
-                    X509TrustManager trustManager = (X509TrustManager) tm;
-                    SSLSocketFactory sslSocketFactory = new SSLSocketFactoryCompat(trustManager);
-                    builder.sslSocketFactory(sslSocketFactory, trustManager);
-                    break;
-                }
-            }
-        } catch (Throwable ignored) {
-        }
     }
 
     private static HttpUrl buildUrl(String url, ArrayMap<String, String> params) {

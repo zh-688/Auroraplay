@@ -304,8 +304,7 @@ public class Proxy {
     }
 
     public static String getRedirectedUrl(String url) throws IOException {
-        OkHttpClient base = OkGoHelper.getDefaultClient();
-        OkHttpClient client = (base != null ? base.newBuilder() : new OkHttpClient.Builder().proxySelector(OkGoHelper.proxySelector()).proxyAuthenticator(OkGoHelper.proxyAuthenticator()))
+        OkHttpClient client = OkGoHelper.getDefaultClient().newBuilder()
                 .followRedirects(false) // 不自动跟随重定向
                 .build();
 

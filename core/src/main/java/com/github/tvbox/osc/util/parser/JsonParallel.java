@@ -15,7 +15,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import okhttp3.Call;
-import okhttp3.ConnectionPool;
+import okhttp3.Dispatcher;
 import okhttp3.Headers;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -26,16 +26,19 @@ import okhttp3.Response;
  */
 public class JsonParallel {
 
-    // 静态复用一个客户端（原每次 parse 新建、连接池线程跟着漏）；dispatcher 独立，
+    // 每次 parse 从默认客户端派生（深层优化三批）：连接池/代理/共享 DNS/hosts
+    // 全继承，不再裸建一个绕过代理与 DoH 的小客户端；dispatcher 独立，
     // 拿到首个结果后 cancelAll 只掐解析请求，不误伤主客户端。
-    private static final OkHttpClient client = new OkHttpClient.Builder()
-            .connectionPool(new ConnectionPool(5, 5, java.util.concurrent.TimeUnit.MINUTES))
-            .build();
+    private static volatile OkHttpClient client;
     private static ExecutorService executorService;
     private static final List<Future<JSONObject>> futures = new ArrayList<>();
     public static JSONObject parse(LinkedHashMap<String, String> jx, String url) {
         try {
             if (jx != null && jx.size() > 0) {
+                final OkHttpClient parseClient = com.github.tvbox.osc.util.OkGoHelper.getDefaultClient().newBuilder()
+                        .dispatcher(new Dispatcher())
+                        .build();
+                client = parseClient;
                 // 使用线程池并发处理任务
                 executorService = Executors.newFixedThreadPool(5);
                 CompletionService<JSONObject> completionService = new ExecutorCompletionService<>(executorService);
@@ -59,7 +62,7 @@ public class JsonParallel {
                                         .tag("ParseTag")
                                         .build();
 
-                                Call call = client.newCall(request);
+                                Call call = parseClient.newCall(request);
                                 Response response = call.execute();
                                 String json = com.github.catvod.net.OkHttp.readStringCapped(response.body());
 
@@ -80,7 +83,7 @@ public class JsonParallel {
                     try {
                         pTaskResult = completed.get();
                         if (pTaskResult != null) {
-                            client.dispatcher().cancelAll();
+                            parseClient.dispatcher().cancelAll();
                             for (Future<JSONObject> future : futures) {
                                 try {
                                     future.cancel(true);

@@ -17,12 +17,8 @@ import com.orhanobut.hawk.Hawk;
 
 import java.io.File;
 import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.security.cert.CertificateException;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,7 +44,6 @@ import okhttp3.Interceptor;
 import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
-import okhttp3.Dns;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.dnsoverhttps.DnsOverHttps;
@@ -78,6 +73,39 @@ public class OkGoHelper {
         return proxyAuthenticator;
     }
 
+    // 单一共享解析器（深层优化三批）：默认/noRedirect/媒体/源/py/封面及所有
+    // 小客户端共用这一个 OkDns 实例，hosts 精确+子串、DoH 口径全应用一致；
+    // 此前默认链与源链各一份解析器、hosts 只对一半请求生效。
+    private static final com.github.catvod.net.OkDns SHARED_DNS = new com.github.catvod.net.OkDns();
+
+    public static com.github.catvod.net.OkDns sharedDns() {
+        return SHARED_DNS;
+    }
+
+    /**
+     * 本机 /file 自动带进程令牌（深层优化三批）：/file 已收窄为必须带令牌，
+     * 内部请求（配置/ext/jar/封面/播放，凡从默认客户端派生的）由拦截器统一
+     * 加 x-local-token 头，URL 本身不带令牌、不进日志和配置内容；其它应用
+     * 直连 127.0.0.1/file 没令牌一律 403。只认回环+本机服务端口+/file/ 前缀，
+     * 令牌绝不发往任何外部地址。
+     */
+    private static Interceptor localFileTokenInterceptor() {
+        return chain -> {
+            Request request = chain.request();
+            HttpUrl url = request.url();
+            String host = url.host();
+            if (("127.0.0.1".equals(host) || "localhost".equals(host))
+                    && url.port() == com.github.tvbox.osc.server.RemoteServer.serverPort
+                    && url.encodedPath().startsWith("/file/")
+                    && request.header("x-local-token") == null) {
+                request = request.newBuilder()
+                        .header("x-local-token", com.github.tvbox.osc.server.RemoteServer.token())
+                        .build();
+            }
+            return chain.proceed(request);
+        };
+    }
+
     public static void setProxyList(List<ProxyRule> proxyRules) {
         // 不占 OkGoHelper 类锁：懒建时 OkHttp.client() 持自己的锁等 ensureClients，
         // 这里再持类锁等 OkHttp.reset() 会互等。选择器内部是 CopyOnWriteArrayList
@@ -99,9 +127,14 @@ public class OkGoHelper {
         builder.retryOnConnectionFailure(true);
         builder.followRedirects(true);
         builder.followSslRedirects(true);
-        builder.proxySelector(proxySelector());
-        builder.proxyAuthenticator(proxyAuthenticator());
-
+        if (base == null) {
+            // 正常路径 base 是刚建好的默认客户端，代理/共享 DNS、/file 令牌拦截器
+            // 全部派生继承，不再逐项重设（重设一份新解析器正是旧口径不一致的来源）
+            builder.proxySelector(proxySelector());
+            builder.proxyAuthenticator(proxyAuthenticator());
+            builder.dns(sharedDns());
+            builder.addInterceptor(localFileTokenInterceptor());
+        }
 
         try {
             setOkHttpSsl(builder);
@@ -109,8 +142,6 @@ public class OkGoHelper {
             LOG.e("OkGoHelper", th);
         }
 
-//        builder.dns(dnsOverHttps);
-        builder.dns(new CustomDns());
         ItvClient=builder.build();
 
         if (com.github.tvbox.osc.security.ExecutionGuard.available("media3")) {
@@ -213,91 +244,6 @@ public class OkGoHelper {
         dnsOverHttps = new DnsOverHttps.Builder().client(dohClient).url(dohUrl.isEmpty() ? null : HttpUrl.get(dohUrl)).bootstrapDnsHosts((ips!=null && !dohUrl.equals("https://doh.pub/dns-query"))?DohIps(ips):null).build();
     }
 
-    // 自定义 DNS 解析器
-    static class CustomDns implements Dns {
-        private  ConcurrentHashMap<String, List<InetAddress>> map;
-        private final String excludeIps = "2409:8087:6c02:14:100::14,2409:8087:6c02:14:100::18,39.134.108.253,39.134.108.245";
-
-        // 接收外部注入的 DoH 实例
-        public CustomDns() {
-        }
-        @NonNull
-        @Override
-        public List<InetAddress> lookup(@NonNull String hostname) throws UnknownHostException {
-            String originalHost = hostname;
-            Map<String, String> hosts = myHosts;
-            if (hosts == null) hosts = ApiConfig.get().getMyHost();
-            if(hosts != null && !hosts.isEmpty() && hosts.containsKey(hostname)) {
-                hostname=hosts.get(hostname);
-            }
-            assert hostname != null;
-            if (isValidIpAddress(hostname)) {
-                return Collections.singletonList(InetAddress.getByName(hostname));
-            }
-            else {
-                // 懒建后首次解析可能发生在客户端建成之前（如 catvod OkHttp 的
-                // 兜底客户端）：先确保 DoH 已建，别静默退回系统 DNS 绕过 DoH 设置
-                DnsOverHttps doh = dnsOverHttps();
-                Dns dns = doh != null ? doh : Dns.SYSTEM;
-                return  dns.lookup(hostname);
-            }
-        }
-
-        public synchronized void mapHosts(Map<String,String> hosts) throws UnknownHostException {
-            map=new ConcurrentHashMap<>();
-            for (Map.Entry<String, String> entry : hosts.entrySet()) {
-                String key = entry.getKey();
-                String value = entry.getValue();
-                if(isValidIpAddress(value)){
-                    map.put(key,Collections.singletonList(InetAddress.getByName(value)));
-                }else {
-                    map.put(key,getAllByName(value));
-                }
-            }
-        }
-
-        private List<InetAddress> getAllByName(String host) {
-            try {
-                // 获取所有与主机名关联的 IP 地址
-                InetAddress[] allAddresses = InetAddress.getAllByName(host);
-                if(excludeIps.isEmpty())return Arrays.asList(allAddresses);
-                // 创建一个列表用于存储有效的 IP 地址
-                List<InetAddress> validAddresses = new ArrayList<>();
-                Set<String> excludeIpsSet = new HashSet<>();
-                for (String ip : excludeIps.split(",")) {
-                    excludeIpsSet.add(ip.trim());  // 添加到集合，去除多余的空格
-                }
-                for (InetAddress address : allAddresses) {
-                    if (!excludeIpsSet.contains(address.getHostAddress())) {
-                        validAddresses.add(address);
-                    }
-                }
-                return validAddresses;
-            } catch (Exception e) {
-                return new ArrayList<>();
-            }
-        }
-
-        //简单判断减少开销
-        private boolean isValidIpAddress(String str) {
-            if (str.indexOf('.') > 0) return isValidIPv4(str);
-            return str.indexOf(':') > 0;
-        }
-
-        private boolean isValidIPv4(String str) {
-            String[] parts = str.split("\\.");
-            if (parts.length != 4) return false;
-            for (String part : parts) {
-                try {
-                    Integer.parseInt(part);
-                } catch (NumberFormatException e) {
-                    return false;
-                }
-            }
-            return true;
-        }
-    }
-
     static OkHttpClient defaultClient = null;
     static OkHttpClient noRedirectClient = null;
 
@@ -368,7 +314,8 @@ public class OkGoHelper {
         builder.writeTimeout(DEFAULT_MILLISECONDS, TimeUnit.MILLISECONDS);
         builder.connectTimeout(DEFAULT_MILLISECONDS, TimeUnit.MILLISECONDS);
 
-        builder.dns(new CustomDns());
+        builder.dns(sharedDns());
+        builder.addInterceptor(localFileTokenInterceptor());
         builder.proxySelector(proxySelector());
         builder.proxyAuthenticator(proxyAuthenticator());
         // 证书严格校验(配置/源站/DoH 流量);媒体宽松只在 initExoOkHttpClient

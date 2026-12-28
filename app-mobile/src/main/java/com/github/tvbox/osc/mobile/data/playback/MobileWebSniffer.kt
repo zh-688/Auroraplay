@@ -431,10 +431,18 @@ object MobileWebSniffer {
         manager.flush()
     }
 
-    private val probeClient by lazy {
-        OkHttpClient.Builder().connectTimeout(1_500, TimeUnit.MILLISECONDS)
+    // 从默认客户端派生：代理/共享 DNS/hosts 全继承，只收紧探测超时；
+    // 按 base 身份缓存，换 DNS/代理重建默认客户端后自动跟上，不用旧连接池。
+    @Volatile private var probeDerived: Pair<OkHttpClient, OkHttpClient>? = null
+
+    private fun probeClient(): OkHttpClient {
+        val base = com.github.tvbox.osc.util.OkGoHelper.getDefaultClient()
+        probeDerived?.let { if (it.first === base) return it.second }
+        val client = base.newBuilder().connectTimeout(1_500, TimeUnit.MILLISECONDS)
             .readTimeout(1_500, TimeUnit.MILLISECONDS).callTimeout(2_500, TimeUnit.MILLISECONDS)
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
+        probeDerived = base to client
+        return client
     }
 
     private val sourceExecutor = Executors.newFixedThreadPool(2) { runnable ->
@@ -475,7 +483,7 @@ object MobileWebSniffer {
             val request = Request.Builder().url(url)
             headers.forEach { (name, value) -> request.header(name, value) }
             request.header("Range", "bytes=0-0").header("Accept-Encoding", "identity")
-            probeClient.newCall(request.build())
+            probeClient().newCall(request.build())
         }.getOrNull() ?: return null
         return suspendCancellableCoroutine { continuation ->
             continuation.invokeOnCancellation { call.cancel() }

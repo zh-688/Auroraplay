@@ -58,7 +58,10 @@ public class RemoteServer extends NanoHTTPD {
     private boolean isStarted = false;
     public static String m3u8Content;
     private final CacheRequestProcess cacheRequestProcess = new CacheRequestProcess();
-    // 敏感端点(/cache、/dns-query)的进程内令牌;播放/spider 回调端点豁免,同紫映口径
+    // 敏感端点(/cache、/dns-query、/file)的进程内令牌;播放/spider 回调端点豁免。
+    // /file 此前无令牌：同机任何应用连 127.0.0.1 就能读外部存储任意文件；
+    // 收窄后内部请求由默认客户端拦截器自动带 x-local-token（见 OkGoHelper），
+    // clan:// 本地配置/ext/jar/封面/播放全走派生客户端，不受影响。
     private static final String TOKEN = newToken();
 
     private static String newToken() {
@@ -151,6 +154,7 @@ public class RemoteServer extends NanoHTTPD {
                     return cacheRequestProcess.doResponse(session, fileName, session.getParms(), null);
                 }
                 if (fileName.startsWith("/file/")) {
+                    if (!hasToken(session)) return forbidden();
                     try {
                         String f = fileName.substring(6);
                         String root = Environment.getExternalStorageDirectory().getCanonicalPath();

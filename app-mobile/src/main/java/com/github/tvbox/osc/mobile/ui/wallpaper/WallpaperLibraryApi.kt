@@ -21,10 +21,12 @@ object WallpaperLibraryApi {
     private const val PRODUCT_ID = "203"
     private const val VERSION_CODE = "193"
 
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(25, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .build()
+    // 从默认客户端派生（代理/共享 DNS/hosts 全继承），取用时才建，不挡冷启动
+    private fun http(): OkHttpClient =
+        com.github.tvbox.osc.util.OkGoHelper.getDefaultClient().newBuilder()
+            .connectTimeout(25, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .build()
 
     /** 设备 ID（32 位 hex，持久化） */
     private val deviceId: String by lazy {
@@ -106,7 +108,7 @@ object WallpaperLibraryApi {
                     .header("Accept-Encoding", "gzip")
                     .header("User-Agent", "okhttp/3.12.6")
                     .build()
-                http.newCall(request).execute().use { response ->
+                http().newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
                         return@use WallpaperApiResult(false, response.code, "HTTP ${response.code}", null)
                     }
@@ -136,7 +138,7 @@ object WallpaperLibraryApi {
                     .header("Accept-Encoding", "gzip")
                     .header("User-Agent", "okhttp/3.12.6")
                     .build()
-                http.newCall(request).execute().use { response ->
+                http().newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
                         return@use WallpaperApiResult(false, response.code, "HTTP ${response.code}", null)
                     }

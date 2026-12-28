@@ -135,8 +135,7 @@ public class RemoteTVBox {
     }
 
     public static void post(String url, Map<String, String> params, okhttp3.Callback callback) {
-        OkHttpClient base = OkGoHelper.getDefaultClient();
-        OkHttpClient.Builder builder = base != null ? base.newBuilder() : new OkHttpClient.Builder().proxySelector(OkGoHelper.proxySelector()).proxyAuthenticator(OkGoHelper.proxyAuthenticator());
+        OkHttpClient.Builder builder = OkGoHelper.getDefaultClient().newBuilder();
         builder.readTimeout(1000, TimeUnit.MILLISECONDS);
         builder.writeTimeout(1000, TimeUnit.MILLISECONDS);
         builder.connectTimeout(1000, TimeUnit.MILLISECONDS);

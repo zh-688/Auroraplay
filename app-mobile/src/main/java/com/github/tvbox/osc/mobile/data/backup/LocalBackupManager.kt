@@ -34,6 +34,9 @@ import org.json.JSONObject
 
 private const val LOCAL_CONFIG_GROUP = "local_configs"
 
+/** self.local 的 per-源 JSON 数据（cacheDir/py/host-local/*.json，只收 .json）。 */
+private const val HOST_LOCAL_GROUP = "host_local"
+
 data class BackupSummary(
     val createdAt: Long,
     val records: Int,
@@ -248,7 +251,10 @@ object LocalBackupManager {
         }
         // Version 1 backups created before local package support have no such root. They must
         // neither require it nor delete packages that were imported after that backup was made.
-        val assetGroups = currentRoots.keys.filter { it != LOCAL_CONFIG_GROUP || oldRoots.has(it) }.toSet()
+        // host_local 同理：旧备份没有这一组时，恢复不清空现有的 self.local 数据。
+        val assetGroups = currentRoots.keys.filter {
+            (it != LOCAL_CONFIG_GROUP && it != HOST_LOCAL_GROUP) || oldRoots.has(it)
+        }.toSet()
         if (assets.keys.any { it.substringBefore('/') !in assetGroups }) throw IOException("备份配套文件缺少原始目录")
         val relocation = currentRoots.filterKeys { it in assetGroups }.map { (key, directory) ->
             val original = oldRoots.getString(key)
@@ -385,6 +391,8 @@ object LocalBackupManager {
             "fonts" -> name.substringAfterLast('.', "").lowercase() in setOf("ttf", "otf", "ttc")
             "wallpapers" -> name.substringAfterLast('.', "").lowercase() in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "avif")
             "sources" -> name == "sources.json" || name.substringAfterLast('.', "").lowercase() in setOf("js", "py")
+            // self.local 只收 .json：.tmp 是写入中的临时文件，收进来恢复会盖掉好数据
+            HOST_LOCAL_GROUP -> name.substringAfterLast('.', "").lowercase() == "json"
             else -> false
         }
     }
@@ -540,10 +548,11 @@ internal class BackupStore(
     val scriptsDir: File,
     val rebindPreferences: () -> Unit = {},
     val localConfigsDir: File? = null,
+    val hostLocalDir: File = File(context.cacheDir, "py/host-local"),
     val externalStorageRoot: File = Environment.getExternalStorageDirectory(),
     val snapshotLinkedPackages: ((File) -> Set<String>)? = null,
 ) {
-    fun assetRoots() = linkedMapOf("fonts" to File(filesDir, "danmaku_fonts"), "wallpapers" to File(filesDir, "wallpaper_cache"), "sources" to scriptsDir).apply {
+    fun assetRoots() = linkedMapOf("fonts" to File(filesDir, "danmaku_fonts"), "wallpapers" to File(filesDir, "wallpaper_cache"), "sources" to scriptsDir, HOST_LOCAL_GROUP to hostLocalDir).apply {
         localConfigsDir?.let { put(LOCAL_CONFIG_GROUP, it) }
     }
 

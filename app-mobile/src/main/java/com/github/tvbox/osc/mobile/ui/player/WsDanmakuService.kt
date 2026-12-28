@@ -3,7 +3,6 @@ package com.github.tvbox.osc.mobile.ui.player
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -23,10 +22,12 @@ class WsDanmakuService(
     private val context: Context,
     private val onDanmaku: (content: String, mode: Int, color: Int, fontSize: Float) -> Unit,
     private val isActive: () -> Boolean = { true },
-    private val socketFactory: WebSocket.Factory = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .build(),
+    // 从默认客户端派生（代理/共享 DNS/hosts 全继承），只放开读超时保长连接
+    private val socketFactory: WebSocket.Factory =
+        com.github.tvbox.osc.util.OkGoHelper.getDefaultClient().newBuilder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .build(),
 ) {
     /** 一条解码后的实时弹幕，包含四个字段 */
     private data class LiveItem(val content: String, val mode: Int, val color: Int, val fontSize: Float)

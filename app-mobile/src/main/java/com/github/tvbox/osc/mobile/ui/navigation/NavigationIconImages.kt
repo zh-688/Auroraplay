@@ -31,10 +31,12 @@ object NavigationIconImages {
     private val namePattern = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
     private val svgHead = Regex("^\\s*(<\\?xml[^>]*>\\s*)?(<!--[\\s\\S]*?-->\\s*)*(<!DOCTYPE[^>]*>\\s*)?<svg", RegexOption.IGNORE_CASE)
 
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .build()
+    // 从默认客户端派生（代理/共享 DNS/hosts 全继承），取用时才建，不挡冷启动
+    private fun http(): OkHttpClient =
+        com.github.tvbox.osc.util.OkGoHelper.getDefaultClient().newBuilder()
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .build()
 
     fun isImage(ref: String?): Boolean = ref.orEmpty().startsWith(IMAGE_PREFIX)
 
@@ -127,7 +129,7 @@ object NavigationIconImages {
                 .header("User-Agent", USER_AGENT)
                 .apply { runCatching { java.net.URI(url) }.getOrNull()?.host?.let { header("Referer", "https://$it/") } }
                 .build()
-            http.newCall(request).execute().use { response ->
+            http().newCall(request).execute().use { response ->
                 val body = response.body
                 if (!response.isSuccessful || body == null) null
                 else if (body.contentLength() > MAX_SOURCE_BYTES) null
