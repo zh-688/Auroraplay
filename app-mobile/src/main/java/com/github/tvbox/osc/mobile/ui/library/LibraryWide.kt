@@ -955,6 +955,7 @@ private fun BoxScope.CinemaTopBar(
 @Composable
 private fun BoxScope.SelectionDock(visible: Boolean, count: Int, allVisibleSelected: Boolean, onSelectAll: () -> Unit, onDelete: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val buttonScale = libraryButtonScale()
     AnimatedVisibility(
         visible = visible,
         modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp),
@@ -965,8 +966,8 @@ private fun BoxScope.SelectionDock(visible: Boolean, count: Int, allVisibleSelec
             Modifier
                 .shadow(28.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.45f))
                 .clip(CircleShape)
-                .background(scheme.surfaceContainerHigh)
-                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.35f), CircleShape)
+                .background(wallpaperGlassBrush(scheme.surfaceContainerHigh, buttonScale))
+                .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.35f), buttonScale), CircleShape)
                 .padding(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -2132,6 +2133,7 @@ private fun filledFg(scheme: androidx.compose.material3.ColorScheme): Color =
 @Composable
 private fun HeroPrimaryButton(icon: ImageVector, text: String, onClick: () -> Unit, compact: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val buttonScale = libraryButtonScale()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.96f else 1f, AppMotion.microSpec(), label = "heroBtn")
@@ -2141,7 +2143,7 @@ private fun HeroPrimaryButton(icon: ImageVector, text: String, onClick: () -> Un
             .height(if (compact) 44.dp else 54.dp)
             .shadow(18.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.22f), spotColor = Color.Black.copy(alpha = 0.35f))
             .clip(CircleShape)
-            .background(scheme.onBackground)
+            .background(scheme.onBackground.scaledAlpha(buttonScale))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(start = if (compact) 18.dp else 24.dp, end = if (compact) 22.dp else 30.dp),
         horizontalArrangement = Arrangement.Center,
@@ -2153,15 +2155,27 @@ private fun HeroPrimaryButton(icon: ImageVector, text: String, onClick: () -> Un
     }
 }
 
+/** 历史/收藏按钮透明度倍率（界面透明度里单独一条，不跟弹窗/玻璃卡片走） */
+@Composable
+private fun libraryButtonScale(): Float {
+    val scale by com.github.tvbox.osc.mobile.data.UiAlphaPrefs.buttonScale
+        .collectAsStateWithLifecycle()
+    return scale
+}
+
+private fun Color.scaledAlpha(scale: Float): Color =
+    copy(alpha = (alpha * scale).coerceIn(0f, 1f))
+
 @Composable
 private fun GlassIconButton(icon: ImageVector, description: String, onClick: () -> Unit, size: Dp = 44.dp, tint: Color = Color.Unspecified) {
     val scheme = MaterialTheme.colorScheme
+    val buttonScale = libraryButtonScale()
     Box(
         Modifier
             .size(size)
             .clip(CircleShape)
-            .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.66f)))
-            .border(1.dp, wallpaperGlassBorder(glassEdge()), CircleShape)
+            .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.66f), buttonScale))
+            .border(1.dp, wallpaperGlassBorder(glassEdge(), buttonScale), CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -2174,13 +2188,14 @@ private enum class PillStyle { Glass, Filled, Danger, DangerGhost }
 @Composable
 private fun TextPill(text: String, onClick: () -> Unit, style: PillStyle, enabled: Boolean = true) {
     val scheme = MaterialTheme.colorScheme
+    val buttonScale = libraryButtonScale()
     val (bg, fg) = when (style) {
         PillStyle.Glass -> scheme.surfaceContainer.copy(alpha = 0.66f) to wallpaperGlassFg(scheme.onSurface)
-        PillStyle.Filled -> scheme.onBackground to if (scheme.background.alpha == 0f) {
+        PillStyle.Filled -> scheme.onBackground.scaledAlpha(buttonScale) to if (scheme.background.alpha == 0f) {
             if (scheme.onBackground.luminance() > 0.5f) Color.Black.copy(alpha = 0.87f) else Color.White
         } else scheme.background
-        PillStyle.Danger -> SettingsTint.Red to Color.White
-        PillStyle.DangerGhost -> SettingsTint.Red.copy(alpha = 0.12f) to SettingsTint.Red
+        PillStyle.Danger -> SettingsTint.Red.scaledAlpha(buttonScale) to Color.White
+        PillStyle.DangerGhost -> SettingsTint.Red.copy(alpha = (0.12f * buttonScale).coerceIn(0f, 1f)) to SettingsTint.Red
     }
     Box(
         Modifier
@@ -2189,7 +2204,7 @@ private fun TextPill(text: String, onClick: () -> Unit, style: PillStyle, enable
             .clip(CircleShape)
             .then(
                 if (style == PillStyle.Glass) {
-                    Modifier.background(wallpaperGlassBrush(bg)).border(1.dp, wallpaperGlassBorder(glassEdge()), CircleShape)
+                    Modifier.background(wallpaperGlassBrush(bg, buttonScale)).border(1.dp, wallpaperGlassBorder(glassEdge(), buttonScale), CircleShape)
                 } else {
                     Modifier.background(bg)
                 },
@@ -2213,14 +2228,15 @@ private fun SearchPill(
     modifier: Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val buttonScale = libraryButtonScale()
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     Row(
         modifier
             .height(44.dp)
             .clip(CircleShape)
-            .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.66f)))
-            .border(1.dp, if (open) scheme.primary.copy(alpha = 0.6f) else wallpaperGlassBorder(glassEdge()), CircleShape)
+            .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.66f), buttonScale))
+            .border(1.dp, if (open) scheme.primary.copy(alpha = (0.6f * buttonScale).coerceIn(0f, 1f)) else wallpaperGlassBorder(glassEdge(), buttonScale), CircleShape)
             .clickable(enabled = !open) { onOpen(true) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2268,22 +2284,29 @@ private fun <T> SegmentRow(options: List<Pair<T, String>>, selected: T, onSelect
     val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
     val hasWallpaper = wallpaper.isActive
     val lightText = wallpaper.useLightText
+    val buttonScale = libraryButtonScale()
     val containerBg = if (hasWallpaper) {
         Brush.linearGradient(
             colorStops = arrayOf(
-                0f to Color.White.copy(alpha = 0.22f),
-                0.7f to if (lightText) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.12f),
+                0f to Color.White.copy(alpha = (0.22f * buttonScale).coerceIn(0f, 1f)),
+                0.7f to if (lightText) {
+                    Color.White.copy(alpha = (0.20f * buttonScale).coerceIn(0f, 1f))
+                } else {
+                    Color.White.copy(alpha = (0.12f * buttonScale).coerceIn(0f, 1f))
+                },
             ),
             start = Offset.Zero,
             end = Offset.Infinite,
         )
     } else {
-        Brush.linearGradient(listOf(scheme.surfaceContainer.copy(alpha = 0.66f), scheme.surfaceContainer.copy(alpha = 0.66f)))
+        val solid = scheme.surfaceContainer.copy(alpha = (0.66f * buttonScale).coerceIn(0f, 1f))
+        Brush.linearGradient(listOf(solid, solid))
     }
     val containerBorder = if (hasWallpaper) {
-        if (lightText) Color.White.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.35f)
+        val base = if (lightText) 0.50f else 0.35f
+        Color.White.copy(alpha = (base * buttonScale).coerceIn(0f, 1f))
     } else {
-        glassEdge()
+        glassEdge().scaledAlpha(buttonScale)
     }
     Row(
         Modifier
@@ -2295,8 +2318,12 @@ private fun <T> SegmentRow(options: List<Pair<T, String>>, selected: T, onSelect
         options.forEach { (value, label) ->
             val on = value == selected
             val bgTarget = when {
-                hasWallpaper && on -> if (lightText) Color.White.copy(alpha = 0.38f) else Color.Black.copy(alpha = 0.35f)
-                on -> scheme.onBackground
+                hasWallpaper && on -> if (lightText) {
+                    Color.White.copy(alpha = (0.38f * buttonScale).coerceIn(0f, 1f))
+                } else {
+                    Color.Black.copy(alpha = (0.35f * buttonScale).coerceIn(0f, 1f))
+                }
+                on -> scheme.onBackground.scaledAlpha(buttonScale)
                 else -> Color.Transparent
             }
             val fgTarget = when {
@@ -2336,12 +2363,13 @@ private fun <T> SegmentRow(options: List<Pair<T, String>>, selected: T, onSelect
 @Composable
 private fun ClosableChip(text: String, onClose: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
+    val buttonScale = libraryButtonScale()
     Row(
         Modifier
             .height(36.dp)
             .clip(CircleShape)
-            .background(accent.copy(alpha = 0.14f))
-            .border(1.dp, accent.copy(alpha = 0.45f), CircleShape)
+            .background(accent.copy(alpha = (0.14f * buttonScale).coerceIn(0f, 1f)))
+            .border(1.dp, accent.copy(alpha = (0.45f * buttonScale).coerceIn(0f, 1f)), CircleShape)
             .clickable(onClick = onClose)
             .padding(start = 14.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

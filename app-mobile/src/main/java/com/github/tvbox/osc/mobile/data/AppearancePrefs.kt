@@ -110,8 +110,10 @@ object DialogGlassPrefs {
  * - [cardScale] 玻璃卡片：wallpaperGlassBrush 的白玻璃渐变强度（分类胶囊、详情
  *   元信息、卡片玻璃面等共用一处），壁纸开启时生效；
  * - [navScale] 底部导航：默认底栏/侧栏玻璃 tint 强度；自定义导航在导航设置
- *   玻璃参数算出的 tint 之上再乘这个倍率（NavGlassSurface），两套都生效。
- * 弹窗/底部弹层/菜单的明暗度是 [DialogGlassPrefs]，三项同页。
+ *   玻璃参数算出的 tint 之上再乘这个倍率（NavGlassSurface），两套都生效；
+ * - [buttonScale] 历史/收藏页按钮：管理/清空全部/完成/筛选胶囊/搜索/全选/
+ *   删除/底部操作条等按钮面单独一条，不并入弹窗明暗与玻璃卡片倍率。
+ * 弹窗/底部弹层/菜单的明暗度是 [DialogGlassPrefs]，四项同页。
  */
 object UiAlphaPrefs {
     const val DEFAULT_SCALE = 1f
@@ -121,6 +123,9 @@ object UiAlphaPrefs {
 
     private val _navScale = MutableStateFlow(load(HawkKeys.UI_NAV_ALPHA))
     val navScale: StateFlow<Float> = _navScale
+
+    private val _buttonScale = MutableStateFlow(load(HawkKeys.UI_BUTTON_ALPHA))
+    val buttonScale: StateFlow<Float> = _buttonScale
 
     fun setCardScale(value: Float) {
         val next = value.coerceIn(0f, 2f)
@@ -136,9 +141,17 @@ object UiAlphaPrefs {
         Hawk.put(HawkKeys.UI_NAV_ALPHA, next)
     }
 
+    fun setButtonScale(value: Float) {
+        val next = value.coerceIn(0f, 2f)
+        if (next == _buttonScale.value) return
+        _buttonScale.value = next
+        Hawk.put(HawkKeys.UI_BUTTON_ALPHA, next)
+    }
+
     fun reset() {
         setCardScale(DEFAULT_SCALE)
         setNavScale(DEFAULT_SCALE)
+        setButtonScale(DEFAULT_SCALE)
     }
 
     private fun load(key: String): Float =

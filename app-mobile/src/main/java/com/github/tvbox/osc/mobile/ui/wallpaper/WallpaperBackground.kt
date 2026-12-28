@@ -273,10 +273,12 @@ fun wallpaperSurface(fallback: Color): Color {
 /** 玻璃容器底：壁纸下与首页分类胶囊同数值（果冻渐变白22%→浅字20%/深字12%），
  * 避免 surfaceContainer.copy(alpha) 泄出原主题 RGB 发白洗白；无壁纸用 fallback 实色 */
 @Composable
-fun wallpaperGlassBrush(fallback: Color): Brush {
+fun wallpaperGlassBrush(fallback: Color, scaleOverride: Float? = null): Brush {
     val state by WallpaperStore.state.collectAsStateWithLifecycle()
-    // 玻璃卡片透明度倍率（界面透明度设置，默认 1 = 原数值）
-    val scale by com.github.tvbox.osc.mobile.data.UiAlphaPrefs.cardScale.collectAsStateWithLifecycle()
+    // 玻璃卡片透明度倍率（界面透明度设置，默认 1 = 原数值）；
+    // scaleOverride 非空时改用它（历史/收藏按钮单独一条倍率，不跟卡片走）
+    val cardScale by com.github.tvbox.osc.mobile.data.UiAlphaPrefs.cardScale.collectAsStateWithLifecycle()
+    val scale = scaleOverride ?: cardScale
     return if (state.isActive) {
         Brush.linearGradient(
             colorStops = arrayOf(
@@ -291,16 +293,24 @@ fun wallpaperGlassBrush(fallback: Color): Brush {
             end = Offset.Infinite,
         )
     } else {
-        Brush.linearGradient(listOf(fallback, fallback))
+        // 无壁纸：给了单独倍率的按钮面连实底 alpha 一起乘，滑轨照样有效
+        val solid = if (scaleOverride != null) {
+            fallback.copy(alpha = (fallback.alpha * scale).coerceIn(0f, 1f))
+        } else fallback
+        Brush.linearGradient(listOf(solid, solid))
     }
 }
 
 /** 玻璃容器描边：壁纸下白50%/35%，与分类胶囊一致 */
 @Composable
-fun wallpaperGlassBorder(fallback: Color): Color {
+fun wallpaperGlassBorder(fallback: Color, scaleOverride: Float? = null): Color {
     val state by WallpaperStore.state.collectAsStateWithLifecycle()
+    val scale = scaleOverride ?: 1f
     return if (state.isActive) {
-        if (state.useLightText) Color.White.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.35f)
+        val base = if (state.useLightText) 0.50f else 0.35f
+        Color.White.copy(alpha = (base * scale).coerceIn(0f, 1f))
+    } else if (scaleOverride != null) {
+        fallback.copy(alpha = (fallback.alpha * scale).coerceIn(0f, 1f))
     } else fallback
 }
 

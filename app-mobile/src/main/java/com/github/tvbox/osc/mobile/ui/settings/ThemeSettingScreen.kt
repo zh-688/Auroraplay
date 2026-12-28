@@ -145,6 +145,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
     val dialogAlpha by DialogGlassPrefs.alpha.collectAsStateWithLifecycle()
     val cardScale by UiAlphaPrefs.cardScale.collectAsStateWithLifecycle()
     val navScale by UiAlphaPrefs.navScale.collectAsStateWithLifecycle()
+    val buttonScale by UiAlphaPrefs.buttonScale.collectAsStateWithLifecycle()
     var showReset by remember { mutableStateOf(false) }
 
     var section by remember { mutableStateOf(ThemeSection.Hub) }
@@ -222,7 +223,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     title = "界面透明度",
                     icon = Icons.Rounded.BrightnessHigh,
                     iconColor = SettingsTint.Indigo,
-                    subtitle = "弹窗 ${(dialogAlpha * 100).toInt()}% · 卡片 ${(cardScale * 100).toInt()}% · 底栏 ${(navScale * 100).toInt()}%",
+                    subtitle = "弹窗 ${(dialogAlpha * 100).toInt()}% · 卡片 ${(cardScale * 100).toInt()}% · 底栏 ${(navScale * 100).toInt()}% · 按钮 ${(buttonScale * 100).toInt()}%",
                     onClick = { section = ThemeSection.Dialog },
                     divider = false,
                 )
@@ -509,7 +510,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                 "自定义导航在导航设置的玻璃参数之上同样乘这个倍率。",
         ) {
             SettingsBlock(divider = false) {
-                UiAlphaPreview(dialogAlpha, cardScale, navScale)
+                UiAlphaPreview(dialogAlpha, cardScale, navScale, buttonScale)
             }
         }
         SettingsGroup(
@@ -531,10 +532,12 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             }
         }
         SettingsGroup(
-            "玻璃卡片 / 底部导航",
+            "玻璃卡片 / 底部导航 / 历史收藏按钮",
             footer = "倍率：100% 是原数值，调低更透、调高更实，改完立即生效。" +
                 "玻璃卡片只在壁纸开启时生效（分类胶囊、详情元信息等玻璃面）；" +
-                "底部导航默认底栏/侧栏与自定义导航都生效：自定义导航在导航设置的玻璃参数之上再乘这个倍率。",
+                "底部导航默认底栏/侧栏与自定义导航都生效：自定义导航在导航设置的玻璃参数之上再乘这个倍率；" +
+                "历史/收藏按钮是单独一条（管理、清空全部、完成、筛选、搜索、全选、删除与底部操作条），" +
+                "不跟弹窗明暗和玻璃卡片走，有无壁纸都生效。",
         ) {
             SettingsBlock(title = "玻璃卡片透明度", hint = "0–200%，默认 100%") {
                 SettingsStepper(
@@ -547,7 +550,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     canReset = cardScale != UiAlphaPrefs.DEFAULT_SCALE,
                 )
             }
-            SettingsBlock(title = "底部导航透明度", hint = "0–200%，默认 100%", divider = false) {
+            SettingsBlock(title = "底部导航透明度", hint = "0–200%，默认 100%") {
                 SettingsStepper(
                     title = "底部导航透明度",
                     value = (navScale * 100).toInt(),
@@ -556,6 +559,17 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     onValueChange = { UiAlphaPrefs.setNavScale(it / 100f) },
                     onReset = { UiAlphaPrefs.setNavScale(UiAlphaPrefs.DEFAULT_SCALE) },
                     canReset = navScale != UiAlphaPrefs.DEFAULT_SCALE,
+                )
+            }
+            SettingsBlock(title = "历史/收藏按钮透明度", hint = "0–200%，默认 100%，单独一条", divider = false) {
+                SettingsStepper(
+                    title = "历史/收藏按钮透明度",
+                    value = (buttonScale * 100).toInt(),
+                    unit = "%",
+                    range = 0..200,
+                    onValueChange = { UiAlphaPrefs.setButtonScale(it / 100f) },
+                    onReset = { UiAlphaPrefs.setButtonScale(UiAlphaPrefs.DEFAULT_SCALE) },
+                    canReset = buttonScale != UiAlphaPrefs.DEFAULT_SCALE,
                 )
             }
         }
@@ -939,7 +953,7 @@ private fun ImportThemeDialog(visible: Boolean, initial: String, onDismiss: () -
  * 数值与真实界面同源，滑轨拖动即时反映。
  */
 @Composable
-private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float) {
+private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float, buttonScale: Float) {
     val scheme = MaterialTheme.colorScheme
     val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
     val fg = wallpaperGlassFg(scheme.onSurface)
@@ -998,6 +1012,59 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
                 Icon(Icons.Rounded.Settings, contentDescription = null, tint = fgSub, modifier = Modifier.size(20.dp))
                 Text("底栏 ${(navScale * 100).toInt()}%", fontSize = 13.sp, color = fg)
             }
+        }
+        // 历史/收藏按钮样机：玻璃管理钮 / 实心完成钮 / 红色删除钮，
+        // 与 LibraryWide 的 TextPill 同数值同倍率
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.66f), buttonScale))
+                    .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant, buttonScale), RoundedCornerShape(22.dp))
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("管理", fontSize = 13.sp, color = fg)
+            }
+            Box(
+                Modifier
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        scheme.onBackground.copy(
+                            alpha = (scheme.onBackground.alpha * buttonScale).coerceIn(0f, 1f),
+                        ),
+                    )
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "完成",
+                    fontSize = 13.sp,
+                    color = if (scheme.onBackground.luminance() > 0.5f) {
+                        Color.Black.copy(alpha = 0.87f)
+                    } else Color.White,
+                )
+            }
+            Box(
+                Modifier
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        SettingsTint.Red.copy(
+                            alpha = (SettingsTint.Red.alpha * buttonScale).coerceIn(0f, 1f),
+                        ),
+                    )
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("删除", fontSize = 13.sp, color = Color.White)
+            }
+            Text("按钮 ${(buttonScale * 100).toInt()}%", fontSize = 13.sp, color = fg)
         }
     }
 }
