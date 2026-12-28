@@ -130,6 +130,8 @@ fun SearchScreen(
     // 按窗口宽高比判横屏：平板横放、折叠屏展开后的横向窗口都算
     val isLandscape = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape
     var showFilterSheet by remember { mutableStateOf(false) }
+    // 横屏左右/上下布局状态提升到页面层，顶栏切换后结果区立刻生效（不再各读各的 Hawk）
+    var sideBySide by remember { mutableStateOf(Hawk.get(HawkKeys.SEARCH_SIDE_BY_SIDE, false)) }
     var confirmClearHistory by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -165,11 +167,16 @@ fun SearchScreen(
                     showFilterSheet = true
                 },
                 onToggleViewMode = vm::toggleResultViewMode,
+                sideBySide = sideBySide,
+                onToggleSideBySide = {
+                    sideBySide = !sideBySide
+                    Hawk.put(HawkKeys.SEARCH_SIDE_BY_SIDE, sideBySide)
+                },
             )
             Box(Modifier.fillMaxSize()) {
                 when {
                     !state.hasKeyword -> HistoryView(state, vm, confirmClear = { confirmClearHistory = true })
-                    isLandscape -> LandscapeResultsView(state, vm, onOpenItem)
+                    isLandscape -> LandscapeResultsView(state, vm, onOpenItem, sideBySide)
                     else -> PortraitResultsView(state, vm, onOpenItem)
                 }
             }
@@ -221,9 +228,10 @@ private fun SearchTopBar(
     onClear: () -> Unit,
     onOpenFilter: () -> Unit,
     onToggleViewMode: () -> Unit,
+    sideBySide: Boolean,
+    onToggleSideBySide: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    var sideBySide by remember { mutableStateOf(Hawk.get(HawkKeys.SEARCH_SIDE_BY_SIDE, false)) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -295,12 +303,7 @@ private fun SearchTopBar(
         }
         if (state.hasKeyword && state.tabs.isNotEmpty()) {
             if (isLandscape) {
-                ToolbarIconButton(
-                    onClick = {
-                        sideBySide = !sideBySide
-                        Hawk.put(HawkKeys.SEARCH_SIDE_BY_SIDE, sideBySide)
-                    },
-                ) {
+                ToolbarIconButton(onClick = onToggleSideBySide) {
                     Icon(
                         if (sideBySide) Icons.Rounded.ViewAgenda else Icons.AutoMirrored.Rounded.ViewSidebar,
                         contentDescription = if (sideBySide) "切换到上下布局" else "切换到左右布局",
@@ -775,7 +778,7 @@ private fun ResultListCard(
 // ---- 搜索结果（横屏，上下布局）：顶部 80dp 站源 chips + 下方结果 ----
 
 @Composable
-private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOpenItem: (VodItem) -> Unit) {
+private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOpenItem: (VodItem) -> Unit, sideBySide: Boolean) {
     val scheme = MaterialTheme.colorScheme
     if (state.searching && state.aggregated.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -787,7 +790,6 @@ private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOp
         EmptyResultsView("暂无搜索结果")
         return
     }
-    val sideBySide = Hawk.get(HawkKeys.SEARCH_SIDE_BY_SIDE, false)
     if (sideBySide) {
         Row(Modifier.fillMaxSize()) {
             SourceRail(state, vm, modifier = Modifier.width(120.dp))

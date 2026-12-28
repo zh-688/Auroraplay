@@ -172,8 +172,12 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    /** 选中分类，筛选项归零后重拉第一页；重复点当前分类等于刷新 */
+    /** 选中分类，筛选项归零后重拉第一页；重复点当前分类等于刷新（保留筛选、丢缓存真重拉） */
     fun selectCategory(typeId: String) {
+        if (typeId == _state.value.selectedTypeId && folderId == null) {
+            refresh()
+            return
+        }
         val selected = sortDataList.firstOrNull { it.id == typeId }
         // URL type_name entries pointed at a web config page; unsupported now.
         if (selected?.name?.startsWith("http") == true) {
@@ -281,6 +285,8 @@ class HomeViewModel : ViewModel() {
     fun refresh() {
         val typeId = _state.value.selectedTypeId
         if (typeId.isEmpty()) return
+        // 接口未就绪（快照冷启动期）不删缓存/快照，等就绪后自动重拉当前分类
+        if (!sourcesReady) return
         invalidateListRequests()
         _state.update { it.copy(refreshing = true) }
         // 精选没有分页，走自己的重拉

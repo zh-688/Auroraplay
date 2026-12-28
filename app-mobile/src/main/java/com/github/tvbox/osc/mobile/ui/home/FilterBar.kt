@@ -128,7 +128,14 @@ fun FilterBar(
                                 FilterChip(
                                     name = option.name,
                                     selected = option.value == selected[group.key].orEmpty(),
-                                    onClick = { onSelect(group.key, option.value) },
+                                    // 已选中再点一次取消这个筛选组（源没给「全部」也能取消）
+                                    onClick = {
+                                        if (option.value.isNotEmpty() && option.value == selected[group.key].orEmpty()) {
+                                            onSelect(group.key, "")
+                                        } else {
+                                            onSelect(group.key, option.value)
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -247,7 +254,7 @@ private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
                 },
                 shape = shape,
             )
-            .clickable { if (!selected) onClick() }
+            .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Text(

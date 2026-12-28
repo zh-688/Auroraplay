@@ -118,6 +118,17 @@ class SearchViewModel : ViewModel() {
     }
 
     fun clearInput() {
+        // 清空即停机清账：不停 runtime 的话，离开再回来 resumeSearch 会把旧词搜活
+        searchTokenSeq.incrementAndGet()
+        currentToken = ""
+        searchPaused = false
+        stopSearchRuntime()
+        cancelNetwork()
+        synchronized(waitingTasks) { waitingTasks.clear() }
+        pendingKeys.clear()
+        startedKeys.clear()
+        releasedKeys.clear()
+        startedTasks.clear()
         _state.update {
             it.copy(
                 input = "", keyword = "", searching = false,

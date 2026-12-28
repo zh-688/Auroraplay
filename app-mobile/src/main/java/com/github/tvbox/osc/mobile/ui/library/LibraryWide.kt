@@ -223,7 +223,8 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
         ambient = if (!LibraryDisplayPrefs.ambient) null else if (heroVisible) pool[heroAt].vodInfo.pic else visible.firstOrNull()?.vodInfo?.pic,
         gridState = gridState,
         heroVisible = heroVisible,
-        isEmpty = all.isEmpty(),
+        // 首进/切接口 loading 时不闪空状态，数据到了再决定空不空
+        isEmpty = all.isEmpty() && !state.historyLoading,
         editing = editing,
         query = query,
         onQuery = { query = it },
@@ -457,7 +458,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
         ambient = if (!LibraryDisplayPrefs.ambient) null else if (heroVisible) pool[heroAt].pic else visible.firstOrNull()?.pic,
         gridState = gridState,
         heroVisible = heroVisible,
-        isEmpty = all.isEmpty(),
+        isEmpty = all.isEmpty() && !state.favoritesLoading,
         editing = editing,
         query = query,
         onQuery = { query = it },
