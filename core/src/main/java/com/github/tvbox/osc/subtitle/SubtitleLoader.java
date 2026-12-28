@@ -24,7 +24,6 @@ import com.github.tvbox.osc.util.OkGoHelper;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.apache.commons.io.input.ReaderInputStream;
 import org.mozilla.universalchardet.UniversalDetector;
 
 import java.io.ByteArrayInputStream;
@@ -34,7 +33,6 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.io.Reader;
 import java.net.URLDecoder;
-import java.nio.charset.Charset;
 
 import okhttp3.Response;
 
@@ -307,8 +305,17 @@ public class SubtitleLoader {
             result.built = true;
             return result;
         }
-        Reader reader = new UnicodeReader(new ByteArrayInputStream(bytes)); //处理有BOM头的utf8
-        InputStream newInputStream = new ReaderInputStream(reader, Charset.defaultCharset());
+        // UnicodeReader 按 BOM 解码后统一转回 UTF-8 字节流给各格式解析器
+        // （Android 默认字符集恒为 UTF-8，与旧 commons-io ReaderInputStream 等价，依赖已删）
+        String text;
+        try (Reader reader = new UnicodeReader(new ByteArrayInputStream(bytes))) {
+            StringBuilder sb = new StringBuilder();
+            char[] buf = new char[8192];
+            int n;
+            while ((n = reader.read(buf)) != -1) sb.append(buf, 0, n);
+            text = sb.toString();
+        }
+        InputStream newInputStream = new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
         if (".srt".equalsIgnoreCase(ext)) {
             return new FormatSRT().parseFile(fileName, newInputStream);
         } else if (".ass".equalsIgnoreCase(ext)) {

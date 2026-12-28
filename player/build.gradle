@@ -47,5 +47,4 @@ dependencies {
      'media3-datasource'].each { module ->
         media3Api project(':mobile-' + module)
     }
-    api 'xyz.doikki.android.dkplayer:dkplayer-ui:3.3.5'
 }
