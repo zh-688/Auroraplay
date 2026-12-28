@@ -360,7 +360,14 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         ThemeSection.Layout -> SettingsPage(
             title = "字号与间距",
             onBack = { section = ThemeSection.Hub },
-            aside = previewAside,
+            // 实时预览顶部常驻（同界面透明度页）：竖屏固定顶栏下、细项单独滚动，
+            // 划到圆角/徽标/空状态/间距时预览不被遮挡；宽屏走 aside 左栏。
+            // 每个元素左侧带小标注，标明对应哪一项设置，看哪一目了然。
+            aside = {
+                Spacer(Modifier.height(4.dp))
+                FontLayoutPreview(config, detailTitleSize)
+            },
+            stickyAside = true,
         ) {
         SettingsGroup("界面") {
             SettingsBlock(title = "字体大小", hint = "90%–110%，每步 1%，叠加在系统字体大小之上；主窗口即时生效，弹窗内字号重启后同步。播放器参数/字幕/弹幕有各自字号设置，不受此项覆盖") {
@@ -373,14 +380,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     onReset = { ThemeState.update { it.copy(fontScalePercent = 100) } },
                     canReset = config.fontScalePercent != 100,
                 )
-                Spacer(Modifier.height(8.dp))
-                Text("标题预览 · 长风破浪", fontSize = com.github.tvbox.osc.mobile.ui.theme.AppType.Title,
-                    fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
-                Text("正文预览 0123456789 · 播放参数与时间数字等宽时不跳动",
-                    fontSize = com.github.tvbox.osc.mobile.ui.theme.AppType.BodySmall,
-                    color = scheme.onSurfaceVariant,
-                    style = androidx.compose.ui.text.TextStyle(
-                        fontFeatureSettings = com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature()))
             }
             SettingsSwitchRow(
                 title = "数字等宽",
@@ -422,13 +421,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     onValueChange = { value -> ThemeState.update { it.copy(detailTitleSizeSp = value) } },
                     onReset = { ThemeState.update { it.copy(detailTitleSizeSp = null) } },
                     canReset = config.detailTitleSizeSp != null,
-                )
-                Text(
-                    "片名预览：长风破浪",
-                    fontSize = detailTitleSize.sp,
-                    lineHeight = (detailTitleSize * 1.3f).sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 )
             }
             SettingsBlock(title = "首页分类项间距", hint = "分类栏选项之间的横向间距；0–32 dp，每步 1 dp，默认 8 dp") {
@@ -1159,6 +1151,130 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
                 Text("删除", fontSize = AppType.BodySmall, color = Color.White)
             }
             Text("按钮 ${(buttonScale * 100).toInt()}%", fontSize = AppType.BodySmall, color = fg)
+        }
+    }
+}
+
+/**
+ * 字号与间距实时预览样机：顶部常驻，每行左侧小标注标明对应设置项，
+ * 数值与真实界面同源（AppType 阶梯 / tabularFontFeature / CornerStyle.factor /
+ * AppBadge 度量 / 分类间距 dp / 空状态模板开关），拖滑轨、切档位即时反映。
+ * 字号本身由全局 LocalDensity 缩放，样机文字随主窗口一起缩放，不再二次乘倍率。
+ */
+@Composable
+private fun FontLayoutPreview(config: ThemeConfig, detailTitleSize: Int) {
+    val scheme = MaterialTheme.colorScheme
+    val fg = wallpaperGlassFg(scheme.onSurface)
+    val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
+    val cardRadius = AppRadius.Md * config.corner.factor
+    val badgeShape = when (config.badgeStyle) {
+        com.github.tvbox.osc.mobile.ui.theme.BadgeStyle.PILL -> RoundedCornerShape(AppRadius.Pill)
+        com.github.tvbox.osc.mobile.ui.theme.BadgeStyle.RECT -> RoundedCornerShape(AppRadius.Sm)
+        com.github.tvbox.osc.mobile.ui.theme.BadgeStyle.TEXT -> RoundedCornerShape(0.dp)
+    }
+    @Composable
+    fun Label(text: String) {
+        Text(
+            text,
+            fontSize = AppType.Caption,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.primary,
+            maxLines = 1,
+            modifier = Modifier.width(64.dp),
+        )
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(cardRadius))
+            .background(wallpaperGlassBrush(scheme.surfaceContainer))
+            .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant), RoundedCornerShape(cardRadius))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Label("字号 ${config.fontScalePercent}%")
+            Column {
+                Text("标题 · 长风破浪", fontSize = AppType.Title, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+                Text("正文预览，层级随字号缩放", fontSize = AppType.BodySmall, color = fgSub, maxLines = 1)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Label(if (config.tabularNumbers) "等宽 · 开" else "等宽 · 关")
+            Text(
+                "0123456789 · 1.25 Mbps",
+                fontSize = AppType.Body,
+                color = fg,
+                maxLines = 1,
+                style = androidx.compose.ui.text.TextStyle(
+                    fontFeatureSettings = com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature(),
+                ),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Label("圆角·徽标")
+            Text("卡片圆角 ${config.corner.label}", fontSize = AppType.BodySmall, color = fgSub, maxLines = 1)
+            Spacer(Modifier.width(8.dp))
+            listOf("2026", "HD").forEach { badge ->
+                Box(
+                    Modifier
+                        .height(com.github.tvbox.osc.mobile.ui.theme.AppBadge.Height)
+                        .then(
+                            if (config.badgeStyle == com.github.tvbox.osc.mobile.ui.theme.BadgeStyle.TEXT) Modifier
+                            else Modifier.clip(badgeShape).background(scheme.primary.copy(alpha = 0.18f))
+                        )
+                        .padding(horizontal = com.github.tvbox.osc.mobile.ui.theme.AppBadge.HorizontalPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(badge, fontSize = com.github.tvbox.osc.mobile.ui.theme.AppBadge.FontSize, color = fg, maxLines = 1)
+                }
+                Spacer(Modifier.width(4.dp))
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Label("分类间距")
+            Row(horizontalArrangement = Arrangement.spacedBy(config.homeCategorySpacingDp.dp)) {
+                listOf("最新发布", "有码", "无码").forEach { chip ->
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(AppRadius.Pill))
+                            .background(scheme.primary.copy(alpha = 0.18f))
+                            .border(AppStroke, scheme.primary, RoundedCornerShape(AppRadius.Pill))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text(chip, fontSize = AppType.Caption, color = fg, maxLines = 1)
+                    }
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Text("${config.homeCategorySpacingDp}dp", fontSize = AppType.Caption, color = fgSub, maxLines = 1)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Label("空状态")
+            if (config.emptyStateTemplate) {
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Search, contentDescription = null, tint = fg, modifier = Modifier.size(AppIcon.Sm))
+                }
+                Spacer(Modifier.width(8.dp))
+            }
+            Column {
+                Text("暂无数据", fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+                Text("这个分类下暂时没有内容", fontSize = AppType.Caption, color = fgSub, maxLines = 1)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Label("详情标题")
+            Text(
+                "长风破浪 ${detailTitleSize}sp",
+                fontSize = detailTitleSize.sp,
+                lineHeight = (detailTitleSize * 1.3f).sp,
+                fontWeight = FontWeight.SemiBold,
+                color = fg,
+                maxLines = 1,
+            )
         }
     }
 }
