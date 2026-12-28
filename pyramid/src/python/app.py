@@ -113,14 +113,51 @@ def redirectResponse(tUrl):
   else:
     return rsp
 
+def _copy_local_file(name, url):
+    # 本机 /file/ 源文件就在共享存储里（Shiguang/sources 等），直读复制，
+    # 不经回环 HTTP：令牌/代理/VPN 任一环节出问题都会让 py 下载成空文件。
+    # 空缓存副本会被这里原子覆盖，用户无需清数据或重新导入。
+    if not _is_local_file_url(url):
+        return False
+    rel = parse.unquote(parse.urlparse(str(url)).path[len('/file/'):])
+    if not rel or rel.startswith('/') or '..' in rel.split('/'):
+        return False
+    for root in ('/storage/emulated/0/', '/sdcard/'):
+        src = root + rel
+        try:
+            if os.path.isfile(src) and os.path.getsize(src) > 0:
+                tmp = name + '.tmp'
+                with open(src, 'rb') as fsrc, open(tmp, 'wb') as fdst:
+                    while True:
+                        chunk = fsrc.read(65536)
+                        if not chunk:
+                            break
+                        fdst.write(chunk)
+                if os.path.getsize(tmp) > 0:
+                    os.replace(tmp, name)
+                    print(url + ' (direct local copy)')
+                    return True
+                os.remove(tmp)
+        except Exception:
+            pass
+    return False
+
 def downloadFile(name,url):
     try:
+        if _copy_local_file(name, url):
+            return
         rsp = redirectResponse(url)
         # 非 200/空响应绝不落盘：写空文件会让 loadFromDisk 报
         # module has no attribute 'Spider'，且覆盖掉之前能用的缓存副本
         if rsp.status_code != 200 or not rsp.content:
             print(name + ' download failed status=' + str(rsp.status_code))
             print(url)
+            # 旧空缓存一并清掉，下次加载重新下载，不卡在无 Spider 的空文件上
+            try:
+                if os.path.isfile(name) and os.path.getsize(name) == 0:
+                    os.remove(name)
+            except Exception:
+                pass
             return
         with open(name,'wb') as f:
             f.write(rsp.content)
