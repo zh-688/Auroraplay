@@ -493,7 +493,7 @@ private fun PosterGrid(
         gridItemsIndexed(state.items, key = { index, _ -> itemKeys[index] }) { index, item ->
             val itemOval = item.style?.type.equals("oval", true) ||
                 (item.style == null && oval)
-            RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = AppMotion.microSpec(), placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = null)) {
+            RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = AppMotion.microSpec(), placementSpec = null, fadeOutSpec = null)) {
                 PosterCard(
                     item,
                     // oval holder 始终按 1:1 裁切，不能沿用海报比例导致椭圆。
@@ -536,7 +536,7 @@ private fun BannerGrid(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         gridItemsIndexed(state.items, key = { index, _ -> itemKeys[index] }) { index, item ->
-            RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = AppMotion.microSpec(), placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = null)) {
+            RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = AppMotion.microSpec(), placementSpec = null, fadeOutSpec = null)) {
                 BannerCard(item, onClick = { onItemTap(item) }, onLongClick = { onItemLongPress(item) })
             }
         }
@@ -573,7 +573,7 @@ private fun CardList(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             gridItemsIndexed(state.items, key = { index, _ -> itemKeys[index] }) { index, item ->
-                RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = AppMotion.microSpec(), placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = null)) { itemContent(item) }
+                RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = AppMotion.microSpec(), placementSpec = null, fadeOutSpec = null)) { itemContent(item) }
             }
             if (state.loadingMore) {
                 item(span = { GridItemSpan(maxLineSpan) }) { LoadingMoreRow() }
