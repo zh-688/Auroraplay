@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import androidx.compose.material.icons.rounded.Info
+
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppStroke
@@ -206,6 +208,10 @@ internal fun NavColorRow(title: String, color: Int?, fallback: Color, divider: B
 
 @Composable
 internal fun NavEmpty(text: String) {
-    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = AppType.BodySmall, lineHeight = 17.sp,
-        modifier = Modifier.fillMaxWidth().padding(16.dp))
+    com.github.tvbox.osc.mobile.ui.EmptyState(
+        icon = androidx.compose.material.icons.Icons.Rounded.Info,
+        title = text,
+        compact = true,
+        modifier = Modifier.padding(vertical = 16.dp),
+    )
 }

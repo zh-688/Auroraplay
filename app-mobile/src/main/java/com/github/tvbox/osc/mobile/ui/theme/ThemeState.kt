@@ -60,6 +60,13 @@ enum class DialogMotion(val label: String, val hint: String) {
     OFF("关闭", "弹窗与底弹层直接出现/消失"),
 }
 
+/** 徽标/角标样式：高度/字号/内边距统一，只换外形 */
+enum class BadgeStyle(val label: String) {
+    PILL("胶囊"),
+    RECT("圆角矩形"),
+    TEXT("纯文字"),
+}
+
 /** 可单独选动画的场景 */
 enum class MotionScene(val title: String, val subtitle: String) {
     SECONDARY("二级页", "搜索、收藏、历史等页面进出"),
@@ -124,6 +131,9 @@ data class ThemeConfig(
     /** 列表滚动边缘渐隐（首页/搜索/收藏历史/设置页） */
     val listEdgeFade: Boolean = true,
     val dialogMotion: DialogMotion = DialogMotion.SCALE_FADE,
+    val badgeStyle: BadgeStyle = BadgeStyle.PILL,
+    /** 空/错误态统一模板（圆底图标+标题+说明+主按钮）；关=只显示文字 */
+    val emptyStateTemplate: Boolean = true,
     val navLabels: Boolean = true,
     val navigation: NavigationConfig = NavigationConfig(),
     val navigationPresets: List<SavedNavigationPreset> = emptyList(),
@@ -301,6 +311,8 @@ internal object ThemeCodec {
         addProperty("navIndicatorSlide", c.navIndicatorSlide)
         addProperty("listEdgeFade", c.listEdgeFade)
         addProperty("dialogMotion", c.dialogMotion.name)
+        addProperty("badgeStyle", c.badgeStyle.name)
+        addProperty("emptyStateTemplate", c.emptyStateTemplate)
         addProperty("navLabels", c.navLabels)
         add("navigation", NavigationCodec.encodeObject(c.navigation))
         add("navigationPresets", NavigationCodec.encodePresets(c.navigationPresets))
@@ -350,6 +362,8 @@ internal object ThemeCodec {
             navIndicatorSlide = o.bool("navIndicatorSlide", d.navIndicatorSlide),
             listEdgeFade = o.bool("listEdgeFade", d.listEdgeFade),
             dialogMotion = o.enumOf("dialogMotion", d.dialogMotion),
+            badgeStyle = o.enumOf("badgeStyle", d.badgeStyle),
+            emptyStateTemplate = o.bool("emptyStateTemplate", d.emptyStateTemplate),
             navLabels = navLabels,
             navigation = o.get("navigation")?.takeIf { it.isJsonObject }?.asJsonObject
                 ?.let { NavigationCodec.decodeObject(it, legacyNavigation) } ?: legacyNavigation,

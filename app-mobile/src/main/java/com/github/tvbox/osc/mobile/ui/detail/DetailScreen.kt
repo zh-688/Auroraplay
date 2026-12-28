@@ -1780,7 +1780,7 @@ private fun SourceSelector(
                 Row(
                     Modifier
                         .clip(RoundedCornerShape(AppRadius.Md))
-                        .background(if (isSelected) scheme.primaryContainer else Color.Transparent)
+                        .background(if (isSelected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
                         .border(
                             width = AppStroke,
                             color = if (isSelected) scheme.primary
@@ -1843,9 +1843,9 @@ private fun QualitySelector(
                 Row(
                     Modifier
                         .clip(RoundedCornerShape(AppRadius.Md))
-                        .background(if (isSelected) scheme.primaryContainer else Color.Transparent)
+                        .background(if (isSelected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
                         .border(
-                            width = if (isSelected) 1.6.dp else 1.dp,
+                            width = com.github.tvbox.osc.mobile.ui.theme.AppStroke,
                             color = if (isSelected) scheme.primary
                             else scheme.outlineVariant.copy(alpha = 0.55f),
                             shape = RoundedCornerShape(AppRadius.Md),
@@ -2034,7 +2034,7 @@ private fun EpisodeRangeBar(
                 wallpaperActive -> wallpaperBase.copy(alpha = 0.12f)
                 immersive && selected -> Color.White.copy(alpha = 0.24f)
                 immersive -> Color.White.copy(alpha = 0.10f)
-                selected -> scheme.primaryContainer
+                selected -> scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha)
                 else -> scheme.surfaceContainerHighest.copy(alpha = 0.45f)
             }
             val fg = when {
@@ -2091,7 +2091,7 @@ private fun EpisodeCell(
                 when {
                     wallpaperActive && selected -> wallpaperContrastBase.copy(alpha = 0.28f)
                     wallpaperActive -> wallpaperContrastBase.copy(alpha = 0.12f)
-                    selected -> scheme.primaryContainer
+                    selected -> scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha)
                     else -> scheme.surfaceContainerHighest.copy(alpha = 0.45f)
                 },
             )

@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.anim
 
+import androidx.compose.foundation.border
+
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
@@ -457,7 +459,18 @@ fun AppDialogOptionRow(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clip(AppDialogOptionShape)
-                .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
+                .then(
+                    if (selected) {
+                        Modifier.border(
+                            com.github.tvbox.osc.mobile.ui.theme.AppStroke,
+                            scheme.primary,
+                            AppDialogOptionShape,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
                 .pressClickable(pressedScale = 0.99f, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

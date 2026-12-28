@@ -203,7 +203,7 @@ fun SettingsFormDialog(
                             modifier = Modifier.weight(1.4f).height(50.dp),
                         ) {
                             if (loading) {
-                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = scheme.onPrimary)
+                                com.github.tvbox.osc.mobile.ui.AppLoading(inline = true, color = scheme.onPrimary)
                                 if (loadingText != null) {
                                     Spacer(Modifier.width(8.dp))
                                     Text(loadingText, fontSize = AppType.Title, fontWeight = FontWeight.SemiBold, maxLines = 1)

@@ -71,8 +71,8 @@ fun LocalConfigReadMode(
                 Row(
                     Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(AppRadius.Md))
-                        .background(if (selected) scheme.primary.copy(alpha = 0.10f) else scheme.surfaceContainerLow)
-                        .border(AppStroke, if (selected) scheme.primary.copy(alpha = 0.6f) else scheme.outlineVariant, RoundedCornerShape(AppRadius.Md))
+                        .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else scheme.surfaceContainerLow)
+                        .border(AppStroke, if (selected) scheme.primary else scheme.outlineVariant, RoundedCornerShape(AppRadius.Md))
                         .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = { onModeChange(option) })
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,

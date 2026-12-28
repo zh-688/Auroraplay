@@ -253,7 +253,7 @@ fun WallpaperSettingScreen(
                         leadingIcon = { Icon(Icons.Rounded.Link, null, modifier = Modifier.size(AppIcon.Sm)) },
                         trailingIcon = {
                             if (state.isDownloading) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                com.github.tvbox.osc.mobile.ui.AppLoading(inline = true)
                             } else {
                                 IconButton(onClick = {
                                     val url = urlInput.trim()
@@ -358,11 +358,11 @@ fun WallpaperSettingScreen(
             onBack = { section = WallpaperSection.Hub },
         ) {
         if (state.history.isEmpty()) {
-            SettingsGroup {
-                SettingsBlock(divider = false) {
-                    Text("暂无历史壁纸，设置过的壁纸会出现在这里。", color = scheme.onSurfaceVariant)
-                }
-            }
+            SettingsEmpty(
+                icon = Icons.Rounded.History,
+                title = "暂无历史壁纸",
+                detail = "设置过的壁纸会出现在这里",
+            )
         } else {
             SettingsGroup(
                 "历史壁纸",

@@ -108,31 +108,14 @@ fun ApiPickerDialog(
                 Spacer(Modifier.height(12.dp))
 
                 if (lines.isEmpty()) {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(
-                            Icons.Outlined.Api,
-                            contentDescription = null,
-                            tint = scheme.onSurfaceVariant,
-                            modifier = Modifier.size(48.dp),
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            text = "暂无接口配置",
-                            fontSize = AppType.Title,
-                            color = scheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = onManage) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(AppIcon.Sm))
-                            Spacer(Modifier.width(4.dp))
-                            Text("添加接口")
-                        }
-                    }
+                    com.github.tvbox.osc.mobile.ui.EmptyState(
+                        icon = Icons.Outlined.Api,
+                        title = "暂无接口配置",
+                        compact = true,
+                        primaryActionLabel = "添加接口",
+                        onPrimaryAction = onManage,
+                        modifier = Modifier.padding(vertical = 20.dp),
+                    )
                 } else {
                     // 高度按条数定（行 52dp + 间距 4dp），上限 320dp 内滚动：
                     // 只给 heightIn(max) 时滚动列会撑到上限，条数少时底部一大片空白
@@ -165,7 +148,7 @@ private fun ApiPickerRow(name: String, selected: Boolean, onClick: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clip(AppDialogOptionShape)
-            .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+            .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

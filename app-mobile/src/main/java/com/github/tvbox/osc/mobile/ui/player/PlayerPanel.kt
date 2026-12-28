@@ -410,7 +410,7 @@ internal fun PanelRow(
             .fillMaxWidth()
             .heightIn(min = if (compact) 42.dp else 48.dp)
             .clip(RoundedCornerShape(AppRadius.Md))
-            .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+            .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = if (compact) 7.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -492,7 +492,7 @@ internal fun PanelChip(
     Box(
         modifier
             .clip(RoundedCornerShape(AppRadius.Pill))
-            .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+            .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
             .border(
                 1.dp,
                 if (selected) scheme.primary.copy(alpha = 0.5f) else scheme.outlineVariant.copy(alpha = 0.6f),

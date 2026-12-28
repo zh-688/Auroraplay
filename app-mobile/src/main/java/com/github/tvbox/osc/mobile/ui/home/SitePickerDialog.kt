@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import androidx.compose.material.icons.rounded.Source
+
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppStroke
@@ -349,10 +351,10 @@ fun SitePickerDialog(
                     Box(Modifier.fillMaxWidth().height(listHeight)) {
                     when {
                         shown.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = if (keyword.isBlank()) "暂无站源" else "未找到匹配的站源",
-                                fontSize = AppType.Body,
-                                color = dialogScheme.onSurfaceVariant,
+                            com.github.tvbox.osc.mobile.ui.EmptyState(
+                                icon = Icons.Rounded.Source,
+                                title = if (keyword.isBlank()) "暂无站源" else "未找到匹配的站源",
+                                compact = true,
                             )
                         }
 

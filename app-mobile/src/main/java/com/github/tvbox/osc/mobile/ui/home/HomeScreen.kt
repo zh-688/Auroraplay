@@ -159,7 +159,7 @@ fun HomeScreen(
             .weight(1f)
         when (state.phase) {
             LoadPhase.Loading -> Box(bodyModifier, contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = scheme.primary)
+                com.github.tvbox.osc.mobile.ui.AppLoading()
             }
 
             LoadPhase.NeedApi -> Box(bodyModifier, contentAlignment = Alignment.Center) {
@@ -301,7 +301,7 @@ private fun HomeBody(
                 androidx.compose.runtime.CompositionLocalProvider(LocalRefreshPulse provides refreshFeedback.pulse) {
                 when {
                     state.listPhase == LoadPhase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = scheme.primary)
+                        com.github.tvbox.osc.mobile.ui.AppLoading()
                     }
 
                     state.listPhase == LoadPhase.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -596,11 +596,7 @@ private fun LoadingMoreRow() {
             .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        CircularProgressIndicator(
-            color = MaterialTheme.colorScheme.primary,
-            strokeWidth = 2.dp,
-            modifier = Modifier.size(22.dp),
-        )
+        com.github.tvbox.osc.mobile.ui.AppLoading(inline = true)
     }
 }
 

@@ -1883,7 +1883,7 @@ private fun CheckBadge(selected: Boolean, modifier: Modifier) {
 @Composable
 private fun GlassBadge(text: String, icon: ImageVector?, modifier: Modifier) {
     Row(
-        modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.50f)).padding(start = 8.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+        modifier.heightIn(min = com.github.tvbox.osc.mobile.ui.theme.AppBadge.Height).clip(CircleShape).background(Color.Black.copy(alpha = 0.50f)).padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -1897,9 +1897,9 @@ private fun GlassBadge(text: String, icon: ImageVector?, modifier: Modifier) {
 @Composable
 private fun AccentBadge(text: String, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Text(
-        text, fontSize = AppType.Caption, fontWeight = FontWeight.SemiBold, color = scheme.onPrimary,
-        modifier = modifier.clip(CircleShape).background(scheme.primary).padding(horizontal = 8.dp, vertical = 2.dp),
+    com.github.tvbox.osc.mobile.ui.component.AppBadge(
+        text = text, modifier = modifier,
+        background = scheme.primary, foreground = scheme.onPrimary,
     )
 }
 
@@ -2394,28 +2394,13 @@ private fun NoResults(text: String) {
 
 @Composable
 private fun CinemaEmpty(icon: ImageVector, title: String, message: String) {
-    val scheme = MaterialTheme.colorScheme
-    val accent = scheme.primary
-    val transition = rememberInfiniteTransition(label = "emptyFloat")
-    val float by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "emptyY")
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 480.dp).padding(bottom = 48.dp)) {
-        Box(Modifier.size(160.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.fillMaxSize().drawBehind { drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.30f), Color.Transparent))) })
-            Box(
-                Modifier
-                    .graphicsLayer { translationY = (float - 0.5f) * 14.dp.toPx() }
-                    .size(100.dp)
-                    .shadow(28.dp, RoundedCornerShape(AppRadius.Lg), ambientColor = accent.copy(alpha = 0.4f), spotColor = accent.copy(alpha = 0.6f))
-                    .clip(RoundedCornerShape(AppRadius.Lg))
-                    .background(Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.62f)))),
-                contentAlignment = Alignment.Center,
-            ) { Icon(icon, null, tint = scheme.onPrimary, modifier = Modifier.size(48.dp)) }
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(title, fontSize = AppType.Display, fontWeight = FontWeight.SemiBold, color = scheme.onBackground)
-        Spacer(Modifier.height(8.dp))
-        Text(message, fontSize = AppType.Title, lineHeight = 23.sp, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
-    }
+    // 统一空状态模板（原 160dp 浮动大图标与全站不一致且来回动，已收口）
+    com.github.tvbox.osc.mobile.ui.EmptyState(
+        icon = icon,
+        title = title,
+        message = message,
+        modifier = Modifier.widthIn(max = 480.dp).padding(bottom = 48.dp),
+    )
 }
 
 @Composable

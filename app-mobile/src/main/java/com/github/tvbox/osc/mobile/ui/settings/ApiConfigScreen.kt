@@ -911,19 +911,12 @@ private fun CustomSourcesManagerPage(
         )
         Spacer(Modifier.height(8.dp))
                 if (records.isEmpty()) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 40.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(
-                            Icons.Outlined.Api,
-                            null,
-                            tint = scheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.size(48.dp),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Text("暂无已添加的自定义站源", fontSize = AppType.Body, color = scheme.onSurfaceVariant)
-                    }
+                    com.github.tvbox.osc.mobile.ui.EmptyState(
+                        icon = Icons.Outlined.Api,
+                        title = "暂无已添加的自定义站源",
+                        compact = true,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
                 } else {
                     LazyColumn(
                         state = listState,

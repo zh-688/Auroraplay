@@ -219,7 +219,7 @@ fun WallpaperLibraryScreen(
 
         when {
             loading && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = scheme.primary)
+                com.github.tvbox.osc.mobile.ui.AppLoading()
             }
             error != null && items.isEmpty() -> Column(
                 Modifier
@@ -238,16 +238,12 @@ fun WallpaperLibraryScreen(
                     Text("重试")
                 }
             }
-            items.isEmpty() -> Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Icon(Icons.Outlined.PhotoLibrary, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(48.dp))
-                Spacer(Modifier.height(12.dp))
-                Text("暂无壁纸", color = scheme.onSurfaceVariant)
+            items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                com.github.tvbox.osc.mobile.ui.EmptyState(
+                    icon = Icons.Outlined.PhotoLibrary,
+                    title = "暂无壁纸",
+                    message = "换个分类或关键词试试",
+                )
             }
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(crossAxisCount),

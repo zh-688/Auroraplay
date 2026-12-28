@@ -458,7 +458,7 @@ private fun PortraitResultsView(state: SearchUiState, vm: SearchViewModel, onOpe
     val scheme = MaterialTheme.colorScheme
     if (state.searching && state.aggregated.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = scheme.onSurfaceVariant)
+            com.github.tvbox.osc.mobile.ui.AppLoading()
         }
         return
     }
@@ -504,7 +504,7 @@ private fun SourceRail(state: SearchUiState, vm: SearchViewModel, modifier: Modi
                 val entry = if (isAll) null else state.entryOf(key)
                 val count = if (isAll) state.aggregated.size else entry?.items?.size ?: 0
                 val bg by animateColorAsState(
-                    if (selected) scheme.primary.copy(alpha = 0.22f) else Color.Transparent,
+                    if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent,
                     animationSpec = AppMotion.microSpec(),
                     label = "sourceRailBg",
                 )
@@ -590,7 +590,7 @@ private fun ResultsContent(
     when {
         // 已有结果直接展示，不再被整区加载圈盖住；还没结果才转圈
         loading && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = scheme.onSurfaceVariant)
+            com.github.tvbox.osc.mobile.ui.AppLoading()
         }
         items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             EmptyState(
@@ -862,7 +862,7 @@ private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOp
     val scheme = MaterialTheme.colorScheme
     if (state.searching && state.aggregated.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = scheme.onSurfaceVariant)
+            com.github.tvbox.osc.mobile.ui.AppLoading()
         }
         return
     }
@@ -1117,7 +1117,7 @@ private fun SourceFilterSheet(
                         val enabled = searchable && key !in state.blockedSources
                         // 选中主色浅底+主色描边（同左侧源栏），未选玻璃底，不再整片灰块
                         val chipBg by animateColorAsState(
-                            if (enabled) scheme.primary.copy(alpha = 0.16f) else Color.Transparent,
+                            if (enabled) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent,
                             animationSpec = AppMotion.microSpec(),
                             label = "sourceChipBg",
                         )

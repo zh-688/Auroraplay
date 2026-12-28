@@ -373,7 +373,7 @@ internal fun EpisodePanel(
                             .height(38.dp)
                             .clip(RoundedCornerShape(AppRadius.Sm))
                             .background(
-                                if (isCurrent) scheme.primary.copy(alpha = 0.10f)
+                                if (isCurrent) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha)
                                 else scheme.surfaceContainerHighest.copy(alpha = 0.35f),
                             )
                             .border(
@@ -644,7 +644,7 @@ private fun RichEpisodeCell(
             .fillMaxWidth()
             .clip(RoundedCornerShape(AppRadius.Sm))
             .background(
-                if (isCurrent) scheme.primary.copy(alpha = 0.10f)
+                if (isCurrent) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha)
                 else scheme.surfaceContainerHighest.copy(alpha = 0.35f),
             )
             .border(

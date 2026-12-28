@@ -1692,7 +1692,7 @@ private fun SideNavRail(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(AppRadius.Md))
-                        .background(if (selected) accent.copy(alpha = if (glassLight) 0.14f else 0.22f) else Color.Transparent)
+                        .background(if (selected) accent.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,

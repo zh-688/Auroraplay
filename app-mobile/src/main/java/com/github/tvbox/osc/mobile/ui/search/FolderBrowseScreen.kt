@@ -89,7 +89,7 @@ fun FolderBrowseScreen(
         }
         when {
             state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(modifier = Modifier.size(26.dp), color = scheme.primary)
+                com.github.tvbox.osc.mobile.ui.AppLoading()
             }
 
             state.message.isNotEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -127,16 +127,12 @@ fun PosterCard(
         ) {
             VodImage(item, Modifier.fillMaxSize())
             if (item.yearText.isNotBlank() || item.year > 0) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .clip(RoundedCornerShape(AppRadius.Sm))
-                        .background(Color(0x8A000000))
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                ) {
-                    Text(item.yearText.ifBlank { "${item.year}" }, color = Color.White, fontSize = AppType.Caption)
-                }
+                com.github.tvbox.osc.mobile.ui.component.AppBadge(
+                    text = item.yearText.ifBlank { "${item.year}" },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+                    background = Color(0x8A000000),
+                    foreground = Color.White,
+                )
             }
             if (item.note.isNotBlank()) {
                 Box(
@@ -192,16 +188,12 @@ fun BannerCard(
         ) {
             VodImage(item, Modifier.fillMaxSize())
             if (item.yearText.isNotBlank() || item.year > 0) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .clip(RoundedCornerShape(AppRadius.Sm))
-                        .background(Color(0xA6000000))
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                ) {
-                    Text(item.yearText.ifBlank { "${item.year}" }, color = Color.White, fontSize = AppType.Caption, fontWeight = FontWeight.SemiBold)
-                }
+                com.github.tvbox.osc.mobile.ui.component.AppBadge(
+                    text = item.yearText.ifBlank { "${item.year}" },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+                    background = Color(0xA6000000),
+                    foreground = Color.White,
+                )
             }
             if (item.note.isNotBlank()) {
                 Text(
@@ -281,19 +273,12 @@ fun ListCard(
                 }
                 if (item.note.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(AppRadius.Sm))
-                            .background(scheme.primaryContainer.copy(alpha = 0.5f))
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = item.note,
-                            fontSize = AppType.BodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = scheme.primary,
-                        )
-                    }
+                    com.github.tvbox.osc.mobile.ui.component.AppBadge(
+                        text = item.note,
+                        background = scheme.primary.copy(
+                            alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha),
+                        foreground = scheme.primary,
+                    )
                 }
             }
         }
@@ -353,21 +338,12 @@ fun CompactCard(
             }
             if (item.note.isNotBlank()) {
                 Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(AppRadius.Pill))
-                        .background(scheme.primaryContainer.copy(alpha = 0.7f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = item.note,
-                        fontSize = AppType.Caption,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                com.github.tvbox.osc.mobile.ui.component.AppBadge(
+                    text = item.note,
+                    background = scheme.primary.copy(
+                        alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha),
+                    foreground = scheme.primary,
+                )
             }
         }
     }
@@ -464,21 +440,12 @@ fun LargeCard(
         ) {
             VodImage(item, Modifier.fillMaxSize())
             if (item.note.isNotBlank()) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(12.dp)
-                        .clip(RoundedCornerShape(AppRadius.Sm))
-                        .background(Color(0xB3000000))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                ) {
-                    Text(
-                        text = item.note,
-                        color = Color.White,
-                        fontSize = AppType.BodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
+                com.github.tvbox.osc.mobile.ui.component.AppBadge(
+                    text = item.note,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                    background = Color(0xB3000000),
+                    foreground = Color.White,
+                )
             }
         }
         Row(

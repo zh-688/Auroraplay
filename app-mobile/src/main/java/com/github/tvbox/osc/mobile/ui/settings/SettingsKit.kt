@@ -472,7 +472,7 @@ fun SettingsSurface(
             .clip(shape)
             .background(scheme.surfaceContainer)
             .border(
-                if (selected) 1.5.dp else 1.dp,
+                com.github.tvbox.osc.mobile.ui.theme.AppStroke,
                 if (selected) accent else settingsBorder(),
                 shape,
             )
@@ -871,9 +871,9 @@ fun SettingsChip(
     Row(
         modifier
             .clip(shape)
-            .background(if (selected) accent.copy(alpha = 0.14f) else settingsIdleFill())
+            .background(if (selected) accent.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else settingsIdleFill())
             .border(
-                if (selected) 1.5.dp else 1.dp,
+                com.github.tvbox.osc.mobile.ui.theme.AppStroke,
                 if (selected) accent else settingsBorder(),
                 shape,
             )
@@ -1012,7 +1012,7 @@ fun SettingsPrimaryButton(
         modifier = modifier.fillMaxWidth().height(48.dp),
     ) {
         if (loading) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+            com.github.tvbox.osc.mobile.ui.AppLoading(inline = true, color = MaterialTheme.colorScheme.onPrimary)
         } else {
             if (icon != null) {
                 Icon(icon, null, modifier = Modifier.size(AppIcon.Sm))
@@ -1055,16 +1055,11 @@ fun SettingsSecondaryButton(
 /** 小号胶囊标签（使用中、已禁用、PY） */
 @Composable
 fun SettingsBadge(text: String, modifier: Modifier = Modifier, color: Color = settingsAccent()) {
-    Text(
-        text,
-        fontSize = AppType.Caption,
-        fontWeight = FontWeight.SemiBold,
-        color = color,
-        maxLines = 1,
-        modifier = modifier
-            .clip(RoundedCornerShape(AppRadius.Pill))
-            .background(color.copy(alpha = 0.14f))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+    com.github.tvbox.osc.mobile.ui.component.AppBadge(
+        text = text,
+        modifier = modifier,
+        background = color.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha),
+        foreground = color,
     )
 }
 

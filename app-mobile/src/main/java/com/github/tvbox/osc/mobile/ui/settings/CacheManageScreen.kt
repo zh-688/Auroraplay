@@ -878,7 +878,7 @@ private fun HeroActions(report: CacheReport?, busy: String?, onSmart: () -> Unit
             modifier = Modifier.weight(1.3f).height(48.dp),
         ) {
             if (busy == "smart") {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = scheme.onPrimary)
+                com.github.tvbox.osc.mobile.ui.AppLoading(inline = true, color = scheme.onPrimary)
             } else {
                 Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(AppIcon.Sm))
                 Spacer(Modifier.width(4.dp))
@@ -895,7 +895,7 @@ private fun HeroActions(report: CacheReport?, busy: String?, onSmart: () -> Unit
             modifier = Modifier.weight(1f).height(48.dp),
         ) {
             if (busy == "custom") {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)
+                com.github.tvbox.osc.mobile.ui.AppLoading(inline = true, color = accent)
             } else {
                 Icon(Icons.Rounded.Tune, null, Modifier.size(AppIcon.Sm))
                 Spacer(Modifier.width(4.dp))
@@ -1206,7 +1206,7 @@ private fun ClearAction(category: CacheCategory, look: KindLook, working: Boolea
                 tint = scheme.onSurfaceVariant.copy(alpha = 0.5f),
                 modifier = Modifier.size(AppIcon.Sm),
             )
-            working -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = look.color)
+            working -> com.github.tvbox.osc.mobile.ui.AppLoading(inline = true, color = look.color)
             else -> IconButton(onClick = onClear, enabled = enabled && category.bytes > 0) {
                 Icon(
                     Icons.Rounded.DeleteOutline,

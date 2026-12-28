@@ -219,7 +219,7 @@ private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
             if (useLightText) Color.White.copy(alpha = 0.38f) else Color.Black.copy(alpha = 0.35f)
         hasWallpaper ->
             if (useLightText) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.12f)
-        selected -> scheme.primary.copy(alpha = 0.22f)
+        selected -> scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha)
         else -> Color.White.copy(alpha = 0.12f)
     }
     val jellyBorder = when {
@@ -254,7 +254,7 @@ private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
                 },
             )
             .border(
-                width = if (selected) 1.dp else 0.8.dp,
+                width = com.github.tvbox.osc.mobile.ui.theme.AppStroke,
                 color = if (!hasWallpaper && isLight) {
                     if (selected) scheme.primary else scheme.outlineVariant
                 } else {

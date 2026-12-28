@@ -391,12 +391,25 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             SettingsBlock(
                 title = "圆角档位",
                 hint = if (config.navigation.enabled) "海报、搜索/历史/收藏与设置分组卡片；导航圆角已独立设置" else "海报、搜索/历史/收藏、设置分组卡片和底部导航栏",
-                divider = false,
             ) {
                 SettingsChoices(CornerStyle.entries.map { it to it.label }, config.corner, { corner ->
                     ThemeState.update { it.copy(corner = corner) }
                 })
             }
+            SettingsBlock(title = "徽标样式", hint = "海报年份/备注、设置标签等角标的外形；高度、字号、内边距统一不变") {
+                SettingsChoices(
+                    com.github.tvbox.osc.mobile.ui.theme.BadgeStyle.entries.map { it to it.label },
+                    config.badgeStyle,
+                    { style -> ThemeState.update { it.copy(badgeStyle = style) } },
+                )
+            }
+            SettingsSwitchRow(
+                title = "空状态模板",
+                subtitle = "暂无数据、搜索无结果、历史为空等统一圆底图标加标题说明；关闭只显示文字",
+                checked = config.emptyStateTemplate,
+                onCheckedChange = { on -> ThemeState.update { it.copy(emptyStateTemplate = on) } },
+                divider = false,
+            )
         }
 
         SettingsGroup("字号与间距微调", footer = "点击 − / + 单步调整，也可拖动滑条；修改立即生效并自动保存。") {

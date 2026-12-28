@@ -555,7 +555,7 @@ private fun LogDetailContent(
         when {
             rawText == null -> {
                 Box(Modifier.fillMaxWidth().padding(vertical = 56.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp)
+                    com.github.tvbox.osc.mobile.ui.AppLoading()
                 }
             }
             file.crash -> {
