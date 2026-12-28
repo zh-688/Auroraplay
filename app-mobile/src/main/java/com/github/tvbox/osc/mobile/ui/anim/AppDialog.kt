@@ -1,7 +1,5 @@
 package com.github.tvbox.osc.mobile.ui.anim
 
-import androidx.compose.foundation.border
-
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
@@ -115,7 +113,7 @@ fun ClearDialogDim() {
  * 两段式挂载（先不可见挂载下一帧再 visible，关闭先播退出再回调卸载）。
  * 不用 ModalBottomSheet：Material 自带动画时长/遮罩变暗与 AppMotion 对不上，
  * 代价是没有下拉拖拽关闭。容器玻璃底（见 appDialogGlass）：壁纸下半透明罩透出壁纸同色，无壁纸回 scheme.surface 实底；文字走 DialogGlassOverlay 壁纸文字色。
- * 顶部圆角 20dp 与居中弹窗统一，保留 40x4 拖拽柄图样与既有面板对齐，
+ * 顶部圆角 28dp（M3 extra-large）与居中弹窗统一，保留 32x4 拖拽柄图样与既有面板对齐，
  * 内容边距由各面板按 16dp 给。
  *
  * [content] 收到 close：close { 动作 } 立即执行动作（点选即刻生效，不等动画），
@@ -191,7 +189,7 @@ fun AppBottomSheet(
                             .fillMaxWidth()
                             .appDialogGlass(
                                 solid = scheme.surface,
-                                shape = RoundedCornerShape(topStart = AppRadius.Lg, topEnd = AppRadius.Lg),
+                                shape = RoundedCornerShape(topStart = AppRadius.Xl, topEnd = AppRadius.Xl),
                                 borderFallback = scheme.outlineVariant,
                             )
                             // 拦截点击，不透传到遮罩误关
@@ -205,7 +203,7 @@ fun AppBottomSheet(
                         Box(
                             Modifier
                                 .padding(vertical = 12.dp)
-                                .width(40.dp)
+                                .width(32.dp)
                                 .height(4.dp)
                                 .clip(RoundedCornerShape(2.dp))
                                 .background(scheme.onSurfaceVariant.copy(alpha = 0.3f))
@@ -344,7 +342,7 @@ fun AppDialog(
 }
 
 /**
- * M3 AlertDialog 的统一动画版，版式收紧一档：宽统一 appDialogWidth（左右 24dp、上限 400dp，、圆角 20dp、内边距 20dp、图标居中（有图标时标题居中）、
+ * M3 AlertDialog 的统一动画版，版式按 M3：宽统一 appDialogWidth（左右 24dp、上限 400dp）、圆角 28dp、内边距左右/上 24dp 下 16dp、图标居中（有图标时标题居中）、
  * 图标→标题 12dp、标题→正文 12dp、正文→按钮 16dp、按钮靠右间距 4dp；
  * 标题 18sp 半粗、正文 bodyMedium。容器玻璃底（见 appDialogGlass）：默认实底
  * surfaceContainerHigh，调用方显式传的 containerColor（如 surface）作玻璃的
@@ -368,7 +366,7 @@ fun AppAlertDialog(
         Box(Modifier.padding(vertical = 24.dp)) {
             Surface(
                 modifier = Modifier.appDialogWidth(),
-                shape = RoundedCornerShape(AppRadius.Lg),
+                shape = RoundedCornerShape(AppRadius.Xl),
                 // 底色由内层玻璃复合绘制，Surface 只留形状/阴影/内容色
                 color = Color.Transparent,
                 shadowElevation = 6.dp,
@@ -377,10 +375,11 @@ fun AppAlertDialog(
                     Modifier
                         .appDialogGlass(
                             solid = containerColor ?: scheme.surfaceContainerHigh,
-                            shape = RoundedCornerShape(AppRadius.Lg),
+                            shape = RoundedCornerShape(AppRadius.Xl),
                             borderFallback = scheme.outlineVariant,
                         )
-                        .padding(20.dp),
+                        // M3 弹窗内边距：左右/上 24dp，按钮区下 16dp，不留空尾巴
+                        .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
                 ) {
                     if (icon != null) {
                         CompositionLocalProvider(LocalContentColor provides scheme.secondary) {
@@ -427,7 +426,7 @@ fun AppAlertDialog(
                     ) {
                         if (dismissButton != null) {
                             dismissButton()
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(8.dp))
                         }
                         confirmButton()
                     }
@@ -439,7 +438,7 @@ fun AppAlertDialog(
 
 /**
  * 选择类弹窗的统一选项行：行高收紧但触控不低于 48dp，标题 15sp、
- * 说明 12.5sp 次级色；选中行主题色浅底 14dp 圆角描边 + 同色对勾、标题半粗，
+ * 说明 12.5sp 次级色；选中行主题色色调底 14dp 圆角（无描边）+ 同色对勾、标题半粗，
  * 未选中透明底。只留选中框、不画行间横线：横线与选中框上下贴在一起重合显杂乱
  *（二级页动画弹窗实测），行间靠 4dp 间距分层。[divider] 参数保留兼容旧调用，
  * 不再绘制。颜色全走当前主题（弹窗内即 DialogGlassOverlay
@@ -461,20 +460,10 @@ fun AppDialogOptionRow(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clip(AppDialogOptionShape)
+                // M3 选中态只用色调底分层，不再叠描边方框（线框叠加显杂乱）
                 .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
-                .then(
-                    if (selected) {
-                        Modifier.border(
-                            com.github.tvbox.osc.mobile.ui.theme.AppStroke,
-                            scheme.primary,
-                            AppDialogOptionShape,
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
                 .pressClickable(pressedScale = 0.99f, onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {

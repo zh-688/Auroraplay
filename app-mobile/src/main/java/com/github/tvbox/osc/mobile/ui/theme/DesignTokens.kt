@@ -38,6 +38,8 @@ object AppRadius {
     val Sm = 8.dp
     val Md = 14.dp
     val Lg = 20.dp
+    /** M3 extra-large：居中弹窗、底部弹层顶部 */
+    val Xl = 28.dp
     val Pill = 999.dp
 }
 
@@ -60,7 +62,8 @@ object AppIcon {
 
 /** 描边统一 1dp；分隔线同为 1dp，透明度统一走这里 */
 val AppStroke = 1.dp
-const val AppDividerAlpha = 0.55f
+/** M3 分隔线只作弱分层，不抢内容：outlineVariant 再压到 0.38 */
+const val AppDividerAlpha = 0.38f
 
 /** 选中态统一：主色浅底透明度（16%~22% 取 18%），描边主色 1dp，字重 SemiBold */
 const val AppSelectedAlpha = 0.18f

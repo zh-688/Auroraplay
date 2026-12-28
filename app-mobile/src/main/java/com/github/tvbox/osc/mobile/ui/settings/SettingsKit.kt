@@ -102,7 +102,7 @@ import kotlin.math.roundToInt
 
 /*
  * 设置页统一组件：设置主页和所有二级配置页共用一套视觉。
- * 分组 = 小标题 + 圆角容器 + 缩进分隔线；行 = 彩色图标块 + 标题/说明 + 右侧值/开关/箭头。
+ * 分组 = 小标题 + 圆角容器 + 缩进分隔线；行 = 色调图标块 + 标题/说明 + 右侧值/开关/箭头。
  *
  * 壁纸模式下 WallpaperBackground 会把 surface 系全部置透明、文字换成壁纸文字色，
  * 这里的组件都按两种底色设计：容器靠描边分层，强调色用 [settingsAccent]，
@@ -415,8 +415,9 @@ fun SettingsGroupTitle(
         Text(
             title,
             fontSize = AppType.BodySmall,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = AppType.TitleLetterSpacing,
+            color = settingsAccent(),
             modifier = Modifier.weight(1f),
         )
         if (action != null) {
@@ -541,18 +542,19 @@ fun SettingsDivider(inset: Boolean = true, start: androidx.compose.ui.unit.Dp = 
 
 // ---------------------------------------------------------------- 行
 
-/** 实心彩色图标块；关掉「保留模块品牌色」时统一用强调色 */
+/** 色调图标块（淡底同色图标）；关掉「保留模块品牌色」时统一用强调色 */
 @Composable
 fun SettingsIconTile(icon: ImageVector, color: Color, size: androidx.compose.ui.unit.Dp = 30.dp) {
     val tint = if (LocalThemeConfig.current.brandColors) color else MaterialTheme.colorScheme.primary
+    // M3 色调容器：淡底 + 同色图标，替代整块实心彩色，少装饰、层级更轻
     Box(
         Modifier
             .size(size)
-            .clip(RoundedCornerShape(size * 0.27f))
-            .background(tint),
+            .clip(RoundedCornerShape(size * 0.33f))
+            .background(tint.copy(alpha = 0.16f)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.6f))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.62f))
     }
 }
 
@@ -855,7 +857,7 @@ fun <T> SettingsChoices(
     }
 }
 
-/** 单个选项块：选中描边 + 淡色底，未选中淡叠色 + 壁纸描边 */
+/** 单个选项胶囊（M3 filter chip）：选中色调底 + 对勾，未选中淡叠色 + 壁纸描边 */
 @Composable
 fun SettingsChip(
     label: String,
@@ -867,9 +869,11 @@ fun SettingsChip(
 ) {
     val scheme = MaterialTheme.colorScheme
     val accent = settingsAccent()
-    val shape = RoundedCornerShape(AppRadius.Sm)
+    // M3 filter chip：胶囊形、高 40dp 起，选中带对勾
+    val shape = RoundedCornerShape(AppRadius.Pill)
     Row(
         modifier
+            .heightIn(min = 40.dp)
             .clip(shape)
             .background(if (selected) accent.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else settingsIdleFill())
             .border(
@@ -884,6 +888,9 @@ fun SettingsChip(
     ) {
         if (leading != null) {
             leading()
+            Spacer(Modifier.width(4.dp))
+        } else if (selected) {
+            Icon(Icons.Rounded.Check, contentDescription = null, tint = accent, modifier = Modifier.size(AppIcon.Sm))
             Spacer(Modifier.width(4.dp))
         }
         Text(
@@ -1008,7 +1015,7 @@ fun SettingsPrimaryButton(
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        shape = RoundedCornerShape(AppRadius.Md),
+        shape = RoundedCornerShape(AppRadius.Pill),
         modifier = modifier.fillMaxWidth().height(48.dp),
     ) {
         if (loading) {
@@ -1038,7 +1045,7 @@ fun SettingsSecondaryButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(AppRadius.Md),
+        shape = RoundedCornerShape(AppRadius.Pill),
         border = BorderStroke(1.dp, if (danger) scheme.error.copy(alpha = 0.6f) else scheme.outlineVariant),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
         contentPadding = PaddingValues(horizontal = 12.dp),
