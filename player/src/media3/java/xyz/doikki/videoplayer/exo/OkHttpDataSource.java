@@ -299,9 +299,9 @@ public final class OkHttpDataSource extends BaseDataSource implements HttpDataSo
 
         RequestBody requestBody = null;
         if (dataSpec.httpBody != null) {
-            requestBody = RequestBody.create(null, dataSpec.httpBody);
+            requestBody = RequestBody.create(dataSpec.httpBody, null);
         } else if (dataSpec.httpMethod == DataSpec.HTTP_METHOD_POST) {
-            requestBody = RequestBody.create(null, Util.EMPTY_BYTE_ARRAY);
+            requestBody = RequestBody.create(Util.EMPTY_BYTE_ARRAY, null);
         }
         builder.method(dataSpec.getHttpMethodString(), requestBody);
         return builder.build();

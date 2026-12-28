@@ -15,6 +15,8 @@
  */
 package okhttp3.dnsoverhttps;
 
+import android.util.Log;
+
 import androidx.annotation.Nullable;
 
 import java.io.ByteArrayOutputStream;
@@ -41,8 +43,6 @@ import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
-import okhttp3.internal.platform.Platform;
-import okhttp3.internal.publicsuffix.PublicSuffixDatabase;
 import okio.Buffer;
 import okio.BufferedSource;
 import okio.ByteString;
@@ -402,7 +402,7 @@ public class DnsOverHttps implements Dns {
 
     private DnsRecordCodec.Decoded readResponse(String hostname, Response response) throws Exception {
         if (response.cacheResponse() == null && response.protocol() != Protocol.HTTP_2) {
-            Platform.get().log("Incorrect protocol: " + response.protocol(), Platform.WARN, null);
+            Log.w("DnsOverHttps", "Incorrect protocol: " + response.protocol());
         }
 
         try {
@@ -424,7 +424,7 @@ public class DnsOverHttps implements Dns {
         ByteString query = DnsRecordCodec.encodeQuery(hostname, type);
 
         if (post) {
-            requestBuilder = requestBuilder.url(url).post(RequestBody.create(DNS_MESSAGE, query));
+            requestBuilder = requestBuilder.url(url).post(RequestBody.create(query, DNS_MESSAGE));
         } else {
             String encoded = query.base64Url().replace("=", "");
             HttpUrl requestUrl = url.newBuilder().addQueryParameter("dns", encoded).build();
@@ -436,7 +436,16 @@ public class DnsOverHttps implements Dns {
     }
 
     static boolean isPrivateHost(String host) {
-        return PublicSuffixDatabase.Companion.get().getEffectiveTldPlusOne(host) == null;
+        // 原用 okhttp3.internal.publicsuffix.PublicSuffixDatabase（内部 API，5.x 不保证稳定）；
+        // 改用公开 API HttpUrl.topPrivateDomain()，同一份 public suffix 列表：
+        // IP 字面量、单标签主机名、裸 public suffix 均返回 null，与原判定等价。
+        // 无法构造 HttpUrl 的主机名（非法字符/IPv6 字面量等）按私有处理，不送 DoH。
+        try {
+            return new HttpUrl.Builder().scheme("https").host(host).build()
+                    .topPrivateDomain() == null;
+        } catch (IllegalArgumentException e) {
+            return true;
+        }
     }
 
     public static final class Builder {

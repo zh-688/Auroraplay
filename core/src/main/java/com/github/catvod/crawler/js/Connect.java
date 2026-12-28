@@ -119,17 +119,17 @@ public class Connect {
     private static RequestBody getPostBody(Req req, String contentType) {
         if (req.getBodyBase64() != null) {
             MediaType type = MediaType.get(contentType == null ? "application/octet-stream" : contentType);
-            return RequestBody.create(type, Base64.decode(req.getBodyBase64(), Base64.DEFAULT));
+            return RequestBody.create(Base64.decode(req.getBodyBase64(), Base64.DEFAULT), type);
         }
         if (req.getData() != null && req.getPostType().equals("json")) return getJsonBody(req);
         if (req.getData() != null && req.getPostType().equals("form")) return getFormBody(req);
         if (req.getData() != null && req.getPostType().equals("form-data")) return getFormDataBody(req);
-        if (req.getBody() != null && contentType != null) return RequestBody.create(MediaType.get(contentType), req.getBody());
-        return RequestBody.create(null, "");
+        if (req.getBody() != null && contentType != null) return RequestBody.create(req.getBody(), MediaType.get(contentType));
+        return RequestBody.create("", null);
     }
 
     private static RequestBody getJsonBody(Req req) {
-        return RequestBody.create(MediaType.get("application/json"), req.getData().toString());
+        return RequestBody.create(req.getData().toString(), MediaType.get("application/json"));
     }
 
     private static RequestBody getFormBody(Req req) {

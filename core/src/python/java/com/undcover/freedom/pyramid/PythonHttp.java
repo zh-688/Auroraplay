@@ -15,7 +15,7 @@ import okhttp3.Response;
  */
 public final class PythonHttp {
 
-    private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
+    private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
 
     private PythonHttp() {
     }
@@ -36,7 +36,7 @@ public final class PythonHttp {
 
             RequestBody requestBody = null;
             if (!"GET".equalsIgnoreCase(method) && !"HEAD".equalsIgnoreCase(method)) {
-                requestBody = RequestBody.create(JSON, body == null ? "" : body);
+                requestBody = RequestBody.create(body == null ? "" : body, JSON);
             }
             Request request = builder.method(method, requestBody).build();
             okhttp3.OkHttpClient client = com.github.catvod.net.OkHttp.client();

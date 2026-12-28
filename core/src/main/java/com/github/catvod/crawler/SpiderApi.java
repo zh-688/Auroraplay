@@ -138,7 +138,7 @@ public class SpiderApi {
 
     private static RequestBody body(JsonObject obj) {
         JsonElement data = obj.get("data");
-        if (data == null || data.isJsonNull()) return RequestBody.create(null, "");
+        if (data == null || data.isJsonNull()) return RequestBody.create("", null);
         String postType = string(obj, "postType");
         if ("form".equalsIgnoreCase(postType) && data.isJsonObject()) {
             FormBody.Builder builder = new FormBody.Builder();
@@ -147,7 +147,7 @@ public class SpiderApi {
             }
             return builder.build();
         }
-        return RequestBody.create(null, data.isJsonPrimitive() ? data.getAsString() : data.toString());
+        return RequestBody.create(data.isJsonPrimitive() ? data.getAsString() : data.toString(), null);
     }
 
     private static Headers headers(JsonElement element) {

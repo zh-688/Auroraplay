@@ -35,8 +35,8 @@ import okhttp3.Response;
  */
 public final class PythonNet {
 
-    private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
-    private static final MediaType TEXT = MediaType.parse("text/plain; charset=utf-8");
+    private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
+    private static final MediaType TEXT = MediaType.get("text/plain; charset=utf-8");
     private static final Map<String, MemoryCookieJar> JARS = new ConcurrentHashMap<>();
 
     private final String siteKey;
@@ -267,18 +267,18 @@ public final class PythonNet {
                 }
                 body = form.build();
             } else if ("text".equals(postType)) {
-                body = RequestBody.create(TEXT, String.valueOf(data));
+                body = RequestBody.create(String.valueOf(data), TEXT);
             } else {
-                body = RequestBody.create(JSON, data instanceof JSONObject || data instanceof JSONArray
-                        ? data.toString() : JSONObject.quote(String.valueOf(data)));
+                body = RequestBody.create(data instanceof JSONObject || data instanceof JSONArray
+                        ? data.toString() : JSONObject.quote(String.valueOf(data)), JSON);
             }
             if ("GET".equals(method)) method = "POST";
         } else if (options.has("body") && !options.isNull("body")) {
-            body = RequestBody.create(TEXT, options.optString("body"));
+            body = RequestBody.create(options.optString("body"), TEXT);
             if ("GET".equals(method)) method = "POST";
         }
         if (body == null && !"GET".equals(method) && !"HEAD".equals(method)) {
-            body = RequestBody.create(TEXT, "");
+            body = RequestBody.create("", TEXT);
         }
         return builder.method(method, body).build();
     }

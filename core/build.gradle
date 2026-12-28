@@ -71,8 +71,11 @@ dependencies {
     api 'androidx.media:media:1.2.1'
     api 'androidx.room:room-runtime:2.3.0'
     annotationProcessor 'androidx.room:room-compiler:2.3.0'
-    api 'com.squareup.okhttp3:okhttp:4.12.1'
-    api 'com.squareup.okio:okio:3.6.0'
+    // OkHttp 5.5.1（2026-10-22，当前稳定 5.x）+ Okio 3.18.1：与 OkHttp 5.5.1 的
+    // POM 及 Coil 3.6.3 的 Okio 要求对齐；Gradle module metadata 自动选 Android 变体。
+    // jar 源以字节码引用 okhttp3/okio，proguard 整包 keep 不变（见批2）。
+    api 'com.squareup.okhttp3:okhttp:5.5.1'
+    api 'com.squareup.okio:okio:3.18.1'
     api 'com.google.code.gson:gson:2.10.1'
     api('com.thoughtworks.xstream:xstream:1.4.15') {
         exclude group: 'xmlpull', module: 'xmlpull'
