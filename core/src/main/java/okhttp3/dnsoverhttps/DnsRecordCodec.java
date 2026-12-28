@@ -68,9 +68,26 @@ class DnsRecordCodec {
     return buf.readByteString();
   }
 
+  /** 地址 + 本批记录最小 TTL（秒）；无地址时 ttl 为 0。 */
+  public static final class Decoded {
+    public final List<InetAddress> addresses;
+    public final long ttlSeconds;
+
+    Decoded(List<InetAddress> addresses, long ttlSeconds) {
+      this.addresses = addresses;
+      this.ttlSeconds = ttlSeconds;
+    }
+  }
+
   public static List<InetAddress> decodeAnswers(String hostname, ByteString byteString)
       throws Exception {
+    return decodeAnswersWithTtl(hostname, byteString).addresses;
+  }
+
+  public static Decoded decodeAnswersWithTtl(String hostname, ByteString byteString)
+      throws Exception {
     List<InetAddress> result = new ArrayList<>();
+    long minTtl = Long.MAX_VALUE;
 
     Buffer buf = new Buffer();
     buf.write(byteString);
@@ -112,12 +129,13 @@ class DnsRecordCodec {
         byte[] bytes = new byte[length];
         buf.read(bytes);
         result.add(InetAddress.getByAddress(bytes));
+        if (ttl < minTtl) minTtl = ttl;
       } else {
         buf.skip(length);
       }
     }
 
-    return result;
+    return new Decoded(result, result.isEmpty() || minTtl == Long.MAX_VALUE ? 0 : minTtl);
   }
 
   private static void skipName(Buffer in) throws EOFException {

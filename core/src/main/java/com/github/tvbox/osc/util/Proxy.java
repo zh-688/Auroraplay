@@ -58,7 +58,7 @@ public class Proxy {
                 try (Response response = executeRequest(client, request)) {
                     if (response.isSuccessful()) {
                         assert response.body() != null;
-                        String respContent = response.body().string();
+                        String respContent = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                         String finalUrl = response.request().url().toString();
                         String m3u8Content = processM3u8Content(respContent, finalUrl, params);
                         result[0] = 200;
@@ -106,7 +106,7 @@ public class Proxy {
             try (Response response = executeRequest(client, request)) {
                 if (response.isSuccessful()) {
                     assert response.body() != null;
-                    String m3u8Content = response.body().string();
+                    String m3u8Content = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                     // 检查并去除 UTF-8 BOM 头（BOM 为 \uFEFF）
                     if (m3u8Content.startsWith("\ufeff")) {
                         m3u8Content = m3u8Content.substring(1);
@@ -329,7 +329,7 @@ public class Proxy {
         OkHttpClient client = OkGoHelper.ItvClient;
         try (Response response = client.newCall(request).execute()) {
             if (response.isSuccessful()) {
-                return response.body().string(); // 获取 m3u8 文件内容
+                return com.github.catvod.net.OkHttp.readStringCapped(response.body()); // 获取 m3u8 文件内容
             } else {
                 throw new IOException("请求失败，HTTP 状态码: " + response.code());
             }

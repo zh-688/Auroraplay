@@ -110,7 +110,7 @@ object WallpaperLibraryApi {
                     if (!response.isSuccessful) {
                         return@use WallpaperApiResult(false, response.code, "HTTP ${response.code}", null)
                     }
-                    parseBody(response.body?.string().orEmpty())
+                    parseBody(com.github.catvod.net.OkHttp.readStringCapped(response.body))
                 }
             }.getOrElse { WallpaperApiResult(false, -1, it.message ?: it.toString(), null) }
         }
@@ -140,7 +140,7 @@ object WallpaperLibraryApi {
                     if (!response.isSuccessful) {
                         return@use WallpaperApiResult(false, response.code, "HTTP ${response.code}", null)
                     }
-                    parseBody(response.body?.string().orEmpty())
+                    parseBody(com.github.catvod.net.OkHttp.readStringCapped(response.body))
                 }
             }.getOrElse { WallpaperApiResult(false, -1, it.message ?: it.toString(), null) }
         }

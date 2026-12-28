@@ -24,6 +24,9 @@ import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 
 import okhttp3.CacheControl;
@@ -40,6 +43,8 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 import okhttp3.internal.platform.Platform;
 import okhttp3.internal.publicsuffix.PublicSuffixDatabase;
+import okio.Buffer;
+import okio.BufferedSource;
 import okio.ByteString;
 
 /**
@@ -67,6 +72,20 @@ public class DnsOverHttps implements Dns {
     private final boolean post;
     private final boolean resolvePrivateAddresses;
     private final boolean resolvePublicAddresses;
+    /** 按 DNS 记录 TTL 的内存缓存：DoH 服务端不一定给 HTTP 缓存头，原来只靠 dohcache 时同一域名反复真查。TTL 封顶 1 小时，0 不缓存。 */
+    private static final long MAX_TTL_SECONDS = 3600;
+    private static final int MAX_CACHE_ENTRIES = 512;
+    private final Map<String, Cached> cache = new ConcurrentHashMap<>();
+
+    private static final class Cached {
+        final List<InetAddress> addresses;
+        final long expiresAtNanos;
+
+        Cached(List<InetAddress> addresses, long ttlSeconds) {
+            this.addresses = addresses;
+            this.expiresAtNanos = System.nanoTime() + ttlSeconds * 1_000_000_000L;
+        }
+    }
 
     DnsOverHttps(Builder builder) {
         if (builder.client == null) {
@@ -86,6 +105,7 @@ public class DnsOverHttps implements Dns {
 
     public void setUrl(HttpUrl newUrl) {
         this.url = newUrl;
+        cache.clear();
     }
 
     private static Dns buildBootstrapClient(Builder builder) {
@@ -155,89 +175,186 @@ public class DnsOverHttps implements Dns {
         return byteArrayOutputStream.toByteArray();
     }
 
-    private List<InetAddress> lookupHttps(String hostname) throws UnknownHostException {
-        List<Call> networkRequests = new ArrayList<>(2);
-        List<Exception> failures = new ArrayList<>(2);
-        List<InetAddress> results = new ArrayList<>(5);
+    /** 一次查询的 A/AAAA 汇合状态：A 有结果就拍板，不等 AAAA（不少网络 AAAA 慢/无响应，原来 latch 等齐把每次解析都拖住）。 */
+    private static final class LookupState {
+        final boolean includeIPv6;
+        final CountDownLatch decided = new CountDownLatch(1);
+        final List<Exception> failures = new ArrayList<>(2);
+        List<InetAddress> aAddresses = new ArrayList<>();
+        List<InetAddress> aaaaAddresses = new ArrayList<>();
+        long aTtl;
+        long aaaaTtl;
+        boolean aDone;
+        boolean aaaaDone;
 
-        buildRequest(hostname, networkRequests, results, failures, DnsRecordCodec.TYPE_A);
-
-        if (includeIPv6) {
-            buildRequest(hostname, networkRequests, results, failures, DnsRecordCodec.TYPE_AAAA);
+        LookupState(boolean includeIPv6) {
+            this.includeIPv6 = includeIPv6;
+            this.aaaaDone = !includeIPv6;
         }
 
-        executeRequests(hostname, networkRequests, results, failures);
+        synchronized void complete(int type, DnsRecordCodec.Decoded decoded) {
+            if (type == DnsRecordCodec.TYPE_A) {
+                aAddresses = decoded.addresses;
+                aTtl = decoded.ttlSeconds;
+                aDone = true;
+            } else {
+                aaaaAddresses = decoded.addresses;
+                aaaaTtl = decoded.ttlSeconds;
+                aaaaDone = true;
+            }
+            if (isDecidedLocked()) decided.countDown();
+        }
 
+        synchronized void fail(int type, Exception error) {
+            failures.add(error);
+            if (type == DnsRecordCodec.TYPE_A) aDone = true;
+            else aaaaDone = true;
+            if (isDecidedLocked()) decided.countDown();
+        }
+
+        private boolean isDecidedLocked() {
+            // A 拿到地址立刻返回；A 空/失败才等 AAAA 兜底
+            return (aDone && !aAddresses.isEmpty()) || (aDone && aaaaDone);
+        }
+
+        synchronized boolean isDecided() {
+            return isDecidedLocked();
+        }
+
+        synchronized boolean needsNetwork(int type) {
+            return type == DnsRecordCodec.TYPE_A ? !aDone : !aaaaDone;
+        }
+    }
+
+    private List<InetAddress> lookupHttps(String hostname) throws UnknownHostException {
+        String key = hostname.toLowerCase(Locale.ROOT);
+        Cached cached = cache.get(key);
+        if (cached != null) {
+            if (System.nanoTime() < cached.expiresAtNanos) return new ArrayList<>(cached.addresses);
+            cache.remove(key, cached);
+        }
+
+        LookupState state = new LookupState(includeIPv6);
+        // 先看 HTTP 缓存：A 命中就连 AAAA 都不发
+        DnsRecordCodec.Decoded aCached = tryCacheOnly(hostname, DnsRecordCodec.TYPE_A, state);
+        if (aCached != null) state.complete(DnsRecordCodec.TYPE_A, aCached);
+        if (!state.isDecided() && includeIPv6) {
+            DnsRecordCodec.Decoded aaaaCached = tryCacheOnly(hostname, DnsRecordCodec.TYPE_AAAA, state);
+            if (aaaaCached != null) state.complete(DnsRecordCodec.TYPE_AAAA, aaaaCached);
+        }
+
+        List<Call> pending = new ArrayList<>(2);
+        if (!state.isDecided()) {
+            if (state.needsNetwork(DnsRecordCodec.TYPE_A)) {
+                pending.add(enqueueLookup(hostname, DnsRecordCodec.TYPE_A, state));
+            }
+            if (!state.isDecided() && includeIPv6 && state.needsNetwork(DnsRecordCodec.TYPE_AAAA)) {
+                pending.add(enqueueLookup(hostname, DnsRecordCodec.TYPE_AAAA, state));
+            }
+            try {
+                state.decided.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                synchronized (state) {
+                    state.failures.add(e);
+                }
+            }
+            // A 已拍板时把还没回来的 AAAA 掐掉，不占连接
+            for (Call call : pending) call.cancel();
+        }
+
+        List<InetAddress> results;
+        long ttl;
+        synchronized (state) {
+            results = new ArrayList<>(state.aAddresses);
+            // A 有结果时不拼 AAAA（它可能还没回来/已被取消）；A 空时才用 AAAA 兜底
+            if (state.aAddresses.isEmpty()) results.addAll(state.aaaaAddresses);
+            ttl = state.aAddresses.isEmpty() ? state.aaaaTtl : state.aTtl;
+        }
         if (!results.isEmpty()) {
+            storeCache(key, results, ttl);
             return results;
         }
         return Dns.SYSTEM.lookup(hostname);
-        // return throwBestFailure(hostname, failures);
     }
 
-    private void buildRequest(String hostname, List<Call> networkRequests, List<InetAddress> results,
-                              List<Exception> failures, int type) {
-        Request request = buildRequest(hostname, type);
-        Response response = getCacheOnlyResponse(request);
-
-        if (response != null) {
-            processResponse(response, hostname, results, failures);
-        } else {
-            networkRequests.add(client.newCall(request));
+    private void storeCache(String key, List<InetAddress> addresses, long ttlSeconds) {
+        if (ttlSeconds <= 0 || addresses.isEmpty()) return;
+        if (cache.size() >= MAX_CACHE_ENTRIES) {
+            long now = System.nanoTime();
+            cache.entrySet().removeIf(entry -> now >= entry.getValue().expiresAtNanos);
+            if (cache.size() >= MAX_CACHE_ENTRIES) cache.clear();
         }
+        cache.put(key, new Cached(new ArrayList<>(addresses), Math.min(ttlSeconds, MAX_TTL_SECONDS)));
+    }
+
+    private DnsRecordCodec.Decoded tryCacheOnly(String hostname, int type, LookupState state) {
+        Response response = getCacheOnlyResponse(buildRequest(hostname, type));
+        if (response == null) return null;
+        try {
+            return readResponse(hostname, response);
+        } catch (Exception e) {
+            // 缓存条目坏了就当没命中，走网络重查
+            synchronized (state) {
+                state.failures.add(e);
+            }
+            return null;
+        }
+    }
+
+    private Call enqueueLookup(final String hostname, final int type, final LookupState state) {
+        Call call = client.newCall(buildRequest(hostname, type));
+        call.enqueue(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                state.fail(type, e);
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) {
+                try {
+                    state.complete(type, readResponse(hostname, response));
+                } catch (Exception e) {
+                    state.fail(type, e);
+                }
+            }
+        });
+        return call;
     }
 
     private byte[] executeRequestsSync(String hostname, int type) throws IOException {
         Request request = buildRequest(hostname, type);
         Response response = getCacheOnlyResponse(request);
-
         if (response == null) {
             response = client.newCall(request).execute();
         }
-        return response.body().bytes();
-    }
-
-    private void executeRequests(final String hostname, List<Call> networkRequests,
-                                 final List<InetAddress> responses, final List<Exception> failures) {
-        final CountDownLatch latch = new CountDownLatch(networkRequests.size());
-
-        for (Call call : networkRequests) {
-            call.enqueue(new Callback() {
-                @Override
-                public void onFailure(Call call, IOException e) {
-                    synchronized (failures) {
-                        failures.add(e);
-                    }
-                    latch.countDown();
-                }
-
-                @Override
-                public void onResponse(Call call, Response response) {
-                    processResponse(response, hostname, responses, failures);
-                    latch.countDown();
-                }
-            });
-        }
-
         try {
-            latch.await();
-        } catch (InterruptedException e) {
-            failures.add(e);
+            if (!response.isSuccessful()) {
+                throw new IOException("response: " + response.code() + " " + response.message());
+            }
+            return readCapped(response.body());
+        } finally {
+            response.close();
         }
     }
 
-    private void processResponse(Response response, String hostname, List<InetAddress> results,
-                                 List<Exception> failures) {
-        try {
-            List<InetAddress> addresses = readResponse(hostname, response);
-            synchronized (results) {
-                results.addAll(addresses);
-            }
-        } catch (Exception e) {
-            synchronized (failures) {
-                failures.add(e);
-            }
+    /** 响应体封顶读：Content-Length 可缺失，以实际读到的字节判超限。 */
+    private static byte[] readCapped(ResponseBody body) throws IOException {
+        if (body == null) return new byte[0];
+        if (body.contentLength() > MAX_RESPONSE_SIZE) {
+            throw new IOException("response size exceeds limit (" + MAX_RESPONSE_SIZE
+                    + " bytes): " + body.contentLength() + " bytes");
         }
+        BufferedSource source = body.source();
+        Buffer buffer = new Buffer();
+        while (buffer.size() <= MAX_RESPONSE_SIZE) {
+            long read = source.read(buffer, Math.min(8192L, MAX_RESPONSE_SIZE + 1L - buffer.size()));
+            if (read == -1) break;
+        }
+        if (buffer.size() > MAX_RESPONSE_SIZE) {
+            throw new IOException("response size exceeds limit (" + MAX_RESPONSE_SIZE + " bytes)");
+        }
+        return buffer.readByteArray();
     }
 
     private List<InetAddress> throwBestFailure(String hostname, List<Exception> failures)
@@ -273,6 +390,7 @@ public class DnsOverHttps implements Dns {
                 if (cacheResponse.code() != 504) {
                     return cacheResponse;
                 }
+                cacheResponse.close();
             } catch (IOException ioe) {
                 // Failures are ignored as we can fallback to the network
                 // and hopefully repopulate the cache.
@@ -282,7 +400,7 @@ public class DnsOverHttps implements Dns {
         return null;
     }
 
-    private List<InetAddress> readResponse(String hostname, Response response) throws Exception {
+    private DnsRecordCodec.Decoded readResponse(String hostname, Response response) throws Exception {
         if (response.cacheResponse() == null && response.protocol() != Protocol.HTTP_2) {
             Platform.get().log("Incorrect protocol: " + response.protocol(), Platform.WARN, null);
         }
@@ -292,19 +410,9 @@ public class DnsOverHttps implements Dns {
                 throw new IOException("response: " + response.code() + " " + response.message());
             }
 
-            ResponseBody body = response.body();
+            ByteString responseBytes = ByteString.of(readCapped(response.body()));
 
-            if (body.contentLength() > MAX_RESPONSE_SIZE) {
-                throw new IOException("response size exceeds limit ("
-                        + MAX_RESPONSE_SIZE
-                        + " bytes): "
-                        + body.contentLength()
-                        + " bytes");
-            }
-
-            ByteString responseBytes = body.source().readByteString();
-
-            return DnsRecordCodec.decodeAnswers(hostname, responseBytes);
+            return DnsRecordCodec.decodeAnswersWithTtl(hostname, responseBytes);
         } finally {
             response.close();
         }

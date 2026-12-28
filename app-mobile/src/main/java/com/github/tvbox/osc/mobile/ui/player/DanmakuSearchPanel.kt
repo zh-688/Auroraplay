@@ -164,7 +164,7 @@ internal object ShellDanmakuApi {
             .get()
             .build()
         client.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
+            val body = com.github.catvod.net.OkHttp.readStringCapped(response.body)
             if (!response.isSuccessful) throw IOException("弹幕服务请求失败 (HTTP ${response.code})")
             body
         }

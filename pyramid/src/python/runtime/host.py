@@ -272,6 +272,32 @@ class _JavaStream:
         self.close()
 
 
+def _capture_search_scope():
+    """当前线程若在搜索作用域里，取出作用域 key；不在/无 Java 宿主返回空串。"""
+    try:
+        from com.github.catvod.crawler import Spider
+        return str(Spider.currentSearchScope() or "")
+    except Exception:
+        return ""
+
+
+def _run_in_search_scope(scope, fn):
+    """在子线程里恢复搜索作用域再跑 fn：SEARCH_SCOPE 是 ThreadLocal，
+    batch/map 的线程池子线程默认不继承，里面的请求就没登记到取消表，
+    暂停/超时掐不断。跑完恢复子线程原标记，不污染池线程复用。"""
+    if not scope:
+        return fn()
+    try:
+        from com.github.catvod.crawler import Spider
+    except Exception:
+        return fn()
+    previous = Spider.beginSearchScope(scope)
+    try:
+        return fn()
+    finally:
+        Spider.endSearchScope(previous)
+
+
 def _java_net(site_key):
     try:
         from com.undcover.freedom.pyramid import PythonNet
@@ -330,10 +356,22 @@ class Net:
             result["content"] = value
             return result
         try:
-            response = self._request(url, options, stream=False)
+            response = self._request(url, options, stream=True)
+            try:
+                chunks = []
+                total = 0
+                for chunk in response.iter_content(65536):
+                    if not chunk:
+                        continue
+                    total += len(chunk)
+                    if total > 32 * 1024 * 1024:
+                        raise ValueError("response body too large")
+                    chunks.append(chunk)
+                content = b"".join(chunks)
+            finally:
+                response.close()
         except Exception as error:
             return {"code": 0, "headers": {}, "content": "", "error": str(error)}
-        content = response.content
         buffer = options.get("buffer", 0)
         if buffer == 3:
             value = content
@@ -400,9 +438,12 @@ class Net:
                 raise ValueError("Invalid batch request")
         if not requests_list:
             return []
+        scope = _capture_search_scope()
         with ThreadPoolExecutor(max_workers=min(limit, len(requests_list))) as pool:
             return list(pool.map(
-                lambda item: self.req(item["url"], item.get("options")), requests_list))
+                lambda item: _run_in_search_scope(
+                    scope, lambda: self.req(item["url"], item.get("options"))),
+                requests_list))
 
     def map(self, items, mapper, limit=4):
         if not isinstance(items, list) or not callable(mapper) \
@@ -410,8 +451,12 @@ class Net:
             raise ValueError("map requires a list, callable mapper and positive limit")
         if not items:
             return []
+        scope = _capture_search_scope()
         with ThreadPoolExecutor(max_workers=min(limit, len(items))) as pool:
-            return list(pool.map(lambda pair: mapper(pair[1], pair[0]), enumerate(items)))
+            return list(pool.map(
+                lambda pair: _run_in_search_scope(
+                    scope, lambda: mapper(pair[1], pair[0])),
+                enumerate(items)))
 
     # ---- cache ----------------------------------------------------
     def cached(self, key, options, loader):

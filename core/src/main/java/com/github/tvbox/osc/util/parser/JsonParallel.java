@@ -15,6 +15,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import okhttp3.Call;
+import okhttp3.ConnectionPool;
 import okhttp3.Headers;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -25,13 +26,16 @@ import okhttp3.Response;
  */
 public class JsonParallel {
 
-    private static OkHttpClient client;
+    // 静态复用一个客户端（原每次 parse 新建、连接池线程跟着漏）；dispatcher 独立，
+    // 拿到首个结果后 cancelAll 只掐解析请求，不误伤主客户端。
+    private static final OkHttpClient client = new OkHttpClient.Builder()
+            .connectionPool(new ConnectionPool(5, 5, java.util.concurrent.TimeUnit.MINUTES))
+            .build();
     private static ExecutorService executorService;
     private static final List<Future<JSONObject>> futures = new ArrayList<>();
     public static JSONObject parse(LinkedHashMap<String, String> jx, String url) {
         try {
             if (jx != null && jx.size() > 0) {
-                client = new OkHttpClient();
                 // 使用线程池并发处理任务
                 executorService = Executors.newFixedThreadPool(5);
                 CompletionService<JSONObject> completionService = new ExecutorCompletionService<>(executorService);
@@ -57,7 +61,7 @@ public class JsonParallel {
 
                                 Call call = client.newCall(request);
                                 Response response = call.execute();
-                                String json = response.body().string();
+                                String json = com.github.catvod.net.OkHttp.readStringCapped(response.body());
 
                                 JSONObject taskResult = Utils.jsonParse(url, json);
                                 taskResult.put("jxFrom", jxName);

@@ -215,7 +215,7 @@ public class SubtitleLoader {
         headers.put("Referer", referer);
         headers.put("User-Agent", ua);
         Response response = OkGoHelper.executeGet(remoteSubtitlePath.split("#")[0], headers);
-        byte[] bytes = response.body().bytes();
+        byte[] bytes = com.github.catvod.net.OkHttp.readBytesCapped(response.body());
         UniversalDetector detector = new UniversalDetector(null);
         detector.handleData(bytes, 0, bytes.length);
         detector.dataEnd();

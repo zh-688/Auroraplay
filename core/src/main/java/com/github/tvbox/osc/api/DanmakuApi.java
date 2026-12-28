@@ -106,7 +106,7 @@ public class DanmakuApi {
                 public void onResponse(@NonNull Call call, @NonNull Response response) {
                     if (!isCurrentSearch(seq)) return;
                     try {
-                        String body = response.body() == null ? "" : response.body().string();
+                        String body = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                         String url = parseUrl(body);
                         if (!TextUtils.isEmpty(url) && isCurrentSearch(seq)) {
                             handler.post(new Runnable() {
@@ -154,7 +154,7 @@ public class DanmakuApi {
                 public void onResponse(@NonNull Call call, @NonNull Response response) {
                     try {
                         if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
-                        String body = response.body() == null ? "" : response.body().string();
+                        String body = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                         notifySearchListSuccess(callback, seq, parseSearchList(body));
                     } catch (Throwable th) {
                         notifySearchListError(callback, seq, getErrorMessage(th));
@@ -190,7 +190,7 @@ public class DanmakuApi {
             public void onResponse(@NonNull Call call, @NonNull Response response) {
                 try {
                     if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
-                    String body = response.body() == null ? "" : response.body().string();
+                    String body = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                     String danmu = commentJsonToXml(body);
                     if (TextUtils.isEmpty(danmu)) throw new IOException("未获取到弹幕内容");
                     notifySearchResultSuccess(callback, seq, danmu);
@@ -222,7 +222,7 @@ public class DanmakuApi {
         Response response = call.execute();
         try {
             if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
-            return response.body() == null ? "" : response.body().string();
+            return com.github.catvod.net.OkHttp.readStringCapped(response.body());
         } finally {
             response.close();
         }
@@ -241,7 +241,7 @@ public class DanmakuApi {
             public void onResponse(@NonNull Call call, @NonNull Response response) {
                 try {
                     if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
-                    String body = response.body() == null ? "" : response.body().string();
+                    String body = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                     notifySearchListSuccess(callback, seq, parseBuiltinSearchList(body, baseUrl));
                 } catch (Throwable th) {
                     notifySearchListError(callback, seq, getErrorMessage(th));
@@ -286,7 +286,7 @@ public class DanmakuApi {
             public void onResponse(@NonNull Call call, @NonNull Response response) {
                 if (!isCurrentSearch(seq)) return;
                 try {
-                    String body = response.body() == null ? "" : response.body().string();
+                    String body = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                     EpisodeMatch episodeMatch = findEpisodeFromSearchEpisodes(body, simpleEpisode);
                     if (episodeMatch != null && !TextUtils.isEmpty(episodeMatch.id)) {
                         loadBuiltinComment(baseUrl, simpleName, simpleEpisode, episodeMatch, callback, seq);
@@ -332,7 +332,7 @@ public class DanmakuApi {
             public void onResponse(@NonNull Call call, @NonNull Response response) {
                 if (!isCurrentSearch(seq)) return;
                 try {
-                    String body = response.body() == null ? "" : response.body().string();
+                    String body = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                     String animeId = findAnimeId(body);
                     if (TextUtils.isEmpty(animeId)) {
                         if (notifyOnEmpty) notifyNotFound(callback, seq);
@@ -362,7 +362,7 @@ public class DanmakuApi {
             public void onResponse(@NonNull Call call, @NonNull Response response) {
                 if (!isCurrentSearch(seq)) return;
                 try {
-                    String body = response.body() == null ? "" : response.body().string();
+                    String body = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                     EpisodeMatch episodeMatch = findEpisode(body, episode);
                     if (episodeMatch != null && !TextUtils.isEmpty(episodeMatch.id)) {
                         loadBuiltinComment(baseUrl, title, episode, episodeMatch, callback, seq);
@@ -398,7 +398,7 @@ public class DanmakuApi {
             public void onResponse(@NonNull Call call, @NonNull Response response) {
                 if (!isCurrentSearch(seq)) return;
                 try {
-                    String body = response.body() == null ? "" : response.body().string();
+                    String body = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                     final String xml = commentJsonToXml(body);
                     if (TextUtils.isEmpty(xml) || !isCurrentSearch(seq)) {
                         notifyNotFound(callback, seq);

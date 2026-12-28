@@ -2186,12 +2186,14 @@ private fun AmbientBackground(url: String) {
             animationSpec = tween(1800),
             label = "ambient",
         ) { current ->
+            // 背景降采样到 720px 解码：全屏铺+模糊+遮罩下看不出差别，
+            // 原图全尺寸解码一张就是十几 MB，还跟海报本体抢内存缓存。
             // 同一张图两层：底层原图清晰 28%，
             // 上层模糊 24dp 74% 放大 1.12 浮在清晰层上（不是糊在黑底上），
             // 视觉上"看得清又柔和"就是这么来的
             Box(Modifier.fillMaxSize()) {
                 AsyncImage(
-                    model = rememberPicModel(current),
+                    model = rememberPicModel(current, sizePx = 720),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     alignment = Alignment.TopCenter,
@@ -2200,7 +2202,7 @@ private fun AmbientBackground(url: String) {
                         .alpha(0.28f),
                 )
                 AsyncImage(
-                    model = rememberPicModel(current),
+                    model = rememberPicModel(current, sizePx = 720),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     alignment = Alignment.TopCenter,

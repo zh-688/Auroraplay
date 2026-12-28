@@ -24,7 +24,7 @@ internal suspend fun Call.awaitTextResponse(): HttpTextResponse = suspendCancell
                 return
             }
             val result = runCatching {
-                response.use { HttpTextResponse(it.code, it.body?.string().orEmpty()) }
+                response.use { HttpTextResponse(it.code, com.github.catvod.net.OkHttp.readStringCapped(it.body)) }
             }
             continuation.resumeWith(result)
         }

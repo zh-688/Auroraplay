@@ -53,7 +53,7 @@ public class RemoteTVBox {
 
                 @Override
                 public void onResponse(Call call, Response response) throws IOException {
-                    String pushResult = response.body().string();
+                    String pushResult = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                     if (pushResult.equals("ok")) {
 
                     }
@@ -95,7 +95,7 @@ public class RemoteTVBox {
                     @Override
                     public void onResponse(Call call, Response response) throws IOException {
                         try {
-                            String result = response.body() == null ? "" : response.body().string();
+                            String result = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                             boolean end = finishedNum.incrementAndGet() == total;
                             if ("ok".equalsIgnoreCase(result)) {
                                 foundNum.incrementAndGet();

@@ -117,7 +117,7 @@ public class SpiderApi {
             if ("POST".equalsIgnoreCase(method)) builder.post(body(obj));
             OkHttpClient client = com.github.catvod.net.OkHttp.client();
             try (Response response = client.newCall(builder.build()).execute()) {
-                return response.body() != null ? response.body().string() : "";
+                return com.github.catvod.net.OkHttp.readStringCapped(response.body());
             }
         } catch (Throwable th) {
             return "";

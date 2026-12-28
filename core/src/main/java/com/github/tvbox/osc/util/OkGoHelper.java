@@ -41,6 +41,7 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 
 import okhttp3.Cache;
+import okhttp3.ConnectionPool;
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.Interceptor;
@@ -185,6 +186,12 @@ public class OkGoHelper {
         OkHttpClient.Builder builder = new OkHttpClient.Builder();
         builder.proxySelector(proxySelector());
         builder.proxyAuthenticator(proxyAuthenticator());
+        // DoH 专用小连接池+短超时：解析卡住不能拖满默认 10s×2（A/AAAA），5s 还没回来就走系统 DNS 兜底
+        builder.connectionPool(new ConnectionPool(2, 5, TimeUnit.MINUTES));
+        builder.connectTimeout(5, TimeUnit.SECONDS);
+        builder.readTimeout(5, TimeUnit.SECONDS);
+        builder.writeTimeout(5, TimeUnit.SECONDS);
+        builder.callTimeout(8, TimeUnit.SECONDS);
         Interceptor loggingInterceptor = debugLoggingInterceptor("OkExoPlayer");
         builder.addInterceptor(loggingInterceptor);
         // 证书严格校验(配置/源站/DoH 流量);媒体宽松只在 initExoOkHttpClient
@@ -298,6 +305,10 @@ public class OkGoHelper {
         initDnsOverHttps();
 
         OkHttpClient.Builder builder = new OkHttpClient.Builder();
+        // 主连接池显式化：10 条空闲连接保活 5 分钟（默认 5 条）。封面墙/搜索多主机来回切时
+        // 少重握手；noRedirect/媒体/源/py/封面客户端都从这里派生、共用这一个池。
+        // init/reloadDns 各建新池，换 DNS/代理后旧连接不被复用。
+        builder.connectionPool(new ConnectionPool(10, 5, TimeUnit.MINUTES));
         Interceptor loggingInterceptor = debugLoggingInterceptor("OkGo");
 
         //builder.retryOnConnectionFailure(false);
@@ -329,6 +340,10 @@ public class OkGoHelper {
         initDnsOverHttps();
 
         OkHttpClient.Builder builder = new OkHttpClient.Builder();
+        // 主连接池显式化：10 条空闲连接保活 5 分钟（默认 5 条）。封面墙/搜索多主机来回切时
+        // 少重握手；noRedirect/媒体/源/py/封面客户端都从这里派生、共用这一个池。
+        // init/reloadDns 各建新池，换 DNS/代理后旧连接不被复用。
+        builder.connectionPool(new ConnectionPool(10, 5, TimeUnit.MINUTES));
         Interceptor loggingInterceptor = debugLoggingInterceptor("OkGo");
 
         builder.addInterceptor(loggingInterceptor);
@@ -474,7 +489,7 @@ public class OkGoHelper {
                     try {
                         ResponseBody responseBody = response.body();
                         if (responseBody == null) throw new IOException("empty body");
-                        body = responseBody.string();
+                        body = com.github.catvod.net.OkHttp.readStringCapped(responseBody);
                     } catch (Throwable th) {
                         response.close();
                         MAIN_HANDLER.post(() -> callback.onError(code));

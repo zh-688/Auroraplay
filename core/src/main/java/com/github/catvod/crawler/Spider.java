@@ -160,6 +160,11 @@ public class Spider {
         return previous;
     }
 
+    /** 当前线程的搜索作用域（不在搜索里返回 null）；py batch/map 的子线程靠它把作用域传下去。 */
+    public static String currentSearchScope() {
+        return SEARCH_SCOPE.get();
+    }
+
     public static void endSearchScope(String previous) {
         if (previous == null) SEARCH_SCOPE.remove();
         else SEARCH_SCOPE.set(previous);

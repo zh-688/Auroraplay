@@ -428,7 +428,7 @@ public class FileUtils {
             try (okhttp3.Response response = OkHttp.newCall(url).execute()) {
                 if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
                 if (response.body() == null) throw new IOException("本地配置资源没有返回内容");
-                String content = response.body().string();
+                String content = com.github.catvod.net.OkHttp.readStringCapped(response.body());
                 if (content.isEmpty()) throw new IOException("本地配置资源为空");
                 return content;
             }

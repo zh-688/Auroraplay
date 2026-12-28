@@ -18,11 +18,30 @@ import okhttp3.Request
  */
 object OkHttpImageCallFactory : Call.Factory {
 
-    override fun newCall(request: Request): Call {
-        val client = OkGoHelper.getItvClient()
+    // 封面专用超时：媒体客户端是 20s 连接/读、无总上限，一张挂掉的图能占着
+    // Coil 调度位等满重试轮次。封面连接 8s、读 15s、整次 25s 封顶；
+    // 派生客户端与媒体共用连接池/调度器/DNS/代理，只改超时。
+    // 按基客户端身份缓存派生结果，reloadDns 换了基客户端自动重派生。
+    @Volatile
+    private var derived: Pair<OkHttpClient, OkHttpClient>? = null
+
+    private fun imageClient(): OkHttpClient {
+        val base = OkGoHelper.getItvClient()
             ?: OkGoHelper.getDefaultClient()
             ?: OkHttpClient()
-        return client.newCall(request.withSanitizedHeaders())
+        derived?.let { if (it.first === base) return it.second }
+        val client = base.newBuilder()
+            .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .writeTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(25, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+        derived = base to client
+        return client
+    }
+
+    override fun newCall(request: Request): Call {
+        return imageClient().newCall(request.withSanitizedHeaders())
     }
 
     /**

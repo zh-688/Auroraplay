@@ -6,6 +6,7 @@ import android.util.Log
 import android.webkit.WebView
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.mobile.bootstrap.RestoreRestartActivity
@@ -43,6 +44,15 @@ class MobileApp : App() {
         // 封面走 Coil 官方 OkHttp 网络包，但每次请求现取自有媒体客户端（代理/DNS/宽松证书与播放一致）
         SingletonImageLoader.setSafe { context ->
             ImageLoader.Builder(context)
+                // 内存层显式封顶：堆的 15%、32~96MB 之间（默认 20% memoryClass，
+                // 大堆机型上会涨到一百多 MB 跟播放器抢内存）。退后台只留 1/4，
+                // 回前台不用全从磁盘重解码；内存真吃紧时 onTrimMemory 直接清。
+                .memoryCache {
+                    val cap = (Runtime.getRuntime().maxMemory() * 15 / 100)
+                        .coerceIn(32L * 1024 * 1024, 96L * 1024 * 1024)
+                    MemoryCache.Builder().maxSizeBytes(cap).build()
+                }
+                .memoryCacheMaxSizePercentWhileInBackground(0.25)
                 // 目录沿用 Coil 默认的 coil3_disk_cache，旧图不丢；上限由「存储与缓存」页设置（默认 512MB，重启生效）。
                 // 键名与设置页共用 HawkKeys 单一定义。
                 .diskCache {
@@ -64,6 +74,17 @@ class MobileApp : App() {
                     add(coil3.gif.AnimatedImageDecoder.Factory())
                 }
                 .build()
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // 前台内存临界/已退后台被系统点名时放掉封面内存层（磁盘层不动，
+        // 回来从磁盘解码）；UI_HIDDEN 的常规收缩交给上面的后台比例。
+        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+        ) {
+            runCatching { SingletonImageLoader.get(this).memoryCache?.clear() }
         }
     }
 

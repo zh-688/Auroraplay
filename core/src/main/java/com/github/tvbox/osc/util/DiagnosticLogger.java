@@ -151,11 +151,20 @@ public final class DiagnosticLogger {
 
     // ---------------------------------------------------------------- 运行日志（开关控制）
 
+    // verbose 开关内存缓存：LOG.trace/PyLog 每条日志都查一次，Hawk 每次读都要解密反序列化；
+    // -1 未读过，首次读 Hawk 后缓存，设置页切换走 setVerboseEnabled 同步更新。
+    private static volatile int verboseCache = -1;
+
     public static boolean isVerboseEnabled() {
-        return Hawk.get(HawkConfig.DIAGNOSTIC_LOG_VERBOSE, false);
+        int cached = verboseCache;
+        if (cached >= 0) return cached == 1;
+        boolean enabled = Hawk.get(HawkConfig.DIAGNOSTIC_LOG_VERBOSE, false);
+        verboseCache = enabled ? 1 : 0;
+        return enabled;
     }
 
     public static void setVerboseEnabled(boolean enabled) {
+        verboseCache = enabled ? 1 : 0;
         Hawk.put(HawkConfig.DIAGNOSTIC_LOG_VERBOSE, enabled);
     }
 

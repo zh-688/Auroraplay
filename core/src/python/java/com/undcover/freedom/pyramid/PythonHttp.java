@@ -53,7 +53,7 @@ public final class PythonHttp {
                     responseHeaders.put(name, response.header(name));
                 }
                 result.put("headers", responseHeaders);
-                result.put("text", response.body() == null ? "" : response.body().string());
+                result.put("text", com.github.catvod.net.OkHttp.readStringCapped(response.body()));
             }
         } catch (Throwable error) {
             result = new JSONObject();

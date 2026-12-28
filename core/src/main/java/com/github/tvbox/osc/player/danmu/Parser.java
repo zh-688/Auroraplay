@@ -226,7 +226,7 @@ public class Parser extends BaseDanmakuParser {
 
     private static String readBody(okhttp3.Response response) throws IOException {
         if (response.body() == null) return "";
-        byte[] bytes = response.body().bytes();
+        byte[] bytes = com.github.catvod.net.OkHttp.readBytesCapped(response.body());
         if (looksXml(bytes)) return new String(bytes, "UTF-8");
         String encoding = response.header("Content-Encoding", "");
         if ("gzip".equalsIgnoreCase(encoding)) {
