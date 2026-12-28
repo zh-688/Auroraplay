@@ -564,7 +564,7 @@ private fun ResultsContent(
         ) {
             items(items.size, key = { itemKeys[it] }) { index ->
                 val item = items[index]
-                ResultListCard(item, onOpen = { onOpenItem(item) })
+                ResultListCard(item, onOpen = { onOpenItem(item) }, modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = null))
             }
         }
         else -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -582,7 +582,7 @@ private fun ResultsContent(
             ) {
                 items(items.size, key = { itemKeys[it] }) { index ->
                     val item = items[index]
-                    ResultGridCard(item, onOpen = { onOpenItem(item) })
+                    ResultGridCard(item, onOpen = { onOpenItem(item) }, modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = null))
                 }
             }
         }
@@ -594,10 +594,11 @@ private fun ResultsContent(
 private fun ResultGridCard(
     item: VodItem,
     onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen),
     ) {
@@ -691,12 +692,13 @@ private fun ResultGridCard(
 private fun ResultListCard(
     item: VodItem,
     onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         color = scheme.surfaceContainer,
         shape = themedShape(12.dp),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(themedShape(12.dp))
             .clickable(onClick = onOpen),
@@ -775,7 +777,9 @@ private fun ResultListCard(
     }
 }
 
-// ---- 搜索结果（横屏，上下布局）：顶部 80dp 站源 chips + 下方结果 ----
+// ---- 搜索结果（横屏）：上下=顶部 80dp 站源 chips，左右=左侧 120dp 站源栏 ----
+// 两种布局共用同一个 ResultsContent 调用点：切换只动画结果区的 start/top 边距，
+// 结果网格/列表不销毁重建，封面不重载闪烁、滚动位置不丢；站源栏/顶栏随边距同步展开收起。
 
 @Composable
 private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOpenItem: (VodItem) -> Unit, sideBySide: Boolean) {
@@ -790,92 +794,125 @@ private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOp
         EmptyResultsView("暂无搜索结果")
         return
     }
-    if (sideBySide) {
-        Row(Modifier.fillMaxSize()) {
-            SourceRail(state, vm, modifier = Modifier.width(120.dp))
-            Box(Modifier.weight(1f)) { ResultsContent(state, vm, onOpenItem) }
-        }
-        return
-    }
-    Column(Modifier.fillMaxSize()) {
-        Column(
+    val railWidth by animateDpAsState(
+        if (sideBySide) 120.dp else 0.dp,
+        animationSpec = AppMotion.spec(),
+        label = "searchRailWidth",
+    )
+    val topHeight by animateDpAsState(
+        if (sideBySide) 0.dp else 80.dp,
+        animationSpec = AppMotion.spec(),
+        label = "searchTopHeight",
+    )
+    Box(Modifier.fillMaxSize()) {
+        Box(
             Modifier
-                .fillMaxWidth()
-                .height(80.dp)
-                .background(scheme.surfaceVariant.copy(alpha = 0.2f)),
+                .fillMaxSize()
+                .padding(start = railWidth, top = topHeight),
         ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Source, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("站源", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.width(8.dp))
-                Text("${state.tabs.size}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-            }
-            LazyRow(
-                Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(CardSpace),
-            ) {
-                itemsIndexed(state.tabs) { index, (key, name) ->
-                    val selected = state.selectedTab == index
-                    val isAll = key == SearchViewModel.ALL_SOURCE
-                    val entry = if (isAll) null else state.entryOf(key)
-                    val loading = !isAll && entry?.loading == true
-                    val count = if (isAll) state.aggregated.size else entry?.items?.size ?: 0
-                    Row(
-                        Modifier
-                            .height(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (selected) scheme.primaryContainer else scheme.surfaceVariant.copy(alpha = 0.3f),
-                            )
-                            .border(
-                                if (selected) BorderStroke(2.dp, scheme.primary) else BorderStroke(0.dp, Color.Transparent),
-                                RoundedCornerShape(8.dp),
-                            )
-                            .clickable { vm.selectTab(index) }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        if (isAll) {
-                            Icon(
-                                Icons.Rounded.Layers,
-                                contentDescription = null,
-                                tint = if (selected) scheme.onPrimaryContainer else scheme.primary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                        }
-                        Text(
-                            name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (selected || isAll) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+            ResultsContent(state, vm, onOpenItem)
+        }
+        if (railWidth > 0.dp) {
+            SourceRail(
+                state,
+                vm,
+                modifier = Modifier
+                    .width(railWidth)
+                    .fillMaxHeight()
+                    .alpha((railWidth.value / 120f).coerceIn(0f, 1f))
+                    .clip(RoundedCornerShape(0.dp)),
+            )
+        }
+        if (topHeight > 0.dp) {
+            SourceTopBar(
+                state,
+                vm,
+                modifier = Modifier
+                    .height(topHeight)
+                    .alpha((topHeight.value / 80f).coerceIn(0f, 1f))
+                    .clip(RoundedCornerShape(0.dp)),
+            )
+        }
+    }
+}
+
+/** 顶部站源 chips（上下布局）：高度由外层动画给定，内容超出部分裁掉 */
+@Composable
+private fun SourceTopBar(state: SearchUiState, vm: SearchViewModel, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(scheme.surfaceVariant.copy(alpha = 0.2f)),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Source, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("站源", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(8.dp))
+            Text("${state.tabs.size}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        }
+        LazyRow(
+            Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(CardSpace),
+        ) {
+            itemsIndexed(state.tabs) { index, (key, name) ->
+                val selected = state.selectedTab == index
+                val isAll = key == SearchViewModel.ALL_SOURCE
+                val entry = if (isAll) null else state.entryOf(key)
+                val loading = !isAll && entry?.loading == true
+                val count = if (isAll) state.aggregated.size else entry?.items?.size ?: 0
+                Row(
+                    Modifier
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (selected) scheme.primaryContainer else scheme.surfaceVariant.copy(alpha = 0.3f),
                         )
-                        if (loading) {
-                            Spacer(Modifier.width(8.dp))
-                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = scheme.primary)
-                        } else if (count > 0) {
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                "$count",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) scheme.onPrimaryContainer else scheme.primary,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
+                        .border(
+                            if (selected) BorderStroke(2.dp, scheme.primary) else BorderStroke(0.dp, Color.Transparent),
+                            RoundedCornerShape(8.dp),
+                        )
+                        .clickable { vm.selectTab(index) }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    if (isAll) {
+                        Icon(
+                            Icons.Rounded.Layers,
+                            contentDescription = null,
+                            tint = if (selected) scheme.onPrimaryContainer else scheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (selected || isAll) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (loading) {
+                        Spacer(Modifier.width(8.dp))
+                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = scheme.primary)
+                    } else if (count > 0) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "$count",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) scheme.onPrimaryContainer else scheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
             }
-        }
-        Box(Modifier.weight(1f)) {
-            ResultsContent(state, vm, onOpenItem)
         }
     }
 }
