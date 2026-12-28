@@ -436,7 +436,10 @@ private fun navigationPalette(config: NavigationConfig): NavPalette {
         NavMaterial.SOLID -> listOf(base.compositeOver(scheme.background))
         NavMaterial.GRADIENT -> (0..4).map { lerp(base, gradientEnd, it / 4f).compositeOver(scheme.background) }
         else -> {
-            val tintAlpha = (1f - glass.transmission * (1f - glass.tintStrength)).coerceIn(0f, 1f)
+            // 与 NavGlassSurface 同口径：界面透明度底栏倍率乘在玻璃 tint 上，
+            // 对比度估算才和实际底色一致
+            val navScale by com.github.tvbox.osc.mobile.data.UiAlphaPrefs.navScale.collectAsStateWithLifecycle()
+            val tintAlpha = ((1f - glass.transmission * (1f - glass.tintStrength)) * navScale).coerceIn(0f, 1f)
             val tint = base.copy(alpha = tintAlpha)
             ((0..8).map { step -> Color(step / 8f, step / 8f, step / 8f) } + scheme.background).flatMap { backdrop ->
                 val composite = tint.compositeOver(backdrop)

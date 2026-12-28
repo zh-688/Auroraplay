@@ -109,8 +109,8 @@ object DialogGlassPrefs {
  * 界面透明度倍率（主题与外观 → 界面透明度里配，滑轨 0–200%，默认 100% = 原数值）：
  * - [cardScale] 玻璃卡片：wallpaperGlassBrush 的白玻璃渐变强度（分类胶囊、详情
  *   元信息、卡片玻璃面等共用一处），壁纸开启时生效；
- * - [navScale] 底部导航：默认底栏/侧栏玻璃 tint 强度（自定义导航有自己的
- *   玻璃参数，在导航设置里配，不受此值影响）。
+ * - [navScale] 底部导航：默认底栏/侧栏玻璃 tint 强度；自定义导航在导航设置
+ *   玻璃参数算出的 tint 之上再乘这个倍率（NavGlassSurface），两套都生效。
  * 弹窗/底部弹层/菜单的明暗度是 [DialogGlassPrefs]，三项同页。
  */
 object UiAlphaPrefs {

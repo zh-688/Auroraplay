@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.tvbox.osc.mobile.ui.theme.NavGlass
 import com.github.tvbox.osc.mobile.ui.theme.NavMaterial
 import com.github.tvbox.osc.mobile.ui.theme.NavigationConfig
@@ -48,7 +50,11 @@ internal fun NavGlassSurface(
     modifier: Modifier = Modifier,
     segmented: Boolean = false,
 ) {
-    val tintAlpha = (1f - glass.transmission * (1f - glass.tintStrength)).coerceIn(0f, 1f)
+    // 界面透明度「底部导航」倍率对自定义导航同样生效：在导航设置玻璃参数算出的
+    // tintAlpha 之上再乘倍率（默认 100% 不变）。此前只乘默认底栏，用自定义导航时
+    // 滑轨怎么拉都没变化，看着像和旧参数冲突，其实是根本没接上这条渲染路径。
+    val navScale by com.github.tvbox.osc.mobile.data.UiAlphaPrefs.navScale.collectAsStateWithLifecycle()
+    val tintAlpha = ((1f - glass.transmission * (1f - glass.tintStrength)) * navScale).coerceIn(0f, 1f)
     val tintColor = background.copy(alpha = tintAlpha)
     val radians = Math.toRadians(glass.lightAngle.toDouble())
     val lightX = cos(radians).toFloat()
@@ -80,9 +86,9 @@ internal fun NavGlassSurface(
         }
     }
     val material = when (config.material) {
-        NavMaterial.SOLID -> Modifier.background(background)
+        NavMaterial.SOLID -> Modifier.background(background.copy(alpha = (background.alpha * navScale).coerceIn(0f, 1f)))
         NavMaterial.GRADIENT -> Modifier.drawWithCache {
-            val gradient = directionalGradient(background, gradientEnd, config.gradientAngle, size.width, size.height)
+            val gradient = directionalGradient(background.copy(alpha = (background.alpha * navScale).coerceIn(0f, 1f)), gradientEnd.copy(alpha = (gradientEnd.alpha * navScale).coerceIn(0f, 1f)), config.gradientAngle, size.width, size.height)
             onDrawBehind { drawRect(gradient) }
         }
         NavMaterial.TRANSLUCENT -> Modifier.background(tintColor)
@@ -101,7 +107,7 @@ internal fun NavGlassSurface(
                     blurRadius((glass.frost * 36f).dp)
                     noiseFactor(glass.grain * 0.18f)
                     colorEffects(listOf(HazeColorEffect.tint(tintColor)))
-                    fallbackColorEffect(HazeColorEffect.tint(background.copy(alpha = maxOf(0.65f, tintAlpha))))
+                    fallbackColorEffect(HazeColorEffect.tint(background.copy(alpha = maxOf(0.65f * navScale, tintAlpha).coerceIn(0f, 1f))))
                 },
                 performanceMode = HazePerformanceMode.Default,
             )

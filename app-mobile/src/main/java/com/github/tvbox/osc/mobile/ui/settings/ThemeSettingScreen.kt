@@ -103,6 +103,11 @@ import com.github.tvbox.osc.mobile.ui.theme.ThemeState
 import com.github.tvbox.osc.mobile.ui.theme.accentTones
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
 import com.github.tvbox.osc.mobile.ui.theme.toHexColor
+import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
+import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBorder
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassFg
 
 /** 设置页入口副标题：强调色名 · 外观模式 */
 fun themeSubtitle(config: ThemeConfig): String {
@@ -135,7 +140,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
     var pickerInitial by remember { mutableStateOf<Int?>(null) }
     var scenePicker by remember { mutableStateOf<MotionScene?>(null) }
     var showImport by remember { mutableStateOf(false) }
-    var showDialogPreview by remember { mutableStateOf(false) }
     val homeTopOrder by HomeTopBarPrefs.order.collectAsStateWithLifecycle()
     val homeTopHidden by HomeTopBarPrefs.hidden.collectAsStateWithLifecycle()
     val dialogAlpha by DialogGlassPrefs.alpha.collectAsStateWithLifecycle()
@@ -496,6 +500,18 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             onBack = { section = ThemeSection.Hub },
             aside = previewAside,
         ) {
+        // 实时预览放页顶：三条滑轨拖动时样机立刻变，不用点开弹窗看；
+        // 样机用与真实弹窗/玻璃卡片/底栏同一套数值（appDialogGlass /
+        // wallpaperGlassBrush / MobileRoot 底栏 tint 公式），不是示意图。
+        SettingsGroup(
+            "实时预览",
+            footer = "拖下面滑轨，样机立刻跟着变。底栏样机是默认底栏的 tint 公式；" +
+                "自定义导航在导航设置的玻璃参数之上同样乘这个倍率。",
+        ) {
+            SettingsBlock(divider = false) {
+                UiAlphaPreview(dialogAlpha, cardScale, navScale)
+            }
+        }
         SettingsGroup(
             "弹窗 / 底部弹层 / 菜单",
             footer = "三者共用。背景压暗已去掉，背后页面保持原亮度；" +
@@ -518,7 +534,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             "玻璃卡片 / 底部导航",
             footer = "倍率：100% 是原数值，调低更透、调高更实，改完立即生效。" +
                 "玻璃卡片只在壁纸开启时生效（分类胶囊、详情元信息等玻璃面）；" +
-                "底部导航是默认底栏/侧栏，自定义导航的玻璃参数在导航设置里配。",
+                "底部导航默认底栏/侧栏与自定义导航都生效：自定义导航在导航设置的玻璃参数之上再乘这个倍率。",
         ) {
             SettingsBlock(title = "玻璃卡片透明度", hint = "0–200%，默认 100%") {
                 SettingsStepper(
@@ -542,14 +558,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     canReset = navScale != UiAlphaPrefs.DEFAULT_SCALE,
                 )
             }
-        }
-        SettingsGroup("预览") {
-            SettingsRow(
-                title = "预览弹窗",
-                subtitle = "点开看当前明暗度的实际效果",
-                onClick = { showDialogPreview = true },
-                divider = false,
-            )
         }
         }
 
@@ -583,18 +591,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
     // 不包 BaseThemeOverlay：弹窗走 DialogGlassOverlay 壁纸同色玻璃，标题色随壁纸文字色，
     // 包实底覆写会把标题写死成浅色主题黑字，压在深色玻璃上看不清
 
-    AppAlertDialog(
-        visible = showDialogPreview,
-        onDismissRequest = { showDialogPreview = false },
-        title = { Text("弹窗预览") },
-        text = { Text("弹窗明暗度 ${(dialogAlpha * 100).toInt()}%，背后页面不压暗；卡片 ${(cardScale * 100).toInt()}%、底栏 ${(navScale * 100).toInt()}% 在页面上直接看。") },
-        confirmButton = {
-            TextButton(
-                onClick = { showDialogPreview = false },
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-            ) { Text("知道了") }
-        },
-    )
     AppAlertDialog(
                 visible = scenePicker != null,
                 onDismissRequest = { scenePicker = null },
@@ -934,5 +930,74 @@ private fun ImportThemeDialog(visible: Boolean, initial: String, onDismiss: () -
             },
             dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
         )
+    }
+}
+
+
+/**
+ * 界面透明度实时预览样机：弹窗卡 / 玻璃卡片胶囊 / 底栏胶囊三件，
+ * 数值与真实界面同源，滑轨拖动即时反映。
+ */
+@Composable
+private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float) {
+    val scheme = MaterialTheme.colorScheme
+    val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
+    val fg = wallpaperGlassFg(scheme.onSurface)
+    val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
+    // 与 MobileRoot.BottomNavBar / SideNavRail 同公式
+    val navTint = if (wallpaper.isActive) {
+        if (wallpaper.useLightText) Color.White.copy(alpha = (0.15f * navScale).coerceIn(0f, 1f))
+        else Color.Black.copy(alpha = (0.21f * navScale).coerceIn(0f, 1f))
+    } else {
+        scheme.surface.copy(alpha = (0.70f * navScale).coerceIn(0f, 1f))
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .appDialogGlass(scheme.surface, RoundedCornerShape(20.dp), scheme.outlineVariant)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("弹窗样机", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = fg)
+                Text(
+                    "明暗度 ${(dialogAlpha * 100).toInt()}% · 背后页面不压暗",
+                    fontSize = 13.sp,
+                    color = fgSub,
+                )
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(wallpaperGlassBrush(scheme.surfaceContainer))
+                    .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant), RoundedCornerShape(22.dp))
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("玻璃卡片 ${(cardScale * 100).toInt()}%", fontSize = 13.sp, color = fg)
+            }
+            Row(
+                Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(navTint)
+                    .border(1.dp, scheme.outlineVariant, RoundedCornerShape(22.dp))
+                    .padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Home, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Search, contentDescription = null, tint = fgSub, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Settings, contentDescription = null, tint = fgSub, modifier = Modifier.size(20.dp))
+                Text("底栏 ${(navScale * 100).toInt()}%", fontSize = 13.sp, color = fg)
+            }
+        }
     }
 }
