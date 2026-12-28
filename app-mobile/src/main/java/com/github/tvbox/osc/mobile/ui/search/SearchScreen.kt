@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -79,15 +81,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
@@ -99,6 +100,10 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBorder
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush
+import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassFg
+import kotlinx.coroutines.delay
 import com.github.tvbox.osc.mobile.ui.anim.AppBottomSheet
 import com.github.tvbox.osc.mobile.data.SearchUiState
 import com.github.tvbox.osc.mobile.data.SearchViewModel
@@ -130,6 +135,26 @@ fun SearchScreen(
     // 按窗口宽高比判横屏：平板横放、折叠屏展开后的横向窗口都算
     val isLandscape = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape
     var showFilterSheet by remember { mutableStateOf(false) }
+    var pendingFilterSheet by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val imeBottom = WindowInsets.ime.getBottom(density)
+    // 键盘消失动画期间不开弹层：Dialog 窗口的 ime inset 随键盘收起逐帧变小，
+    // 底弹层 windowInsetsPadding 跟着跳，观感就是闪几下。等 inset 归零再开；
+    // 个别输入法 inset 不归零时，停稳 400ms 后兜底打开。
+    LaunchedEffect(pendingFilterSheet, imeBottom) {
+        if (pendingFilterSheet) {
+            if (imeBottom == 0) {
+                pendingFilterSheet = false
+                showFilterSheet = true
+            } else {
+                delay(400)
+                if (pendingFilterSheet) {
+                    pendingFilterSheet = false
+                    showFilterSheet = true
+                }
+            }
+        }
+    }
     // 横屏左右/上下布局状态提升到页面层，顶栏切换后结果区立刻生效（不再各读各的 Hawk）
     var sideBySide by remember { mutableStateOf(Hawk.get(HawkKeys.SEARCH_SIDE_BY_SIDE, false)) }
     var confirmClearHistory by remember { mutableStateOf(false) }
@@ -164,7 +189,7 @@ fun SearchScreen(
                     // 输入法在两个窗口间反复切换，ime inset 振荡，弹层跟着快速闪跳
                     keyboard?.hide()
                     focusManager.clearFocus()
-                    showFilterSheet = true
+                    pendingFilterSheet = true
                 },
                 onToggleViewMode = vm::toggleResultViewMode,
                 sideBySide = sideBySide,
@@ -430,7 +455,7 @@ private fun PortraitResultsView(state: SearchUiState, vm: SearchViewModel, onOpe
         return
     }
     Row(Modifier.fillMaxSize()) {
-        SourceRail(state, vm, modifier = Modifier.width(120.dp))
+        SourceRail(state, vm, modifier = Modifier.width(108.dp))
         Box(Modifier.weight(1f)) {
             ResultsContent(state, vm, onOpenItem)
         }
@@ -444,66 +469,74 @@ private fun EmptyResultsView(message: String) {
     }
 }
 
-/** 左侧站源列表：选中时显示左侧 3dp 主色条 */
+/** 左侧站源列表：玻璃面板 + 胶囊条目，选中主色浅底描边，背景与页面壁纸统一 */
 @Composable
 private fun SourceRail(state: SearchUiState, vm: SearchViewModel, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val fg = wallpaperGlassFg(scheme.onSurface)
     Column(
         modifier
             .fillMaxHeight()
-            .background(scheme.surfaceVariant.copy(alpha = 0.3f)),
+            .padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
+            .border(1.dp, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(18.dp)),
     ) {
-        LazyColumn {
+        LazyColumn(
+            contentPadding = PaddingValues(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             itemsIndexed(state.tabs) { index, (key, name) ->
                 val selected = state.selectedTab == index
                 val isAll = key == SearchViewModel.ALL_SOURCE
                 val entry = if (isAll) null else state.entryOf(key)
                 val count = if (isAll) state.aggregated.size else entry?.items?.size ?: 0
+                val bg by animateColorAsState(
+                    if (selected) scheme.primary.copy(alpha = 0.22f) else Color.Transparent,
+                    animationSpec = AppMotion.microSpec(),
+                    label = "sourceRailBg",
+                )
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .drawBehind {
-                            if (selected) {
-                                drawRect(
-                                    color = scheme.primary,
-                                    size = Size(3.dp.toPx(), size.height),
-                                )
-                            }
-                        }
-                        .background(if (selected) scheme.primaryContainer else Color.Transparent)
-                        .clickable { vm.selectTab(index) },
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(bg)
+                        .border(
+                            1.dp,
+                            if (selected) scheme.primary.copy(alpha = 0.55f) else Color.Transparent,
+                            RoundedCornerShape(14.dp),
+                        )
+                        .clickable { vm.selectTab(index) }
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
                 ) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isAll) {
                             Icon(
                                 Icons.Rounded.Layers,
                                 contentDescription = null,
-                                tint = if (selected) scheme.onPrimaryContainer else scheme.primary,
+                                tint = scheme.primary,
                                 modifier = Modifier.size(16.dp),
                             )
                             Spacer(Modifier.width(4.dp))
                         }
                         Text(
                             name,
-                            style = MaterialTheme.typography.bodyMedium,
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
                             fontWeight = if (selected || isAll) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+                            color = fg,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
                     }
                     if (count > 0) {
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             "$count 个结果",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) scheme.onPrimaryContainer.copy(alpha = 0.7f) else scheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = if (isAll) 32.dp else 28.dp, bottom = 10.dp),
+                            color = fg.copy(alpha = 0.65f),
+                            modifier = Modifier.padding(start = if (isAll) 20.dp else 0.dp),
                         )
                     }
                 }
@@ -555,8 +588,8 @@ private fun ResultsContent(
             )
         }
         state.resultViewMode == 1 -> LazyColumn(
-            contentPadding = PaddingValues(start = SafeSpace, end = SafeSpace, top = 12.dp, bottom = 108.dp),
-            verticalArrangement = Arrangement.spacedBy(CardSpace),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             items(items.size, key = { itemKeys[it] }) { index ->
@@ -567,14 +600,14 @@ private fun ResultsContent(
         else -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             // 搜索结果专用列数：比首页档少一列（竖屏结果区被站源栏挤压，2列海报才够大；
             // 横屏结果区约580dp→3列，平板竖屏约680dp→4列，宽屏依次+1）
-            val contentWidth = (maxWidth - SafeSpace * 2).value.toInt()
+            val contentWidth = (maxWidth - 24.dp).value.toInt()
             val columns = (com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns(contentWidth) - 1)
                 .coerceAtLeast(2)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
-                contentPadding = PaddingValues(start = SafeSpace, end = SafeSpace, top = 12.dp, bottom = 108.dp),
-                horizontalArrangement = Arrangement.spacedBy(CardSpace),
-                verticalArrangement = Arrangement.spacedBy(CardSpace),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 96.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(items.size, key = { itemKeys[it] }) { index ->
@@ -840,7 +873,7 @@ private fun SourceTopBar(state: SearchUiState, vm: SearchViewModel, modifier: Mo
     Column(
         modifier
             .fillMaxWidth()
-            .background(scheme.surfaceVariant.copy(alpha = 0.2f)),
+            .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.2f))),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
