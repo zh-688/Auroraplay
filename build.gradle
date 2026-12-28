@@ -19,7 +19,7 @@ buildscript {
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files
-        classpath "com.chaquo.python:gradle:17.0.0"
+        classpath "com.chaquo.python:gradle:17.2.0"
         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21"
         classpath "org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.4.21"
         // Baseline Profile 生成插件（与 Macrobenchmark 1.5.0 同版本线，支持 AGP 9）

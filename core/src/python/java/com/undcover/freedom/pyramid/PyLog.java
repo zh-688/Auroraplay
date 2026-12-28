@@ -1,6 +1,8 @@
 package com.undcover.freedom.pyramid;
 import android.util.Log;
 
+import com.github.tvbox.osc.util.DiagnosticLogger;
+
 /**
  * Created by UndCover on 16/12/15.
  */
@@ -80,25 +82,25 @@ public class PyLog {
     }
 
     public static void V(String tag, String msg) {
-        if (logLevel < LEVEL_V)
+        if (logLevel < LEVEL_V || !DiagnosticLogger.isVerboseEnabled())
             return;
         Log.v(tag, msg);
     }
 
     public static void D(String tag, String msg) {
-        if (logLevel < LEVEL_D)
+        if (logLevel < LEVEL_D || !DiagnosticLogger.isVerboseEnabled())
             return;
         Log.d(tag, msg);
     }
 
     public static void I(String tag, String msg) {
-        if (logLevel < LEVEL_I)
+        if (logLevel < LEVEL_I || !DiagnosticLogger.isVerboseEnabled())
             return;
         Log.i(tag, msg);
     }
 
     public static void W(String tag, String msg) {
-        if (logLevel < LEVEL_W)
+        if (logLevel < LEVEL_W || !DiagnosticLogger.isVerboseEnabled())
             return;
         Log.w(tag, msg);
     }
@@ -111,79 +113,27 @@ public class PyLog {
 
     private static int segmentSize = 3 * 1024;
 
-    private static void longV(String tag, String msg) {
-        if (logLevel < LEVEL_V)
-            return;
-        while (msg.length() > segmentSize) {// 循环分段打印日志
-            String logContent = msg.substring(0, segmentSize);
-            msg = msg.replace(logContent, "\t\t");
-            Log.v(tag, logContent);
+    // 长内容按下标分段（旧实现每段全串 replace，近 O(n^2) 且会误伤重复片段）。
+    // 非错误级别与「记录详细运行日志」开关对齐：关着时接口原文不进 logcat。
+    private static void longLog(int priority, int level, String tag, String msg) {
+        if (logLevel < level) return;
+        if (level != LEVEL_E && !DiagnosticLogger.isVerboseEnabled()) return;
+        String text = msg == null ? "null" : msg;
+        for (int start = 0; start < text.length(); start += segmentSize) {
+            Log.println(priority, tag,
+                    text.substring(start, Math.min(start + segmentSize, text.length())));
         }
-        Log.v(tag, msg);// 打印剩余日志
     }
 
-    private static void longD(String tag, String msg) {
-        if (logLevel < LEVEL_D)
-            return;
-        while (msg.length() > segmentSize) {// 循环分段打印日志
-            String logContent = msg.substring(0, segmentSize);
-            msg = msg.replace(logContent, "\t\t");
-            Log.d(tag, logContent);
-        }
-        Log.d(tag, msg);// 打印剩余日志
-    }
+    private static void longV(String tag, String msg) { longLog(Log.VERBOSE, LEVEL_V, tag, msg); }
 
-    private static void longI(String tag, String msg) {
-        if (logLevel < LEVEL_I)
-            return;
-        while (msg.length() > segmentSize) {// 循环分段打印日志
-            String logContent = msg.substring(0, segmentSize);
-            msg = msg.replace(logContent, "\t\t");
-            Log.i(tag, logContent);
-        }
-        Log.i(tag, msg);// 打印剩余日志
-    }
+    private static void longD(String tag, String msg) { longLog(Log.DEBUG, LEVEL_D, tag, msg); }
 
-    private static void longW(String tag, String msg) {
-        if (logLevel < LEVEL_W)
-            return;
+    private static void longI(String tag, String msg) { longLog(Log.INFO, LEVEL_I, tag, msg); }
 
-        while (msg.length() > segmentSize) {// 循环分段打印日志
-            String logContent = msg.substring(0, segmentSize);
-            msg = msg.replace(logContent, "\t\t");
-            Log.w(tag, logContent);
-        }
-        Log.w(tag, msg);// 打印剩余日志
-    }
+    private static void longW(String tag, String msg) { longLog(Log.WARN, LEVEL_W, tag, msg); }
 
-    private static void longE(String tag, String msg) {
-        if (logLevel < LEVEL_E)
-            return;
-
-        while (msg.length() > segmentSize) {// 循环分段打印日志
-            String logContent = msg.substring(0, segmentSize);
-            msg = msg.replace(logContent, "\t\t");
-            Log.e(tag, logContent);
-        }
-        Log.e(tag, msg);// 打印剩余日志
-
-//        if (tag == null || tag.length() == 0
-//                || msg == null || msg.length() == 0)
-//            return;
-
-//        int segmentSize = 3 * 1024;
-//        long length = msg.length();
-//        if (length <= segmentSize) {// 长度小于等于限制直接打印
-//            Log.e(tag, msg);
-//        } else {
-//            while (msg.length() > segmentSize) {// 循环分段打印日志
-//                String logContent = msg.substring(0, segmentSize);
-//                msg = msg.replace(logContent, "");
-//                Log.e(tag, logContent);
-//            }
-//            Log.e(tag, msg);// 打印剩余日志
-//        }
-    }
+    private static void longE(String tag, String msg) { longLog(Log.ERROR, LEVEL_E, tag, msg); }
 
     /**
      * 默认Tag

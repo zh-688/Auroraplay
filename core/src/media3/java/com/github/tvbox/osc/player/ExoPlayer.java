@@ -266,7 +266,7 @@ public class ExoPlayer extends ExoMediaPlayer {
                 .setEnableDecoderFallback(true)
                 .setMediaCodecSelector(mediaCodecSelector())
                 .setDolbyVisionOutputPolicy(dolbyVisionOutputPolicy)
-                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF);
     }
 
     public TrackInfo getTrackInfo() {
