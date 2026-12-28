@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -56,8 +57,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,9 +67,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -141,33 +142,49 @@ fun SitePickerDialog(
                         .padding(16.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextField(
-                            value = keyword,
-                            onValueChange = { keyword = it },
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            singleLine = true,
-                            placeholder = {
-                                Text("搜索源...", fontSize = 14.sp, color = dialogScheme.onSurfaceVariant)
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Rounded.Search,
-                                    contentDescription = null,
-                                    tint = dialogScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
+                        // 不用 Material3 TextField：它内部最小高 56dp，压到 44dp 时
+                        // 占位/输入文字上下被裁（截图「搜索源」只剩中间一条）。
+                        // 自定义 44dp 框 + BasicTextField 居中，文字完整显示。
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(dialogScheme.surfaceVariant)
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = dialogScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                if (keyword.isEmpty()) {
+                                    Text(
+                                        "搜索源...",
+                                        fontSize = 14.sp,
+                                        lineHeight = 18.sp,
+                                        color = dialogScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                    )
+                                }
+                                BasicTextField(
+                                    value = keyword,
+                                    onValueChange = { keyword = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    textStyle = TextStyle(
+                                        fontSize = 14.sp,
+                                        lineHeight = 18.sp,
+                                        color = dialogScheme.onSurface,
+                                    ),
+                                    cursorBrush = SolidColor(dialogScheme.primary),
                                 )
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = dialogScheme.surfaceVariant,
-                                unfocusedContainerColor = dialogScheme.surfaceVariant,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                                cursorColor = dialogScheme.primary,
-                                focusedTextColor = dialogScheme.onSurface,
-                                unfocusedTextColor = dialogScheme.onSurface,
-                            ),
-                        )
+                            }
+                        }
                         if (!manageMode) {
                             Spacer(Modifier.width(8.dp))
                             IconButton(
@@ -315,9 +332,9 @@ fun SitePickerDialog(
                     val landscape = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape
                     val listHeight = when {
                         shown.isEmpty() -> 96.dp
-                        manageMode -> (shown.size * 60 - 6).dp
-                        gridMode -> (((shown.size + if (landscape) 2 else 1) / if (landscape) 3 else 2) * 64 - 8).dp
-                        else -> (shown.size * 54).dp
+                        manageMode -> (shown.size * 52 - 4).dp
+                        gridMode -> (((shown.size + if (landscape) 2 else 1) / if (landscape) 3 else 2) * 58 - 8).dp
+                        else -> (shown.size * 48).dp
                     }.coerceAtMost(minOf(380.dp, com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.58f, 0.62f)))
                     Box(Modifier.fillMaxWidth().height(listHeight)) {
                     when {
@@ -506,7 +523,7 @@ private fun SiteList(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(48.dp)
                     .clip(AppDialogOptionShape)
                     .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
                     .combinedClickable(
@@ -526,7 +543,7 @@ private fun SiteList(
                         Text(
                             text = site.name,
                             fontSize = 15.5.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                             color = if (selected) scheme.primary else scheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -595,7 +612,7 @@ private fun SiteGrid(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .height(50.dp)
                     .clip(AppDialogOptionShape)
                     .background(if (selected) scheme.primary.copy(alpha = 0.12f) else scheme.surfaceVariant.copy(alpha = 0.3f))
                     .border(
@@ -619,7 +636,7 @@ private fun SiteGrid(
                     Text(
                         text = site.name,
                         fontSize = 14.5.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                         color = if (selected) scheme.primary else scheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -672,7 +689,7 @@ private fun ManageableSiteList(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items(reorderState.workingItems, key = { it.key }) { site ->
             val selected = site.key == activeKey
@@ -691,7 +708,7 @@ private fun ManageableSiteList(
                             shadowElevation = 10f
                         }
                     }
-                    .height(54.dp)
+                    .height(48.dp)
                     .clip(AppDialogOptionShape)
                     .background(
                         when {
@@ -717,7 +734,7 @@ private fun ManageableSiteList(
                         Text(
                             text = site.name,
                             fontSize = 15.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                             color = if (selected) scheme.primary else scheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
