@@ -8,7 +8,6 @@ import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 
-import com.github.tvbox.osc.mobile.ui.theme.AppDividerAlpha
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -47,7 +46,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -410,9 +408,12 @@ fun AppAlertDialog(
                         if (icon != null || title != null) Spacer(Modifier.height(12.dp))
                         CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
                             ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                                // 不用 weight：带 weight 的 Column 会撑满可用高度，
+                                // 按钮下方留一大块空白（二级页动画弹窗实测）。
+                                // 正文按内容高，超 480dp 才内部滚动，标题按钮照常固定。
                                 Box(
                                     Modifier
-                                        .weight(1f, fill = false)
+                                        .heightIn(max = 480.dp)
                                         .verticalScroll(rememberScrollState()),
                                 ) { text() }
                             }
@@ -438,9 +439,10 @@ fun AppAlertDialog(
 
 /**
  * 选择类弹窗的统一选项行：行高收紧但触控不低于 48dp，标题 15sp、
- * 说明 12.5sp 次级色；选中行主题色 12% 浅底 14dp 圆角 + 同色对勾、标题半粗，
- * 未选中透明底。分隔线按需开（[divider]），贴行底无额外上下间距，
- * 比旧版「线上下各留白」压一档。颜色全走当前主题（弹窗内即 DialogGlassOverlay
+ * 说明 12.5sp 次级色；选中行主题色浅底 14dp 圆角描边 + 同色对勾、标题半粗，
+ * 未选中透明底。只留选中框、不画行间横线：横线与选中框上下贴在一起重合显杂乱
+ *（二级页动画弹窗实测），行间靠 4dp 间距分层。[divider] 参数保留兼容旧调用，
+ * 不再绘制。颜色全走当前主题（弹窗内即 DialogGlassOverlay
  * 壁纸玻璃配色），明暗自适应。供各选择弹窗/弹层接入，替代各自手写的行。
  */
 @Composable
@@ -453,7 +455,7 @@ fun AppDialogOptionRow(
     divider: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -502,12 +504,6 @@ fun AppDialogOptionRow(
                     modifier = Modifier.size(AppIcon.Sm),
                 )
             }
-        }
-        if (divider) {
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 12.dp),
-                color = scheme.outlineVariant.copy(alpha = AppDividerAlpha),
-            )
         }
     }
 }
