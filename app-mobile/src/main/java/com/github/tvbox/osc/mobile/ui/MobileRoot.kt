@@ -191,6 +191,24 @@ private val settingsPages = setOf(
     Page.LocalBackup,
 )
 
+/**
+ * 根部 ViewModel 懒持有（深层优化二批）：此前 MobileRoot 一组合就 viewModel()
+ * 建齐详情/接口/搜索/收藏历史/分类链接/文件夹六个 VM，冷启动首帧前白付
+ * 构造与 init（接口读 Hawk 线路、搜索读历史与屏蔽源、详情读集数模式等），
+ * 多数用户这趟根本不进那些页。改成首次真正取用（点进详情/搜索/收藏…）
+ * 才经 ViewModelProvider 建，实例仍存 Activity 的 ViewModelStore，
+ * 与页面内 viewModel() 取到的是同一个；[created] 供根部效应/取消路径
+ * 只看不建。首页 VM 冷启动就要用，保持直接建。
+ */
+private class LazyVm<T : androidx.lifecycle.ViewModel>(
+    owner: androidx.lifecycle.ViewModelStoreOwner,
+    private val clazz: Class<T>,
+) : kotlin.properties.ReadOnlyProperty<Any?, T> {
+    private val delegate = lazy { androidx.lifecycle.ViewModelProvider(owner)[clazz] }
+    val created: Boolean get() = delegate.isInitialized()
+    override fun getValue(thisRef: Any?, property: kotlin.reflect.KProperty<*>): T = delegate.value
+}
+
 @Composable
 fun MobileRoot() {
     val hazeState = rememberHazeState()
@@ -280,19 +298,44 @@ fun MobileRoot() {
         kotlinx.coroutines.delay(20_000)
         runCatching { com.github.tvbox.osc.mobile.cache.CacheCenter.maintainIfDue(context) }
     }
-    val detailVm: DetailViewModel = viewModel()
+    // 非首页 VM 全部延后到首次取用才建（见 LazyVm）：委托别名本身不建，
+    // 真正触发创建的是各处第一次读它的用户动作/进页面分支。
+    val vmOwner = androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current
+    val detailVmLazy = remember(vmOwner) { LazyVm(vmOwner!!, DetailViewModel::class.java) }
+    val detailVm: DetailViewModel by detailVmLazy
     // detailState/openingItem 不在根部收集：详情加载中状态连变，根部收集会让整棵树
     // （含动画中还留着的首页）跟着重组，进详情明显卡。改到详情分支/进度条内部收集。
-    val apiVm: ApiConfigViewModel = viewModel()
-    val apiLines by apiVm.lines.collectAsStateWithLifecycle()
-    val activeApiUrl by apiVm.activeUrl.collectAsStateWithLifecycle()
-    val searchVm: com.github.tvbox.osc.mobile.data.SearchViewModel = viewModel()
-    val libraryVm: com.github.tvbox.osc.mobile.data.LibraryViewModel = viewModel()
+    val apiVmLazy = remember(vmOwner) { LazyVm(vmOwner!!, ApiConfigViewModel::class.java) }
+    val apiVm: ApiConfigViewModel by apiVmLazy
+    // 接口线路/当前接口只在接口选择弹窗打开（或 VM 已因别的操作建好）时才收集；
+    // 没建时当前接口直接读 Hawk，与 ApiConfigViewModel.init 的初值同源，
+    // 历史页按它分仓的口径不变。弹窗一打开 VM 建好、线路随即填上。
+    val apiLines: List<com.github.tvbox.osc.mobile.data.ApiLine> =
+        if (apiVmLazy.created || showApiPicker) {
+            val lines by apiVm.lines.collectAsStateWithLifecycle()
+            lines
+        } else emptyList()
+    val activeApiUrl: String = if (apiVmLazy.created || showApiPicker) {
+        val url by apiVm.activeUrl.collectAsStateWithLifecycle()
+        url
+    } else Hawk.get(HawkConfig.API_URL, "")
+    val searchVmLazy = remember(vmOwner) {
+        LazyVm(vmOwner!!, com.github.tvbox.osc.mobile.data.SearchViewModel::class.java)
+    }
+    val searchVm: com.github.tvbox.osc.mobile.data.SearchViewModel by searchVmLazy
+    val libraryVmLazy = remember(vmOwner) {
+        LazyVm(vmOwner!!, com.github.tvbox.osc.mobile.data.LibraryViewModel::class.java)
+    }
+    val libraryVm: com.github.tvbox.osc.mobile.data.LibraryViewModel by libraryVmLazy
     // 历史/收藏不在根部预加载：进对应页面时才订阅 Room，冷启动先把资源留给首页。
-    val vodLinkVm: com.github.tvbox.osc.mobile.data.VodLinkCategoryViewModel = viewModel()
-    val vodLinkState by vodLinkVm.state.collectAsStateWithLifecycle()
-    val browseVm: com.github.tvbox.osc.mobile.data.FolderBrowseViewModel = viewModel()
-    val browseState by browseVm.state.collectAsStateWithLifecycle()
+    val vodLinkVmLazy = remember(vmOwner) {
+        LazyVm(vmOwner!!, com.github.tvbox.osc.mobile.data.VodLinkCategoryViewModel::class.java)
+    }
+    val vodLinkVm: com.github.tvbox.osc.mobile.data.VodLinkCategoryViewModel by vodLinkVmLazy
+    val browseVmLazy = remember(vmOwner) {
+        LazyVm(vmOwner!!, com.github.tvbox.osc.mobile.data.FolderBrowseViewModel::class.java)
+    }
+    val browseVm: com.github.tvbox.osc.mobile.data.FolderBrowseViewModel by browseVmLazy
 
     // 「需要所有文件访问权限」统一引导：说明为什么、去授权、回来自动继续原操作。
     // 待办操作（含外部打开暂存的 Uri）就存在弹窗状态的回调里。
@@ -376,11 +419,12 @@ fun MobileRoot() {
         }
     }
 
-    DisposableEffect(activity, detailVm) {
+    DisposableEffect(activity) {
         val host = activity as? MainActivity
         val handler: () -> Boolean = {
             when {
-                detailVm.cancelOpening() -> true
+                // 只看不建：详情 VM 还没建说明没打开过详情，无可取消
+                detailVmLazy.created && detailVm.cancelOpening() -> true
                 page == Page.Detail -> {
                     detailVm.close()
                     vodLinkUnderDetail = false
@@ -394,26 +438,27 @@ fun MobileRoot() {
         host?.onSpiderFinish = handler
         onDispose {
             host?.let { if (it.onSpiderFinish === handler) it.onSpiderFinish = null }
-            detailVm.cancelOpening()
+            if (detailVmLazy.created) detailVm.cancelOpening()
         }
     }
 
     // 用户离开详情页/换 tab/换源时，取消进行中的详情请求（防止迟到回包自动起播）。
     // 秒进流程下「进详情页」也改 page，不能跟着取消，只在不在详情页时取消。
     LaunchedEffect(page, tab, homeState.sourceKey, homeState.selectedTypeId) {
-        if (page != Page.Detail) detailVm.cancelOpening()
+        if (page != Page.Detail && detailVmLazy.created) detailVm.cancelOpening()
     }
 
     // 搜索只在搜索页跑：进详情/离开就暂停，回来续跑
     LaunchedEffect(page) {
-        if (page == Page.Search) {
-            searchVm.resumeSearch()
-        } else searchVm.pauseSearch()
+        // 搜索 VM 没建过就不用暂停/续跑，别为效应把 VM 提前建出来
+        if (searchVmLazy.created) {
+            if (page == Page.Search) searchVm.resumeSearch() else searchVm.pauseSearch()
+        }
     }
 
     val openVodDetail: (VodItem) -> Unit = { item ->
-        // 进详情先让搜索让路，详情才有车道
-        searchVm.pauseSearch()
+        // 进详情先让搜索让路，详情才有车道（搜索 VM 没建过则无搜索可让）
+        if (searchVmLazy.created) searchVm.pauseSearch()
         // 秒进：立刻进详情页（页面自身显示加载态），数据到了再填
         detailItem = item
         enterDetail()
@@ -512,7 +557,7 @@ fun MobileRoot() {
                 item,
                 com.github.tvbox.osc.api.ApiConfig.get().getSource(item.sourceKey.ifEmpty { homeState.sourceKey }),
             ) -> {
-                detailVm.cancelOpening()
+                if (detailVmLazy.created) detailVm.cancelOpening()
                 val actionSource = com.github.tvbox.osc.api.ApiConfig.get()
                     .getSource(item.sourceKey.ifEmpty { homeState.sourceKey })
                 if (actionSource != null) {
@@ -534,7 +579,7 @@ fun MobileRoot() {
                 }
             }
             item.isCategoryEntry -> {
-                detailVm.cancelOpening()
+                if (detailVmLazy.created) detailVm.cancelOpening()
                 onFolder(item)
             }
             // indexs=1 的源专门用来搜索，msearch: 项同理，点一下直接跳搜索
@@ -582,7 +627,7 @@ fun MobileRoot() {
     ) {
         when {
             vodLinkCategory != null && !vodLinkUnderDetail -> vodLinkCategory = null
-            detailVm.cancelOpening() -> Unit
+            detailVmLazy.created && detailVm.cancelOpening() -> Unit
             homeLoadInProgress -> homeVm.cancelHomeLoading()
             page == Page.WallpaperLibrary -> {
                 navForward = false
@@ -709,6 +754,32 @@ fun MobileRoot() {
         LaunchedEffect(page) {
             if (page == Page.History || page == Page.Favorite) navScrolledAway = false
         }
+        // Haze 双源验证结论（深层优化二批）：壁纸激活时壁纸层 + 内容层两个
+        // hazeSource 缺一不可——内容区 surface 全透明，只采内容会把壁纸采成
+        // 透明/黑，只采壁纸则海报滚到导航栏下不进模糊，两种都会改观感，
+        // 故双源保留、不盲删。真正的浪费在无消费者时：全应用只有导航栏
+        // （自定义/默认底栏与侧栏）采样这份 hazeState，进详情/搜索/设置、
+        // 键盘弹出、导航滚走后，壁纸源仍在每帧把整屏图层录进 GraphicsLayer
+        // （播放页也照录）。改成消费者在场才注册源：导航出现同帧注册
+        // （进入动画第一帧就有模糊，与原来一致），消失后多留 500ms 覆盖
+        // 滑出动画再注销，观感不变、闲时零录制。
+        val navConsumerVisible = showNav && !(customNav && navScrolledAway && page == Page.Tabs)
+        var hazeExiting by remember { mutableStateOf(false) }
+        var navWasVisible by remember { mutableStateOf(navConsumerVisible) }
+        LaunchedEffect(navConsumerVisible) {
+            if (navConsumerVisible) {
+                navWasVisible = true
+                hazeExiting = false
+            } else if (navWasVisible) {
+                // 只在真发生过「可见→消失」时保留退出动画那一段，
+                // 冷启动本就无导航时不误开
+                navWasVisible = false
+                hazeExiting = true
+                kotlinx.coroutines.delay(500)
+                hazeExiting = false
+            }
+        }
+        val hazeSourceState = if (navConsumerVisible || hazeExiting) hazeState else null
         // 系统转场的 96dp 位移（按当前密度换算）
         val detailSystemOffsetPx = with(LocalDensity.current) { 96.dp.roundToPx() }
         // 分场景动画：详情 / 设置子页 / 其余二级页各选各的，默认与原来一致
@@ -717,7 +788,7 @@ fun MobileRoot() {
         // 不再每页各挂一份随动画滑动叠化（切换割裂、亮度叠加的来源）
         WallpaperBackground(
             Modifier.fillMaxSize(),
-            hazeState = hazeState,
+            hazeState = hazeSourceState,
         ) {
         AnimatedContent(
             targetState = page,
@@ -747,7 +818,7 @@ fun MobileRoot() {
                     Modifier
                         .fillMaxSize()
                         .nestedScroll(navScrollConnection)
-                        .hazeSource(hazeState),
+                        .then(if (hazeSourceState != null) Modifier.hazeSource(hazeSourceState) else Modifier),
                 ) {
                     Box(Modifier.weight(1f)) {
                         AnimatedContent(
@@ -1105,6 +1176,8 @@ fun MobileRoot() {
             }
 
             Page.SourceFolder -> Box(Modifier.fillMaxSize()) {
+                // 状态只在文件夹页分支收集，根部不再为它提前建 VM
+                val browseState by browseVm.state.collectAsStateWithLifecycle()
                 com.github.tvbox.osc.mobile.ui.search.FolderBrowseScreen(
                     state = browseState,
                     onBack = {
@@ -1128,7 +1201,7 @@ fun MobileRoot() {
                     Modifier
                         .fillMaxSize()
                         .padding(start = railInset, end = railEndInset)
-                        .hazeSource(hazeState),
+                        .then(if (hazeSourceState != null) Modifier.hazeSource(hazeSourceState) else Modifier),
                 ) {
                     com.github.tvbox.osc.mobile.ui.library.FavoriteScreen(
                         vm = libraryVm,
@@ -1143,7 +1216,7 @@ fun MobileRoot() {
                         Modifier
                             .fillMaxSize()
                             .padding(start = railInset, end = railEndInset)
-                            .hazeSource(hazeState),
+                            .then(if (hazeSourceState != null) Modifier.hazeSource(hazeSourceState) else Modifier),
                     ) {
                         com.github.tvbox.osc.mobile.ui.library.HistoryScreen(
                             vm = libraryVm,
@@ -1352,6 +1425,7 @@ fun MobileRoot() {
                 enter = slideInHorizontally(AppMotion.spec()) { it },
                 exit = slideOutHorizontally(AppMotion.spec()) { it },
             ) {
+                val vodLinkState by vodLinkVm.state.collectAsStateWithLifecycle()
                 com.github.tvbox.osc.mobile.ui.detail.VodLinkCategoryScreen(
                     state = vodLinkState,
                     onBack = {

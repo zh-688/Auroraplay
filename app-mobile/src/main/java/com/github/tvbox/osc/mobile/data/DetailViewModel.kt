@@ -607,6 +607,12 @@ class DetailViewModel : ViewModel() {
         _state.update { it.copy(episodeIndex = episodeIndex, resolving = true) }
         playJob = viewModelScope.launch {
             try {
+                // OkHttp 客户端懒建后，本地配置/直链集可能没发过任何请求就直达
+                // 播放：起播前确保媒体客户端已建并注入 Exo（代理/DNS/宽松证书
+                // 口径），别让播放器退回裸客户端。已建时只是读一个 volatile 标志。
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { com.github.tvbox.osc.util.OkGoHelper.getItvClient() }
+                }
                 // 续播：只有要起的这一集正好是进页面时从 Room 恢复的那一集，才带起播定位，
                 // 用一次即清，手动切集不会带着旧进度。
                 val resumeAt = if (pendingResumeSource == current.sourceIndex && pendingResumeEpisode == episodeIndex) {

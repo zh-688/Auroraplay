@@ -51,7 +51,7 @@ public class Proxy {
             String type = params.get("type");
             url = URLDecoder.decode(url,"UTF-8");
 
-            OkHttpClient client = OkGoHelper.ItvClient;
+            OkHttpClient client = OkGoHelper.getItvClient();
             assert type != null;
             if (type.equals("m3u8")) {
                 Request request = buildRequest(url, params);
@@ -98,7 +98,7 @@ public class Proxy {
             String url = params.get("url");
             url = URLDecoder.decode(url,"UTF-8");
 
-            OkHttpClient client = OkGoHelper.ItvClient;
+            OkHttpClient client = OkGoHelper.getItvClient();
             String redirectUrl = getRedirectedUrl(url);
 //                LOG.i("echo-url"+redirectUrl);
 
@@ -326,7 +326,7 @@ public class Proxy {
                 .url(url)
                 .build();
 
-        OkHttpClient client = OkGoHelper.ItvClient;
+        OkHttpClient client = OkGoHelper.getItvClient();
         try (Response response = client.newCall(request).execute()) {
             if (response.isSuccessful()) {
                 return com.github.catvod.net.OkHttp.readStringCapped(response.body()); // 获取 m3u8 文件内容

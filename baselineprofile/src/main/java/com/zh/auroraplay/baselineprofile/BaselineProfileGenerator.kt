@@ -5,7 +5,6 @@ import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,6 +18,13 @@ import org.junit.runner.RunWith
  *
  * 采集时目标包是插件派生的 nonMinifiedRelease（未混淆），与正式包同包名
  * com.zh.auroraplay、同签名覆盖安装，数据保留；生成结束后需重装正式包。
+ *
+ * 注意：包内现存的 baseline-prof.txt / startup-prof.txt 是 2026-12-26
+ * 采集的，之后已有一百五十余个提交（Python 3.13、minSdk 35、播放器复用
+ * 等），热路径早就变了，旧 profile 只能算聊胜于无。重采必须连真机跑
+ * （Android 13+ 免 root，手机/平板均可），VM 与 CI 都采不了；完整步骤见
+ * docs/开发构建与发布.md「重采 Baseline / Startup Profile」一节。
+ * 代码改动攒一批后重采一次即可，不必每批都采。
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -69,9 +75,22 @@ class BaselineProfileGenerator {
         device.waitForIdle()
     }
 
-    /** 等首页顶栏出现（搜索图标是首页固定元素），最多等 10 秒。 */
+    /**
+     * 等首页就绪，最多 10 秒。锚点取「搜索/设置/首页」任一：
+     * 搜索入口可被顶部快捷入口配置收进「更多」，只等它会在那种配置下
+     * 白等满 10 秒；底部导航的「设置/首页」描述恒在（除非用户把它们
+     * 从导航里隐藏，那时退回等搜索）。等不到也不让整轮采集失败，
+     * 固定等一小会儿让首帧与首页快照画完即可。
+     */
     private fun MacrobenchmarkScope.waitHomeReady() {
-        device.wait(Until.hasObject(By.desc("搜索")), 10_000)
+        val deadline = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < deadline) {
+            val ready = listOf("搜索", "设置", "首页").any { desc ->
+                device.findObject(By.desc(desc)) != null
+            }
+            if (ready) break
+            Thread.sleep(200)
+        }
         device.waitForIdle()
     }
 

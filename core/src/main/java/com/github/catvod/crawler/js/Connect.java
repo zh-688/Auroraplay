@@ -174,7 +174,8 @@ public class Connect {
     }
 
     private static void cancelDefaultClient(Object tag) {
-        OkHttpClient defaultClient = OkGoHelper.getDefaultClient();
+        // 只看不建：客户端还没建说明没发过请求，为取消而建是白付
+        OkHttpClient defaultClient = OkGoHelper.peekDefaultClient();
         if (defaultClient == null || tag == null) return;
         for (Call call : defaultClient.dispatcher().queuedCalls()) {
             if (tag.equals(call.request().tag())) {

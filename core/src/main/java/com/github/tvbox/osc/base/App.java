@@ -37,8 +37,8 @@ public class App extends Application {
         DiagnosticLogger.init(this);
         initParams();
         onPreferencesReady();
-        // OKGo
-        OkGoHelper.init(); //台标获取
+        // OkHttp 客户端懒建：冷启动不建，首次发请求/取图/播放时才建（见 OkGoHelper）
+        OkGoHelper.init();
         // 初始化Web服务器
         ControlManager.init(this);
         //初始化数据库

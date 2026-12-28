@@ -78,14 +78,20 @@ public class OkGoHelper {
         return proxyAuthenticator;
     }
 
-    public static synchronized void setProxyList(List<ProxyRule> proxyRules) {
+    public static void setProxyList(List<ProxyRule> proxyRules) {
+        // 不占 OkGoHelper 类锁：懒建时 OkHttp.client() 持自己的锁等 ensureClients，
+        // 这里再持类锁等 OkHttp.reset() 会互等。选择器内部是 CopyOnWriteArrayList
+        // 且 clear/addAll 自带同步，裸调用安全；还没建客户端时规则先存选择器，
+        // 首次建客户端直接带上。
         proxySelector().clear();
         if (proxyRules != null && !proxyRules.isEmpty()) proxySelector().addAll(proxyRules);
         com.github.catvod.net.OkHttp.reset();
     }
 
     static void initExoOkHttpClient() {
-        OkHttpClient base = getDefaultClient();
+        // 只从 buildClients 调，此时 defaultClient 已赋值；读字段而非 getter，
+        // 免得 ensureClients 在类锁内重入递归
+        OkHttpClient base = defaultClient;
         OkHttpClient.Builder builder = base != null ? base.newBuilder() : new OkHttpClient.Builder();
         Interceptor loggingInterceptor = debugLoggingInterceptor("OkExoPlayer");
         builder.addInterceptor(loggingInterceptor);
@@ -195,7 +201,10 @@ public class OkGoHelper {
         Interceptor loggingInterceptor = debugLoggingInterceptor("OkExoPlayer");
         builder.addInterceptor(loggingInterceptor);
         // 证书严格校验(配置/源站/DoH 流量);媒体宽松只在 initExoOkHttpClient
-        builder.cache(new Cache(new File(App.getInstance().getCacheDir().getAbsolutePath(), "dohcache"), 100 * 1024 * 1024));
+        // App 还没起来（极早期取用）时不挂磁盘缓存，别 NPE 把懒建打死
+        if (App.getInstance() != null) {
+            builder.cache(new Cache(new File(App.getInstance().getCacheDir().getAbsolutePath(), "dohcache"), 100 * 1024 * 1024));
+        }
         OkHttpClient dohClient = builder.build();
         String dohUrl = getDohUrl(Hawk.get(HawkConfig.DOH_URL, 0));
 //        if (!dohUrl.isEmpty()) is_doh = true;
@@ -226,7 +235,10 @@ public class OkGoHelper {
                 return Collections.singletonList(InetAddress.getByName(hostname));
             }
             else {
-                Dns dns = dnsOverHttps != null ? dnsOverHttps : Dns.SYSTEM;
+                // 懒建后首次解析可能发生在客户端建成之前（如 catvod OkHttp 的
+                // 兜底客户端）：先确保 DoH 已建，别静默退回系统 DNS 绕过 DoH 设置
+                DnsOverHttps doh = dnsOverHttps();
+                Dns dns = doh != null ? doh : Dns.SYSTEM;
                 return  dns.lookup(hostname);
             }
         }
@@ -289,25 +301,62 @@ public class OkGoHelper {
     static OkHttpClient defaultClient = null;
     static OkHttpClient noRedirectClient = null;
 
+    // 客户端懒建（深层优化二批）：此前 App.onCreate 同步建 DoH（含磁盘缓存目录）、
+    // 默认、noRedirect、媒体（Itv）四个客户端，冷启动首帧前白付这笔钱——首页
+    // 快照先上屏时根本还没发请求。改成首次真正取用（发请求/封面/播放/代理）时
+    // 一次建齐，之后与原来完全一致（同一批客户端、同一连接池口径）。
+    // 代价只是首个请求多付一次建客户端的几毫秒，且发生在后台请求线程/取图线程，
+    // 不挡首帧。取消类路径用 peek* 只看不建，避免为取消而建。
+    private static volatile boolean clientsBuilt = false;
+
+    private static void ensureClients() {
+        if (clientsBuilt) return;
+        synchronized (OkGoHelper.class) {
+            if (clientsBuilt) return;
+            buildClients();
+            clientsBuilt = true;
+        }
+    }
+
+    /** 取默认客户端（未建先建，恒非空）。 */
     public static OkHttpClient getDefaultClient() {
+        ensureClients();
+        return defaultClient;
+    }
+
+    /** 只看不建：取消请求等路径用，没建过说明还没发过请求，无可取消。 */
+    public static OkHttpClient peekDefaultClient() {
         return defaultClient;
     }
 
     public static OkHttpClient getNoRedirectClient() {
+        ensureClients();
         return noRedirectClient;
     }
 
     public static OkHttpClient getItvClient() {
+        ensureClients();
         return ItvClient;
     }
 
+    /** DoH 解析器（未建先建）；App 还没起来时返回 null，调用方退回系统 DNS。 */
+    public static DnsOverHttps dnsOverHttps() {
+        if (App.getInstance() == null) return dnsOverHttps;
+        ensureClients();
+        return dnsOverHttps;
+    }
+
+    /** 冷启动不再建客户端；保留入口只为标注懒建点，首次取用时才真建。 */
     public static void init() {
+    }
+
+    private static void buildClients() {
         initDnsOverHttps();
 
         OkHttpClient.Builder builder = new OkHttpClient.Builder();
         // 主连接池显式化：10 条空闲连接保活 5 分钟（默认 5 条）。封面墙/搜索多主机来回切时
         // 少重握手；noRedirect/媒体/源/py/封面客户端都从这里派生、共用这一个池。
-        // init/reloadDns 各建新池，换 DNS/代理后旧连接不被复用。
+        // buildClients/reloadDns 各建新池，换 DNS/代理后旧连接不被复用。
         builder.connectionPool(new ConnectionPool(10, 5, TimeUnit.MINUTES));
         Interceptor loggingInterceptor = debugLoggingInterceptor("OkGo");
 
@@ -336,37 +385,12 @@ public class OkGoHelper {
         initExoOkHttpClient();
     }
 
-    public static synchronized void reloadDns() {
-        initDnsOverHttps();
-
-        OkHttpClient.Builder builder = new OkHttpClient.Builder();
-        // 主连接池显式化：10 条空闲连接保活 5 分钟（默认 5 条）。封面墙/搜索多主机来回切时
-        // 少重握手；noRedirect/媒体/源/py/封面客户端都从这里派生、共用这一个池。
-        // init/reloadDns 各建新池，换 DNS/代理后旧连接不被复用。
-        builder.connectionPool(new ConnectionPool(10, 5, TimeUnit.MINUTES));
-        Interceptor loggingInterceptor = debugLoggingInterceptor("OkGo");
-
-        builder.addInterceptor(loggingInterceptor);
-
-        builder.readTimeout(DEFAULT_MILLISECONDS, TimeUnit.MILLISECONDS);
-        builder.writeTimeout(DEFAULT_MILLISECONDS, TimeUnit.MILLISECONDS);
-        builder.connectTimeout(DEFAULT_MILLISECONDS, TimeUnit.MILLISECONDS);
-
-        builder.dns(new CustomDns());
-        builder.proxySelector(proxySelector());
-        builder.proxyAuthenticator(proxyAuthenticator());
-        // 证书严格校验(配置/源站/DoH 流量);媒体宽松只在 initExoOkHttpClient
-
-
-        OkHttpClient okHttpClient = builder.build();
-
-        defaultClient = okHttpClient;
-
-        builder.followRedirects(false);
-        builder.followSslRedirects(false);
-        noRedirectClient = builder.build();
-
-        initExoOkHttpClient();
+    public static void reloadDns() {
+        // 还没建过就不用为改设置提前建：下次首次取用时按新 Hawk 值建即可。
+        // reset 放类锁外，理由同 setProxyList（防与 OkHttp.client() 互等）
+        synchronized (OkGoHelper.class) {
+            if (clientsBuilt) buildClients();
+        }
         Parser.resetHttpClient();
         com.github.catvod.net.OkHttp.resetClient();
     }
@@ -446,8 +470,7 @@ public class OkGoHelper {
                 urlBuilder.addQueryParameter(entry.getKey(), entry.getValue());
             }
             Request request = new Request.Builder().url(urlBuilder.build()).tag(tag).get().build();
-            OkHttpClient client = defaultClient != null ? defaultClient : new OkHttpClient();
-            return client.newCall(request);
+            return getDefaultClient().newCall(request);
         }
 
         /** 同步执行(原 OkGo 无参 execute);调用方负责关闭返回的 Response,须在后台线程调用。 */
@@ -526,8 +549,7 @@ public class OkGoHelper {
                 if (entry.getKey() != null && entry.getValue() != null) builder.header(entry.getKey(), entry.getValue());
             }
         }
-        OkHttpClient client = defaultClient != null ? defaultClient : new OkHttpClient();
-        return client.newCall(builder.build()).execute();
+        return getDefaultClient().newCall(builder.build()).execute();
     }
 
     /** 调试日志开关打开时记录方法/地址/状态码/耗时;关闭时直通,不再依赖 OkGo 的日志拦截器。 */
