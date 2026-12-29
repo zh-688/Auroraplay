@@ -7,6 +7,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.data.OnlineSubtitles
 import com.github.tvbox.osc.mobile.data.SubtitlePrefs
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** 设置页「字幕」入口副标题：在线源开启数 + 当前样式 */
@@ -40,9 +44,10 @@ fun subtitleSubtitle(): String =
         " · 字号 " + SubtitlePrefs.size + " · " + SubtitlePrefs.colorLabel()
 
 /**
- * 设置 → 字幕：在线字幕源、样式（字号/上移/颜色/描边）、主副延时。
+ * 设置 → 字幕：在线字幕源（折叠入口）、样式（字号/上移/颜色/描边）。
  * 与播放器字幕面板共用同一状态源 [SubtitlePrefs]，两边改完同步；
- * 选哪条字幕、副字幕选条、在线搜索添加仍在播放器里（跟着当前视频走）。
+ * 主副延时只在播放器里调（跟着当前视频走），这里不放；
+ * 选哪条字幕、副字幕选条、在线搜索添加也仍在播放器里。
  * 顶部粘性实时预览：主字幕在下、副字幕在上（85% 字号），边调边看。
  */
 @Composable
@@ -54,22 +59,43 @@ fun SubtitleSettingScreen(onBack: () -> Unit) {
         aside = { SubtitlePreview() },
         stickyAside = true,
     ) {
+        var sourcesExpanded by remember { mutableStateOf(false) }
+        var enabledKeys by remember {
+            mutableStateOf(OnlineSubtitles.sources.filter { OnlineSubtitles.enabled(it) }.map { it.key }.toSet())
+        }
         SettingsGroup(
             "在线字幕源",
-            footer = "共 4 个可直接用的源，关掉的不参与搜索。搜索添加、选主/副字幕在播放器字幕面板里。",
+            footer = "关掉的源不参与搜索。搜索添加、选主/副字幕和延时在播放器字幕面板里调。",
         ) {
-            OnlineSubtitles.sources.forEachIndexed { index, source ->
-                var on by remember(source.key) { mutableStateOf(OnlineSubtitles.enabled(source)) }
-                SettingsSwitchRow(
-                    title = source.name,
-                    subtitle = null,
-                    checked = on,
-                    onCheckedChange = {
-                        on = it
-                        OnlineSubtitles.setEnabled(source, it)
-                    },
-                    divider = index != OnlineSubtitles.sources.lastIndex,
-                )
+            val enabledNames = OnlineSubtitles.sources.filter { it.key in enabledKeys }.map { it.name }
+            SettingsRow(
+                title = "字幕源",
+                subtitle = if (enabledNames.isEmpty()) "全部关闭" else enabledNames.joinToString(" · "),
+                value = "已开启 " + enabledKeys.size + "/" + OnlineSubtitles.sources.size,
+                divider = sourcesExpanded,
+                onClick = { sourcesExpanded = !sourcesExpanded },
+                trailing = {
+                    Icon(
+                        if (sourcesExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = if (sourcesExpanded) "收起" else "展开",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+            )
+            if (sourcesExpanded) {
+                OnlineSubtitles.sources.forEachIndexed { index, source ->
+                    SettingsSwitchRow(
+                        title = source.name,
+                        subtitle = null,
+                        checked = source.key in enabledKeys,
+                        onCheckedChange = { on ->
+                            enabledKeys = if (on) enabledKeys + source.key else enabledKeys - source.key
+                            OnlineSubtitles.setEnabled(source, on)
+                        },
+                        divider = index != OnlineSubtitles.sources.lastIndex,
+                    )
+                }
             }
         }
         SettingsGroup("样式", footer = "副字幕样式跟随主字幕，字号为主字幕的 85%，叠在主字幕上方。") {
@@ -108,39 +134,7 @@ fun SubtitleSettingScreen(onBack: () -> Unit) {
                 divider = false,
             )
         }
-        SettingsGroup(
-            "延时",
-            footer = "正数延后、负数提前，步进 0.1 秒。这里改的是默认值，播放器里调完也会同步到这里；副字幕延时与主字幕分别控制。",
-        ) {
-            SettingsBlock(divider = false) {
-                SettingsSlider(
-                    title = "主字幕延时",
-                    valueLabel = formatSubtitleDelay(SubtitlePrefs.delayMs),
-                    value = SubtitlePrefs.delayMs / 1000f,
-                    range = -10f..10f,
-                    steps = 199,
-                    onValueChange = { SubtitlePrefs.setDelayMs(delaySliderMs(it)) },
-                )
-                SettingsSlider(
-                    title = "副字幕延时",
-                    valueLabel = formatSubtitleDelay(SubtitlePrefs.secondaryDelayMs),
-                    value = SubtitlePrefs.secondaryDelayMs / 1000f,
-                    range = -10f..10f,
-                    steps = 199,
-                    onValueChange = { SubtitlePrefs.setSecondaryDelayMs(delaySliderMs(it)) },
-                )
-            }
-        }
     }
-}
-
-private fun formatSubtitleDelay(ms: Long): String =
-    if (ms == 0L) "0s" else "%+.1fs".format(ms / 1000f)
-
-/** 延时滑条取值：步进 0.1s，零点附近吸附归零（与播放器面板同一规则） */
-private fun delaySliderMs(valueSeconds: Float): Long {
-    if (abs(valueSeconds) <= 0.12f) return 0L
-    return (kotlin.math.round(valueSeconds * 10f).toLong() * 100L).coerceIn(-10_000L, 10_000L)
 }
 
 /** 粘性实时预览：深色画面上主/副字幕按当前字号、颜色、描边、上移实时画 */
