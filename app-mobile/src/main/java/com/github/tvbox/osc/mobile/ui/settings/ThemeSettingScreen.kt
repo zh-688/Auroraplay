@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -44,7 +43,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Share
@@ -57,12 +55,9 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -100,7 +95,6 @@ import com.github.tvbox.osc.mobile.ui.component.HueStops
 import com.github.tvbox.osc.mobile.ui.theme.AccentPresets
 import com.github.tvbox.osc.mobile.ui.theme.CornerStyle
 import com.github.tvbox.osc.mobile.ui.theme.DarkStyle
-import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.MotionScene
 import com.github.tvbox.osc.mobile.ui.theme.MotionSpeed
 import com.github.tvbox.osc.mobile.ui.theme.SceneMotion
@@ -108,7 +102,6 @@ import com.github.tvbox.osc.mobile.ui.theme.ThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.ThemeMode
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
 import com.github.tvbox.osc.mobile.ui.theme.accentTones
-import com.github.tvbox.osc.mobile.ui.theme.themedShape
 import com.github.tvbox.osc.mobile.ui.theme.toHexColor
 import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
@@ -134,7 +127,7 @@ private enum class ThemeSection { Hub, Appearance, Color, Layout, Motion, HomeTo
 
 /**
  * 主题与外观：枢纽（界面与外观 / 配色 / 字号与间距 / 动效与反馈 / 分享主题）+ 二级页。
- * 所有改动即时生效，枢纽与宽屏二级页的预览卡同步展示。
+ * 所有改动即时生效；字号与间距、界面透明度二级页有各自的专用实时预览。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -166,25 +159,11 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         section = ThemeSection.Hub
     }
     val accentLabel = if (dynamicOn) "壁纸取色" else AccentPresets.nameOf(config.accent) ?: config.accent.toHexColor()
-    // 宽屏二级页也留预览（左栏），竖屏二级页不顶着预览、直接是细项
-    val previewAside: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? =
-        if (settingsWide()) {
-            {
-                Spacer(Modifier.height(8.dp))
-                ThemePreviewCard()
-            }
-        } else null
-
     when (section) {
         ThemeSection.Hub -> SettingsPage(
             title = "主题与外观",
             onBack = onBack,
             actions = { SettingsTopAction("恢复默认", onClick = { showReset = true }) },
-            // 宽屏：预览固定在左栏，右边改什么左边立刻看到；竖屏仍在最上面
-            aside = {
-                Spacer(Modifier.height(8.dp))
-                ThemePreviewCard()
-            },
             scrollState = hubScrollState,
         ) {
             SettingsGroup("外观") {
@@ -254,7 +233,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         ThemeSection.Appearance -> SettingsPage(
             title = "外观模式",
             onBack = { section = ThemeSection.Hub },
-            aside = previewAside,
         ) {
         SettingsGroup("外观模式") {
             SettingsBlock(divider = config.mode != ThemeMode.LIGHT) {
@@ -276,7 +254,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         ThemeSection.Color -> SettingsPage(
             title = "配色",
             onBack = { section = ThemeSection.Hub },
-            aside = previewAside,
         ) {
         SettingsGroup("强调色") {
             SettingsSwitchRow(
@@ -452,7 +429,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         ThemeSection.Motion -> SettingsPage(
             title = "动效与反馈",
             onBack = { section = ThemeSection.Hub },
-            aside = previewAside,
         ) {
         SettingsGroup("动效与反馈", footer = "各场景可单独选动画，点开一次选完；速度关掉时全部无动画。") {
             SettingsBlock(title = "界面切换速度", hint = "页面、面板和标签页的切换速度") {
@@ -509,7 +485,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         ThemeSection.HomeTop -> SettingsPage(
             title = "首页右上角",
             onBack = { section = ThemeSection.Hub },
-            aside = previewAside,
         ) {
         SettingsGroup(
             "按钮",
@@ -636,7 +611,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         ThemeSection.Share -> SettingsPage(
             title = "分享主题",
             onBack = { section = ThemeSection.Hub },
-            aside = previewAside,
         ) {
         SettingsGroup("分享主题", footer = "把当前配置复制成主题代码发给别人，或导入别人的主题。") {
             SettingsRow(
@@ -764,123 +738,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                 },
                 dismissButton = { TextButton(onClick = { showReset = false }) { Text("取消") } },
             )
-}
-
-/**
- * 预览卡：海报、标签、按钮、开关、进度条和底栏，所有选项改动在这里即时可见。
- * 页面本体透壁纸，预览框内部恢复原主题配色，看到的才是主题本身的样子。
- */
-@Composable
-private fun ThemePreviewCard() {
-    com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay {
-        ThemePreviewCardContent()
-    }
-}
-
-@Composable
-private fun ThemePreviewCardContent() {
-    val scheme = MaterialTheme.colorScheme
-    val config = LocalThemeConfig.current
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(themedShape(AppRadius.Md))
-            .background(scheme.surfaceContainer)
-            .border(AppStroke, settingsBorder(), themedShape(AppRadius.Md))
-            .padding(16.dp),
-    ) {
-        Text("预览", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("正在热播", "新番", "纪录片").forEachIndexed { index, name ->
-                Column(Modifier.weight(1f)) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(0.75f)
-                            .clip(themedShape(AppRadius.Sm))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(scheme.primaryContainer, scheme.primary.copy(alpha = 0.55f + index * 0.15f)),
-                                ),
-                            ),
-                        contentAlignment = Alignment.BottomEnd,
-                    ) {
-                        if (index == 0) {
-                            Text(
-                                "更新至 12 集",
-                                fontSize = AppType.Caption,
-                                color = Color.White,
-                                modifier = Modifier
-                                    .padding(4.dp)
-                                    .clip(RoundedCornerShape(AppRadius.Sm))
-                                    .background(Color.Black.copy(alpha = 0.4f))
-                                    .padding(horizontal = 4.dp, vertical = 1.dp),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(name, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.onSurface, maxLines = 1)
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PreviewChip("全部", selected = true)
-            PreviewChip("电影", selected = false)
-            PreviewChip("剧集", selected = false)
-            Spacer(Modifier.weight(1f))
-            Switch(checked = true, onCheckedChange = null)
-        }
-        Spacer(Modifier.height(12.dp))
-        LinearProgressIndicator(progress = { 0.62f }, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = {}) {
-                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(AppIcon.Sm))
-                Spacer(Modifier.width(4.dp))
-                Text("立即播放")
-            }
-            Spacer(Modifier.width(12.dp))
-            // 迷你底栏
-            Row(
-                Modifier
-                    .weight(1f)
-                    .height(44.dp)
-                    .clip(themedShape(AppRadius.Lg))
-                    .background(scheme.surfaceVariant)
-                    .border(AppStroke, scheme.outlineVariant, themedShape(AppRadius.Lg)),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                listOf(Icons.Rounded.Home to "首页", Icons.Rounded.Favorite to "收藏", Icons.Rounded.Settings to "设置")
-                    .forEachIndexed { index, (icon, label) ->
-                        val tint = if (index == 0) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(icon, null, tint = tint, modifier = Modifier.size(AppIcon.Sm))
-                            if (config.navLabels) {
-                                Text(label, fontSize = AppType.Caption, lineHeight = 10.sp, color = tint)
-                            }
-                        }
-                    }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PreviewChip(text: String, selected: Boolean) {
-    val scheme = MaterialTheme.colorScheme
-    Text(
-        text,
-        fontSize = AppType.BodySmall,
-        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
-        modifier = Modifier
-            .clip(RoundedCornerShape(AppRadius.Pill))
-            .background(if (selected) scheme.primary else scheme.surfaceVariant)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
