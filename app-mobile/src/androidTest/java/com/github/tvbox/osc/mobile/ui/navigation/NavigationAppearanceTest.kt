@@ -61,11 +61,9 @@ import com.github.tvbox.osc.mobile.ui.theme.NavColorMode
 import com.github.tvbox.osc.mobile.ui.theme.NavColors
 import com.github.tvbox.osc.mobile.ui.theme.NavItemOverride
 import com.github.tvbox.osc.mobile.ui.theme.NavLabels
-import com.github.tvbox.osc.mobile.ui.theme.NavLayout
 import com.github.tvbox.osc.mobile.ui.theme.NavMaterial
 import com.github.tvbox.osc.mobile.ui.theme.NavMotion
 import com.github.tvbox.osc.mobile.ui.theme.NavigationConfig
-import com.github.tvbox.osc.mobile.ui.theme.NavigationPreset
 import com.github.tvbox.osc.mobile.ui.theme.ThemeCodec
 import com.github.tvbox.osc.mobile.ui.theme.ThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.ThemeMode
@@ -156,32 +154,6 @@ class NavigationAppearanceTest {
         compose.onNodeWithText("首页").assertIsDisplayed()
         compose.onNodeWithContentDescription("频道").performClick().assertIsSelected()
         saveScreenshot("navigation-large-font.png")
-    }
-
-    @Test fun allSevenPresetCardsApplyAndPersistTheirOwnLayouts() {
-        showSettings(NavigationConfig())
-        val expected = listOf(
-            Triple(NavigationPreset.CLASSIC, NavLayout.FLOATING, NavMaterial.FROSTED),
-            Triple(NavigationPreset.LIQUID, NavLayout.CAPSULE, NavMaterial.LIQUID),
-            Triple(NavigationPreset.FLAT, NavLayout.DOCKED, NavMaterial.SOLID),
-            Triple(NavigationPreset.COMPACT, NavLayout.CAPSULE, NavMaterial.FROSTED),
-            Triple(NavigationPreset.EXPAND, NavLayout.CAPSULE, NavMaterial.LIQUID),
-            Triple(NavigationPreset.ISLANDS, NavLayout.ISLANDS, NavMaterial.FROSTED),
-            Triple(NavigationPreset.SPLIT, NavLayout.SPLIT, NavMaterial.LIQUID),
-        )
-        expected.forEach { (preset, layout, material) ->
-            compose.onNodeWithTag("navPreset-" + preset.name).performScrollTo().performClick()
-            compose.runOnIdle {
-                val active = ThemeState.config.value.navigation
-                assertTrue(active.enabled)
-                assertEquals(layout, active.layout)
-                assertEquals(material, active.material)
-                assertEquals(active, persistedNavigation())
-            }
-        }
-        compose.onNodeWithTag("navPreset-LIQUID").performScrollTo().performClick()
-        compose.onNodeWithTag("navSettingsPreview").assertIsDisplayed()
-        saveScreenshot("navigation-settings-liquid.png")
     }
 
     @Test fun glassSliderPersistsAndUndoRestoresTheOpeningConfiguration() {

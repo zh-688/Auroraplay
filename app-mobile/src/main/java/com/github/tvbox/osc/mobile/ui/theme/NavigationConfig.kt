@@ -203,8 +203,16 @@ fun normalizeNavigation(config: NavigationConfig): NavigationConfig {
 
 /** Missing navigation data must preserve the user's pre-customization appearance. */
 internal fun legacyNavigationConfig(labels: Boolean): NavigationConfig =
-    NavigationConfig().withPreset(NavigationPreset.CLASSIC)
-        .copy(enabled = false, labels = if (labels) NavLabels.ALWAYS else NavLabels.NEVER)
+    NavigationConfig(
+        enabled = false,
+        layout = NavLayout.FLOATING,
+        material = NavMaterial.FROSTED,
+        labels = if (labels) NavLabels.ALWAYS else NavLabels.NEVER,
+        heightDp = 56,
+        sideMarginDp = 28,
+        indicator = NavIndicator.NONE,
+        glass = NavGlass(frost = 0.65f),
+    )
 
 internal fun normalizeNavigationPresets(presets: List<SavedNavigationPreset>): List<SavedNavigationPreset> =
     presets.asSequence().mapNotNull { preset ->
@@ -228,35 +236,4 @@ internal fun savedNavigationPresets(
     val id = previous?.id ?: navigationKey(newId) ?: return null
     val updated = SavedNavigationPreset(id, cleanName, normalizeNavigation(config))
     return listOf(updated) + current.filterNot { it.id == id }
-}
-
-enum class NavigationPreset(val label: String, val description: String) {
-    CLASSIC("经典磨砂", "柔和磨砂与熟悉的图文排列"),
-    LIQUID("液态玻璃", "通透胶囊与流动选中镜片"),
-    FLAT("简洁通栏", "干净底色，清晰直接"),
-    COMPACT("紧凑悬浮", "轻巧图标，给内容更多空间"),
-    EXPAND("标签展开", "选中时展开当前页面名称"),
-    ISLANDS("分离按钮", "各自独立的圆润入口"),
-    SPLIT("分体导航", "主导航与独立快捷操作"),
-}
-
-/** Applying an appearance preset retains the user's destinations and startup preference. */
-fun NavigationConfig.withPreset(preset: NavigationPreset): NavigationConfig {
-    val base = NavigationConfig(enabled = true, optionalItems = optionalItems, order = order, hidden = hidden, overflow = overflow,
-        itemOverrides = itemOverrides, startupKey = startupKey, quickAction = quickAction)
-    return when (preset) {
-        NavigationPreset.CLASSIC -> base.copy(layout = NavLayout.FLOATING, material = NavMaterial.FROSTED,
-            heightDp = 56, sideMarginDp = 28, indicator = NavIndicator.NONE, glass = NavGlass(frost = 0.65f))
-        NavigationPreset.LIQUID -> base
-        NavigationPreset.FLAT -> base.copy(layout = NavLayout.DOCKED, material = NavMaterial.SOLID,
-            heightDp = 64, bottomGapDp = 0, sideMarginDp = 0, indicator = NavIndicator.PILL, glass = NavGlass(shadow = 0f))
-        NavigationPreset.COMPACT -> base.copy(labels = NavLabels.NEVER, heightDp = 52, widthPercent = 82,
-            material = NavMaterial.FROSTED, indicator = NavIndicator.CIRCLE)
-        NavigationPreset.EXPAND -> base.copy(labels = NavLabels.SELECTED, horizontalLabels = true,
-            expandSelected = true, indicator = NavIndicator.PILL)
-        NavigationPreset.ISLANDS -> base.copy(layout = NavLayout.ISLANDS, labels = NavLabels.NEVER,
-            heightDp = 56, itemGapDp = 8, indicator = NavIndicator.CIRCLE, material = NavMaterial.FROSTED)
-        NavigationPreset.SPLIT -> base.copy(layout = NavLayout.SPLIT, labels = NavLabels.NEVER,
-            heightDp = 56, indicator = NavIndicator.PILL)
-    }
 }

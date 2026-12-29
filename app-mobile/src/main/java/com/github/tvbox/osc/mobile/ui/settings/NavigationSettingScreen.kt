@@ -48,7 +48,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CropFree
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -112,20 +111,17 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperLayer
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
 import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import com.github.tvbox.osc.mobile.ui.theme.LocalAccentTones
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.NavLayout
 import com.github.tvbox.osc.mobile.ui.theme.NavigationConfig
 import com.github.tvbox.osc.mobile.ui.theme.NavigationCodec
-import com.github.tvbox.osc.mobile.ui.theme.NavigationPreset
 import com.github.tvbox.osc.mobile.ui.theme.ThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.ThemeMode
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
 import com.github.tvbox.osc.mobile.ui.theme.legacyNavigationConfig
 import com.github.tvbox.osc.mobile.ui.theme.isDark
-import com.github.tvbox.osc.mobile.ui.theme.withPreset
 import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenu
 import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenuItem
 import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
@@ -360,9 +356,6 @@ private fun NavigationRoot(
             modifier = Modifier.testTag("navEnable"),
         )
     }
-
-    NavigationPresetSection(c, items)
-
 
     SettingsGroup("导航栏定制") {
         val sections = listOf(NavSection.ITEMS, NavSection.LAYOUT, NavSection.ICONS, NavSection.GLASS, NavSection.COLORS)
@@ -646,83 +639,6 @@ private fun PreviewBackdrop(dark: Boolean) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun NavigationPresetSection(c: NavigationConfig, items: List<NavigationItem>) {
-    SettingsGroupTitle("快速套用")
-    NavigationPreset.entries.chunked(2).forEach { row ->
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { preset ->
-                val selected = c.enabled && c == c.withPreset(preset)
-                val shape = RoundedCornerShape(AppRadius.Md)
-                val accent = settingsAccent()
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .clip(shape)
-                        .background(settingsIdleFill())
-                        .border(if (selected) 1.5.dp else 1.dp, if (selected) accent else settingsBorder(), shape)
-                        .testTag("navPreset-" + preset.name)
-                        .clickable { changeNav { it.withPreset(preset) } }
-                        .padding(8.dp),
-                ) {
-                    PresetSketch(preset, c, items)
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            preset.label,
-                            fontSize = AppType.BodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (selected) Icon(Icons.Rounded.CheckCircle, "正在使用", tint = accent, modifier = Modifier.size(14.dp))
-                    }
-                    Text(
-                        preset.description,
-                        fontSize = AppType.Caption,
-                        lineHeight = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-            }
-            if (row.size == 1) Spacer(Modifier.weight(1f))
-        }
-    }
-    SettingsFootnote("整套外观一步切换；导航项目、配色和我的预设不受影响。")
-}
-
-@Composable
-private fun PresetSketch(preset: NavigationPreset, config: NavigationConfig, items: List<NavigationItem>) {
-    // 预设小图就是真实导航栏缩略渲染：套用该预设的配置 + 当前导航项目，整体等比缩小
-    val accent = MaterialTheme.colorScheme.primary
-    val haze = rememberHazeState()
-    Box(
-        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(AppRadius.Sm))
-            .background(Brush.linearGradient(listOf(accent.copy(alpha = .12f), accent.copy(alpha = .025f)))),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.matchParentSize().hazeSource(haze))
-        SharedNavigationBar(
-            items = items,
-            selectedKey = items.firstOrNull { it.action == null }?.key ?: "home",
-            config = config.withPreset(preset).copy(enabled = true),
-            hazeState = haze,
-            onSelect = {},
-            preview = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = 0.72f
-                    scaleY = 0.72f
-                    transformOrigin = TransformOrigin(0.5f, 0.5f)
-                },
-        )
     }
 }
 
