@@ -139,7 +139,9 @@ class HomeViewModel : ViewModel() {
     private var sourcesReady = false
     /** 当前屏幕上铺的是哪个快照（接口|站源），loadHome 据此决定接着用还是重置 */
     private var shownSnapshot: String? = null
-    private var snapshotSaveJob: Job? = null
+    /** 快照落盘防抖按接口|站源分开：切走后新接口的保存不能取消上一个接口还没落盘的快照，
+     *  否则那个接口的快照一直旧，每次切回来都走可见再验证刷新（本地包天天用所以新鲜、切回不刷）。 */
+    private val snapshotSaveJobs = HashMap<String, Job>()
     private var staleNoticeShown = false
 
     /** 分区预览的加载任务；换源时取消，避免旧源的结果写进新源 */
@@ -931,11 +933,13 @@ class HomeViewModel : ViewModel() {
             recommend = recommend.toList(),
             feeds = feeds,
         )
-        snapshotSaveJob?.cancel()
-        snapshotSaveJob = snapshotIo.launch {
+        val saveKey = snapshotIdOf(snapshot.apiUrl, snapshot.sourceKey)
+        snapshotSaveJobs.remove(saveKey)?.cancel()
+        snapshotSaveJobs[saveKey] = snapshotIo.launch {
             delay(1500)
             runCatching { HomeSnapshotStore.write(snapshot) }
                 .onFailure { android.util.Log.w("HomeVM", "snapshot save failed", it) }
+            snapshotSaveJobs.remove(saveKey)
         }
     }
 
@@ -1073,7 +1077,7 @@ class HomeViewModel : ViewModel() {
                         it.copy(
                             listPhase = LoadPhase.Ready,
                             listMessage = "",
-                            items = mapped,
+                            items = if (mapped == it.items) it.items else mapped,
                             sourceStyle = listStyle(mapped),
                             page = 1,
                             pageCount = maxOf(stale.pageCount, 1),
@@ -1103,7 +1107,8 @@ class HomeViewModel : ViewModel() {
             }
         } else if (keepWhileRefreshing) {
             // 下拉刷新已有自己的指示器；切分类/筛选靠 listSwitching 显示顶部小指示+网格变淡
-            _state.update { it.copy(listSwitching = !it.refreshing) }
+            // 快照再验证是后台换新，不亮刷新指示；用户主动切分类/筛选才亮
+            _state.update { it.copy(listSwitching = !it.refreshing && !revalidatingSnapshot) }
         }
 
         // 精选直接用首页带的推荐，没有分页
@@ -1113,7 +1118,8 @@ class HomeViewModel : ViewModel() {
             _state.update {
                 it.copy(
                     listPhase = if (mapped.isEmpty()) LoadPhase.Empty else LoadPhase.Ready,
-                    items = mapped,
+                    // 内容没变就不换列表：网格不重建，封面不重新请求
+                    items = if (mapped == it.items) it.items else mapped,
                     sourceStyle = listStyle(mapped),
                     page = 1,
                     pageCount = 1,
@@ -1228,7 +1234,8 @@ class HomeViewModel : ViewModel() {
             _state.update {
                 it.copy(
                     listPhase = if (feed.videos.isEmpty()) LoadPhase.Empty else LoadPhase.Ready,
-                    items = mapped,
+                    // 再验证回来内容和快照一模一样就不换列表：不闪，封面不重新请求跑流量
+                    items = if (mapped == it.items) it.items else mapped,
                     sourceStyle = listStyle(mapped),
                     page = feed.page,
                     pageCount = maxOf(feed.pageCount, 1),
