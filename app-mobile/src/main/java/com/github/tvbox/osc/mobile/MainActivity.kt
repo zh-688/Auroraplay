@@ -50,6 +50,11 @@ class MainActivity : ComponentActivity(), MediaInfoProvider {
     private var uiMounted = false
     private var registeredWithAppManager = false
 
+    // targetSdk 37：当前接口是局域网地址时启动后申请一次；拒绝不挡日常使用，接口页切换时还会再问
+    private val localNetworkPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) AppToast.show(this, "未授予局域网权限，局域网接口可能无法访问")
+    }
+
     private val saveReport = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         val failure = ReleaseIntegrity.startupFailure
         if (uri != null && failure != null) exportStartupReport(failure, uri)
@@ -182,7 +187,17 @@ class MainActivity : ComponentActivity(), MediaInfoProvider {
         registeredWithAppManager = true
         // 内嵌界面挂载失败走启动诊断页，不静默黑屏
         runCatching { mountUi() }
-            .onSuccess { uiMounted = true }
+            .onSuccess {
+                uiMounted = true
+                val apiUrl = runCatching {
+                    com.orhanobut.hawk.Hawk.get<String>(com.github.tvbox.osc.util.HawkConfig.API_URL, "")
+                }.getOrNull()
+                if (com.github.tvbox.osc.mobile.ui.local.LocalNetworkPermission.needsRequest(this, apiUrl)) {
+                    localNetworkPermission.launch(
+                        com.github.tvbox.osc.mobile.ui.local.LocalNetworkPermission.PERMISSION,
+                    )
+                }
+            }
             .onFailure {
                 android.util.Log.e("MainActivity", "ui mount failed", it)
                 ReleaseIntegrity.rejectUi(it)

@@ -11,7 +11,7 @@ android {
     defaultConfig {
         // 与拾光正式包一致；采集设备需 Android 13+ 免 root（手机 17 / 平板 16 均可）
         minSdk 35
-        targetSdk 36
+        targetSdk 37
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 

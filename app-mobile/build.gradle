@@ -98,8 +98,8 @@ android {
     defaultConfig {
         missingDimensionStrategy 'playbackEngine', 'media3'
         applicationId 'com.zh.auroraplay'
-        // targetSdk 36 测试批（2026-12-26）：由 28 一次跨到 36 验证，37 的局域网权限单独一批；回滚 revert 本提交即可
-        targetSdk 36
+        // targetSdk 37（2026-12-29）：局域网权限按需申请（当前/新切换接口为局域网地址时才弹），本地服务只绑回环不受影响；回滚 revert 本提交即可
+        targetSdk 37
         versionName '1.0.0'
         versionCode buildVersionCode(versionName)
         multiDexEnabled true

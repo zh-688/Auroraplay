@@ -111,6 +111,7 @@ import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenuItem
 import com.github.tvbox.osc.mobile.ui.component.rememberReorderableLazyListState
 import com.github.tvbox.osc.mobile.ui.component.reorderDragHandle
 import com.github.tvbox.osc.mobile.ui.local.LocalConfig
+import com.github.tvbox.osc.mobile.ui.local.LocalNetworkPermission
 import com.github.tvbox.osc.mobile.ui.local.rememberLocalScriptMultiPicker
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -246,6 +247,24 @@ fun ApiConfigScreen(
             if (prompt.deniedMessage.isNotBlank()) AppToast.show(context, prompt.deniedMessage)
         }
     }
+    // targetSdk 37 局域网权限：切换/保存局域网接口时才申请，授权或拒绝后都继续原操作
+    var pendingLanAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val localNetworkLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val action = pendingLanAction.also { pendingLanAction = null }
+        if (!granted) AppToast.show(context, "未授予局域网权限，该接口可能无法访问")
+        action?.invoke()
+    }
+    fun withLocalNetworkPermission(url: String, action: () -> Unit) {
+        if (LocalNetworkPermission.needsRequest(context, url)) {
+            pendingLanAction = action
+            localNetworkLauncher.launch(LocalNetworkPermission.PERMISSION)
+        } else {
+            action()
+        }
+    }
+
     val pickLocalScripts = rememberLocalScriptMultiPicker { uris ->
         vm.importLocalScripts(activity, uris) { count ->
             if (count > 0) onApplied()
@@ -339,13 +358,14 @@ fun ApiConfigScreen(
                                     AppToast.show(context, msg)
                                 }
                             }
+                            val selectWithLan = { withLocalNetworkPermission(line.url) { select() } }
                             if (LocalScriptSourceStore.needsAllFilesAccess(context, line.url)) {
                                 withStoragePermission(
                                     message = "这个本地接口在共享存储里，需要先开启「所有文件访问」权限才能读取。开启后会自动切换到「${line.name}」。",
                                     deniedMessage = "未开启所有文件访问权限，未切换接口",
-                                ) { select() }
+                                ) { selectWithLan() }
                             } else {
-                                select()
+                                selectWithLan()
                             }
                         },
                         onEdit = {
@@ -433,13 +453,14 @@ fun ApiConfigScreen(
             // 保存后会立刻切换的本地接口（共享存储原路径）先引导授权；
             // 导入副本在应用专属目录、只改名字不切换的，都不用拦。
             val willActivate = target == null || target.url == activeUrl
+            val saveWithLan = { if (willActivate) withLocalNetworkPermission(url) { save() } else save() }
             if (willActivate && LocalScriptSourceStore.needsAllFilesAccess(context, url)) {
                 withStoragePermission(
                     message = "这个本地接口在共享存储里，需要先开启「所有文件访问」权限才能读取。开启后会自动保存并切换。",
                     deniedMessage = "未开启所有文件访问权限，未保存接口",
-                ) { save() }
+                ) { saveWithLan() }
             } else {
-                save()
+                saveWithLan()
             }
         },
     )
@@ -449,6 +470,7 @@ fun ApiConfigScreen(
             onDismiss = { showCustomSourceDialog = false },
             onConfirm = { name, key, url, type, ext, header ->
                 showCustomSourceDialog = false
+                withLocalNetworkPermission(url) {
                 vm.addCustomHttpSource(activity, name, key, url, type, ext, header) { ok ->
                     if (ok) onApplied()
                     AppToast.show(
@@ -459,6 +481,7 @@ fun ApiConfigScreen(
                             else -> "自定义站源参数无效或已存在"
                         },
                     )
+                }
                 }
             },
         )

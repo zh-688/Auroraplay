@@ -12,7 +12,7 @@ android {
     defaultConfig {
         // 与 app 统一 minSdk 35（Android 15）
         minSdk 35
-        targetSdk 36
+        targetSdk 37
     }
 
     buildTypes {

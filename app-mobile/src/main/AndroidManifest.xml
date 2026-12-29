@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- targetSdk 33+ 通知是运行时权限；后台播放开时才申请，拒绝也照常后台播，只是通知栏不显示 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- targetSdk 37 局域网运行时权限：只在当前/新切换接口是局域网地址时申请，日常在线源不弹；
+         本地 HTTP 服务只绑 127.0.0.1 回环，不需要此权限 -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- targetSdk 30+ 包可见性：第三方播放器探测（PlayerHelper/MX/VLC/Kodi/Reex）不声明就查不到已装的播放器 -->
     <queries>
