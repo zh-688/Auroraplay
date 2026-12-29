@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 紫映式静态开屏：logo 居中、无中文、无动画、无额外延时，首页就绪即消失。
-         浅色底用暖象牙（不再用近乎纯白的画布色），图标为图内圆底的专用图，
+         浅色底用暖象牙，图标无底色全透明只留金三角，直接融进底色；
          不设 windowSplashScreenIconBackgroundColor，避免系统铺方形图标底。深色见 values-night。 -->
     <style name="MobileTheme" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:windowBackground">#F3E7D0</item>

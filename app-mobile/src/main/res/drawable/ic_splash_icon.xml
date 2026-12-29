@@ -1,45 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 拾光开屏专用图标：象牙渐变圆底 + 香槟金前景，四角透明。
-     不直接用自适应图标前景，避免系统给图标底色铺成方形；圆底画在图内，任何遮罩下都是圆。 -->
+<!-- 拾光开屏专用图标：无底色，只留香槟金三角与星点，其余全透明。
+     上一版图内象牙渐变圆底在荣耀开屏渲染成整块方形色块（真机截图实证），
+     故去掉一切背景图形，图标直接融进开屏底色，深浅两套都不会有方形块。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="240dp" android:height="240dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M54,1 a53,53 0 1,0 0.001,0 Z">
+    <path android:pathData="M39,37 Q39,32.5 43.5,35 L71,50.5 Q75,54 71,57.5 L43.5,73 Q39,75.5 39,71 Z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear"
-                android:startX="12" android:startY="8"
-                android:endX="96" android:endY="100">
-                <item android:offset="0" android:color="#FCF6EC"/>
-                <item android:offset="0.55" android:color="#F7E9D3"/>
-                <item android:offset="1" android:color="#EDD7B4"/>
+                android:startX="40" android:startY="34"
+                android:endX="72" android:endY="74">
+                <item android:offset="0" android:color="#F3D08A"/>
+                <item android:offset="0.52" android:color="#E2AE4E"/>
+                <item android:offset="1" android:color="#C4872A"/>
             </gradient>
         </aapt:attr>
     </path>
-    <path android:pathData="M54,1.8 a52.2,52.2 0 1,0 0.001,0 Z"
-        android:strokeColor="#D9A94E" android:strokeAlpha="0.45" android:strokeWidth="1.2"/>
-    <group android:scaleX="0.84" android:scaleY="0.84" android:pivotX="54" android:pivotY="54">
-        <path android:pathData="M39,37 Q39,32.5 43.5,35 L71,50.5 Q75,54 71,57.5 L43.5,73 Q39,75.5 39,71 Z">
-            <aapt:attr name="android:fillColor">
-                <gradient android:type="linear"
-                    android:startX="40" android:startY="34"
-                    android:endX="72" android:endY="74">
-                    <item android:offset="0" android:color="#F3D08A"/>
-                    <item android:offset="0.52" android:color="#E2AE4E"/>
-                    <item android:offset="1" android:color="#C4872A"/>
-                </gradient>
-            </aapt:attr>
-        </path>
-        <path android:fillColor="#D9A94E" android:fillAlpha="0.9" android:pathData="M34.5,31 Q34.5,34 37.5,34 Q34.5,34 34.5,37 Q34.5,34 31.5,34 Q34.5,34 34.5,31 Z"/>
-        <path android:fillColor="#D9A94E" android:fillAlpha="0.75" android:pathData="M59.5,33.5 Q59.5,35.5 61.5,35.5 Q59.5,35.5 59.5,37.5 Q59.5,35.5 57.5,35.5 Q59.5,35.5 59.5,33.5 Z"/>
-        <path android:fillColor="#D9A94E" android:fillAlpha="0.95" android:pathData="M68.5,36.8 Q68.5,41 72.7,41 Q68.5,41 68.5,45.2 Q68.5,41 64.3,41 Q68.5,41 68.5,36.8 Z"/>
-        <path android:fillColor="#D9A94E" android:fillAlpha="0.85" android:pathData="M70.5,68.8 Q70.5,72 73.7,72 Q70.5,72 70.5,75.2 Q70.5,72 67.3,72 Q70.5,72 70.5,68.8 Z"/>
-        <path android:fillColor="#D9A94E" android:fillAlpha="0.8" android:pathData="M76.5,45.8 L77.9,47.2 L76.5,48.6 L75.1,47.2 Z"/>
-        <path android:fillColor="#D9A94E" android:fillAlpha="0.7" android:pathData="M31.4,54 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0 Z"/>
-        <path android:fillColor="#D9A94E" android:fillAlpha="0.6" android:pathData="M34.3,50 a0.7,0.7 0 1,0 1.4,0 a0.7,0.7 0 1,0 -1.4,0 Z"/>
-        <path android:fillColor="#D9A94E" android:fillAlpha="0.65" android:pathData="M35.7,67 a0.8,0.8 0 1,0 1.6,0 a0.8,0.8 0 1,0 -1.6,0 Z"/>
-        <path android:fillColor="#D9A94E" android:fillAlpha="0.6" android:pathData="M57.7,74 a0.8,0.8 0 1,0 1.6,0 a0.8,0.8 0 1,0 -1.6,0 Z"/>
-        <path android:fillColor="#D9A94E" android:fillAlpha="0.65" android:pathData="M63.7,33.5 a0.8,0.8 0 1,0 1.6,0 a0.8,0.8 0 1,0 -1.6,0 Z"/>
-        <path android:fillColor="#D9A94E" android:fillAlpha="0.7" android:pathData="M72.4,37 a0.6,0.6 0 1,0 1.2,0 a0.6,0.6 0 1,0 -1.2,0 Z"/>
-    </group>
+    <path android:fillColor="#D9A94E" android:fillAlpha="0.9" android:pathData="M34.5,31 Q34.5,34 37.5,34 Q34.5,34 34.5,37 Q34.5,34 31.5,34 Q34.5,34 34.5,31 Z"/>
+    <path android:fillColor="#D9A94E" android:fillAlpha="0.75" android:pathData="M59.5,33.5 Q59.5,35.5 61.5,35.5 Q59.5,35.5 59.5,37.5 Q59.5,35.5 57.5,35.5 Q59.5,35.5 59.5,33.5 Z"/>
+    <path android:fillColor="#D9A94E" android:fillAlpha="0.95" android:pathData="M68.5,36.8 Q68.5,41 72.7,41 Q68.5,41 68.5,45.2 Q68.5,41 64.3,41 Q68.5,41 68.5,36.8 Z"/>
+    <path android:fillColor="#D9A94E" android:fillAlpha="0.85" android:pathData="M70.5,68.8 Q70.5,72 73.7,72 Q70.5,72 70.5,75.2 Q70.5,72 67.3,72 Q70.5,72 70.5,68.8 Z"/>
+    <path android:fillColor="#D9A94E" android:fillAlpha="0.8" android:pathData="M76.5,45.8 L77.9,47.2 L76.5,48.6 L75.1,47.2 Z"/>
+    <path android:fillColor="#D9A94E" android:fillAlpha="0.7" android:pathData="M31.4,54 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0 Z"/>
+    <path android:fillColor="#D9A94E" android:fillAlpha="0.6" android:pathData="M34.3,50 a0.7,0.7 0 1,0 1.4,0 a0.7,0.7 0 1,0 -1.4,0 Z"/>
+    <path android:fillColor="#D9A94E" android:fillAlpha="0.65" android:pathData="M35.7,67 a0.8,0.8 0 1,0 1.6,0 a0.8,0.8 0 1,0 -1.6,0 Z"/>
+    <path android:fillColor="#D9A94E" android:fillAlpha="0.6" android:pathData="M57.7,74 a0.8,0.8 0 1,0 1.6,0 a0.8,0.8 0 1,0 -1.6,0 Z"/>
+    <path android:fillColor="#D9A94E" android:fillAlpha="0.65" android:pathData="M63.7,33.5 a0.8,0.8 0 1,0 1.6,0 a0.8,0.8 0 1,0 -1.6,0 Z"/>
+    <path android:fillColor="#D9A94E" android:fillAlpha="0.7" android:pathData="M72.4,37 a0.6,0.6 0 1,0 1.2,0 a0.6,0.6 0 1,0 -1.2,0 Z"/>
 </vector>
