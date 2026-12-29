@@ -187,7 +187,7 @@ fun CategoryBar(
 }
 
 @Composable
-private fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) {
+internal fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     // 壁纸模式：分类 chip 使用半透明玻璃样式
     val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()

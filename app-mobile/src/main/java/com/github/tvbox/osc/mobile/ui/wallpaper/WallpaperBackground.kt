@@ -173,7 +173,7 @@ fun WallpaperBackground(
 
 /** 当前壁纸图层：渐变色 / 本地文件 / 网络缓存文件（无缓存时回退在线加载）。 */
 @Composable
-private fun WallpaperLayer(state: WallpaperState, fit: ContentScale = ContentScale.Crop, crossfadeMs: Int = 180) {
+internal fun WallpaperLayer(state: WallpaperState, fit: ContentScale = ContentScale.Crop, crossfadeMs: Int = 180) {
     when (state.type) {
         WallpaperType.GRADIENT -> Box(
             Modifier.fillMaxSize().drawBehind { drawRect(state.gradientBrush(size)) },

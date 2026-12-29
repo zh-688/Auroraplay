@@ -305,7 +305,10 @@ fun DanmakuStylePreview(state: DanmakuStyleState, stroke: Float = DanmuHelper.ge
             .background(Brush.linearGradient(listOf(Color(0xFF2B3A55), Color(0xFF1A1F2B), Color(0xFF3B2B3F)))),
     ) {
         val canvas = drawContext.canvas.nativeCanvas
-        val textSize = with(density) { 16.sp.toPx() }
+        val textSize = with(density) { 16.sp.toPx() } * DanmuHelper.getSizeScale().coerceIn(0.5f, 2f)
+        val alpha = (DanmuHelper.getAlpha().coerceIn(0f, 1f) * 255).toInt()
+        val effectOn = DanmuHelper.isEffectEnabled()
+        val effectStep = DanmuHelper.getEffectStep().coerceAtLeast(1)
         val lineHeight = textSize * 1.55f
         paint.typeface = typeface
         paint.textSize = textSize
@@ -314,6 +317,14 @@ fun DanmakuStylePreview(state: DanmakuStyleState, stroke: Float = DanmuHelper.ge
             val y = lineHeight * (index / 2 + 1) - (lineHeight - textSize) / 2 + 4f
             val width = paint.measureText(text)
             val seed = DanmuStyle.seedOf(index, text)
+            // 特效开启时每 effectStep 条画真实特效底板，文字随底板内偏移
+            val textX = if (effectOn && index % effectStep == 0) {
+                val tp = android.text.TextPaint(paint)
+                com.github.tvbox.osc.player.danmu.DanmuEffect.drawPreview(
+                    canvas, tp, index, x, y - textSize, width, textSize, alpha,
+                )
+                x + com.github.tvbox.osc.player.danmu.DanmuEffect.previewTextLeft(paint, textSize, index)
+            } else x
             val recolor = state.recolors(original)
             val fill: Int
             var gradient: IntArray? = null
@@ -332,7 +343,8 @@ fun DanmakuStylePreview(state: DanmakuStyleState, stroke: Float = DanmuHelper.ge
                 paint.style = Paint.Style.FILL_AND_STROKE
                 paint.strokeWidth = stroke * density.density * 0.75f
                 paint.color = outline
-                canvas.drawText(text, x, y, paint)
+                paint.alpha = alpha
+                canvas.drawText(text, textX, y, paint)
             }
             paint.style = Paint.Style.FILL
             if (stroke > 0 && state.strokeStyle == DanmuStyle.STROKE_SHADOW) {
@@ -341,15 +353,16 @@ fun DanmakuStylePreview(state: DanmakuStyleState, stroke: Float = DanmuHelper.ge
                 paint.clearShadowLayer()
             }
             paint.color = if (gradient != null) android.graphics.Color.WHITE else fill
+            paint.alpha = alpha
             paint.shader = gradient?.let {
                 val stops = if (it.size >= 2) it else intArrayOf(it[0], it[0])
                 if (state.gradientDirection == DanmuStyle.GRADIENT_VERTICAL) {
-                    android.graphics.LinearGradient(x, y + paint.ascent(), x, y + paint.descent(), stops, null, android.graphics.Shader.TileMode.CLAMP)
+                    android.graphics.LinearGradient(textX, y + paint.ascent(), textX, y + paint.descent(), stops, null, android.graphics.Shader.TileMode.CLAMP)
                 } else {
-                    android.graphics.LinearGradient(x, y, x + width, y, stops, null, android.graphics.Shader.TileMode.CLAMP)
+                    android.graphics.LinearGradient(textX, y, textX + width, y, stops, null, android.graphics.Shader.TileMode.CLAMP)
                 }
             }
-            canvas.drawText(text, x, y, paint)
+            canvas.drawText(text, textX, y, paint)
             paint.shader = null
         }
         paint.clearShadowLayer()

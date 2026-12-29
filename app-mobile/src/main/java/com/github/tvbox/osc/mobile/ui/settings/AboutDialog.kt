@@ -167,9 +167,9 @@ private fun AboutHero(version: String) {
                 .padding(horizontal = 8.dp, vertical = 3.dp),
         )
         Spacer(Modifier.height(4.dp))
-        // 静态文案，与 pyramid/build.gradle 的 Chaquopy/Python 配置同步；不为显示版本启动 Python 运行时（懒启动）。
+        // 版本构建时注入（根 build.gradle ext → BuildConfig）；不为显示版本启动 Python 运行时（懒启动）。
         Text(
-            "Python 3.13 · Chaquopy 17.2",
+            "Python ${com.github.tvbox.osc.mobile.BuildConfig.PYTHON_VERSION} · Chaquopy ${com.github.tvbox.osc.mobile.BuildConfig.CHAQUOPY_VERSION.removeSuffix(".0")}",
             fontSize = AppType.Caption,
             fontWeight = FontWeight.Medium,
             color = scheme.onSurfaceVariant,

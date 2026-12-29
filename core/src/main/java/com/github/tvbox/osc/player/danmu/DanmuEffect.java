@@ -223,6 +223,23 @@ public enum DanmuEffect {
         }
     }
 
+    /** 设置页预览用：按序号轮换皮肤，返回文字相对底板左边缘的偏移（与播放器同一套 layout） */
+    public static float previewTextLeft(Paint paint, float fontSize, int index) {
+        DanmuEffect effect = values()[Math.floorMod(index, values().length)];
+        return effect.layout(paint, fontSize, index).textLeft;
+    }
+
+    /** 设置页预览用：画真实特效底板与逐帧动效（tick 固定为 0，静态一帧） */
+    public static void drawPreview(Canvas canvas, TextPaint paint, int index,
+                                   float left, float top, float textWidth, float fontSize, int alpha) {
+        DanmuEffect effect = values()[Math.floorMod(index, values().length)];
+        Layout l = effect.layout(paint, fontSize, index);
+        float width = textWidth + l.horizontal();
+        float height = fontSize + l.vertical();
+        effect.drawFrame(canvas, paint, l, left, top, width, height, alpha);
+        effect.drawOverlay(canvas, paint, l, left, top, width, height, 0L, index, alpha);
+    }
+
     int textColor() {
         if (this == BLOSSOM) return 0xFFFFF4F8;
         if (this == CANDY) return 0xFFFFF1F2;

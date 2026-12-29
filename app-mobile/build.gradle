@@ -114,6 +114,9 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // 外部回调链接 koreplay://（OAuthCallbackActivity）；debug 包用 koreplay-debug，和正式包同时安装不冲突
         manifestPlaceholders = [deepLinkScheme: 'koreplay']
+        // 关于页 Python/Chaquopy 胶囊构建时注入，版本唯一来源是根 build.gradle ext
+        buildConfigField 'String', 'PYTHON_VERSION', "\"${rootProject.ext.pythonVersion}\""
+        buildConfigField 'String', 'CHAQUOPY_VERSION', "\"${rootProject.ext.chaquopyVersion}\""
     }
 
     packaging {

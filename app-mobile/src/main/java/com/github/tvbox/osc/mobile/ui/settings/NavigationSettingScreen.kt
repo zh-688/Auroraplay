@@ -48,23 +48,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CropFree
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Gesture
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Undo
@@ -113,6 +108,12 @@ import com.github.tvbox.osc.mobile.ui.adaptive.readableWidth
 import com.github.tvbox.osc.mobile.ui.navigation.NavigationItem
 import com.github.tvbox.osc.mobile.ui.navigation.isVisibleIn
 import com.github.tvbox.osc.mobile.ui.navigation.SharedNavigationBar
+import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperLayer
+import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
+import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import com.github.tvbox.osc.mobile.ui.theme.LocalAccentTones
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.NavLayout
@@ -360,7 +361,7 @@ private fun NavigationRoot(
         )
     }
 
-    NavigationPresetSection(c)
+    NavigationPresetSection(c, items)
 
 
     SettingsGroup("导航栏定制") {
@@ -614,6 +615,19 @@ private fun NavigationPreviewCanvas(
 
 @Composable
 private fun PreviewBackdrop(dark: Boolean) {
+    // 背景读当前壁纸（图层/不透明度/压暗与真实界面同源）；没开壁纸才退回示例渐变海报
+    val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
+    if (wallpaper.isActive) {
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.matchParentSize().alpha(wallpaper.opacity)) {
+                WallpaperLayer(wallpaper, crossfadeMs = 0)
+            }
+            if (wallpaper.darkOverlay > 0f) {
+                Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = wallpaper.darkOverlay)))
+            }
+        }
+        return
+    }
     val samples = listOf(
         Triple("海岸", Color(0xFF317C95), Color(0xFFB1D3B2)),
         Triple("流光", Color(0xFF8464AD), Color(0xFFE6A888)),
@@ -636,7 +650,7 @@ private fun PreviewBackdrop(dark: Boolean) {
 }
 
 @Composable
-private fun NavigationPresetSection(c: NavigationConfig) {
+private fun NavigationPresetSection(c: NavigationConfig, items: List<NavigationItem>) {
     SettingsGroupTitle("快速套用")
     NavigationPreset.entries.chunked(2).forEach { row ->
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -654,7 +668,7 @@ private fun NavigationPresetSection(c: NavigationConfig) {
                         .clickable { changeNav { it.withPreset(preset) } }
                         .padding(8.dp),
                 ) {
-                    PresetSketch(preset)
+                    PresetSketch(preset, c, items)
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             preset.label,
@@ -684,27 +698,31 @@ private fun NavigationPresetSection(c: NavigationConfig) {
 }
 
 @Composable
-private fun PresetSketch(preset: NavigationPreset) {
+private fun PresetSketch(preset: NavigationPreset, config: NavigationConfig, items: List<NavigationItem>) {
+    // 预设小图就是真实导航栏缩略渲染：套用该预设的配置 + 当前导航项目，整体等比缩小
     val accent = MaterialTheme.colorScheme.primary
-    val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Movie, Icons.Rounded.CalendarMonth, Icons.Rounded.Settings)
-    Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(AppRadius.Sm))
-        .background(Brush.linearGradient(listOf(accent.copy(alpha = .12f), accent.copy(alpha = .025f)))),
-        contentAlignment = Alignment.Center) {
-        val separated = preset == NavigationPreset.ISLANDS
-        val compact = preset == NavigationPreset.COMPACT
-        Row(Modifier.fillMaxWidth(if (compact) .83f else .96f).height(29.dp)
-            .then(if (separated) Modifier else Modifier.clip(RoundedCornerShape(if (preset == NavigationPreset.FLAT) AppRadius.Sm else AppRadius.Lg))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = .82f))),
-            horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            icons.take(if (preset == NavigationPreset.SPLIT) 3 else 4).forEachIndexed { i, icon ->
-                Row(Modifier.clip(CircleShape).background(if (i == 0 || separated) accent.copy(alpha = .12f) else Color.Transparent)
-                    .padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, null, tint = if (i == 0) accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
-                    if (preset == NavigationPreset.EXPAND && i == 0) Text("首页", fontSize = AppType.Caption, modifier = Modifier.padding(start = 3.dp))
-                }
-            }
-            if (preset == NavigationPreset.SPLIT) Icon(Icons.Rounded.Search, null, tint = accent, modifier = Modifier.size(AppIcon.Md).background(accent.copy(alpha = .12f), CircleShape).padding(4.dp))
-        }
+    val haze = rememberHazeState()
+    Box(
+        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(AppRadius.Sm))
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = .12f), accent.copy(alpha = .025f)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.matchParentSize().hazeSource(haze))
+        SharedNavigationBar(
+            items = items,
+            selectedKey = items.firstOrNull { it.action == null }?.key ?: "home",
+            config = config.withPreset(preset).copy(enabled = true),
+            hazeState = haze,
+            onSelect = {},
+            preview = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = 0.72f
+                    scaleY = 0.72f
+                    transformOrigin = TransformOrigin(0.5f, 0.5f)
+                },
+        )
     }
 }
 

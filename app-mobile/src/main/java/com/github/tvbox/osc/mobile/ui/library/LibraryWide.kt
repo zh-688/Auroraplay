@@ -915,7 +915,7 @@ private fun BoxScope.CinemaTopBar(
             if (searchFills) {
                 SearchPill(query, onQuery, searchHint, true, { searchOpen = it }, Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
-                TextPill("管理", onToggleEdit, PillStyle.Glass)
+                LibraryPill("管理", onToggleEdit, LibraryPillStyle.Glass)
             } else {
                 // 标题顶对齐状态栏下 12dp，与设置页一级标题同一距离（原两行块居中约 10dp）
                 Column(Modifier.weight(1f).align(Alignment.Top).padding(top = 12.dp)) {
@@ -936,13 +936,13 @@ private fun BoxScope.CinemaTopBar(
                     ) { edit ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (edit) {
-                                TextPill("清空全部", onClearAll, PillStyle.DangerGhost)
+                                LibraryPill("清空全部", onClearAll, LibraryPillStyle.DangerGhost)
                                 Spacer(Modifier.width(8.dp))
-                                TextPill("完成", onToggleEdit, PillStyle.Filled)
+                                LibraryPill("完成", onToggleEdit, LibraryPillStyle.Filled)
                             } else {
                                 SearchPill(query, onQuery, searchHint, searchOpen, { searchOpen = it }, Modifier.width(searchWidth))
                                 Spacer(Modifier.width(8.dp))
-                                TextPill("管理", onToggleEdit, PillStyle.Glass)
+                                LibraryPill("管理", onToggleEdit, LibraryPillStyle.Glass)
                             }
                         }
                     }
@@ -979,9 +979,9 @@ private fun BoxScope.SelectionDock(visible: Boolean, count: Int, allVisibleSelec
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
-            TextPill(if (allVisibleSelected) "取消全选" else "全选", onSelectAll, PillStyle.Glass)
+            LibraryPill(if (allVisibleSelected) "取消全选" else "全选", onSelectAll, LibraryPillStyle.Glass)
             Spacer(Modifier.width(4.dp))
-            TextPill("删除", onDelete, PillStyle.Danger, enabled = count > 0)
+            LibraryPill("删除", onDelete, LibraryPillStyle.Danger, enabled = count > 0)
         }
     }
 }
@@ -2185,19 +2185,19 @@ private fun GlassIconButton(icon: ImageVector, description: String, onClick: () 
     }
 }
 
-private enum class PillStyle { Glass, Filled, Danger, DangerGhost }
+internal enum class LibraryPillStyle { Glass, Filled, Danger, DangerGhost }
 
 @Composable
-private fun TextPill(text: String, onClick: () -> Unit, style: PillStyle, enabled: Boolean = true) {
+internal fun LibraryPill(text: String, onClick: () -> Unit, style: LibraryPillStyle, enabled: Boolean = true) {
     val scheme = MaterialTheme.colorScheme
     val buttonScale = libraryButtonScale()
     val (bg, fg) = when (style) {
-        PillStyle.Glass -> scheme.surfaceContainer.copy(alpha = 0.66f) to wallpaperGlassFg(scheme.onSurface)
-        PillStyle.Filled -> scheme.onBackground.scaledAlpha(buttonScale) to if (scheme.background.alpha == 0f) {
+        LibraryPillStyle.Glass -> scheme.surfaceContainer.copy(alpha = 0.66f) to wallpaperGlassFg(scheme.onSurface)
+        LibraryPillStyle.Filled -> scheme.onBackground.scaledAlpha(buttonScale) to if (scheme.background.alpha == 0f) {
             if (scheme.onBackground.luminance() > 0.5f) Color.Black.copy(alpha = 0.87f) else Color.White
         } else scheme.background
-        PillStyle.Danger -> SettingsTint.Red.scaledAlpha(buttonScale) to Color.White
-        PillStyle.DangerGhost -> SettingsTint.Red.copy(alpha = (0.12f * buttonScale).coerceIn(0f, 1f)) to SettingsTint.Red
+        LibraryPillStyle.Danger -> SettingsTint.Red.scaledAlpha(buttonScale) to Color.White
+        LibraryPillStyle.DangerGhost -> SettingsTint.Red.copy(alpha = (0.12f * buttonScale).coerceIn(0f, 1f)) to SettingsTint.Red
     }
     Box(
         Modifier
@@ -2205,7 +2205,7 @@ private fun TextPill(text: String, onClick: () -> Unit, style: PillStyle, enable
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .clip(CircleShape)
             .then(
-                if (style == PillStyle.Glass) {
+                if (style == LibraryPillStyle.Glass) {
                     Modifier.background(wallpaperGlassBrush(bg, buttonScale)).border(AppStroke, wallpaperGlassBorder(glassEdge(), buttonScale), CircleShape)
                 } else {
                     Modifier.background(bg)

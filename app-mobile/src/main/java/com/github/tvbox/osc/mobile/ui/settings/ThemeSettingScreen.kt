@@ -111,6 +111,19 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBorder
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassFg
 import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
+import com.github.tvbox.osc.mobile.ui.EmptyState
+import com.github.tvbox.osc.mobile.ui.component.AppBadge
+import com.github.tvbox.osc.mobile.ui.home.CategoryChip
+import com.github.tvbox.osc.mobile.ui.library.LibraryPill
+import com.github.tvbox.osc.mobile.ui.library.LibraryPillStyle
+import com.github.tvbox.osc.mobile.ui.navigation.NavigationItem
+import com.github.tvbox.osc.mobile.ui.navigation.SharedNavigationBar
+import com.github.tvbox.osc.mobile.ui.navigation.libraryNavigationItems
+import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
 
 /** 设置页入口副标题：强调色名 · 外观模式 */
 fun themeSubtitle(config: ThemeConfig): String {
@@ -947,10 +960,33 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
             ) {
                 Text("玻璃卡片 ${(cardScale * 100).toInt()}%", fontSize = AppType.BodySmall, color = fg)
             }
+            Text("底栏 ${(navScale * 100).toInt()}%", fontSize = AppType.BodySmall, color = fg)
+        }
+        // 底栏样机就是真实导航栏：自定义导航开时 SharedNavigationBar（含项目/材质/高度/圆角，
+        // 透明度倍率在它内部与真实界面同源乘），关时经典底栏同公式胶囊
+        val navConfig = LocalThemeConfig.current.navigation
+        if (navConfig.enabled) {
+            val haze = rememberHazeState()
+            Box(Modifier.fillMaxWidth().height(64.dp)) {
+                Box(Modifier.matchParentSize().hazeSource(haze))
+                SharedNavigationBar(
+                    items = listOf(
+                        NavigationItem("home", "首页", Icons.Outlined.Home, Icons.Rounded.Home),
+                        NavigationItem("settings", "设置", Icons.Outlined.Settings, Icons.Rounded.Settings),
+                    ) + libraryNavigationItems(),
+                    selectedKey = "home",
+                    config = navConfig,
+                    hazeState = haze,
+                    onSelect = {},
+                    preview = true,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+        } else {
             Row(
                 Modifier
-                    .weight(1f)
-                    .height(44.dp)
+                    .fillMaxWidth()
+                    .height(52.dp)
                     .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(navTint)
                     .border(AppStroke, scheme.outlineVariant, RoundedCornerShape(AppRadius.Lg))
@@ -958,63 +994,19 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.Home, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(AppIcon.Sm))
-                Icon(Icons.Rounded.Search, contentDescription = null, tint = fgSub, modifier = Modifier.size(AppIcon.Sm))
-                Icon(Icons.Rounded.Settings, contentDescription = null, tint = fgSub, modifier = Modifier.size(AppIcon.Sm))
-                Text("底栏 ${(navScale * 100).toInt()}%", fontSize = AppType.BodySmall, color = fg)
+                Icon(Icons.Rounded.Home, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(AppIcon.Md))
+                Icon(Icons.Rounded.Settings, contentDescription = null, tint = fgSub, modifier = Modifier.size(AppIcon.Md))
             }
         }
-        // 历史/收藏按钮样机：玻璃管理钮 / 实心完成钮 / 红色删除钮，
-        // 与 LibraryWide 的 TextPill 同数值同倍率
+        // 历史/收藏按钮样机：真实 LibraryPill 三款（玻璃管理钮 / 实心完成钮 / 红色删除钮），
+        // 透明度倍率在组件内部读 UiAlphaPrefs，与真实按钮同源
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(AppRadius.Lg))
-                    .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.66f), buttonScale))
-                    .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant, buttonScale), RoundedCornerShape(AppRadius.Lg))
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("管理", fontSize = AppType.BodySmall, color = fg)
-            }
-            Box(
-                Modifier
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(AppRadius.Lg))
-                    .background(
-                        scheme.onBackground.copy(
-                            alpha = (scheme.onBackground.alpha * buttonScale).coerceIn(0f, 1f),
-                        ),
-                    )
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    "完成",
-                    fontSize = AppType.BodySmall,
-                    color = if (scheme.onBackground.luminance() > 0.5f) {
-                        Color.Black.copy(alpha = 0.87f)
-                    } else Color.White,
-                )
-            }
-            Box(
-                Modifier
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(AppRadius.Lg))
-                    .background(
-                        SettingsTint.Red.copy(
-                            alpha = (SettingsTint.Red.alpha * buttonScale).coerceIn(0f, 1f),
-                        ),
-                    )
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("删除", fontSize = AppType.BodySmall, color = Color.White)
-            }
+            LibraryPill("管理", {}, LibraryPillStyle.Glass)
+            LibraryPill("完成", {}, LibraryPillStyle.Filled)
+            LibraryPill("删除", {}, LibraryPillStyle.Danger)
             Text("按钮 ${(buttonScale * 100).toInt()}%", fontSize = AppType.BodySmall, color = fg)
         }
     }
@@ -1032,11 +1024,6 @@ private fun FontLayoutPreview(config: ThemeConfig, detailTitleSize: Int) {
     val fg = wallpaperGlassFg(scheme.onSurface)
     val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
     val cardRadius = AppRadius.Md * config.corner.factor
-    val badgeShape = when (config.badgeStyle) {
-        com.github.tvbox.osc.mobile.ui.theme.BadgeStyle.PILL -> RoundedCornerShape(AppRadius.Pill)
-        com.github.tvbox.osc.mobile.ui.theme.BadgeStyle.RECT -> RoundedCornerShape(AppRadius.Sm)
-        com.github.tvbox.osc.mobile.ui.theme.BadgeStyle.TEXT -> RoundedCornerShape(0.dp)
-    }
     @Composable
     fun Label(text: String) {
         Text(
@@ -1081,34 +1068,19 @@ private fun FontLayoutPreview(config: ThemeConfig, detailTitleSize: Int) {
             Text("卡片圆角 ${config.corner.label}", fontSize = AppType.BodySmall, color = fgSub, maxLines = 1)
             Spacer(Modifier.width(8.dp))
             listOf("2026", "HD").forEach { badge ->
-                Box(
-                    Modifier
-                        .height(com.github.tvbox.osc.mobile.ui.theme.AppBadge.Height)
-                        .then(
-                            if (config.badgeStyle == com.github.tvbox.osc.mobile.ui.theme.BadgeStyle.TEXT) Modifier
-                            else Modifier.clip(badgeShape).background(scheme.primary.copy(alpha = 0.18f))
-                        )
-                        .padding(horizontal = com.github.tvbox.osc.mobile.ui.theme.AppBadge.HorizontalPadding),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(badge, fontSize = com.github.tvbox.osc.mobile.ui.theme.AppBadge.FontSize, color = fg, maxLines = 1)
-                }
+                AppBadge(
+                    text = badge,
+                    background = scheme.primary.copy(alpha = 0.18f),
+                    foreground = fg,
+                )
                 Spacer(Modifier.width(4.dp))
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Label("分类间距")
             Row(horizontalArrangement = Arrangement.spacedBy(config.homeCategorySpacingDp.dp)) {
-                listOf("最新发布", "有码", "无码").forEach { chip ->
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(AppRadius.Pill))
-                            .background(scheme.primary.copy(alpha = 0.18f))
-                            .border(AppStroke, scheme.primary, RoundedCornerShape(AppRadius.Pill))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    ) {
-                        Text(chip, fontSize = AppType.Caption, color = fg, maxLines = 1)
-                    }
+                listOf("最新发布", "有码", "无码").forEachIndexed { index, chip ->
+                    CategoryChip(name = chip, selected = index == 0, onClick = {})
                 }
             }
             Spacer(Modifier.width(8.dp))
@@ -1116,18 +1088,14 @@ private fun FontLayoutPreview(config: ThemeConfig, detailTitleSize: Int) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Label("空状态")
-            if (config.emptyStateTemplate) {
-                Box(
-                    Modifier.size(28.dp).clip(CircleShape).background(scheme.primary.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.Search, contentDescription = null, tint = fg, modifier = Modifier.size(AppIcon.Sm))
-                }
-                Spacer(Modifier.width(8.dp))
-            }
-            Column {
-                Text("暂无数据", fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
-                Text("这个分类下暂时没有内容", fontSize = AppType.Caption, color = fgSub, maxLines = 1)
+            Box(Modifier.weight(1f).height(118.dp)) {
+                EmptyState(
+                    icon = Icons.Rounded.Search,
+                    title = "暂无数据",
+                    message = "这个分类下暂时没有内容",
+                    compact = true,
+                    modifier = Modifier.align(Alignment.Center),
+                )
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
