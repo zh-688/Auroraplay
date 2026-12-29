@@ -49,6 +49,7 @@ object PlaybackPrefs {
     private fun keyParamsFont(surface: ParamsSurface) = "mobile_params_osd_font_${surface.key}"
     private const val KEY_PARAMS_DECODE_MODE_MIGRATED = "mobile_params_osd_decode_mode_migrated"
     private const val KEY_PARAMS_TRAFFIC_MIGRATED = "mobile_params_osd_traffic_migrated"
+    private const val KEY_PARAMS_PLAYED_TIME_MIGRATED = "mobile_params_osd_played_time_migrated"
     private const val KEY_OSD_POSITION = "mobile_osd_position"
     private const val KEY_OSD_ITEM_POSITIONS = "mobile_osd_item_positions"
 
@@ -271,6 +272,7 @@ object PlaybackPrefs {
         BUFFERED("buffered", "缓冲时长", true),
         NETWORK("network", "网速", true),
         TRAFFIC("traffic", "本次流量", true),
+        PLAYED_TIME("played_time", "此次播放时间", true),
         POSITION("position", "播放进度", false),
         SPEED("speed", "倍速", false),
         DROPPED("dropped", "丢帧", false),
@@ -311,13 +313,16 @@ object PlaybackPrefs {
         var shown = stored
         if (!Hawk.get(KEY_PARAMS_DECODE_MODE_MIGRATED, false)) shown += ParamRow.DECODE_MODE.key
         if (!Hawk.get(KEY_PARAMS_TRAFFIC_MIGRATED, false)) shown += ParamRow.TRAFFIC.key
+        if (!Hawk.get(KEY_PARAMS_PLAYED_TIME_MIGRATED, false)) shown += ParamRow.PLAYED_TIME.key
         return shown
     }
 
     private fun loadParamsShown(surface: ParamsSurface): Set<String> {
         val stored = Hawk.get<String?>(keyParamsShown(surface), null)
             ?: return loadLegacyParamsShown()
-        return stored.split(",").filter { it.isNotBlank() }.toSet()
+        var shown = stored.split(",").filter { it.isNotBlank() }.toSet()
+        if (!Hawk.get(KEY_PARAMS_PLAYED_TIME_MIGRATED, false)) shown += ParamRow.PLAYED_TIME.key
+        return shown
     }
 
     private val paramsShownStates = ParamsSurface.entries.associateWith {
@@ -334,6 +339,7 @@ object PlaybackPrefs {
         Hawk.put(keyParamsShown(surface), next.joinToString(","))
         Hawk.put(KEY_PARAMS_DECODE_MODE_MIGRATED, true)
         Hawk.put(KEY_PARAMS_TRAFFIC_MIGRATED, true)
+        Hawk.put(KEY_PARAMS_PLAYED_TIME_MIGRATED, true)
     }
 
     /** 播放参数各行顺序，与逐行开关独立保存；没存过用旧单套顺序播种，新行自动补入（本次流量补在网速后、视频/音频码率补在码率后，其余末尾） */
@@ -347,13 +353,18 @@ object PlaybackPrefs {
             val withTraffic = if (ParamRow.TRAFFIC in missing && ParamRow.NETWORK in saved) {
                 saved.toMutableList().apply { add(indexOf(ParamRow.NETWORK) + 1, ParamRow.TRAFFIC) }
             } else saved
-            val missingBitrates = listOf(ParamRow.VIDEO_BITRATE, ParamRow.AUDIO_BITRATE)
-                .filter { it in missing }
-            val withBitrates = if (missingBitrates.isNotEmpty() && ParamRow.BITRATE in withTraffic) {
+            val withPlayedTime = if (ParamRow.PLAYED_TIME in missing && ParamRow.TRAFFIC in withTraffic) {
                 withTraffic.toMutableList().apply {
-                    addAll(indexOf(ParamRow.BITRATE) + 1, missingBitrates)
+                    add(indexOf(ParamRow.TRAFFIC) + 1, ParamRow.PLAYED_TIME)
                 }
             } else withTraffic
+            val missingBitrates = listOf(ParamRow.VIDEO_BITRATE, ParamRow.AUDIO_BITRATE)
+                .filter { it in missing }
+            val withBitrates = if (missingBitrates.isNotEmpty() && ParamRow.BITRATE in withPlayedTime) {
+                withPlayedTime.toMutableList().apply {
+                    addAll(indexOf(ParamRow.BITRATE) + 1, missingBitrates)
+                }
+            } else withPlayedTime
             withBitrates + missing.filter { it !in withBitrates }
         }
     }

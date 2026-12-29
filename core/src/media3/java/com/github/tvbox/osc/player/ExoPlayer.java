@@ -41,6 +41,7 @@ import java.util.Set;
 
 import xyz.doikki.videoplayer.exo.ExoMediaPlayer;
 import xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector;
+import xyz.doikki.videoplayer.exo.MobileRenderersFactory;
 
 public class ExoPlayer extends ExoMediaPlayer {
 
@@ -282,7 +283,7 @@ public class ExoPlayer extends ExoMediaPlayer {
 
 
     private RenderersFactory buildRenderersFactory(Context context) {
-        DefaultRenderersFactory factory = new DefaultRenderersFactory(context) {
+        DefaultRenderersFactory factory = new MobileRenderersFactory(context, diagnostics()) {
             @Override
             protected AudioSink buildAudioSink(
                     Context context,

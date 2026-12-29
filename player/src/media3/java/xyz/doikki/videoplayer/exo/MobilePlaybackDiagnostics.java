@@ -51,6 +51,8 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     // Disabled 后 counters 保留供诊断快照，但实测码率不能再报已停用轨的旧值。
     private boolean videoRendererEnabled;
     private boolean audioRendererEnabled;
+    private final TrackBitrateMeter videoBitrateMeter = new TrackBitrateMeter();
+    private final TrackBitrateMeter audioBitrateMeter = new TrackBitrateMeter();
     private final long[] measuredBytes = new long[8];
     private final long[] measuredDurationMs = new long[8];
     private int measuredIndex;
@@ -77,6 +79,8 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
         audioRendererEnabled = false;
         measuredIndex = 0;
         measuredCount = 0;
+        videoBitrateMeter.reset();
+        audioBitrateMeter.reset();
         PlaybackEventLog.clear();
     }
 
@@ -90,9 +94,21 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
         // variant 格式带分辨率/视频编码即视频轨，带声道/音频编码即音轨，
         // muxed 时同一份 variant 格式同时是两者的实际轨。
         if (mediaLoadData.trackType == C.TRACK_TYPE_VIDEO || hasVideo(format)) {
+            // 手动切轨接续：新轨分片被读到即重置计数，旧轨已缓冲样本大半已入队，
+            // 之后累计的是新轨；跨度不足 1 秒显示未知，不串旧值。
+            if (downstreamVideoFormat != null && !java.util.Objects.equals(
+                    TrackBitrateMeter.formatKey(downstreamVideoFormat),
+                    TrackBitrateMeter.formatKey(format))) {
+                videoBitrateMeter.reset();
+            }
             downstreamVideoFormat = format;
         }
         if (mediaLoadData.trackType == C.TRACK_TYPE_AUDIO || hasAudio(format)) {
+            if (downstreamAudioFormat != null && !java.util.Objects.equals(
+                    TrackBitrateMeter.formatKey(downstreamAudioFormat),
+                    TrackBitrateMeter.formatKey(format))) {
+                audioBitrateMeter.reset();
+            }
             downstreamAudioFormat = format;
         }
     }
@@ -138,6 +154,7 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     public void onVideoDisabled(EventTime time, DecoderCounters counters) {
         videoDecoderCounters = counters;
         videoRendererEnabled = false;
+        videoBitrateMeter.reset();
     }
 
     @Override
@@ -150,6 +167,7 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     public void onAudioDisabled(EventTime time, DecoderCounters counters) {
         audioDecoderCounters = counters;
         audioRendererEnabled = false;
+        audioBitrateMeter.reset();
     }
 
     @Override
@@ -367,13 +385,23 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     }
 
     /**
-     * 按轨实测码率：蜂蜜版 DecoderCounters 带样本字节/pts 统计，官方 1.11.2 没有，
-     * 无从实测。返回 0，调用方显示未知，绝不拿总码率拆分估算。
-     * 总码率实测走 measuredBitrateBps（分片字节），不受影响。
+     * 按轨实测码率：渲染器钩子累加压缩样本字节÷pts 跨度（TrackBitrateMeter），
+     * 累计平均，跨度不足 1 秒或渲染器已停用返回 0，调用方显示未知。
+     * 绝不拿总码率拆分估算；音频直通绕过解码队列时无样本，同样显示未知。
      */
     public long measuredTrackBitrateBps(int trackType) {
+        if (trackType == C.TRACK_TYPE_VIDEO) {
+            return videoRendererEnabled ? videoBitrateMeter.bitrateBps() : 0;
+        }
+        if (trackType == C.TRACK_TYPE_AUDIO) {
+            return audioRendererEnabled ? audioBitrateMeter.bitrateBps() : 0;
+        }
         return 0;
     }
+
+    public TrackBitrateMeter videoBitrateMeter() { return videoBitrateMeter; }
+
+    public TrackBitrateMeter audioBitrateMeter() { return audioBitrateMeter; }
 
     private static String describeFormat(Format format) {
         if (format == null) return "未知";

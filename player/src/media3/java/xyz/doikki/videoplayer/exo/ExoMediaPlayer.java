@@ -109,7 +109,7 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
                     .build();
         }
         if (mRenderersFactory == null) {
-            mRenderersFactory = new DefaultRenderersFactory(mAppContext)
+            mRenderersFactory = new MobileRenderersFactory(mAppContext, mDiagnostics)
                     .setEnableDecoderFallback(true)
                     .setMediaCodecSelector(mMediaCodecSelector)
                     // 系统 MediaCodec 解码（软解走系统软件解码器，不打包 FFmpeg）。
@@ -213,6 +213,11 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         if (mTrackSelector instanceof MobileDecodeTrackSelector) {
             ((MobileDecodeTrackSelector) mTrackSelector).setDecodeModes(audioMode, videoMode);
         }
+    }
+
+    /** 供 core 渲染器工厂共用诊断计数（按轨实测码率）。 */
+    protected final MobilePlaybackDiagnostics diagnostics() {
+        return mDiagnostics;
     }
 
     /** 供 core 渲染器工厂共用软/硬解筛选器。 */

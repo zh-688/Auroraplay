@@ -298,6 +298,13 @@ class PlayerSession(context: Context) {
         private set
     private var trafficBaselineBytes = 0L
     private var trafficEpisodeKey: String? = null
+    /**
+     * 此次播放时间（毫秒）：当前一集实际播放累计，暂停/缓冲不计；
+     * 倍速按真实时间计（2 倍速看 10 分钟内容记 5 分钟），与观看统计同源同口径。
+     * 切集重置，同集换线路/重载继续累加，与本次流量完全对齐。
+     */
+    var sessionPlayedMs by mutableLongStateOf(0L)
+        private set
     var mirrored by mutableStateOf(false)
         private set
     var flipY by mutableStateOf(false)
@@ -662,6 +669,7 @@ class PlayerSession(context: Context) {
             trafficEpisodeKey = episodeKey
             trafficBaselineBytes = xyz.doikki.videoplayer.exo.ExoMediaPlayer.downloadedBytesTotal()
             sessionTrafficBytes = 0L
+            sessionPlayedMs = 0L
         }
         val playHeaders = HashMap(request.headers)
         videoView.setUrl(request.url, playHeaders)
@@ -1427,6 +1435,7 @@ class PlayerSession(context: Context) {
         tcpSpeed = 0L
         trafficEpisodeKey = null
         sessionTrafficBytes = 0L
+        sessionPlayedMs = 0L
     }
 
     fun release() {
@@ -2016,6 +2025,7 @@ class PlayerSession(context: Context) {
         values["startup"] = xyz.doikki.videoplayer.player.StartupTiming.summary().ifBlank { "未知" }
         values["network"] = formatOsdSpeed(tcpSpeed)
         values["traffic"] = formatTrafficBytes(sessionTrafficBytes)
+        values["played_time"] = formatTime(sessionPlayedMs)
         // 视频/音频单独码率：分离声明值优先；混流源无分离声明时用内核同名键的
         // 按轨实测兜底（内核负责标注「实测」），都没有显示未知，绝不估算，
         // 也不拿总码率拆分冒充单轨。判断声明是否分离要看另一轨（见
@@ -2180,6 +2190,7 @@ class PlayerSession(context: Context) {
 
     private fun updateWatchTime(playing: Boolean = shouldCountWatchTime(), flush: Boolean = false) {
         val deltaMs = watchTimer.update(SystemClock.elapsedRealtime(), playing)
+        if (deltaMs > 0) sessionPlayedMs += deltaMs
         val historyApi = request?.historyApi ?: return
         if (deltaMs > 0) WatchTimeStore.addWatchedTime(historyApi, deltaMs)
         val stopped = watchTimeActive && !playing
