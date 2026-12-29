@@ -1029,14 +1029,19 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
 private fun FontPreviewBlock(
     label: String,
     value: String? = null,
-    divider: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
-    Column(Modifier.fillMaxWidth()) {
+    // 标识框：主色描边+浅底+「预览」小标签，与上方设置选项一眼区分；深浅色都走主题主色
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(AppRadius.Md))
+                .background(scheme.primary.copy(alpha = 0.06f))
+                .border(1.dp, scheme.primary.copy(alpha = 0.35f), RoundedCornerShape(AppRadius.Md))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -1044,14 +1049,29 @@ private fun FontPreviewBlock(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("预览 · $label", fontSize = AppType.Caption, fontWeight = FontWeight.Medium, color = fgSub.copy(alpha = 0.75f), maxLines = 1)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        "预览",
+                        fontSize = AppType.Caption,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onPrimary,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(AppRadius.Pill))
+                            .background(scheme.primary)
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    )
+                    Text(label, fontSize = AppType.Caption, fontWeight = FontWeight.Medium, color = fgSub, maxLines = 1)
+                }
                 if (value != null) {
-                    Text(value, fontSize = AppType.Caption, color = fgSub.copy(alpha = 0.75f), maxLines = 1)
+                    Text(value, fontSize = AppType.Caption, fontWeight = FontWeight.Medium, color = scheme.primary, maxLines = 1)
                 }
             }
             content()
         }
-        if (divider) SettingsDivider()
     }
 }
 
@@ -1121,8 +1141,8 @@ private fun CornerBadgePreview(config: ThemeConfig) {
 
 @Composable
 private fun EmptyStatePreview(config: ThemeConfig) {
-    FontPreviewBlock("空状态", if (config.emptyStateTemplate) "模板开" else "模板关", divider = false) {
-        Box(Modifier.fillMaxWidth().height(104.dp)) {
+    FontPreviewBlock("空状态", if (config.emptyStateTemplate) "模板开" else "模板关") {
+        Box(Modifier.fillMaxWidth().heightIn(min = 124.dp).padding(vertical = 4.dp)) {
             EmptyState(
                 icon = Icons.Rounded.Search,
                 title = "暂无数据",
@@ -1154,7 +1174,7 @@ private fun DetailTitlePreview(detailTitleSize: Int) {
 private fun CategorySpacingPreview(config: ThemeConfig) {
     val scheme = MaterialTheme.colorScheme
     val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
-    FontPreviewBlock("分类间距", "首页 ${config.homeCategorySpacingDp} dp · 筛选 ${config.filterItemSpacingDp} dp", divider = false) {
+    FontPreviewBlock("分类间距", "首页 ${config.homeCategorySpacingDp} dp · 筛选 ${config.filterItemSpacingDp} dp") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(config.homeCategorySpacingDp.dp)) {
                 listOf("最新发布", "有码", "无码").forEachIndexed { index, chip ->
