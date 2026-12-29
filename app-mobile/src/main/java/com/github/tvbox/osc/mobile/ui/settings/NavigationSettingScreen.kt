@@ -394,9 +394,11 @@ private fun NavigationPreviewCard(
         }
     }
     val screenHeight = LocalConfiguration.current.screenHeightDp
-    val headerHeight = 56.dp
-    val cardHeight = if (pinned) (screenHeight * 0.66f).dp.coerceIn(300.dp, 560.dp)
-        else (screenHeight * 0.34f).dp.coerceIn(230.dp, 300.dp)
+    val headerHeight = 48.dp
+    // 紧凑高度：画布只留底栏加一小段背景，不再大片空白把底栏压到卡底；侧栏预览略高
+    val cardHeight = if (pinned) (screenHeight * 0.5f).dp.coerceIn(280.dp, 400.dp)
+        else if (vertical) (screenHeight * 0.3f).dp.coerceIn(224.dp, 256.dp)
+        else (screenHeight * 0.25f).dp.coerceIn(192.dp, 220.dp)
     val shape = RoundedCornerShape(AppRadius.Lg)
     val summary = buildString {
         append(current.material.label)
