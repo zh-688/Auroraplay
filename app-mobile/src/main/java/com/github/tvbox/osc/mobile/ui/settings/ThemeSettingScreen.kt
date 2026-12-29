@@ -216,7 +216,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     onClick = { section = ThemeSection.Layout },
                 )
                 SettingsRow(
-                    title = "首页快捷入口",
+                    title = "首页右上角",
                     icon = Icons.Rounded.Home,
                     iconColor = SettingsTint.Cyan,
                     subtitle = HomeTopBarPrefs.summary(),
@@ -352,7 +352,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
             onBack = { section = ThemeSection.Hub },
             // 实时预览顶部常驻（同界面透明度页）：竖屏固定顶栏下、细项单独滚动，
             // 划到圆角/徽标/空状态/间距时预览不被遮挡；宽屏走 aside 左栏。
-            // 每个元素左侧带小标注，标明对应哪一项设置，看哪一目了然。
+            // 预览按场景分组、弱化小标题标明对应设置项。
             aside = {
                 Spacer(Modifier.height(4.dp))
                 FontLayoutPreview(config, detailTitleSize)
@@ -496,7 +496,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         }
 
         ThemeSection.HomeTop -> SettingsPage(
-            title = "首页快捷入口",
+            title = "首页右上角",
             onBack = { section = ThemeSection.Hub },
         ) {
         SettingsGroup(
@@ -1013,10 +1013,12 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
 }
 
 /**
- * 字号与间距实时预览样机：顶部常驻，每行左侧小标注标明对应设置项，
- * 数值与真实界面同源（AppType 阶梯 / tabularFontFeature / CornerStyle.factor /
- * AppBadge 度量 / 分类间距 dp / 空状态模板开关），拖滑轨、切档位即时反映。
- * 字号本身由全局 LocalDensity 缩放，样机文字随主窗口一起缩放，不再二次乘倍率。
+ * 字号与间距实时预览：顶部常驻（stickyAside），数值与真实界面同源
+ * （AppType 阶梯 / tabularFontFeature / CornerStyle.factor / AppBadge 度量 /
+ * 分类间距 dp / 空状态模板开关），拖滑轨、切档位即时反映。
+ * 排版按真实界面场景分组：弱化小标题标明对应设置，内容用真实组件
+ * （AppBadge / CategoryChip / EmptyState），不堆左标签列。
+ * 字号本身由全局 LocalDensity 缩放，预览文字随主窗口一起缩放，不再二次乘倍率。
  */
 @Composable
 private fun FontLayoutPreview(config: ThemeConfig, detailTitleSize: Int) {
@@ -1024,71 +1026,129 @@ private fun FontLayoutPreview(config: ThemeConfig, detailTitleSize: Int) {
     val fg = wallpaperGlassFg(scheme.onSurface)
     val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
     val cardRadius = AppRadius.Md * config.corner.factor
+
     @Composable
-    fun Label(text: String) {
-        Text(
-            text,
-            fontSize = AppType.Caption,
-            fontWeight = FontWeight.SemiBold,
-            color = scheme.primary,
-            maxLines = 1,
-            modifier = Modifier.width(64.dp),
+    fun SectionLabel(text: String, value: String? = null) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text,
+                fontSize = AppType.Caption,
+                fontWeight = FontWeight.Medium,
+                color = fgSub.copy(alpha = 0.75f),
+                maxLines = 1,
+            )
+            if (value != null) {
+                Text(
+                    value,
+                    fontSize = AppType.Caption,
+                    color = fgSub.copy(alpha = 0.75f),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+
+    @Composable
+    fun Divider() {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(fg.copy(alpha = 0.10f)),
         )
     }
+
     Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(cardRadius))
             .background(wallpaperGlassBrush(scheme.surfaceContainer))
             .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant), RoundedCornerShape(cardRadius))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Label("字号 ${config.fontScalePercent}%")
-            Column {
-                Text("标题 · 长风破浪", fontSize = AppType.Title, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
-                Text("正文预览，层级随字号缩放", fontSize = AppType.BodySmall, color = fgSub, maxLines = 1)
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Label(if (config.tabularNumbers) "等宽 · 开" else "等宽 · 关")
-            Text(
-                "0123456789 · 1.25 Mbps",
-                fontSize = AppType.Body,
-                color = fg,
-                maxLines = 1,
-                style = androidx.compose.ui.text.TextStyle(
-                    fontFeatureSettings = com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature(),
-                ),
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Label("圆角·徽标")
-            Text("卡片圆角 ${config.corner.label}", fontSize = AppType.BodySmall, color = fgSub, maxLines = 1)
-            Spacer(Modifier.width(8.dp))
-            listOf("2026", "HD").forEach { badge ->
-                AppBadge(
-                    text = badge,
-                    background = scheme.primary.copy(alpha = 0.18f),
-                    foreground = fg,
+        // 字号层级 + 等宽数字
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SectionLabel("字号", "${config.fontScalePercent}%")
+            Text("标题 · 长风破浪", fontSize = AppType.Title, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+            Text("正文预览，层级随字号缩放", fontSize = AppType.BodySmall, color = fgSub, maxLines = 1)
+            Spacer(Modifier.height(2.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "0123456789 · 1.25 Mbps",
+                    fontSize = AppType.Body,
+                    color = fg,
+                    maxLines = 1,
+                    style = androidx.compose.ui.text.TextStyle(
+                        fontFeatureSettings = com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature(),
+                    ),
                 )
-                Spacer(Modifier.width(4.dp))
+                Text(
+                    if (config.tabularNumbers) "数字等宽 · 开" else "数字等宽 · 关",
+                    fontSize = AppType.Caption,
+                    color = fgSub.copy(alpha = 0.75f),
+                    maxLines = 1,
+                )
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Label("分类间距")
+
+        Divider()
+
+        // 圆角与徽标：小卡片轮廓直接展示当前圆角，徽标用真实 AppBadge
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("圆角 · 徽标", config.corner.label)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(cardRadius))
+                    .border(AppStroke, fg.copy(alpha = 0.18f), RoundedCornerShape(cardRadius))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("卡片圆角", fontSize = AppType.BodySmall, color = fgSub, maxLines = 1)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("2026", "HD").forEach { badge ->
+                        AppBadge(
+                            text = badge,
+                            background = scheme.primary.copy(alpha = 0.18f),
+                            foreground = fg,
+                        )
+                    }
+                }
+            }
+        }
+
+        Divider()
+
+        // 分类间距：真实 CategoryChip，间距即设置值
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("分类间距", "${config.homeCategorySpacingDp} dp")
             Row(horizontalArrangement = Arrangement.spacedBy(config.homeCategorySpacingDp.dp)) {
                 listOf("最新发布", "有码", "无码").forEachIndexed { index, chip ->
                     CategoryChip(name = chip, selected = index == 0, onClick = {})
                 }
             }
-            Spacer(Modifier.width(8.dp))
-            Text("${config.homeCategorySpacingDp}dp", fontSize = AppType.Caption, color = fgSub, maxLines = 1)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Label("空状态")
-            Box(Modifier.weight(1f).height(118.dp)) {
+
+        Divider()
+
+        // 空状态：真实 EmptyState 紧凑模板居中
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SectionLabel("空状态")
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(104.dp),
+            ) {
                 EmptyState(
                     icon = Icons.Rounded.Search,
                     title = "暂无数据",
@@ -1098,10 +1158,14 @@ private fun FontLayoutPreview(config: ThemeConfig, detailTitleSize: Int) {
                 )
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Label("详情标题")
+
+        Divider()
+
+        // 详情标题字号
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SectionLabel("详情标题", "${detailTitleSize} sp")
             Text(
-                "长风破浪 ${detailTitleSize}sp",
+                "长风破浪",
                 fontSize = detailTitleSize.sp,
                 lineHeight = (detailTitleSize * 1.3f).sp,
                 fontWeight = FontWeight.SemiBold,
