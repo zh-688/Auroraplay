@@ -10,6 +10,14 @@
 
 ## 构建
 
+日常测试包（跳过 R8/资源收缩/压缩打包与 Baseline 编译，同包名同正式签名，可覆盖安装）：
+
+```powershell
+.\gradlew.bat :app-mobile:assembleUniversalRelease -PfastRelease=true
+```
+
+正式包（全套优化，发布前编这个）：
+
 ```powershell
 .\gradlew.bat :app-mobile:assembleUniversalRelease
 ```
