@@ -71,6 +71,9 @@ public class SimpleSubtitleView extends TextView
 
     private TextView backGroundText = null;//用于描边的TextView
     private boolean lyricMode;
+    // 描边开关：关时不画描边层。此前描边层无条件绘制，开关只叠一层淡阴影，
+    // 开关前后几乎没区别，看着像不起作用。
+    private boolean strokeEnabled = true;
 
     public SimpleSubtitleView(final Context context) {
         super(context);
@@ -283,18 +286,28 @@ public class SimpleSubtitleView extends TextView
         super.onLayout(changed, left, top, right, bottom);
     }
 
+    /** 字幕描边开关，设置页与播放器面板共用同一状态，进播放时也要应用一次 */
+    public void setStrokeEnabled(boolean enabled) {
+        if (strokeEnabled == enabled) return;
+        strokeEnabled = enabled;
+        invalidate();
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         //其他地方，backGroundText和super的先后顺序影响不会很大，但是此处必须要先绘制backGroundText，
-        drawBackGroundText();
-        backGroundText.draw(canvas);
+        if (strokeEnabled) {
+            drawBackGroundText();
+            backGroundText.draw(canvas);
+        }
         super.onDraw(canvas);
     }
 
     private void drawBackGroundText() {
         TextPaint tp = backGroundText.getPaint();
-        //设置描边宽度
-        tp.setStrokeWidth(10);
+        //描边宽度随字号走（约字号的 16%）：固定 10px 时小字号描边过粗、大字号又太细
+        tp.setStrokeWidth(Math.max(2f, tp.getTextSize() * 0.16f));
+        tp.setStrokeJoin(Paint.Join.ROUND);
         //背景描边并填充全部
         tp.setStyle(Paint.Style.FILL_AND_STROKE);
         //设置描边颜色

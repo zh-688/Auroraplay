@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -23,11 +24,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -147,11 +145,6 @@ private fun SubtitlePreview() {
     }
     // 预览字号封顶，免得 72 档把预览框撑爆；相对大小仍随滑条变化
     val mainSp = SubtitlePrefs.size.coerceIn(12, 40).sp
-    val shadow = if (SubtitlePrefs.stroke) {
-        Shadow(color = Color.Black, offset = Offset(1.5f, 1.5f), blurRadius = 3f)
-    } else {
-        null
-    }
     Column(Modifier.fillMaxWidth()) {
         Text(
             "实时预览",
@@ -176,23 +169,62 @@ private fun SubtitlePreview() {
                     bottom = (4 + SubtitlePrefs.offsetPercent * 1.1f).dp,
                 ),
             ) {
-                Text(
+                PreviewSubtitleText(
                     "副字幕示例 Secondary subtitle",
                     color = color,
                     fontSize = (mainSp.value * 0.85f).sp,
-                    textAlign = TextAlign.Center,
-                    style = TextStyle(shadow = shadow),
+                    fontWeight = FontWeight.Normal,
+                    stroke = SubtitlePrefs.stroke,
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(
+                PreviewSubtitleText(
                     "主字幕示例，拾光字幕样式预览",
                     color = color,
                     fontSize = mainSp,
                     fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    style = TextStyle(shadow = shadow),
+                    stroke = SubtitlePrefs.stroke,
                 )
             }
         }
+    }
+}
+
+/**
+ * 预览字幕文字：描边开时先在八个方向各垫一层黑字再画本体，
+ * 形成一圈真描边。此前只用一层淡阴影，深色预览底上几乎看不出，
+ * 开关像没生效；真实播放的外挂/内挂描边都是整圈黑边，预览与之对齐。
+ */
+@Composable
+private fun PreviewSubtitleText(
+    text: String,
+    color: Color,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    fontWeight: FontWeight,
+    stroke: Boolean,
+) {
+    Box(contentAlignment = Alignment.Center) {
+        if (stroke) {
+            val d = (fontSize.value * 0.07f).coerceAtLeast(1f).dp
+            listOf(
+                -d to 0.dp, d to 0.dp, 0.dp to -d, 0.dp to d,
+                -d to -d, d to -d, -d to d, d to d,
+            ).forEach { (x, y) ->
+                Text(
+                    text,
+                    color = Color.Black,
+                    fontSize = fontSize,
+                    fontWeight = fontWeight,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.offset(x = x, y = y),
+                )
+            }
+        }
+        Text(
+            text,
+            color = color,
+            fontSize = fontSize,
+            fontWeight = fontWeight,
+            textAlign = TextAlign.Center,
+        )
     }
 }

@@ -479,7 +479,7 @@ class PlayerSession(context: Context) {
         exoSubtitleView.setSubtitleSize(subtitleSize)
         applySubtitleOffset(subtitleOffsetPercent, persist = false)
         applySubtitleColor(subtitleColor)
-        exoSubtitleView.setSubtitleStyle(subtitleColorValue, subtitleStroke)
+        applySubtitleStroke()
         val danmuListener = DanmuStateListener { has -> hasDanmaku = has }
         danmuController = if (danmakuView is FrameDanmakuView) {
             danmakuView.setStatsEnabled(
@@ -1082,17 +1082,17 @@ class PlayerSession(context: Context) {
         exoSubtitleView.setSubtitleStyle(color, subtitleStroke)
     }
 
-    /** 字幕描边（用阴影近似） */
+    /** 字幕描边：内挂走 Media3 EDGE_TYPE_OUTLINE，外挂/副字幕走 SimpleSubtitleView 描边层 */
     fun toggleSubtitleStroke() {
         subtitleStroke = !subtitleStroke
+        applySubtitleStroke()
+    }
+
+    /** 把当前描边状态应用到三层字幕；进播放时调用一次，设置页预先改的才生效 */
+    private fun applySubtitleStroke() {
         exoSubtitleView.setSubtitleStyle(subtitleColorValue, subtitleStroke)
-        if (subtitleStroke) {
-            subtitleView.setShadowLayer(3f, 0f, 0f, android.graphics.Color.BLACK)
-            secondarySubtitleView.setShadowLayer(3f, 0f, 0f, android.graphics.Color.BLACK)
-        } else {
-            subtitleView.setShadowLayer(0f, 0f, 0f, android.graphics.Color.TRANSPARENT)
-            secondarySubtitleView.setShadowLayer(0f, 0f, 0f, android.graphics.Color.TRANSPARENT)
-        }
+        subtitleView.setStrokeEnabled(subtitleStroke)
+        secondarySubtitleView.setStrokeEnabled(subtitleStroke)
     }
 
     /** 请求头，播放地址页展示用 */
