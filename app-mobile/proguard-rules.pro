@@ -106,11 +106,8 @@
 # ---------------------------------------------------------------------------
 # 三、框架反射入口
 # ---------------------------------------------------------------------------
-# EventBus 按 @Subscribe 注解反射投递
--keepclassmembers class * {
-    @org.greenrobot.eventbus.Subscribe <methods>;
-}
--keep enum org.greenrobot.eventbus.ThreadMode { *; }
+# EventBus 3.3.1 自带 consumer 规则（@Subscribe/ThreadMode），此处不重复声明；
+# 整包保名在上方 jar 源宿主库段保留。
 # Room 生成的 *_Impl 靠类名反射加载
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
 -keep class com.github.tvbox.osc.data.** { *; }

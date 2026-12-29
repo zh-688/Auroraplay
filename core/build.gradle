@@ -51,6 +51,14 @@ android {
         release {
             minifyEnabled false
         }
+        // 与 :app-mobile 基准插件派生的两种模式对齐，消除 Project Structure
+        // 匹配红错；继承 release 配置，只在基准/采集时按需编译，正式包不变。
+        benchmarkRelease {
+            initWith release
+        }
+        nonMinifiedRelease {
+            initWith release
+        }
     }
 
     compileOptions {
@@ -82,7 +90,7 @@ dependencies {
         // xpp3 的 org.xmlpull.v1 与 Android 框架同名类冲突，R8 会报错；Android 自带 kxml2
         exclude group: 'xpp3', module: 'xpp3_min'
     }
-    api 'org.greenrobot:eventbus:3.2.0'
+    api 'org.greenrobot:eventbus:3.3.1'
     api 'com.orhanobut:hawk:2.0.1'
     api 'com.github.ctiao:DanmakuFlameMaster:0.9.25'
     api 'org.jsoup:jsoup:1.14.1'
