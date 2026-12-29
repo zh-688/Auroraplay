@@ -112,7 +112,6 @@ fun HomeScreen(
     onHistory: () -> Unit = {},
     onFavorite: () -> Unit = {},
     onCustomSource: () -> Unit = {},
-    onEnsureSections: () -> Unit = {},
     onSubPageChanged: (Boolean) -> Unit = {},
 ) {
     var showStylePicker by remember { mutableStateOf(false) }

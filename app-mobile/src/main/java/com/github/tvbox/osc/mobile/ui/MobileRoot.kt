@@ -920,7 +920,6 @@ fun MobileRoot() {
                                     navForward = true
                                     page = Page.CustomSources
                                 },
-                                onEnsureSections = homeVm::ensureSections,
                                 onSubPageChanged = { homeSubPage = it },
                             )
 
@@ -983,7 +982,6 @@ fun MobileRoot() {
                     // 玻璃胶囊后面才不会出现硬切线
                 }
 
-                // 千星启动弹窗已退役（恒不显示），首页不再挂载星标状态/初始化请求。
                 }
                 } // LocalNavRailInset
             }

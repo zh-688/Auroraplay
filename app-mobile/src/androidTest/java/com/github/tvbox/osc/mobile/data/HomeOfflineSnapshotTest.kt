@@ -342,20 +342,6 @@ class HomeOfflineSnapshotTest {
         assertNotNull(vm.actionMessage.value)
     }
 
-    @Test fun offlineSectionsUseCachedFeedsAfterConfigurationIsReady() = runBlocking {
-        loadHome()
-        assertTrue(vm.configurationReady.value)
-
-        main { vm.ensureSections() }
-        withTimeout(8_000) { withContext(Dispatchers.Main) { job("sectionsJob") }?.join() }
-
-        assertCachedHomeVisible()
-        val section = vm.state.value.sections["drama"]
-        assertNotNull("A persisted feed must also be available to section-based themes", section)
-        assertEquals(LoadPhase.Ready, section?.phase)
-        assertEquals(listOf("saved-drama"), section?.items?.map { it.id })
-    }
-
     @Test fun successfulEmptyRecommendationCanStillReplaceOldRecommendation() = runBlocking {
         loadHome()
         // The JSON API publishes an explicit empty list without invoking a separate spider's

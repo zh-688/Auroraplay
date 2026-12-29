@@ -42,13 +42,6 @@ data class VodItem(
 /** 站源 */
 data class SiteItem(val key: String, val name: String, val searchable: Boolean)
 
-/** 首页分区：一个分类的第一页预览（Emby 式分区首页用），phase 为 Loading 时 items 为空 */
-data class HomeSection(
-    val typeId: String,
-    val items: List<VodItem> = emptyList(),
-    val phase: LoadPhase = LoadPhase.Loading,
-)
-
 /** 首页状态，界面只读这一份 */
 data class HomeUiState(
     val phase: LoadPhase = LoadPhase.Loading,
@@ -70,7 +63,7 @@ data class HomeUiState(
     val manualStyle: Boolean = false,
     val sourceStyle: VodStyle? = null,
     val items: List<VodItem> = emptyList(),
-    /** 首页接口自带的推荐（homeVideoContent），自定义首页主题拿它做轮播 */
+    /** 首页接口自带的推荐（homeVideoContent），精选标签用 */
     val recommend: List<VodItem> = emptyList(),
     val listPhase: LoadPhase = LoadPhase.Loading,
     val listMessage: String = "",
@@ -81,8 +74,6 @@ data class HomeUiState(
     val page: Int = 1,
     val pageCount: Int = 1,
     val loadingMore: Boolean = false,
-    /** 分区预览，按分类 id；只有主题用到 data.home.sections 时才会去拉 */
-    val sections: Map<String, HomeSection> = emptyMap(),
     /**
      * 屏幕上是冷启动铺的上次首页，接口还在后台初始化。
      * 这时不弹阻塞的加载框，点条目会等接口就绪后再打开。

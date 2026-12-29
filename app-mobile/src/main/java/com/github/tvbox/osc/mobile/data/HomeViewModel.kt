@@ -93,9 +93,9 @@ class HomeViewModel : ViewModel() {
     
     /**
      * 分类列表缓存，无筛选时先出缓存。access-order LRU + 总条目淘汰
-     * （审计批次D）：长会话里逐个点分类、分区预览逐个拉、补页把多页合并
+     * （审计批次D）：长会话里逐个点分类、补页把多页合并
      * 进同一条目，原来 HashMap 无上限，条目和合并后的视频列表只增不减，
-     * 还与 state.items/sections 的 VodItem 副本双份驻留。写入统一走
+     * 还与 state.items 的 VodItem 副本双份驻留。写入统一走
      * [putCategoryCache] 按条目数/视频总数淘汰最久未用的分类；被淘汰的
      * 分类下次点进去照常联网拉，不影响正确性。staleFeeds 来自快照，
      * 快照写盘已限 16 个分类×60 条，本身有界，不再单独淘汰。
@@ -119,7 +119,7 @@ class HomeViewModel : ViewModel() {
      * 内存紧张兜底（MobileRoot 的 ComponentCallbacks2 转发）：
      * 中等压力只放掉非当前分类的缓存与快照旧页；严重压力连当前分类缓存
      * 一起放（屏幕上的 state.items 不动，用户正在看的列表不闪），
-     * 下次切分类/刷新照常联网。分区预览的 items 在 state 里，不在此清。
+     * 下次切分类/刷新照常联网。
      */
     fun trimCaches(level: Int) {
         val currentKey = cacheKeyOf(_state.value.selectedTypeId, emptyMap())
@@ -142,10 +142,6 @@ class HomeViewModel : ViewModel() {
     /** 快照落盘防抖按接口|站源分开：切走后新接口的保存不能取消上一个接口还没落盘的快照。 */
     private val snapshotSaveJobs = HashMap<String, Job>()
     private var staleNoticeShown = false
-
-    /** 分区预览的加载任务；换源时取消，避免旧源的结果写进新源 */
-    private var sectionsJob: Job? = null
-    private var sectionsSourceKey = ""
 
     /** listResult 是共用的，同一时刻只允许一个分类请求在飞 */
     private val listMutex = Mutex()
@@ -314,7 +310,6 @@ class HomeViewModel : ViewModel() {
             )
         }
         applyFilters(snapshot.typeId)
-        resumeSections()
     }
 
     /** value 为空表示取消这个筛选组 */
@@ -483,7 +478,6 @@ class HomeViewModel : ViewModel() {
                             classes = emptyList(),
                             items = emptyList(),
                             recommend = emptyList(),
-                            sections = emptyMap(),
                         )
                     }
                     _actionMessage.value = "已删除「$removedName」，自定义站源已清空"
@@ -564,8 +558,6 @@ class HomeViewModel : ViewModel() {
 
     /** 让旧列表请求失效，并释放属于旧列表的补页占用。 */
     private fun invalidateListRequests() {
-        // 分区预览和分类列表共用一条请求通道（listMutex），先让用户这次请求插队
-        pauseSections()
         ++listRequestId
         ++listGeneration
         loadingMore = false
@@ -701,7 +693,7 @@ class HomeViewModel : ViewModel() {
             applyFilters(snapshotTypeId)
             refreshQuietly(snapshotTypeId)
         } else if (fromSnapshot) {
-            // 停在用户正在看的分类；分区预览留着旧内容并标成待更新，后面逐个换新
+            // 停在用户正在看的分类
             val current = _state.value.selectedTypeId
             val keep = classes.firstOrNull { it.id == current }?.id ?: classes.first().id
             _state.update { s ->
@@ -710,7 +702,6 @@ class HomeViewModel : ViewModel() {
                     classes = classes,
                     selectedTypeId = keep,
                     recommend = recommendItems,
-                    sections = s.sections.mapValues { (_, section) -> section.copy(phase = LoadPhase.Loading) },
                     fromSnapshot = false,
                 )
             }
@@ -725,7 +716,6 @@ class HomeViewModel : ViewModel() {
         shownSnapshot = null
         markLive()
         scheduleSnapshotSave()
-        resumeSections()
     }
 
     /**
@@ -785,9 +775,6 @@ class HomeViewModel : ViewModel() {
         categoryCache.clear()
         staleFeeds.clear()
         shownSnapshot = null
-        sectionsJob?.cancel()
-        sectionsJob = null
-        sectionsSourceKey = ""
         _state.update {
             it.copy(
                 phase = LoadPhase.Loading,
@@ -808,7 +795,6 @@ class HomeViewModel : ViewModel() {
                 showFilters = showFiltersOf(key),
                 items = emptyList(),
                 recommend = emptyList(),
-                sections = emptyMap(),
                 listPhase = LoadPhase.Loading,
                 listMessage = "",
                 page = 1,
@@ -850,9 +836,6 @@ class HomeViewModel : ViewModel() {
             staleFeeds[cacheKeyOf(typeId, emptyMap())] =
                 Feed(1, maxOf(feed.pageCount, 1), feed.limit, feed.videos, feed.videos.size)
         }
-        sectionsJob?.cancel()
-        sectionsJob = null
-        sectionsSourceKey = ""
         val classes = classesOf()
         if (classes.isEmpty()) return false
         val first = classes.first().id
@@ -880,7 +863,6 @@ class HomeViewModel : ViewModel() {
                 showFilters = showFiltersOf(snapshot.sourceKey),
                 items = items,
                 recommend = recommendItems,
-                sections = emptyMap(),
                 listPhase = if (items.isEmpty()) LoadPhase.Loading else LoadPhase.Ready,
                 listMessage = "",
                 page = 1,
@@ -909,13 +891,12 @@ class HomeViewModel : ViewModel() {
             staleNoticeShown = true
             _actionMessage.value = "首页暂未更新，已保留上次的内容"
         }
-        resumeSections()
         return true
     }
 
     /**
      * 首页有新内容就记一份快照：分类、精选、各分类第一页。
-     * 连续几次变化（首页、分区预览、下拉刷新）合并成一次写，写盘在后台。
+     * 连续几次变化（首页、下拉刷新）合并成一次写，写盘在后台。
      */
     private fun scheduleSnapshotSave() {
         val st = _state.value
@@ -964,81 +945,6 @@ class HomeViewModel : ViewModel() {
     private fun sinceProcessStart(): Long =
         android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
 
-    /**
-     * 分区首页：按分类顺序把每个分类的第一页拉下来做预览（主题用到 data.home.sections 时才调）。
-     * 和分类列表共用缓存：拉过的分区再点进去秒开，点进去过的分类分区也直接用。
-     * 一次一个请求（和分类列表共用互斥锁），拉到一个刷新一个，不用等全部完成。
-     */
-    fun ensureSections() {
-        val snapshot = _state.value
-        if (snapshot.phase != LoadPhase.Ready || snapshot.sourceKey.isEmpty()) return
-        if (sectionsSourceKey == snapshot.sourceKey && sectionsJob?.isActive == true) return
-        val pending = sortDataList.filter { sort ->
-            !sort.name.orEmpty().startsWith("http") &&
-                (snapshot.sections[sort.id]?.phase.let { it == null || it == LoadPhase.Loading || it == LoadPhase.Error } ||
-                    (sourcesReady && staleFeeds.containsKey(cacheKeyOf(sort.id, emptyMap()))))
-        }
-        if (pending.isEmpty()) return
-        sectionsSourceKey = snapshot.sourceKey
-        val sourceKey = snapshot.sourceKey
-        // 已经有内容的分区在重拉期间保持原样，没内容的显示加载中
-        _state.update { s ->
-            s.copy(sections = s.sections + pending.associate { sort ->
-                val old = s.sections[sort.id]
-                val stale = staleFeeds[cacheKeyOf(sort.id, emptyMap())]
-                val section = when {
-                    old != null && old.items.isNotEmpty() -> old
-                    stale != null -> {
-                        val items = stale.videos.map(::toVodItem)
-                        HomeSection(sort.id, items, if (items.isEmpty()) LoadPhase.Empty else LoadPhase.Ready)
-                    }
-                    else -> old?.copy(phase = LoadPhase.Loading) ?: HomeSection(sort.id)
-                }
-                sort.id to section
-            })
-        }
-        sectionsJob = viewModelScope.launch {
-            for (sort in pending) {
-                if (_state.value.sourceKey != sourceKey) return@launch
-                val cacheKey = cacheKeyOf(sort.id, emptyMap())
-                // 所有分区的快照已一起铺好，不依赖配置初始化与主题挂载的先后顺序。
-                if (!sourcesReady) continue
-                val feed = categoryCache[cacheKey] ?: run {
-                    val movie = try {
-                        fetchList(sort, 1)
-                    } catch (e: Throwable) {
-                        android.util.Log.w("HomeVM", "section request failed", e)
-                        null
-                    }
-                    if (_state.value.sourceKey != sourceKey) return@launch
-                    movie?.let {
-                        val page = loadedPageOf(if (it.page > 0) it.page else 0, 1)
-                        val videos = it.videoList.orEmpty()
-                        Feed(page, pageCountOf(it.pagecount, page, videos.isEmpty()), it.pagesize, videos, videos.size)
-                            .also { f ->
-                                putCategoryCache(cacheKey, f)
-                                staleFeeds.remove(cacheKey)
-                                scheduleSnapshotSave()
-                            }
-                    }
-                }
-                val items = feed?.videos.orEmpty().map(::toVodItem)
-                val phase = when {
-                    feed == null -> LoadPhase.Error
-                    items.isEmpty() -> LoadPhase.Empty
-                    else -> LoadPhase.Ready
-                }
-                _state.update { s ->
-                    val old = s.sections[sort.id]
-                    // 刷新失败时保留原来的内容
-                    val next = if (feed == null && old != null && old.items.isNotEmpty()) old.copy(phase = LoadPhase.Ready)
-                    else HomeSection(sort.id, items, phase)
-                    s.copy(sections = s.sections + (sort.id to next))
-                }
-            }
-        }
-    }
-
     /** 拉当前层第一页或下一页；分类走 sortData，文件夹走条目自己的源 + id */
     private suspend fun loadList(refresh: Boolean, requestedPage: Int? = null, revalidatingSnapshot: Boolean = false) {
         val requestId = ++listRequestId
@@ -1048,19 +954,8 @@ class HomeViewModel : ViewModel() {
             // 被后面的一次请求顶掉时交给那次收尾，别提前关掉新一代的转圈
             if (requestId == listRequestId) {
                 _state.update { it.copy(refreshing = false, listSwitching = false) }
-                resumeSections()
             }
         }
-    }
-
-    /** 用户的分类 / 筛选 / 刷新请求优先：分区预览先让路，用户请求结束后接着拉 */
-    private fun pauseSections() {
-        sectionsJob?.cancel()
-        sectionsJob = null
-    }
-
-    private fun resumeSections() {
-        if (_state.value.sections.isNotEmpty()) ensureSections()
     }
 
     private suspend fun loadListRequest(refresh: Boolean, requestId: Int, requestedPage: Int?, revalidatingSnapshot: Boolean) {
@@ -1224,13 +1119,6 @@ class HomeViewModel : ViewModel() {
             putCategoryCache(cacheKey, feed)
             staleFeeds.remove(cacheKey)
             scheduleSnapshotSave()
-            // 首页分区里有这个分类的话一起换成新的
-            if (_state.value.sections.containsKey(typeId)) {
-                val preview = feed.videos.map(::toVodItem)
-                _state.update { s ->
-                    s.copy(sections = s.sections + (typeId to HomeSection(typeId, preview, if (preview.isEmpty()) LoadPhase.Empty else LoadPhase.Ready)))
-                }
-            }
         }
 
         if (refresh) {
@@ -1324,7 +1212,6 @@ class HomeViewModel : ViewModel() {
         } finally {
             if (requestId == listRequestId) {
                 _state.update { it.copy(refreshing = false, listSwitching = false) }
-                resumeSections()
             }
         }
     }
