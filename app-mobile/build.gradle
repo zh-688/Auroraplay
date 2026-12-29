@@ -28,12 +28,12 @@ def productPackageVersionCode = { String productVersion ->
 def debugPackageVersionCode = providers.gradleProperty('mobileVersionCode').map { it.toInteger() }.orElse(19)
 
 // 显示版本号 patch 自动递增（2026-12-27）：每次 assemble/bundle/install 编译 +1，
-// 显示为 1.0.1、1.0.2…。计数存项目根 .shiguang-version-patch（已进 .gitignore），
+// 显示为 1.0.1、1.0.2…，满百进位：计数 100 显示 1.1.0、200 显示 1.2.0。计数存项目根 .shiguang-version-patch（已进 .gitignore），
 // 只记录本机上次用过的 patch；Android Studio 同步等非打包任务不递增，避免跳号。
 // 换电脑或删掉守卫文件后从 1.0.1 重新开始（versionCode 仍按时间单调递增，
 // 覆盖安装不受影响，只是显示版本号会重复）。
 // defaultConfig 的 versionName 字面量 1.0.0 保留给发版脚本 grep 解析，
-// 实际显示版本在 androidComponents 里按 variant 覆盖为 1.0.<patch>。
+// 实际显示版本在 androidComponents 里按 variant 覆盖为 1.<计数/100>.<计数%100>。
 def buildPatchVersion = {
     def patchFile = rootProject.file('.shiguang-version-patch')
     def last = 0
@@ -185,7 +185,7 @@ android {
             manifestPlaceholders.deepLinkScheme = 'koreplay-debug'
         }
         release {
-            // 显示版本 1.0.<patch> 在 androidComponents 按 variant 覆盖，每次打包自动递增
+            // 显示版本 1.<计数/100>.<计数%100> 在 androidComponents 按 variant 覆盖，每次打包自动递增
             // 内嵌版：ui/media3/python/java/quickjs 全部进正式包，R8 保留
             minifyEnabled true
             vcsInfo.include = false
@@ -225,8 +225,8 @@ androidComponents {
             if (variant.buildType == 'debug') {
                 output.versionCode.set(debugPackageVersionCode)
             }
-            // 显示版本 1.0.1、1.0.2…（debug 带 .debug 后缀与正式包区分）
-            output.versionName.set("1.0.${patchVersion}" + (variant.buildType == 'debug' ? '.debug' : ''))
+            // 显示版本满百进位：99→1.0.99、100→1.1.0（debug 带 .debug 后缀与正式包区分）
+            output.versionName.set("1.${patchVersion.intdiv(100)}.${patchVersion % 100}" + (variant.buildType == 'debug' ? '.debug' : ''))
             output.outputFileName.set(fileName)
         }
     }
