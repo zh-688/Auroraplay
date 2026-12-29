@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 深色开屏：底色与深色画布同色（NightCanvas），防冷启动闪白；图标圆底仍象牙色与浅色一致。 -->
+    <!-- 深色开屏：暖深棕底衬象牙圆图标，与浅色同一套象牙金；图标圆底画在图内，不铺方形底。 -->
     <style name="MobileTheme" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="android:windowBackground">#0D0D12</item>
-        <item name="android:windowSplashScreenBackground">#0D0D12</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#F7E9D3</item>
+        <item name="android:windowBackground">#17120C</item>
+        <item name="android:windowSplashScreenBackground">#17120C</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
     </style>
 </resources>
