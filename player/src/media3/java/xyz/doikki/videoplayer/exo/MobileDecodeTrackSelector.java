@@ -242,13 +242,13 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
         }
     }
 
-    @Override
+    // 官方 DefaultTrackSelector 无此钩子（蜂蜜专有）；渲染器按列表顺序选，
+    // 扩展渲染器已关、只剩 MediaCodec，此方法仅保留决策日志记录。
     protected boolean isRendererAllowed(RendererCapabilities renderer, TrackGroup group) {
         recordDecision(renderer, group, "allowed");
         return true;
     }
 
-    @Override
     protected boolean isPreferredRenderer(RendererCapabilities renderer, TrackGroup group, int support) {
         if (group.type != C.TRACK_TYPE_AUDIO && group.type != C.TRACK_TYPE_VIDEO) return false;
         if (renderer.getTrackType() != group.type) return false;

@@ -402,7 +402,7 @@ public final class ExoMediaSourceHelper {
         Format format = new Format.Builder().setSampleMimeType(MimeTypes.APPLICATION_PGS)
                 .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).setLabel("外挂 PGS").build();
         MediaSource subtitle = new ProgressiveMediaSource.Factory(getDataSourceFactory(headers),
-                () -> new Extractor[] { new SubtitleExtractor(new PgsParser(), format, MimeTypes.APPLICATION_PGS) })
+                () -> new Extractor[] { new SubtitleExtractor(new PgsParser(), format) })
                 .createMediaSource(MediaItem.fromUri(uri));
         return new MergingMediaSource(video, subtitle);
     }

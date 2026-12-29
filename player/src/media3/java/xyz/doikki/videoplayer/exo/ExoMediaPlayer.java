@@ -50,6 +50,8 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
     protected Context mAppContext;
     protected ExoPlayer mInternalPlayer;
     protected MediaSource mMediaSource;
+    // 官方 MergingMediaSource 不暴露主源（蜂蜜专有 getPrimarySource），自己记一份。
+    private MediaSource mPrimaryMediaSource;
     protected ExoMediaSourceHelper mMediaSourceHelper;
 
     private PlaybackParameters mSpeedPlaybackParameters;
@@ -177,6 +179,7 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         mSelectExternalPgs = false;
         mRendererDecisionsLogged = false;
         mMediaSource = null;
+        mPrimaryMediaSource = null;
         currentPlayPath = null;
         currentHeaders = null;
         resetRenderingState();
@@ -484,6 +487,7 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
             ((MobileDecodeTrackSelector) mTrackSelector).resetDecisionLog();
         }
         mMediaSource = mMediaSourceHelper.getPlaybackSource(path, copyHeaders(currentHeaders));
+        mPrimaryMediaSource = mMediaSource;
         PlaybackEventLog.log("设置播放源");
     }
 
@@ -590,6 +594,7 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
     public void release() {
         releaseInternalPlayerForRebuild();
         mMediaSource = null;
+        mPrimaryMediaSource = null;
         currentPlayPath = null;
         currentHeaders = null;
         mExternalPgsUri = null;
@@ -815,6 +820,7 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         Log.i("Tvbox-runtime", "echo-Exo retry as HLS: " + currentPlayPath);
         mDiagnostics.onHlsRetry();
         mMediaSource = mMediaSourceHelper.getHlsMediaSource(currentPlayPath, copyHeaders(currentHeaders));
+        mPrimaryMediaSource = mMediaSource;
         if (mExternalPgsUri != null) mMediaSource = mMediaSourceHelper.withPgsSubtitle(
                 mMediaSource, mExternalPgsUri, copyHeaders(currentHeaders));
         mIsPreparing = true;
@@ -833,16 +839,8 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
                 || errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED;
     }
 
-    private static MediaSource unwrapMediaSource(@Nullable MediaSource source) {
-        MediaSource current = source;
-        while (current != null) {
-            if (current instanceof MergingMediaSource) {
-                current = ((MergingMediaSource) current).getPrimarySource();
-            } else {
-                break;
-            }
-        }
-        return current;
+    private MediaSource unwrapMediaSource(@Nullable MediaSource source) {
+        return source instanceof MergingMediaSource ? mPrimaryMediaSource : source;
     }
 
     private Map<String, String> copyHeaders(Map<String, String> headers) {

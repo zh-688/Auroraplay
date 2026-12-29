@@ -367,29 +367,12 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
     }
 
     /**
-     * 按轨实测码率：该轨渲染器实际送进解码器的压缩样本字节 ÷ 样本 pts 跨度，
-     * 自上次格式变化/seek 跳变重置起累计（非滑动窗口，越播越接近整轨平均）。
-     * 末样本的时长无从得知，按平均样本间隔补一个间隔：
-     * 时长 = 跨度 + 跨度/(样本数-1)，间隔越均匀、跨度越长误差越小。
-     * 样本不足 2 个或跨度不足 1 秒返回 0（调用方显示未知，绝不估算）；
-     * bypass 模式不经解码器送样，同样返回 0。
+     * 按轨实测码率：蜂蜜版 DecoderCounters 带样本字节/pts 统计，官方 1.11.2 没有，
+     * 无从实测。返回 0，调用方显示未知，绝不拿总码率拆分估算。
+     * 总码率实测走 measuredBitrateBps（分片字节），不受影响。
      */
     public long measuredTrackBitrateBps(int trackType) {
-        boolean enabled = trackType == C.TRACK_TYPE_VIDEO ? videoRendererEnabled
-                : (trackType == C.TRACK_TYPE_AUDIO && audioRendererEnabled);
-        DecoderCounters counters = trackType == C.TRACK_TYPE_VIDEO ? videoDecoderCounters
-                : trackType == C.TRACK_TYPE_AUDIO ? audioDecoderCounters
-                : null;
-        if (!enabled || counters == null) return 0;
-        counters.ensureUpdated();
-        long count = counters.measuredInputSampleCount;
-        long bytes = counters.measuredInputSampleBytes;
-        if (count < 2 || bytes <= 0) return 0;
-        // 样本数 ≥2 时 min/max 必为真实 pts，不会是空窗口的哨兵值。
-        long spanUs = counters.measuredInputSampleMaxPtsUs - counters.measuredInputSampleMinPtsUs;
-        if (spanUs < 1_000_000L) return 0;
-        double durationUs = spanUs + spanUs / (double) (count - 1);
-        return Math.round(bytes * 8_000_000d / durationUs);
+        return 0;
     }
 
     private static String describeFormat(Format format) {
