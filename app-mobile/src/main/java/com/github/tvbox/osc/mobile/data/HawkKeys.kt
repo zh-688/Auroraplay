@@ -45,6 +45,7 @@ object HawkKeys {
     const val LIBRARY_SHELF = "library_shelf"
     const val LIBRARY_STATS = "library_stats"
     const val LIBRARY_AMBIENT = "library_ambient"
+    const val LIBRARY_LANDSCAPE_POSTER = "library_landscape_poster"
 
     // 字幕样式（PlayerSession）
     const val SUB_POS = "mobile_sub_pos"

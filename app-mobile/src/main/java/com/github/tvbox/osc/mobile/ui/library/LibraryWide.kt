@@ -710,7 +710,14 @@ private fun CinemaScaffoldBody(
             val portrait = maxHeight > maxWidth
             // 海报墙内容宽：扣掉左右安全区和统一的 16 边距，与首页同一列数规则
             val gridContentWidth = (maxWidth - safeStartInset() - safeEndInset() - 32.dp).value.toInt().coerceAtLeast(0)
-            val m = remember(topInset, maxWidth, maxHeight, navBottom, gridContentWidth) {
+            // 横版海报更宽，列数按约 2/3 收（手机 3→2 列），卡片不至于太小
+            val landscapePoster = LibraryDisplayPrefs.landscapePoster
+            val posterColumns = if (landscapePoster) {
+                maxOf(2, kotlin.math.round(standardPosterColumns(gridContentWidth) / 1.5f).toInt())
+            } else {
+                standardPosterColumns(gridContentWidth)
+            }
+            val m = remember(topInset, maxWidth, maxHeight, navBottom, gridContentWidth, posterColumns) {
                 if (portrait) {
                     // 竖屏：手机三列海报墙；平板竖放海报更大、列更多
                     val narrow = maxWidth < 600.dp
@@ -724,7 +731,7 @@ private fun CinemaScaffoldBody(
                         tall = false,
                         portrait = true,
                         posterHeight = poster,
-                        columns = standardPosterColumns(gridContentWidth),
+                        columns = posterColumns,
                         bottom = navBottom + 112.dp,
                     )
                 } else {
@@ -738,7 +745,7 @@ private fun CinemaScaffoldBody(
                         tall = hero >= 460.dp,
                         portrait = false,
                         posterHeight = hero * (if (compact) 0.74f else 0.72f),
-                        columns = standardPosterColumns(gridContentWidth),
+                        columns = posterColumns,
                         bottom = navBottom + 112.dp,
                     )
                 }
@@ -1839,15 +1846,17 @@ private fun PosterCard(
         label = "posterScale",
     )
     val ring by animateColorAsState(if (selected && editing) accent else Color.Transparent, AppMotion.microSpec(), label = "posterRing")
-    // 与首页海报卡同一外观：0.75 图、圆角随圆角风格；进度/时间信息行保留
+    // 与首页海报卡同一外观：默认 0.75 竖图，横版开关开时 16:9；圆角随圆角风格，进度/时间信息行保留
+    // PosterImage 是 ContentScale.Crop 居中裁切，横版只裁上下、不拉伸
     val shape = themedShape(AppRadius.Sm)
+    val posterRatio = if (LibraryDisplayPrefs.landscapePoster) 16f / 9f else 0.75f
     Column(
         modifier.combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick),
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(0.75f)
+                .aspectRatio(posterRatio)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
                 .clip(shape)
                 .background(scheme.surfaceVariant)

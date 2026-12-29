@@ -29,6 +29,10 @@ object LibraryDisplayPrefs {
     var ambient: Boolean
         get() = Hawk.get(HawkKeys.LIBRARY_AMBIENT, true)
         set(value) { Hawk.put(HawkKeys.LIBRARY_AMBIENT, value) }
+    /** 海报墙横版海报（16:9 居中裁切），默认竖版 */
+    var landscapePoster: Boolean
+        get() = Hawk.get(HawkKeys.LIBRARY_LANDSCAPE_POSTER, false)
+        set(value) { Hawk.put(HawkKeys.LIBRARY_LANDSCAPE_POSTER, value) }
 
     fun summary(): String {
         val on = listOf(hero, heroAuto, shelf, stats, ambient).count { it }
@@ -59,6 +63,12 @@ fun LibrarySettingScreen(onBack: () -> Unit) {
                 checked = LibraryDisplayPrefs.heroAuto.also { tick },
                 onCheckedChange = { LibraryDisplayPrefs.heroAuto = it; tick++ },
                 enabled = LibraryDisplayPrefs.hero,
+            )
+            SettingsSwitchRow(
+                title = "横版海报",
+                subtitle = "海报墙改成 16:9 横版，居中裁切不拉伸，列数随之减少",
+                checked = LibraryDisplayPrefs.landscapePoster.also { tick },
+                onCheckedChange = { LibraryDisplayPrefs.landscapePoster = it; tick++ },
             )
             SettingsSwitchRow(
                 title = "横向货架",
