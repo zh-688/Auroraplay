@@ -363,7 +363,7 @@ private fun DanmakuDisplayPage(
 }
 
 private fun formatDanmakuOffset(minutes: Float): String {
-    val totalSeconds = kotlin.math.round(minutes * 60f)
+    val totalSeconds = kotlin.math.round(minutes * 60f).toInt()
     if (totalSeconds == 0) return "无"
     val absSeconds = kotlin.math.abs(totalSeconds)
     val label = if (absSeconds >= 60) {
