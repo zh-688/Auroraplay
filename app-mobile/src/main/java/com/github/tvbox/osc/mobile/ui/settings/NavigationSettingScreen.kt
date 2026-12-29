@@ -13,23 +13,15 @@ import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import androidx.activity.compose.BackHandler
-import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.animation.core.animateDp
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,8 +45,6 @@ import androidx.compose.material.icons.rounded.CropFree
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Gesture
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Palette
@@ -76,7 +66,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -88,12 +77,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -111,7 +98,6 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperLayer
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
 import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.graphicsLayer
 import com.github.tvbox.osc.mobile.ui.theme.LocalAccentTones
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.NavLayout
@@ -158,7 +144,7 @@ private fun navSectionValue(section: NavSection, c: NavigationConfig, items: Lis
     }
 
 /**
- * 设置 → 底部导航栏：顶栏下面是常驻的实时预览，主页面放开关、预设和分区入口，
+ * 设置 → 底部导航栏：顶部常驻实时预览（与字幕/弹幕/字号预览统一，不折叠），主页面放开关和分区入口，
  * 参数分到各分区页；改动即时生效，离开时统一落盘。
  */
 @Composable
@@ -175,7 +161,6 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
     var importDialog by remember { mutableStateOf(false) }
     var resetDialog by remember { mutableStateOf(false) }
     var undoDialog by remember { mutableStateOf(false) }
-    var previewExpanded by rememberSaveable { mutableStateOf(false) }
     var previewDark by rememberSaveable { mutableStateOf(scheme.background.luminance() < .5f) }
     val sectionStates = rememberSaveableStateHolder()
     DisposableEffect(Unit) { onDispose { ThemeState.persistNavigation() } }
@@ -235,7 +220,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
             }
         }
         if (settingsWide()) {
-            // 宽屏：预览常驻左栏（不再是压在底部、要点开的抽屉），右栏是参数，两边各自滚动
+            // 宽屏：预览常驻左栏，右栏是参数，两边各自滚动
             Row(
                 Modifier.weight(1f).readableWidth(SettingsWideWidth).padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -244,13 +229,11 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
                     Modifier.weight(0.42f).fillMaxHeight().navigationBarsPadding().verticalScroll(rememberScrollState()),
                 ) {
                     Spacer(Modifier.height(16.dp))
-                    NavigationPreviewDrawer(
+                    NavigationPreviewCard(
                         items = items,
                         current = c,
                         original = initial,
                         theme = theme,
-                        expanded = true,
-                        onExpandedChange = {},
                         dark = previewDark,
                         onDarkChange = { previewDark = it },
                         pinned = true,
@@ -269,38 +252,32 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
                     ) { panel() }
                 }
             }
-        } else Box(Modifier.weight(1f).fillMaxWidth()) {
+        } else Column(Modifier.weight(1f).fillMaxWidth().readableWidth()) {
+            // 预览统一放顶部常驻不折叠，和字幕/弹幕/字号预览一致；参数在下面滚动
+            if (current == null || current.preview) {
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    NavigationPreviewCard(
+                        items = items,
+                        current = c,
+                        original = initial,
+                        theme = theme,
+                        dark = previewDark,
+                        onDarkChange = { previewDark = it },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+            }
             // 滚动位置跟着分区一起存，进二级再返回不会跳回顶部
             sectionStates.SaveableStateProvider(current?.name ?: "ROOT") {
-                Column(Modifier.fillMaxSize().readableWidth()) {
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .navigationBarsPadding()
-                            .imePadding()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 12.dp),
-                    ) { panel() }
-                    // 收起态的抽屉占位，内容滚不到它下面；展开时才盖住参数
-                    if (current == null || current.preview) {
-                        Spacer(Modifier.height(76.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()))
-                    }
-                }
-            }
-            // 预览抽屉压在内容上，不参与排版
-            if (current == null || current.preview) {
-                NavigationPreviewDrawer(
-                    items = items,
-                    current = c,
-                    original = initial,
-                    theme = theme,
-                    expanded = previewExpanded,
-                    onExpandedChange = { previewExpanded = it },
-                    dark = previewDark,
-                    onDarkChange = { previewDark = it },
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 16.dp),
+                ) { panel() }
             }
         }
     }
@@ -390,19 +367,17 @@ private fun NavigationRoot(
     }
 }
 
-/** 底部预览抽屉：收起是一条状态栏，点按或上拖升起整块预览，压在参数上但不挤排版 */
+/** 顶部常驻预览卡：真实导航组件 + 当前壁纸背景，改参数即时反映，不折叠 */
 @Composable
-private fun NavigationPreviewDrawer(
+private fun NavigationPreviewCard(
     items: List<NavigationItem>,
     current: NavigationConfig,
     original: NavigationConfig,
     theme: ThemeConfig,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
     dark: Boolean,
     onDarkChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    /** 宽屏左栏：常驻展开、更高，不能收起 */
+    /** 宽屏左栏更高；手机顶部常驻用紧凑高度 */
     pinned: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -420,28 +395,9 @@ private fun NavigationPreviewDrawer(
     }
     val screenHeight = LocalConfiguration.current.screenHeightDp
     val headerHeight = 56.dp
-    val expandedHeight = if (pinned) (screenHeight * 0.66f).dp.coerceIn(300.dp, 560.dp)
-        else (screenHeight * 0.42f).dp.coerceIn(240.dp, 340.dp)
-    // 高度和内容淡入淡出走同一条 transition，收起时不会先塌内容再缩高度
-    val transition = updateTransition(expanded, label = "navPreviewDrawer")
-    // 固定曲线、不带回弹；高度和内容淡入淡出同步收尾，收起时不会突然顿一下
-    val height by transition.animateDp(
-        transitionSpec = {
-AppMotion.spec()
-        },
-        label = "navPreviewHeight",
-    ) { open -> if (open) expandedHeight else headerHeight }
-    val contentAlpha by transition.animateFloat(
-        transitionSpec = {
-AppMotion.spec()
-        },
-        label = "navPreviewContentAlpha",
-    ) { open -> if (open) 1f else 0f }
-    // 内容按展开后的固定高度布局，动画过程中只让卡片窗口张开，内容不被挤压
-    val contentHeight = expandedHeight - headerHeight
-    val keepContent = transition.currentState || transition.targetState
+    val cardHeight = if (pinned) (screenHeight * 0.66f).dp.coerceIn(300.dp, 560.dp)
+        else (screenHeight * 0.34f).dp.coerceIn(230.dp, 300.dp)
     val shape = RoundedCornerShape(AppRadius.Lg)
-    var drag by remember { mutableFloatStateOf(0f) }
     val summary = buildString {
         append(current.material.label)
         append(" · ").append(if (dark) "深色" else "浅色")
@@ -450,32 +406,14 @@ AppMotion.spec()
     Column(
         modifier
             .fillMaxWidth()
-            .then(if (pinned) Modifier else Modifier.readableWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp))
-            .height(height)
+            .height(cardHeight)
             .testTag("navSettingsPreview")
             .clip(shape)
             .background(scheme.surfaceContainer)
             .border(AppStroke, settingsBorder(), shape),
     ) {
         Row(
-            Modifier.fillMaxWidth().height(headerHeight).clickable(enabled = !pinned) { onExpandedChange(!expanded) }
-                .pointerInput(expanded, pinned) {
-                    if (pinned) return@pointerInput
-                    detectVerticalDragGestures(
-                        onDragStart = { drag = 0f },
-                        onDragEnd = { drag = 0f },
-                        onDragCancel = { drag = 0f },
-                    ) { _, amount ->
-                        drag += amount
-                        if (drag < -60f && !expanded) {
-                            onExpandedChange(true)
-                            drag = 0f
-                        } else if (drag > 60f && expanded) {
-                            onExpandedChange(false)
-                            drag = 0f
-                        }
-                    }
-                }
+            Modifier.fillMaxWidth().height(headerHeight)
                 .padding(start = 16.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -494,18 +432,8 @@ AppMotion.spec()
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (!pinned) Text(if (expanded) "收起" else "展开", fontSize = AppType.BodySmall, color = settingsAccent())
-            if (!pinned) Icon(
-                if (expanded) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
-                contentDescription = null,
-                tint = settingsAccent(),
-                modifier = Modifier.size(AppIcon.Sm),
-            )
         }
-        if (keepContent) {
-            Column(
-                Modifier.fillMaxWidth().height(contentHeight).graphicsLayer { alpha = contentAlpha },
-            ) {
+        Column(Modifier.fillMaxWidth().weight(1f)) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -527,7 +455,6 @@ AppMotion.spec()
                 corner = RoundedCornerShape(bottomStart = AppRadius.Lg, bottomEnd = AppRadius.Lg),
                 modifier = Modifier.weight(1f),
             )
-            }
         }
     }
 }
