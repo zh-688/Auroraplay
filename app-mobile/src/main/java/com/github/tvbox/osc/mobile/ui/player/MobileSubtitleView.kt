@@ -45,7 +45,8 @@ internal class MobileSubtitleView(context: Context) : FrameLayout(context) {
         requestLayout()
     }
 
-    fun setSubtitleSize(size: Int) = output.setTextSizeScale(size / 24f)
+    fun setSubtitleSize(size: Int) =
+        output.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * size / 24f, true)
 
     /**
      * 字幕整体上移多少（画面高度的比例）。SubtitleView 的 bottomPosition 是「往上挪」的量，
