@@ -6,6 +6,7 @@ import com.github.tvbox.osc.mobile.ui.AppToast
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,7 +43,12 @@ import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuStyleEditor
 import com.github.tvbox.osc.mobile.ui.danmaku.danmakuStyleSubtitle
 import com.github.tvbox.osc.util.DanmuHelper
 import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuEffectsSettings
+import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuColorSwitches
+import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuDisplaySliders
+import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuStylePreview
 import com.github.tvbox.osc.mobile.ui.danmaku.rememberDanmakuStyleState
+import com.github.tvbox.osc.mobile.data.HawkKeys
+import com.orhanobut.hawk.Hawk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,7 +56,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** 弹幕的二级页：枢纽页只放分组入口，细项都在各自页面里（同播放设置） */
-private enum class DanmakuSection { Hub, Style, Effects, Service }
+private enum class DanmakuSection { Hub, Style, Effects, Display, Service }
 
 /** 设置 → 弹幕：枢纽（外观 / 播放与提示 / 服务）+ 二级页；原播放设置里的弹幕提示、逐帧引擎、集号匹配一并收进来，不再两处重复 */
 @Composable
@@ -60,6 +67,7 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
     val hubScrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     var danmakuToast by remember { mutableStateOf(com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.danmakuToast) }
     var frameDanmaku by remember { mutableStateOf(DanmuHelper.useFrameEngine()) }
+    var danmakuOn by remember { mutableStateOf(DanmuHelper.isOpen()) }
     androidx.activity.compose.BackHandler(enabled = section != DanmakuSection.Hub) {
         section = DanmakuSection.Hub
     }
@@ -88,10 +96,28 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
                         "已关闭"
                     },
                     onClick = { section = DanmakuSection.Effects },
+                )
+                SettingsRow(
+                    title = "显示",
+                    icon = Icons.Rounded.Tune,
+                    iconColor = SettingsTint.Teal,
+                    subtitle = "${DanmuHelper.getMaxLine()} 行 · 字号 ${(DanmuHelper.getSizeScale() * 100).toInt()}% · 速度 ${(DanmuHelper.getSpeed() * 100).toInt()}%",
+                    onClick = { section = DanmakuSection.Display },
                     divider = false,
                 )
             }
             SettingsGroup("播放与提示") {
+                SettingsSwitchRow(
+                    title = "弹幕开关",
+                    icon = Icons.Rounded.Subtitles,
+                    iconColor = SettingsTint.Teal,
+                    subtitle = "播放时默认开/关弹幕，播放器里也能切换",
+                    checked = danmakuOn,
+                    onCheckedChange = {
+                        danmakuOn = it
+                        DanmuHelper.setOpen(it)
+                    },
+                )
                 SettingsSwitchRow(
                     title = "弹幕提示",
                     icon = Icons.Rounded.Subtitles,
@@ -157,6 +183,8 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
             }
         }
         }
+
+        DanmakuSection.Display -> DanmakuDisplayPage(state) { section = DanmakuSection.Hub }
 
         DanmakuSection.Service -> SettingsPage(
             title = "弹幕服务",
@@ -246,4 +274,102 @@ private suspend fun pingShell(base: String): Boolean = withContext(Dispatchers.I
     } catch (e: Exception) {
         false
     }
+}
+
+/**
+ * 设置 → 弹幕 → 显示：播放器弹幕设置面板的显示项收进来（随机/渐变色、行数、
+ * 字号、速度、不透明度、描边、时延），与播放器共用 DanmakuDisplayControls
+ * 和 DanmuHelper 同一状态源。粘性预览边调边看（字号/不透明度/描边实时反映）。
+ */
+@Composable
+private fun DanmakuDisplayPage(
+    state: com.github.tvbox.osc.mobile.ui.danmaku.DanmakuStyleState,
+    onBack: () -> Unit,
+) {
+    var lines by remember { mutableStateOf(DanmuHelper.getMaxLine()) }
+    var scale by remember { mutableStateOf(DanmuHelper.getSizeScale()) }
+    var speed by remember { mutableStateOf(DanmuHelper.getSpeed()) }
+    var alpha by remember { mutableStateOf(DanmuHelper.getAlpha()) }
+    var stroke by remember { mutableStateOf(DanmuHelper.getStroke()) }
+    var offsetMinutes by remember {
+        mutableStateOf(Hawk.get<Long>(HawkKeys.DANMAKU_OFFSET, 0L) / 60_000f)
+    }
+
+    fun commit() {
+        DanmuHelper.setMaxLine(lines)
+        DanmuHelper.setSizeScale(scale)
+        DanmuHelper.setSpeed(speed)
+        DanmuHelper.setAlpha(alpha)
+        DanmuHelper.setStroke(stroke)
+    }
+
+    SettingsPage(
+        title = "弹幕显示",
+        onBack = onBack,
+        intro = "与播放器弹幕设置面板同一套，改完两边同步；正在播放的弹幕下次重绘时生效。",
+        aside = {
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    "实时预览",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+                )
+                DanmakuStylePreview(state, stroke = stroke.toFloat())
+            }
+        },
+        stickyAside = true,
+    ) {
+        SettingsGroup("配色") {
+            SettingsBlock(divider = false) {
+                DanmakuColorSwitches(state)
+            }
+        }
+        SettingsGroup("显示") {
+            SettingsBlock(divider = false) {
+                DanmakuDisplaySliders(
+                    lines = lines,
+                    scale = scale,
+                    speed = speed,
+                    alpha = alpha,
+                    stroke = stroke,
+                    onChange = { l, sc, sp, a, st ->
+                        lines = l; scale = sc; speed = sp; alpha = a; stroke = st
+                        commit()
+                    },
+                    onCommit = { commit() },
+                )
+            }
+        }
+        SettingsGroup(
+            "时延",
+            footer = "整体平移弹幕时间，正值提前、负值延后；与播放器「弹幕时延」同一设置，下次装载弹幕时生效。",
+        ) {
+            SettingsBlock(divider = false) {
+                SettingsSlider(
+                    title = "弹幕时延",
+                    valueLabel = formatDanmakuOffset(offsetMinutes),
+                    value = offsetMinutes,
+                    range = -120f..120f,
+                    steps = 2399,
+                    onValueChange = { offsetMinutes = it },
+                    onValueChangeFinished = {
+                        Hawk.put(HawkKeys.DANMAKU_OFFSET, (offsetMinutes * 60_000f).toLong())
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun formatDanmakuOffset(minutes: Float): String {
+    val totalSeconds = kotlin.math.round(minutes * 60f)
+    if (totalSeconds == 0) return "无"
+    val absSeconds = kotlin.math.abs(totalSeconds)
+    val label = if (absSeconds >= 60) {
+        "${absSeconds / 60}分${if (absSeconds % 60 == 0) "" else "${absSeconds % 60}秒"}"
+    } else {
+        "${absSeconds}秒"
+    }
+    return if (totalSeconds > 0) "提前 $label" else "延后 $label"
 }

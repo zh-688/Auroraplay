@@ -52,6 +52,8 @@ object HawkKeys {
     const val SUB_TEXT_SIZE = "mobile_sub_text_size"
     const val SUB_COLOR = "mobile_sub_color"
     const val SUB_STROKE = "mobile_sub_stroke"
+    const val SUB_DELAY = "mobile_sub_delay"
+    const val SUB_SECONDARY_DELAY = "mobile_sub_secondary_delay"
 
     // 后台播放（PlaybackPrefs 的 KEY_BG_PLAY 指向这里，PlayerSession 同读）
     const val BG_PLAY = "mobile_bg_play"
