@@ -235,10 +235,6 @@ internal fun PlayerSettingsPanel(
             run {
                 PanelDivider()
                 PanelRow("播放与解码") { onDismiss(); onOpen(PlayerSheet.Engine) }
-                if (session.discEditions.isNotEmpty() || session.discChapters.isNotEmpty()) {
-                    PanelDivider()
-                    PanelRow("光盘标题与章节") { onDismiss(); onOpen(PlayerSheet.Disc) }
-                }
             }
         }
 

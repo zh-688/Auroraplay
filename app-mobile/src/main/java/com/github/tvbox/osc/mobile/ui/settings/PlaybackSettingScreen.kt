@@ -152,7 +152,6 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
         }
     }
     val videoDecode = remember(resetKey) { Pref(PlaybackPrefs.videoDecode) { PlaybackPrefs.videoDecode = it } }
-    val dvOutput = remember(resetKey) { Pref(PlaybackPrefs.dolbyVisionOutput) { PlaybackPrefs.dolbyVisionOutput = it } }
     val scale = remember(resetKey) { Pref(PlaybackPrefs.scale) { PlaybackPrefs.scale = it } }
     val autoPip = remember(resetKey) {
         Pref(PlaybackPrefs.autoPip) {
@@ -373,9 +372,6 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
             }
             SettingsBlock(title = "EXO 视频解码", hint = "软解走系统软件解码器，底部按钮也可切换") {
                 SettingsChoices(listOf(0 to "自动", 1 to "硬解", 2 to "软解"), videoDecode.value, videoDecode::set)
-            }
-            SettingsBlock(title = "Dolby Vision 输出", hint = "兼容输出按影片配置使用兼容基础层或软件映射") {
-                SettingsChoices(listOf(0 to "自动检测", 2 to "兼容输出"), dvOutput.value, dvOutput::set)
             }
             SettingsBlock(title = "默认画面比例", divider = false) {
                 SettingsChoices(ScaleChoices.map { it.value to it.label }, scale.value, { scale.set(it) }, columns = 3)

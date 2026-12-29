@@ -410,7 +410,7 @@ public final class MobilePlaybackDiagnostics implements AnalyticsListener {
 
     public Map<String, String> snapshot(@Nullable Player player) {
         Map<String, String> info = new LinkedHashMap<>();
-        info.put("播放内核", "Media3 1.11.1 / FongMi 3c2cbe8 / Koreplay 1");
+        info.put("播放内核", "Media3 官方 1.11.2");
         info.put("视频解码方式", videoDecodeMode);
         info.put("视频解码器", videoDecoder);
         info.put("音频解码方式", audioDecodeMode);

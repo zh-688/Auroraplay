@@ -33,7 +33,7 @@ internal class MobileSubtitleView(context: Context) : FrameLayout(context) {
 
     fun setCues(cues: List<Cue>) = output.setCues(cues)
 
-    fun clear() = output.clearCues()
+    fun clear() = output.setCues(null)
 
     fun setVideoGeometry(width: Int, height: Int, scale: Int) {
         if (videoWidth == width && videoHeight == height && screenScale == scale) return

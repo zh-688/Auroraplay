@@ -104,45 +104,4 @@ class MobilePlaybackPortTest {
         }
     }
 
-    @Test fun isoPreparesAndChapterAndEditionSelectionReachThePlayer() {
-        val file = fixture("chapters-and-editions.iso")
-        val sup = fixture("bitmap-subtitles.sup")
-        lateinit var player: Inspectable
-        instrumentation.runOnMainSync {
-            player = Inspectable(instrumentation.targetContext)
-            player.initPlayer()
-            player.setDataSource(file.toURI().toString(), null)
-            player.prepareAsync()
-        }
-        try {
-            await("ISO did not prepare with chapters and editions") {
-                player.engine.playbackState == Player.STATE_READY && player.discEditions.size == 2 && player.discChapters.size == 2
-            }
-            instrumentation.runOnMainSync { player.setExternalPgsSubtitle(sup.toURI().toString()) }
-            await("Merging a SUP track lost ISO navigation") {
-                player.engine.playbackState == Player.STATE_READY && player.discEditions.size == 2 && player.discChapters.size == 2
-            }
-            var target = -1
-            instrumentation.runOnMainSync {
-                player.selectDiscChapter(player.discChapters[1])
-                assertEquals(30_000L, player.currentPosition)
-                val other = player.discEditions.first { !it.selected }
-                target = other.index
-                player.selectDiscEdition(other)
-            }
-            await("ISO edition switch failed") {
-                player.discEditions.any { it.index == target && it.selected } && player.discChapters.size == 2 &&
-                    player.engine.playbackState == Player.STATE_READY
-            }
-            instrumentation.runOnMainSync {
-                assertFalse(player.engine.playWhenReady)
-                assertNull(player.engine.playerError)
-            }
-        } finally {
-            instrumentation.runOnMainSync { player.release() }
-            file.delete()
-            sup.delete()
-        }
-    }
-
 }

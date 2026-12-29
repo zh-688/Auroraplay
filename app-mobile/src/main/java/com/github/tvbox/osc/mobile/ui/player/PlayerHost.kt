@@ -69,7 +69,6 @@ import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.VideoSettings
 import androidx.compose.material.icons.rounded.AvTimer
 import androidx.compose.material.icons.rounded.BrightnessHigh
-import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Forward30
@@ -1451,10 +1450,6 @@ private fun ClassicZoneButton(
             DockIcon(Icons.Rounded.CloseFullscreen, "退出全屏", compact) { onToggleFullscreen() }
         PlaybackPrefs.ChromeButton.EPISODES ->
             DockIcon(Icons.Rounded.FormatListBulleted, "选集", compact) { onOpen(PlayerSheet.Episodes) }
-        PlaybackPrefs.ChromeButton.CHAPTERS ->
-            if (session.discChapters.isNotEmpty() || session.discEditions.isNotEmpty()) {
-                DockIcon(Icons.Rounded.Bookmarks, "章节", compact) { onOpen(PlayerSheet.Disc) }
-            }
         PlaybackPrefs.ChromeButton.SKIP_INTRO -> DockIcon(
             icon = Icons.Rounded.NorthEast,
             label = if (session.skipIntro > 0) "清除片头" else "设为片头",

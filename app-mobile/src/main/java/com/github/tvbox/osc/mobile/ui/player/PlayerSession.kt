@@ -20,8 +20,6 @@ import android.view.View
 import android.widget.FrameLayout
 import androidx.media3.common.C
 import androidx.media3.common.Format
-import androidx.media3.common.MediaChapter
-import androidx.media3.common.MediaEdition
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -261,12 +259,6 @@ class PlayerSession(context: Context) {
     var videoDecode by mutableIntStateOf(PlaybackPrefs.videoDecode)
         private set
     var audioDecode by mutableIntStateOf(PlaybackPrefs.audioDecode)
-        private set
-    var dolbyVisionOutput by mutableIntStateOf(PlaybackPrefs.dolbyVisionOutput)
-        private set
-    var discChapters by mutableStateOf<List<MediaChapter>>(emptyList())
-        private set
-    var discEditions by mutableStateOf<List<MediaEdition>>(emptyList())
         private set
     var subtitlePosition by mutableIntStateOf(Hawk.get<Int>(HawkKeys.SUB_POS, 0))
         private set
@@ -577,8 +569,6 @@ class PlayerSession(context: Context) {
     fun play(request: PlayRequest) {
         updateWatchTime(playing = false, flush = true)
         clearSubtitleOutput()
-        discChapters = emptyList()
-        discEditions = emptyList()
         val previous = this.request
         // 集标识：同一详情页内标题含集名，换线路/重载不变，切集/换片必变。
         val episodeKey = request.historyApi + "\u0000" + request.title
@@ -1427,8 +1417,6 @@ class PlayerSession(context: Context) {
         liveRecoveryAttempted = false
         pendingLiveRefresh = null
         clearSubtitleOutput()
-        discChapters = emptyList()
-        discEditions = emptyList()
         releasePlayer()
         wsDanmaku?.close()
         danmuController?.reset()
@@ -1703,28 +1691,6 @@ class PlayerSession(context: Context) {
         PlaybackPrefs.audioDecode = mode
         audioDecode = PlaybackPrefs.audioDecode
         videoView.mediaPlayer.installedExo()?.setDecodeModes(audioDecode, videoDecode)
-    }
-
-    fun updateDolbyVisionOutput(mode: Int) {
-        PlaybackPrefs.dolbyVisionOutput = mode
-        dolbyVisionOutput = PlaybackPrefs.dolbyVisionOutput
-        val current = request ?: return
-        play(current.copy(startPositionMs = videoView.currentPosition, autoplay = videoView.isPlaying))
-        // A decoder-policy restart must retain progress even when history resume is off.
-        resumePosition = request?.startPositionMs?.coerceAtLeast(0L) ?: 0L
-    }
-
-    fun selectDiscChapter(chapter: MediaChapter) {
-        val player = videoView.mediaPlayer.installedExo() ?: return
-        updateWatchTime(playing = false)
-        player.selectDiscChapter(chapter)
-    }
-
-    fun selectDiscEdition(edition: MediaEdition) {
-        val player = videoView.mediaPlayer.installedExo() ?: return
-        updateWatchTime(playing = false)
-        exoSubtitleView.clear()
-        player.selectDiscEdition(edition)
     }
 
     private fun syncVideoSize() {
@@ -2241,8 +2207,6 @@ class PlayerSession(context: Context) {
     private fun syncProgress() {
         osdTick++
         val exo = videoView.mediaPlayer.installedExo()
-        discChapters = exo?.discChapters.orEmpty()
-        discEditions = exo?.discEditions.orEmpty()
         syncVideoSize()
         tcpSpeed = videoView.tcpSpeed.coerceAtLeast(0L)
         if (trafficEpisodeKey != null) {

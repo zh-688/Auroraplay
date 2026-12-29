@@ -77,7 +77,6 @@ object PlaybackPrefs {
         DANMAKU_SEARCH("danmaku_search", "弹幕搜索", ChromeZone.MID_LEFT),
         FULLSCREEN("fullscreen", "全屏", ChromeZone.BOTTOM_RIGHT),
         EPISODES("episodes", "选集", ChromeZone.BOTTOM_RIGHT),
-        CHAPTERS("chapters", "章节", ChromeZone.BOTTOM_RIGHT),
         SKIP_INTRO("skip_intro", "设为片头", ChromeZone.BOTTOM_RIGHT),
         SKIP_OUTRO("skip_outro", "设为片尾", ChromeZone.BOTTOM_RIGHT),
         SPEED("speed", "倍速", ChromeZone.BOTTOM_RIGHT),
@@ -149,7 +148,7 @@ object PlaybackPrefs {
         ChromeButton.PARAMS, ChromeButton.VIDEO_TRACK, ChromeButton.AUDIO_TRACK, ChromeButton.SUBTITLE,
         ChromeButton.SETTINGS, ChromeButton.PIP, ChromeButton.DANMAKU_TOGGLE,
         ChromeButton.DANMAKU_SETTINGS, ChromeButton.DANMAKU_DELAY, ChromeButton.DANMAKU_SEARCH,
-        ChromeButton.CHAPTERS, ChromeButton.EPISODES, ChromeButton.SKIP_INTRO,
+        ChromeButton.EPISODES, ChromeButton.SKIP_INTRO,
         ChromeButton.SKIP_OUTRO, ChromeButton.SPEED, ChromeButton.SCALE,
         ChromeButton.FULLSCREEN, ChromeButton.LOCK, ChromeButton.SCREENSHOT,
         ChromeButton.ROTATE, ChromeButton.SIDE_TRANSPORT, ChromeButton.HEADER_INFO,
@@ -176,7 +175,7 @@ object PlaybackPrefs {
         buttons.sortedBy { chromeOrderState.value.indexOf(it) }
 
     /**
-     * 详情页（非全屏）实际出现的按钮；选集/章节/倍速/锁定等
+     * 详情页（非全屏）实际出现的按钮；选集/倍速/锁定等
      * 全屏独有项不在此列。详情页显隐与顺序独立于全屏，位置仍是原排布槽位，
      * 排序只影响同一行/同一菜单内的先后。
      */
@@ -483,10 +482,6 @@ object PlaybackPrefs {
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.AUDIO_DECODE_KEY, 0).coerceIn(0, 1)
         set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.AUDIO_DECODE_KEY, value.coerceIn(0, 1)) }
 
-    var dolbyVisionOutput: Int
-        get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.DV_OUTPUT_KEY, 0)
-        set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.DV_OUTPUT_KEY, value.coerceIn(0, 2)) }
-
     /** 0 标准，1 快速起播，2 流畅优先，3 自定义 */
     var bufferMode: Int
         get() = Hawk.get(HawkConfig.EXO_BUFFER_MODE, 0).coerceIn(0, 3)
@@ -634,7 +629,6 @@ object PlaybackPrefs {
     fun reset() {
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.VIDEO_DECODE_KEY)
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.AUDIO_DECODE_KEY)
-        Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.DV_OUTPUT_KEY)
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_START_KEY)
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_REBUFFER_KEY)
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_KEY)

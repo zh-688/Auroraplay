@@ -12,8 +12,6 @@ import androidx.annotation.Nullable;
 
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
-import androidx.media3.common.MediaChapter;
-import androidx.media3.common.MediaEdition;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.LoadControl;
@@ -41,8 +39,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
 import java.util.Collections;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import xyz.doikki.videoplayer.player.AbstractPlayer;
 import xyz.doikki.videoplayer.player.PlaybackEventLog;
@@ -50,12 +46,6 @@ import xyz.doikki.videoplayer.player.StartupTiming;
 import xyz.doikki.videoplayer.player.VideoViewManager;
 
 public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
-
-    private static final ExecutorService ISO_PROBE_EXECUTOR = Executors.newFixedThreadPool(2, runnable -> {
-        Thread thread = new Thread(runnable, "exo-iso-probe");
-        thread.setDaemon(true);
-        return thread;
-    });
 
     protected Context mAppContext;
     protected ExoPlayer mInternalPlayer;
@@ -84,13 +74,9 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
     private int mVideoDecodeMode;
     /** 软/硬解筛选器，渲染器工厂共用同一实例，切换档位即时更新。 */
     private final MobileMediaCodecSelector mMediaCodecSelector = new MobileMediaCodecSelector();
-    protected int dolbyVisionOutputPolicy;
     private final MobilePlaybackDiagnostics mDiagnostics = new MobilePlaybackDiagnostics();
     private String mExternalPgsUri;
     private boolean mSelectExternalPgs;
-    private boolean mIsIsoSource;
-    private boolean mIsoProbePending;
-    private long mIsoProbeGeneration;
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private boolean mRendererDecisionsLogged;
 
@@ -169,9 +155,6 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
      * 同集重载的手动轨恢复）不在此预设，只清回默认。
      */
     private void resetForReuse() {
-        // ISO 探测作废，旧源的异步回调不得落到新源上。
-        mIsoProbeGeneration++;
-        mIsoProbePending = false;
         // 停旧源并清空队列；渲染面先摘掉，VideoView 随后重建渲染层重新绑定。
         mInternalPlayer.stop();
         mInternalPlayer.clearMediaItems();
@@ -196,7 +179,6 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         mMediaSource = null;
         currentPlayPath = null;
         currentHeaders = null;
-        mIsIsoSource = false;
         resetRenderingState();
         mOnRenderedFirstFrameListener = null;
         // playWhenReady 回到初始策略（默认自动播放）。
@@ -205,12 +187,10 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
 
     /**
      * 只释放内部 ExoPlayer、保留本对象与选择器/加载控制等字段，
-     * 供子类在缓冲/DV 等建实例时才生效的设置变更后重建内部实例。
+     * 供子类在缓冲等建实例时才生效的设置变更后重建内部实例。
      * 下一次 initPlayer 走新建路径并重置选择器状态。
      */
     protected final void releaseInternalPlayerForRebuild() {
-        mIsoProbeGeneration++;
-        mIsoProbePending = false;
         if (mInternalPlayer != null) {
             mInternalPlayer.removeListener(this);
             mInternalPlayer.release();
@@ -449,22 +429,6 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
                 : String.format(java.util.Locale.ROOT, "%.2f", value);
     }
 
-    public final List<MediaChapter> getDiscChapters() {
-        return mInternalPlayer == null ? Collections.emptyList() : mInternalPlayer.getCurrentMediaChapters();
-    }
-
-    public final List<MediaEdition> getDiscEditions() {
-        return mInternalPlayer == null ? Collections.emptyList() : mInternalPlayer.getCurrentMediaEditions();
-    }
-
-    public final void selectDiscChapter(MediaChapter chapter) {
-        if (mInternalPlayer != null) mInternalPlayer.selectChapter(chapter);
-    }
-
-    public final void selectDiscEdition(MediaEdition edition) {
-        if (mInternalPlayer != null) mInternalPlayer.selectEdition(edition);
-    }
-
     public void setTrackSelector(TrackSelector trackSelector) {
         mTrackSelector = trackSelector;
     }
@@ -519,13 +483,8 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         if (mTrackSelector instanceof MobileDecodeTrackSelector) {
             ((MobileDecodeTrackSelector) mTrackSelector).resetDecisionLog();
         }
-        mIsoProbeGeneration++;
-        mIsoProbePending = false;
-        mMediaSource = mMediaSourceHelper.getPlaybackSource(path, copyHeaders(currentHeaders), dolbyVisionOutputPolicy);
-        mIsIsoSource = mMediaSource instanceof androidx.media3.exoplayer.source.iso.IsoMediaSource;
-        String container = mIsIsoSource ? "ISO/BDMV"
-                : mMediaSourceHelper.shouldProbeForIso(path, currentHeaders) ? "原盘签名探测中" : "常规";
-        PlaybackEventLog.log("设置播放源，容器类型 " + container);
+        mMediaSource = mMediaSourceHelper.getPlaybackSource(path, copyHeaders(currentHeaders));
+        PlaybackEventLog.log("设置播放源");
     }
 
     /** 音频解码模式，诊断报告用 */
@@ -556,11 +515,6 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
     public void stop() {
         if (mInternalPlayer == null)
             return;
-        if (mIsoProbePending) {
-            mIsoProbeGeneration++;
-            mIsoProbePending = false;
-            mIsPreparing = false;
-        }
         mInternalPlayer.stop();
     }
 
@@ -572,34 +526,6 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         }
         mIsPreparing = true;
         resetRenderingState();
-        if (currentPlayPath != null
-                && mMediaSourceHelper.shouldProbeForIso(currentPlayPath, currentHeaders)) {
-            if (mIsoProbePending) return;
-            mIsoProbePending = true;
-            final long generation = ++mIsoProbeGeneration;
-            final String path = currentPlayPath;
-            final Map<String, String> headers = copyHeaders(currentHeaders);
-            ISO_PROBE_EXECUTOR.execute(() -> {
-                boolean isIso = mMediaSourceHelper.isIsoDiscImage(path, headers);
-                mMainHandler.post(() -> {
-                    if (generation != mIsoProbeGeneration || mInternalPlayer == null) return;
-                    mIsoProbePending = false;
-                    if (isIso) {
-                        Map<String, String> isoHeaders = copyHeaders(headers);
-                        isoHeaders.put(ExoMediaSourceHelper.HEADER_FORMAT, "iso");
-                        mMediaSource = mMediaSourceHelper.getPlaybackSource(path, isoHeaders, dolbyVisionOutputPolicy);
-                        if (mExternalPgsUri != null) {
-                            mMediaSource = mMediaSourceHelper.withPgsSubtitle(
-                                    mMediaSource, mExternalPgsUri, copyHeaders(headers));
-                        }
-                    }
-                    mIsIsoSource = isIso;
-                    PlaybackEventLog.log("原盘签名探测完成：" + (isIso ? "识别为 ISO/UDF" : "非 ISO，按常规容器播放"));
-                    prepareResolvedSource();
-                });
-            });
-            return;
-        }
         prepareResolvedSource();
     }
 
@@ -613,8 +539,6 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
 
     @Override
     public void reset() {
-        mIsoProbeGeneration++;
-        mIsoProbePending = false;
         resetRenderingState();
         if (mInternalPlayer != null) {
             mInternalPlayer.stop();

@@ -7,7 +7,6 @@ import com.github.tvbox.osc.util.AudioTrackMemory;
 import com.github.tvbox.osc.util.HawkConfig;
 import com.github.tvbox.osc.util.LOG;
 import androidx.media3.common.C;
-import androidx.media3.common.DolbyVisionOutputPolicy;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
@@ -47,7 +46,6 @@ public class ExoPlayer extends ExoMediaPlayer {
 
     public static final String VIDEO_DECODE_KEY = "mobile_exo_video_decode";
     public static final String AUDIO_DECODE_KEY = "mobile_exo_audio_decode";
-    public static final String DV_OUTPUT_KEY = "mobile_exo_dv_output";
     public static final String BUFFER_START_KEY = "mobile_exo_buffer_start_ms";
     public static final String BUFFER_REBUFFER_KEY = "mobile_exo_buffer_rebuffer_ms";
     public static final String BUFFER_FORWARD_KEY = "mobile_exo_buffer_forward_ms";
@@ -60,13 +58,17 @@ public class ExoPlayer extends ExoMediaPlayer {
 
     private static AudioTrackMemory memory;
     private volatile long internalSubtitleDelayUs;
+    /** 内嵌字幕延时调度（官方 Media3 无 setTextOffsetMs，靠推迟 cue 派发实现正延时）。 */
+    private final android.os.Handler cueHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private volatile long cueDispatchGeneration;
     private OnCuesListener onCuesListener;
     private boolean defaultSubtitleTrackSelected;
     private boolean defaultSubtitleTrackSelectionClosed;
     /** 字幕监听只随内部实例加一次；复用时重复 add 会导致 cues/默认字幕重复触发。 */
     private boolean cuesListenerAdded;
     /**
-     * 建内部实例时才生效的设置指纹（缓冲策略 + DV 输出）：实例复用后这些
+     * 建内部实例时才生效的设置指纹（缓冲策略）：实例复用后这些
      * 设置在设置页改完、回详情切集时必须仍能生效（此前每集新建天然生效），
      * 指纹变了就只重建内部 ExoPlayer，其余情况复用。解码档位是动态的，
      * 每次 initPlayer 按 Hawk 重设，不进指纹。
@@ -76,14 +78,13 @@ public class ExoPlayer extends ExoMediaPlayer {
     public ExoPlayer(Context context) {
         super(context);
         setLoadControl(new ManualSwitchLoadControl(buildLoadControl(), this));
-        dolbyVisionOutputPolicy = Hawk.get(DV_OUTPUT_KEY, DolbyVisionOutputPolicy.AUTO);
         setRenderersFactory(buildRenderersFactory(context));
         builtSettingsFingerprint = settingsFingerprint();
         LOG.i("echo-exo-default-load-control");
         memory = AudioTrackMemory.getInstance(context);
     }
 
-    /** buildLoadControl 与 DV 策略读到的全部 Hawk 输入，任一变化都要重建。 */
+    /** buildLoadControl 读到的全部 Hawk 输入，任一变化都要重建。 */
     private static String settingsFingerprint() {
         return Hawk.get(HawkConfig.EXO_BUFFER_MODE, 0) + "/"
                 + Hawk.get(BUFFER_START_KEY, 1_000) + "/"
@@ -94,8 +95,7 @@ public class ExoPlayer extends ExoMediaPlayer {
                 + Hawk.get(BUFFER_PRIORITY_KEY, 0) + "/"
                 + Hawk.get(BUFFER_FORWARD_CUSTOM_KEY, false) + "/"
                 + Hawk.get(BUFFER_FORWARD_MIN_KEY, 25_000) + "/"
-                + Hawk.get(BUFFER_FORWARD_MAX_KEY, 50_000) + "/"
-                + Hawk.get(DV_OUTPUT_KEY, DolbyVisionOutputPolicy.AUTO);
+                + Hawk.get(BUFFER_FORWARD_MAX_KEY, 50_000);
     }
 
     @Override
@@ -106,7 +106,6 @@ public class ExoPlayer extends ExoMediaPlayer {
         String fingerprint = settingsFingerprint();
         if (!fingerprint.equals(builtSettingsFingerprint)) {
             builtSettingsFingerprint = fingerprint;
-            dolbyVisionOutputPolicy = Hawk.get(DV_OUTPUT_KEY, DolbyVisionOutputPolicy.AUTO);
             setLoadControl(new ManualSwitchLoadControl(buildLoadControl(), this));
             setRenderersFactory(buildRenderersFactory(mAppContext));
             releaseInternalPlayerForRebuild();
@@ -115,7 +114,6 @@ public class ExoPlayer extends ExoMediaPlayer {
         // 内部实例不存在（首次/真释放后）时 super 会新建，监听必须重新加。
         if (mInternalPlayer == null) cuesListenerAdded = false;
         super.initPlayer();
-        mInternalPlayer.setTextOffsetMs(internalSubtitleDelayUs / 1000);
         if (cuesListenerAdded) return;
         cuesListenerAdded = true;
         mInternalPlayer.addListener(new Player.Listener() {
@@ -133,10 +131,7 @@ public class ExoPlayer extends ExoMediaPlayer {
 
             @Override
             public void onCues(CueGroup cueGroup) {
-                OnCuesListener listener = onCuesListener;
-                if (listener != null) {
-                    listener.onCues(cueGroup.cues);
-                }
+                dispatchCues(cueGroup.cues);
             }
         });
         LOG.i("echo-exo-cues-listener-ready");
@@ -303,7 +298,6 @@ public class ExoPlayer extends ExoMediaPlayer {
         return factory
                 .setEnableDecoderFallback(true)
                 .setMediaCodecSelector(mediaCodecSelector())
-                .setDolbyVisionOutputPolicy(dolbyVisionOutputPolicy)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF);
     }
 
@@ -515,15 +509,40 @@ public class ExoPlayer extends ExoMediaPlayer {
     }
 
     public void setOnCuesListener(OnCuesListener listener) {
+        cueDispatchGeneration++;
+        cueHandler.removeCallbacksAndMessages(null);
         onCuesListener = listener;
         if (listener != null && mInternalPlayer != null) {
-            listener.onCues(mInternalPlayer.getCurrentCues().cues);
+            dispatchCues(mInternalPlayer.getCurrentCues().cues);
         }
     }
 
+    /**
+     * 内嵌字幕延时：官方 Media3 没有蜂蜜的 setTextOffsetMs，正延时（推迟显示）
+     * 靠推迟 cue 派发实现；负延时（提前显示）需要渲染器内部提前取 cue，
+     * 官方接口做不到，内嵌字幕按 0 处理（外挂字幕延时不受影响，仍可正负调）。
+     */
     public void setInternalSubtitleDelay(int milliseconds) {
         internalSubtitleDelayUs = milliseconds * 1000L;
-        if (mInternalPlayer != null) mInternalPlayer.setTextOffsetMs(milliseconds);
+        cueDispatchGeneration++;
+        cueHandler.removeCallbacksAndMessages(null);
+        if (mInternalPlayer != null) dispatchCues(mInternalPlayer.getCurrentCues().cues);
+    }
+
+    private void dispatchCues(List<Cue> cues) {
+        OnCuesListener listener = onCuesListener;
+        if (listener == null) return;
+        long delayMs = internalSubtitleDelayUs / 1000;
+        if (delayMs <= 0) {
+            listener.onCues(cues);
+            return;
+        }
+        long generation = cueDispatchGeneration;
+        cueHandler.postDelayed(() -> {
+            if (generation == cueDispatchGeneration && onCuesListener == listener) {
+                listener.onCues(cues);
+            }
+        }, delayMs);
     }
 
     private int findAudioRendererIndex(MappingTrackSelector.MappedTrackInfo mappedInfo) {

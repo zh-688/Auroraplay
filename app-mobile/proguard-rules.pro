@@ -2,7 +2,7 @@
 #
 # 生效集合（app-mobile/build.gradle release 一处写明）：
 #   proguard-android-optimize.txt（AGP 默认）+ 本文件 + core/proguard-python.pro
-#   + 各依赖 AAR/本地 media3 模块自带的 consumer rules + manifest/布局生成规则。
+#   + 各依赖 AAR（含官方 Media3）自带的 consumer rules + manifest/布局生成规则。
 # 四大组件、View 构造、layout onClick、enum values/valueOf、Parcelable CREATOR、
 # Serializable 成员、native 方法等平台约定默认文件已覆盖，这里不再重复抄模板。
 #
