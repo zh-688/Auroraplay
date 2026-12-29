@@ -350,14 +350,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         ThemeSection.Layout -> SettingsPage(
             title = "字号与间距",
             onBack = { section = ThemeSection.Hub },
-            // 实时预览顶部常驻（同界面透明度页）：竖屏固定顶栏下、细项单独滚动，
-            // 划到圆角/徽标/空状态/间距时预览不被遮挡；宽屏走 aside 左栏。
-            // 预览按场景分组、弱化小标题标明对应设置项。
-            aside = {
-                Spacer(Modifier.height(4.dp))
-                FontLayoutPreview(config, detailTitleSize)
-            },
-            stickyAside = true,
+            // 预览分段显示：各段小预览贴在对应设置旁，不再顶部整卡常驻占屏。
         ) {
         SettingsGroup("界面") {
             SettingsBlock(title = "字体大小", hint = "90%–110%，每步 1%，叠加在系统字体大小之上；主窗口即时生效，弹窗内字号重启后同步。播放器参数/字幕/弹幕有各自字号设置，不受此项覆盖") {
@@ -377,6 +370,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                 checked = config.tabularNumbers,
                 onCheckedChange = { on -> ThemeState.update { it.copy(tabularNumbers = on) } },
             )
+            FontScalePreview(config)
             SettingsBlock(
                 title = "圆角档位",
                 hint = if (config.navigation.enabled) "海报、搜索/历史/收藏与设置分组卡片；导航圆角已独立设置" else "海报、搜索/历史/收藏、设置分组卡片和底部导航栏",
@@ -392,13 +386,14 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     { style -> ThemeState.update { it.copy(badgeStyle = style) } },
                 )
             }
+            CornerBadgePreview(config)
             SettingsSwitchRow(
                 title = "空状态模板",
                 subtitle = "暂无数据、搜索无结果、历史为空等统一圆底图标加标题说明；关闭只显示文字",
                 checked = config.emptyStateTemplate,
                 onCheckedChange = { on -> ThemeState.update { it.copy(emptyStateTemplate = on) } },
-                divider = false,
             )
+            EmptyStatePreview(config)
         }
 
         SettingsGroup("字号与间距微调", footer = "点击 − / + 单步调整，也可拖动滑条；修改立即生效并自动保存。") {
@@ -413,6 +408,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     canReset = config.detailTitleSizeSp != null,
                 )
             }
+            DetailTitlePreview(detailTitleSize)
             SettingsBlock(title = "首页分类项间距", hint = "分类栏选项之间的横向间距；0–32 dp，每步 1 dp，默认 8 dp") {
                 SettingsStepper(
                     title = "首页分类项间距",
@@ -424,7 +420,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     canReset = config.homeCategorySpacingDp != 8,
                 )
             }
-            SettingsBlock(title = "筛选项间距", hint = "筛选栏每行选项之间的横向间距；0–32 dp，每步 1 dp，默认 8 dp", divider = false) {
+            SettingsBlock(title = "筛选项间距", hint = "筛选栏每行选项之间的横向间距；0–32 dp，每步 1 dp，默认 8 dp") {
                 SettingsStepper(
                     title = "筛选项间距",
                     value = config.filterItemSpacingDp,
@@ -435,6 +431,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     canReset = config.filterItemSpacingDp != 8,
                 )
             }
+            CategorySpacingPreview(config)
         }
 
         }
@@ -1013,70 +1010,49 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
 }
 
 /**
- * 字号与间距实时预览：顶部常驻（stickyAside），数值与真实界面同源
- * （AppType 阶梯 / tabularFontFeature / CornerStyle.factor / AppBadge 度量 /
- * 分类间距 dp / 空状态模板开关），拖滑轨、切档位即时反映。
- * 排版按真实界面场景分组：弱化小标题标明对应设置，内容用真实组件
- * （AppBadge / CategoryChip / EmptyState），不堆左标签列。
- * 字号本身由全局 LocalDensity 缩放，预览文字随主窗口一起缩放，不再二次乘倍率。
+ * 字号与间距分段预览：各段小预览贴在对应设置旁，数值与真实界面同源，
+ * 内容用真实组件（AppBadge / CategoryChip / EmptyState）。
+ * 不再顶部整卡常驻，避免预览占满屏、设置无处滑动。
  */
 @Composable
-private fun FontLayoutPreview(config: ThemeConfig, detailTitleSize: Int) {
+private fun FontPreviewBlock(
+    label: String,
+    value: String? = null,
+    divider: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
+    Column(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("预览 · $label", fontSize = AppType.Caption, fontWeight = FontWeight.Medium, color = fgSub.copy(alpha = 0.75f), maxLines = 1)
+                if (value != null) {
+                    Text(value, fontSize = AppType.Caption, color = fgSub.copy(alpha = 0.75f), maxLines = 1)
+                }
+            }
+            content()
+        }
+        if (divider) SettingsDivider()
+    }
+}
+
+@Composable
+private fun FontScalePreview(config: ThemeConfig) {
     val scheme = MaterialTheme.colorScheme
     val fg = wallpaperGlassFg(scheme.onSurface)
     val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
-    val cardRadius = AppRadius.Md * config.corner.factor
-
-    @Composable
-    fun SectionLabel(text: String, value: String? = null) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text,
-                fontSize = AppType.Caption,
-                fontWeight = FontWeight.Medium,
-                color = fgSub.copy(alpha = 0.75f),
-                maxLines = 1,
-            )
-            if (value != null) {
-                Text(
-                    value,
-                    fontSize = AppType.Caption,
-                    color = fgSub.copy(alpha = 0.75f),
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-
-    @Composable
-    fun Divider() {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(fg.copy(alpha = 0.10f)),
-        )
-    }
-
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(cardRadius))
-            .background(wallpaperGlassBrush(scheme.surfaceContainer))
-            .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant), RoundedCornerShape(cardRadius))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // 字号层级 + 等宽数字
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SectionLabel("字号", "${config.fontScalePercent}%")
+    FontPreviewBlock("字号", "${config.fontScalePercent}%") {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("标题 · 长风破浪", fontSize = AppType.Title, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
             Text("正文预览，层级随字号缩放", fontSize = AppType.BodySmall, color = fgSub, maxLines = 1)
-            Spacer(Modifier.height(2.dp))
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1099,79 +1075,90 @@ private fun FontLayoutPreview(config: ThemeConfig, detailTitleSize: Int) {
                 )
             }
         }
+    }
+}
 
-        Divider()
-
-        // 圆角与徽标：小卡片轮廓直接展示当前圆角，徽标用真实 AppBadge
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel("圆角 · 徽标", config.corner.label)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(cardRadius))
-                    .border(AppStroke, fg.copy(alpha = 0.18f), RoundedCornerShape(cardRadius))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("卡片圆角", fontSize = AppType.BodySmall, color = fgSub, maxLines = 1)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("2026", "HD").forEach { badge ->
-                        AppBadge(
-                            text = badge,
-                            background = scheme.primary.copy(alpha = 0.18f),
-                            foreground = fg,
-                        )
-                    }
+@Composable
+private fun CornerBadgePreview(config: ThemeConfig) {
+    val scheme = MaterialTheme.colorScheme
+    val fg = wallpaperGlassFg(scheme.onSurface)
+    val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
+    val cardRadius = AppRadius.Md * config.corner.factor
+    FontPreviewBlock("圆角 · 徽标", config.corner.label) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(cardRadius))
+                .border(AppStroke, fg.copy(alpha = 0.18f), RoundedCornerShape(cardRadius))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("卡片圆角", fontSize = AppType.BodySmall, color = fgSub, maxLines = 1)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("2026", "HD").forEach { badge ->
+                    AppBadge(
+                        text = badge,
+                        background = scheme.primary.copy(alpha = 0.18f),
+                        foreground = fg,
+                    )
                 }
             }
         }
+    }
+}
 
-        Divider()
+@Composable
+private fun EmptyStatePreview(config: ThemeConfig) {
+    FontPreviewBlock("空状态", if (config.emptyStateTemplate) "模板开" else "模板关", divider = false) {
+        Box(Modifier.fillMaxWidth().height(104.dp)) {
+            EmptyState(
+                icon = Icons.Rounded.Search,
+                title = "暂无数据",
+                message = "这个分类下暂时没有内容",
+                compact = true,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+    }
+}
 
-        // 分类间距：真实 CategoryChip，间距即设置值
+@Composable
+private fun DetailTitlePreview(detailTitleSize: Int) {
+    val scheme = MaterialTheme.colorScheme
+    val fg = wallpaperGlassFg(scheme.onSurface)
+    FontPreviewBlock("详情标题", "$detailTitleSize sp") {
+        Text(
+            "长风破浪",
+            fontSize = detailTitleSize.sp,
+            lineHeight = (detailTitleSize * 1.3f).sp,
+            fontWeight = FontWeight.SemiBold,
+            color = fg,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun CategorySpacingPreview(config: ThemeConfig) {
+    val scheme = MaterialTheme.colorScheme
+    val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
+    FontPreviewBlock("分类间距", "首页 ${config.homeCategorySpacingDp} dp · 筛选 ${config.filterItemSpacingDp} dp", divider = false) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel("分类间距", "${config.homeCategorySpacingDp} dp")
             Row(horizontalArrangement = Arrangement.spacedBy(config.homeCategorySpacingDp.dp)) {
                 listOf("最新发布", "有码", "无码").forEachIndexed { index, chip ->
                     CategoryChip(name = chip, selected = index == 0, onClick = {})
                 }
             }
-        }
-
-        Divider()
-
-        // 空状态：真实 EmptyState 紧凑模板居中
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SectionLabel("空状态")
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(104.dp),
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(config.filterItemSpacingDp.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                EmptyState(
-                    icon = Icons.Rounded.Search,
-                    title = "暂无数据",
-                    message = "这个分类下暂时没有内容",
-                    compact = true,
-                    modifier = Modifier.align(Alignment.Center),
-                )
+                listOf("全部", "电影", "剧集").forEachIndexed { index, chip ->
+                    CategoryChip(name = chip, selected = index == 0, onClick = {})
+                }
+                Text("筛选", fontSize = AppType.Caption, color = fgSub.copy(alpha = 0.75f), maxLines = 1)
             }
-        }
-
-        Divider()
-
-        // 详情标题字号
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SectionLabel("详情标题", "${detailTitleSize} sp")
-            Text(
-                "长风破浪",
-                fontSize = detailTitleSize.sp,
-                lineHeight = (detailTitleSize * 1.3f).sp,
-                fontWeight = FontWeight.SemiBold,
-                color = fg,
-                maxLines = 1,
-            )
         }
     }
 }
