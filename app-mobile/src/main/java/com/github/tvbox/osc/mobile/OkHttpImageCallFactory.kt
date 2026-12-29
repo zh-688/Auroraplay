@@ -31,6 +31,19 @@ object OkHttpImageCallFactory : Call.Factory {
             ?: OkHttpClient()
         derived?.let { if (it.first === base) return it.second }
         val client = base.newBuilder()
+            // 封面响应统一长缓存：不少图床给 no-store/短 max-age，Coil 磁盘缓存
+            // 按服务器过期时间判失效，切接口回来同图也要重新下载跑流量；
+            // 本地包封面多为长缓存所以没这问题。封面同地址内容不变，
+            // 统一 30 天，过期由磁盘缓存上限 LRU 淘汰。
+            .addNetworkInterceptor { chain ->
+                val response = chain.proceed(chain.request())
+                if (response.isSuccessful) {
+                    response.newBuilder()
+                        .header("Cache-Control", "public, max-age=2592000, immutable")
+                        .removeHeader("Pragma")
+                        .build()
+                } else response
+            }
             .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .writeTimeout(8, java.util.concurrent.TimeUnit.SECONDS)

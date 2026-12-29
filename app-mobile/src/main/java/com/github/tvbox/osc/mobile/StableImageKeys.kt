@@ -12,11 +12,9 @@ import coil3.request.ImageResult
  * 接口一返回地址一变又全部重新下载，看起来就是「明明加载过还是很慢、页面又闪一遍」。
  *
  * 这里只改缓存的键，请求照样用原地址（签名照样带上）。为了不误伤用查询参数区分图片的接口，
- * 只处理路径以图片扩展名结尾的地址，且只去掉公认的时间戳 / 签名 / 过期参数。
+ * 只去掉公认的时间戳 / 签名 / 过期参数，其余参数保留。
  */
 internal object StableImageKeys : Interceptor {
-
-    private val imageExt = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "avif", "heic", "heif")
 
     private val volatileNames = setOf(
         "t", "ts", "_t", "_", "time", "timestamp", "stamp",
@@ -49,8 +47,8 @@ internal object StableImageKeys : Interceptor {
         if (q < 0) return null
         val hash = url.indexOf('#', q).let { if (it < 0) url.length else it }
         val path = url.substring(0, q)
-        val last = path.substringAfterLast('/').substringAfterLast('.', "").lowercase()
-        if (last !in imageExt) return null
+        // 无扩展名路径（CDN 缩略图 /thumb/123?sign=…）同样只去掉公认签名参数，
+        // 其余参数保留区分图片，不误伤
         val parts = url.substring(q + 1, hash).split('&').filter { it.isNotEmpty() }
         val kept = parts.filterNot { part ->
             val name = part.substringBefore('=').lowercase()
