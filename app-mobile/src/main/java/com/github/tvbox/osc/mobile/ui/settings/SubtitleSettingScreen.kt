@@ -176,7 +176,8 @@ private fun SubtitlePreview() {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(
-                    horizontal = 16.dp,
+                    start = 16.dp,
+                    end = 16.dp,
                     // 上移百分比按预览高折算：0% 贴底，60% 抬到近顶部
                     bottom = (4 + SubtitlePrefs.offsetPercent * 1.1f).dp,
                 ),
