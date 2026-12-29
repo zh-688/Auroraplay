@@ -1823,7 +1823,7 @@ private fun HeaderInfoCluster(clock: String, battery: Int) {
     }
 }
 
-/** 自绘电池：电量数字在框内（不带百分号），填充为半透明电量条，低电量变红 */
+/** 自绘电池：电量数字在框内（不带百分号），填充为半透明电量条，低电量变红。框圆角固定 4dp：小尺寸图标不走圆角阶梯，8dp 会把 13.5dp 高的框两端变成半圆 */
 @Composable
 private fun BatteryIndicator(level: Int) {
     val isLow = level in 1..19
@@ -1832,7 +1832,7 @@ private fun BatteryIndicator(level: Int) {
         Box(
             Modifier
                 .size(width = 24.dp, height = 13.5.dp)
-                .border(1.dp, color.copy(alpha = 0.85f), RoundedCornerShape(AppRadius.Sm))
+                .border(1.dp, color.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
                 .padding(1.5.dp),
             contentAlignment = Alignment.Center,
         ) {
