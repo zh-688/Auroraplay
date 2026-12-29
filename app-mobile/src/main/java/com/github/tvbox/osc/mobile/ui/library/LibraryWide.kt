@@ -62,6 +62,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CropLandscape
+import androidx.compose.material.icons.rounded.CropPortrait
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -339,6 +341,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                         name = item.vodInfo.name,
                         title = clean(item.vodInfo.name),
                         meta = listOfNotNull(item.watchedText?.let { clean(it) }, formatRelativeTime(item.updateTime)).joinToString(" · "),
+                        landscapePoster = m.landscapePoster,
                         editing = editing,
                         selected = item.key in selected,
                         onClick = { if (editing) toggle(item) else onOpenHistory(item) },
@@ -576,6 +579,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
                         name = item.name,
                         title = clean(item.name),
                         meta = listOfNotNull(item.knownSource, formatRelativeTime(item.updateTime)).joinToString(" · "),
+                        landscapePoster = m.landscapePoster,
                         editing = editing,
                         selected = item.key in selected,
                         onClick = { if (editing) toggle(item) else open(item) },
@@ -641,6 +645,8 @@ private data class CinemaMetrics(
     val posterHeight: Dp,
     /** 海报墙列数：与首页同一规则（standardPosterColumns 按内容宽），边距 16、间距 12 全档一致 */
     val columns: Int,
+    /** 海报墙横版（16:9），顶栏按钮与设置开关同一状态 */
+    val landscapePoster: Boolean,
     val bottom: Dp,
 )
 
@@ -710,14 +716,15 @@ private fun CinemaScaffoldBody(
             val portrait = maxHeight > maxWidth
             // 海报墙内容宽：扣掉左右安全区和统一的 16 边距，与首页同一列数规则
             val gridContentWidth = (maxWidth - safeStartInset() - safeEndInset() - 32.dp).value.toInt().coerceAtLeast(0)
-            // 横版海报更宽，列数按约 2/3 收（手机 3→2 列），卡片不至于太小
-            val landscapePoster = LibraryDisplayPrefs.landscapePoster
+            // 横版海报更宽，列数按约 2/3 收（手机 3→2 列），卡片不至于太小；
+            // 状态放骨架层，顶栏按钮切换即时重排，写回与设置开关同一键
+            var landscapePoster by remember { mutableStateOf(LibraryDisplayPrefs.landscapePoster) }
             val posterColumns = if (landscapePoster) {
                 maxOf(2, kotlin.math.round(standardPosterColumns(gridContentWidth) / 1.5f).toInt())
             } else {
                 standardPosterColumns(gridContentWidth)
             }
-            val m = remember(topInset, maxWidth, maxHeight, navBottom, gridContentWidth, posterColumns) {
+            val m = remember(topInset, maxWidth, maxHeight, navBottom, gridContentWidth, posterColumns, landscapePoster) {
                 if (portrait) {
                     // 竖屏：手机三列海报墙；平板竖放海报更大、列更多
                     val narrow = maxWidth < 600.dp
@@ -732,6 +739,7 @@ private fun CinemaScaffoldBody(
                         portrait = true,
                         posterHeight = poster,
                         columns = posterColumns,
+                        landscapePoster = landscapePoster,
                         bottom = navBottom + 112.dp,
                     )
                 } else {
@@ -746,6 +754,7 @@ private fun CinemaScaffoldBody(
                         portrait = false,
                         posterHeight = hero * (if (compact) 0.74f else 0.72f),
                         columns = posterColumns,
+                        landscapePoster = landscapePoster,
                         bottom = navBottom + 112.dp,
                     )
                 }
@@ -780,6 +789,11 @@ private fun CinemaScaffoldBody(
                 statusTop = statusTop,
                 onToggleEdit = onToggleEdit,
                 onClearAll = onClearAll,
+                landscapePoster = landscapePoster,
+                onToggleLandscape = {
+                    landscapePoster = !landscapePoster
+                    LibraryDisplayPrefs.landscapePoster = landscapePoster
+                },
                 onWallpaper = onWallpaper,
             )
             SelectionDock(
@@ -888,6 +902,8 @@ private fun BoxScope.CinemaTopBar(
     statusTop: Dp,
     onToggleEdit: () -> Unit,
     onClearAll: () -> Unit,
+    landscapePoster: Boolean,
+    onToggleLandscape: () -> Unit,
     onWallpaper: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -925,6 +941,8 @@ private fun BoxScope.CinemaTopBar(
             if (searchFills) {
                 SearchPill(query, onQuery, searchHint, true, { searchOpen = it }, Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
+                PosterOrientationButton(landscapePoster, onToggleLandscape)
+                Spacer(Modifier.width(8.dp))
                 LibraryPill("管理", onToggleEdit, LibraryPillStyle.Glass)
             } else {
                 // 标题顶对齐状态栏下 12dp，与设置页一级标题同一距离（原两行块居中约 10dp）
@@ -951,6 +969,8 @@ private fun BoxScope.CinemaTopBar(
                                 LibraryPill("完成", onToggleEdit, LibraryPillStyle.Filled)
                             } else {
                                 SearchPill(query, onQuery, searchHint, searchOpen, { searchOpen = it }, Modifier.width(searchWidth))
+                                Spacer(Modifier.width(8.dp))
+                                PosterOrientationButton(landscapePoster, onToggleLandscape)
                                 Spacer(Modifier.width(8.dp))
                                 LibraryPill("管理", onToggleEdit, LibraryPillStyle.Glass)
                             }
@@ -1825,6 +1845,7 @@ private fun PosterCard(
     name: String?,
     title: String,
     meta: String,
+    landscapePoster: Boolean,
     editing: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
@@ -1849,7 +1870,7 @@ private fun PosterCard(
     // 与首页海报卡同一外观：默认 0.75 竖图，横版开关开时 16:9；圆角随圆角风格，进度/时间信息行保留
     // PosterImage 是 ContentScale.Crop 居中裁切，横版只裁上下、不拉伸
     val shape = themedShape(AppRadius.Sm)
-    val posterRatio = if (LibraryDisplayPrefs.landscapePoster) 16f / 9f else 0.75f
+    val posterRatio = if (landscapePoster) 16f / 9f else 0.75f
     Column(
         modifier.combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick),
     ) {
@@ -2228,6 +2249,37 @@ internal fun LibraryPill(text: String, onClick: () -> Unit, style: LibraryPillSt
         contentAlignment = Alignment.Center,
     ) {
         Text(text, fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
+    }
+}
+
+/**
+ * 顶栏海报横竖切换：圆钮与搜索同尺寸同玻璃，图标是当前海报方向（横矩形/竖矩形），
+ * 横版时主色描边+图标，与设置→历史与收藏「横版海报」同一状态。
+ */
+@Composable
+private fun PosterOrientationButton(landscapePoster: Boolean, onToggle: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val buttonScale = libraryButtonScale()
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.66f), buttonScale))
+            .border(
+                AppStroke,
+                if (landscapePoster) scheme.primary.copy(alpha = (0.6f * buttonScale).coerceIn(0f, 1f))
+                else wallpaperGlassBorder(glassEdge(), buttonScale),
+                CircleShape,
+            )
+            .clickable(onClick = onToggle),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            if (landscapePoster) Icons.Rounded.CropLandscape else Icons.Rounded.CropPortrait,
+            if (landscapePoster) "横版海报，点按切竖版" else "竖版海报，点按切横版",
+            tint = if (landscapePoster) scheme.primary else wallpaperGlassFg(scheme.onSurface),
+            modifier = Modifier.size(AppIcon.Sm),
+        )
     }
 }
 
