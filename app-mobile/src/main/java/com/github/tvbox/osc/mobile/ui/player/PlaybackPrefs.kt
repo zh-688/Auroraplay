@@ -50,6 +50,7 @@ object PlaybackPrefs {
     private const val KEY_PARAMS_DECODE_MODE_MIGRATED = "mobile_params_osd_decode_mode_migrated"
     private const val KEY_PARAMS_TRAFFIC_MIGRATED = "mobile_params_osd_traffic_migrated"
     private const val KEY_PARAMS_PLAYED_TIME_MIGRATED = "mobile_params_osd_played_time_migrated"
+    private const val KEY_PARAMS_REFRESH_RATE_MIGRATED = "mobile_params_osd_refresh_rate_migrated"
     private const val KEY_OSD_POSITION = "mobile_osd_position"
     private const val KEY_OSD_ITEM_POSITIONS = "mobile_osd_item_positions"
 
@@ -259,6 +260,7 @@ object PlaybackPrefs {
     enum class ParamRow(val key: String, val label: String, val defaultOn: Boolean) {
         RESOLUTION("resolution", "分辨率", true),
         FRAME_RATE("frame_rate", "帧率", true),
+        REFRESH_RATE("refresh_rate", "屏幕刷新率", true),
         BITRATE("bitrate", "码率", true),
         // 单独码率默认关：声明值优先，混流无分离声明时按轨实测兜底，都没有显示未知
         VIDEO_BITRATE("video_bitrate", "视频码率", false),
@@ -314,6 +316,7 @@ object PlaybackPrefs {
         if (!Hawk.get(KEY_PARAMS_DECODE_MODE_MIGRATED, false)) shown += ParamRow.DECODE_MODE.key
         if (!Hawk.get(KEY_PARAMS_TRAFFIC_MIGRATED, false)) shown += ParamRow.TRAFFIC.key
         if (!Hawk.get(KEY_PARAMS_PLAYED_TIME_MIGRATED, false)) shown += ParamRow.PLAYED_TIME.key
+        if (!Hawk.get(KEY_PARAMS_REFRESH_RATE_MIGRATED, false)) shown += ParamRow.REFRESH_RATE.key
         return shown
     }
 
@@ -322,6 +325,7 @@ object PlaybackPrefs {
             ?: return loadLegacyParamsShown()
         var shown = stored.split(",").filter { it.isNotBlank() }.toSet()
         if (!Hawk.get(KEY_PARAMS_PLAYED_TIME_MIGRATED, false)) shown += ParamRow.PLAYED_TIME.key
+        if (!Hawk.get(KEY_PARAMS_REFRESH_RATE_MIGRATED, false)) shown += ParamRow.REFRESH_RATE.key
         return shown
     }
 
@@ -340,6 +344,7 @@ object PlaybackPrefs {
         Hawk.put(KEY_PARAMS_DECODE_MODE_MIGRATED, true)
         Hawk.put(KEY_PARAMS_TRAFFIC_MIGRATED, true)
         Hawk.put(KEY_PARAMS_PLAYED_TIME_MIGRATED, true)
+        Hawk.put(KEY_PARAMS_REFRESH_RATE_MIGRATED, true)
     }
 
     /** 播放参数各行顺序，与逐行开关独立保存；没存过用旧单套顺序播种，新行自动补入（本次流量补在网速后、视频/音频码率补在码率后，其余末尾） */
@@ -350,9 +355,12 @@ object PlaybackPrefs {
             ParamRow.entries.firstOrNull { it.key == key }
         }.distinct().let { saved ->
             val missing = ParamRow.entries.filter { it !in saved }
-            val withTraffic = if (ParamRow.TRAFFIC in missing && ParamRow.NETWORK in saved) {
-                saved.toMutableList().apply { add(indexOf(ParamRow.NETWORK) + 1, ParamRow.TRAFFIC) }
+            val withRefreshRate = if (ParamRow.REFRESH_RATE in missing && ParamRow.FRAME_RATE in saved) {
+                saved.toMutableList().apply { add(indexOf(ParamRow.FRAME_RATE) + 1, ParamRow.REFRESH_RATE) }
             } else saved
+            val withTraffic = if (ParamRow.TRAFFIC in missing && ParamRow.NETWORK in saved) {
+                withRefreshRate.toMutableList().apply { add(indexOf(ParamRow.NETWORK) + 1, ParamRow.TRAFFIC) }
+            } else withRefreshRate
             val withPlayedTime = if (ParamRow.PLAYED_TIME in missing && ParamRow.TRAFFIC in withTraffic) {
                 withTraffic.toMutableList().apply {
                     add(indexOf(ParamRow.TRAFFIC) + 1, ParamRow.PLAYED_TIME)

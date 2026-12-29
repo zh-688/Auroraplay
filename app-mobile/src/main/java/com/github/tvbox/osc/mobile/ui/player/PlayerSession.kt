@@ -2026,6 +2026,16 @@ class PlayerSession(context: Context) {
         values["network"] = formatOsdSpeed(tcpSpeed)
         values["traffic"] = formatTrafficBytes(sessionTrafficBytes)
         values["played_time"] = formatTime(sessionPlayedMs)
+        // 屏幕实时刷新率：只在该行可见时取样（本函数仅参数 OSD 显示时每秒调用），
+        // 取当前显示模式刷新率，自适应切换 60/90/120 时随之跳变；取不到显示未知。
+        if (PlaybackPrefs.paramRowVisible(surface, PlaybackPrefs.ParamRow.REFRESH_RATE)) {
+            val hz = host.display?.refreshRate ?: 0f
+            values["refresh_rate"] = when {
+                hz <= 0f -> "未知"
+                kotlin.math.abs(hz - kotlin.math.round(hz)) < 0.05f -> "${kotlin.math.round(hz).toInt()} Hz"
+                else -> "%.1f Hz".format(java.util.Locale.ROOT, hz)
+            }
+        }
         // 视频/音频单独码率：分离声明值优先；混流源无分离声明时用内核同名键的
         // 按轨实测兜底（内核负责标注「实测」），都没有显示未知，绝不估算，
         // 也不拿总码率拆分冒充单轨。判断声明是否分离要看另一轨（见
