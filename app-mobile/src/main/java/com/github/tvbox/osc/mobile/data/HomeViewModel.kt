@@ -139,8 +139,7 @@ class HomeViewModel : ViewModel() {
     private var sourcesReady = false
     /** 当前屏幕上铺的是哪个快照（接口|站源），loadHome 据此决定接着用还是重置 */
     private var shownSnapshot: String? = null
-    /** 快照落盘防抖按接口|站源分开：切走后新接口的保存不能取消上一个接口还没落盘的快照，
-     *  否则那个接口的快照一直旧，每次切回来都走可见再验证刷新（本地包天天用所以新鲜、切回不刷）。 */
+    /** 快照落盘防抖按接口|站源分开：切走后新接口的保存不能取消上一个接口还没落盘的快照。 */
     private val snapshotSaveJobs = HashMap<String, Job>()
     private var staleNoticeShown = false
 
@@ -181,9 +180,11 @@ class HomeViewModel : ViewModel() {
         _configurationReady.value = false
         localConfigRefreshMessage = null
         startHomeLoad load@{
-            // 已经铺着快照就别切回加载态，不然会闪一下骨架屏
-            val snapshotOnScreen = !force && shownSnapshot != null && _state.value.phase == LoadPhase.Ready
-            if (!snapshotOnScreen) _state.update { it.copy(phase = LoadPhase.Loading, message = "") }
+            // 屏幕上已有内容就别切回加载态：切接口时 shownSnapshot 已在上次 loadHome 末尾清掉，
+            // 按它判断每次切换都先闪骨架屏、网格卸载重挂封面重请求。旧内容留到
+            // loadHome 铺上目标接口快照（或无快照时 resetForSource）再换。
+            val contentOnScreen = !force && _state.value.phase == LoadPhase.Ready
+            if (!contentOnScreen) _state.update { it.copy(phase = LoadPhase.Loading, message = "") }
 
             if (Hawk.get(HawkConfig.API_URL, "").isBlank()) {
                 _state.update { it.copy(phase = LoadPhase.NeedApi, sites = emptyList(), canManageSites = false) }
@@ -351,6 +352,9 @@ class HomeViewModel : ViewModel() {
         if (!sourcesReady) return
         invalidateListRequests()
         _state.update { it.copy(refreshing = true) }
+        // 手动刷新顺带失效 homeContent 缓存：分类/推荐下次切回来重新联网确认，
+        // 不被无推荐源的分类缓存一直冻住
+        _state.value.sourceKey.takeIf { it.isNotEmpty() }?.let { SourceViewModel.clearSortCache(it) }
         // 精选没有分页，走自己的重拉
         if (folderId == null && typeId == RECOMMEND_TYPE_ID) {
             viewModelScope.launch { reloadRecommend() }

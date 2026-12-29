@@ -398,12 +398,15 @@ public class SourceViewModel extends ViewModel {
     };
 
     private static void cacheSort(String sourceKey, AbsSortXml sortXml) {
-        if (sortXml == null || sortXml.requestFailed || sortXml.recommendFailed) return;
+        if (sortXml == null || sortXml.requestFailed) return;
+        // 分类拿到就算成功：py 源 homeContent 只给分类、没推荐（或 homeVideoContent 没实现
+        // 导致 recommendFailed）时以前永不缓存，每次切接口都重新联网跑 homeContent，
+        // 本地包有推荐却命中缓存秒回，切换刷新就只在自定义站源一侧可见。
+        boolean hasClasses = sortXml.classes != null && sortXml.classes.sortList != null
+                && !sortXml.classes.sortList.isEmpty();
+        if (!hasClasses && !hasHomeRecVideos(sortXml)) return;
         attachSortSource(sourceKey, sortXml);
         SourceBean sourceBean = ApiConfig.get().getSource(sourceKey);
-        if (Hawk.get(HawkConfig.HOME_REC, HawkConfig.DEFAULT_HOME_REC) == 1 && !hasHomeRecVideos(sortXml)) {
-            return;
-        }
         if (!shouldBypassSortCache(sourceKey, sourceBean) && !hasActionSort(sortXml)) {
             sortCache.put(sourceKey, sortXml);
         }
@@ -506,14 +509,11 @@ public class SourceViewModel extends ViewModel {
         if (!shouldBypassSortCache(sourceKey, sourceBean)) {
             AbsSortXml cached = sortCache.get(sourceKey);
             if (cached != null) {
-                int homeRec = Hawk.get(HawkConfig.HOME_REC, HawkConfig.DEFAULT_HOME_REC);
-                boolean shouldUseCache = (homeRec != 1) || (cached.videoList != null && !cached.videoList.isEmpty());
-                if (shouldUseCache) {
-                    attachSortSource(sourceKey, cached);
-                    postSortResult(sourceKey, cached);
-                    trace("sort", sourceBean, "缓存", summarizeSort(cached) + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
-                    return;
-                }
+                // 无推荐的源（py 自定义站源）缓存的分类照样命中，不再每次切接口重跑 homeContent
+                attachSortSource(sourceKey, cached);
+                postSortResult(sourceKey, cached);
+                trace("sort", sourceBean, "缓存", summarizeSort(cached) + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
+                return;
             }
         }
 
