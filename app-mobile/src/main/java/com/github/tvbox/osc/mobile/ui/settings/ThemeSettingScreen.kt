@@ -216,7 +216,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     onClick = { section = ThemeSection.Layout },
                 )
                 SettingsRow(
-                    title = "首页右上角",
+                    title = "首页快捷入口",
                     icon = Icons.Rounded.Home,
                     iconColor = SettingsTint.Cyan,
                     subtitle = HomeTopBarPrefs.summary(),
@@ -496,7 +496,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
         }
 
         ThemeSection.HomeTop -> SettingsPage(
-            title = "首页右上角",
+            title = "首页快捷入口",
             onBack = { section = ThemeSection.Hub },
         ) {
         SettingsGroup(
