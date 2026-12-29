@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="MobileTheme" parent="Theme.AppCompat.Light.NoActionBar" />
+    <!-- 紫映式静态开屏：系统启动画面 logo 居中、无中文、无动画、无额外延时，首页就绪即消失。
+         底色与首页画布同色（浅色 Canvas），图标圆底用图标象牙色，深色见 values-night。 -->
+    <style name="MobileTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">#F2F4F8</item>
+        <item name="android:windowSplashScreenBackground">#F2F4F8</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#F7E9D3</item>
+    </style>
 </resources>
