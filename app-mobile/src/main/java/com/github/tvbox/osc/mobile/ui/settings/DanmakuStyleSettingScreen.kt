@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -47,23 +48,25 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** 弹幕外观的二级页：枢纽页只放分组入口，细项都在各自页面里（同播放设置） */
+/** 弹幕的二级页：枢纽页只放分组入口，细项都在各自页面里（同播放设置） */
 private enum class DanmakuSection { Hub, Style, Effects, Service }
 
-/** 设置 → 弹幕外观：枢纽（弹幕样式 / 特效弹幕 / 弹幕服务）+ 二级页；正在播放的弹幕下次重绘时生效 */
+/** 设置 → 弹幕：枢纽（外观 / 播放与提示 / 服务）+ 二级页；原播放设置里的弹幕提示、逐帧引擎、集号匹配一并收进来，不再两处重复 */
 @Composable
-fun DanmakuStyleSettingScreen(onBack: () -> Unit) {
+fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {}) {
     val state = rememberDanmakuStyleState()
     var section by remember { mutableStateOf(DanmakuSection.Hub) }
     // 枢纽页滚动位置上提到这一层：进二级页再返回不回顶部（同播放设置）
     val hubScrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
+    var danmakuToast by remember { mutableStateOf(com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.danmakuToast) }
+    var frameDanmaku by remember { mutableStateOf(DanmuHelper.useFrameEngine()) }
     androidx.activity.compose.BackHandler(enabled = section != DanmakuSection.Hub) {
         section = DanmakuSection.Hub
     }
 
     when (section) {
         DanmakuSection.Hub -> SettingsPage(
-            title = "弹幕外观",
+            title = "弹幕",
             onBack = onBack,
             scrollState = hubScrollState,
         ) {
@@ -85,6 +88,36 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit) {
                         "已关闭"
                     },
                     onClick = { section = DanmakuSection.Effects },
+                    divider = false,
+                )
+            }
+            SettingsGroup("播放与提示") {
+                SettingsSwitchRow(
+                    title = "弹幕提示",
+                    icon = Icons.Rounded.Subtitles,
+                    iconColor = SettingsTint.Pink,
+                    subtitle = "关闭后弹幕加载、搜索、自动匹配、连接等提示都不再弹出",
+                    checked = danmakuToast,
+                    onCheckedChange = {
+                        danmakuToast = it
+                        com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.danmakuToast = it
+                    },
+                )
+                SettingsSwitchRow(
+                    title = "逐帧弹幕引擎",
+                    subtitle = "跟随屏幕刷新逐帧绘制，高刷屏更顺滑；关闭改用旧引擎，下次打开播放器生效",
+                    checked = frameDanmaku,
+                    onCheckedChange = {
+                        frameDanmaku = it
+                        DanmuHelper.setFrameEngine(it)
+                    },
+                )
+                SettingsRow(
+                    title = "集号匹配规则",
+                    icon = Icons.Rounded.Tag,
+                    iconColor = SettingsTint.Indigo,
+                    subtitle = "自定义正则 + 预制规则 + 自动兜底，弹幕自动匹配靠它认集号",
+                    onClick = onOpenEpisodeRules,
                     divider = false,
                 )
             }

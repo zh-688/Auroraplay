@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.ViewWeek
@@ -61,7 +62,7 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.hasValidWallpaper
 import java.io.File
 import kotlinx.coroutines.launch
 
-/** 设置页：大标题 + 分组列表（内容源 / 播放 / 个性化 / 服务与存储 / 其他） */
+/** 设置页：大标题 + 分组列表（内容源 / 播放 / 外观 / 布局与版式 / 服务与存储 / 其他） */
 @Composable
 fun SettingsScreen(
     onEditApi: () -> Unit,
@@ -71,6 +72,7 @@ fun SettingsScreen(
     onNavigationSetting: () -> Unit = {},
     onLibrarySetting: () -> Unit = {},
     onDanmakuStyleSetting: () -> Unit = {},
+    onSubtitleSetting: () -> Unit = {},
     onPlaybackSetting: () -> Unit = {},
     onCacheCleared: () -> Unit = {},
     onCacheManage: () -> Unit = {},
@@ -81,7 +83,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val themeConfig by ThemeState.config.collectAsStateWithLifecycle()
-    // 从弹幕外观页返回时设置页重新组合，读一次当前快照版本刷新副标题
+    // 从弹幕页返回时设置页重新组合，读一次当前快照版本刷新副标题
     val danmakuStyleVersion = com.github.tvbox.osc.player.danmu.DanmuStyle.current().version
     val wallpaperState by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state
         .collectAsStateWithLifecycle()
@@ -135,7 +137,11 @@ fun SettingsScreen(
 
             SettingsGroup("播放") {
                 SettingsRow(icon = Icons.Rounded.SmartDisplay, iconColor = SettingsTint.Green, title = "播放设置", value = playbackSubtitle(), onClick = onPlaybackSetting)
-                SettingsRow(icon = Icons.Rounded.Subtitles, iconColor = SettingsTint.Pink, title = "弹幕外观",
+                SettingsRow(icon = Icons.Rounded.Subtitles, iconColor = SettingsTint.Pink, title = "字幕",
+                    value = subtitleSubtitle(),
+                    onClick = onSubtitleSetting,
+                )
+                SettingsRow(icon = Icons.Rounded.TextFields, iconColor = SettingsTint.Teal, title = "弹幕",
                     value = remember(danmakuStyleVersion) { com.github.tvbox.osc.mobile.ui.danmaku.danmakuStyleSubtitle() },
                     onClick = onDanmakuStyleSetting,
                     divider = false,
@@ -143,9 +149,14 @@ fun SettingsScreen(
             }
         }
         val otherGroups: @Composable () -> Unit = {
-            SettingsGroup("个性化") {
+            SettingsGroup("外观") {
                 SettingsRow(icon = Icons.Rounded.Palette, iconColor = SettingsTint.Purple, title = "主题与外观", value = themeSubtitle(themeConfig), onClick = onThemeSetting)
-                SettingsRow(icon = Icons.Rounded.Wallpaper, iconColor = SettingsTint.Indigo, title = "壁纸背景", value = wallpaperSubtitle(wallpaperState), onClick = onWallpaperSetting)
+                SettingsRow(icon = Icons.Rounded.Wallpaper, iconColor = SettingsTint.Indigo, title = "壁纸背景", value = wallpaperSubtitle(wallpaperState), onClick = onWallpaperSetting,
+                    divider = false,
+                )
+            }
+
+            SettingsGroup("布局与版式") {
                 SettingsRow(icon = Icons.Rounded.ViewWeek, iconColor = SettingsTint.Teal, title = "底部导航栏",
                     value = if (themeConfig.navigation.enabled) {
                         "${themeConfig.navigation.layout.label} · ${themeConfig.navigation.material.label}"

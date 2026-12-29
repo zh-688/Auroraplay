@@ -184,12 +184,12 @@ private class Tab private constructor(
     }
 }
 
-private enum class Page { Tabs, Detail, ApiList, ThemeSetting, NavigationSetting, DanmakuStyleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, DetailChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, LibrarySetting, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder, CustomSources }
+private enum class Page { Tabs, Detail, ApiList, ThemeSetting, NavigationSetting, DanmakuSetting, SubtitleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, DetailChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, LibrarySetting, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder, CustomSources }
 
 /** 设置子页面：进出走「设置页」场景动画（接口配置也从设置进） */
 private val settingsPages = setOf(
     Page.ApiList, Page.CustomSources, Page.ThemeSetting, Page.NavigationSetting,
-    Page.DanmakuStyleSetting, Page.PlaybackSetting, Page.EpisodeRuleSetting,
+    Page.DanmakuSetting, Page.SubtitleSetting, Page.PlaybackSetting, Page.EpisodeRuleSetting,
     Page.ChromeButtonSetting, Page.DetailChromeButtonSetting, Page.PlaybackParamsSetting, Page.WallpaperSetting, Page.LibrarySetting,
     Page.WallpaperLibrary, Page.CacheManage, Page.LogSettings,
     Page.LocalBackup,
@@ -637,9 +637,13 @@ fun MobileRoot() {
                 navForward = false
                 page = Page.WallpaperSetting
             }
-            page == Page.EpisodeRuleSetting || page == Page.ChromeButtonSetting || page == Page.DetailChromeButtonSetting || page == Page.PlaybackParamsSetting -> {
+            page == Page.ChromeButtonSetting || page == Page.DetailChromeButtonSetting || page == Page.PlaybackParamsSetting -> {
                 navForward = false
                 page = Page.PlaybackSetting
+            }
+            page == Page.EpisodeRuleSetting -> {
+                navForward = false
+                page = Page.DanmakuSetting
             }
             page == Page.NavigationSetting -> {
                 navForward = false
@@ -650,7 +654,7 @@ fun MobileRoot() {
                 page = customSourcesOrigin
             }
             page == Page.ApiList ||
-                page == Page.WallpaperSetting || page == Page.ThemeSetting || page == Page.DanmakuStyleSetting || page == Page.PlaybackSetting ||
+                page == Page.WallpaperSetting || page == Page.ThemeSetting || page == Page.DanmakuSetting || page == Page.SubtitleSetting || page == Page.PlaybackSetting ||
                 page == Page.LibrarySetting || page == Page.CacheManage || page == Page.LogSettings || page == Page.LocalBackup ||
                 page == Page.Search || page == Page.Favorite || page == Page.History -> {
                 navForward = false
@@ -950,7 +954,11 @@ fun MobileRoot() {
                                 },
                                 onDanmakuStyleSetting = {
                                     navForward = true
-                                    page = Page.DanmakuStyleSetting
+                                    page = Page.DanmakuSetting
+                                },
+                                onSubtitleSetting = {
+                                    navForward = true
+                                    page = Page.SubtitleSetting
                                 },
                                 onPlaybackSetting = {
                                     navForward = true
@@ -1075,10 +1083,6 @@ fun MobileRoot() {
                         navForward = false
                         page = Page.Tabs
                     },
-                    onOpenEpisodeRules = {
-                        navForward = true
-                        page = Page.EpisodeRuleSetting
-                    },
                     onOpenChromeButtons = {
                         navForward = true
                         page = Page.ChromeButtonSetting
@@ -1118,7 +1122,7 @@ fun MobileRoot() {
             Page.EpisodeRuleSetting -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.EpisodeRuleSettingScreen(onBack = {
                     navForward = false
-                    page = Page.PlaybackSetting
+                    page = Page.DanmakuSetting
                 })
             }
 
@@ -1140,8 +1144,21 @@ fun MobileRoot() {
                 })
             }
 
-            Page.DanmakuStyleSetting -> Box(Modifier.fillMaxSize()) {
-                com.github.tvbox.osc.mobile.ui.settings.DanmakuStyleSettingScreen(onBack = {
+            Page.DanmakuSetting -> Box(Modifier.fillMaxSize()) {
+                com.github.tvbox.osc.mobile.ui.settings.DanmakuStyleSettingScreen(
+                    onBack = {
+                        navForward = false
+                        page = Page.Tabs
+                    },
+                    onOpenEpisodeRules = {
+                        navForward = true
+                        page = Page.EpisodeRuleSetting
+                    },
+                )
+            }
+
+            Page.SubtitleSetting -> Box(Modifier.fillMaxSize()) {
+                com.github.tvbox.osc.mobile.ui.settings.SubtitleSettingScreen(onBack = {
                     navForward = false
                     page = Page.Tabs
                 })

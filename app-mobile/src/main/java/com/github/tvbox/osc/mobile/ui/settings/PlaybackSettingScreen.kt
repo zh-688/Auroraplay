@@ -40,9 +40,6 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.Tag
-import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -72,7 +69,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.github.tvbox.osc.mobile.ui.player.PipController
 import com.github.tvbox.osc.mobile.ui.player.FullscreenOrientation
 import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
-import com.github.tvbox.osc.util.DanmuHelper
 import com.github.tvbox.osc.util.PlayerHelper
 import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
@@ -118,14 +114,14 @@ private val ScaleChoices = (0..5).map { Choice(it, PlayerHelper.getScaleName(it)
 private val SeekChoices = listOf(5, 10, 15, 30).map { Choice(it, "${it}秒") }
 private val LongPressChoices = listOf(2f, 3f, 4f).map { Choice(it, "${it.toInt()}.0x") }
 /** 播放设置的二级页：枢纽页只放分组入口，细项都在各自页面里 */
-private enum class PlaybackSection { Hub, Render, Buffer, Behavior, Gesture, Subtitle, Danmaku, Pip, Background }
+private enum class PlaybackSection { Hub, Render, Buffer, Behavior, Gesture, Pip, Background }
 
 /**
- * 设置 → 播放设置：枢纽页（界面 / 播放 / 字幕与弹幕 / 小窗与后台）+ 二级页。
+ * 设置 → 播放设置：枢纽页（界面 / 播放 / 小窗与后台）+ 二级页。字幕、弹幕已独立成设置一级入口。
  * 改动在下次起播时生效（手势、画中画开关即时生效）。
  */
 @Composable
-fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {}, onOpenChromeButtons: () -> Unit = {}, onOpenDetailChromeButtons: () -> Unit = {}, onOpenPlaybackParams: () -> Unit = {}) {
+fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = {}, onOpenDetailChromeButtons: () -> Unit = {}, onOpenPlaybackParams: () -> Unit = {}) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     // 与播放器内「后台播放」同一行为：开启时申请通知权限，拒绝不拦后台播放，只是通知栏不显示媒体通知
@@ -179,8 +175,6 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
         Pref(PlaybackPrefs.fullscreenOrientation) { PlaybackPrefs.fullscreenOrientation = it }
     }
     val cellularHint = remember(resetKey) { Pref(PlaybackPrefs.cellularHint) { PlaybackPrefs.cellularHint = it } }
-    val danmakuToast = remember(resetKey) { Pref(PlaybackPrefs.danmakuToast) { PlaybackPrefs.danmakuToast = it } }
-    val frameDanmaku = remember(resetKey) { Pref(DanmuHelper.useFrameEngine()) { DanmuHelper.setFrameEngine(it) } }
     val doubleTap = remember(resetKey) { Pref(PlaybackPrefs.doubleTap) { PlaybackPrefs.doubleTap = it } }
     val seekStep = remember(resetKey) { Pref(PlaybackPrefs.seekStep) { PlaybackPrefs.seekStep = it } }
     val longPress = remember(resetKey) { Pref(PlaybackPrefs.longPressSpeed) { PlaybackPrefs.longPressSpeed = it } }
@@ -294,34 +288,6 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 subtitle = (if (doubleTap.value == 0) "双击播放/暂停" else "双击两侧快退快进") +
                     " · 步长 " + seekStep.value + "秒",
                 onClick = { section = PlaybackSection.Gesture },
-                divider = false,
-            )
-        }
-
-        SettingsGroup("字幕与弹幕") {
-            SettingsRow(
-                title = "在线字幕源",
-                icon = Icons.Rounded.Subtitles,
-                iconColor = SettingsTint.Pink,
-                subtitle = "已开启 " + com.github.tvbox.osc.mobile.data.OnlineSubtitles.sources
-                    .count { com.github.tvbox.osc.mobile.data.OnlineSubtitles.enabled(it) } +
-                    "/" + com.github.tvbox.osc.mobile.data.OnlineSubtitles.sources.size + " 个源",
-                onClick = { section = PlaybackSection.Subtitle },
-            )
-            SettingsRow(
-                title = "弹幕",
-                icon = Icons.Rounded.TextFields,
-                iconColor = SettingsTint.Teal,
-                subtitle = (if (danmakuToast.value) "提示开启" else "提示关闭") +
-                    " · " + (if (frameDanmaku.value) "逐帧引擎" else "旧引擎"),
-                onClick = { section = PlaybackSection.Danmaku },
-            )
-            SettingsRow(
-                title = "集号匹配规则",
-                icon = Icons.Rounded.Tag,
-                iconColor = SettingsTint.Indigo,
-                subtitle = "自定义正则 + 预制规则 + 自动兜底",
-                onClick = onOpenEpisodeRules,
                 divider = false,
             )
         }
@@ -636,67 +602,6 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {
                 divider = false,
             )
         }
-        }
-
-        PlaybackSection.Subtitle -> SettingsPage(
-            title = "在线字幕源",
-            onBack = { section = PlaybackSection.Hub },
-        ) {
-        SettingsGroup(footer = "共 4 个可直接用的源，关掉的不参与搜索。") {
-            com.github.tvbox.osc.mobile.data.OnlineSubtitles.sources.forEach { source ->
-                var on by remember(resetKey, source.key) {
-                    mutableStateOf(com.github.tvbox.osc.mobile.data.OnlineSubtitles.enabled(source))
-                }
-                SettingsSwitchRow(
-                    title = source.name,
-                    subtitle = null,
-                    checked = on,
-                    onCheckedChange = {
-                        on = it
-                        com.github.tvbox.osc.mobile.data.OnlineSubtitles.setEnabled(source, it)
-                    },
-                )
-            }
-        }
-
-        }
-
-        PlaybackSection.Danmaku -> SettingsPage(
-            title = "弹幕",
-            onBack = { section = PlaybackSection.Hub },
-        ) {
-        SettingsGroup() {
-            SettingsSwitchRow(
-                title = "弹幕提示",
-                icon = Icons.Rounded.Subtitles,
-                iconColor = SettingsTint.Pink,
-                subtitle = "关闭后弹幕加载、搜索、自动匹配、连接等提示都不再弹出",
-                checked = danmakuToast.value,
-                onCheckedChange = danmakuToast::set,
-            )
-            SettingsSwitchRow(
-                title = "逐帧弹幕引擎",
-                subtitle = "跟随屏幕刷新逐帧绘制，高刷屏更顺滑；关闭改用旧引擎，下次打开播放器生效",
-                checked = frameDanmaku.value,
-                onCheckedChange = frameDanmaku::set,
-                divider = false,
-            )
-
-        }
-
-        SettingsGroup(
-            "集号匹配",
-            footer = "从集名里认出这是第几集，弹幕自动匹配靠它。认不准的集名可以在里面加一条自己的正则。",
-        ) {
-            SettingsRow(
-                title = "集号匹配规则",
-                subtitle = "自定义正则 + 预制规则 + 自动兜底",
-                icon = Icons.Rounded.Tag,
-                iconColor = SettingsTint.Indigo,
-                onClick = onOpenEpisodeRules,
-            )
-        }
-
         }
 
         PlaybackSection.Pip -> SettingsPage(
