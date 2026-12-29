@@ -11,10 +11,11 @@ if (hasReleaseSigning) {
     keystorePropsFile.withInputStream { keystoreProps.load(it) }
 }
 
-// fastRelease 日常测试包（-PfastRelease=true，照紫映）：跳过 R8 剪裁/优化/混淆、
-// 资源收缩、dex/原生库压缩打包与 Baseline Profile 编译，省打包耗时；
-// 包名、正式签名、versionCode/显示版本自增与正式包一致，可直接覆盖安装、数据不丢。
-// 代价是包变大、性能略差、混淆相关问题测不出来；不带开关即正式版全套不变。
+// fastRelease 日常测试包（-PfastRelease=true，照紫映）：只跳过 R8 剪裁/优化/混淆、
+// 资源收缩与 Baseline Profile 编译，省打包耗时；dex/原生库压缩打包与正式包同口径保留，
+// 避免测试包体积虚涨。包名、正式签名、versionCode/显示版本自增与正式包一致，
+// 可直接覆盖安装、数据不丢。代价是包仍比正式包大、性能略差、混淆相关问题测不出来；
+// 不带开关即正式版全套不变。
 def fastRelease = (project.findProperty('fastRelease') ?: 'false').toString().toBoolean()
 
 // versionCode 由 versionName 推导。拾光自 1.0.0 起自己的版本线；
@@ -179,11 +180,11 @@ android {
     // 代价是安装时多一步解压、安装占用略增，运行速度无影响。
     packaging {
         jniLibs {
-            // fastRelease 不压缩存储，省打包压缩耗时，代价只是测试包体积变大
-            useLegacyPackaging !fastRelease
+            // fastRelease 也压缩存储，与正式包同口径，只多几秒打包压缩耗时
+            useLegacyPackaging true
         }
         dex {
-            useLegacyPackaging !fastRelease
+            useLegacyPackaging true
         }
     }
 

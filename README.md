@@ -10,7 +10,7 @@
 
 ## 构建
 
-日常测试包（跳过 R8/资源收缩/压缩打包与 Baseline 编译，同包名同正式签名，可覆盖安装）：
+日常测试包（只跳过 R8/资源收缩与 Baseline 编译，dex/原生库压缩打包与正式包同口径；同包名同正式签名，可覆盖安装）：
 
 ```powershell
 .\gradlew.bat :app-mobile:assembleUniversalRelease -PfastRelease=true
