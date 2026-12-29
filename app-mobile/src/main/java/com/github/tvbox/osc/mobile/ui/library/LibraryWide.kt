@@ -790,6 +790,9 @@ private fun CinemaScaffoldBody(
  * 不再无限漂移：整屏 80dp 模糊逐帧重绘在滚走/被详情盖住时也停不下来，纯耗电。 */
 @Composable
 private fun AmbientBackdrop(pic: String?, collapse: State<Float>, portrait: Boolean) {
+    // 氛围关/无图：整层不画。否则下面的渐变与主题色光晕照样铺满，
+    // 历史/收藏顶部会残留一层染色，和设置页的纯净底色不一致。
+    if (pic.isNullOrBlank()) return
     val scheme = MaterialTheme.colorScheme
     val bg = scheme.background
     val accent = scheme.primary
