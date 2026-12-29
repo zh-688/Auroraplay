@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.player
 
 import com.github.tvbox.osc.mobile.data.HawkKeys
+import com.github.tvbox.osc.mobile.data.SubtitlePrefs
 
 import com.github.tvbox.osc.mobile.ui.AppToast
 
@@ -251,27 +252,32 @@ class PlayerSession(context: Context) {
         private set
     var subtitleOn by mutableStateOf(false)
         private set
-    var subtitleDelay by mutableLongStateOf(0L)
-        private set
-    /** 副字幕延时，与主字幕分别控制；切集随副字幕一起清空 */
-    var secondarySubtitleDelay by mutableLongStateOf(0L)
-        private set
+    /** 主字幕延时与设置页共用同一状态源（SubtitlePrefs 落盘），播放器里调完设置页同步 */
+    var subtitleDelay: Long
+        get() = SubtitlePrefs.delayMs
+        set(value) { SubtitlePrefs.setDelayMs(value) }
+    /** 副字幕延时，与主字幕分别控制；与设置页共用默认值，切集保留 */
+    var secondarySubtitleDelay: Long
+        get() = SubtitlePrefs.secondaryDelayMs
+        set(value) { SubtitlePrefs.setSecondaryDelayMs(value) }
     var videoDecode by mutableIntStateOf(PlaybackPrefs.videoDecode)
         private set
     var audioDecode by mutableIntStateOf(PlaybackPrefs.audioDecode)
         private set
     var subtitlePosition by mutableIntStateOf(Hawk.get<Int>(HawkKeys.SUB_POS, 0))
         private set
-    var subtitleOffsetPercent by mutableIntStateOf(
-        Hawk.get<Int>(HawkKeys.SUB_OFFSET_PERCENT, (subtitleLift(subtitlePosition) * 100).toInt()).coerceIn(0, 60),
-    )
-        private set
-    var subtitleSize by mutableIntStateOf(Hawk.get<Int>(HawkKeys.SUB_TEXT_SIZE, 24).coerceIn(12, 72))
-        private set
-    var subtitleColor by mutableIntStateOf(Hawk.get<Int>(HawkKeys.SUB_COLOR, 0))
-        private set
-    var subtitleStroke by mutableStateOf(Hawk.get<Boolean>(HawkKeys.SUB_STROKE, false))
-        private set
+    var subtitleOffsetPercent: Int
+        get() = SubtitlePrefs.offsetPercent
+        set(value) { SubtitlePrefs.setOffsetPercent(value) }
+    var subtitleSize: Int
+        get() = SubtitlePrefs.size
+        set(value) { SubtitlePrefs.setSize(value) }
+    var subtitleColor: Int
+        get() = SubtitlePrefs.color
+        set(value) { SubtitlePrefs.setColor(value) }
+    var subtitleStroke: Boolean
+        get() = SubtitlePrefs.stroke
+        set(value) { SubtitlePrefs.setStroke(value) }
     var danmakuLines by mutableIntStateOf(DanmuHelper.getMaxLine())
         private set
     var danmakuScale by mutableFloatStateOf(DanmuHelper.getSizeScale())
@@ -1000,13 +1006,12 @@ class PlayerSession(context: Context) {
     fun setSubtitleTextSize(size: Int) = setSubtitleTextSize(size, persist = true)
 
     fun setSubtitleTextSize(size: Int, persist: Boolean) {
-        subtitleSize = size.coerceIn(12, 72)
+        SubtitlePrefs.setSize(size, persist)
         subtitleView.setTextSize(subtitleSize.toFloat())
         secondarySubtitleView.setTextSize(subtitleSize * 0.85f)
         exoSubtitleView.setSubtitleSize(subtitleSize)
         // 字号变了 descent 补偿跟着变，贴底位置按新字号重算
         layoutExternalSubtitle()
-        if (persist) Hawk.put(HawkKeys.SUB_TEXT_SIZE, subtitleSize)
     }
 
     /**
@@ -1022,8 +1027,7 @@ class PlayerSession(context: Context) {
 
     /** Relative to the original cue position; legacy low/middle/high map to 0/10/20%. */
     fun applySubtitleOffset(percent: Int, persist: Boolean = true) {
-        subtitleOffsetPercent = percent.coerceIn(0, 60)
-        if (persist) Hawk.put(HawkKeys.SUB_OFFSET_PERCENT, subtitleOffsetPercent)
+        SubtitlePrefs.setOffsetPercent(percent, persist)
         layoutExternalSubtitle()
         exoSubtitleView.setSubtitleOffset(subtitleOffsetPercent)
     }
@@ -1066,8 +1070,7 @@ class PlayerSession(context: Context) {
 
     /** 字幕颜色，0 白 / 1 黄 / 2 粉 */
     fun applySubtitleColor(style: Int) {
-        subtitleColor = style.coerceIn(0, 2)
-        Hawk.put(HawkKeys.SUB_COLOR, subtitleColor)
+        subtitleColor = style
         val color = when (subtitleColor) {
             1 -> android.graphics.Color.parseColor("#FFE873")
             2 -> android.graphics.Color.parseColor("#FFB6C1")
@@ -1082,7 +1085,6 @@ class PlayerSession(context: Context) {
     /** 字幕描边（用阴影近似） */
     fun toggleSubtitleStroke() {
         subtitleStroke = !subtitleStroke
-        Hawk.put(HawkKeys.SUB_STROKE, subtitleStroke)
         exoSubtitleView.setSubtitleStyle(subtitleColorValue, subtitleStroke)
         if (subtitleStroke) {
             subtitleView.setShadowLayer(3f, 0f, 0f, android.graphics.Color.BLACK)
@@ -1650,7 +1652,7 @@ class PlayerSession(context: Context) {
         subtitleOn = false
         subtitleView.reset()
         secondarySubtitleUrl = ""
-        secondarySubtitleDelay = 0L
+        // 副延时是设置页与播放器共用的默认值，切集不清空（副字幕条目本身仍清空重选）
         secondarySubtitleView.reset()
         secondarySubtitleView.text = ""
         secondarySubtitleView.visibility = View.GONE
