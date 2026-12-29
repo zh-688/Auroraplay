@@ -877,25 +877,7 @@ private fun DanmakuSettingsContent(session: PlayerSession, onOpenStyle: () -> Un
         )
         com.github.tvbox.osc.mobile.ui.danmaku.DanmakuStylePreview(style, stroke = stroke.toFloat())
         Spacer(Modifier.height(6.dp))
-        // 随机色与渐变色互斥：打开一个自动关掉另一个
-        ProSwitchRow(
-            title = "随机彩色",
-            checked = style.colorMode == com.github.tvbox.osc.player.danmu.DanmuStyle.COLOR_RANDOM,
-        ) { value ->
-            style.selectMode(
-                if (value) com.github.tvbox.osc.player.danmu.DanmuStyle.COLOR_RANDOM
-                else com.github.tvbox.osc.player.danmu.DanmuStyle.COLOR_ORIGINAL,
-            )
-        }
-        ProSwitchRow(
-            title = "渐变彩色",
-            checked = style.colorMode == com.github.tvbox.osc.player.danmu.DanmuStyle.COLOR_GRADIENT,
-        ) { value ->
-            style.selectMode(
-                if (value) com.github.tvbox.osc.player.danmu.DanmuStyle.COLOR_GRADIENT
-                else com.github.tvbox.osc.player.danmu.DanmuStyle.COLOR_ORIGINAL,
-            )
-        }
+        com.github.tvbox.osc.mobile.ui.danmaku.DanmakuColorSwitches(style)
         PanelRow(
             title = "外观、色池与字体",
             detail = com.github.tvbox.osc.mobile.ui.danmaku.DanmakuFontStore.nameOf(style.font),
@@ -904,91 +886,18 @@ private fun DanmakuSettingsContent(session: PlayerSession, onOpenStyle: () -> Un
         )
         DanmakuEffectsSettings(onChanged = { session.refreshDanmakuStyle() })
 
-        ProSettingSlider(
-            label = "显示行数",
-            value = lines.toFloat(),
-            range = 1f..10f,
-            valueLabel = "$lines 行",
-            onReset = {
-                lines = 6
-                preview()
-                commit()
-            },
-            onChange = {
-                lines = it.toInt()
+        com.github.tvbox.osc.mobile.ui.danmaku.DanmakuDisplaySliders(
+            lines = lines,
+            scale = scale,
+            speed = speed,
+            alpha = alpha,
+            stroke = stroke,
+            onChange = { l, sc, sp, a, st ->
+                lines = l; scale = sc; speed = sp; alpha = a; stroke = st
                 preview()
             },
             onCommit = { commit() },
         )
-
-        ProSettingSlider(
-            label = "字体大小",
-            value = scale,
-            range = 0.5f..2f,
-            valueLabel = "${(scale * 100).toInt()}%",
-            onReset = {
-                scale = 1f
-                preview()
-                commit()
-            },
-            onChange = {
-                scale = it
-                preview()
-            },
-            onCommit = { commit() },
-        )
-
-        ProSettingSlider(
-            label = "弹幕速度",
-            value = speed,
-            range = 0.5f..2.5f,
-            valueLabel = "${(speed * 100).toInt()}%",
-            onReset = {
-                speed = 1f
-                preview()
-                commit()
-            },
-            onChange = {
-                speed = it
-                preview()
-            },
-            onCommit = { commit() },
-        )
-
-        ProSettingSlider(
-            label = "不透明度",
-            value = alpha,
-            range = 0.1f..1f,
-            valueLabel = "${(alpha * 100).toInt()}%",
-            onReset = {
-                alpha = 1f
-                preview()
-                commit()
-            },
-            onChange = {
-                alpha = it
-                preview()
-            },
-            onCommit = { commit() },
-        )
-
-        ProSettingSlider(
-            label = "弹幕描边",
-            value = stroke.toFloat(),
-            range = 0f..7f,
-            valueLabel = stroke.toString(),
-            onReset = {
-                stroke = 0
-                preview()
-                commit()
-            },
-            onChange = {
-                stroke = it.toInt()
-                preview()
-            },
-            onCommit = { commit() },
-        )
-
     }
 }
 
