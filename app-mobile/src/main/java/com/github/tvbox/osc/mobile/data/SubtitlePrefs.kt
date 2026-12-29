@@ -61,21 +61,25 @@ object SubtitlePrefs {
         if (persist) Hawk.put(HawkKeys.SUB_OFFSET_PERCENT, offsetPercent)
     }
 
+    @JvmName("updateColor")
     fun setColor(value: Int) {
         color = value.coerceIn(0, 2)
         Hawk.put(HawkKeys.SUB_COLOR, color)
     }
 
+    @JvmName("updateStroke")
     fun setStroke(value: Boolean) {
         stroke = value
         Hawk.put(HawkKeys.SUB_STROKE, stroke)
     }
 
+    @JvmName("updateDelayMs")
     fun setDelayMs(value: Long) {
         delayMs = value.coerceIn(-10_000L, 10_000L)
         Hawk.put(HawkKeys.SUB_DELAY, delayMs)
     }
 
+    @JvmName("updateSecondaryDelayMs")
     fun setSecondaryDelayMs(value: Long) {
         secondaryDelayMs = value.coerceIn(-10_000L, 10_000L)
         Hawk.put(HawkKeys.SUB_SECONDARY_DELAY, secondaryDelayMs)
