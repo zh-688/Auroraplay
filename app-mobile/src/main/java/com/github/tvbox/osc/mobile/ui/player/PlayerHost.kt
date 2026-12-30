@@ -1140,7 +1140,7 @@ private fun FullscreenChrome(
                         ),
                     )
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(start = 8.dp, end = 10.dp, top = statusTop + if (metaLine.isNotBlank() && topLeftButtons.isEmpty()) 12.dp else 0.dp, bottom = 6.dp),
+                    .padding(start = 8.dp, end = 10.dp, top = statusTop + 4.dp + if (metaLine.isNotBlank() && topLeftButtons.isEmpty()) 12.dp else 0.dp, bottom = 6.dp),
             ) {
                 if (topLeftButtons.isNotEmpty()) Row(
                     Modifier.fillMaxWidth(),
@@ -1191,7 +1191,11 @@ private fun FullscreenChrome(
                     )
                     if (headerInfoAtTop) {
                         Spacer(Modifier.width(10.dp))
-                        HeaderInfoCluster(clock = clock, battery = battery)
+                        HeaderInfoCluster(
+                            clock = clock, battery = battery,
+                            // 电池中心对齐左侧选项文字中心（不是顶部齐平）：有副行时选项文字中心在行顶下10dp、电池中心在簇顶下6.75dp，下移3dp；无副行时簇在行内居中、电池中心高出文字中心6dp，下移6dp
+                            modifier = Modifier.offset(y = if (metaLine.isNotBlank()) 3.dp else 6.dp),
+                        )
                     }
                 }
             }
@@ -1800,11 +1804,11 @@ private fun DetailSnapshotCard(title: String, episode: String, meta: String) {  
  * 不单独占一行，高度约 26dp 塞进标题行。网速在播放参数里单独显示，簇里不再重复。
  */
 @Composable
-private fun HeaderInfoCluster(clock: String, battery: Int) {
-    // 右缘留 2dp 安全边距，电池头不贴屏幕边（贴边时看着像一条多余的白色竖线）
+private fun HeaderInfoCluster(clock: String, battery: Int, modifier: Modifier = Modifier) {
+    // 时间与电池左侧对齐；右缘留 2dp 安全边距，电池头不贴屏幕边（贴边时看着像一条多余的白色竖线）
     Column(
-        horizontalAlignment = Alignment.End,
-        modifier = Modifier.padding(end = 2.dp),
+        horizontalAlignment = Alignment.Start,
+        modifier = modifier.padding(end = 2.dp),
     ) {
         BatteryIndicator(level = battery)
         Text(
@@ -2454,8 +2458,8 @@ private fun PlaybackParamsOsd(
     if (rows.isEmpty()) return
     val fontSize = (PlaybackPrefs.paramsFontSize(surface) - 1).coerceAtLeast(8)
     val config = LocalConfiguration.current
-    // 上角贴标题副行下（全屏 52 / 详情 47）；下角锚点距底（全屏 92 / 详情 42）。
-    val topAnchor = if (fullscreen) 52 else 47
+    // 上角贴标题副行下（全屏 56 / 详情 47）；下角锚点距底（全屏 92 / 详情 42）。
+    val topAnchor = if (fullscreen) 56 else 47
     val bottomAnchor = if (fullscreen) 92 else 42
     // 横屏向右扩展到屏宽 62%（封顶 560dp），长行尽量完整；竖屏贴满可用宽
     val maxWidth = if (config.screenWidthDp > config.screenHeightDp) {
@@ -2464,7 +2468,7 @@ private fun PlaybackParamsOsd(
         (config.screenWidthDp - 24).dp
     }
     // 四角固定锚点：菜单栏唤出/消失都不动。
-    // 上角紧贴标题副行下方（间距约 3dp）：全屏标题块底 statusTop+49dp，锚点 52dp；
+    // 上角紧贴标题副行下方（间距约 3dp）：全屏标题块底 statusTop+53dp，锚点 56dp；
     // 详情标题块底 44dp，锚点 47dp。左缘与标题同一 x：全屏 inset+8dp，详情 12dp；右缘 12dp。
     // 下角避开底栏与进度条：全屏底栏（进度行+按钮行）约 86dp，锚点距底 92dp；
     // 详情底行 36dp，锚点距底 42dp。右对齐时整块与文字都靠右。
