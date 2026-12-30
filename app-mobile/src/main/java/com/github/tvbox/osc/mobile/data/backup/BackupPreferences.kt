@@ -107,7 +107,7 @@ internal fun relocatePreferences(context: Context, values: PreferenceValues, pat
     val configKeys = setOf("api_url", "api_history", "api_line_list", "api_line_source")
     val adjustedPrefs = prefs.mapValues { (key, value) ->
         if (value !is String) return@mapValues value
-        var adjusted = value
+        var adjusted: String = value
         if (key in pathKeys) replacements.forEach { (old, new) ->
             adjusted = adjusted.replace("$old/", "$new/").replace(old.replace("/", "\\/") + "\\/", new.replace("/", "\\/") + "\\/")
         }
