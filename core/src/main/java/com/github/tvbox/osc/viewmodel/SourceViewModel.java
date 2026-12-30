@@ -399,9 +399,7 @@ public class SourceViewModel extends ViewModel {
 
     private static void cacheSort(String sourceKey, AbsSortXml sortXml) {
         if (sortXml == null || sortXml.requestFailed) return;
-        // 分类拿到就算成功：py 源 homeContent 只给分类、没推荐（或 homeVideoContent 没实现
-        // 导致 recommendFailed）时以前永不缓存，每次切接口都重新联网跑 homeContent，
-        // 两边都没推荐都没缓存，每次切接口都重跑，慢的一侧看得见刷新。
+        // 分类拿到就算成功并缓存，没推荐也一样：不缓存的话每次切接口都重新联网跑 homeContent。
         boolean hasClasses = sortXml.classes != null && sortXml.classes.sortList != null
                 && !sortXml.classes.sortList.isEmpty();
         if (!hasClasses && !hasHomeRecVideos(sortXml)) return;
@@ -509,7 +507,6 @@ public class SourceViewModel extends ViewModel {
         if (!shouldBypassSortCache(sourceKey, sourceBean)) {
             AbsSortXml cached = sortCache.get(sourceKey);
             if (cached != null) {
-                // 无推荐的源（py 自定义站源）缓存的分类照样命中，不再每次切接口重跑 homeContent
                 attachSortSource(sourceKey, cached);
                 postSortResult(sourceKey, cached);
                 trace("sort", sourceBean, "缓存", summarizeSort(cached) + " elapsedMs=" + (System.currentTimeMillis() - startedAt));

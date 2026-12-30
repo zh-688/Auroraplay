@@ -115,6 +115,20 @@ class HomeViewModel : ViewModel() {
         }
     }
 
+    /** 两层内存缓存统一查：联网拿到的新页优先，快照旧页兜底。 */
+    private fun cachedFeed(key: String): Feed? = categoryCache[key] ?: staleFeeds[key]
+
+    /** 切分类能不能同帧铺上：精选、或任一层缓存里有这个分类的第一页。 */
+    private fun hasInstantFeed(typeId: String): Boolean {
+        if (typeId == RECOMMEND_TYPE_ID) return true
+        val key = cacheKeyOf(typeId, emptyMap())
+        return categoryCache.containsKey(key) || staleFeeds[key]?.videos?.isNotEmpty() == true
+    }
+
+    /** 内容没变就留旧列表引用：网格不重建，封面不重新请求。 */
+    private fun keepIfSame(mapped: List<VodItem>, current: List<VodItem>): List<VodItem> =
+        if (mapped == current) current else mapped
+
     /**
      * 内存紧张兜底（MobileRoot 的 ComponentCallbacks2 转发）：
      * 中等压力只放掉非当前分类的缓存与快照旧页；严重压力连当前分类缓存
@@ -125,12 +139,13 @@ class HomeViewModel : ViewModel() {
         val currentKey = cacheKeyOf(_state.value.selectedTypeId, emptyMap())
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
             categoryCache.clear()
-            // 快照旧页留当前分类一份：离线回来还有内容可看，磁盘快照本身不动
-            staleFeeds.keys.retainAll(setOf(currentKey))
         } else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             categoryCache.keys.retainAll(setOf(currentKey))
-            staleFeeds.keys.retainAll(setOf(currentKey))
+        } else {
+            return
         }
+        // 快照旧页留当前分类一份：离线回来还有内容可看，磁盘快照本身不动
+        staleFeeds.keys.retainAll(setOf(currentKey))
     }
 
     /** 首页快照里各分类的第一页：先拿来显示，联网拿到新的就替换（先旧后新） */
@@ -229,9 +244,7 @@ class HomeViewModel : ViewModel() {
         // 指哪打哪：没加载过的分类点下立刻切过去（清旧内容进加载态），
         // 不等数据回来才换页；有缓存/快照/精选的 loadList 同帧就能铺上，
         // 旧内容留到那一帧直接替换，不闪加载圈
-        val instantKey = cacheKeyOf(typeId, emptyMap())
-        val instant = typeId == RECOMMEND_TYPE_ID ||
-            categoryCache.containsKey(instantKey) || staleFeeds[instantKey]?.videos?.isNotEmpty() == true
+        val instant = hasInstantFeed(typeId)
         _state.update {
             if (instant) {
                 it.copy(
@@ -678,10 +691,12 @@ class HomeViewModel : ViewModel() {
         categoryCache.clear()
         val recommendItems = recommend.map(::toVodItem)
         val snapshotTypeId = _state.value.selectedTypeId
-        val keepOnScreen = fromSnapshot && folderId == null &&
-            classes.any { it.id == snapshotTypeId } &&
-            System.currentTimeMillis() - shownSnapshotSavedAt in 0 until KeepSnapshotMs
-        if (keepOnScreen) {
+        // 切接口、切站源、冷启动都走这一条入口，只按快照新旧分三种走法：
+        // 半小时内原样留着零流量；半小时到一天留着、后台静默换新；
+        // 超过一天（或快照分类已不存在）停在原分类静默再验证；没快照才全新加载。
+        val snapshotAgeMs = System.currentTimeMillis() - shownSnapshotSavedAt
+        val mode = homeEntryMode(fromSnapshot, classes, snapshotTypeId, snapshotAgeMs)
+        if (mode == HomeEntryMode.KeepSnapshot) {
             // 冷启动铺的上次首页原样留着，接口就绪后不再整页换一遍（那一下刷新只会让人觉得卡）。
             // 最新数据悄悄进缓存和下次的快照：下拉刷新、重新点分类、切到别的分类时才用上。
             _state.update { s ->
@@ -693,10 +708,10 @@ class HomeViewModel : ViewModel() {
             applyFilters(snapshotTypeId)
             // 快照刚存不久就别后台重拉分类第一页：切接口来回切每次都跑流量，
             // 内容半小时内不会变多少，要最新下拉刷新。够旧才静默换新。
-            if (System.currentTimeMillis() - shownSnapshotSavedAt >= QuietRefreshMinAgeMs) {
+            if (snapshotAgeMs >= QuietRefreshMinAgeMs) {
                 refreshQuietly(snapshotTypeId)
             }
-        } else if (fromSnapshot) {
+        } else if (mode == HomeEntryMode.RevalidateSnapshot) {
             // 停在用户正在看的分类
             val current = _state.value.selectedTypeId
             val keep = classes.firstOrNull { it.id == current }?.id ?: classes.first().id
@@ -717,11 +732,26 @@ class HomeViewModel : ViewModel() {
             applyFilters(first)
             loadList(refresh = true)
         }
-        val preserveSavedAt = if (keepOnScreen) shownSnapshotSavedAt else 0L
+        val preserveSavedAt = if (mode == HomeEntryMode.KeepSnapshot) shownSnapshotSavedAt else 0L
         shownSnapshot = null
         markLive()
         // 没拉新数据就别把快照时间续成现在，不然每次切接口都续期、永远不够旧去换新
         scheduleSnapshotSave(preserveSavedAt)
+    }
+
+    /** 首页入口的三种走法，判定只看快照在不在、分类还在不在、快照多旧。 */
+    private enum class HomeEntryMode { KeepSnapshot, RevalidateSnapshot, Fresh }
+
+    private fun homeEntryMode(
+        fromSnapshot: Boolean,
+        classes: List<CategoryItem>,
+        snapshotTypeId: String,
+        snapshotAgeMs: Long,
+    ): HomeEntryMode = when {
+        !fromSnapshot -> HomeEntryMode.Fresh
+        folderId == null && classes.any { it.id == snapshotTypeId } &&
+            snapshotAgeMs in 0 until KeepSnapshotMs -> HomeEntryMode.KeepSnapshot
+        else -> HomeEntryMode.RevalidateSnapshot
     }
 
     /**
@@ -910,7 +940,7 @@ class HomeViewModel : ViewModel() {
         if (sortDataList.isEmpty() && recommend.isEmpty()) return
         val feeds = LinkedHashMap<String, HomeSnapshotStore.Feed>()
         sortDataList.forEach { sort ->
-            val feed = categoryCache[sort.id] ?: staleFeeds[sort.id] ?: return@forEach
+            val feed = cachedFeed(sort.id) ?: return@forEach
             feeds[sort.id] = HomeSnapshotStore.Feed(feed.pageCount, feed.limit, feed.videos.toList())
         }
         val snapshot = HomeSnapshotStore.Snapshot(
@@ -982,7 +1012,7 @@ class HomeViewModel : ViewModel() {
                         it.copy(
                             listPhase = LoadPhase.Ready,
                             listMessage = "",
-                            items = if (mapped == it.items) it.items else mapped,
+                            items = keepIfSame(mapped, it.items),
                             sourceStyle = listStyle(mapped),
                             page = 1,
                             pageCount = maxOf(stale.pageCount, 1),
@@ -1024,7 +1054,7 @@ class HomeViewModel : ViewModel() {
                 it.copy(
                     listPhase = if (mapped.isEmpty()) LoadPhase.Empty else LoadPhase.Ready,
                     // 内容没变就不换列表：网格不重建，封面不重新请求
-                    items = if (mapped == it.items) it.items else mapped,
+                    items = keepIfSame(mapped, it.items),
                     sourceStyle = listStyle(mapped),
                     page = 1,
                     pageCount = 1,
@@ -1133,7 +1163,7 @@ class HomeViewModel : ViewModel() {
                 it.copy(
                     listPhase = if (feed.videos.isEmpty()) LoadPhase.Empty else LoadPhase.Ready,
                     // 再验证回来内容和快照一模一样就不换列表：不闪，封面不重新请求跑流量
-                    items = if (mapped == it.items) it.items else mapped,
+                    items = keepIfSame(mapped, it.items),
                     sourceStyle = listStyle(mapped),
                     page = feed.page,
                     pageCount = maxOf(feed.pageCount, 1),
@@ -1208,8 +1238,8 @@ class HomeViewModel : ViewModel() {
             _state.update {
                 it.copy(
                     listPhase = if (mapped.isEmpty()) LoadPhase.Empty else LoadPhase.Ready,
-                    items = mapped,
-                    recommend = mapped,
+                    items = keepIfSame(mapped, it.items),
+                    recommend = keepIfSame(mapped, it.recommend),
                     sourceStyle = listStyle(mapped),
                     page = 1,
                     pageCount = 1,
