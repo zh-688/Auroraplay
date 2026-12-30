@@ -641,6 +641,10 @@ fun MobileRoot() {
                 navForward = false
                 page = Page.PlaybackSetting
             }
+            page == Page.DanmakuSetting || page == Page.SubtitleSetting -> {
+                navForward = false
+                page = Page.PlaybackSetting
+            }
             page == Page.EpisodeRuleSetting -> {
                 navForward = false
                 page = Page.DanmakuSetting
@@ -654,7 +658,7 @@ fun MobileRoot() {
                 page = customSourcesOrigin
             }
             page == Page.ApiList || page == Page.HomeTopSetting || page == Page.StartupSetting ||
-                page == Page.WallpaperSetting || page == Page.ThemeSetting || page == Page.DanmakuSetting || page == Page.SubtitleSetting || page == Page.PlaybackSetting ||
+                page == Page.WallpaperSetting || page == Page.ThemeSetting || page == Page.PlaybackSetting ||
                 page == Page.LibrarySetting || page == Page.CacheManage || page == Page.LogSettings || page == Page.LocalBackup ||
                 page == Page.Search || page == Page.Favorite || page == Page.History -> {
                 navForward = false
@@ -1116,6 +1120,14 @@ fun MobileRoot() {
                         navForward = true
                         page = Page.PlaybackParamsSetting
                     },
+                    onOpenSubtitle = {
+                        navForward = true
+                        page = Page.SubtitleSetting
+                    },
+                    onOpenDanmaku = {
+                        navForward = true
+                        page = Page.DanmakuSetting
+                    },
                 )
             }
 
@@ -1169,7 +1181,7 @@ fun MobileRoot() {
                 com.github.tvbox.osc.mobile.ui.settings.DanmakuStyleSettingScreen(
                     onBack = {
                         navForward = false
-                        page = Page.Tabs
+                        page = Page.PlaybackSetting
                     },
                     onOpenEpisodeRules = {
                         navForward = true
@@ -1181,7 +1193,7 @@ fun MobileRoot() {
             Page.SubtitleSetting -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.SubtitleSettingScreen(onBack = {
                     navForward = false
-                    page = Page.Tabs
+                    page = Page.PlaybackSetting
                 })
             }
 

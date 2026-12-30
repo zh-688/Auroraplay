@@ -272,8 +272,7 @@ fun SettingsScreen(
                 Triple("日志与诊断", "日志 诊断 崩溃 排查", onLogSettings),
                 Triple("主题与壁纸", "外观 主题 壁纸", { expandedHub = "appearance"; searchExpanded = false; searchQuery = ""; Unit }),
                 Triple("导航与入口", "导航 入口 启动 快捷", { expandedHub = "navigation"; searchExpanded = false; searchQuery = ""; Unit }),
-                Triple("备份与存储", "备份 存储 缓存", { expandedHub = "data"; searchExpanded = false; searchQuery = ""; Unit }),
-                Triple("免责声明", "免责 使用须知", { showDisclaimer = true; Unit }),
+                                Triple("免责声明", "免责 使用须知", { showDisclaimer = true; Unit }),
             ).filter { q in it.first || q in it.second }
             SettingsGroup("搜索结果") {
                 if (entries.isEmpty()) {
@@ -289,16 +288,8 @@ fun SettingsScreen(
         val contentGroups: @Composable () -> Unit = {
             SettingsGroup("内容与播放") {
                 SettingsRow(icon = Icons.Rounded.Link, iconColor = SettingsTint.Blue, title = "接口配置", value = "接口 · 自定义站源", onClick = onEditApi)
-                SettingsRow(icon = Icons.Rounded.SmartDisplay, iconColor = SettingsTint.Green, title = "播放设置", value = playbackSubtitle(), onClick = onPlaybackSetting)
-                SettingsRow(icon = Icons.Rounded.Subtitles, iconColor = SettingsTint.Pink, title = "字幕",
-                    value = subtitleSubtitle(),
-                    onClick = onSubtitleSetting,
-                )
-                SettingsRow(icon = Icons.Rounded.TextFields, iconColor = SettingsTint.Teal, title = "弹幕",
-                    value = remember(danmakuStyleVersion) { com.github.tvbox.osc.mobile.ui.danmaku.danmakuStyleSubtitle() },
-                    onClick = onDanmakuStyleSetting,
-                    divider = false,
-                )
+                SettingsRow(icon = Icons.Rounded.SmartDisplay, iconColor = SettingsTint.Green, title = "播放设置",
+                    value = playbackSubtitle() + " · 字幕 · 弹幕", onClick = onPlaybackSetting, divider = false)
             }
         }
         val otherGroups: @Composable () -> Unit = {
@@ -345,17 +336,10 @@ fun SettingsScreen(
             }
 
             SettingsGroup("数据与维护") {
-                SettingsRow(icon = Icons.Rounded.Backup, iconColor = SettingsTint.Blue, title = "备份与存储",
-                    value = "备份 · 缓存 " + (cacheSize ?: "计算中…"), onClick = { toggleHub("data") },
-                    trailing = { HubExpandIcon(expandedHub == "data") })
-                if (expandedHub == "data") {
-                    SettingsRow(icon = Icons.Rounded.Backup, iconColor = SettingsTint.Blue, title = "本地备份",
-                        value = "备份 · 恢复", onClick = onLocalBackup,
-                        modifier = Modifier.padding(start = 28.dp))
-                    SettingsRow(icon = Icons.Rounded.CleaningServices, iconColor = SettingsTint.Teal, title = "存储与缓存",
-                        value = cacheSize ?: "计算中…", onClick = onCacheManage,
-                        modifier = Modifier.padding(start = 28.dp))
-                }
+                SettingsRow(icon = Icons.Rounded.Backup, iconColor = SettingsTint.Blue, title = "本地备份",
+                    value = "备份 · 恢复", onClick = onLocalBackup)
+                SettingsRow(icon = Icons.Rounded.CleaningServices, iconColor = SettingsTint.Teal, title = "存储与缓存",
+                    value = cacheSize ?: "计算中…", onClick = onCacheManage)
                 SettingsRow(icon = Icons.Rounded.BugReport, iconColor = SettingsTint.Red, title = "日志与诊断",
                     value = "崩溃日志 · 问题排查",
                     onClick = onLogSettings,

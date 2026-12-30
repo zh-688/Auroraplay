@@ -40,6 +40,8 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -117,11 +119,11 @@ private val LongPressChoices = listOf(2f, 3f, 4f).map { Choice(it, "${it.toInt()
 private enum class PlaybackSection { Hub, Render, Buffer, Behavior, Gesture, Pip, Background }
 
 /**
- * 设置 → 播放设置：枢纽页（界面 / 播放 / 小窗与后台）+ 二级页。字幕、弹幕已独立成设置一级入口。
+ * 设置 → 播放设置：枢纽页（界面 / 播放 / 小窗与后台）+ 二级页。字幕、弹幕入口在本页。
  * 改动在下次起播时生效（手势、画中画开关即时生效）。
  */
 @Composable
-fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = {}, onOpenDetailChromeButtons: () -> Unit = {}, onOpenPlaybackParams: () -> Unit = {}) {
+fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = {}, onOpenDetailChromeButtons: () -> Unit = {}, onOpenPlaybackParams: () -> Unit = {}, onOpenSubtitle: () -> Unit = {}, onOpenDanmaku: () -> Unit = {}) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     // 与播放器内「后台播放」同一行为：开启时申请通知权限，拒绝不拦后台播放，只是通知栏不显示媒体通知
@@ -208,6 +210,12 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
             actions = { SettingsTopAction("恢复默认", onClick = { showReset = true }) },
             scrollState = hubScrollState,
         ) {
+        SettingsGroup("字幕与弹幕") {
+            SettingsRow(icon = Icons.Rounded.Subtitles, iconColor = SettingsTint.Pink, title = "字幕",
+                value = subtitleSubtitle(), onClick = onOpenSubtitle)
+            SettingsRow(icon = Icons.Rounded.TextFields, iconColor = SettingsTint.Teal, title = "弹幕",
+                value = com.github.tvbox.osc.mobile.ui.danmaku.danmakuStyleSubtitle(), onClick = onOpenDanmaku, divider = false)
+        }
         SettingsGroup("按钮与参数") {
             val hiddenCount = PlaybackPrefs.ChromeButton.entries.count { !PlaybackPrefs.chromeVisible(it) }
             SettingsRow(

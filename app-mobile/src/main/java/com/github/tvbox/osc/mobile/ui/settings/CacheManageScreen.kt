@@ -76,7 +76,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -1266,7 +1269,6 @@ private fun HomeSnapshotPanel(ui: CacheUi) {
     var keepHours by remember { mutableStateOf(CachePrefs.snapshotKeepHours) }
     var maxFiles by remember { mutableStateOf(CachePrefs.snapshotMaxFiles) }
     var expireDays by remember { mutableStateOf(CachePrefs.snapshotExpireDays) }
-    val narrowChoices = windowLayout().widthDp < 560
     val home = ui.report?.of(CacheKind.Home)
     val stats = ui.stats
     val instant = stats?.homeInstantMs ?: -1L
@@ -1300,30 +1302,12 @@ private fun HomeSnapshotPanel(ui: CacheUi) {
                 FreshnessChip("超过${keepLabel(keepHours)}", "自动换新", Modifier.weight(1f))
             }
         }
-        SettingsBlock(
-            title = "不联网时长",
-            hint = "快照存了不到这个时长，进首页和切分类都不联网；够旧才后台下好存着。选「每次换新」则每次进首页都后台下载。",
-            divider = true,
-        ) {
-            SettingsChoices(
-                options = CachePrefs.snapshotQuietMinOptions.map { it to quietLabel(it) },
-                selected = quietMin,
-                onSelect = { quietMin = it; CachePrefs.snapshotQuietMin = it },
-                columns = if (narrowChoices) 3 else CachePrefs.snapshotQuietMinOptions.size,
-            )
-        }
-        SettingsBlock(
-            title = "自动换新时长",
-            hint = "快照超过这个时长，进首页下好直接换成最新，不用下拉；没超过只后台存着。",
-            divider = true,
-        ) {
-            SettingsChoices(
-                options = CachePrefs.snapshotKeepHoursOptions.map { it to keepLabel(it) },
-                selected = keepHours,
-                onSelect = { keepHours = it; CachePrefs.snapshotKeepHours = it },
-                columns = if (narrowChoices) 3 else CachePrefs.snapshotKeepHoursOptions.size,
-            )
-        }
+        SnapshotSettingRow("不联网时长", "不到这个时长不联网", quietLabel(quietMin),
+            CachePrefs.snapshotQuietMinOptions.map { it to quietLabel(it) }, quietMin, "分钟", 0, 1440,
+            onSelect = { quietMin = it; CachePrefs.snapshotQuietMin = it })
+        SnapshotSettingRow("自动换新时长", "超过就直接换成最新", keepLabel(keepHours),
+            CachePrefs.snapshotKeepHoursOptions.map { it to keepLabel(it) }, keepHours, "小时", 1, 720,
+            onSelect = { keepHours = it; CachePrefs.snapshotKeepHours = it })
         SettingsBlock(
             title = "快照占用",
             hint = "每站源一份，增量合并：新加载的分类覆盖同分类，没加载的保留旧的；" +
@@ -1355,28 +1339,68 @@ private fun HomeSnapshotPanel(ui: CacheUi) {
                 )
             }
         }
-        SettingsBlock(
-            title = "最多保留份数",
-            hint = "每个接口加站源一份，超出后先删最久没用的；调小后下次保存快照时清理。",
-            divider = true,
+        SnapshotSettingRow("最多保留份数", "超出删最久没用的", "$maxFiles 份",
+            CachePrefs.snapshotMaxFilesOptions.map { it to "$it 份" }, maxFiles, "份", 1, 200,
+            onSelect = { maxFiles = it; CachePrefs.snapshotMaxFiles = it })
+        SnapshotSettingRow("过期删除", "超过没更新就删", "$expireDays 天",
+            CachePrefs.snapshotExpireDaysOptions.map { it to "$it 天" }, expireDays, "天", 1, 365,
+            onSelect = { expireDays = it; CachePrefs.snapshotExpireDays = it }, divider = false)
+    }
+}
+
+/** 快照单项设置：一行显示当前值，点开选档位或自定义输入，不占大块空间 */
+@Composable
+private fun SnapshotSettingRow(
+    title: String, hint: String, valueLabel: String,
+    options: List<Pair<Int, String>>, selected: Int, unit: String,
+    minValue: Int, maxValue: Int, onSelect: (Int) -> Unit, divider: Boolean = true,
+) {
+    var open by remember { mutableStateOf(false) }
+    var custom by remember(open) { mutableStateOf(if (selected in options.map { it.first }) "" else selected.toString()) }
+    Column {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            SettingsChoices(
-                options = CachePrefs.snapshotMaxFilesOptions.map { it to "$it 份" },
-                selected = maxFiles,
-                onSelect = { maxFiles = it; CachePrefs.snapshotMaxFiles = it },
-                columns = if (narrowChoices) 2 else CachePrefs.snapshotMaxFilesOptions.size,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = AppType.Title, color = MaterialTheme.colorScheme.onSurface)
+                Text(hint, fontSize = AppType.BodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(valueLabel, fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            Text("  ›", fontSize = AppType.Title, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        SettingsBlock(
-            title = "过期删除",
-            hint = "快照超过这个天数没更新就删掉，也不再拿来秒开。",
-            divider = false,
-        ) {
-            SettingsChoices(
-                options = CachePrefs.snapshotExpireDaysOptions.map { it to "$it 天" },
-                selected = expireDays,
-                onSelect = { expireDays = it; CachePrefs.snapshotExpireDays = it },
-                columns = if (narrowChoices) 2 else CachePrefs.snapshotExpireDaysOptions.size,
+        if (divider) Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)))
+    }
+    if (open) {
+        DialogGlassOverlay {
+            val scheme = MaterialTheme.colorScheme
+            AppAlertDialog(
+                visible = open,
+                onDismissRequest = { open = false },
+                containerColor = scheme.surface,
+                title = { Text(title, color = scheme.onSurface) },
+                text = {
+                    Column {
+                        SettingsChoices(options = options, selected = selected,
+                            onSelect = { onSelect(it); open = false }, columns = 3)
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = custom,
+                            onValueChange = { custom = it.filter { c -> c.isDigit() }.take(4) },
+                            label = { Text("自定义（$minValue–$maxValue $unit）") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = custom.toIntOrNull()?.let { it in minValue..maxValue } == true,
+                        onClick = { custom.toIntOrNull()?.let(onSelect); open = false },
+                    ) { Text("确定") }
+                },
+                dismissButton = { TextButton(onClick = { open = false }) { Text("取消") } },
             )
         }
     }
@@ -1387,13 +1411,15 @@ private fun quietLabel(min: Int): String = when (min) {
     30 -> "半小时"
     60 -> "1 小时"
     in 1..59 -> "$min 分钟"
-    else -> "${min / 60} 小时"
+    min % 60 == 0 -> "${min / 60} 小时"
+    else -> "${min / 60} 小时 ${min % 60} 分"
 }
 
 private fun keepLabel(hours: Int): String = when {
     hours < 24 -> "$hours 小时"
     hours == 24 -> "一天"
-    else -> "${hours / 24} 天"
+    hours % 24 == 0 -> "${hours / 24} 天"
+    else -> "${hours / 24} 天 ${hours % 24} 小时"
 }
 
 @Composable

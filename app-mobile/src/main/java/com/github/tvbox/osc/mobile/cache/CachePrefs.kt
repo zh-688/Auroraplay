@@ -53,26 +53,26 @@ object CachePrefs {
 
     /** 快照存了不到这个时长，进首页/切分类不联网；够旧才后台静默换新 */
     var snapshotQuietMin: Int
-        get() = read(KEY_SNAPSHOT_QUIET_MIN, 30).takeIf { it in snapshotQuietMinOptions } ?: 30
+        get() = read(KEY_SNAPSHOT_QUIET_MIN, 30).coerceIn(0, 1440)
         set(value) { Hawk.put(KEY_SNAPSHOT_QUIET_MIN, value) }
 
     val snapshotQuietMs: Long get() = snapshotQuietMin * 60_000L
 
     /** 快照超过这个时长，进首页下好直接换屏，不再只存着等下拉 */
     var snapshotKeepHours: Int
-        get() = read(KEY_SNAPSHOT_KEEP_HOURS, 24).takeIf { it in snapshotKeepHoursOptions } ?: 24
+        get() = read(KEY_SNAPSHOT_KEEP_HOURS, 24).coerceIn(1, 720)
         set(value) { Hawk.put(KEY_SNAPSHOT_KEEP_HOURS, value) }
 
     val snapshotKeepMs: Long get() = snapshotKeepHours * 3_600_000L
 
     /** 快照最多保留份数，超出删最久没用的 */
     var snapshotMaxFiles: Int
-        get() = read(KEY_SNAPSHOT_MAX_FILES, 24).takeIf { it in snapshotMaxFilesOptions } ?: 24
+        get() = read(KEY_SNAPSHOT_MAX_FILES, 24).coerceIn(1, 200)
         set(value) { Hawk.put(KEY_SNAPSHOT_MAX_FILES, value) }
 
     /** 快照超过这个天数没更新就过期删除，也不再拿来秒开 */
     var snapshotExpireDays: Int
-        get() = read(KEY_SNAPSHOT_EXPIRE_DAYS, 30).takeIf { it in snapshotExpireDaysOptions } ?: 30
+        get() = read(KEY_SNAPSHOT_EXPIRE_DAYS, 30).coerceIn(1, 365)
         set(value) { Hawk.put(KEY_SNAPSHOT_EXPIRE_DAYS, value) }
 
     val snapshotExpireMs: Long get() = snapshotExpireDays * 86_400_000L
