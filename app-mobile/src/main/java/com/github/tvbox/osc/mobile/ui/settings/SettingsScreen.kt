@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -156,7 +157,7 @@ fun SettingsScreen(
         // 行顶对齐：右侧 44dp 搜索圆钮把行撑高，居中对齐会把标题文字压低约 9dp，比历史标题矮一截
         // 搜索默认只占右上角一个圆形图标，点开才展开搜索框，不常驻占版面
         Row(
-            Modifier.fillMaxWidth().padding(top = 4.dp),
+            Modifier.fillMaxWidth().padding(top = 4.dp).height(36.dp),
             verticalAlignment = Alignment.Top,
         ) {
             Text(
@@ -167,28 +168,37 @@ fun SettingsScreen(
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
+            // 触摸区仍 44dp，可见圆钮缩到 38dp 并上提，与标题文字中心更接近，
+            // 行高只占 36dp，下面「内容与播放」不再被圆钮撑出大空档
             Box(
                 Modifier
+                    .offset(y = (-7).dp)
                     .size(44.dp)
-                    .clip(CircleShape)
-                    .background(if (searchExpanded) settingsAccent().copy(alpha = 0.14f) else scheme.surfaceContainer)
-                    .border(
-                        com.github.tvbox.osc.mobile.ui.theme.AppStroke,
-                        if (searchExpanded) settingsAccent().copy(alpha = 0.45f) else settingsBorder(),
-                        CircleShape,
-                    )
                     .clickable {
                         searchExpanded = !searchExpanded
                         if (!searchExpanded) searchQuery = ""
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                    contentDescription = if (searchExpanded) "收起搜索" else "搜索设置",
-                    tint = if (searchExpanded) settingsAccent() else scheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp),
-                )
+                Box(
+                    Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(if (searchExpanded) settingsAccent().copy(alpha = 0.14f) else scheme.surfaceContainer)
+                        .border(
+                            com.github.tvbox.osc.mobile.ui.theme.AppStroke,
+                            if (searchExpanded) settingsAccent().copy(alpha = 0.45f) else settingsBorder(),
+                            CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                        contentDescription = if (searchExpanded) "收起搜索" else "搜索设置",
+                        tint = if (searchExpanded) settingsAccent() else scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
 

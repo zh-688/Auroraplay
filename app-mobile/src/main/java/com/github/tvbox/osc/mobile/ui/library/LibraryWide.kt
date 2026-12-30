@@ -265,7 +265,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                 modifier = Modifier.horizontalSafePadding().padding(horizontal = 24.dp).verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (LibraryDisplayPrefs.stats) StatStrip(listOf("累计观看" to formatWatched(state.totalWatchedMs)))
+                if (LibraryDisplayPrefs.stats) StatStrip(listOf("累计观看" to formatWatched(state.totalWatchedMs)), expand = true)
                 Spacer(Modifier.height(24.dp))
                 CinemaEmpty(Icons.Rounded.History, "还没有播放记录", "播放过的影片会出现在这里，\n下次一点就能从上次停下的地方接着看")
             }
@@ -276,7 +276,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
             columns = GridCells.Fixed(m.columns),
             modifier = Modifier.fillMaxSize().horizontalSafePadding()
                 .verticalEdgeFade(gridState.canScrollBackward, gridState.canScrollForward),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (heroVisible) 0.dp else m.topInset + 8.dp, bottom = m.bottom),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (heroVisible) 0.dp else m.topInset + 4.dp, bottom = m.bottom),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -303,9 +303,9 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                 item(key = "upnext", span = FullSpan, contentType = "shelf") {
                     Column(Modifier.bleed(16.dp)) {
                         SectionHeader("继续观看", "还没看完的", "${watching.size} 部", Modifier.padding(horizontal = m.gutter), top = 6.dp)
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(10.dp))
                         LazyRow(
-                            contentPadding = PaddingValues(start = m.gutter, end = m.gutter, top = 2.dp, bottom = 12.dp),
+                            contentPadding = PaddingValues(start = m.gutter, end = m.gutter, top = 2.dp, bottom = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(if (m.compact) 12.dp else 16.dp),
                         ) {
                             items(watching, key = { "u:" + it.key }) { item ->
@@ -325,7 +325,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                         if (sourceCount > 0) "站源" to "$sourceCount 个" else null,
                     )
                 }
-                LibraryToolbar(m, top = if (heroVisible) 8.dp else 4.dp, stats = if (LibraryDisplayPrefs.stats) rawStats else emptyList(), showCompactStats = true) {
+                LibraryToolbar(m, top = if (heroVisible) 6.dp else 2.dp, stats = if (LibraryDisplayPrefs.stats) rawStats else emptyList(), showCompactStats = true) {
                     SegmentRow(HistoryFilter.entries.map { it to "${it.label}  ${all.count(it.accept)}" }, filter, { filter = it })
                 }
             }
@@ -503,7 +503,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
             columns = GridCells.Fixed(m.columns),
             modifier = Modifier.fillMaxSize().horizontalSafePadding()
                 .verticalEdgeFade(gridState.canScrollBackward, gridState.canScrollForward),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (heroVisible) 0.dp else m.topInset + 8.dp, bottom = m.bottom),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (heroVisible) 0.dp else m.topInset + 4.dp, bottom = m.bottom),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -530,9 +530,9 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
                 item(key = "sources", span = FullSpan, contentType = "shelf") {
                     Column(Modifier.bleed(16.dp)) {
                         SectionHeader("片库", "按站源浏览", "${sources.size} 个站源", Modifier.padding(horizontal = m.gutter), top = 6.dp)
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(10.dp))
                         LazyRow(
-                            contentPadding = PaddingValues(start = m.gutter, end = m.gutter, top = 2.dp, bottom = 12.dp),
+                            contentPadding = PaddingValues(start = m.gutter, end = m.gutter, top = 2.dp, bottom = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             item(key = "all") {
@@ -556,7 +556,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
                         "站源" to "${sources.count { it.name != "未知站源" }.coerceAtLeast(1)} 个",
                     )
                 }
-                LibraryToolbar(m, top = if (heroVisible) 8.dp else 4.dp, stats = if (LibraryDisplayPrefs.stats) rawStats else emptyList()) {
+                LibraryToolbar(m, top = if (heroVisible) 6.dp else 2.dp, stats = if (LibraryDisplayPrefs.stats) rawStats else emptyList()) {
                     SegmentRow(listOf(false to "最近添加", true to "按名称"), byName, { byName = it })
                     source?.let { s ->
                         Spacer(Modifier.width(12.dp))
@@ -1972,8 +1972,8 @@ private fun LibraryToolbar(
                 content = controls,
             )
             if (stats.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) { StatStrip(stats) }
+                Spacer(Modifier.height(12.dp))
+                StatStrip(stats, expand = true)
             }
         }
     } else {
@@ -1986,7 +1986,7 @@ private fun LibraryToolbar(
 }
 
 @Composable
-private fun SectionHeader(title: String, hint: String?, trailing: String?, modifier: Modifier = Modifier, top: Dp = 18.dp) {
+private fun SectionHeader(title: String, hint: String?, trailing: String?, modifier: Modifier = Modifier, top: Dp = 12.dp) {
     val scheme = MaterialTheme.colorScheme
     Row(modifier.fillMaxWidth().padding(top = top, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
         Text(
@@ -2134,17 +2134,29 @@ private fun MetaChips(parts: List<String>) {
 }
 
 @Composable
-private fun StatStrip(stats: List<Pair<String, String>>) {
+private fun StatStrip(stats: List<Pair<String, String>>, expand: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val shape = themedShape(AppRadius.Lg)
+    // 统计收进一张与设置卡同底的圆角卡：数字在上、说明在下，竖线分隔，
+    // 不再是裸排在背景上的三组字；窄屏三项均分整行，长数字也不挤
+    Row(
+        Modifier
+            .then(if (expand) Modifier.fillMaxWidth() else Modifier)
+            .clip(shape)
+            .background(scheme.surfaceContainer)
+            .border(AppStroke, glassEdge(), shape)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         stats.forEachIndexed { i, (label, value) ->
-            if (i > 0) Box(Modifier.padding(horizontal = 16.dp).width(1.dp).height(26.dp).background(scheme.outlineVariant.copy(alpha = 0.45f)))
-            Column {
+            if (i > 0) Box(Modifier.padding(horizontal = 14.dp).width(1.dp).height(32.dp).background(scheme.outlineVariant.copy(alpha = 0.45f)))
+            Column(if (expand) Modifier.weight(1f) else Modifier) {
                 Text(
                     value, fontSize = AppType.Headline, fontWeight = FontWeight.SemiBold, color = scheme.onBackground, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFeatureSettings = tabularFontFeature()),
                 )
-                Text(label, fontSize = AppType.Caption, color = scheme.onSurfaceVariant, maxLines = 1)
+                Text(label, fontSize = AppType.Caption, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
             }
         }
     }

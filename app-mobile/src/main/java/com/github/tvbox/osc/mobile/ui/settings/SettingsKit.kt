@@ -421,8 +421,8 @@ fun SettingsGroupTitle(
         modifier
             .layoutId(KeepWithNext)
             .fillMaxWidth()
-            // 间距节奏：组间/标题到组名 16dp（12 + 行内居中约 4），组名到卡片 8dp（4 + 约 4）
-            .padding(start = 4.dp, end = 2.dp, top = 12.dp, bottom = 4.dp)
+            // 间距节奏：组间/标题到组名 14dp（10 + 行内居中约 4），组名到卡片 8dp（4 + 约 4）
+            .padding(start = 4.dp, end = 2.dp, top = 10.dp, bottom = 4.dp)
             .heightIn(min = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
