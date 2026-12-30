@@ -168,37 +168,32 @@ fun SettingsScreen(
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            // 触摸区仍 44dp，可见圆钮缩到 38dp 并上提，与标题文字中心更接近，
-            // 行高只占 36dp，下面「内容与播放」不再被圆钮撑出大空档
+            // 恢复原 44dp 圆钮和 22dp 图标；比上一版中心下移 3dp。
+            // 圆形裁剪必须在 clickable 前，否则按压波纹会按 44dp 方形点击区显示成方框。
+            // 行高仍只占 36dp，下面「内容与播放」不被圆钮撑出大空档。
             Box(
                 Modifier
-                    .offset(y = (-7).dp)
+                    .offset(y = (-4).dp)
                     .size(44.dp)
+                    .clip(CircleShape)
+                    .background(if (searchExpanded) settingsAccent().copy(alpha = 0.14f) else scheme.surfaceContainer)
+                    .border(
+                        com.github.tvbox.osc.mobile.ui.theme.AppStroke,
+                        if (searchExpanded) settingsAccent().copy(alpha = 0.45f) else settingsBorder(),
+                        CircleShape,
+                    )
                     .clickable {
                         searchExpanded = !searchExpanded
                         if (!searchExpanded) searchQuery = ""
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(if (searchExpanded) settingsAccent().copy(alpha = 0.14f) else scheme.surfaceContainer)
-                        .border(
-                            com.github.tvbox.osc.mobile.ui.theme.AppStroke,
-                            if (searchExpanded) settingsAccent().copy(alpha = 0.45f) else settingsBorder(),
-                            CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                        contentDescription = if (searchExpanded) "收起搜索" else "搜索设置",
-                        tint = if (searchExpanded) settingsAccent() else scheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                Icon(
+                    if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                    contentDescription = if (searchExpanded) "收起搜索" else "搜索设置",
+                    tint = if (searchExpanded) settingsAccent() else scheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
             }
         }
 
