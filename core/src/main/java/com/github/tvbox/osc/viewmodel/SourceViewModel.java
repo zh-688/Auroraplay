@@ -401,7 +401,7 @@ public class SourceViewModel extends ViewModel {
         if (sortXml == null || sortXml.requestFailed) return;
         // 分类拿到就算成功：py 源 homeContent 只给分类、没推荐（或 homeVideoContent 没实现
         // 导致 recommendFailed）时以前永不缓存，每次切接口都重新联网跑 homeContent，
-        // 本地包有推荐却命中缓存秒回，切换刷新就只在自定义站源一侧可见。
+        // 两边都没推荐都没缓存，每次切接口都重跑，慢的一侧看得见刷新。
         boolean hasClasses = sortXml.classes != null && sortXml.classes.sortList != null
                 && !sortXml.classes.sortList.isEmpty();
         if (!hasClasses && !hasHomeRecVideos(sortXml)) return;

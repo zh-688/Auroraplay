@@ -691,7 +691,11 @@ class HomeViewModel : ViewModel() {
                 )
             }
             applyFilters(snapshotTypeId)
-            refreshQuietly(snapshotTypeId)
+            // 快照刚存不久就别后台重拉分类第一页：切接口来回切每次都跑流量，
+            // 内容半小时内不会变多少，要最新下拉刷新。够旧才静默换新。
+            if (System.currentTimeMillis() - shownSnapshotSavedAt >= QuietRefreshMinAgeMs) {
+                refreshQuietly(snapshotTypeId)
+            }
         } else if (fromSnapshot) {
             // 停在用户正在看的分类
             val current = _state.value.selectedTypeId
@@ -713,9 +717,11 @@ class HomeViewModel : ViewModel() {
             applyFilters(first)
             loadList(refresh = true)
         }
+        val preserveSavedAt = if (keepOnScreen) shownSnapshotSavedAt else 0L
         shownSnapshot = null
         markLive()
-        scheduleSnapshotSave()
+        // 没拉新数据就别把快照时间续成现在，不然每次切接口都续期、永远不够旧去换新
+        scheduleSnapshotSave(preserveSavedAt)
     }
 
     /**
@@ -898,7 +904,7 @@ class HomeViewModel : ViewModel() {
      * 首页有新内容就记一份快照：分类、精选、各分类第一页。
      * 连续几次变化（首页、下拉刷新）合并成一次写，写盘在后台。
      */
-    private fun scheduleSnapshotSave() {
+    private fun scheduleSnapshotSave(preserveSavedAt: Long = 0L) {
         val st = _state.value
         if (!sourcesReady || st.phase != LoadPhase.Ready || st.sourceKey.isEmpty() || loadedApiUrl.isEmpty()) return
         if (sortDataList.isEmpty() && recommend.isEmpty()) return
@@ -913,7 +919,7 @@ class HomeViewModel : ViewModel() {
             sourceName = st.sourceName,
             sourceStyle = runCatching { ApiConfig.get().getSource(st.sourceKey)?.style }.getOrNull().orEmpty(),
             apiLogo = st.apiLogo,
-            savedAt = System.currentTimeMillis(),
+            savedAt = if (preserveSavedAt > 0) preserveSavedAt else System.currentTimeMillis(),
             sorts = sortDataList.toList(),
             recommend = recommend.toList(),
             feeds = feeds,
@@ -1531,6 +1537,9 @@ class HomeViewModel : ViewModel() {
 
         /** 一天内的快照冷启动后原样保留；再旧的接口就绪后照常换成最新 */
         const val KeepSnapshotMs = 24L * 60 * 60 * 1000
+
+        /** 快照存了不到半小时切接口不后台重拉分类，避免来回切每次跑流量 */
+        const val QuietRefreshMinAgeMs = 30L * 60 * 1000
 
         /** 快照写盘不跟 ViewModel 走：页面关了也要写完 */
         val snapshotIo = CoroutineScope(SupervisorJob() + Dispatchers.IO)
