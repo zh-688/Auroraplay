@@ -90,6 +90,8 @@ data class LibraryUiState(
     val historyLoading: Boolean = true,
     val historyApi: String? = null,
     val totalWatchedMs: Long = 0L,
+    /** 每部剧看了多久：WatchTimeStore.vodKey -> 毫秒 */
+    val watchedByVod: Map<String, Long> = emptyMap(),
 )
 
 /** 收藏页/历史页的 Room 存储（RoomDataManger + 两个 DAO） */
@@ -140,14 +142,21 @@ class LibraryViewModel : ViewModel() {
         val generation = ++historyGeneration
         if (_state.value.historyApi != apiUrl) {
             historyCache = emptyMap()
-            _state.update { it.copy(historyApi = apiUrl, history = emptyList(), historyLoading = true, totalWatchedMs = 0) }
+            _state.update { it.copy(historyApi = apiUrl, history = emptyList(), historyLoading = true, totalWatchedMs = 0, watchedByVod = emptyMap()) }
         }
         historyObserver = viewModelScope.launch {
             launch {
                 WatchTimeStore.initialize(App.getInstance())
-                WatchTimeStore.totalWatchedMs(apiUrl).collect { total ->
+                launch {
+                    WatchTimeStore.totalWatchedMs(apiUrl).collect { total ->
+                        if (generation == historyGeneration) {
+                            _state.update { it.copy(totalWatchedMs = total) }
+                        }
+                    }
+                }
+                WatchTimeStore.vodWatchedMs(apiUrl).collect { perVod ->
                     if (generation == historyGeneration) {
-                        _state.update { it.copy(totalWatchedMs = total) }
+                        _state.update { it.copy(watchedByVod = perVod) }
                     }
                 }
             }

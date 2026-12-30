@@ -2192,7 +2192,10 @@ class PlayerSession(context: Context) {
         val deltaMs = watchTimer.update(SystemClock.elapsedRealtime(), playing)
         if (deltaMs > 0) sessionPlayedMs += deltaMs
         val historyApi = request?.historyApi ?: return
-        if (deltaMs > 0) WatchTimeStore.addWatchedTime(historyApi, deltaMs)
+        if (deltaMs > 0) {
+            val entry = request?.historyEntry
+            WatchTimeStore.addWatchedTime(historyApi, deltaMs, WatchTimeStore.vodKey(entry?.sourceKey, entry?.id))
+        }
         val stopped = watchTimeActive && !playing
         watchTimeActive = playing
         if (flush || stopped) WatchTimeStore.flush(historyApi)

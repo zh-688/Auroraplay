@@ -295,7 +295,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                         onOpenFront = { if (!editing) onOpenHistory(it) },
                         modifier = Modifier.bleed(16.dp),
                     ) { item ->
-                        HistoryHeroInfo(item, m, onPlay = { onOpenHistory(item) }, onDelete = { pendingDelete = listOf(item) })
+                        HistoryHeroInfo(item, m, watchedMs = state.watchedByVod[item.watchedKey] ?: 0L, onPlay = { onOpenHistory(item) }, onDelete = { pendingDelete = listOf(item) })
                     }
                 }
             }
@@ -309,7 +309,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                             horizontalArrangement = Arrangement.spacedBy(if (m.compact) 12.dp else 16.dp),
                         ) {
                             items(watching, key = { "u:" + it.key }) { item ->
-                                UpNextCard(item, m.compact, onClick = { if (editing) toggle(item) else onOpenHistory(item) })
+                                UpNextCard(item, m.compact, watchedMs = state.watchedByVod[item.watchedKey] ?: 0L, onClick = { if (editing) toggle(item) else onOpenHistory(item) })
                             }
                         }
                     }
@@ -345,6 +345,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                         name = item.vodInfo.name,
                         title = clean(item.vodInfo.name),
                         meta = listOfNotNull(item.watchedText?.let { clean(it) }, formatRelativeTime(item.updateTime)).joinToString(" · "),
+                        subMeta = state.watchedByVod[item.watchedKey]?.takeIf { it > 0 }?.let { "看了 ${formatWatched(it)}" } ?: "",
                         posterRatio = m.posterRatio,
                         editing = editing,
                         selected = item.key in selected,
@@ -1281,9 +1282,9 @@ private fun <T> CoverFlow(
 }
 
 @Composable
-private fun HistoryHeroInfo(item: HistoryItem, m: CinemaMetrics, onPlay: () -> Unit, onDelete: () -> Unit) {
+private fun HistoryHeroInfo(item: HistoryItem, m: CinemaMetrics, watchedMs: Long = 0L, onPlay: () -> Unit, onDelete: () -> Unit) {
     if (m.portrait) {
-        HistoryHeroInfoPortrait(item, m, onPlay, onDelete)
+        HistoryHeroInfoPortrait(item, m, watchedMs, onPlay, onDelete)
         return
     }
     val scheme = MaterialTheme.colorScheme
@@ -1299,6 +1300,10 @@ private fun HistoryHeroInfo(item: HistoryItem, m: CinemaMetrics, onPlay: () -> U
                 fontSize = if (m.compact) 15.sp else 18.sp, fontWeight = FontWeight.SemiBold,
                 color = scheme.onBackground.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (watchedMs > 0) {
+            Spacer(Modifier.height(if (m.compact) 4.dp else 6.dp))
+            Text("看了 ${formatWatched(watchedMs)}", fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = accent, maxLines = 1)
         }
         if (m.tall) {
             val chips = listOfNotNull(
@@ -1363,7 +1368,7 @@ private fun FavoriteHeroInfo(item: FavoriteItem, total: Int, m: CinemaMetrics, o
 }
 
 @Composable
-private fun HistoryHeroInfoPortrait(item: HistoryItem, m: CinemaMetrics, onPlay: () -> Unit, onDelete: () -> Unit) {
+private fun HistoryHeroInfoPortrait(item: HistoryItem, m: CinemaMetrics, watchedMs: Long = 0L, onPlay: () -> Unit, onDelete: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val accent = scheme.primary
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1389,6 +1394,10 @@ private fun HistoryHeroInfoPortrait(item: HistoryItem, m: CinemaMetrics, onPlay:
                 meta.joinToString("  ·  "), fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             )
+        }
+        if (watchedMs > 0) {
+            Spacer(Modifier.height(4.dp))
+            Text("看了 ${formatWatched(watchedMs)}", fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = accent, maxLines = 1, textAlign = TextAlign.Center)
         }
         if (item.hasProgress) {
             Spacer(Modifier.height(12.dp))
@@ -1707,7 +1716,7 @@ private fun PosterReflection(pic: String?, width: Dp, posterHeight: Dp, height: 
 
 /** 「继续观看」宽卡：模糊海报做底，左边清晰海报，右边片名、看到哪、剩余时长、进度 */
 @Composable
-private fun UpNextCard(item: HistoryItem, compact: Boolean, onClick: () -> Unit) {
+private fun UpNextCard(item: HistoryItem, compact: Boolean, watchedMs: Long = 0L, onClick: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val width = if (compact) 280.dp else 344.dp
     val shape = themedShape(AppRadius.Lg)
@@ -1767,8 +1776,9 @@ private fun UpNextCard(item: HistoryItem, compact: Boolean, onClick: () -> Unit)
                 Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        remainText(item), color = Color.White.copy(alpha = 0.88f), fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold,
-                        maxLines = 1, modifier = Modifier.weight(1f),
+                        if (watchedMs > 0) "看了${formatWatched(watchedMs)} · ${remainText(item)}" else remainText(item),
+                        color = Color.White.copy(alpha = 0.88f), fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
                     Box(Modifier.size(30.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.PlayArrow, "播放", tint = Color.Black, modifier = Modifier.size(AppIcon.Sm))
@@ -1863,6 +1873,7 @@ private fun PosterCard(
     name: String?,
     title: String,
     meta: String,
+    subMeta: String = "",
     posterRatio: LibraryPosterRatio,
     editing: Boolean,
     selected: Boolean,
@@ -1911,6 +1922,10 @@ private fun PosterCard(
         Text(title, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(2.dp))
         Text(meta, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (subMeta.isNotBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(subMeta, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -2020,6 +2035,9 @@ private class DaySection<T>(val label: String, val hint: String, val items: List
 
 private val HistoryItem.inProgress: Boolean get() = hasProgress && progressRatio < FinishedRatio
 private val HistoryItem.key: String get() = "${vodInfo.sourceKey}:${vodInfo.id}"
+
+/** 每部剧观看时长的账本钥匙，与 WatchTimeStore.vodKey 同式 */
+private val HistoryItem.watchedKey: String get() = "${vodInfo.sourceKey}\u0000${vodInfo.id}"
 private val FavoriteItem.key: String get() = "f:$rowId"
 private val FavoriteItem.knownSource: String? get() = sourceName?.takeIf { it.isNotBlank() }
 private val FavoriteItem.sourceLabel: String get() = knownSource ?: "未知站源"
@@ -2052,13 +2070,15 @@ private fun remainText(item: HistoryItem): String {
     return if (left > 0) "还剩 $left 分钟" else "即将看完"
 }
 
+/** 紧凑写法不带空格：「2小时19分」比「2 小时 19 分钟」短一截，统计卡三等分才放得下 */
 private fun formatWatched(ms: Long): String {
     val minutes = ms.coerceAtLeast(0L) / 60_000L
     return when {
-        ms <= 0L -> "0 分钟"
+        ms <= 0L -> "0分钟"
         minutes == 0L -> "不足1分钟"
-        minutes < 60 -> "$minutes 分钟"
-        else -> "${minutes / 60} 小时 ${minutes % 60} 分钟"
+        minutes < 60 -> "$minutes分钟"
+        minutes % 60 == 0L -> "${minutes / 60}小时"
+        else -> "${minutes / 60}小时${minutes % 60}分"
     }
 }
 
@@ -2145,14 +2165,20 @@ private fun StatStrip(stats: List<Pair<String, String>>, expand: Boolean = false
             .clip(shape)
             .background(scheme.surfaceContainer)
             .border(AppStroke, glassEdge(), shape)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         stats.forEachIndexed { i, (label, value) ->
-            if (i > 0) Box(Modifier.padding(horizontal = 14.dp).width(1.dp).height(32.dp).background(scheme.outlineVariant.copy(alpha = 0.45f)))
+            if (i > 0) Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(32.dp).background(scheme.outlineVariant.copy(alpha = 0.45f)))
             Column(if (expand) Modifier.weight(1f) else Modifier) {
                 Text(
-                    value, fontSize = AppType.Headline, fontWeight = FontWeight.SemiBold, color = scheme.onBackground, maxLines = 1,
+                    // 长数字（累计观看几十小时）自动降一档字号，不截断成省略号
+                    value, fontSize = when {
+                        value.length <= 7 -> AppType.Headline
+                        value.length <= 10 -> AppType.Title
+                        else -> AppType.Body
+                    },
+                    fontWeight = FontWeight.SemiBold, color = scheme.onBackground, maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFeatureSettings = tabularFontFeature()),
                 )
