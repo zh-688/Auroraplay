@@ -231,7 +231,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit, sta
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Column(
-                    Modifier.weight(0.42f).fillMaxHeight().navigationBarsPadding().verticalScroll(rememberScrollState()),
+                    Modifier.weight(0.42f).fillMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding(),
                 ) {
                     Spacer(Modifier.height(16.dp))
                     NavigationPreviewCard(
@@ -250,9 +250,9 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit, sta
                         Modifier
                             .weight(0.58f)
                             .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
                             .navigationBarsPadding()
                             .imePadding()
-                            .verticalScroll(rememberScrollState())
                             .padding(bottom = 16.dp),
                     ) { panel() }
                 }
@@ -277,9 +277,9 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit, sta
                 Column(
                     Modifier
                         .weight(1f)
+                        .verticalScroll(rememberScrollState())
                         .navigationBarsPadding()
                         .imePadding()
-                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 16.dp),
                 ) { panel() }

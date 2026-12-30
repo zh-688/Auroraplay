@@ -283,8 +283,9 @@ fun SettingsPage(
                     Modifier
                         .weight(0.44f)
                         .fillMaxHeight()
-                        .then(insets)
                         .verticalScroll(rememberScrollState())
+                        // 小白条/键盘高度加进内容底部留白，滚动区铺满全屏，卡片能滚进小白条后面
+                        .then(insets)
                         .padding(top = 4.dp, bottom = 28.dp),
                     content = aside,
                 )
@@ -292,9 +293,9 @@ fun SettingsPage(
                     Modifier
                         .weight(0.56f)
                         .fillMaxHeight()
-                        .then(insets)
                         .verticalEdgeFade(pageScrollState.canScrollBackward, pageScrollState.canScrollForward)
                         .verticalScroll(pageScrollState)
+                        .then(insets)
                         .padding(bottom = 28.dp),
                 ) {
                     if (intro != null) SettingsIntro(intro)
@@ -304,9 +305,9 @@ fun SettingsPage(
             wide && columns -> Column(
                 Modifier
                     .weight(1f)
-                    .then(insets)
                     .verticalEdgeFade(pageScrollState.canScrollBackward, pageScrollState.canScrollForward)
                         .verticalScroll(pageScrollState)
+                    .then(insets)
                     .readableWidth(maxWidth)
                     .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
             ) {
@@ -328,9 +329,9 @@ fun SettingsPage(
                 Column(
                     Modifier
                         .weight(1f)
-                        .then(insets)
                         .verticalEdgeFade(pageScrollState.canScrollBackward, pageScrollState.canScrollForward)
                         .verticalScroll(pageScrollState)
+                        .then(insets)
                         .readableWidth(maxWidth)
                         .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
                 ) {
