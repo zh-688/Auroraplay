@@ -76,6 +76,9 @@ dependencies {
     api 'org.nanohttpd:nanohttpd:2.3.1'
 
     api 'androidx.media:media:1.2.1'
+    // LiveData/ViewModel 原先靠 AppCompat 传递带入；删 AppCompat 后显式声明，版本与 app 对齐
+    api 'androidx.lifecycle:lifecycle-livedata-core:2.11.0'
+    api 'androidx.lifecycle:lifecycle-viewmodel:2.11.0'
     api 'androidx.room:room-runtime:2.3.0'
     annotationProcessor 'androidx.room:room-compiler:2.3.0'
     // OkHttp 5.5.1（2026-10-22，当前稳定 5.x）+ Okio 3.18.1：与 OkHttp 5.5.1 的
