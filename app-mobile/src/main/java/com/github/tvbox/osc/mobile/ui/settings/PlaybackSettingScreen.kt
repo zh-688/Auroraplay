@@ -403,6 +403,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                             { bufferForwardCustom.set(it) },
                             columns = 2,
                         )
+                        Spacer(Modifier.height(12.dp))
                         if (!bufferForwardCustom.value) {
                             SettingsSlider(
                                 title = "向前缓冲范围",
@@ -430,8 +431,11 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                             }
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                verticalAlignment = Alignment.Top,
                             ) {
+                                Column(Modifier.weight(1f)) {
+                                Text("下限（秒）", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
+                                Spacer(Modifier.height(4.dp))
                                 SettingsTextField(
                                     value = minText,
                                     onValueChange = { input ->
@@ -442,12 +446,15 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                                             bufferForwardMin.set(v * 1_000)
                                         }
                                     },
-                                    placeholder = "下限（秒）",
+                                    placeholder = "如 3",
                                     isError = forwardError != null,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.weight(1f),
                                 )
-                                Text("~", color = scheme.onSurfaceVariant)
+                                }
+                                Text("~", color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 44.dp))
+                                Column(Modifier.weight(1f)) {
+                                Text("上限（秒）", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
+                                Spacer(Modifier.height(4.dp))
                                 SettingsTextField(
                                     value = maxText,
                                     onValueChange = { input ->
@@ -458,11 +465,11 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                                             bufferForwardMax.set(m * 1_000)
                                         }
                                     },
-                                    placeholder = "上限（秒）",
+                                    placeholder = "如 8",
                                     isError = forwardError != null,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.weight(1f),
                                 )
+                                }
                             }
                             Text(
                                 forwardError ?: "已保存 ${bufferForwardMin.value / 1_000}~${bufferForwardMax.value / 1_000} 秒，下次起播生效",
