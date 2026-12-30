@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
@@ -340,6 +341,7 @@ fun CompactCard(
                 Spacer(Modifier.width(8.dp))
                 com.github.tvbox.osc.mobile.ui.component.AppBadge(
                     text = item.note,
+                    modifier = Modifier.widthIn(max = 96.dp),
                     background = scheme.primary.copy(
                         alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha),
                     foreground = scheme.primary,

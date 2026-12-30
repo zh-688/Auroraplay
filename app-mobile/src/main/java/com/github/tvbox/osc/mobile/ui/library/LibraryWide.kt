@@ -204,7 +204,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
     val searching = query.isNotBlank()
     val visible = remember(all, filter, query) { all.filter { filter.accept(it) && matches(it.vodInfo.name, query) } }
     val sections = remember(visible) { groupByDay(visible) { it.updateTime } }
-    val heroVisible = LibraryDisplayPrefs.hero && pool.isNotEmpty() && !searching
+    val heroVisible = LibraryDisplayPrefs.hero && pool.isNotEmpty() && !searching && filter == HistoryFilter.All && !editing
     // 数据晚到 / 清空搜索后主视觉才插到最前面：列表会按 key 停在原来那一项，这里拉回顶部让主视觉露出来
     var heroShown by rememberSaveable { mutableStateOf(heroVisible) }
     LaunchedEffect(heroVisible) {
@@ -441,7 +441,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
         all.take(3).filter { now - it.updateTime < 3 * 86_400_000L }.mapTo(HashSet()) { it.key }
     }
     val heroAt = if (pool.isEmpty()) 0 else heroIndex.mod(pool.size)
-    val heroVisible = LibraryDisplayPrefs.hero && pool.isNotEmpty() && !searching
+    val heroVisible = LibraryDisplayPrefs.hero && pool.isNotEmpty() && !searching && source == null && !editing
     // 数据晚到 / 清空搜索后主视觉才插到最前面：列表会按 key 停在原来那一项，这里拉回顶部让主视觉露出来
     var heroShown by rememberSaveable { mutableStateOf(heroVisible) }
     LaunchedEffect(heroVisible) {

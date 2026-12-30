@@ -45,6 +45,13 @@ fun DisplayStyleSheet(
     AppBottomSheet(onDismiss = onDismiss) { close ->
         val scheme = MaterialTheme.colorScheme
         Column(Modifier.fillMaxWidth()) {
+            Text(
+                text = "显示样式",
+                fontSize = AppType.Title,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+            )
             Column(
                 Modifier
                     .fillMaxWidth()

@@ -1250,7 +1250,7 @@ private fun IntroCard(
                     lineHeight = detailTitleLineHeight(),
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -1297,7 +1297,7 @@ private fun IntroCard(
                         lineHeight = 17.sp,
                         // 元数据摘要 = secondaryTextColor（壁纸模式比 outline 深得多）
                         color = wallpaper.secondaryTextColor(),
-                        maxLines = 4,
+                        maxLines = 5,
                         overflow = TextOverflow.Ellipsis,
                         onOpenLink = onOpenLink,
                     )
@@ -1377,7 +1377,7 @@ private fun IntroCard(
                         lineHeight = detailTitleLineHeight(),
                         fontWeight = FontWeight.SemiBold,
                         color = scheme.onSurface,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -1428,7 +1428,7 @@ private fun IntroCard(
                         fontSize = AppType.BodySmall,
                         lineHeight = 17.sp,
                         color = if (immersiveCard) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f) else scheme.outline,
-                        maxLines = 4,
+                        maxLines = 5,
                         style = if (immersiveCard) {
                             androidx.compose.ui.text.TextStyle(
                                 shadow = androidx.compose.ui.graphics.Shadow(

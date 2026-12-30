@@ -220,12 +220,12 @@ internal fun PlayerPanel(
                         adaptiveBottom ->
                             Modifier
                                 .padding(start = 12.dp, end = 12.dp, bottom = navBottom + 12.dp)
-                                .width(minOf(maxWidth - 24.dp, 560.dp))
+                                .width(minOf(maxWidth - 48.dp, 560.dp))
                                 .heightIn(max = bottomCap)
                         useBottom ->
                             Modifier
                                 .padding(start = 12.dp, end = 12.dp, bottom = navBottom + 12.dp)
-                                .width(minOf(maxWidth - 24.dp, 560.dp))
+                                .width(minOf(maxWidth - 48.dp, 560.dp))
                                 .height(bottomCap)
                         else ->
                             // 横屏悬浮抽屉：四边留白，不再半屏贴边
@@ -418,7 +418,7 @@ internal fun PanelRow(
             )
             .border(
                 width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) scheme.primary else Color.White.copy(alpha = 0.35f),
+                color = if (selected) scheme.primary else scheme.outlineVariant,
                 shape = RoundedCornerShape(AppRadius.Md),
             )
             .clickable(onClick = onClick)
@@ -439,6 +439,8 @@ internal fun PanelRow(
             fontSize = 14.5.sp,
             lineHeight = 20.sp,
             color = if (selected) scheme.primary else scheme.onSurface,
+            maxLines = 2,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (!detail.isNullOrBlank()) {
@@ -448,6 +450,8 @@ internal fun PanelRow(
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
                 color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 150.dp),
             )
         }

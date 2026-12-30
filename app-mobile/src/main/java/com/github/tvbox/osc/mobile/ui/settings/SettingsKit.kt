@@ -918,7 +918,7 @@ fun SettingsSlider(
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth().padding(bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, fontSize = AppType.Body, fontWeight = FontWeight.Medium, color = scheme.onSurface, modifier = Modifier.weight(1f))
             Text(

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -117,6 +118,17 @@ fun FilterBar(
                         .height(44.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (group.name.isNotEmpty()) {
+                        Text(
+                            text = group.name,
+                            fontSize = AppType.Caption,
+                            fontWeight = FontWeight.SemiBold,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(min = 36.dp, max = 72.dp).padding(end = 8.dp),
+                        )
+                    }
                     Box(
                         Modifier
                             .weight(1f)
@@ -196,7 +208,7 @@ fun FilterBar(
             currentValue = selected[group.key].orEmpty(),
             // 不在这里关弹窗：点选立即生效，退出动画播完由 onDismiss 关闭
             onPick = { value ->
-                if (value != selected[group.key].orEmpty()) onSelect(group.key, value)
+                onSelect(group.key, if (value.isNotEmpty() && value == selected[group.key].orEmpty()) "" else value)
             },
             onDismiss = { sheetGroup = null },
         )
@@ -291,6 +303,15 @@ fun FilterGroupSheet(
     // 壁纸模式下页面的 surface 是透明的：面板由 AppBottomSheet 恢复原主题实底
     com.github.tvbox.osc.mobile.ui.anim.AppBottomSheet(onDismiss = onDismiss) { close ->
         Column(Modifier.fillMaxWidth()) {
+            Text(
+                text = group.name.ifEmpty { "筛选" },
+                fontSize = AppType.Title,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+            )
             BoxWithConstraints(
                 Modifier
                     .fillMaxWidth()

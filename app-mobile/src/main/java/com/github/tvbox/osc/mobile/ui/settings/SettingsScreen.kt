@@ -58,7 +58,6 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -279,7 +278,7 @@ fun SettingsScreen(
                     SettingsRow(icon = Icons.Rounded.Search, iconColor = SettingsTint.Blue, title = "没有找到「$q」", value = "换个词试试", onClick = {}, divider = false)
                 } else {
                     entries.forEachIndexed { index, entry ->
-                        SettingsRow(icon = Icons.Rounded.Search, iconColor = SettingsTint.Blue, title = entry.first, value = "点开直达", onClick = entry.third, divider = index != entries.lastIndex)
+                        SettingsRow(icon = Icons.Rounded.Search, iconColor = SettingsTint.Blue, title = entry.first, onClick = entry.third, divider = index != entries.lastIndex)
                     }
                 }
             }
@@ -295,7 +294,7 @@ fun SettingsScreen(
         val otherGroups: @Composable () -> Unit = {
             SettingsGroup("外观与布局") {
                 SettingsRow(icon = Icons.Rounded.Palette, iconColor = SettingsTint.Purple, title = "主题与壁纸",
-                    value = themeSubtitle(themeConfig) + " · 壁纸" + wallpaperSubtitle(wallpaperState),
+                    value = themeSubtitle(themeConfig) + " · 壁纸" + " · " + wallpaperSubtitle(wallpaperState),
                     onClick = { toggleHub("appearance") },
                     trailing = { HubExpandIcon(expandedHub == "appearance") })
                 if (expandedHub == "appearance") {
@@ -385,7 +384,8 @@ fun SettingsScreen(
 
     DisclaimerDialog(visible = showDisclaimer, onDismiss = { showDisclaimer = false })
     if (showResetAll) {
-        AlertDialog(
+        com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog(
+            visible = true,
             onDismissRequest = { showResetAll = false },
             title = { Text("恢复全部设置默认") },
             text = { Text("播放、字幕（含延时）、弹幕样式与提示、主题、首页快捷入口都会恢复默认。接口、站源、历史、收藏、壁纸和底部导航方案不受影响。") },

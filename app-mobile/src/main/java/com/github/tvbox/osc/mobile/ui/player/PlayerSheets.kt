@@ -208,7 +208,7 @@ internal fun PlayerSheets(
         PlayerSheet.Audio -> TrackPopover(
             button = PlaybackPrefs.ChromeButton.AUDIO_TRACK,
             tracks = session.tracks(TrackKind.Audio),
-            empty = "只有一条音轨",
+            empty = "暂无音轨信息",
             visible = visible,
             onPick = { session.selectTrack(TrackKind.Audio, it); onDismiss() },
             onDismiss = onDismiss,
@@ -217,7 +217,7 @@ internal fun PlayerSheets(
         PlayerSheet.VideoTrack -> TrackPopover(
             button = PlaybackPrefs.ChromeButton.VIDEO_TRACK,
             tracks = session.tracks(TrackKind.Video),
-            empty = "只有一条视轨",
+            empty = "暂无视轨信息",
             visible = visible,
             onPick = { session.selectTrack(TrackKind.Video, it); onDismiss() },
             onDismiss = onDismiss,
