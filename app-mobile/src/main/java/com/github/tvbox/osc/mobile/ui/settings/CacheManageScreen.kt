@@ -124,9 +124,9 @@ import kotlin.math.roundToInt
  * 存储与缓存：一屏看清缓存占了多少、各自是什么、清了会怎样，以及缓存到底帮了多少忙。
  *
  * 两套布局，同一套组件：
- * - 竖屏（手机、竖放平板）：单列。概览卡（环形图 + 图例 + 设备存储 + 一键清理）→ 缓存效果 → 分类明细 → 缓存策略。
+ * - 竖屏（手机、竖放平板）：单列。概览卡（环形图 + 图例 + 设备存储 + 一键清理）→ 首页与快照 → 缓存上限 → 清理与维护 → 分类明细。
  * - 宽屏（平板横放、折叠屏展开、手机横放 ≥720dp）：左右分栏、各自滚动。
- *   左栏是固定的「存储概览」控制台，右栏是指标卡、两列分类卡片和并排的策略面板。
+ *   左栏是固定的「存储概览」控制台，右栏是首页与快照、缓存上限、清理与维护和两列分类卡片。
  */
 
 private class KindLook(val title: String, val detail: String, val icon: ImageVector, val color: Color, val consequence: String)
@@ -328,14 +328,17 @@ private fun CompactBody(ui: CacheUi, onSmart: () -> Unit, onCustom: () -> Unit, 
     ) {
         OverviewHero(ui, wide = false, shortHeight = false, onSmart = onSmart, onCustom = onCustom)
 
-        SectionHeader("缓存效果", "缓存帮你省下的等待和流量")
-        MetricTiles(ui, compact = true)
+        SectionHeader("首页与快照", "打开先看什么、多久换新")
+        HomeSnapshotPanel(ui)
+
+        SectionHeader("缓存上限", "最多占多大，超出先淘汰最久没用的")
+        CacheLimitsPanel(ui.report)
+
+        SectionHeader("清理与维护", "什么能放心删、什么不动")
+        MaintainPanel()
 
         SectionHeader("分类明细", categoryMeta(ui.report))
         CategoryList(ui, onClear)
-
-        SectionHeader("缓存策略", "保留多久、最多占多大")
-        StrategyPanel(ui.report, twoColumns = false)
 
         CacheFootnote()
     }
@@ -381,14 +384,17 @@ private fun WideBody(
                     .navigationBarsPadding()
                     .padding(bottom = 24.dp),
             ) {
-                SectionHeader("缓存效果", "缓存帮你省下的等待和流量", first = true)
-                MetricTiles(ui, compact = false)
+                SectionHeader("首页与快照", "打开先看什么、多久换新", first = true)
+                HomeSnapshotPanel(ui)
+
+                SectionHeader("缓存上限", "最多占多大，超出先淘汰最久没用的")
+                CacheLimitsPanel(ui.report)
+
+                SectionHeader("清理与维护", "什么能放心删、什么不动")
+                MaintainPanel()
 
                 SectionHeader("分类明细", categoryMeta(ui.report))
                 CategoryGrid(ui, columns = if (main >= 560.dp) 2 else 1, onClear = onClear)
-
-                SectionHeader("缓存策略", "保留多久、最多占多大")
-                StrategyPanel(ui.report, twoColumns = main >= 640.dp)
             }
         }
     }
@@ -433,8 +439,8 @@ private fun categoryMeta(report: CacheReport?): String = when (report) {
 @Composable
 private fun CacheFootnote() {
     SettingsFootnote(
-        "缓存只存在这台设备上。首页快照每次加载完都会刷新；" +
-            "接口数据和壁纸属于你的内容，不会被一键清理带走。",
+        "缓存只存在这台设备上。首页快照只存分类和列表文字、不存图片；" +
+            "智能清理只删过期快照和临时残留，不动图片、视频、源脚本和壁纸。",
     )
 }
 
@@ -923,95 +929,6 @@ private fun LastCleanLine(report: CacheReport?) {
     )
 }
 
-// ---------------------------------------------------------------- 缓存效果
-
-@Composable
-private fun MetricTiles(ui: CacheUi, compact: Boolean) {
-    val stats = ui.stats
-    val instant = stats?.homeInstantMs ?: -1L
-    val live = stats?.homeLiveMs ?: -1L
-    Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
-    ) {
-        MetricTile(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            compact = compact,
-            icon = Icons.Rounded.Bolt,
-            color = SettingsTint.Purple,
-            title = "首页出现",
-            value = when {
-                stats == null -> "—"
-                instant > 0 -> formatDuration(instant)
-                live > 0 -> formatDuration(live)
-                else -> "—"
-            },
-            caption = when {
-                stats == null -> " "
-                instant > 0 && live > 0 -> "最新内容 ${formatDuration(live)}"
-                live > 0 -> "上次没有快照"
-                else -> "冷启动后统计"
-            },
-        )
-    }
-}
-
-/** 指标卡：竖屏窄，图标、数值、标题纵向排；宽屏图标和标题同行，数值更大 */
-@Composable
-private fun MetricTile(
-    modifier: Modifier,
-    compact: Boolean,
-    icon: ImageVector,
-    color: Color,
-    title: String,
-    value: String,
-    caption: String,
-    progress: Float? = null,
-) {
-    val scheme = MaterialTheme.colorScheme
-    SettingsSurface(modifier) {
-        Column(Modifier.fillMaxWidth().padding(if (compact) 12.dp else 16.dp)) {
-            if (compact) {
-                SettingsIconTile(icon, color, 24.dp)
-                Spacer(Modifier.height(8.dp))
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SettingsIconTile(icon, color, 26.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(title, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Spacer(Modifier.height(16.dp))
-            }
-            Text(
-                value,
-                fontSize = if (compact) 22.sp else 30.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.5).sp,
-                color = scheme.onSurface,
-                maxLines = 1,
-                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = tabularFontFeature()),
-            )
-            if (compact) {
-                Spacer(Modifier.height(2.dp))
-                Text(title, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (progress != null) {
-                Spacer(Modifier.height(8.dp))
-                ShareBar(progress, color, height = 4.dp)
-            }
-            Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
-            Text(
-                caption,
-                fontSize = AppType.Caption,
-                lineHeight = 14.sp,
-                color = scheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
 /** 细进度条，宽度平滑过渡 */
 @Composable
 private fun ShareBar(fraction: Float, color: Color, height: Dp = 6.dp) {
@@ -1339,87 +1256,170 @@ private fun SkeletonCard(modifier: Modifier) {
     }
 }
 
-// ---------------------------------------------------------------- 策略
+// ---------------------------------------------------------------- 策略分组
 
-/** 竖屏一列两块；宽屏左「加载与维护」、右「保留与上限」并排 */
+/** 首页与快照：秒开开关、换新规则、快照占用与冷启动实测放一处，说明与实际行为一致 */
 @Composable
-private fun StrategyPanel(report: CacheReport?, twoColumns: Boolean) {
+private fun HomeSnapshotPanel(ui: CacheUi) {
     var homeInstant by remember { mutableStateOf(CachePrefs.homeInstant) }
+    val home = ui.report?.of(CacheKind.Home)
+    val stats = ui.stats
+    val instant = stats?.homeInstantMs ?: -1L
+    val live = stats?.homeLiveMs ?: -1L
+    SettingsSurface {
+        SettingsSwitchRow(
+            title = "首页秒开",
+            subtitle = "冷启动、切接口和切站源先显示上次快照，没网也能看上次的；关掉则每次等联网加载，快照仍会保存",
+            icon = Icons.Rounded.Bolt,
+            iconColor = SettingsTint.Purple,
+            checked = homeInstant,
+            onCheckedChange = { homeInstant = it; CachePrefs.homeInstant = it },
+        )
+        SettingsBlock(
+            title = "多久换新",
+            hint = "半小时内不联网；半小时到一天后台下好存着，下拉刷新或切换才显示；超过一天自动悄悄换成最新。",
+            divider = true,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FreshnessChip("半小时内", "直接看 · 零流量", Modifier.weight(1f))
+                FreshnessChip("半小时到一天", "后台存好 · 下拉看", Modifier.weight(1f))
+                FreshnessChip("超过一天", "自动换新", Modifier.weight(1f))
+            }
+        }
+        SettingsBlock(
+            title = "快照占用",
+            hint = "每站源一份，增量合并：新加载的分类覆盖同分类，没加载的保留旧的；最多 24 份，30 天过期。只存文字，不存图片。",
+            divider = false,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when {
+                        ui.report == null -> "正在扫描…"
+                        home == null || home.bytes <= 0L -> "还没有快照"
+                        else -> "${formatBytes(home.bytes)} · ${home.items} 份"
+                    },
+                    fontSize = AppType.Title,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    when {
+                        stats == null -> ""
+                        instant > 0 && live > 0 -> "上次冷启动 首页 ${formatDuration(instant)} · 最新 ${formatDuration(live)}"
+                        instant > 0 -> "上次冷启动 首页 ${formatDuration(instant)}"
+                        live > 0 -> "上次冷启动无快照 · 最新 ${formatDuration(live)}"
+                        else -> "冷启动后统计出现时间"
+                    },
+                    fontSize = AppType.BodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FreshnessChip(title: String, caption: String, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier
+            .clip(RoundedCornerShape(AppRadius.Md))
+            .background(scheme.onSurface.copy(alpha = 0.04f))
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+    ) {
+        Text(title, fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold, color = scheme.onSurface, maxLines = 1)
+        Spacer(Modifier.height(2.dp))
+        Text(caption, fontSize = AppType.Caption, lineHeight = 14.sp, color = scheme.onSurfaceVariant, maxLines = 2)
+    }
+}
+
+/** 缓存上限：图片、视频可调，网络固定，三项合计一处看清 */
+@Composable
+private fun CacheLimitsPanel(report: CacheReport?) {
     var imageMb by remember { mutableStateOf(CachePrefs.imageCacheMb) }
     var videoMb by remember { mutableStateOf(CachePrefs.videoCacheMb) }
-    var autoMaintain by remember { mutableStateOf(CachePrefs.autoMaintain) }
-    // 这里不能用 BoxWithConstraints 量宽度：并排时外层 Row 用了 IntrinsicSize.Min，子布局不允许 SubcomposeLayout
-    val narrowChoices = twoColumns || windowLayout().widthDp < 380
+    val narrowChoices = windowLayout().widthDp < 560
     val activeImageMb = report?.imageMaxBytes?.takeIf { it > 0 }?.let { (it / (1024 * 1024)).toInt() }
-
-    val switches: @Composable (Modifier) -> Unit = { modifier ->
-        SettingsSurface(modifier) {
-            SettingsSwitchRow(
-                title = "首页秒开",
-                subtitle = "冷启动直接显示上次的首页；一天内页面不跳，最新内容下拉刷新，超过一天会自动悄悄换成最新；没网时也能看上次的",
-                icon = Icons.Rounded.Bolt,
-                iconColor = SettingsTint.Purple,
-                checked = homeInstant,
-                onCheckedChange = { homeInstant = it; CachePrefs.homeInstant = it },
-            )
-            SettingsSwitchRow(
-                title = "自动维护",
-                subtitle = "每天一次智能清理：只删过期资料和残留文件",
-                icon = Icons.Rounded.TaskAlt,
-                iconColor = SettingsTint.Green,
-                checked = autoMaintain,
-                onCheckedChange = { autoMaintain = it; CachePrefs.autoMaintain = it },
-                divider = false,
-            )
-        }
-    }
-    val limits: @Composable (Modifier) -> Unit = { modifier ->
-        SettingsSurface(modifier) {
-            SettingsBlock(
-                title = "图片缓存上限",
-                hint = buildString {
-                    append("超出后先淘汰最久没看过的图片。")
-                    if (activeImageMb != null && activeImageMb != imageMb) append("重启后生效，当前仍为 ${mbLabel(activeImageMb)}。")
-                },
-                divider = true,
-            ) {
-                SettingsChoices(
-                    options = CachePrefs.imageMbOptions.map { it to mbLabel(it) },
-                    selected = imageMb,
-                    onSelect = { imageMb = it; CachePrefs.imageCacheMb = it },
-                    // 「512 MB」较宽：宽屏并排只有半宽、或者很窄的手机上改成两行两列，不再挤成「256 …」
-                    columns = if (narrowChoices) 2 else CachePrefs.imageMbOptions.size,
-                )
-            }
-            SettingsBlock(
-                title = "视频缓存上限",
-                hint = "播放分片落盘上限，超出后先淘汰最久没播的，重启后生效；开关在播放设置 → 缓冲策略。" +
-                    "图片、视频与网络请求（${mbLabel(CachePrefs.NETWORK_MB)}）上限合计 ${mbLabel(imageMb + videoMb + CachePrefs.NETWORK_MB)}。",
-                divider = false,
-            ) {
-                SettingsChoices(
-                    options = CachePrefs.videoMbOptions.map { it to mbLabel(it) },
-                    selected = videoMb,
-                    onSelect = { videoMb = it; CachePrefs.videoCacheMb = it },
-                    columns = if (narrowChoices) 2 else CachePrefs.videoMbOptions.size,
-                )
-            }
-        }
-    }
-
-    if (twoColumns) {
-        Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+    val scheme = MaterialTheme.colorScheme
+    SettingsSurface {
+        SettingsBlock(
+            title = "图片缓存上限",
+            hint = buildString {
+                append("封面等图片，超出后先淘汰最久没看过的。")
+                if (activeImageMb != null && activeImageMb != imageMb) append("重启后生效，当前仍为 ${mbLabel(activeImageMb)}。")
+            },
+            divider = true,
         ) {
-            switches(Modifier.weight(1f).fillMaxHeight())
-            limits(Modifier.weight(1f).fillMaxHeight())
+            SettingsChoices(
+                options = CachePrefs.imageMbOptions.map { it to mbLabel(it) },
+                selected = imageMb,
+                onSelect = { imageMb = it; CachePrefs.imageCacheMb = it },
+                columns = if (narrowChoices) 2 else CachePrefs.imageMbOptions.size,
+            )
         }
-    } else {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            switches(Modifier)
-            limits(Modifier)
+        SettingsBlock(
+            title = "视频缓存上限",
+            hint = "播放分片落盘上限，超出后先淘汰最久没播的，重启后生效；磁盘缓存开关在播放设置 → 缓冲策略。",
+            divider = true,
+        ) {
+            SettingsChoices(
+                options = CachePrefs.videoMbOptions.map { it to mbLabel(it) },
+                selected = videoMb,
+                onSelect = { videoMb = it; CachePrefs.videoCacheMb = it },
+                columns = if (narrowChoices) 2 else CachePrefs.videoMbOptions.size,
+            )
         }
+        SettingsBlock(divider = false) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SettingsIconTile(Icons.Rounded.Public, SettingsTint.Blue, 34.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("网络请求缓存", fontSize = AppType.Title, color = scheme.onSurface)
+                    Spacer(Modifier.height(2.dp))
+                    Text("接口响应和内置网页，固定上限不可调", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
+                }
+                Text(mbLabel(CachePrefs.NETWORK_MB), fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(AppRadius.Md))
+                    .background(scheme.onSurface.copy(alpha = 0.04f))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("三项上限合计", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(
+                    mbLabel(imageMb + videoMb + CachePrefs.NETWORK_MB),
+                    fontSize = AppType.Title,
+                    fontWeight = FontWeight.SemiBold,
+                    color = settingsAccent(),
+                )
+            }
+        }
+    }
+}
+
+/** 清理与维护：自动维护开关与智能清理范围一处说清，手动清理入口在上方概览和分类明细 */
+@Composable
+private fun MaintainPanel() {
+    var autoMaintain by remember { mutableStateOf(CachePrefs.autoMaintain) }
+    SettingsSurface {
+        SettingsSwitchRow(
+            title = "自动维护",
+            subtitle = "应用启动后每天最多一次，只删两周没用的首页快照和临时残留，不动图片、视频和源脚本",
+            icon = Icons.Rounded.TaskAlt,
+            iconColor = SettingsTint.Green,
+            checked = autoMaintain,
+            onCheckedChange = { autoMaintain = it; CachePrefs.autoMaintain = it },
+        )
+        SettingsBlock(
+            title = "手动清理",
+            hint = "智能清理和自选清理在上方存储概览；单类清理在下方分类明细。壁纸受保护，在壁纸设置里管理。",
+            divider = false,
+        ) {}
     }
 }
 
