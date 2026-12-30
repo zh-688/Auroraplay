@@ -99,7 +99,8 @@ fun SettingsFormDialog(
     iconColor: Color,
     title: String,
     onDismiss: () -> Unit,
-    confirmText: String,
+    /** null 且 [dismissText] 也为 null = 无底部按钮（点弹窗外/返回关闭，如观看时长） */
+    confirmText: String?,
     onConfirm: () -> Unit,
     subtitle: String? = null,
     confirmEnabled: Boolean = true,
@@ -109,6 +110,8 @@ fun SettingsFormDialog(
     dismissText: String? = "取消",
     /** 换掉默认的「图标 + 标题 + 说明」头部（关于页的应用图标头图） */
     header: (@Composable () -> Unit)? = null,
+    /** 头部右上角的小动作（如观看时长的清空图标），不占底部按钮区 */
+    headerAction: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     AppDialog(
@@ -157,15 +160,20 @@ fun SettingsFormDialog(
                                 }
                             }
                         }
+                        if (headerAction != null) {
+                            Spacer(Modifier.width(8.dp))
+                            headerAction()
+                        }
                     }
                     // 表单（超高时只有这里滚动）：下面还有内容时底部渐隐、按钮上方出一条分隔线，不会被硬切一刀
+                    val hasFooter = confirmText != null || dismissText != null
                     val scroll = rememberScrollState()
                     val surface = wallpaperDialogScrim(scheme.surfaceContainerHigh)
                     Box(Modifier.weight(1f, fill = false)) {
                         Column(
                             Modifier
                                 .verticalScroll(scroll)
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = if (hasFooter) 12.dp else 20.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                             content = content,
                         )
@@ -179,11 +187,11 @@ fun SettingsFormDialog(
                             )
                         }
                     }
-                    if (scroll.canScrollForward || scroll.canScrollBackward) {
+                    if (hasFooter && (scroll.canScrollForward || scroll.canScrollBackward)) {
                         Box(Modifier.fillMaxWidth().height(0.5.dp).background(scheme.outlineVariant.copy(alpha = AppDividerAlpha)))
                     }
-                    // 底部按钮
-                    Row(
+                    // 底部按钮（无按钮的信息弹窗整块不渲染，靠点外/返回关闭）
+                    if (hasFooter) Row(
                         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -195,7 +203,7 @@ fun SettingsFormDialog(
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.onSurface),
                             modifier = Modifier.weight(1f).height(50.dp),
                         ) { Text(dismissText, fontSize = AppType.Title, fontWeight = FontWeight.Medium) }
-                        Button(
+                        if (confirmText != null) Button(
                             onClick = onConfirm,
                             enabled = confirmEnabled && !loading,
                             shape = RoundedCornerShape(AppRadius.Md),

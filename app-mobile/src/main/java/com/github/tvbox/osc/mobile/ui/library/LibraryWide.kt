@@ -2210,16 +2210,53 @@ private fun StatStrip(stats: List<Pair<String, String>>, expand: Boolean = false
 @Composable
 private fun WatchedStatsDialog(visible: Boolean, totalMs: Long, rows: List<Pair<String, Long>>, onDismiss: () -> Unit, onClear: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    // 一键清空收进右上角小图标：点垃圾桶先变取消/确认两个小图标防误触，不再占底部整行；
+    // 弹窗本身无底部按钮，点弹窗外/返回关闭。
+    var confirmingClear by remember(visible) { mutableStateOf(false) }
+    val hasStats = totalMs > 0L || rows.any { it.second > 0L }
     SettingsFormDialog(
         visible = visible,
         icon = Icons.Rounded.History,
         iconColor = SettingsTint.Orange,
         title = "观看时长",
         subtitle = "累计 ${formatWatched(totalMs)} · 按每部实际播放时间算，暂停和缓冲不算",
-        confirmText = "知道了",
+        confirmText = null,
         dismissText = null,
         onConfirm = onDismiss,
         onDismiss = onDismiss,
+        headerAction = if (!hasStats) null else {
+            {
+                if (!confirmingClear) {
+                    WatchedStatsIconButton(
+                        icon = Icons.Rounded.DeleteOutline,
+                        description = "一键清空统计",
+                        tint = scheme.error,
+                        background = scheme.error.copy(alpha = 0.08f),
+                        border = scheme.error.copy(alpha = 0.35f),
+                        onClick = { confirmingClear = true },
+                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        WatchedStatsIconButton(
+                            icon = Icons.Rounded.Close,
+                            description = "取消清空",
+                            tint = scheme.onSurfaceVariant,
+                            background = scheme.onSurface.copy(alpha = 0.05f),
+                            border = scheme.outlineVariant,
+                            onClick = { confirmingClear = false },
+                        )
+                        WatchedStatsIconButton(
+                            icon = Icons.Rounded.Check,
+                            description = "确认清空统计",
+                            tint = Color.White,
+                            background = scheme.error,
+                            border = scheme.error,
+                            onClick = { confirmingClear = false; onClear() },
+                        )
+                    }
+                }
+            }
+        },
     ) {
         if (rows.isEmpty()) {
             Text("还没有播放记录。", fontSize = AppType.Body, color = scheme.onSurfaceVariant)
@@ -2253,48 +2290,34 @@ private fun WatchedStatsDialog(visible: Boolean, totalMs: Long, rows: List<Pair<
                 )
             }
         }
-        // 一键清空统计：只清时长账，历史记录和续播位置不动；点一次先变确认，防误触
-        var confirmingClear by remember(visible) { mutableStateOf(false) }
-        if (totalMs > 0L || rows.any { it.second > 0L }) {
-            if (!confirmingClear) {
-                Row(
-                    Modifier.fillMaxWidth().clip(themedShape(AppRadius.Md))
-                        .border(AppStroke, scheme.error.copy(alpha = 0.45f), themedShape(AppRadius.Md))
-                        .clickable { confirmingClear = true }
-                        .padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.DeleteOutline, null, tint = scheme.error, modifier = Modifier.size(AppIcon.Sm))
-                    Spacer(Modifier.width(6.dp))
-                    Text("一键清空统计", fontSize = AppType.Body, fontWeight = FontWeight.Medium, color = scheme.error)
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        Modifier.weight(1f).clip(themedShape(AppRadius.Md))
-                            .border(AppStroke, scheme.outlineVariant, themedShape(AppRadius.Md))
-                            .clickable { confirmingClear = false }
-                            .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Text("取消", fontSize = AppType.Body, fontWeight = FontWeight.Medium, color = scheme.onSurface)
-                    }
-                    Row(
-                        Modifier.weight(1f).clip(themedShape(AppRadius.Md))
-                            .background(scheme.error)
-                            .clickable { confirmingClear = false; onClear() }
-                            .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Text("确认清空", fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = Color.White)
-                    }
-                }
-                Text(
-                    "只清累计和每部的观看时长，播放历史和续播位置保留。",
-                    fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant,
-                )
-            }
+        if (confirmingClear) {
+            Text(
+                "确认清空？只清累计和每部的观看时长，播放历史和续播位置保留。点右上角对勾确认，叉号取消。",
+                fontSize = AppType.BodySmall, lineHeight = 17.sp, color = scheme.error,
+            )
+        }
+    }
+}
+
+/** 观看时长弹窗右上角小图标：可见圆钮 36dp，触摸区 44dp，波纹裁成圆形不出方框 */
+@Composable
+private fun WatchedStatsIconButton(
+    icon: ImageVector,
+    description: String,
+    tint: Color,
+    background: Color,
+    border: Color,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(36.dp).clip(CircleShape).background(background).border(AppStroke, border, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, description, tint = tint, modifier = Modifier.size(AppIcon.Sm))
         }
     }
 }
