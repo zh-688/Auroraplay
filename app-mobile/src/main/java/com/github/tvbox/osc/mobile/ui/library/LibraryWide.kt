@@ -73,6 +73,7 @@ import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -176,7 +177,7 @@ import kotlin.math.sign
 // ================================================================ 入口
 
 @Composable
-internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryItem) -> Unit) {
+internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryItem) -> Unit, onOpenSetting: () -> Unit = {}) {
     val state by vm.state.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, vm) {
@@ -258,6 +259,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
             }
         },
         onDeleteSelected = { pendingDelete = all.filter { it.key in selected } },
+        onOpenSetting = onOpenSetting,
         empty = {
             Column(
                 modifier = Modifier.horizontalSafePadding().padding(horizontal = 24.dp).verticalScroll(rememberScrollState()),
@@ -670,6 +672,7 @@ private fun CinemaScaffold(
     allVisibleSelected: Boolean,
     onSelectAll: () -> Unit,
     onDeleteSelected: () -> Unit,
+    onOpenSetting: (() -> Unit)? = null,
     empty: @Composable () -> Unit,
     content: @Composable (CinemaMetrics) -> Unit,
 ) {
@@ -678,9 +681,9 @@ private fun CinemaScaffold(
     val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
     val onWallpaper = wallpaper.isActive
     val themed: @Composable () -> Unit = {
-        if (onWallpaper) CinemaScaffoldBody(title, subtitle, ambient, gridState, heroVisible, isEmpty, editing, query, onQuery, searchHint, onToggleEdit, onClearAll, selectedCount, allVisibleSelected, onSelectAll, onDeleteSelected, empty, content, onWallpaper = true)
+        if (onWallpaper) CinemaScaffoldBody(title, subtitle, ambient, gridState, heroVisible, isEmpty, editing, query, onQuery, searchHint, onToggleEdit, onClearAll, selectedCount, allVisibleSelected, onSelectAll, onDeleteSelected, onOpenSetting, empty, content, onWallpaper = true)
         else BaseThemeOverlay {
-            CinemaScaffoldBody(title, subtitle, ambient, gridState, heroVisible, isEmpty, editing, query, onQuery, searchHint, onToggleEdit, onClearAll, selectedCount, allVisibleSelected, onSelectAll, onDeleteSelected, empty, content, onWallpaper = false)
+            CinemaScaffoldBody(title, subtitle, ambient, gridState, heroVisible, isEmpty, editing, query, onQuery, searchHint, onToggleEdit, onClearAll, selectedCount, allVisibleSelected, onSelectAll, onDeleteSelected, onOpenSetting, empty, content, onWallpaper = false)
         }
     }
     themed()
@@ -704,6 +707,7 @@ private fun CinemaScaffoldBody(
     allVisibleSelected: Boolean,
     onSelectAll: () -> Unit,
     onDeleteSelected: () -> Unit,
+    onOpenSetting: (() -> Unit)?,
     empty: @Composable () -> Unit,
     content: @Composable (CinemaMetrics) -> Unit,
     onWallpaper: Boolean,
@@ -800,6 +804,7 @@ private fun CinemaScaffoldBody(
                     LibraryDisplayPrefs.posterRatio = posterRatio
                 },
                 onWallpaper = onWallpaper,
+                onOpenSetting = onOpenSetting,
             )
             SelectionDock(
                 visible = editing && !isEmpty,
@@ -910,6 +915,7 @@ private fun BoxScope.CinemaTopBar(
     posterRatio: LibraryPosterRatio,
     onCyclePosterRatio: () -> Unit,
     onWallpaper: Boolean = false,
+    onOpenSetting: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val bg = scheme.background
@@ -978,9 +984,16 @@ private fun BoxScope.CinemaTopBar(
                                 PosterOrientationButton(posterRatio, onCyclePosterRatio)
                                 Spacer(Modifier.width(8.dp))
                                 LibraryPill("管理", onToggleEdit, LibraryPillStyle.Glass)
+                                if (onOpenSetting != null) {
+                                    Spacer(Modifier.width(8.dp))
+                                    GlassIconButton(Icons.Rounded.Settings, "历史与收藏设置", onOpenSetting)
+                                }
                             }
                         }
                     }
+                } else if (onOpenSetting != null) {
+                    // 空历史没有搜索/管理，设置入口仍留着，方便先调版式
+                    GlassIconButton(Icons.Rounded.Settings, "历史与收藏设置", onOpenSetting)
                 }
             }
         }

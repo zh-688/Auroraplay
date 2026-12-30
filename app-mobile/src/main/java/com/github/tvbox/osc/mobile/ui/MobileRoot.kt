@@ -250,6 +250,8 @@ fun MobileRoot() {
     var detailOrigin by remember { mutableStateOf(Page.Tabs) }
     // 字幕/弹幕设置来路：搜索直达回设置主页，经播放设置进入回播放设置
     var playbackSubOrigin by remember { mutableStateOf(Page.Tabs) }
+    // 历史与收藏设置来路：设置页进入回设置主页，播放历史齿轮进入回播放历史
+    var librarySettingOrigin by remember { mutableStateOf(Page.Tabs) }
     // 页面切换方向显式记录
     var navForward by remember { mutableStateOf(true) }
 
@@ -662,9 +664,13 @@ fun MobileRoot() {
                 navForward = false
                 page = customSourcesOrigin
             }
+            page == Page.LibrarySetting -> {
+                navForward = false
+                page = librarySettingOrigin
+            }
             page == Page.ApiList || page == Page.HomeTopSetting || page == Page.StartupSetting ||
                 page == Page.WallpaperSetting || page == Page.ThemeSetting || page == Page.PlaybackSetting ||
-                page == Page.LibrarySetting || page == Page.CacheManage || page == Page.LogSettings || page == Page.LocalBackup ||
+                page == Page.CacheManage || page == Page.LogSettings || page == Page.LocalBackup ||
                 page == Page.Search || page == Page.Favorite || page == Page.History -> {
                 navForward = false
                 page = Page.Tabs
@@ -949,6 +955,7 @@ fun MobileRoot() {
                                     page = Page.WallpaperSetting
                                 },
                                 onLibrarySetting = {
+                                    librarySettingOrigin = Page.Tabs
                                     navForward = true
                                     page = Page.LibrarySetting
                                 },
@@ -1099,7 +1106,7 @@ fun MobileRoot() {
             Page.LibrarySetting -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.LibrarySettingScreen(onBack = {
                     navForward = false
-                    page = Page.Tabs
+                    page = librarySettingOrigin
                 })
             }
 
@@ -1287,6 +1294,11 @@ fun MobileRoot() {
                             vm = libraryVm,
                             historyApi = activeApiUrl.trim(),
                             onOpenHistory = { openLibraryItem(it.vodItem, it) },
+                            onOpenSetting = {
+                                librarySettingOrigin = Page.History
+                                navForward = true
+                                page = Page.LibrarySetting
+                            },
                         )
                     }
                 }

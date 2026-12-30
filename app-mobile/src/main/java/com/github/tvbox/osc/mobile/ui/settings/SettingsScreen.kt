@@ -152,11 +152,12 @@ fun SettingsScreen(
             )
             .then(if (twoColumns) Modifier else Modifier.readableWidth()),
     ) {
-        // 一级页标题与历史/收藏取齐：24sp ExtraBold，状态栏下 12dp（列 top 8 + 此处 4）、左缘 16dp
+        // 一级页标题与历史/收藏取齐：22sp SemiBold，文字顶状态栏下 12dp（列 top 8 + 此处 4）、左缘 16dp。
+        // 行顶对齐：右侧 44dp 搜索圆钮把行撑高，居中对齐会把标题文字压低约 9dp，比历史标题矮一截
         // 搜索默认只占右上角一个圆形图标，点开才展开搜索框，不常驻占版面
         Row(
             Modifier.fillMaxWidth().padding(top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
         ) {
             Text(
                 "设置",

@@ -30,11 +30,12 @@ fun HistoryScreen(
     vm: LibraryViewModel,
     onOpenHistory: (HistoryItem) -> Unit,
     historyApi: String = RoomDataManger.currentHistoryApi(),
+    onOpenSetting: () -> Unit = {},
 ) {
     val state by vm.state.collectAsState()
     // 历史改为进页面才订阅（冷启动不预加载）；接口切换时这里按新接口重新订阅。
     LaunchedEffect(historyApi) { vm.loadHistory(historyApi) }
-    if (state.historyApi == historyApi) CinemaHistoryScreen(vm, onOpenHistory)
+    if (state.historyApi == historyApi) CinemaHistoryScreen(vm, onOpenHistory, onOpenSetting)
 }
 
 /** 相对时间：X天前 / X小时前 / X分钟前 / 刚刚 */
