@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 自有设置存储，替代停更的 Prefs+Conceal。
+ * 自有设置存储，替代停更的 Hawk+Conceal。
  * 底层一个 SharedPreferences 文件：基础类型原生存，集合与复杂值转 JSON 字符串存。
  * 同步读、apply 写；init 必须在任何 get/put 之前调用（App 启动、备份恢复后）。
  */
