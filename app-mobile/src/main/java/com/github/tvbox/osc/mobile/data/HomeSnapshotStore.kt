@@ -76,12 +76,32 @@ internal object HomeSnapshotStore {
     }
 
     fun write(snapshot: Snapshot) {
+        // 合并旧快照：这次没加载的分类保留旧的第一页，新加载的覆盖同分类。
+        // 一站源只存一份，若整份覆盖，在第 2 分类保存会把第一分类冲掉，
+        // 冷启动默认落第一分类时秒开就没内容。
+        val merged = read(snapshot.apiUrl, snapshot.sourceKey)?.let { old ->
+            val sortIds = snapshot.sorts.map { it.id }.toSet()
+            val feeds = LinkedHashMap<String, Feed>()
+            old.feeds.forEach { (typeId, feed) -> if (typeId in sortIds) feeds[typeId] = feed }
+            feeds.putAll(snapshot.feeds)
+            Snapshot(
+                apiUrl = snapshot.apiUrl,
+                sourceKey = snapshot.sourceKey,
+                sourceName = snapshot.sourceName,
+                sourceStyle = snapshot.sourceStyle,
+                apiLogo = snapshot.apiLogo,
+                savedAt = snapshot.savedAt,
+                sorts = snapshot.sorts,
+                recommend = snapshot.recommend.ifEmpty { old.recommend },
+                feeds = feeds,
+            )
+        } ?: snapshot
         val dir = dir()
         if (!dir.isDirectory && !dir.mkdirs()) return
         val target = File(dir, nameOf(snapshot.apiUrl, snapshot.sourceKey))
         val temp = File(dir, target.name + ".tmp")
         runCatching {
-            temp.writeText(encode(snapshot).toString())
+            temp.writeText(encode(merged).toString())
             if (!temp.renameTo(target)) {
                 target.delete()
                 temp.renameTo(target)

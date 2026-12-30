@@ -1356,7 +1356,7 @@ private fun StrategyPanel(report: CacheReport?, twoColumns: Boolean) {
         SettingsSurface(modifier) {
             SettingsSwitchRow(
                 title = "首页秒开",
-                subtitle = "冷启动直接显示上次的首页，接口就绪后页面不跳不闪；最新内容下拉刷新即可，没网时也能看上次的",
+                subtitle = "冷启动直接显示上次的首页；一天内页面不跳，最新内容下拉刷新，超过一天会自动悄悄换成最新；没网时也能看上次的",
                 icon = Icons.Rounded.Bolt,
                 iconColor = SettingsTint.Purple,
                 checked = homeInstant,
