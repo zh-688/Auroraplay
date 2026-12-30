@@ -6,9 +6,11 @@
         <item name="android:windowSplashScreenBackground">#17120C</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
         <!-- 卓易通等容器可能按窗口创建时的主题声明决定系统栏区域是否透明；
-             运行时手动边到边保持不变，这里只补紫映/webhtv 已有的三项声明。 -->
+             运行时手动边到边保持不变；这里补透明声明，并声明关闭系统栏对比度蒙层。 -->
         <item name="android:statusBarColor">#00000000</item>
         <item name="android:navigationBarColor">#00000000</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarContrastEnforced">false</item>
+        <item name="android:navigationBarContrastEnforced">false</item>
     </style>
 </resources>
