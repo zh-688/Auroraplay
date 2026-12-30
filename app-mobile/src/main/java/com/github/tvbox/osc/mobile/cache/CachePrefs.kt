@@ -1,9 +1,9 @@
 package com.github.tvbox.osc.mobile.cache
 
-import com.github.tvbox.osc.mobile.data.HawkKeys
+import com.github.tvbox.osc.mobile.data.PrefsKeys
 
 import android.content.Context
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import org.json.JSONObject
 import java.io.File
 
@@ -14,14 +14,14 @@ object KpCacheDirs {
     fun detail(context: Context): File = File(root(context), "detail")
 }
 
-/** 缓存策略。频繁读的值在内存里留一份，Hawk 每次读都要反序列化。 */
+/** 缓存策略。频繁读的值在内存里留一份。 */
 object CachePrefs {
-    /** 图片缓存上限；键名单一定义在 HawkKeys，MobileApp 启动时读同一份 */
-    const val KEY_IMAGE_MB = HawkKeys.CACHE_IMAGE_MB
-    /** 视频缓存上限；键名单一定义在 HawkKeys，MobileApp 启动时读同一份并注入播放器 */
-    const val KEY_VIDEO_MB = HawkKeys.CACHE_VIDEO_MB
-    /** 视频磁盘缓存开关；键名单一定义在 HawkKeys，MobileApp 启动时读同一份并注入播放器 */
-    const val KEY_VIDEO_DISK = HawkKeys.CACHE_VIDEO_DISK
+    /** 图片缓存上限；键名单一定义在 PrefsKeys，MobileApp 启动时读同一份 */
+    const val KEY_IMAGE_MB = PrefsKeys.CACHE_IMAGE_MB
+    /** 视频缓存上限；键名单一定义在 PrefsKeys，MobileApp 启动时读同一份并注入播放器 */
+    const val KEY_VIDEO_MB = PrefsKeys.CACHE_VIDEO_MB
+    /** 视频磁盘缓存开关；键名单一定义在 PrefsKeys，MobileApp 启动时读同一份并注入播放器 */
+    const val KEY_VIDEO_DISK = PrefsKeys.CACHE_VIDEO_DISK
     private const val KEY_HOME_INSTANT = "kp_cache_home_instant"
     private const val KEY_SNAPSHOT_QUIET_MIN = "kp_cache_snapshot_quiet_min"
     private const val KEY_SNAPSHOT_KEEP_HOURS = "kp_cache_snapshot_keep_hours"
@@ -153,17 +153,17 @@ object CachePrefs {
         get() = read(KEY_LAST_CLEAN_BYTES, 0L)
         set(value) { write(KEY_LAST_CLEAN_BYTES, value) }
 
-    /** 内存缓存：Hawk 每次读都要反序列化，策略值进程内只读一次，写时同步更新 */
+    /** 内存缓存：频繁读的值在内存里留一份，策略值进程内只读一次，写时同步更新 */
     private val memory = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> read(key: String, fallback: T): T =
-        (memory[key] as? T) ?: (runCatching { Hawk.get(key, fallback) }.getOrNull() ?: fallback)
+        (memory[key] as? T) ?: (runCatching { Prefs.get(key, fallback) }.getOrNull() ?: fallback)
             .also { if (it != null) memory[key] = it as Any }
 
     private fun write(key: String, value: Any) {
         memory[key] = value
-        Hawk.put(key, value)
+        Prefs.put(key, value)
     }
 }
 
@@ -186,7 +186,7 @@ object CacheStats {
         val next = Totals(instantMs, liveMs, System.currentTimeMillis())
         base = next
         runCatching {
-            Hawk.put(KEY, JSONObject()
+            Prefs.put(KEY, JSONObject()
                 .put("instant", next.homeInstantMs).put("live", next.homeLiveMs).put("at", next.homeStartupAt)
                 .toString())
         }
@@ -197,12 +197,12 @@ object CacheStats {
 
     fun reset() = synchronized(lock) {
         base = Totals(-1, -1, 0)
-        runCatching { Hawk.delete(KEY) }
+        runCatching { Prefs.delete(KEY) }
         Unit
     }
 
     private fun base(): Totals = base ?: runCatching {
-        val o = JSONObject(Hawk.get<String>(KEY) ?: "{}")
+        val o = JSONObject(Prefs.get<String>(KEY) ?: "{}")
         Totals(o.optLong("instant", -1), o.optLong("live", -1), o.optLong("at"))
     }.getOrElse { Totals(-1, -1, 0) }.also { base = it }
 }

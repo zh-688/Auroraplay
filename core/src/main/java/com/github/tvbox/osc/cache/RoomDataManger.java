@@ -9,14 +9,14 @@ import com.github.tvbox.osc.data.AppDataBase;
 import com.github.tvbox.osc.data.AppDataManager;
 import com.github.tvbox.osc.util.LOG;
 import com.google.gson.ExclusionStrategy;
-import com.github.tvbox.osc.util.HawkConfig;
+import com.github.tvbox.osc.util.PrefsConfig;
 import com.github.tvbox.osc.util.HistoryHelper;
 import com.google.gson.FieldAttributes;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 
-import com.orhanobut.hawk.Hawk;
+import com.github.tvbox.osc.util.Prefs;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -57,7 +57,7 @@ public class RoomDataManger {
     }
 
     public static String currentHistoryApi() {
-        return Hawk.get(HawkConfig.API_URL, "").trim();
+        return Prefs.get(PrefsConfig.API_URL, "").trim();
     }
 
     @WorkerThread
@@ -82,7 +82,7 @@ public class RoomDataManger {
     }
 
     private static void saveHistory(VodRecordDao dao, String apiUrl, String sourceKey, VodInfo vodInfo, boolean mergeSameName) {
-        if (mergeSameName && Hawk.get(HawkConfig.HISTORY_MERGE, false)) {
+        if (mergeSameName && Prefs.get(PrefsConfig.HISTORY_MERGE, false)) {
             removeSameNameVodRecords(dao, apiUrl, sourceKey, vodInfo);
         }
         VodRecord record = dao.getVodRecord(apiUrl, sourceKey, vodInfo.id);
@@ -127,11 +127,11 @@ public class RoomDataManger {
     public static List<VodInfo> getAllVodRecord(int limit) {
         VodRecordDao dao = AppDataManager.get().getVodRecordDao();
         String apiUrl = currentHistoryApi();
-        Integer index = Hawk.get(HawkConfig.HISTORY_NUM, 0);
+        Integer index = Prefs.get(PrefsConfig.HISTORY_NUM, 0);
         Integer hisNum = HistoryHelper.getHisNum(index);
         List<VodRecord> recordList = dao.getAll(apiUrl, Integer.MAX_VALUE);
         List<VodInfo> vodInfoList = new ArrayList<>();
-        boolean historyMerge = Hawk.get(HawkConfig.HISTORY_MERGE, false);
+        boolean historyMerge = Prefs.get(PrefsConfig.HISTORY_MERGE, false);
         Set<String> historyNames = historyMerge ? new HashSet<String>() : null;
         if (recordList != null) {
             for (VodRecord record : recordList) {

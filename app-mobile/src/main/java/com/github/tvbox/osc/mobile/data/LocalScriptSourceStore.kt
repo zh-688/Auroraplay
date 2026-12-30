@@ -10,10 +10,10 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.github.tvbox.osc.mobile.ui.local.LocalConfig
-import com.github.tvbox.osc.util.HawkConfig
+import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.LocalConfigSources
 import com.github.tvbox.osc.util.MD5
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import java.io.File
 import java.io.InputStream
 import java.nio.file.Files
@@ -125,7 +125,7 @@ object LocalScriptSourceStore {
         }.isSuccess
 
     fun records(): List<Record> {
-        val raw = Hawk.get(STORAGE_KEY, "[]") ?: "[]"
+        val raw = Prefs.get(STORAGE_KEY, "[]") ?: "[]"
         return runCatching {
             gson.fromJson(raw, Array<Record>::class.java)?.toList().orEmpty()
         }.getOrDefault(emptyList())
@@ -206,7 +206,7 @@ object LocalScriptSourceStore {
         if (needRebuild) {
             val persisted = runCatching {
                 if (kept.isEmpty()) {
-                    Hawk.put(STORAGE_KEY, "[]")
+                    Prefs.put(STORAGE_KEY, "[]")
                     catalog.delete()
                 } else {
                     rebuildAggregate(kept, directory)
@@ -266,14 +266,14 @@ object LocalScriptSourceStore {
                 } else record
             }
             if (migrated != current) saveRecords(migrated)
-            val active = Hawk.get(HawkConfig.API_URL, "") ?: ""
+            val active = Prefs.get(PrefsConfig.API_URL, "") ?: ""
             if (active == LocalConfigSources.LEGACY_SCRIPT_CATALOG_URL) {
-                Hawk.put(HawkConfig.API_URL, LocalConfigSources.SCRIPT_CATALOG_URL)
+                Prefs.put(PrefsConfig.API_URL, LocalConfigSources.SCRIPT_CATALOG_URL)
             }
-            val lines = Hawk.get(HawkConfig.API_LINE_LIST, ArrayList<String>())
+            val lines = Prefs.get(PrefsConfig.API_LINE_LIST, ArrayList<String>())
             if (lines.any { it.contains(LocalConfigSources.LEGACY_SCRIPT_CATALOG_URL) }) {
-                Hawk.put(
-                    HawkConfig.API_LINE_LIST,
+                Prefs.put(
+                    PrefsConfig.API_LINE_LIST,
                     ArrayList(lines.map {
                         it.replace(
                             LocalConfigSources.LEGACY_SCRIPT_CATALOG_URL,
@@ -572,7 +572,7 @@ object LocalScriptSourceStore {
         if (merged.isEmpty()) {
             val catalog = File(directory, LocalConfigSources.SCRIPT_CATALOG_NAME)
             if (catalog.exists() && !catalog.delete()) return false
-            Hawk.put(STORAGE_KEY, "[]")
+            Prefs.put(STORAGE_KEY, "[]")
             return true
         }
         return persist(merged, directory)
@@ -623,7 +623,7 @@ object LocalScriptSourceStore {
         if (directory.exists()) return false
         catalogContentCache.remove(File(directory, LocalConfigSources.SCRIPT_CATALOG_NAME).absolutePath)
         lastSyncAt = 0L
-        Hawk.put(STORAGE_KEY, "[]")
+        Prefs.put(STORAGE_KEY, "[]")
         return true
     }
 
@@ -735,7 +735,7 @@ object LocalScriptSourceStore {
 
     private fun saveRecords(items: List<Record>) {
         val json = gson.toJson(items)
-        if ((Hawk.get(STORAGE_KEY, "[]") ?: "[]") != json) Hawk.put(STORAGE_KEY, json)
+        if ((Prefs.get(STORAGE_KEY, "[]") ?: "[]") != json) Prefs.put(STORAGE_KEY, json)
     }
 
     private const val SYNC_DEDUPE_MS = 5_000L

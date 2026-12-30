@@ -82,7 +82,7 @@ fun playbackSubtitle(): String = buildList {
     if (PlaybackPrefs.backgroundPlay) add("后台播放")
 }.joinToString(" · ")
 
-/** 持久化开关：写 Hawk 的同时驱动界面重组 */
+/** 持久化开关：写 Prefs 的同时驱动界面重组 */
 private class Pref<T>(initial: T, private val write: (T) -> Unit) {
     var value by mutableStateOf(initial)
         private set

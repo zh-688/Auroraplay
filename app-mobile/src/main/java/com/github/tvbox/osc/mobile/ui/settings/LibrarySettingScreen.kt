@@ -1,13 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
-import com.github.tvbox.osc.mobile.data.HawkKeys
+import com.github.tvbox.osc.mobile.data.PrefsKeys
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 
 /**
  * 播放历史 / 我的收藏「影院」版式的显示开关，默认全开（和原来一样）。
@@ -15,37 +15,37 @@ import com.orhanobut.hawk.Hawk
  */
 object LibraryDisplayPrefs {
     var hero: Boolean
-        get() = Hawk.get(HawkKeys.LIBRARY_HERO, true)
-        set(value) { Hawk.put(HawkKeys.LIBRARY_HERO, value) }
+        get() = Prefs.get(PrefsKeys.LIBRARY_HERO, true)
+        set(value) { Prefs.put(PrefsKeys.LIBRARY_HERO, value) }
     var heroAuto: Boolean
-        get() = Hawk.get(HawkKeys.LIBRARY_HERO_AUTO, true)
-        set(value) { Hawk.put(HawkKeys.LIBRARY_HERO_AUTO, value) }
+        get() = Prefs.get(PrefsKeys.LIBRARY_HERO_AUTO, true)
+        set(value) { Prefs.put(PrefsKeys.LIBRARY_HERO_AUTO, value) }
     var shelf: Boolean
-        get() = Hawk.get(HawkKeys.LIBRARY_SHELF, true)
-        set(value) { Hawk.put(HawkKeys.LIBRARY_SHELF, value) }
+        get() = Prefs.get(PrefsKeys.LIBRARY_SHELF, true)
+        set(value) { Prefs.put(PrefsKeys.LIBRARY_SHELF, value) }
     var stats: Boolean
-        get() = Hawk.get(HawkKeys.LIBRARY_STATS, true)
-        set(value) { Hawk.put(HawkKeys.LIBRARY_STATS, value) }
+        get() = Prefs.get(PrefsKeys.LIBRARY_STATS, true)
+        set(value) { Prefs.put(PrefsKeys.LIBRARY_STATS, value) }
     var ambient: Boolean
-        get() = Hawk.get(HawkKeys.LIBRARY_AMBIENT, true)
-        set(value) { Hawk.put(HawkKeys.LIBRARY_AMBIENT, value) }
+        get() = Prefs.get(PrefsKeys.LIBRARY_AMBIENT, true)
+        set(value) { Prefs.put(PrefsKeys.LIBRARY_AMBIENT, value) }
     /**
      * 海报墙比例三档，默认竖版。新键存档位序号；旧横版开关只作迁移来源
      * （新键没写过时，旧开关开 = 横版），写入时两键同步，旧备份恢复也不丢。
      */
     var posterRatio: LibraryPosterRatio
         get() {
-            val stored = Hawk.get(HawkKeys.LIBRARY_POSTER_RATIO, -1)
+            val stored = Prefs.get(PrefsKeys.LIBRARY_POSTER_RATIO, -1)
             if (stored in LibraryPosterRatio.entries.indices) return LibraryPosterRatio.entries[stored]
-            return if (Hawk.get(HawkKeys.LIBRARY_LANDSCAPE_POSTER, false)) {
+            return if (Prefs.get(PrefsKeys.LIBRARY_LANDSCAPE_POSTER, false)) {
                 LibraryPosterRatio.Landscape
             } else {
                 LibraryPosterRatio.Portrait
             }
         }
         set(value) {
-            Hawk.put(HawkKeys.LIBRARY_POSTER_RATIO, value.ordinal)
-            Hawk.put(HawkKeys.LIBRARY_LANDSCAPE_POSTER, value == LibraryPosterRatio.Landscape)
+            Prefs.put(PrefsKeys.LIBRARY_POSTER_RATIO, value.ordinal)
+            Prefs.put(PrefsKeys.LIBRARY_LANDSCAPE_POSTER, value == LibraryPosterRatio.Landscape)
         }
 
     fun summary(): String {

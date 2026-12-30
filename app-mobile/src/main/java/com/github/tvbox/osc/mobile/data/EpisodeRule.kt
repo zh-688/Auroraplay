@@ -1,6 +1,6 @@
 package com.github.tvbox.osc.mobile.data
 
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -34,7 +34,7 @@ object EpisodeRules {
 
     /** 用户规则，按添加顺序匹配 */
     fun load(): List<EpisodeRule> = runCatching {
-        val raw = Hawk.get<String?>(KEY, null) ?: return emptyList()
+        val raw = Prefs.get<String?>(KEY, null) ?: return emptyList()
         val array = JSONArray(raw)
         (0 until array.length()).mapNotNull { index ->
             val item = array.optJSONObject(index) ?: return@mapNotNull null
@@ -50,12 +50,12 @@ object EpisodeRules {
         }
     }.getOrDefault(emptyList())
 
-    /** ordered() 的内存缓存：选集每格解析都要走规则，不能每格读 Hawk+解析 JSON */
+    /** ordered() 的内存缓存：选集每格解析都要走规则，不能每格读 Prefs+解析 JSON */
     @Volatile
     private var orderedCache: List<EpisodeRule>? = null
 
     fun save(rules: List<EpisodeRule>) {
-        Hawk.put(
+        Prefs.put(
             KEY,
             JSONArray().apply {
                 rules.forEach { rule ->

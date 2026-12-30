@@ -16,8 +16,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.tvbox.osc.mobile.data.PlayRequest
 import com.github.tvbox.osc.mobile.ui.player.PlayerSession
-import com.github.tvbox.osc.util.HawkConfig
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.PrefsConfig
+import com.github.tvbox.osc.util.Prefs
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,16 +34,16 @@ class DanmakuLetterboxTest {
     private fun checkPlayback(render: Int) {
         val clip = File.createTempFile("letterbox", ".mp4", instrumentation.targetContext.cacheDir)
         val prefs = mapOf(
-            HawkConfig.PLAY_TYPE to 2,
-            HawkConfig.PLAY_RENDER to render,
-            HawkConfig.DANMU_ENGINE to 0,
-            HawkConfig.DANMU_OPEN to true,
-            HawkConfig.PLAY_SCALE to VideoView.SCREEN_SCALE_16_9,
+            PrefsConfig.PLAY_TYPE to 2,
+            PrefsConfig.PLAY_RENDER to render,
+            PrefsConfig.DANMU_ENGINE to 0,
+            PrefsConfig.DANMU_OPEN to true,
+            PrefsConfig.PLAY_SCALE to VideoView.SCREEN_SCALE_16_9,
         )
-        val original = prefs.mapValues { Hawk.get<Any?>(it.key, null) }
+        val original = prefs.mapValues { Prefs.get<Any?>(it.key, null) }
         try {
             instrumentation.context.assets.open("drama-preload-test.mp4").use { input -> clip.outputStream().use(input::copyTo) }
-            prefs.forEach { (key, value) -> Hawk.put(key, value) }
+            prefs.forEach { (key, value) -> Prefs.put(key, value) }
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
                 lateinit var dialog: Dialog
                 lateinit var player: PlayerSession
@@ -103,7 +103,7 @@ class DanmakuLetterboxTest {
                 }
             }
         } finally {
-            for ((key, value) in original) if (value != null) Hawk.put(key, value) else Hawk.delete(key)
+            for ((key, value) in original) if (value != null) Prefs.put(key, value) else Prefs.delete(key)
             clip.delete()
         }
     }

@@ -123,7 +123,6 @@ dependencies {
         // xpp3 的 org.xmlpull.v1 与 Android 框架同名类冲突，R8 会报错；Android 自带 kxml2
         exclude group: 'xpp3', module: 'xpp3_min'
     }
-    api 'com.orhanobut:hawk:2.0.1'
     api 'com.github.ctiao:DanmakuFlameMaster:0.9.25'
     // jsoup 1.24.1（2026-11-03 官方稳定，Java 8+）：JS 宿主 HtmlParser
     // 的 pdfh/pdfa 选择器默认仍是 legacy 查询模式（Web 模式 opt-in，

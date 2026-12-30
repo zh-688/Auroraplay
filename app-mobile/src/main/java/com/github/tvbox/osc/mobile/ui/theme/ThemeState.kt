@@ -5,7 +5,7 @@ import com.github.tvbox.osc.mobile.ui.navigation.NavigationIconEmbed
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -161,7 +161,7 @@ data class ThemeConfig(
 /** 现行字号倍率：只认百分比滑杆，旧四档不再参与计算（避免双控同一效果） */
 val ThemeConfig.fontFactor: Float get() = fontScalePercent / 100f
 
-/** 主题设置，JSON 存 Hawk；首次启动从旧的 darkTheme 开关迁移 */
+/** 主题设置，JSON 存 Prefs；首次启动从旧的 darkTheme 开关迁移 */
 object ThemeState {
 
     private const val KEY = "themeConfig"
@@ -221,7 +221,7 @@ object ThemeState {
 
     private fun persistCurrent() {
         val encoded = ThemeCodec.encode(_config.value)
-        if (encoded != persistedCode && Hawk.put(KEY, encoded)) persistedCode = encoded
+        if (encoded != persistedCode && Prefs.put(KEY, encoded)) persistedCode = encoded
     }
 
     /** 选定强调色；[remember] 为 true 时记入最近自定义颜色 */
@@ -247,19 +247,19 @@ object ThemeState {
     }
 
     private fun load(): ThemeConfig {
-        Hawk.get<String>(KEY, null)?.let { saved -> ThemeCodec.decode(saved)?.let { return migrateAccentOnce(it) } }
+        Prefs.get<String>(KEY, null)?.let { saved -> ThemeCodec.decode(saved)?.let { return migrateAccentOnce(it) } }
         // 新装用户直接用新默认色，标记为已迁移，以后手动选琥珀不会被改掉
-        Hawk.put(ACCENT_MIGRATION_KEY, true)
-        val legacyDark = Hawk.get<Boolean>(LEGACY_DARK_KEY, false) ?: false
+        Prefs.put(ACCENT_MIGRATION_KEY, true)
+        val legacyDark = Prefs.get<Boolean>(LEGACY_DARK_KEY, false) ?: false
         return ThemeConfig(mode = if (legacyDark) ThemeMode.DARK else ThemeMode.LIGHT)
     }
 
     /** 老用户升级：旧默认琥珀只自动换成钴蓝一次，之后用户自己再选琥珀照常保留 */
     private fun migrateAccentOnce(config: ThemeConfig): ThemeConfig {
-        if (Hawk.get<Boolean>(ACCENT_MIGRATION_KEY, false) == true) return config
+        if (Prefs.get<Boolean>(ACCENT_MIGRATION_KEY, false) == true) return config
         val migrated = migrateLegacyDefaultAccent(config)
-        if (migrated != config) Hawk.put(KEY, ThemeCodec.encode(migrated))
-        Hawk.put(ACCENT_MIGRATION_KEY, true)
+        if (migrated != config) Prefs.put(KEY, ThemeCodec.encode(migrated))
+        Prefs.put(ACCENT_MIGRATION_KEY, true)
         return migrated
     }
 }

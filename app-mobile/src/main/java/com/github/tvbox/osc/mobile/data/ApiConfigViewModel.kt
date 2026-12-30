@@ -5,9 +5,9 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.tvbox.osc.api.ApiConfig
-import com.github.tvbox.osc.util.HawkConfig
+import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.HistoryHelper
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,7 +66,7 @@ class ApiConfigViewModel : ViewModel() {
     }
 
     fun refresh() {
-        _activeUrl.value = Hawk.get(HawkConfig.API_URL, "")
+        _activeUrl.value = Prefs.get(PrefsConfig.API_URL, "")
         _lines.value = readLines().map {
             ApiLine(HistoryHelper.getApiLineName(it), HistoryHelper.getApiLineUrl(it), it)
         }
@@ -106,12 +106,12 @@ class ApiConfigViewModel : ViewModel() {
             val remaining = readLines().filter {
                 HistoryHelper.getApiLineUrl(it) != LocalScriptSourceStore.aggregateApi()
             }
-            Hawk.put(HawkConfig.API_LINE_LIST, ArrayList(remaining))
+            Prefs.put(PrefsConfig.API_LINE_LIST, ArrayList(remaining))
             refresh()
             if (wasActive) {
                 val next = remaining.firstOrNull()?.let { HistoryHelper.getApiLineUrl(it) }
                 if (next.isNullOrBlank()) {
-                    Hawk.put(HawkConfig.API_URL, "")
+                    Prefs.put(PrefsConfig.API_URL, "")
                     ApiConfig.get().clearAllSources()
                     onDone(true)
                 } else {
@@ -256,13 +256,13 @@ class ApiConfigViewModel : ViewModel() {
                 val linesNow = readLines()
                 if (linesNow.any { HistoryHelper.getApiLineUrl(it) == aggregateUrl }) {
                     val remaining = linesNow.filter { HistoryHelper.getApiLineUrl(it) != aggregateUrl }
-                    Hawk.put(HawkConfig.API_LINE_LIST, ArrayList(remaining))
+                    Prefs.put(PrefsConfig.API_LINE_LIST, ArrayList(remaining))
                     refresh()
                 }
                 if (wasActive) {
                     val next = readLines().firstOrNull()?.let { HistoryHelper.getApiLineUrl(it) }
                     if (next.isNullOrBlank()) {
-                        Hawk.put(HawkConfig.API_URL, "")
+                        Prefs.put(PrefsConfig.API_URL, "")
                         ApiConfig.get().clearAllSources()
                         refresh()
                         onDone(result)
@@ -328,12 +328,12 @@ class ApiConfigViewModel : ViewModel() {
                 if (result.readable && result.total == 0) {
                     val wasActive = _activeUrl.value == line.url
                     val remaining = readLines().filter { HistoryHelper.getApiLineUrl(it) != line.url }
-                    Hawk.put(HawkConfig.API_LINE_LIST, ArrayList(remaining))
+                    Prefs.put(PrefsConfig.API_LINE_LIST, ArrayList(remaining))
                     refresh()
                     if (wasActive) {
                         val next = remaining.firstOrNull()?.let { HistoryHelper.getApiLineUrl(it) }
                         if (next.isNullOrBlank()) {
-                            Hawk.put(HawkConfig.API_URL, "")
+                            Prefs.put(PrefsConfig.API_URL, "")
                             ApiConfig.get().clearAllSources()
                             refresh()
                             onDone()
@@ -366,7 +366,7 @@ class ApiConfigViewModel : ViewModel() {
         if (line.url == _activeUrl.value) {
             val next = remaining.firstOrNull()
             if (next == null) {
-                Hawk.put(HawkConfig.API_URL, "")
+                Prefs.put(PrefsConfig.API_URL, "")
                 ApiConfig.get().clearAllSources()
                 refresh()
                 onDone()
@@ -392,7 +392,7 @@ class ApiConfigViewModel : ViewModel() {
     }
 
     private fun readLines(): MutableList<String> =
-        Hawk.get(HawkConfig.API_LINE_LIST, ArrayList<String>())
+        Prefs.get(PrefsConfig.API_LINE_LIST, ArrayList<String>())
             .filter { it.isNotBlank() }
             .toMutableList()
 
@@ -400,8 +400,8 @@ class ApiConfigViewModel : ViewModel() {
         val before = readLines()
         val list = before.toMutableList()
         block(list)
-        // 列表没变（同步时确保聚合行已在原位等）不重写 Hawk。
-        if (list != before) Hawk.put(HawkConfig.API_LINE_LIST, ArrayList(list))
+        // 列表没变（同步时确保聚合行已在原位等）不重写 Prefs。
+        if (list != before) Prefs.put(PrefsConfig.API_LINE_LIST, ArrayList(list))
         refresh()
     }
 
@@ -414,11 +414,11 @@ class ApiConfigViewModel : ViewModel() {
         }
         viewModelScope.launch {
           withContext(NonCancellable) { activationMutex.withLock {
-            val previous = Hawk.get(HawkConfig.API_URL, "").orEmpty().trim()
+            val previous = Prefs.get(PrefsConfig.API_URL, "").orEmpty().trim()
             rememberHome(previous)
             restoreHome(target)
             _status.value = ApiStatus.Loading("正在切换接口...")
-            if (previous != target) Hawk.put(HawkConfig.API_URL, target)
+            if (previous != target) Prefs.put(PrefsConfig.API_URL, target)
             HistoryHelper.setApiHistory(target)
             refresh()
 
@@ -468,11 +468,11 @@ class ApiConfigViewModel : ViewModel() {
     }
 
     private fun rememberHome(url: String) {
-        if (url.isNotEmpty()) Hawk.put(HawkKeys.apiHome(md5Hex(url)), Hawk.get(HawkConfig.HOME_API, ""))
+        if (url.isNotEmpty()) Prefs.put(PrefsKeys.apiHome(md5Hex(url)), Prefs.get(PrefsConfig.HOME_API, ""))
     }
 
     private fun restoreHome(url: String) {
-        Hawk.put(HawkConfig.HOME_API, Hawk.get(HawkKeys.apiHome(md5Hex(url)), ""))
+        Prefs.put(PrefsConfig.HOME_API, Prefs.get(PrefsKeys.apiHome(md5Hex(url)), ""))
     }
 
     /** 切换失败：把当前接口恢复成上一个。 */
@@ -481,7 +481,7 @@ class ApiConfigViewModel : ViewModel() {
         // 编辑当前接口时旧 URL 已被替换掉，回滚会指向列表里不存在的条目
         val stillListed = readLines().any { HistoryHelper.getApiLineUrl(it) == previous }
         if (!stillListed) return
-        Hawk.put(HawkConfig.API_URL, previous)
+        Prefs.put(PrefsConfig.API_URL, previous)
         restoreHome(previous)
         refresh()
         if (!isUnsupportedApiUrl(previous)) {

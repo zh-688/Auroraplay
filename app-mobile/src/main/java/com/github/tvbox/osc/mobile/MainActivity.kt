@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity(), MediaInfoProvider {
             .onSuccess {
                 uiMounted = true
                 val apiUrl = runCatching {
-                    com.orhanobut.hawk.Hawk.get<String>(com.github.tvbox.osc.util.HawkConfig.API_URL, "")
+                    com.github.tvbox.osc.util.Prefs.get<String>(com.github.tvbox.osc.util.PrefsConfig.API_URL, "")
                 }.getOrNull()
                 if (com.github.tvbox.osc.mobile.ui.local.LocalNetworkPermission.needsRequest(this, apiUrl)) {
                     localNetworkPermission.launch(
@@ -211,7 +211,7 @@ class MainActivity : ComponentActivity(), MediaInfoProvider {
         runCatching {
             if (com.github.tvbox.osc.mobile.cache.CachePrefs.homeInstant) {
                 com.github.tvbox.osc.mobile.data.HomeSnapshotStore.prefetchLatest(
-                    com.orhanobut.hawk.Hawk.get(com.github.tvbox.osc.util.HawkConfig.API_URL, ""),
+                    com.github.tvbox.osc.util.Prefs.get(com.github.tvbox.osc.util.PrefsConfig.API_URL, ""),
                 )
             }
         }

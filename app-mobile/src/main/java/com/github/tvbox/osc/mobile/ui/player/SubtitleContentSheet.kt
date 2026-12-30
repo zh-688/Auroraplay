@@ -47,8 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.data.ExternalSubtitle
-import com.github.tvbox.osc.mobile.data.HawkKeys
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.mobile.data.PrefsKeys
+import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.subtitle.SubtitleLoadSuccessResult
 import com.github.tvbox.osc.subtitle.SubtitleLoader
 
@@ -62,11 +62,11 @@ private data class SubtitleCueLine(val startMs: Long, val endMs: Long, val text:
 internal class SubtitleContentState {
     var query by mutableStateOf("")
     var searchExpanded by mutableStateOf(false)
-    var autoLocate by mutableStateOf(Hawk.get(HawkKeys.SUB_CONTENT_AUTO_LOCATE, true))
+    var autoLocate by mutableStateOf(Prefs.get(PrefsKeys.SUB_CONTENT_AUTO_LOCATE, true))
 
     fun setAutoLocate(value: Boolean) {
         autoLocate = value
-        Hawk.put(HawkKeys.SUB_CONTENT_AUTO_LOCATE, value)
+        Prefs.put(PrefsKeys.SUB_CONTENT_AUTO_LOCATE, value)
     }
 
     /** 清空并关闭搜索：恢复标题与右侧控件，列表回到全量 */

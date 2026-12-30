@@ -4,7 +4,7 @@ package com.github.tvbox.osc.mobile.ui
 
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
-import com.github.tvbox.osc.mobile.data.HawkKeys
+import com.github.tvbox.osc.mobile.data.PrefsKeys
 
 import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
 import com.github.tvbox.osc.mobile.ui.adaptive.*
@@ -136,8 +136,8 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.rounded.Search
-import com.github.tvbox.osc.util.HawkConfig
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.PrefsConfig
+import com.github.tvbox.osc.util.Prefs
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -178,7 +178,7 @@ private val settingsPages = setOf(
 /**
  * 根部 ViewModel 懒持有（深层优化二批）：此前 MobileRoot 一组合就 viewModel()
  * 建齐详情/接口/搜索/收藏历史/分类链接/文件夹六个 VM，冷启动首帧前白付
- * 构造与 init（接口读 Hawk 线路、搜索读历史与屏蔽源、详情读集数模式等），
+ * 构造与 init（接口读 Prefs 线路、搜索读历史与屏蔽源、详情读集数模式等），
  * 多数用户这趟根本不进那些页。改成首次真正取用（点进详情/搜索/收藏…）
  * 才经 ViewModelProvider 建，实例仍存 Activity 的 ViewModelStore，
  * 与页面内 viewModel() 取到的是同一个；[created] 供根部效应/取消路径
@@ -211,14 +211,14 @@ fun MobileRoot() {
     val tabStateHolder = rememberSaveableStateHolder()
     val startupNavigationKey = remember {
         val requested = if (navigationConfig.enabled) navigationConfig.startupKey else ""
-        if (requested == "last") Hawk.get<String>(HawkKeys.NAVIGATION_LAST_TAB, "home") else requested
+        if (requested == "last") Prefs.get<String>(PrefsKeys.NAVIGATION_LAST_TAB, "home") else requested
     }
     var startupNavigationResolved by remember { mutableStateOf(startupNavigationKey.isEmpty()) }
     var tab by remember {
         val preferred = Tab.all.firstOrNull { it.key == startupNavigationKey && it.key !in navigationConfig.hidden }
         mutableStateOf(preferred ?: Tab.Home)
     }
-    LaunchedEffect(tab.key) { Hawk.put(HawkKeys.NAVIGATION_LAST_TAB, tab.key) }
+    LaunchedEffect(tab.key) { Prefs.put(PrefsKeys.NAVIGATION_LAST_TAB, tab.key) }
     /** 首页主题打开了二级分类页：这时不显示底部导航 */
     var homeSubPage by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
@@ -296,7 +296,7 @@ fun MobileRoot() {
     val apiVmLazy = remember(vmOwner) { LazyVm(vmOwner!!, ApiConfigViewModel::class.java) }
     val apiVm: ApiConfigViewModel by apiVmLazy
     // 接口线路/当前接口只在接口选择弹窗打开（或 VM 已因别的操作建好）时才收集；
-    // 没建时当前接口直接读 Hawk，与 ApiConfigViewModel.init 的初值同源，
+    // 没建时当前接口直接读 Prefs，与 ApiConfigViewModel.init 的初值同源，
     // 历史页按它分仓的口径不变。弹窗一打开 VM 建好、线路随即填上。
     val apiLines: List<com.github.tvbox.osc.mobile.data.ApiLine> =
         if (apiVmLazy.created || showApiPicker) {
@@ -306,7 +306,7 @@ fun MobileRoot() {
     val activeApiUrl: String = if (apiVmLazy.created || showApiPicker) {
         val url by apiVm.activeUrl.collectAsStateWithLifecycle()
         url
-    } else Hawk.get(HawkConfig.API_URL, "")
+    } else Prefs.get(PrefsConfig.API_URL, "")
     val searchVmLazy = remember(vmOwner) {
         LazyVm(vmOwner!!, com.github.tvbox.osc.mobile.data.SearchViewModel::class.java)
     }

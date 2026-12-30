@@ -19,8 +19,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.bean.SourceBean
 import com.github.tvbox.osc.mobile.data.DetailViewModel
-import com.github.tvbox.osc.mobile.data.HawkKeys
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.mobile.data.PrefsKeys
+import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.mobile.data.EpisodeDisplayMode
 import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
@@ -51,8 +51,8 @@ class DetailDataTest {
     private val pickedEpisodes = mutableListOf<Int>()
 
     @Before fun setUp() {
-        previousEpisodeMode = Hawk.get<String?>(HawkKeys.DETAIL_EPISODE_DISPLAY_MODE, null)
-        Hawk.put(HawkKeys.DETAIL_EPISODE_DISPLAY_MODE, EpisodeDisplayMode.SHORT.name)
+        previousEpisodeMode = Prefs.get<String?>(PrefsKeys.DETAIL_EPISODE_DISPLAY_MODE, null)
+        Prefs.put(PrefsKeys.DETAIL_EPISODE_DISPLAY_MODE, EpisodeDisplayMode.SHORT.name)
         server = FixtureServer()
         sourceKey = "detail-data-test-${server.port}"
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -71,7 +71,7 @@ class DetailDataTest {
     }
 
     @After fun tearDown() {
-        previousEpisodeMode?.let { Hawk.put(HawkKeys.DETAIL_EPISODE_DISPLAY_MODE, it) } ?: Hawk.delete(HawkKeys.DETAIL_EPISODE_DISPLAY_MODE)
+        previousEpisodeMode?.let { Prefs.put(PrefsKeys.DETAIL_EPISODE_DISPLAY_MODE, it) } ?: Prefs.delete(PrefsKeys.DETAIL_EPISODE_DISPLAY_MODE)
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             store.clear()
             sources.remove(sourceKey)
@@ -130,11 +130,11 @@ class DetailDataTest {
     }
 
     @Test fun legacyGridAndListPreferencesKeepTheirDisplayOnUpgrade() {
-        val previousGrid = Hawk.get<Boolean?>(HawkKeys.DETAIL_EPISODE_GRID, null)
+        val previousGrid = Prefs.get<Boolean?>(PrefsKeys.DETAIL_EPISODE_GRID, null)
         try {
-            Hawk.delete(HawkKeys.DETAIL_EPISODE_DISPLAY_MODE)
+            Prefs.delete(PrefsKeys.DETAIL_EPISODE_DISPLAY_MODE)
             for (grid in listOf(true, false)) {
-                Hawk.put(HawkKeys.DETAIL_EPISODE_GRID, grid)
+                Prefs.put(PrefsKeys.DETAIL_EPISODE_GRID, grid)
                 val fresh = ViewModelStore()
                 compose.runOnIdle {
                     try {
@@ -144,7 +144,7 @@ class DetailDataTest {
                 }
             }
         } finally {
-            if (previousGrid == null) Hawk.delete(HawkKeys.DETAIL_EPISODE_GRID) else Hawk.put(HawkKeys.DETAIL_EPISODE_GRID, previousGrid)
+            if (previousGrid == null) Prefs.delete(PrefsKeys.DETAIL_EPISODE_GRID) else Prefs.put(PrefsKeys.DETAIL_EPISODE_GRID, previousGrid)
         }
     }
 

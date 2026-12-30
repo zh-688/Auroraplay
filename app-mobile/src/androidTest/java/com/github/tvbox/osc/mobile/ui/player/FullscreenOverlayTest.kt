@@ -24,7 +24,7 @@ import com.github.tvbox.osc.mobile.MainActivity
 import com.github.tvbox.osc.mobile.data.DetailInfo
 import com.github.tvbox.osc.mobile.data.DetailUiState
 import com.github.tvbox.osc.mobile.data.Episode
-import com.github.tvbox.osc.mobile.data.HawkKeys
+import com.github.tvbox.osc.mobile.data.PrefsKeys
 import com.github.tvbox.osc.mobile.data.LoadPhase
 import com.github.tvbox.osc.mobile.data.PlayRequest
 import com.github.tvbox.osc.mobile.data.PlaySource
@@ -33,8 +33,8 @@ import com.github.tvbox.osc.mobile.ui.theme.AccentPresets
 import com.github.tvbox.osc.mobile.ui.theme.KoreplayTheme
 import com.github.tvbox.osc.mobile.ui.theme.ThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.accentTones
-import com.github.tvbox.osc.util.HawkConfig
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.PrefsConfig
+import com.github.tvbox.osc.util.Prefs
 import java.io.File
 import kotlin.math.abs
 import org.junit.Assert.assertTrue
@@ -90,15 +90,15 @@ class FullscreenOverlayTest {
         val activity = compose.activity
         val clip = File.createTempFile("fullscreen-overlay", ".mp4", activity.cacheDir)
         val prefs = mapOf(
-            HawkConfig.PLAY_TYPE to 2, HawkConfig.PLAY_RENDER to 1, "mobile_btm_progress" to mode,
-            HawkKeys.AUTO_FULLSCREEN to false, HawkKeys.BG_PLAY to false,
+            PrefsConfig.PLAY_TYPE to 2, PrefsConfig.PLAY_RENDER to 1, "mobile_btm_progress" to mode,
+            PrefsKeys.AUTO_FULLSCREEN to false, PrefsKeys.BG_PLAY to false,
             "mobile_fullscreen_orientation" to "LANDSCAPE",
         )
-        val originals = prefs.mapValues { Hawk.get<Any?>(it.key, null) }
+        val originals = prefs.mapValues { Prefs.get<Any?>(it.key, null) }
         val seed = mutableIntStateOf(if (mode == 1) AccentPresets.Amber.argb else AccentPresets.Default.argb)
         try {
             instrumentation.context.assets.open("drama-preload-test.mp4").use { input -> clip.outputStream().use(input::copyTo) }
-            prefs.forEach { (key, value) -> Hawk.put(key, value) }
+            prefs.forEach { (key, value) -> Prefs.put(key, value) }
             val request = PlayRequest("全屏回归 · 第1集", clip.toURI().toString(), emptyMap(), startPositionMs = 8_000)
             val state = DetailUiState(
                 phase = LoadPhase.Ready,
@@ -159,7 +159,7 @@ class FullscreenOverlayTest {
                 activity.setContent {}
                 activity.finishFromUserBack()
             }
-            originals.forEach { (key, value) -> if (value == null) Hawk.delete(key) else Hawk.put(key, value) }
+            originals.forEach { (key, value) -> if (value == null) Prefs.delete(key) else Prefs.put(key, value) }
             clip.delete()
         }
     }

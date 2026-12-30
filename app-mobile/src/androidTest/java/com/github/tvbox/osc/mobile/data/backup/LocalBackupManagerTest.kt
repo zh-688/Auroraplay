@@ -14,8 +14,7 @@ import com.github.tvbox.osc.mobile.ui.theme.NavigationConfig
 import com.github.tvbox.osc.mobile.ui.theme.SavedNavigationPreset
 import com.github.tvbox.osc.mobile.ui.theme.ThemeCodec
 import com.github.tvbox.osc.mobile.ui.theme.ThemeConfig
-import com.orhanobut.hawk.DefaultHawkFacade
-import com.orhanobut.hawk.HawkBuilder
+import com.github.tvbox.osc.util.Prefs
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -52,6 +51,7 @@ class LocalBackupManagerTest {
             override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = preference(name)
         }
         database = Room.inMemoryDatabaseBuilder(isolated, AppDataBase::class.java).allowMainThreadQueries().build()
+        Prefs.init(isolated)
         store = BackupStore(isolated, database, { preferences.keys.toSet() }, ::preference, isolated.filesDir, File(root, "scripts"))
         seed("original", 1)
     }
@@ -62,10 +62,9 @@ class LocalBackupManagerTest {
         root.deleteRecursively()
     }
 
-    @Test fun realDatabasePreferencesHawkAndFilesRoundTrip() {
-        val hawk = DefaultHawkFacade(HawkBuilder(isolated))
-        assertTrue(hawk.put("wallpaperLocalPath", File(store.filesDir, "wallpaper_cache/local.jpg").absolutePath))
-        assertTrue(hawk.put("api_url", "https://example.test/source.json"))
+    @Test fun realDatabasePreferencesAndFilesRoundTrip() {
+        assertTrue(Prefs.put("wallpaperLocalPath", File(store.filesDir, "wallpaper_cache/local.jpg").absolutePath))
+        assertTrue(Prefs.put("api_url", "https://example.test/source.json"))
         preference("settings").edit().putBoolean("boolean", true).putInt("integer", Int.MIN_VALUE)
             .putLong("long", Long.MAX_VALUE).putFloat("float", Float.fromBits(0x3f800001))
             .putStringSet("set", setOf("a", "中文")).commit()
@@ -78,10 +77,9 @@ class LocalBackupManagerTest {
         assertEquals(exported, LocalBackupManager.inspectFile(store, archive))
 
         preference("settings").edit().clear().commit()
-        preference("Hawk2").edit().clear().commit()
-        preference("crypto.KEY_256").edit().clear().commit()
+        preference(Prefs.NAME).edit().clear().commit()
         seed("changed", 2)
-        assertTrue(DefaultHawkFacade(HawkBuilder(isolated)).put("api_url", "https://changed.test/"))
+        assertTrue(Prefs.put("api_url", "https://changed.test/"))
         File(store.filesDir, "wallpaper_cache/extra.jpg").writeText("extra")
         LocalBackupManager.restoreFile(store, archive)
         assertSeed("original", 1)
@@ -92,7 +90,7 @@ class LocalBackupManagerTest {
         assertEquals(Long.MAX_VALUE, settings.getLong("long", 0))
         assertEquals(0x3f800001, settings.getFloat("float", 0f).toRawBits())
         assertEquals(setOf("a", "中文"), settings.getStringSet("set", emptySet()))
-        assertEquals("https://example.test/source.json", DefaultHawkFacade(HawkBuilder(isolated)).get<String>("api_url"))
+        assertEquals("https://example.test/source.json", Prefs.get<String>("api_url"))
     }
 
     @Test fun historyBackupKeepsInterfaceProgressWhenALocalConfigMoves() {
@@ -129,29 +127,27 @@ class LocalBackupManagerTest {
             overflow = setOf("settings"), startupKey = "last")
         val theme = ThemeConfig(navigation = navigation,
             navigationPresets = listOf(SavedNavigationPreset("my-glass", "我的夜间玻璃", navigation)))
-        val hawk = DefaultHawkFacade(HawkBuilder(isolated))
-        assertTrue(hawk.put("themeConfig", ThemeCodec.encode(theme)))
+        assertTrue(Prefs.put("themeConfig", ThemeCodec.encode(theme)))
         val archive = archive()
         LocalBackupManager.exportToFile(store, archive)
 
-        assertTrue(hawk.put("themeConfig", ThemeCodec.encode(ThemeConfig())))
+        assertTrue(Prefs.put("themeConfig", ThemeCodec.encode(ThemeConfig())))
         LocalBackupManager.restoreFile(store, archive)
 
-        val restoredCode = DefaultHawkFacade(HawkBuilder(isolated)).get<String>("themeConfig")
+        val restoredCode = Prefs.get<String>("themeConfig")
         assertEquals(theme, ThemeCodec.decode(restoredCode))
     }
 
     @Test fun restoringAnOlderThemeBackupPreservesItsOriginalNavigationAppearance() {
         val oldTheme = """{"v":1,"accent":"#B9821A","uiStyle":"CLASSIC","navLabels":false}"""
-        val hawk = DefaultHawkFacade(HawkBuilder(isolated))
-        assertTrue(hawk.put("themeConfig", oldTheme))
+        assertTrue(Prefs.put("themeConfig", oldTheme))
         val archive = archive()
         LocalBackupManager.exportToFile(store, archive)
-        assertTrue(hawk.put("themeConfig", ThemeCodec.encode(ThemeConfig(navigation = NavigationConfig(enabled = true)))))
+        assertTrue(Prefs.put("themeConfig", ThemeCodec.encode(ThemeConfig(navigation = NavigationConfig(enabled = true)))))
 
         LocalBackupManager.restoreFile(store, archive)
 
-        val restored = requireNotNull(ThemeCodec.decode(DefaultHawkFacade(HawkBuilder(isolated)).get("themeConfig")))
+        val restored = requireNotNull(ThemeCodec.decode(Prefs.get("themeConfig")))
         assertFalse(restored.navigation.enabled)
         assertEquals(NavLabels.NEVER, restored.navigation.labels)
         assertEquals(NavMaterial.FROSTED, restored.navigation.material)
@@ -201,23 +197,21 @@ class LocalBackupManagerTest {
         assertTrue(store.assetRoots().values.flatMap { it.listFiles().orEmpty().toList() }.none { it.name.startsWith(".backup-") })
     }
 
-    @Test fun restoredHawkPathsFollowTheNewAssetDirectories() {
-        val hawk = DefaultHawkFacade(HawkBuilder(isolated))
-        assertTrue(hawk.put("wallpaperLocalPath", File(store.filesDir, "wallpaper_cache/local.jpg").absolutePath))
-        assertTrue(hawk.put("danmu_font", "file:" + File(store.filesDir, "danmaku_fonts/local.ttf").absolutePath))
-        assertTrue(hawk.put("koreplay_local_script_sources", "[{\"path\":\"${File(store.scriptsDir, "local.js").absolutePath}\"}]"))
+    @Test fun restoredPrefsPathsFollowTheNewAssetDirectories() {
+        assertTrue(Prefs.put("wallpaperLocalPath", File(store.filesDir, "wallpaper_cache/local.jpg").absolutePath))
+        assertTrue(Prefs.put("danmu_font", "file:" + File(store.filesDir, "danmaku_fonts/local.ttf").absolutePath))
+        assertTrue(Prefs.put("koreplay_local_script_sources", "[{\"path\":\"${File(store.scriptsDir, "local.js").absolutePath}\"}]"))
         val archive = archive()
         LocalBackupManager.exportToFile(store, archive)
         val moved = BackupStore(isolated, database, { preferences.keys.toSet() }, ::preference,
             File(root, "new-files"), File(root, "new-scripts"))
         LocalBackupManager.inspectFile(moved, archive)
         LocalBackupManager.restoreFile(moved, archive)
-        val restored = DefaultHawkFacade(HawkBuilder(isolated))
         val wallpaper = File(moved.filesDir, "wallpaper_cache/local.jpg")
-        assertEquals(wallpaper.absolutePath, restored.get<String>("wallpaperLocalPath"))
+        assertEquals(wallpaper.absolutePath, Prefs.get<String>("wallpaperLocalPath"))
         assertTrue(wallpaper.isFile)
-        assertEquals("file:" + File(moved.filesDir, "danmaku_fonts/local.ttf").absolutePath, restored.get<String>("danmu_font"))
-        assertTrue(restored.get<String>("koreplay_local_script_sources").contains(moved.scriptsDir.absolutePath))
+        assertEquals("file:" + File(moved.filesDir, "danmaku_fonts/local.ttf").absolutePath, Prefs.get<String>("danmu_font"))
+        assertTrue(Prefs.get<String>("koreplay_local_script_sources").contains(moved.scriptsDir.absolutePath))
     }
 
     @Test fun hostLocalJsonRoundTripsAndTmpIsExcluded() {
@@ -247,30 +241,22 @@ class LocalBackupManagerTest {
         assertEquals("keep", File(hostLocal, "keep.json").readText())
     }
 
-    @Test fun corruptedHawkCipherIsRejectedBeforeWriting() {
-        val hawk = DefaultHawkFacade(HawkBuilder(isolated))
-        assertTrue(hawk.put("api_url", "https://example.test/source.json"))
+    @Test fun oldBackupHawkGroupsAreSkippedWithoutCrashing() {
+        assertTrue(Prefs.put("api_url", "https://example.test/source.json"))
         val archive = archive()
         LocalBackupManager.exportToFile(store, archive)
         rewriteArchive(archive) { _, snapshot ->
-            snapshot.getJSONObject("preferences").getJSONObject("Hawk2").getJSONObject("api_url")
-                .put("value", "java.lang.String##0V@not-valid-cipher")
+            val prefsJson = snapshot.getJSONObject("preferences")
+            prefsJson.put("Hawk2", JSONObject().put("api_url",
+                JSONObject().put("type", "string").put("value", "java.lang.String##0V@not-valid-cipher")))
+            prefsJson.put("crypto.KEY_256", JSONObject().put("key",
+                JSONObject().put("type", "string").put("value", "secret")))
         }
-        assertRejectedWithoutChanges(archive)
+        LocalBackupManager.restoreFile(store, archive)
+        assertEquals("https://example.test/source.json", Prefs.get<String>("api_url", ""))
+        assertFalse(preferences.containsKey("Hawk2"))
     }
 
-    @Test fun exportingCorruptedHawkCipherFailsWithoutChangingCurrentData() {
-        val hawk = DefaultHawkFacade(HawkBuilder(isolated))
-        assertTrue(hawk.put("api_url", "https://example.test/source.json"))
-        assertTrue(preference("Hawk2").edit()
-            .putString("api_url", "java.lang.String##0V@not-valid-cipher").commit())
-        val before = preferenceSnapshot()
-
-        expectFailure { LocalBackupManager.exportToFile(store, archive()) }
-
-        assertEquals(before, preferenceSnapshot())
-        assertSeed("original", 1)
-    }
 
     private fun seed(value: String, id: Int) {
         val sql = database.openHelper.writableDatabase

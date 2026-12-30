@@ -1,6 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.player
 
-import com.github.tvbox.osc.mobile.data.HawkKeys
+import com.github.tvbox.osc.mobile.data.PrefsKeys
 import com.github.tvbox.osc.mobile.data.SubtitlePrefs
 
 import com.github.tvbox.osc.mobile.ui.AppToast
@@ -46,10 +46,10 @@ import com.github.tvbox.osc.player.danmu.DanmuStateListener
 import com.github.tvbox.osc.subtitle.widget.SimpleSubtitleView
 import com.github.tvbox.osc.event.RefreshEvent
 import com.github.tvbox.osc.util.DanmuHelper
-import com.github.tvbox.osc.util.HawkConfig
+import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.MD5
 import com.github.tvbox.osc.util.PlayerHelper
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -125,12 +125,12 @@ class PlayerSession(context: Context) {
     private var audioModeOverridden = false
     /**
      * 最低码率视轨锁定：新集/新片起播默认锁最低轨，用户手动选视轨后解锁。
-     * 只存会话内存、不落 Hawk，手动选择不带到下一集；同集重载（软硬解/DV/换解析/
+     * 只存会话内存、不落 Prefs，手动选择不带到下一集；同集重载（软硬解/DV/换解析/
      * 换线路/直播刷新）按集标识保留解锁，切集/换片标识变化自动重新锁定。
      */
     private var manualVideoTrackUnlocked = false
     private var manualVideoTrackEpisodeKey: String? = null
-    /** 同集重载恢复精确手动目标轨；只存会话内存，不落 Hawk。 */
+    /** 同集重载恢复精确手动目标轨；只存会话内存，不落 Prefs。 */
     private var manualVideoTrackDescriptor:
         xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.ManualVideoTrackDescriptor? = null
     private var subtitleColorValue = android.graphics.Color.WHITE
@@ -210,9 +210,9 @@ class PlayerSession(context: Context) {
         private set
     var playState by mutableIntStateOf(VideoView.STATE_IDLE)
         private set
-    var speed by mutableFloatStateOf(if (PlaybackPrefs.rememberSpeed) Hawk.get<Float>(HawkConfig.PLAY_SPEED, 1f) else 1f)
+    var speed by mutableFloatStateOf(if (PlaybackPrefs.rememberSpeed) Prefs.get<Float>(PrefsConfig.PLAY_SPEED, 1f) else 1f)
         private set
-    var scale by mutableIntStateOf(Hawk.get<Int>(HawkConfig.PLAY_SCALE, 0))
+    var scale by mutableIntStateOf(Prefs.get<Int>(PrefsConfig.PLAY_SCALE, 0))
         private set
     val engine: Int = 2
     /** 当前地址的解析器名，空 = 直连 */
@@ -319,7 +319,7 @@ class PlayerSession(context: Context) {
         private set
     var nextLyric by mutableStateOf("")
         private set
-    var backgroundPlayback by mutableStateOf(Hawk.get<Boolean>(HawkKeys.BG_PLAY, false))
+    var backgroundPlayback by mutableStateOf(Prefs.get<Boolean>(PrefsKeys.BG_PLAY, false))
         private set
     var sleepMinutes by mutableIntStateOf(0)
         private set
@@ -333,18 +333,18 @@ class PlayerSession(context: Context) {
         private set
     var boostActive by mutableStateOf(false)
         private set
-    var osdTime by mutableStateOf(Hawk.get<Boolean>(HawkKeys.OSD_TIME, true))
+    var osdTime by mutableStateOf(Prefs.get<Boolean>(PrefsKeys.OSD_TIME, true))
         private set
-    var osdSpeed by mutableStateOf(Hawk.get<Boolean>(HawkKeys.OSD_SPEED, true))
+    var osdSpeed by mutableStateOf(Prefs.get<Boolean>(PrefsKeys.OSD_SPEED, true))
         private set
-    var osdProgress by mutableStateOf(Hawk.get<Boolean>(HawkKeys.OSD_PROGRESS, true))
+    var osdProgress by mutableStateOf(Prefs.get<Boolean>(PrefsKeys.OSD_PROGRESS, true))
         private set
-    var osdTitle by mutableStateOf(Hawk.get<Boolean>(HawkKeys.OSD_TITLE, true))
+    var osdTitle by mutableStateOf(Prefs.get<Boolean>(PrefsKeys.OSD_TITLE, true))
         private set
-    var osdFontSize by mutableIntStateOf(Hawk.get<Int>(HawkKeys.OSD_FONT, 12))
+    var osdFontSize by mutableIntStateOf(Prefs.get<Int>(PrefsKeys.OSD_FONT, 12))
         private set
     /** 0 总是显示，1 仅非全屏，2 总是隐藏 */
-    var bottomProgress by mutableIntStateOf(Hawk.get<Int>(HawkKeys.BOTTOM_PROGRESS, 0))
+    var bottomProgress by mutableIntStateOf(Prefs.get<Int>(PrefsKeys.BOTTOM_PROGRESS, 0))
         private set
     private var sleepTask: Runnable = Runnable { }
     private var introApplied = false
@@ -440,7 +440,7 @@ class PlayerSession(context: Context) {
     private var meteredHinted = false
 
     /** 弹幕时延，毫秒；正值提前，负值延后 */
-    var danmakuOffsetMs by mutableLongStateOf(Hawk.get<Long>(HawkKeys.DANMAKU_OFFSET, 0L))
+    var danmakuOffsetMs by mutableLongStateOf(Prefs.get<Long>(PrefsKeys.DANMAKU_OFFSET, 0L))
         private set
 
     init {
@@ -720,16 +720,16 @@ class PlayerSession(context: Context) {
         introApplied = false
         outroStopped = false
         val key = skipKey(request.title)
-        skipIntro = Hawk.get<Int>(HawkKeys.skipIntro(key), 0)
-        skipOutro = Hawk.get<Int>(HawkKeys.skipOutro(key), 0)
+        skipIntro = Prefs.get<Int>(PrefsKeys.skipIntro(key), 0)
+        skipOutro = Prefs.get<Int>(PrefsKeys.skipOutro(key), 0)
         if (skipIntro == 0 && skipOutro == 0) {
             // 旧版按「剧名 · 集名」存
             val episodeKey = request.title.ifBlank { request.url }
-            skipIntro = Hawk.get<Int>(HawkKeys.skipIntro(episodeKey), 0)
-            skipOutro = Hawk.get<Int>(HawkKeys.skipOutro(episodeKey), 0)
+            skipIntro = Prefs.get<Int>(PrefsKeys.skipIntro(episodeKey), 0)
+            skipOutro = Prefs.get<Int>(PrefsKeys.skipOutro(episodeKey), 0)
         }
         repeat = runCatching {
-            RepeatMode.valueOf(Hawk.get<String>(HawkKeys.PLAY_REPEAT, RepeatMode.Order.name))
+            RepeatMode.valueOf(Prefs.get<String>(PrefsKeys.PLAY_REPEAT, RepeatMode.Order.name))
         }.getOrDefault(RepeatMode.Order)
         kickTicker()
         // 切集/换片标题变了，后台通知立刻跟上（服务没在跑时是空操作）
@@ -906,7 +906,7 @@ class PlayerSession(context: Context) {
 
     fun updateSpeed(value: Float) {
         speed = value
-        Hawk.put(HawkConfig.PLAY_SPEED, value)
+        Prefs.put(PrefsConfig.PLAY_SPEED, value)
         applyPlaybackSpeed()
         BackgroundPlaybackService.refreshIfActive(this)
     }
@@ -918,7 +918,7 @@ class PlayerSession(context: Context) {
     /** 画面比例走 doikki 的 scale 类型 */
     fun updateScale(type: Int) {
         scale = type
-        Hawk.put(HawkConfig.PLAY_SCALE, type)
+        Prefs.put(PrefsConfig.PLAY_SCALE, type)
         videoView.setScreenScaleType(type)
         syncVideoSize()
     }
@@ -1114,7 +1114,7 @@ class PlayerSession(context: Context) {
         danmakuStroke = stroke
     }
 
-    /** 松手提交：这才写 Hawk 持久化；引擎值已实时生效，无需再应用 */
+    /** 松手提交：这才写 Prefs 持久化；引擎值已实时生效，无需再应用 */
     fun commitDanmakuSettings(lines: Int, scale: Float, speed: Float, alpha: Float, stroke: Int) {
         DanmuHelper.setMaxLine(lines)
         DanmuHelper.setSizeScale(scale)
@@ -1175,7 +1175,7 @@ class PlayerSession(context: Context) {
 
     fun setDanmakuOffset(ms: Long) {
         danmakuOffsetMs = ms.coerceIn(-7_200_000L, 7_200_000L)
-        Hawk.put(HawkKeys.DANMAKU_OFFSET, danmakuOffsetMs)
+        Prefs.put(PrefsKeys.DANMAKU_OFFSET, danmakuOffsetMs)
         danmuController?.setTimeOffset(danmakuOffsetMs)
         message = if (danmakuOffsetMs == 0L) "弹幕时延已重置" else "弹幕时延：${formatDanmakuOffset(danmakuOffsetMs)}"
     }
@@ -1826,8 +1826,8 @@ class PlayerSession(context: Context) {
         skipOutro = outroSeconds.coerceIn(0, 600)
         val key = skipKey(title)
         if (key.isNotBlank()) {
-            Hawk.put(HawkKeys.skipIntro(key), skipIntro)
-            Hawk.put(HawkKeys.skipOutro(key), skipOutro)
+            Prefs.put(PrefsKeys.skipIntro(key), skipIntro)
+            Prefs.put(PrefsKeys.skipOutro(key), skipOutro)
         }
         // 改完重判一次：片头还没过就跳过去，片尾已经在区间里算触发过
         introApplied = false
@@ -1837,7 +1837,7 @@ class PlayerSession(context: Context) {
 
     fun updateRepeat(mode: RepeatMode) {
         repeat = mode
-        Hawk.put(HawkKeys.PLAY_REPEAT, mode.name)
+        Prefs.put(PrefsKeys.PLAY_REPEAT, mode.name)
     }
 
     fun updateLongPressSpeed(value: Float) {
@@ -1855,20 +1855,20 @@ class PlayerSession(context: Context) {
     }
 
     fun setOsd(time: Boolean? = null, speed: Boolean? = null, progress: Boolean? = null, title: Boolean? = null) {
-        time?.let { osdTime = it; Hawk.put(HawkKeys.OSD_TIME, it) }
-        speed?.let { osdSpeed = it; Hawk.put(HawkKeys.OSD_SPEED, it) }
-        progress?.let { osdProgress = it; Hawk.put(HawkKeys.OSD_PROGRESS, it) }
-        title?.let { osdTitle = it; Hawk.put(HawkKeys.OSD_TITLE, it) }
+        time?.let { osdTime = it; Prefs.put(PrefsKeys.OSD_TIME, it) }
+        speed?.let { osdSpeed = it; Prefs.put(PrefsKeys.OSD_SPEED, it) }
+        progress?.let { osdProgress = it; Prefs.put(PrefsKeys.OSD_PROGRESS, it) }
+        title?.let { osdTitle = it; Prefs.put(PrefsKeys.OSD_TITLE, it) }
     }
 
     fun updateOsdFontSize(size: Int) {
         osdFontSize = size.coerceIn(8, 24)
-        Hawk.put(HawkKeys.OSD_FONT, osdFontSize)
+        Prefs.put(PrefsKeys.OSD_FONT, osdFontSize)
     }
 
     fun updateBottomProgress(mode: Int) {
         bottomProgress = mode.coerceIn(0, 2)
-        Hawk.put(HawkKeys.BOTTOM_PROGRESS, bottomProgress)
+        Prefs.put(PrefsKeys.BOTTOM_PROGRESS, bottomProgress)
     }
 
     /**
@@ -2037,7 +2037,7 @@ class PlayerSession(context: Context) {
             player is ExoPlayer -> builder
                 .append("，音频解码 ").append(player.describeAudioDecodeMode())
                 .append("，视频解码 ")
-                .append(Hawk.get(ExoPlayer.VIDEO_DECODE_KEY, 0).let {
+                .append(Prefs.get(ExoPlayer.VIDEO_DECODE_KEY, 0).let {
                     when (it) {
                         xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.HARDWARE -> "硬解"
                         xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE -> "软解"

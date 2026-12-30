@@ -10,9 +10,8 @@ import com.github.tvbox.osc.cache.CacheManager
 import com.github.tvbox.osc.data.AppDataManager
 import com.github.tvbox.osc.mobile.BuildConfig
 import com.github.tvbox.osc.mobile.ui.local.LocalConfigImporter
-import com.github.tvbox.osc.util.HawkGsonConverter
 import com.github.tvbox.osc.util.LocalConfigSources
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -293,7 +292,7 @@ object LocalBackupManager {
     }
 
     private fun snapshotPreferences(store: BackupStore): PreferenceValues =
-        (store.preferenceNames() + setOf("Hawk2", "crypto.KEY_256")).associateWith { name ->
+        (store.preferenceNames() + Prefs.NAME).associateWith { name ->
             store.preferences(name).all.mapNotNull { (key, value) ->
                 if (value == null) null else key to if (value is Set<*>) value.toSet() else value
             }.toMap()
@@ -574,10 +573,10 @@ internal class BackupStore(
                         file.name.endsWith(".xml.bak") -> file.name.removeSuffix(".xml.bak")
                         else -> null
                     }
-                }.toSet() + setOf("Hawk2", "crypto.KEY_256", "audio_track_prefs")
+                }.toSet() + setOf(Prefs.NAME, "audio_track_prefs")
             }, { name -> app.getSharedPreferences(name, Context.MODE_PRIVATE) }, app.filesDir,
                 File(Environment.getExternalStorageDirectory(), LocalConfigSources.SCRIPT_DIRECTORY), {
-                    Hawk.init(app).setConverter(HawkGsonConverter()).build()
+                    Prefs.init(app)
                 },
                 localConfigsDir = app.getExternalFilesDir(null)?.let { File(it, LOCAL_CONFIG_GROUP) },
                 snapshotLinkedPackages = { target -> runBlocking { LocalConfigImporter(app).snapshotLinkedPackages(target) } })

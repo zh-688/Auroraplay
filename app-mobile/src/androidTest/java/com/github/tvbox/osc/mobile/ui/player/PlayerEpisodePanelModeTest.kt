@@ -20,7 +20,7 @@ import com.github.tvbox.osc.mobile.data.Episode
 import com.github.tvbox.osc.mobile.data.PlaySource
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.ThemeConfig
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -35,8 +35,8 @@ class PlayerEpisodePanelModeTest {
     private val picks = mutableListOf<Int>()
     private val current = mutableStateOf(0)
 
-    @Before fun resetMode() { previous = Hawk.get<String?>(key, null); Hawk.delete(key) }
-    @After fun restoreMode() { previous?.let { Hawk.put(key, it) } ?: Hawk.delete(key) }
+    @Before fun resetMode() { previous = Prefs.get<String?>(key, null); Prefs.delete(key) }
+    @After fun restoreMode() { previous?.let { Prefs.put(key, it) } ?: Prefs.delete(key) }
 
     private fun show(episodes: List<Episode>, player: Boolean = true) {
         compose.setContent {
@@ -80,7 +80,7 @@ class PlayerEpisodePanelModeTest {
 
     @Test fun currentEpisodeIsVisibleAcrossPagesSortsAndReopening() {
         current.value = 377
-        Hawk.put(key, "SOURCE")
+        Prefs.put(key, "SOURCE")
         show((1..420).map { Episode("原始片名 $it", it.toString()) })
         compose.onNodeWithText("原始片名 378").assertIsDisplayed()
         compose.onNodeWithText("351-400").assertIsDisplayed()

@@ -9,10 +9,9 @@ import com.github.tvbox.osc.data.AppDataManager;
 import com.github.tvbox.osc.server.ControlManager;
 import com.github.tvbox.osc.util.AppManager;
 import com.github.tvbox.osc.util.DiagnosticLogger;
-import com.github.tvbox.osc.util.HawkConfig;
-import com.github.tvbox.osc.util.HawkGsonConverter;
+import com.github.tvbox.osc.util.PrefsConfig;
 import com.github.tvbox.osc.util.OkGoHelper;
-import com.orhanobut.hawk.Hawk;
+import com.github.tvbox.osc.util.Prefs;
 import com.github.catvod.crawler.JsLoader;
 
 /**
@@ -51,22 +50,21 @@ public class App extends Application {
     protected void onClientCreate() {
     }
 
-    /** Clients may start independent background work once Hawk is available. */
+    /** Clients may start independent background work once Prefs is available. */
     protected void onPreferencesReady() {
     }
 
     private void initParams() {
-        // Hawk
-        // 自带转换器与 Gson 2.11+ 不兼容（集合读回全空），换 HawkGsonConverter
-        Hawk.init(this).setConverter(new HawkGsonConverter()).build();
-        Hawk.put(HawkConfig.DEBUG_OPEN, false);
-        if (!Hawk.contains(HawkConfig.PLAY_TYPE)) {
-            Hawk.put(HawkConfig.PLAY_TYPE, 2);
-        } else if (Hawk.get(HawkConfig.PLAY_TYPE, 2) == 0) {
-            Hawk.put(HawkConfig.PLAY_TYPE, 2);
+        // 自有设置存储，须在任何 Prefs 读之前初始化
+        Prefs.init(this);
+        Prefs.put(PrefsConfig.DEBUG_OPEN, false);
+        if (!Prefs.contains(PrefsConfig.PLAY_TYPE)) {
+            Prefs.put(PrefsConfig.PLAY_TYPE, 2);
+        } else if (Prefs.get(PrefsConfig.PLAY_TYPE, 2) == 0) {
+            Prefs.put(PrefsConfig.PLAY_TYPE, 2);
         }
         // 详细运行日志默认关闭：排查爬虫源 / 接口问题时用户自己去「设置 → 日志与诊断」打开
-        if (!Hawk.contains(HawkConfig.DIAGNOSTIC_LOG_VERBOSE)) Hawk.put(HawkConfig.DIAGNOSTIC_LOG_VERBOSE, false);
+        if (!Prefs.contains(PrefsConfig.DIAGNOSTIC_LOG_VERBOSE)) Prefs.put(PrefsConfig.DIAGNOSTIC_LOG_VERBOSE, false);
     }
 
     public static App getInstance() {

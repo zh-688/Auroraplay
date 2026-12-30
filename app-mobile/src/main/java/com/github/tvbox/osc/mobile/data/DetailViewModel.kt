@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -46,9 +46,9 @@ class DetailViewModel : ViewModel() {
     private val pushRedirects = LinkedHashSet<String>()
 
     private fun savedEpisodeMode(): EpisodeDisplayMode {
-        val saved = Hawk.get<String?>(EPISODE_DISPLAY_MODE_KEY, null)
+        val saved = Prefs.get<String?>(EPISODE_DISPLAY_MODE_KEY, null)
         return EpisodeDisplayMode.entries.firstOrNull { it.name == saved }
-            ?: if (Hawk.get(HawkKeys.DETAIL_EPISODE_GRID, true)) EpisodeDisplayMode.SHORT else EpisodeDisplayMode.SOURCE
+            ?: if (Prefs.get(PrefsKeys.DETAIL_EPISODE_GRID, true)) EpisodeDisplayMode.SHORT else EpisodeDisplayMode.SOURCE
     }
 
     private val _state = MutableStateFlow(DetailUiState(episodeDisplayMode = savedEpisodeMode()))
@@ -574,7 +574,7 @@ class DetailViewModel : ViewModel() {
     fun toggleEpisodeLayout() {
         val state = _state.value
         val next = state.episodeDisplayMode.next()
-        Hawk.put(EPISODE_DISPLAY_MODE_KEY, next.name)
+        Prefs.put(EPISODE_DISPLAY_MODE_KEY, next.name)
         _state.update { it.copy(episodeDisplayMode = next) }
     }
 
@@ -990,4 +990,4 @@ class DetailViewModel : ViewModel() {
 
 }
 
-private const val EPISODE_DISPLAY_MODE_KEY = HawkKeys.DETAIL_EPISODE_DISPLAY_MODE
+private const val EPISODE_DISPLAY_MODE_KEY = PrefsKeys.DETAIL_EPISODE_DISPLAY_MODE

@@ -1,7 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
 import com.github.tvbox.osc.api.DanmakuApi
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -14,12 +14,12 @@ internal object LogvarSources {
     private const val KEY = "mobile_logvar_sources"
 
     fun load(): List<LogvarSource> = decode(
-        Hawk.get<String?>(KEY, null),
+        Prefs.get<String?>(KEY, null),
         DanmakuApi.getCustomDanmakuBaseUrl(),
     )
 
     fun save(sources: List<LogvarSource>) {
-        Hawk.put(KEY, encode(sources))
+        Prefs.put(KEY, encode(sources))
         // 自动匹配仍使用第一个自定义接口，手动搜索可多选整个列表。
         DanmakuApi.setCustomApi(sources.firstOrNull()?.url.orEmpty())
     }

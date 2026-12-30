@@ -1,6 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 
 /** 免责声明条款：首启同意页与设置页弹窗共用一份文案 */
 object Disclaimer {
@@ -25,7 +25,7 @@ object Disclaimer {
 
     private const val KEY_VERSION = "disclaimerAcceptedVersion"
 
-    fun isAccepted(): Boolean = Hawk.get(KEY_VERSION, 0) >= VERSION
+    fun isAccepted(): Boolean = Prefs.get(KEY_VERSION, 0) >= VERSION
 
-    fun accept() = Hawk.put(KEY_VERSION, VERSION)
+    fun accept() = Prefs.put(KEY_VERSION, VERSION)
 }

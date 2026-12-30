@@ -57,8 +57,6 @@
 -keep class com.google.gson.** { *; }
 # XStream 按注解+反射解析 XML 源，转换器注册带反射，整包保留
 -keep class com.thoughtworks.xstream.** { *; }
-# Hawk 内部走 Gson 反射存取
--keep class com.orhanobut.hawk.** { *; }
 # QuickJS 宿主：JNI + @Function 反射扫描
 -keep class com.whl.quickjs.** { *; }
 # jar 源常直接借宿主库解析：jsoup、编码探测整包保名不收缩，
@@ -70,7 +68,7 @@
 
 # ---------------------------------------------------------------------------
 # 二、反射序列化模型：Gson/XStream 按字段名填值。字段与无参构造保留、
-# 类本身不参与合并优化；方法仍可收缩。mobile 宽字段规则保留作 Hawk/备份
+# 类本身不参与合并优化；方法仍可收缩。mobile 宽字段规则保留作 Prefs/备份
 # JSON 的兜底（只保字段，不保类，UI 类照常收缩优化）。
 # ---------------------------------------------------------------------------
 -keep class com.github.tvbox.osc.bean.AbsJson { <fields>; <init>(...); }
@@ -87,10 +85,10 @@
 -keep class com.github.tvbox.osc.bean.VodInfo$* { <fields>; <init>(...); }
 -keep class com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperHistoryItem { <fields>; <init>(...); }
 -keep class com.github.tvbox.osc.mobile.data.LocalScriptSourceStore$Record { <fields>; <init>(...); }
-# mobile 内部类改名，但字段名全保：Gson/Hawk/备份 JSON 按字段名存取，
+# mobile 内部类改名，但字段名全保：Gson/Prefs/备份 JSON 按字段名存取，
 # 改字段名会让旧存档静默读空；只保字段不保类/方法，混淆收益基本不损。
 -keepclassmembers class com.github.tvbox.osc.mobile.** { <fields>; }
-# 枚举常量名全保：设置以枚举 name 落盘（如 EpisodeDisplayMode.name 存 Hawk、
+# 枚举常量名全保：设置以枚举 name 落盘（如 EpisodeDisplayMode.name 存 Prefs、
 # 读回按 name 匹配），改名会让已存设置静默回默认。
 -keepclassmembers enum * { <fields>; }
 # Serializable 字段名保（bean/cache 类名已在宿主面整包保名，这里兜底内部类）

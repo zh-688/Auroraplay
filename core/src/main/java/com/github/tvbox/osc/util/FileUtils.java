@@ -10,7 +10,7 @@ import com.github.tvbox.osc.base.App;
 import com.github.tvbox.osc.server.ControlManager;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import com.orhanobut.hawk.Hawk;
+import com.github.tvbox.osc.util.Prefs;
 
 import org.json.JSONObject;
 
@@ -369,7 +369,7 @@ public class FileUtils {
             LOG.i("echo-loadModule "+name);
             Matcher m = URL_JOIN.matcher(name);
             if (m.find()) {
-                if (!Hawk.get(HawkConfig.DEBUG_OPEN, false)) {
+                if (!Prefs.get(PrefsConfig.DEBUG_OPEN, false)) {
                     String cache = getCache(MD5.encode(name));
                     rel= cache;
                     if (StringUtils.isEmpty(cache)) {

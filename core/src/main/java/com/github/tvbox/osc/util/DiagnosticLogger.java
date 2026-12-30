@@ -11,7 +11,7 @@ import android.os.Process;
 
 import androidx.core.content.FileProvider;
 
-import com.orhanobut.hawk.Hawk;
+import com.github.tvbox.osc.util.Prefs;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -151,21 +151,21 @@ public final class DiagnosticLogger {
 
     // ---------------------------------------------------------------- 运行日志（开关控制）
 
-    // verbose 开关内存缓存：LOG.trace/PyLog 每条日志都查一次，Hawk 每次读都要解密反序列化；
-    // -1 未读过，首次读 Hawk 后缓存，设置页切换走 setVerboseEnabled 同步更新。
+    // verbose 开关内存缓存：LOG.trace/PyLog 每条日志都查一次，避免每条日志都查偏好文件；
+    // -1 未读过，首次读 Prefs 后缓存，设置页切换走 setVerboseEnabled 同步更新。
     private static volatile int verboseCache = -1;
 
     public static boolean isVerboseEnabled() {
         int cached = verboseCache;
         if (cached >= 0) return cached == 1;
-        boolean enabled = Hawk.get(HawkConfig.DIAGNOSTIC_LOG_VERBOSE, false);
+        boolean enabled = Prefs.get(PrefsConfig.DIAGNOSTIC_LOG_VERBOSE, false);
         verboseCache = enabled ? 1 : 0;
         return enabled;
     }
 
     public static void setVerboseEnabled(boolean enabled) {
         verboseCache = enabled ? 1 : 0;
-        Hawk.put(HawkConfig.DIAGNOSTIC_LOG_VERBOSE, enabled);
+        Prefs.put(PrefsConfig.DIAGNOSTIC_LOG_VERBOSE, enabled);
     }
 
     // 日志分类：总开关打开后按类过滤，默认只开常用三类（播放/网络/站源），界面/其他需要时再开。
@@ -188,7 +188,7 @@ public final class DiagnosticLogger {
     public static int categoryMask() {
         int cached = categoryMaskCache;
         if (cached >= 0) return cached;
-        int mask = Hawk.get(HawkConfig.DIAGNOSTIC_LOG_CATEGORIES, DEFAULT_CATEGORY_MASK);
+        int mask = Prefs.get(PrefsConfig.DIAGNOSTIC_LOG_CATEGORIES, DEFAULT_CATEGORY_MASK);
         categoryMaskCache = mask;
         return mask;
     }
@@ -201,7 +201,7 @@ public final class DiagnosticLogger {
         int mask = categoryMask();
         mask = enabled ? mask | (1 << category) : mask & ~(1 << category);
         categoryMaskCache = mask;
-        Hawk.put(HawkConfig.DIAGNOSTIC_LOG_CATEGORIES, mask);
+        Prefs.put(PrefsConfig.DIAGNOSTIC_LOG_CATEGORIES, mask);
     }
 
     /** 按标签和内容归类：站源流程标签最明确，其次看关键词，认不出的进其他 */
@@ -232,11 +232,11 @@ public final class DiagnosticLogger {
     }
 
     public static boolean isFloatingOverlayEnabled() {
-        return Hawk.get(HawkConfig.DIAGNOSTIC_LOG_FLOATING_OVERLAY, false);
+        return Prefs.get(PrefsConfig.DIAGNOSTIC_LOG_FLOATING_OVERLAY, false);
     }
 
     public static void setFloatingOverlayEnabled(boolean enabled) {
-        Hawk.put(HawkConfig.DIAGNOSTIC_LOG_FLOATING_OVERLAY, enabled);
+        Prefs.put(PrefsConfig.DIAGNOSTIC_LOG_FLOATING_OVERLAY, enabled);
     }
 
     /** 注册后立即收到一次当前快照，不用等下一条新日志才看到内容 */

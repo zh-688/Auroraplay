@@ -1,6 +1,6 @@
 package com.github.tvbox.osc.mobile.data
 
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -20,7 +20,7 @@ enum class HomeTopAction(val key: String, val label: String) {
 /**
  * 首页右上角按钮的顺序与显隐（主题与外观 → 首页右上角里配）。
  * 默认顺序即原三图标 + 自定义站源在最右，全部显示；改动走 StateFlow，
- * 首页顶栏与设置页同读一份，改完立即生效。整 Hawk 备份自动带上。
+ * 首页顶栏与设置页同读一份，改完立即生效。整 Prefs 备份自动带上。
  */
 object HomeTopBarPrefs {
     private val _order = MutableStateFlow(loadOrder())
@@ -37,7 +37,7 @@ object HomeTopBarPrefs {
         val next = if (visible) _hidden.value - action else _hidden.value + action
         if (next == _hidden.value) return
         _hidden.value = next
-        Hawk.put(HawkKeys.HOME_TOP_BAR_HIDDEN, next.joinToString(",") { it.key })
+        Prefs.put(PrefsKeys.HOME_TOP_BAR_HIDDEN, next.joinToString(",") { it.key })
     }
 
     /** 与相邻项交换位置；[delta] -1 上移、+1 下移，越界不动。 */
@@ -48,14 +48,14 @@ object HomeTopBarPrefs {
         if (index < 0 || target !in current.indices) return
         current[index] = current[target].also { current[target] = current[index] }
         _order.value = current
-        Hawk.put(HawkKeys.HOME_TOP_BAR_ORDER, current.joinToString(",") { it.key })
+        Prefs.put(PrefsKeys.HOME_TOP_BAR_ORDER, current.joinToString(",") { it.key })
     }
 
     fun reset() {
         _order.value = HomeTopAction.entries.toList()
         _hidden.value = emptySet()
-        Hawk.put(HawkKeys.HOME_TOP_BAR_ORDER, _order.value.joinToString(",") { it.key })
-        Hawk.put(HawkKeys.HOME_TOP_BAR_HIDDEN, "")
+        Prefs.put(PrefsKeys.HOME_TOP_BAR_ORDER, _order.value.joinToString(",") { it.key })
+        Prefs.put(PrefsKeys.HOME_TOP_BAR_HIDDEN, "")
     }
 
     fun summary(): String {
@@ -64,7 +64,7 @@ object HomeTopBarPrefs {
     }
 
     private fun loadOrder(): List<HomeTopAction> {
-        val saved = Hawk.get<String>(HawkKeys.HOME_TOP_BAR_ORDER, "")
+        val saved = Prefs.get<String>(PrefsKeys.HOME_TOP_BAR_ORDER, "")
             .orEmpty()
             .split(",")
             .mapNotNull { HomeTopAction.fromKey(it.trim()) }
@@ -74,7 +74,7 @@ object HomeTopBarPrefs {
     }
 
     private fun loadHidden(): Set<HomeTopAction> =
-        Hawk.get<String>(HawkKeys.HOME_TOP_BAR_HIDDEN, "")
+        Prefs.get<String>(PrefsKeys.HOME_TOP_BAR_HIDDEN, "")
             .orEmpty()
             .split(",")
             .mapNotNull { HomeTopAction.fromKey(it.trim()) }
@@ -90,7 +90,7 @@ object DialogGlassPrefs {
     const val DEFAULT_ALPHA = 0.82f
 
     private val _alpha = MutableStateFlow(
-        (Hawk.get<Float>(HawkKeys.DIALOG_GLASS_ALPHA, DEFAULT_ALPHA) ?: DEFAULT_ALPHA)
+        (Prefs.get<Float>(PrefsKeys.DIALOG_GLASS_ALPHA, DEFAULT_ALPHA) ?: DEFAULT_ALPHA)
             .coerceIn(0f, 1f),
     )
     val alpha: StateFlow<Float> = _alpha
@@ -99,7 +99,7 @@ object DialogGlassPrefs {
         val next = value.coerceIn(0f, 1f)
         if (next == _alpha.value) return
         _alpha.value = next
-        Hawk.put(HawkKeys.DIALOG_GLASS_ALPHA, next)
+        Prefs.put(PrefsKeys.DIALOG_GLASS_ALPHA, next)
     }
 
     fun reset() = set(DEFAULT_ALPHA)
@@ -118,34 +118,34 @@ object DialogGlassPrefs {
 object UiAlphaPrefs {
     const val DEFAULT_SCALE = 1f
 
-    private val _cardScale = MutableStateFlow(load(HawkKeys.UI_CARD_ALPHA))
+    private val _cardScale = MutableStateFlow(load(PrefsKeys.UI_CARD_ALPHA))
     val cardScale: StateFlow<Float> = _cardScale
 
-    private val _navScale = MutableStateFlow(load(HawkKeys.UI_NAV_ALPHA))
+    private val _navScale = MutableStateFlow(load(PrefsKeys.UI_NAV_ALPHA))
     val navScale: StateFlow<Float> = _navScale
 
-    private val _buttonScale = MutableStateFlow(load(HawkKeys.UI_BUTTON_ALPHA))
+    private val _buttonScale = MutableStateFlow(load(PrefsKeys.UI_BUTTON_ALPHA))
     val buttonScale: StateFlow<Float> = _buttonScale
 
     fun setCardScale(value: Float) {
         val next = value.coerceIn(0f, 2f)
         if (next == _cardScale.value) return
         _cardScale.value = next
-        Hawk.put(HawkKeys.UI_CARD_ALPHA, next)
+        Prefs.put(PrefsKeys.UI_CARD_ALPHA, next)
     }
 
     fun setNavScale(value: Float) {
         val next = value.coerceIn(0f, 2f)
         if (next == _navScale.value) return
         _navScale.value = next
-        Hawk.put(HawkKeys.UI_NAV_ALPHA, next)
+        Prefs.put(PrefsKeys.UI_NAV_ALPHA, next)
     }
 
     fun setButtonScale(value: Float) {
         val next = value.coerceIn(0f, 2f)
         if (next == _buttonScale.value) return
         _buttonScale.value = next
-        Hawk.put(HawkKeys.UI_BUTTON_ALPHA, next)
+        Prefs.put(PrefsKeys.UI_BUTTON_ALPHA, next)
     }
 
     fun reset() {
@@ -155,5 +155,5 @@ object UiAlphaPrefs {
     }
 
     private fun load(key: String): Float =
-        (Hawk.get<Float>(key, DEFAULT_SCALE) ?: DEFAULT_SCALE).coerceIn(0f, 2f)
+        (Prefs.get<Float>(key, DEFAULT_SCALE) ?: DEFAULT_SCALE).coerceIn(0f, 2f)
 }

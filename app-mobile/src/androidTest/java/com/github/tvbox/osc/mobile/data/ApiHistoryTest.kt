@@ -5,8 +5,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
 import com.github.tvbox.osc.data.AppDataManager
-import com.github.tvbox.osc.util.HawkConfig
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.PrefsConfig
+import com.github.tvbox.osc.util.Prefs
 import java.util.UUID
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -22,8 +22,8 @@ class ApiHistoryTest {
         val a = "https://example.test/$id/a"
         val b = "https://example.test/$id/b"
         val dao = AppDataManager.get().vodRecordDao
-        val oldApi = Hawk.get<String?>(HawkConfig.API_URL, null)
-        val oldMerge = Hawk.get<Boolean?>(HawkConfig.HISTORY_MERGE, null)
+        val oldApi = Prefs.get<String?>(PrefsConfig.API_URL, null)
+        val oldMerge = Prefs.get<Boolean?>(PrefsConfig.HISTORY_MERGE, null)
         lateinit var vm: LibraryViewModel
         val main = InstrumentationRegistry.getInstrumentation()
         fun save(name: String, position: Long, source: String = "shared-site") {
@@ -34,17 +34,17 @@ class ApiHistoryTest {
             })
         }
         fun select(api: String) = main.runOnMainSync {
-            Hawk.put(HawkConfig.API_URL, api)
+            Prefs.put(PrefsConfig.API_URL, api)
             vm.loadHistory()
         }
         fun history(count: Int) = runBlocking {
             withTimeout(5_000) { vm.state.first { !it.historyLoading && it.history.size == count }.history }
         }
         try {
-            Hawk.put(HawkConfig.HISTORY_MERGE, true)
-            Hawk.put(HawkConfig.API_URL, a)
+            Prefs.put(PrefsConfig.HISTORY_MERGE, true)
+            Prefs.put(PrefsConfig.API_URL, a)
             save("同名影片", 10_000)
-            Hawk.put(HawkConfig.API_URL, b)
+            Prefs.put(PrefsConfig.API_URL, b)
             save("同名影片", 25_000)
             save("另一部影片", 3_000, "second-site")
             main.runOnMainSync { vm = LibraryViewModel() }
@@ -70,8 +70,8 @@ class ApiHistoryTest {
             main.runOnMainSync { vm.viewModelScope.cancel() }
             dao.deleteAll(a)
             dao.deleteAll(b)
-            if (oldApi == null) Hawk.delete(HawkConfig.API_URL) else Hawk.put(HawkConfig.API_URL, oldApi)
-            if (oldMerge == null) Hawk.delete(HawkConfig.HISTORY_MERGE) else Hawk.put(HawkConfig.HISTORY_MERGE, oldMerge)
+            if (oldApi == null) Prefs.delete(PrefsConfig.API_URL) else Prefs.put(PrefsConfig.API_URL, oldApi)
+            if (oldMerge == null) Prefs.delete(PrefsConfig.HISTORY_MERGE) else Prefs.put(PrefsConfig.HISTORY_MERGE, oldMerge)
         }
     }
 }

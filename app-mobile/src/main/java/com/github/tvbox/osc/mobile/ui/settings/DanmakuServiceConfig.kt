@@ -1,6 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 
 /**
  * 壳子弹幕服务地址（设置页 → 弹幕 → 弹幕服务），配置键为 danmaku_shell_base。
@@ -12,10 +12,10 @@ object DanmakuServiceConfig {
 
     /** 壳子弹幕服务地址（弹幕搜索 /detail /dm） */
     var danmakuShellBase: String
-        get() = Hawk.get(KEY_DANMAKU_SHELL_BASE, "").trim()
+        get() = Prefs.get(KEY_DANMAKU_SHELL_BASE, "").trim()
         set(value) {
             val normalized = value.trim().trimEnd('/')
-            if (normalized.isEmpty()) Hawk.delete(KEY_DANMAKU_SHELL_BASE) else Hawk.put(KEY_DANMAKU_SHELL_BASE, normalized)
+            if (normalized.isEmpty()) Prefs.delete(KEY_DANMAKU_SHELL_BASE) else Prefs.put(KEY_DANMAKU_SHELL_BASE, normalized)
         }
 
     val danmakuShellAvailable: Boolean get() = danmakuShellBase.isNotEmpty()

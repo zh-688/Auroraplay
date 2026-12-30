@@ -13,7 +13,7 @@ import com.github.tvbox.osc.util.SSL.SSLSocketFactoryCompat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.orhanobut.hawk.Hawk;
+import com.github.tvbox.osc.util.Prefs;
 
 import java.io.File;
 import java.net.InetAddress;
@@ -157,7 +157,7 @@ public class OkGoHelper {
     public static Map<String, String> myHosts = null;
 
     public static String getDohUrl(int type) {
-        String json=Hawk.get(HawkConfig.DOH_JSON,"");
+        String json=Prefs.get(PrefsConfig.DOH_JSON,"");
         if(json.isEmpty())json=dnsConfigJson;
         JsonArray jsonArray = JsonParser.parseString(json).getAsJsonArray();
         if (type >= 1 && type < dnsHttpsList.size()) {
@@ -169,7 +169,7 @@ public class OkGoHelper {
 
     public static void setDnsList() {
         dnsHttpsList.clear();
-        String json=Hawk.get(HawkConfig.DOH_JSON,"");
+        String json=Prefs.get(PrefsConfig.DOH_JSON,"");
         if(json.isEmpty())json=dnsConfigJson;
         JsonArray jsonArray = JsonParser.parseString(json).getAsJsonArray();
         dnsHttpsList.add("关闭");
@@ -178,7 +178,7 @@ public class OkGoHelper {
             String name = dnsConfig.has("name") ? dnsConfig.get("name").getAsString() : "Unknown Name";
             dnsHttpsList.add(name);
         }
-        if(Hawk.get(HawkConfig.DOH_URL, 0)+1>dnsHttpsList.size())Hawk.put(HawkConfig.DOH_URL, 0);
+        if(Prefs.get(PrefsConfig.DOH_URL, 0)+1>dnsHttpsList.size())Prefs.put(PrefsConfig.DOH_URL, 0);
         myHosts = ApiConfig.get().getMyHost();
     }
 
@@ -198,16 +198,16 @@ public class OkGoHelper {
     }
 
     static void initDnsOverHttps() {
-        Integer dohSelector=Hawk.get(HawkConfig.DOH_URL, 0);
+        Integer dohSelector=Prefs.get(PrefsConfig.DOH_URL, 0);
         JsonArray ips=null;
         try {
             dnsHttpsList.clear();
             dnsHttpsList.add("关闭");
-            String json=Hawk.get(HawkConfig.DOH_JSON,"");
+            String json=Prefs.get(PrefsConfig.DOH_JSON,"");
             if(json.isEmpty())json=dnsConfigJson;
             JsonArray jsonArray = JsonParser.parseString(json).getAsJsonArray();
             if(dohSelector>jsonArray.size()) {
-                Hawk.put(HawkConfig.DOH_URL, 0);
+                Prefs.put(PrefsConfig.DOH_URL, 0);
                 dohSelector = 0;
             }
             for (int i = 0; i < jsonArray.size(); i++) {
@@ -237,7 +237,7 @@ public class OkGoHelper {
             builder.cache(new Cache(new File(App.getInstance().getCacheDir().getAbsolutePath(), "dohcache"), 100 * 1024 * 1024));
         }
         OkHttpClient dohClient = builder.build();
-        String dohUrl = getDohUrl(Hawk.get(HawkConfig.DOH_URL, 0));
+        String dohUrl = getDohUrl(Prefs.get(PrefsConfig.DOH_URL, 0));
 //        if (!dohUrl.isEmpty()) is_doh = true;
 //        LOG.i("echo-initDnsOverHttps dohUrl:"+dohUrl);
 //        LOG.i("echo-initDnsOverHttps ips:"+ips);
@@ -333,7 +333,7 @@ public class OkGoHelper {
     }
 
     public static void reloadDns() {
-        // 还没建过就不用为改设置提前建：下次首次取用时按新 Hawk 值建即可。
+        // 还没建过就不用为改设置提前建：下次首次取用时按新 Prefs 值建即可。
         // reset 放类锁外，理由同 setProxyList（防与 OkHttp.client() 互等）
         synchronized (OkGoHelper.class) {
             if (clientsBuilt) buildClients();
@@ -501,7 +501,7 @@ public class OkGoHelper {
 
     /** 调试日志开关打开时记录方法/地址/状态码/耗时;关闭时直通,不再依赖 OkGo 的日志拦截器。 */
     private static Interceptor debugLoggingInterceptor(String tag) {
-        boolean debug = Hawk.get(HawkConfig.DEBUG_OPEN, false);
+        boolean debug = Prefs.get(PrefsConfig.DEBUG_OPEN, false);
         return chain -> {
             if (!debug) return chain.proceed(chain.request());
             long startedAt = System.currentTimeMillis();

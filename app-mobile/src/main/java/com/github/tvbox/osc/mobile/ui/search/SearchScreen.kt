@@ -13,7 +13,7 @@ import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
-import com.github.tvbox.osc.mobile.data.HawkKeys
+import com.github.tvbox.osc.mobile.data.PrefsKeys
 
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import androidx.compose.animation.animateColorAsState
@@ -122,7 +122,7 @@ import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.data.visibleSources
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 
 /** 搜索页尺寸与首页海报网格同一档：边距 16 / 间距 12；列表卡圆角基准 12（随圆角风格缩放） */
 private val SafeSpace = 16.dp
@@ -165,8 +165,8 @@ fun SearchScreen(
             }
         }
     }
-    // 横屏左右/上下布局状态提升到页面层，顶栏切换后结果区立刻生效（不再各读各的 Hawk）
-    var sideBySide by remember { mutableStateOf(Hawk.get(HawkKeys.SEARCH_SIDE_BY_SIDE, false)) }
+    // 横屏左右/上下布局状态提升到页面层，顶栏切换后结果区立刻生效（不再各读各的 Prefs）
+    var sideBySide by remember { mutableStateOf(Prefs.get(PrefsKeys.SEARCH_SIDE_BY_SIDE, false)) }
     var confirmClearHistory by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -205,7 +205,7 @@ fun SearchScreen(
                 sideBySide = sideBySide,
                 onToggleSideBySide = {
                     sideBySide = !sideBySide
-                    Hawk.put(HawkKeys.SEARCH_SIDE_BY_SIDE, sideBySide)
+                    Prefs.put(PrefsKeys.SEARCH_SIDE_BY_SIDE, sideBySide)
                 },
             )
             Box(Modifier.fillMaxSize()) {

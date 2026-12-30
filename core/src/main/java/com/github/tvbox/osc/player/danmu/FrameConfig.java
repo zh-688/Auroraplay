@@ -5,7 +5,7 @@ import android.graphics.Typeface;
 import com.github.tvbox.osc.util.DanmuHelper;
 
 /**
- * 逐帧引擎的显示参数快照。设置变化时整体换一份，绘制和测量阶段只读它，不碰 Hawk。
+ * 逐帧引擎的显示参数快照。设置变化时整体换一份，绘制和测量阶段只读它，不碰 Prefs。
  */
 final class FrameConfig {
     final int maxLines;

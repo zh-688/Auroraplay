@@ -8,7 +8,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.mobile.data.executeCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -80,7 +80,7 @@ data class WallpaperState(
 
 /**
  * 壁纸服务：管理类型、效果、历史与持久化；
- * 状态走 StateFlow，Hawk 持久化。
+ * 状态走 StateFlow，Prefs 持久化。
  */
 object WallpaperStore {
     private const val KEY_ENABLED = "wallpaperEnabled"
@@ -117,7 +117,7 @@ object WallpaperStore {
     val state: StateFlow<WallpaperState> = _state.asStateFlow()
 
     private fun load(): WallpaperState {
-        val colorsJson = Hawk.get<String>(KEY_GRADIENT_COLORS, "") ?: ""
+        val colorsJson = Prefs.get<String>(KEY_GRADIENT_COLORS, "") ?: ""
         val colors = runCatching {
             val list = gson.fromJson<List<Long>>(
                 colorsJson,
@@ -126,7 +126,7 @@ object WallpaperStore {
             )
             if (list.isNullOrEmpty()) null else list.map { Color(it.toInt()) }
         }.getOrNull()
-        val historyJson = Hawk.get<String>(KEY_HISTORY, "") ?: ""
+        val historyJson = Prefs.get<String>(KEY_HISTORY, "") ?: ""
         val history = runCatching {
             gson.fromJson<List<WallpaperHistoryItem>>(
                 historyJson,
@@ -141,29 +141,29 @@ object WallpaperStore {
             if (items.size <= MAX_HISTORY) items
             else {
                 val keepPaths = setOf(
-                    Hawk.get<String>(KEY_LOCAL_PATH, "") ?: "",
-                    Hawk.get<String>(KEY_CACHED_PATH, "") ?: "",
+                    Prefs.get<String>(KEY_LOCAL_PATH, "") ?: "",
+                    Prefs.get<String>(KEY_CACHED_PATH, "") ?: "",
                 )
                 items.drop(MAX_HISTORY).forEach { deleteHistoryFile(it, keepPaths) }
                 items.take(MAX_HISTORY)
             }
         }
         return WallpaperState(
-            enabled = Hawk.get<Boolean>(KEY_ENABLED, false) ?: false,
-            type = WallpaperType.fromValue(Hawk.get<Int>(KEY_TYPE, 0) ?: 0),
-            localPath = Hawk.get<String>(KEY_LOCAL_PATH, "") ?: "",
-            networkUrl = Hawk.get<String>(KEY_NETWORK_URL, "") ?: "",
-            cachedNetworkPath = Hawk.get<String>(KEY_CACHED_PATH, "") ?: "",
+            enabled = Prefs.get<Boolean>(KEY_ENABLED, false) ?: false,
+            type = WallpaperType.fromValue(Prefs.get<Int>(KEY_TYPE, 0) ?: 0),
+            localPath = Prefs.get<String>(KEY_LOCAL_PATH, "") ?: "",
+            networkUrl = Prefs.get<String>(KEY_NETWORK_URL, "") ?: "",
+            cachedNetworkPath = Prefs.get<String>(KEY_CACHED_PATH, "") ?: "",
             gradientColors = colors ?: listOf(
                 Color(0xFF6366F1), Color(0xFF8B5CF6), Color(0xFFEC4899),
             ),
             gradientDirection = GradientDirection.fromValue(
-                Hawk.get<Int>(KEY_GRADIENT_DIRECTION, 0) ?: 0,
+                Prefs.get<Int>(KEY_GRADIENT_DIRECTION, 0) ?: 0,
             ),
-            opacity = Hawk.get<Float>(KEY_OPACITY, 1.0f) ?: 1.0f,
-            blur = Hawk.get<Float>(KEY_BLUR, 0.0f) ?: 0.0f,
-            darkOverlay = Hawk.get<Float>(KEY_DARK_OVERLAY, 0.0f) ?: 0.0f,
-            textMode = Hawk.get<Int>(KEY_TEXT_MODE, 0) ?: 0,
+            opacity = Prefs.get<Float>(KEY_OPACITY, 1.0f) ?: 1.0f,
+            blur = Prefs.get<Float>(KEY_BLUR, 0.0f) ?: 0.0f,
+            darkOverlay = Prefs.get<Float>(KEY_DARK_OVERLAY, 0.0f) ?: 0.0f,
+            textMode = Prefs.get<Int>(KEY_TEXT_MODE, 0) ?: 0,
             history = history,
         )
     }
@@ -172,46 +172,46 @@ object WallpaperStore {
         _state.value = transform(_state.value)
     }
 
-    // ──────── 设置项（全部落 Hawk） ────────
+    // ──────── 设置项（全部落 Prefs） ────────
 
     fun setEnabled(value: Boolean) {
         update { it.copy(enabled = value) }
-        Hawk.put(KEY_ENABLED, value)
+        Prefs.put(KEY_ENABLED, value)
     }
 
     fun setType(value: WallpaperType) {
         update { it.copy(type = value) }
-        Hawk.put(KEY_TYPE, value.value)
+        Prefs.put(KEY_TYPE, value.value)
     }
 
     fun setTextMode(value: Int) {
         update { it.copy(textMode = value) }
-        Hawk.put(KEY_TEXT_MODE, value)
+        Prefs.put(KEY_TEXT_MODE, value)
     }
 
     fun setOpacity(value: Float) {
         update { it.copy(opacity = value) }
-        Hawk.put(KEY_OPACITY, value)
+        Prefs.put(KEY_OPACITY, value)
     }
 
     fun setBlur(value: Float) {
         update { it.copy(blur = value) }
-        Hawk.put(KEY_BLUR, value)
+        Prefs.put(KEY_BLUR, value)
     }
 
     fun setDarkOverlay(value: Float) {
         update { it.copy(darkOverlay = value) }
-        Hawk.put(KEY_DARK_OVERLAY, value)
+        Prefs.put(KEY_DARK_OVERLAY, value)
     }
 
     fun setGradientColors(colors: List<Color>) {
         update { it.copy(gradientColors = colors) }
-        Hawk.put(KEY_GRADIENT_COLORS, gson.toJson(colors.map { it.toArgbLong() }))
+        Prefs.put(KEY_GRADIENT_COLORS, gson.toJson(colors.map { it.toArgbLong() }))
     }
 
     fun setGradientDirection(direction: GradientDirection) {
         update { it.copy(gradientDirection = direction) }
-        Hawk.put(KEY_GRADIENT_DIRECTION, direction.value)
+        Prefs.put(KEY_GRADIENT_DIRECTION, direction.value)
     }
 
     /**
@@ -272,7 +272,7 @@ object WallpaperStore {
     /** 直接采用缓存目录内已有文件（历史切换同路径） */
     private fun applyLocalPath(path: String) {
         update { it.copy(localPath = path) }
-        Hawk.put(KEY_LOCAL_PATH, path)
+        Prefs.put(KEY_LOCAL_PATH, path)
         addToHistory(
             WallpaperHistoryItem(
                 id = md5(path),
@@ -286,7 +286,7 @@ object WallpaperStore {
     /** 清除本地壁纸 */
     fun resetLocalPath() {
         update { it.copy(localPath = "") }
-        Hawk.put(KEY_LOCAL_PATH, "")
+        Prefs.put(KEY_LOCAL_PATH, "")
     }
 
     /** 清除网络壁纸 */
@@ -294,8 +294,8 @@ object WallpaperStore {
         downloadSeq.incrementAndGet()
         activeDownloadCall?.cancel()
         update { it.copy(networkUrl = "", cachedNetworkPath = "") }
-        Hawk.put(KEY_NETWORK_URL, "")
-        Hawk.put(KEY_CACHED_PATH, "")
+        Prefs.put(KEY_NETWORK_URL, "")
+        Prefs.put(KEY_CACHED_PATH, "")
     }
 
     /** 设置网络壁纸 URL 并缓存：换图先清旧缓存路径，下载期间在线加载新图，不拿旧图冒充 */
@@ -306,20 +306,20 @@ object WallpaperStore {
             activeDownloadCall?.cancel()
             if (url.isEmpty()) {
                 update { it.copy(networkUrl = "", cachedNetworkPath = "") }
-                Hawk.put(KEY_NETWORK_URL, "")
-                Hawk.put(KEY_CACHED_PATH, "")
+                Prefs.put(KEY_NETWORK_URL, "")
+                Prefs.put(KEY_CACHED_PATH, "")
                 return@withContext
             }
             update { it.copy(networkUrl = url, cachedNetworkPath = "") }
-            Hawk.put(KEY_NETWORK_URL, url)
-            Hawk.put(KEY_CACHED_PATH, "")
+            Prefs.put(KEY_NETWORK_URL, url)
+            Prefs.put(KEY_CACHED_PATH, "")
 
             val id = md5(url)
             val existing = _state.value.history.firstOrNull { it.id == id }
             if (existing != null && File(existing.path).exists()) {
                 if (seq != downloadSeq.get()) return@withContext
                 update { it.copy(cachedNetworkPath = existing.path, isDownloading = false) }
-                Hawk.put(KEY_CACHED_PATH, existing.path)
+                Prefs.put(KEY_CACHED_PATH, existing.path)
                 return@withContext
             }
             downloadAndCache(context, url, name, seq)
@@ -365,7 +365,7 @@ object WallpaperStore {
                     }
                     if (seq != downloadSeq.get()) return@executeCancellable
                     update { it.copy(cachedNetworkPath = file.absolutePath) }
-                    Hawk.put(KEY_CACHED_PATH, file.absolutePath)
+                    Prefs.put(KEY_CACHED_PATH, file.absolutePath)
                     addToHistory(
                         WallpaperHistoryItem(
                             id = id,
@@ -433,11 +433,11 @@ object WallpaperStore {
         setType(item.typeName)
         if (item.typeName == WallpaperType.LOCAL) {
             update { it.copy(localPath = item.path) }
-            Hawk.put(KEY_LOCAL_PATH, item.path)
+            Prefs.put(KEY_LOCAL_PATH, item.path)
         } else {
             update { it.copy(networkUrl = item.originalUrl ?: "", cachedNetworkPath = item.path) }
-            Hawk.put(KEY_NETWORK_URL, item.originalUrl ?: "")
-            Hawk.put(KEY_CACHED_PATH, item.path)
+            Prefs.put(KEY_NETWORK_URL, item.originalUrl ?: "")
+            Prefs.put(KEY_CACHED_PATH, item.path)
         }
         val current = _state.value.history.toMutableList()
         current.removeAll { it.id == item.id }
@@ -463,7 +463,7 @@ object WallpaperStore {
     /**
      * 删历史项在 wallpaper_cache 里的文件（本地/网络都删）。
      * 当前正在用的本地路径/网络缓存路径不删，免得删历史把当前壁纸删没；
-     * keepPaths 供 load() 时 state 还没建好、只能从 Hawk 读当前路径用。
+     * keepPaths 供 load() 时 state 还没建好、只能从 Prefs 读当前路径用。
      */
     private fun deleteHistoryFile(
         item: WallpaperHistoryItem,
@@ -476,7 +476,7 @@ object WallpaperStore {
     }
 
     private fun saveHistory(history: List<WallpaperHistoryItem>) {
-        Hawk.put(KEY_HISTORY, gson.toJson(history))
+        Prefs.put(KEY_HISTORY, gson.toJson(history))
     }
 
     /** 重置为默认 */
@@ -498,9 +498,9 @@ object WallpaperStore {
                 textMode = 0,
             )
         }
-        Hawk.put(KEY_LOCAL_PATH, "")
-        Hawk.put(KEY_NETWORK_URL, "")
-        Hawk.put(KEY_CACHED_PATH, "")
+        Prefs.put(KEY_LOCAL_PATH, "")
+        Prefs.put(KEY_NETWORK_URL, "")
+        Prefs.put(KEY_CACHED_PATH, "")
         setGradientColors(listOf(Color(0xFF6366F1), Color(0xFF8B5CF6), Color(0xFFEC4899)))
         setGradientDirection(GradientDirection.TOP_TO_BOTTOM)
         setOpacity(1.0f)

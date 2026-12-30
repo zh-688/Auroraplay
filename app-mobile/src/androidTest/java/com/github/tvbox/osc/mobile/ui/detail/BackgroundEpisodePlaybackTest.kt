@@ -18,15 +18,15 @@ import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.bean.SourceBean
 import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
-import com.github.tvbox.osc.mobile.data.HawkKeys
+import com.github.tvbox.osc.mobile.data.PrefsKeys
 import com.github.tvbox.osc.mobile.data.PlaybackHistory
 import com.github.tvbox.osc.mobile.data.DetailViewModel
 import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.ui.player.BackgroundPlaybackService
 import com.github.tvbox.osc.mobile.ui.player.PlayerSession
-import com.github.tvbox.osc.util.HawkConfig
+import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.viewmodel.SourceViewModel
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -64,20 +64,20 @@ class BackgroundEpisodePlaybackTest {
         sourceKey = "background-episode-test-${server.port}"
         instrumentation.runOnMainSync {
             mapOf(
-                HawkKeys.BG_PLAY to true,
+                PrefsKeys.BG_PLAY to true,
                 "mobile_auto_play" to false,
-                HawkKeys.AUTO_NEXT to true,
+                PrefsKeys.AUTO_NEXT to true,
                 "mobile_auto_pip" to false,
-                HawkKeys.AUTO_FULLSCREEN to false,
-                HawkKeys.RESUME_PROGRESS to false,
+                PrefsKeys.AUTO_FULLSCREEN to false,
+                PrefsKeys.RESUME_PROGRESS to false,
                 "mobile_remember_speed" to false,
                 "mobile_play_repeat" to "Order",
-                HawkConfig.PLAY_SPEED to 1f,
-                HawkConfig.PLAY_TYPE to 2,
-                HawkConfig.HISTORY_MERGE to false,
+                PrefsConfig.PLAY_SPEED to 1f,
+                PrefsConfig.PLAY_TYPE to 2,
+                PrefsConfig.HISTORY_MERGE to false,
             ).forEach { (key, value) ->
-                previousPreferences[key] = Hawk.get<Any?>(key, null)
-                Hawk.put(key, value)
+                previousPreferences[key] = Prefs.get<Any?>(key, null)
+                Prefs.put(key, value)
             }
             val field = ApiConfig::class.java.getDeclaredField("sourceBeanList").apply { isAccessible = true }
             @Suppress("UNCHECKED_CAST")
@@ -130,7 +130,7 @@ class BackgroundEpisodePlaybackTest {
             if (::sources.isInitialized) sources.remove(sourceKey)
             if (::sourceKey.isInitialized) SourceViewModel.clearSortCache(sourceKey)
             previousPreferences.forEach { (key, value) ->
-                if (value == null) Hawk.delete(key) else Hawk.put(key, value)
+                if (value == null) Prefs.delete(key) else Prefs.put(key, value)
             }
         }
         if (::sourceKey.isInitialized) {
@@ -160,14 +160,14 @@ class BackgroundEpisodePlaybackTest {
     }
 
     @Test fun identicalSourceAndMediaUrlResumeOnlyWithinTheOriginalInterface() {
-        val original = Hawk.get<String?>(HawkConfig.API_URL, null)
+        val original = Prefs.get<String?>(PrefsConfig.API_URL, null)
         val apiA = RoomDataManger.currentHistoryApi()
         val apiB = "https://example.test/$sourceKey"
         val item = VodItem("show", "后台测试剧", "", "", 2026, "电视剧", "", sourceKey, "")
         fun open(api: String) {
             instrumentation.runOnMainSync {
                 activePlayer()?.stopForSwitch()
-                Hawk.put(HawkConfig.API_URL, api)
+                Prefs.put(PrefsConfig.API_URL, api)
                 vm.open(item, "后台切集测试", {}, { throw AssertionError(it) }, requestedAutoplay = true)
             }
             await("Did not play the fixture under $api") {
@@ -177,7 +177,7 @@ class BackgroundEpisodePlaybackTest {
         }
         try {
             instrumentation.runOnMainSync {
-                Hawk.put(HawkKeys.RESUME_PROGRESS, true)
+                Prefs.put(PrefsKeys.RESUME_PROGRESS, true)
                 checkNotNull(activePlayer()).seekTo(15_000L)
             }
             await("First interface did not seek") { activePlayer()!!.videoView.currentPosition >= 15_000L }
@@ -188,7 +188,7 @@ class BackgroundEpisodePlaybackTest {
             open(apiA)
             await("Returning to the first interface lost its progress") { activePlayer()!!.videoView.currentPosition >= 15_000L }
         } finally {
-            if (original == null) Hawk.delete(HawkConfig.API_URL) else Hawk.put(HawkConfig.API_URL, original)
+            if (original == null) Prefs.delete(PrefsConfig.API_URL) else Prefs.put(PrefsConfig.API_URL, original)
             com.github.tvbox.osc.data.AppDataManager.get().vodRecordDao.deleteAll(apiB)
         }
     }
@@ -320,7 +320,7 @@ class BackgroundEpisodePlaybackTest {
 
     @Test fun reopeningAfterReorderUsesEpisodeNameAndRoomPosition() {
         instrumentation.runOnMainSync {
-            Hawk.put(HawkKeys.RESUME_PROGRESS, true)
+            Prefs.put(PrefsKeys.RESUME_PROGRESS, true)
             checkNotNull(activePlayer()).seekTo(13_000L)
         }
         await("Seek failed") { activePlayer()!!.videoView.currentPosition >= 13_000L }

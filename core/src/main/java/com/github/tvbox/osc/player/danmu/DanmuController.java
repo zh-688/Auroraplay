@@ -23,7 +23,7 @@ public interface DanmuController {
 
     void applyStyleSettings();
 
-    /** 滑条拖动时的实时预览，不读不写 Hawk */
+    /** 滑条拖动时的实时预览，不读不写 Prefs */
     void applyLiveSettings(int maxLine, float speed, float alpha, float scale, int stroke, int margin);
 
     /** 开关弹幕，返回切换后的状态 */

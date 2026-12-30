@@ -2,7 +2,7 @@ package com.github.tvbox.osc.mobile.data
 
 import android.app.Application
 import android.content.Context
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import com.undcover.freedom.pyramid.PythonLoader
 import org.json.JSONObject
 import java.io.File
@@ -38,10 +38,10 @@ object OnlineSubtitles {
         }
     }
 
-    fun enabled(source: Source): Boolean = Hawk.get(HawkKeys.subtitleSource(source.key), true) ?: true
+    fun enabled(source: Source): Boolean = Prefs.get(PrefsKeys.subtitleSource(source.key), true) ?: true
 
     fun setEnabled(source: Source, on: Boolean) {
-        Hawk.put(HawkKeys.subtitleSource(source.key), on)
+        Prefs.put(PrefsKeys.subtitleSource(source.key), on)
     }
 
     private fun sourceFile(context: Context, source: Source): File {
@@ -108,7 +108,7 @@ object OnlineSubtitles {
     private const val MAX_SAVED_EPISODES = 200
 
     private fun loadChoiceRoot(): JSONObject =
-        runCatching { JSONObject(Hawk.get(HawkKeys.ONLINE_SUBTITLE_CHOICE, "{}")) }
+        runCatching { JSONObject(Prefs.get(PrefsKeys.ONLINE_SUBTITLE_CHOICE, "{}")) }
             .getOrDefault(JSONObject())
 
     fun savedChoice(episodeKey: String): SavedChoice? {
@@ -159,7 +159,7 @@ object OnlineSubtitles {
             val victim = oldestKey ?: break
             root.remove(victim)
         }
-        Hawk.put(HawkKeys.ONLINE_SUBTITLE_CHOICE, root.toString())
+        Prefs.put(PrefsKeys.ONLINE_SUBTITLE_CHOICE, root.toString())
     }
 
     fun clearChoice(episodeKey: String) {
@@ -167,7 +167,7 @@ object OnlineSubtitles {
         val root = loadChoiceRoot()
         if (root.has(episodeKey)) {
             root.remove(episodeKey)
-            Hawk.put(HawkKeys.ONLINE_SUBTITLE_CHOICE, root.toString())
+            Prefs.put(PrefsKeys.ONLINE_SUBTITLE_CHOICE, root.toString())
         }
     }
 

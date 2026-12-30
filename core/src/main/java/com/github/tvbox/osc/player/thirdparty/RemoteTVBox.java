@@ -3,10 +3,10 @@ package com.github.tvbox.osc.player.thirdparty;
 import android.app.Activity;
 import android.text.TextUtils;
 
-import com.github.tvbox.osc.util.HawkConfig;
+import com.github.tvbox.osc.util.PrefsConfig;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.OkGoHelper;
-import com.orhanobut.hawk.Hawk;
+import com.github.tvbox.osc.util.Prefs;
 
 import java.io.IOException;
 import java.net.URLEncoder;
@@ -64,7 +64,7 @@ public class RemoteTVBox {
     }
 
     public static String getAvalible() {
-        return Hawk.get(HawkConfig.REMOTE_TVBOX, null);
+        return Prefs.get(PrefsConfig.REMOTE_TVBOX, null);
     }
 
     public static String getAvalibleActionUrl() {

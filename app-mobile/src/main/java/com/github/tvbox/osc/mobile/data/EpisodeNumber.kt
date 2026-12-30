@@ -1,6 +1,6 @@
 package com.github.tvbox.osc.mobile.data
 
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 
 /**
  * 集号归一化。弹幕匹配、格子标签统一从这里取，不再各写一套正则。
@@ -9,16 +9,16 @@ import com.orhanobut.hawk.Hawk
  */
 object EpisodeNumber {
 
-    /** 开关内存状态：每格标签/每次解析都读，不能每次走 Hawk 反序列化 */
+    /** 开关内存状态：每格标签/每次解析都读，不能每格都查偏好文件 */
     @Volatile
     private var matchEnabledCache: Boolean? = null
 
     /** 集号匹配总开关，默认开；关时 [parse] 一律返回 null，调用方退回原始集名。设置页改开关走这里，立即生效 */
     var matchEnabled: Boolean
-        get() = matchEnabledCache ?: Hawk.get(HawkKeys.EPISODE_MATCH, true).also { matchEnabledCache = it }
+        get() = matchEnabledCache ?: Prefs.get(PrefsKeys.EPISODE_MATCH, true).also { matchEnabledCache = it }
         set(value) {
             matchEnabledCache = value
-            Hawk.put(HawkKeys.EPISODE_MATCH, value)
+            Prefs.put(PrefsKeys.EPISODE_MATCH, value)
         }
 
     /** 预处理：先摘掉分辨率/体积/编码/年份这些数字，再找集号 */

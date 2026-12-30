@@ -1,13 +1,8 @@
 package com.github.tvbox.osc.mobile.data.backup
 
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.SharedPreferences
-import android.util.Base64
-import com.facebook.android.crypto.keychain.AndroidConceal
-import com.facebook.android.crypto.keychain.SharedPrefsBackedKeyChain
-import com.facebook.crypto.CryptoConfig
-import com.facebook.crypto.Entity
+import com.github.tvbox.osc.util.Prefs
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
@@ -52,6 +47,8 @@ internal fun decodePreferences(json: JSONObject): PreferenceValues {
         if (name.isBlank() || name.length > 240 || name.any { it == '/' || it == '\\' || it.isISOControl() } || name == "." || name == "..") {
             throw IOException("备份中的偏好设置名称无效")
         }
+        // 旧版备份的 Hawk 加密设置与密钥不迁移：跳过这两组，其余照常恢复，不崩。
+        if (name == "Hawk2" || name == "crypto.KEY_256") return@forEach
         val entries = json.getJSONObject(name)
         total += entries.length()
         if (total > 100_000) throw IOException("备份中的设置项过多")
@@ -73,9 +70,6 @@ internal fun decodePreferences(json: JSONObject): PreferenceValues {
             }
         }
     }
-    if (!result.containsKey("Hawk2") || !result.containsKey("crypto.KEY_256")) {
-        throw IOException("备份缺少设置数据或加密密钥")
-    }
     return result
 }
 
@@ -95,70 +89,59 @@ internal fun replacePreferences(preferences: SharedPreferences, entries: Map<Str
     return editor.commit()
 }
 
-/** 只在内存副本中解密和更新迁移后的路径，不切换正在运行的 Hawk 实例。 */
+/** 只在内存副本中更新迁移后的路径，不切换正在运行的 Prefs 实例。 */
 internal fun relocatePreferences(context: Context, values: PreferenceValues, paths: Map<String, String>, configPaths: Map<String, String> = emptyMap()): PreferenceValues {
     val replacements = paths.filter { (old, new) -> old != new }.toList()
     val configReplacements = configPaths.filter { (old, new) -> old != new }.toList()
     val timePrefix = "total_watched_ms:"
+    var restored = values
     val watchTimes = values["watch_time"]
-    val restored = if (watchTimes != null && configReplacements.isNotEmpty()) {
-        values + ("watch_time" to watchTimes.mapKeys { (key, _) ->
+    if (watchTimes != null && configReplacements.isNotEmpty()) {
+        restored = restored + ("watch_time" to watchTimes.mapKeys { (key, _) ->
             if (key.startsWith(timePrefix)) timePrefix + relocateConfigAddress(key.removePrefix(timePrefix), configReplacements) else key
         })
-    } else values
-    if (restored["Hawk2"].isNullOrEmpty()) return restored
-    val memory = restored.mapValues { MemoryPreferences(it.value) }.toMutableMap()
-    val isolatedContext = object : ContextWrapper(context) {
-        override fun getApplicationContext(): Context = this
-        override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = memory.getOrPut(name) { MemoryPreferences(emptyMap()) }
     }
-    val crypto = AndroidConceal.get().createDefaultCrypto(SharedPrefsBackedKeyChain(isolatedContext, CryptoConfig.KEY_256))
-    val wasEncrypted = !values["crypto.KEY_256"].isNullOrEmpty()
-    val canEncrypt = crypto.isAvailable
-    if (wasEncrypted && !canEncrypt) throw IOException("当前设备无法读取此备份的加密设置")
+    val prefs = restored[Prefs.NAME] ?: return restored
+    if (replacements.isEmpty() && configReplacements.isEmpty()) return restored
     val pathKeys = listOf("wallpaperLocalPath", "wallpaperCachedNetworkPath", "wallpaperHistory", "danmu_font", "koreplay_local_script_sources")
     val configKeys = setOf("api_url", "api_history", "api_line_list", "api_line_source")
-    for ((key, value) in values.getValue("Hawk2")) {
-        val raw = value as? String ?: throw IOException("备份中的加密设置格式无效")
-        val delimiter = raw.indexOf('@')
-        if (delimiter < 0 || !raw.substring(0, delimiter).matches(Regex("[^#@]*#[^#@]*#[0-3]V"))) {
-            throw IOException("备份中的加密设置格式无效")
-        }
-        val payload = Base64.decode(raw.substring(delimiter + 1), Base64.DEFAULT)
-        val original = String(if (wasEncrypted) crypto.decrypt(payload, Entity.create(key)) else payload, Charsets.UTF_8)
-        // 只解析 JSON 语法，不根据备份中的类名加载或实例化类型。
-        val parsed = JsonParser.parseString(original)
-        var adjusted = original
+    val adjustedPrefs = prefs.mapValues { (key, value) ->
+        if (value !is String) return@mapValues value
+        var adjusted = value
         if (key in pathKeys) replacements.forEach { (old, new) ->
             adjusted = adjusted.replace("$old/", "$new/").replace(old.replace("/", "\\/") + "\\/", new.replace("/", "\\/") + "\\/")
         }
         // Only addresses under the managed package root move. User-managed clan paths and
-        // remote subscriptions remain unchanged, including inside encrypted line lists.
+        // remote subscriptions remain unchanged, including inside line lists.
         if (key in configKeys && configReplacements.isNotEmpty()) {
-            val relocated = relocateConfigJson(parsed, configReplacements, key)
-            if (relocated != parsed) adjusted = relocated.toString()
+            adjusted = relocateConfigValue(adjusted, configReplacements, key)
         }
-        if (adjusted != original || wasEncrypted != canEncrypt) {
-            val bytes = adjusted.toByteArray(Charsets.UTF_8)
-            val encoded = Base64.encodeToString(if (canEncrypt) crypto.encrypt(bytes, Entity.create(key)) else bytes, Base64.NO_WRAP)
-            memory.getValue("Hawk2").edit().putString(key, raw.substring(0, delimiter + 1) + encoded).commit()
-        }
+        adjusted
     }
-    return memory.mapValues { (_, prefs) -> prefs.snapshot() }
+    return restored + (Prefs.NAME to adjustedPrefs)
 }
 
-/** Lists can be Hawk collections or a JSON document stored as a Hawk string. */
+/** Prefs 集合值是带标记的 JSON 字符串；普通字符串直接按地址迁移。 */
+private fun relocateConfigValue(value: String, replacements: List<Pair<String, String>>, field: String): String {
+    val jsonStart = value.indexOfFirst { it == '[' || it == '{' }
+    if (jsonStart < 0) return relocateConfigAddress(value, replacements)
+    val parsed = runCatching { JsonParser.parseString(value.substring(jsonStart)) }.getOrNull()
+        ?: return relocateConfigAddress(value, replacements)
+    val relocated = relocateConfigJson(parsed, replacements, field)
+    return if (relocated == parsed) value else value.substring(0, jsonStart) + relocated.toString()
+}
+
 private fun relocateConfigJson(value: JsonElement, replacements: List<Pair<String, String>>, field: String, depth: Int = 0): JsonElement = when {
     depth > 64 -> throw IOException("备份中的配置设置层级过深")
     value.isJsonArray -> JsonArray().apply { value.asJsonArray.forEach { add(relocateConfigJson(it, replacements, field, depth + 1)) } }
     value.isJsonPrimitive && value.asJsonPrimitive.isString -> {
         val text = value.asString
         val relocated = when (field) {
-                "api_line_list" -> {
-                    val split = text.indexOf('\t')
-                    if (split < 0) relocateConfigAddress(text, replacements)
-                    else text.substring(0, split + 1) + relocateConfigAddress(text.substring(split + 1), replacements)
-                }
+            "api_line_list" -> {
+                val split = text.indexOf('\t')
+                if (split < 0) relocateConfigAddress(text, replacements)
+                else text.substring(0, split + 1) + relocateConfigAddress(text.substring(split + 1), replacements)
+            }
             else -> relocateConfigAddress(text, replacements)
         }
         if (relocated == text) value else JsonPrimitive(relocated)
@@ -169,38 +152,4 @@ private fun relocateConfigJson(value: JsonElement, replacements: List<Pair<Strin
 internal fun relocateConfigAddress(value: String, replacements: List<Pair<String, String>>): String {
     val replacement = replacements.firstOrNull { (old, _) -> value.startsWith("$old/") } ?: return value
     return replacement.second + value.removePrefix(replacement.first)
-}
-
-private class MemoryPreferences(initial: Map<String, Any>) : SharedPreferences {
-    private val values = initial.toMutableMap()
-    fun snapshot(): Map<String, Any> = values.toMap()
-    override fun getAll(): MutableMap<String, *> = values.toMutableMap()
-    override fun contains(key: String?) = values.containsKey(key)
-    override fun getString(key: String?, defValue: String?) = values[key] as? String ?: defValue
-    @Suppress("UNCHECKED_CAST")
-    override fun getStringSet(key: String?, defValues: MutableSet<String>?) = (values[key] as? Set<String>)?.toMutableSet() ?: defValues
-    override fun getInt(key: String?, defValue: Int) = values[key] as? Int ?: defValue
-    override fun getLong(key: String?, defValue: Long) = values[key] as? Long ?: defValue
-    override fun getFloat(key: String?, defValue: Float) = values[key] as? Float ?: defValue
-    override fun getBoolean(key: String?, defValue: Boolean) = values[key] as? Boolean ?: defValue
-    override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
-    override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
-    override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
-        private val pending = linkedMapOf<String, Any?>()
-        private var clear = false
-        override fun putString(key: String?, value: String?) = apply { pending[requireNotNull(key)] = value }
-        override fun putStringSet(key: String?, values: MutableSet<String>?) = apply { pending[requireNotNull(key)] = values?.toSet() }
-        override fun putInt(key: String?, value: Int) = apply { pending[requireNotNull(key)] = value }
-        override fun putLong(key: String?, value: Long) = apply { pending[requireNotNull(key)] = value }
-        override fun putFloat(key: String?, value: Float) = apply { pending[requireNotNull(key)] = value }
-        override fun putBoolean(key: String?, value: Boolean) = apply { pending[requireNotNull(key)] = value }
-        override fun remove(key: String?) = apply { pending[requireNotNull(key)] = null }
-        override fun clear() = apply { clear = true }
-        override fun commit(): Boolean {
-            if (clear) values.clear()
-            pending.forEach { (key, value) -> if (value == null) values.remove(key) else values[key] = value }
-            return true
-        }
-        override fun apply() { commit() }
-    }
 }

@@ -68,7 +68,7 @@ import com.github.tvbox.osc.mobile.ui.theme.ThemeCodec
 import com.github.tvbox.osc.mobile.ui.theme.ThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.ThemeMode
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.io.File
@@ -475,7 +475,7 @@ class NavigationAppearanceTest {
         NavigationItem("ext:missing", "未安装扩展", Icons.Outlined.StarBorder, available = false, unavailableReason = "需要安装插件")
 
     private fun persistedNavigation(): NavigationConfig = requireNotNull(
-        ThemeCodec.decode(requireNotNull(Hawk.get<String>("themeConfig", null))),
+        ThemeCodec.decode(requireNotNull(Prefs.get<String>("themeConfig", null))),
     ).navigation
 
     private fun saveScreenshot(name: String) {

@@ -11,10 +11,10 @@ import com.github.tvbox.osc.bean.MovieSort
 import com.github.tvbox.osc.mobile.cache.CachePrefs
 import com.github.tvbox.osc.mobile.cache.CacheStats
 import com.github.tvbox.osc.util.DefaultConfig
-import com.github.tvbox.osc.util.HawkConfig
+import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.HistoryHelper
 import com.github.tvbox.osc.viewmodel.SourceViewModel
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -178,7 +178,7 @@ class HomeViewModel : ViewModel() {
     init {
         // 界面挂载时已经在后台预读了快照：读好了就在 ViewModel 创建时直接铺上，首帧就是上次的首页
         if (CachePrefs.homeInstant) {
-            val apiUrl = Hawk.get(HawkConfig.API_URL, "")
+            val apiUrl = Prefs.get(PrefsConfig.API_URL, "")
             HomeSnapshotStore.prefetchedNow(apiUrl)?.let { snapshot ->
                 if (ApiConfig.get().sourceBeanList.isEmpty()) applySnapshot(snapshot, emptyList())
             }
@@ -196,7 +196,7 @@ class HomeViewModel : ViewModel() {
             val contentOnScreen = !force && _state.value.phase == LoadPhase.Ready
             if (!contentOnScreen) _state.update { it.copy(phase = LoadPhase.Loading, message = "") }
 
-            if (Hawk.get(HawkConfig.API_URL, "").isBlank()) {
+            if (Prefs.get(PrefsConfig.API_URL, "").isBlank()) {
                 _state.update { it.copy(phase = LoadPhase.NeedApi, sites = emptyList(), canManageSites = false) }
                 _configurationReady.value = true
                 return@load
@@ -208,7 +208,7 @@ class HomeViewModel : ViewModel() {
                 if (!initConfig(activity, useCache = !force)) {
                     // 强制重载失败也可以退回当前接口的快照；配置失败不应遮住已恢复的首页。
                     if (force) showLatestSnapshot()
-                    if (!keepSnapshot(Hawk.get(HawkConfig.API_URL, ""))) {
+                    if (!keepSnapshot(Prefs.get(PrefsConfig.API_URL, ""))) {
                         shownSnapshot = null
                         _state.update {
                             it.copy(phase = LoadPhase.Error, message = initError ?: "接口加载失败，检查地址或网络", fromSnapshot = false)
@@ -341,14 +341,14 @@ class HomeViewModel : ViewModel() {
         val next = !_state.value.showFilters
         _state.update { it.copy(showFilters = next) }
         val key = _state.value.sourceKey
-        if (key.isNotEmpty()) Hawk.put(showFiltersKey(key), next)
+        if (key.isNotEmpty()) Prefs.put(showFiltersKey(key), next)
     }
 
     /** 手动切样式只记到当前站源身上，换源回各自上次的选择 */
     fun setDisplayStyle(style: ListDisplayStyle) {
         _state.update { it.copy(displayStyle = style, manualStyle = true) }
         val key = _state.value.sourceKey
-        Hawk.put(displayStyleKey(key), style.key)
+        Prefs.put(displayStyleKey(key), style.key)
     }
 
     /** 下拉刷新：丢掉当前分类的缓存再拉第一页 */
@@ -467,16 +467,16 @@ class HomeViewModel : ViewModel() {
 
             if (remainingCount == 0) {
                 val aggregateUrl = LocalScriptSourceStore.aggregateApi()
-                val remainingLines = Hawk.get(HawkConfig.API_LINE_LIST, ArrayList<String>())
+                val remainingLines = Prefs.get(PrefsConfig.API_LINE_LIST, ArrayList<String>())
                     .filter { it.isNotBlank() && HistoryHelper.getApiLineUrl(it) != aggregateUrl }
-                Hawk.put(HawkConfig.API_LINE_LIST, ArrayList(remainingLines))
+                Prefs.put(PrefsConfig.API_LINE_LIST, ArrayList(remainingLines))
                 ApiConfig.get().clearAllSources()
                 onEmptied()
                 val nextUrl = remainingLines.firstOrNull()?.let { HistoryHelper.getApiLineUrl(it) }.orEmpty()
                 if (nextUrl.isBlank()) {
                     invalidateHomeLoad()
-                    Hawk.put(HawkConfig.API_URL, "")
-                    Hawk.put(HawkConfig.HOME_API, "")
+                    Prefs.put(PrefsConfig.API_URL, "")
+                    Prefs.put(PrefsConfig.HOME_API, "")
                     loadedApiUrl = ""
                     shownSnapshot = null
                     _state.update {
@@ -494,10 +494,10 @@ class HomeViewModel : ViewModel() {
                     }
                     _actionMessage.value = "已删除「$removedName」，自定义站源已清空"
                 } else {
-                    Hawk.put(HawkConfig.API_URL, nextUrl)
-                    Hawk.put(
-                        HawkConfig.HOME_API,
-                        Hawk.get(HawkKeys.apiHome(md5Hex(nextUrl)), ""),
+                    Prefs.put(PrefsConfig.API_URL, nextUrl)
+                    Prefs.put(
+                        PrefsConfig.HOME_API,
+                        Prefs.get(PrefsKeys.apiHome(md5Hex(nextUrl)), ""),
                     )
                     _actionMessage.value = "已删除「$removedName」，已切换到其他接口"
                     load(activity, force = true)
@@ -533,7 +533,7 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    private fun canManageCustomSites(apiUrl: String = Hawk.get(HawkConfig.API_URL, "")): Boolean =
+    private fun canManageCustomSites(apiUrl: String = Prefs.get(PrefsConfig.API_URL, "")): Boolean =
         LocalScriptSourceStore.isAggregate(apiUrl)
 
     /** Match the TV home behavior: consume Back while loading and stop the active source request. */
@@ -606,7 +606,7 @@ class HomeViewModel : ViewModel() {
         _configurationReady.value = true
         val requestId = ++homeRequestId
         invalidateListRequests()
-        val requestApiUrl = Hawk.get(HawkConfig.API_URL, "")
+        val requestApiUrl = Prefs.get(PrefsConfig.API_URL, "")
         loadedApiUrl = requestApiUrl
         sourcesReady = true
         // Results from the previous interface cannot enter this request's LiveData.
@@ -651,7 +651,7 @@ class HomeViewModel : ViewModel() {
         }
 
         val xml = requestSource.sortResult.request { requestSource.getSort(bean.key) }
-        if (requestId != homeRequestId || requestApiUrl != Hawk.get(HawkConfig.API_URL, "")) return
+        if (requestId != homeRequestId || requestApiUrl != Prefs.get(PrefsConfig.API_URL, "")) return
 
         if (xml == null || xml.requestFailed) {
             if (fromSnapshot) {
@@ -846,13 +846,13 @@ class HomeViewModel : ViewModel() {
     /** 冷启动：按接口找最近一次的快照先铺出来 */
     private suspend fun showLatestSnapshot() {
         if (!CachePrefs.homeInstant) return
-        val apiUrl = Hawk.get(HawkConfig.API_URL, "")
+        val apiUrl = Prefs.get(PrefsConfig.API_URL, "")
         if (apiUrl.isBlank()) return
         // ViewModel 创建时已经铺上预读的快照了，不用再读
         if (shownSnapshot == snapshotIdOf(apiUrl, _state.value.sourceKey) && _state.value.phase == LoadPhase.Ready) return
         // 界面挂载时已经开始预读，这里只是等它读完（没有预读才现读）
         val snapshot = withContext(Dispatchers.IO) { runCatching { HomeSnapshotStore.takePrefetched(apiUrl) }.getOrNull() } ?: return
-        if (apiUrl != Hawk.get(HawkConfig.API_URL, "")) return
+        if (apiUrl != Prefs.get(PrefsConfig.API_URL, "")) return
         applySnapshot(snapshot, emptyList())
     }
 
@@ -1412,20 +1412,20 @@ class HomeViewModel : ViewModel() {
 
     private fun showFiltersKey(sourceKey: String) = "t4ProShowFilters_$sourceKey"
 
-    private fun displayStyleKey(sourceKey: String) = HawkKeys.displayStyle(sourceKey)
+    private fun displayStyleKey(sourceKey: String) = PrefsKeys.displayStyle(sourceKey)
     private fun styleOf(sourceKey: String): ListDisplayStyle =
-        ListDisplayStyle.of(Hawk.get(displayStyleKey(sourceKey), "grid"))
+        ListDisplayStyle.of(Prefs.get(displayStyleKey(sourceKey), "grid"))
     /** 该站源有没有手动切过样式（没切过就让源声明的 style 生效） */
-    private fun manualStyleOf(sourceKey: String): Boolean = Hawk.contains(displayStyleKey(sourceKey))
+    private fun manualStyleOf(sourceKey: String): Boolean = Prefs.contains(displayStyleKey(sourceKey))
 
     /** 筛选默认展开，展开状态按站源记住 */
     private fun showFiltersOf(sourceKey: String): Boolean =
-        Hawk.get<Boolean>(showFiltersKey(sourceKey), true) ?: true
+        Prefs.get<Boolean>(showFiltersKey(sourceKey), true) ?: true
 
     /** 先 loadConfig，再 loadJar，都完成才能拉首页 */
     private suspend fun initConfig(activity: Activity, useCache: Boolean): Boolean {
         initError = null
-        val apiUrl = Hawk.get(HawkConfig.API_URL, "")
+        val apiUrl = Prefs.get(PrefsConfig.API_URL, "")
         if (!useCache) {
             try {
                 withContext(Dispatchers.IO) {

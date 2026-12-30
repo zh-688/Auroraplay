@@ -110,7 +110,7 @@ public final class DanmuStyle {
         }
     }
 
-    /** DanmuHelper 的样式 setter 写完 Hawk 后调用，下一次 current() 重建快照 */
+    /** DanmuHelper 的样式 setter 写完 Prefs 后调用，下一次 current() 重建快照 */
     public static void invalidate() {
         synchronized (LOCK) {
             sCurrent = null;

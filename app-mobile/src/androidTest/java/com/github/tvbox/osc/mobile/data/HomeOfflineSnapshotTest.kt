@@ -9,9 +9,9 @@ import com.github.tvbox.osc.bean.Movie
 import com.github.tvbox.osc.bean.MovieSort
 import com.github.tvbox.osc.bean.SourceBean
 import com.github.tvbox.osc.mobile.cache.CachePrefs
-import com.github.tvbox.osc.util.HawkConfig
+import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.viewmodel.SourceViewModel
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import fi.iki.elonen.NanoHTTPD
 import java.io.File
 import java.security.MessageDigest
@@ -71,8 +71,8 @@ class HomeOfflineSnapshotTest {
             it.name to SavedFile(it.readBytes(), it.lastModified())
         }
         main {
-            listOf(HawkConfig.API_URL, HawkConfig.HOME_API, HawkConfig.HOME_REC, "kp_cache_home_instant").forEach {
-                preferences[it] = Hawk.get<Any?>(it, null)
+            listOf(PrefsConfig.API_URL, PrefsConfig.HOME_API, PrefsConfig.HOME_REC, "kp_cache_home_instant").forEach {
+                preferences[it] = Prefs.get<Any?>(it, null)
             }
             savedHomeInstant = CachePrefs.homeInstant
             savedPrefetch = prefetchField.get(null)
@@ -92,9 +92,9 @@ class HomeOfflineSnapshotTest {
             }
             sources[sourceKey] = source
             homeField.set(ApiConfig.get(), source)
-            Hawk.put(HawkConfig.API_URL, apiUrl)
-            Hawk.put(HawkConfig.HOME_API, sourceKey)
-            Hawk.put(HawkConfig.HOME_REC, 1)
+            Prefs.put(PrefsConfig.API_URL, apiUrl)
+            Prefs.put(PrefsConfig.HOME_API, sourceKey)
+            Prefs.put(PrefsConfig.HOME_REC, 1)
             CachePrefs.homeInstant = true
         }
         HomeSnapshotStore.write(
@@ -134,7 +134,7 @@ class HomeOfflineSnapshotTest {
             prefetchField.set(null, savedPrefetch)
             startupField.setBoolean(null, savedStartupRecorded)
             CachePrefs.homeInstant = savedHomeInstant
-            preferences.forEach { (key, value) -> if (value == null) Hawk.delete(key) else Hawk.put(key, value) }
+            preferences.forEach { (key, value) -> if (value == null) Prefs.delete(key) else Prefs.put(key, value) }
         }
         if (::apiUrl.isInitialized) {
             val directory = HomeSnapshotStore.dir()

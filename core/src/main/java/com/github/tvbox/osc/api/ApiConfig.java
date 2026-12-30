@@ -24,7 +24,7 @@ import com.github.tvbox.osc.util.AES;
 import com.github.tvbox.osc.util.AdBlocker;
 import com.github.tvbox.osc.util.DefaultConfig;
 import com.github.tvbox.osc.util.FileUtils;
-import com.github.tvbox.osc.util.HawkConfig;
+import com.github.tvbox.osc.util.PrefsConfig;
 import com.github.tvbox.osc.util.HistoryHelper;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.LocalConfigSources;
@@ -38,7 +38,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.orhanobut.hawk.Hawk;
+import com.github.tvbox.osc.util.Prefs;
 
 import org.json.JSONObject;
 
@@ -196,7 +196,7 @@ public class ApiConfig {
         return configUrl;
     }
     public void loadConfig(boolean useCache, LoadConfigCallback callback, Activity activity) {
-        String apiUrl = Hawk.get(HawkConfig.API_URL, "");
+        String apiUrl = Prefs.get(PrefsConfig.API_URL, "");
         if (apiUrl.isEmpty()) {
             callback.error("-1");
             return;
@@ -227,7 +227,7 @@ public class ApiConfig {
         fetchConfigAsync(apiUrl, configUrl, configKey, new ConfigFetchCallback() {
             @Override
             public void success(String json) {
-                if (!apiUrl.equals(Hawk.get(HawkConfig.API_URL, ""))) {
+                if (!apiUrl.equals(Prefs.get(PrefsConfig.API_URL, ""))) {
                     callback.error("接口已切换");
                     return;
                 }
@@ -250,7 +250,7 @@ public class ApiConfig {
 
             @Override
             public void error(String error) {
-                if (!apiUrl.equals(Hawk.get(HawkConfig.API_URL, ""))) {
+                if (!apiUrl.equals(Prefs.get(PrefsConfig.API_URL, ""))) {
                     callback.error("接口已切换");
                     return;
                 }
@@ -576,10 +576,10 @@ public class ApiConfig {
         if (TextUtils.isEmpty(firstApi) || firstApi.equals(apiUrl)) {
             return false;
         }
-        ArrayList<String> savedLines = Hawk.get(HawkConfig.API_LINE_LIST, new ArrayList<String>());
-        Hawk.put(HawkConfig.API_LINE_LIST, HistoryHelper.mergeApiLines(savedLines, apiLines));
-        Hawk.put(HawkConfig.API_LINE_SOURCE, apiUrl);
-        Hawk.put(HawkConfig.API_URL, firstApi);
+        ArrayList<String> savedLines = Prefs.get(PrefsConfig.API_LINE_LIST, new ArrayList<String>());
+        Prefs.put(PrefsConfig.API_LINE_LIST, HistoryHelper.mergeApiLines(savedLines, apiLines));
+        Prefs.put(PrefsConfig.API_LINE_SOURCE, apiUrl);
+        Prefs.put(PrefsConfig.API_URL, firstApi);
         HistoryHelper.setApiHistory(apiUrl);
         return true;
     }
@@ -641,7 +641,7 @@ public class ApiConfig {
     }
 
     private void clearApiLinesIfUnmatched(String apiUrl) {
-        ArrayList<String> apiLines = Hawk.get(HawkConfig.API_LINE_LIST, new ArrayList<String>());
+        ArrayList<String> apiLines = Prefs.get(PrefsConfig.API_LINE_LIST, new ArrayList<String>());
         if (apiLines.isEmpty()) {
             return;
         }
@@ -710,7 +710,7 @@ public class ApiConfig {
             sourceBeanList.put(siteKey, sb);
         }
         if (sourceBeanList != null && sourceBeanList.size() > 0) {
-            String home = Hawk.get(HawkConfig.HOME_API, "");
+            String home = Prefs.get(PrefsConfig.HOME_API, "");
             SourceBean sh = getSource(home);
             if (sh == null) {
                 assert firstSite != null;
@@ -740,7 +740,7 @@ public class ApiConfig {
         }
         // 获取默认解析
         if (parseBeanList != null && parseBeanList.size() > 0) {
-            String defaultParse = Hawk.get(HawkConfig.DEFAULT_PARSE, "");
+            String defaultParse = Prefs.get(PrefsConfig.DEFAULT_PARSE, "");
             if (!TextUtils.isEmpty(defaultParse))
                 for (ParseBean pb : parseBeanList) {
                     if (pb.getName().equals(defaultParse))
@@ -842,12 +842,12 @@ public class ApiConfig {
 
         if (infoJson.has("doh")) {
             String doh_json = infoJson.getAsJsonArray("doh").toString();
-            if(!Hawk.get(HawkConfig.DOH_JSON, "").equals(doh_json)){
-                Hawk.put(HawkConfig.DOH_URL, 0);
-                Hawk.put(HawkConfig.DOH_JSON,doh_json);
+            if(!Prefs.get(PrefsConfig.DOH_JSON, "").equals(doh_json)){
+                Prefs.put(PrefsConfig.DOH_URL, 0);
+                Prefs.put(PrefsConfig.DOH_JSON,doh_json);
             }
         }else {
-            Hawk.put(HawkConfig.DOH_JSON,"");
+            Prefs.put(PrefsConfig.DOH_JSON,"");
         }
         OkGoHelper.setDnsList();
         LOG.i("echo-api-config-----------load");
@@ -1201,10 +1201,10 @@ public class ApiConfig {
 
     public void setSourceBean(SourceBean sourceBean) {
         this.mHomeSource = sourceBean;
-        Hawk.put(HawkConfig.HOME_API, sourceBean.getKey());
-        String config = Hawk.get(HawkConfig.API_URL, "");
+        Prefs.put(PrefsConfig.HOME_API, sourceBean.getKey());
+        String config = Prefs.get(PrefsConfig.API_URL, "");
         if (config != null && !config.isEmpty()) {
-            Hawk.put(HawkConfig.apiHome(MD5.string2MD5(config)), sourceBean.getKey());
+            Prefs.put(PrefsConfig.apiHome(MD5.string2MD5(config)), sourceBean.getKey());
         }
     }
 
@@ -1212,7 +1212,7 @@ public class ApiConfig {
         if (this.mDefaultParse != null)
             this.mDefaultParse.setDefault(false);
         this.mDefaultParse = parseBean;
-        Hawk.put(HawkConfig.DEFAULT_PARSE, parseBean.getName());
+        Prefs.put(PrefsConfig.DEFAULT_PARSE, parseBean.getName());
         parseBean.setDefault(true);
     }
 

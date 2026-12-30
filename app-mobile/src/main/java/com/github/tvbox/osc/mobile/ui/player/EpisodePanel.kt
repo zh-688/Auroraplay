@@ -78,7 +78,7 @@ import com.github.tvbox.osc.mobile.data.Episode
 import com.github.tvbox.osc.mobile.data.EpisodeDisplayMode
 import com.github.tvbox.osc.mobile.data.episodeLabel
 import com.github.tvbox.osc.mobile.ui.detail.icon
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.mobile.data.PlaySource
 
 /**
@@ -132,7 +132,7 @@ internal fun EpisodePanel(
 ) {
     var preference by remember(allowDisplayModeSwitch) {
         mutableStateOf(if (allowDisplayModeSwitch) {
-            val saved = Hawk.get<String?>(PANEL_DISPLAY_MODE_KEY, null)
+            val saved = Prefs.get<String?>(PANEL_DISPLAY_MODE_KEY, null)
             EpisodeDisplayMode.entries.firstOrNull { it.name == saved }
         } else null)
     }
@@ -142,7 +142,7 @@ internal fun EpisodePanel(
             val next = displayMode.next()
             val switch: () -> Unit = {
                 preference = next
-                Hawk.put(PANEL_DISPLAY_MODE_KEY, next.name)
+                Prefs.put(PANEL_DISPLAY_MODE_KEY, next.name)
             }
             val label = "切换为${next.label}"
             ToolbarIcon(displayMode.icon(), label, onClick = switch)

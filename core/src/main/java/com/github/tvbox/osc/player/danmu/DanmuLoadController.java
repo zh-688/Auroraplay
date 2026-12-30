@@ -160,7 +160,7 @@ public class DanmuLoadController implements DanmuController {
     }
 
     /**
-     * 移动端滑条拖动时的实时预览：参数直推引擎，不读 Hawk、不落盘、不重载。
+     * 移动端滑条拖动时的实时预览：参数直推引擎，不读 Prefs、不落盘、不重载。
      * 与 applySettings 的区别仅在于参数来源，绘制逻辑完全一致。
      */
     public void applyLiveSettings(int maxLine, float speed, float alpha, float scale, int stroke, int margin) {

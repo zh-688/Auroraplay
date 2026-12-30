@@ -47,8 +47,8 @@ import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuColorSwitches
 import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuDisplaySliders
 import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuStylePreview
 import com.github.tvbox.osc.mobile.ui.danmaku.rememberDanmakuStyleState
-import com.github.tvbox.osc.mobile.data.HawkKeys
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.mobile.data.PrefsKeys
+import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.mobile.data.executeCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -313,7 +313,7 @@ private fun DanmakuDisplayPage(
     var alpha by remember { mutableStateOf(DanmuHelper.getAlpha()) }
     var stroke by remember { mutableStateOf(DanmuHelper.getStroke()) }
     var offsetMinutes by remember {
-        mutableStateOf(Hawk.get<Long>(HawkKeys.DANMAKU_OFFSET, 0L) / 60_000f)
+        mutableStateOf(Prefs.get<Long>(PrefsKeys.DANMAKU_OFFSET, 0L) / 60_000f)
     }
 
     fun commit() {
@@ -375,7 +375,7 @@ private fun DanmakuDisplayPage(
                     steps = 2399,
                     onValueChange = { offsetMinutes = it },
                     onValueChangeFinished = {
-                        Hawk.put(HawkKeys.DANMAKU_OFFSET, (offsetMinutes * 60_000f).toLong())
+                        Prefs.put(PrefsKeys.DANMAKU_OFFSET, (offsetMinutes * 60_000f).toLong())
                     },
                 )
             }

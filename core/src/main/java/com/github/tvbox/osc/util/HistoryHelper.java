@@ -1,6 +1,6 @@
 package com.github.tvbox.osc.util;
 
-import com.orhanobut.hawk.Hawk;
+import com.github.tvbox.osc.util.Prefs;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,22 +26,22 @@ public class HistoryHelper {
 
     public static void setSearchHistory(String title){
         // 读取历史记录
-        ArrayList<String> history = Hawk.get(HawkConfig.SEARCH_HISTORY, new ArrayList<String>());
+        ArrayList<String> history = Prefs.get(PrefsConfig.SEARCH_HISTORY, new ArrayList<String>());
         history.remove(title);
         history.add(0, title);
         // 保证最多只保留 30 条，超过的就删除最后一条
         if (history.size() > 30) {
             history.remove(history.size() - 1);
         }
-        Hawk.put(HawkConfig.SEARCH_HISTORY, history);
+        Prefs.put(PrefsConfig.SEARCH_HISTORY, history);
     }
 
     public static void clearSearchHistory(){
-        Hawk.put(HawkConfig.SEARCH_HISTORY, new ArrayList<String>());
+        Prefs.put(PrefsConfig.SEARCH_HISTORY, new ArrayList<String>());
     }
 
     public static void setApiHistory(String value){
-        ArrayList<String> history = Hawk.get(HawkConfig.API_HISTORY, new ArrayList<String>());
+        ArrayList<String> history = Prefs.get(PrefsConfig.API_HISTORY, new ArrayList<String>());
         boolean changed = false;
         if (!history.contains(value)) {
             history.add(0, value);
@@ -51,8 +51,8 @@ public class HistoryHelper {
             history.remove(30);
             changed = true;
         }
-        // 内容没变不重写 Hawk 文件，切换同一接口时少一次落盘。
-        if (changed) Hawk.put(HawkConfig.API_HISTORY, history);
+        // 内容没变不重写 Prefs 文件，切换同一接口时少一次落盘。
+        if (changed) Prefs.put(PrefsConfig.API_HISTORY, history);
     }
 
     public static String buildApiLine(String name, String url) {
@@ -93,7 +93,7 @@ public class HistoryHelper {
     public static boolean isApiLineUrl(String url) {
         if (url == null || url.trim().isEmpty()) return false;
         String trimUrl = url.trim();
-        ArrayList<String> apiLines = Hawk.get(HawkConfig.API_LINE_LIST, new ArrayList<String>());
+        ArrayList<String> apiLines = Prefs.get(PrefsConfig.API_LINE_LIST, new ArrayList<String>());
         for (String apiLine : apiLines) {
             if (trimUrl.equals(getApiLineUrl(apiLine))) {
                 return true;
@@ -104,7 +104,7 @@ public class HistoryHelper {
 
     public static boolean isApiLineSource(String url) {
         if (url == null || url.trim().isEmpty()) return false;
-        String source = Hawk.get(HawkConfig.API_LINE_SOURCE, "");
+        String source = Prefs.get(PrefsConfig.API_LINE_SOURCE, "");
         return url.trim().equals(source);
     }
 
@@ -113,7 +113,7 @@ public class HistoryHelper {
     }
 
     public static void clearApiLineList() {
-        Hawk.put(HawkConfig.API_LINE_LIST, new ArrayList<String>());
-        Hawk.put(HawkConfig.API_LINE_SOURCE, "");
+        Prefs.put(PrefsConfig.API_LINE_LIST, new ArrayList<String>());
+        Prefs.put(PrefsConfig.API_LINE_SOURCE, "");
     }
 }

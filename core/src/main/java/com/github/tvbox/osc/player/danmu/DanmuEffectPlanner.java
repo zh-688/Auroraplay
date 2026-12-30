@@ -11,7 +11,7 @@ public final class DanmuEffectPlanner {
     private DanmuEffectPlanner() {
     }
 
-    /** 开关和权重都取 DanmuStyle 快照：测量每条弹幕时不再读 Hawk */
+    /** 开关和权重都取 DanmuStyle 快照：测量每条弹幕时不再读 Prefs */
     static boolean enabled() {
         return DanmuStyle.current().effectEnabled;
     }

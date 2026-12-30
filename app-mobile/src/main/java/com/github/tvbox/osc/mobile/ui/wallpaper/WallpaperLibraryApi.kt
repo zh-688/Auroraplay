@@ -3,7 +3,7 @@ package com.github.tvbox.osc.mobile.ui.wallpaper
 import android.net.Uri
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
-import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.mobile.data.executeCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -33,10 +33,10 @@ object WallpaperLibraryApi {
     /** 设备 ID（32 位 hex，持久化） */
     private val deviceId: String by lazy {
         val key = "wallpaper_library_device_id"
-        (Hawk.get<String>(key, "") ?: "").ifEmpty {
+        (Prefs.get<String>(key, "") ?: "").ifEmpty {
             val chars = "0123456789abcdef"
             val id = buildString { repeat(32) { append(chars[(Math.random() * 16).toInt()]) } }
-            Hawk.put(key, id)
+            Prefs.put(key, id)
             id
         }
     }
