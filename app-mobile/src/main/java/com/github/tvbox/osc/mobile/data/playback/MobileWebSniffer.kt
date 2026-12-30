@@ -203,10 +203,6 @@ object MobileWebSniffer {
                 domStorageEnabled = true
                 allowFileAccess = false
                 allowContentAccess = false
-                @Suppress("DEPRECATION")
-                allowFileAccessFromFileURLs = false
-                @Suppress("DEPRECATION")
-                allowUniversalAccessFromFileURLs = false
                 javaScriptCanOpenWindowsAutomatically = false
                 setSupportMultipleWindows(false)
                 mediaPlaybackRequiresUserGesture = false

@@ -439,5 +439,5 @@ private fun wallpaperSubtitle(
     if (state.enabled && state.hasValidWallpaper) "已启用 · ${state.type.label}" else "未启用"
 
 private fun versionName(context: Context): String = runCatching {
-    context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0)).versionName.orEmpty()
 }.getOrDefault("")

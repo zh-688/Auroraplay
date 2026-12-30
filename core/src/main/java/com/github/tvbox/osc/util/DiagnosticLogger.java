@@ -318,7 +318,7 @@ public final class DiagnosticLogger {
         Context context = appContext;
         if (context != null) {
             try {
-                PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+                PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), android.content.pm.PackageManager.PackageInfoFlags.of(0));
                 sb.append("应用版本: ").append(info.versionName).append(" (").append(versionCodeOf(info)).append(")\n");
             } catch (Exception ignored) {
             }

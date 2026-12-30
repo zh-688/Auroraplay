@@ -68,6 +68,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -78,11 +79,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -115,6 +115,7 @@ import com.github.tvbox.osc.mobile.ui.component.AppDropdownMenuItem
 import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.launch
 
 /** 底栏参数分区，主页面只列入口，具体参数在分区页里调 */
 private enum class NavSection(
@@ -157,12 +158,14 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit, sta
     val c = theme.navigation
     val initial = remember { c }
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
     var section by rememberSaveable { mutableStateOf<NavSection?>(if (startAtStartup) NavSection.STARTUP else null) }
     var showMenu by remember { mutableStateOf(false) }
     var saveDialog by remember { mutableStateOf(false) }
     var importDialog by remember { mutableStateOf(false) }
+    var importInitial by remember { mutableStateOf("") }
     var resetDialog by remember { mutableStateOf(false) }
     var undoDialog by remember { mutableStateOf(false) }
     var previewDark by rememberSaveable { mutableStateOf(scheme.background.luminance() < .5f) }
@@ -172,8 +175,17 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit, sta
 
     val current = section
     val export = {
-        clipboard.setText(AnnotatedString(ThemeState.exportNavigationCode(context)))
-        AppToast.show(context, "导航方案已复制")
+        scope.launch {
+            clipboard.setPlainText(ThemeState.exportNavigationCode(context))
+            AppToast.show(context, "导航方案已复制")
+        }
+    }
+    val openImport = {
+        scope.launch {
+            importInitial = clipboard.plainText().orEmpty()
+            importDialog = true
+        }
+        Unit
     }
 
     Column(Modifier.fillMaxSize().horizontalSafePadding()) {
@@ -197,7 +209,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit, sta
                     AppDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                         AppDropdownMenuItem(text = { Text("保存为我的预设") }, onClick = { showMenu = false; saveDialog = true })
                         AppDropdownMenuItem(text = { Text("复制导航方案") }, onClick = { showMenu = false; export() })
-                        AppDropdownMenuItem(text = { Text("导入导航方案") }, onClick = { showMenu = false; importDialog = true })
+                        AppDropdownMenuItem(text = { Text("导入导航方案") }, onClick = { showMenu = false; openImport() })
                         HorizontalDivider()
                         AppDropdownMenuItem(text = { Text("仅恢复导航默认值") }, onClick = { showMenu = false; resetDialog = true })
                     }
@@ -218,7 +230,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit, sta
                     theme = theme,
                     onSave = { saveDialog = true },
                     onExport = { export() },
-                    onImport = { importDialog = true },
+                    onImport = { openImport() },
                     onUndo = { undoDialog = true },
                     onReset = { resetDialog = true },
                 )
@@ -296,7 +308,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit, sta
     })
     NavigationImportDialog(
         visible = importDialog,
-        initial = if (importDialog) clipboard.getText()?.text.orEmpty() else "",
+        initial = importInitial,
         items = items, theme = theme,
         onDismiss = { importDialog = false },
         onImport = { code ->

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 深色开屏：暖深棕底衬无底色金三角，与浅色同一套象牙金；图标全透明，不铺方形底。 -->
-    <style name="MobileTheme" parent="Theme.AppCompat.Light.NoActionBar">
+    <style name="MobileTheme" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#17120C</item>
         <item name="android:windowSplashScreenBackground">#17120C</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>

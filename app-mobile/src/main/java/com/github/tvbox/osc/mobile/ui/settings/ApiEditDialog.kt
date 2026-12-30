@@ -39,9 +39,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.data.ApiLine
 import com.github.tvbox.osc.mobile.ui.adaptive.adaptivePage
+import kotlinx.coroutines.launch
 
 /**
  * 新增 / 编辑接口独立页面（不再弹窗）：顶栏返回 + 表单滚动 + 底部取消/保存，
@@ -62,7 +64,8 @@ fun ApiEditPage(
     onConfirm: (name: String, url: String) -> Unit,
 ) {
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
     // 换一条接口进来时表单按新条目重置；页面关闭即卸载，不带上次输入
     var name by remember(original?.raw) { mutableStateOf(original?.name.orEmpty()) }
@@ -141,12 +144,14 @@ fun ApiEditPage(
                     modifier = Modifier.padding(top = 8.dp),
                     localEnabled = !localConfig.busy,
                     onPaste = {
-                        val text = clipboard.getText()?.text
-                        if (text.isNullOrBlank()) {
-                            AppToast.show(context, "剪贴板为空")
-                        } else {
-                            url = text.trim()
-                            urlError = null
+                        scope.launch {
+                            val text = clipboard.plainText()
+                            if (text.isNullOrBlank()) {
+                                AppToast.show(context, "剪贴板为空")
+                            } else {
+                                url = text.trim()
+                                urlError = null
+                            }
                         }
                     },
                     onLocal = localConfig.choose,

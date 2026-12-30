@@ -21,7 +21,6 @@ import com.github.tvbox.osc.bean.AbsXml;
 import com.github.tvbox.osc.bean.Movie;
 import com.github.tvbox.osc.bean.MovieSort;
 import com.github.tvbox.osc.bean.SourceBean;
-import com.github.tvbox.osc.event.RefreshEvent;
 import com.github.tvbox.osc.player.thirdparty.RemoteTVBox;
 import com.github.tvbox.osc.util.DefaultConfig;
 import com.github.tvbox.osc.util.FileUtils;
@@ -39,7 +38,6 @@ import com.orhanobut.hawk.Hawk;
 import com.thoughtworks.xstream.XStream;
 import com.thoughtworks.xstream.io.xml.DomDriver;
 
-import org.greenrobot.eventbus.EventBus;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -83,8 +81,6 @@ public class SourceViewModel extends ViewModel {
 
     public MutableLiveData<AbsSortXml> sortResult;
     public MutableLiveData<AbsXml> listResult;
-    public MutableLiveData<AbsXml> searchResult;
-    public MutableLiveData<AbsXml> quickSearchResult;
     public MutableLiveData<AbsXml> detailFallbackSearchResult;
     public MutableLiveData<AbsXml> detailResult;
     public MutableLiveData<JSONObject> actionResult;
@@ -102,8 +98,6 @@ public class SourceViewModel extends ViewModel {
     public SourceViewModel() {
         sortResult = new MutableLiveData<>();
         listResult = new MutableLiveData<>();
-        searchResult = new MutableLiveData<>();
-        quickSearchResult = new MutableLiveData<>();
         detailFallbackSearchResult = new MutableLiveData<>();
         detailResult = new MutableLiveData<>();
         actionResult = new MutableLiveData<>();
@@ -1258,14 +1252,6 @@ public class SourceViewModel extends ViewModel {
     }
 
     // searchContent
-    public void getSearch(String sourceKey, String wd) {
-        getSearch(sourceKey, wd, "");
-    }
-
-    public void getSearch(String sourceKey, String wd, String searchToken) {
-        getSearch(sourceKey, wd, searchToken, searchResult, "search", PRIORITY_LOW);
-    }
-
     public void getDetailFallbackSearch(String sourceKey, String wd, String searchToken) {
         getDetailFallbackSearch(sourceKey, wd, searchToken, false);
     }
@@ -1370,101 +1356,6 @@ public class SourceViewModel extends ViewModel {
             });
         } else {
             postEmptySearchResult(result, sourceBean.getKey(), searchToken);
-        }
-    }
-    // searchContent
-    public void getQuickSearch(String sourceKey, String wd) {
-        getQuickSearch(sourceKey, wd, "");
-    }
-
-    public void getQuickSearch(String sourceKey, String wd, String searchToken) {
-        final long startedAt = System.currentTimeMillis();
-        SourceBean sourceBean = ApiConfig.get().getSource(sourceKey);
-        if (sourceBean == null) {
-            postEmptySearchResult(quickSearchResult, sourceKey, searchToken);
-            return;
-        }
-        int type = sourceBean.getType();
-        trace("quick-search", sourceBean, "开始", "method=searchContent wd=" + safe(wd) + " quick=true");
-        if (usesSpider(sourceBean)) {
-            runSearchSync(sourceKey, PRIORITY_NORMAL, () -> {
-                String previousScope = Spider.beginSearchScope(sourceKey);
-                try {
-                    Spider sp = ApiConfig.get().getCSP(sourceBean);
-                    String search = sp.searchContent(wd, true);
-                    trace("quick-search", sourceBean, "原始返回 searchContent", search);
-                    json(quickSearchResult, search, sourceBean.getKey(), searchToken);
-                } catch (Throwable th) {
-                    LOG.e("SourceViewModel", th);
-                    postEmptySearchResult(quickSearchResult, sourceBean.getKey(), searchToken);
-                } finally {
-                    Spider.endSearchScope(previousScope);
-                }
-            });
-        } else if (type == 0 || type == 1) {
-            OkGoHelper.get(sourceBean.getApi())
-                    .params("wd", wd)
-                    .params(type == 1 ? "ac" : null, type == 1 ? "detail" : null)
-                    .tag("quick_search")
-                    .execute(new OkGoHelper.StringCallback() {
-
-                        @Override
-                        public void onSuccess(String body) {
-                            if (type == 0) {
-                                String xml = body;
-                                trace("quick-search", sourceBean, "原始返回 searchContent", xml);
-                                xml(quickSearchResult, xml, sourceBean.getKey(), searchToken);
-                            } else {
-                                String json = body;
-                                trace("quick-search", sourceBean, "原始返回 searchContent", json);
-                                json(quickSearchResult, json, sourceBean.getKey(), searchToken);
-                            }
-                            trace("quick-search", sourceBean, "解析完成", "elapsedMs=" + (System.currentTimeMillis() - startedAt));
-                        }
-
-                        @Override
-                        public void onError(int code) {
-                            trace("quick-search", sourceBean, "异常", "http=" + code + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
-                            postEmptySearchResult(quickSearchResult, sourceBean.getKey(), searchToken);
-                        }
-                    });
-        }else if (type == 4) {
-            final String searchWd = wd;
-            httpPrepareThreadPool.execute(new Runnable() {
-                @Override
-                public void run() {
-            String extend=sourceBean.getExt();
-            extend=getFixUrlDirect(extend);
-
-            OkGoHelper.GetRequest request = OkGoHelper.get(sourceBean.getApi())
-                    .tag("search")
-                    .params("wd", searchWd)
-                    .params("ac" ,"detail")
-                    .params("quick" ,"true");
-            // 当 extend 不为空且非空字符串时添加参数
-            if (extend != null && !extend.isEmpty()) {
-                request.params("extend", extend);
-            }
-            request.execute(new OkGoHelper.StringCallback() {
-
-                    @Override
-                    public void onSuccess(String body) {
-                        String json = body;
-                        trace("quick-search", sourceBean, "原始返回 searchContent", json);
-                        json(quickSearchResult, json, sourceBean.getKey(), searchToken);
-                        trace("quick-search", sourceBean, "解析完成", "elapsedMs=" + (System.currentTimeMillis() - startedAt));
-                    }
-
-                    @Override
-                    public void onError(int code) {
-                        trace("quick-search", sourceBean, "异常", "http=" + code + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
-                        postEmptySearchResult(quickSearchResult, sourceBean.getKey(), searchToken);
-                    }
-                });
-                }
-            });
-        } else {
-            postEmptySearchResult(quickSearchResult, sourceBean.getKey(), searchToken);
         }
     }
     // playerContent
@@ -2138,12 +2029,7 @@ public class SourceViewModel extends ViewModel {
             AbsXml data = (AbsXml) xstream.fromXML(xml);
             absXml(data, sourceKey, searchToken);
             trace("parse", ApiConfig.get().getSource(sourceKey), "XML解析结果", summarizeXml(data));
-            if (searchResult == result) {
-                EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_SEARCH_RESULT, data));
-            } else if (quickSearchResult == result) {
-                postSearchResult(result, data);
-                EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH_RESULT, data));
-            } else if (result != null) {
+            if (result != null) {
                 if (result == detailResult) {
                 	data = checkPush(data);
                     detailResult.postValue(data);
@@ -2154,7 +2040,7 @@ public class SourceViewModel extends ViewModel {
             return data;
         } catch (Exception e) {
             LOG.trace("parse", sourceKey, null, "XML解析异常", e.getClass().getSimpleName() + ":" + safe(e.getMessage()));
-            if (searchResult == result || quickSearchResult == result || detailFallbackSearchResult == result) {
+            if (result == detailFallbackSearchResult) {
                 postEmptySearchResult(result, sourceKey, searchToken);
             } else if (result != null) {
                 if (result == detailResult) {
@@ -2180,12 +2066,7 @@ public class SourceViewModel extends ViewModel {
             AbsXml data = absJson.toAbsXml();
             absXml(data, sourceKey, searchToken);
             trace("parse", ApiConfig.get().getSource(sourceKey), "JSON解析结果", summarizeXml(data));
-            if (searchResult == result) {
-                EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_SEARCH_RESULT, data));
-            } else if (quickSearchResult == result) {
-                postSearchResult(result, data);
-                EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH_RESULT, data));
-            } else if (result != null) {
+            if (result != null) {
                 if (result == detailResult) {
                 	data = checkPush(data);
                     detailResult.postValue(data);
@@ -2196,7 +2077,7 @@ public class SourceViewModel extends ViewModel {
             return data;
         } catch (Exception e) {
             LOG.trace("parse", sourceKey, null, "JSON解析异常", e.getClass().getSimpleName() + ":" + safe(e.getMessage()));
-            if (searchResult == result || quickSearchResult == result || detailFallbackSearchResult == result) {
+            if (result == detailFallbackSearchResult) {
                 postEmptySearchResult(result, sourceKey, searchToken);
             } else if (result != null) {
                 if (result == detailResult) {
@@ -2249,12 +2130,7 @@ public class SourceViewModel extends ViewModel {
         AbsXml data = new AbsXml();
         data.sourceKey = sourceKey;
         data.searchToken = searchToken;
-        if (searchResult == result) {
-            EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_SEARCH_RESULT, data));
-        } else if (quickSearchResult == result) {
-            postSearchResult(result, data);
-            EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_QUICK_SEARCH_RESULT, data));
-        } else if (result != null) {
+        if (result != null) {
             postSearchResult(result, data);
         }
     }

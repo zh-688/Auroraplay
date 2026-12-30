@@ -70,7 +70,7 @@ public class DefaultConfig {
         //包管理操作管理类
         PackageManager pm = mContext.getPackageManager();
         try {
-            PackageInfo packageInfo = pm.getPackageInfo(mContext.getPackageName(), 0);
+            PackageInfo packageInfo = pm.getPackageInfo(mContext.getPackageName(), android.content.pm.PackageManager.PackageInfoFlags.of(0));
             return packageInfo.versionCode;
         } catch (PackageManager.NameNotFoundException e) {
             LOG.e("DefaultConfig", e);
@@ -82,7 +82,7 @@ public class DefaultConfig {
         //包管理操作管理类
         PackageManager pm = mContext.getPackageManager();
         try {
-            PackageInfo packageInfo = pm.getPackageInfo(mContext.getPackageName(), 0);
+            PackageInfo packageInfo = pm.getPackageInfo(mContext.getPackageName(), android.content.pm.PackageManager.PackageInfoFlags.of(0));
             return packageInfo.versionName;
         } catch (PackageManager.NameNotFoundException e) {
             LOG.e("DefaultConfig", e);

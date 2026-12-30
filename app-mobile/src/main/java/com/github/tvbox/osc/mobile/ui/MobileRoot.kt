@@ -1840,5 +1840,5 @@ private fun Context.findActivity(): Activity? {
 }
 
 private fun versionName(context: Context): String = runCatching {
-    context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0)).versionName.orEmpty()
 }.getOrDefault("")

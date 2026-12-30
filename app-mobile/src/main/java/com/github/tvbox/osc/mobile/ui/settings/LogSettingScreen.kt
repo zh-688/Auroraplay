@@ -81,7 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -129,7 +129,7 @@ private const val CRASH_SEPARATOR = "--------------------------------\n"
 fun LogSettingScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
 
     var allFiles by remember { mutableStateOf<List<DiagnosticLogger.LogFile>>(emptyList()) }
     var selected by remember { mutableStateOf<DiagnosticLogger.LogFile?>(null) }
@@ -173,8 +173,10 @@ fun LogSettingScreen(onBack: () -> Unit) {
 
     fun copyDetail() {
         val text = detailText ?: return
-        clipboard.setText(AnnotatedString(text))
-        AppToast.show(context, "已复制到剪贴板")
+        scope.launch {
+            clipboard.setPlainText(text)
+            AppToast.show(context, "已复制到剪贴板")
+        }
     }
 
     fun deleteSelected() {

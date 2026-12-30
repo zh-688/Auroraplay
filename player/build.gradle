@@ -55,7 +55,7 @@ dependencies {
     // 官方 Media3 打包库 1.11.2（2026-12-29 由内嵌源码形态切换，只引实际用到的模块；
     // common/container/decoder/extractor/database 由传递依赖带入）
     ['media3-exoplayer', 'media3-ui', 'media3-exoplayer-dash', 'media3-exoplayer-hls',
-     'media3-datasource'].each { module ->
+     'media3-datasource', 'media3-datasource-okhttp'].each { module ->
         media3Api "androidx.media3:${module}:1.11.2"
     }
 }

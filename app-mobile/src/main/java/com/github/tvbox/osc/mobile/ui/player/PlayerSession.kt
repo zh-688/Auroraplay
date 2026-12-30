@@ -2137,7 +2137,7 @@ class PlayerSession(context: Context) {
             .append(try {
                 val pm = com.github.tvbox.osc.base.App.getInstance().packageManager
                 val pkg = com.github.tvbox.osc.base.App.getInstance().packageName
-                pm.getPackageInfo(pkg, 0).let { "${it.versionName} (${it.longVersionCode})" }
+                pm.getPackageInfo(pkg, android.content.pm.PackageManager.PackageInfoFlags.of(0)).let { "${it.versionName} (${it.longVersionCode})" }
             } catch (e: Exception) { "未知" })
             .append('\n')
         builder.append("【播放内核】EXO")

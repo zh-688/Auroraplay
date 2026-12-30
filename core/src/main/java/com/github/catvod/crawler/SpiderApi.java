@@ -6,7 +6,6 @@ import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.util.Base64;
 import android.view.Surface;
-import android.view.WindowManager;
 
 import com.github.tvbox.osc.server.ControlManager;
 import com.github.tvbox.osc.base.App;
@@ -62,9 +61,8 @@ public class SpiderApi {
             Context context = activity == null ? App.getInstance() : activity;
             int orientation = context.getResources().getConfiguration().orientation;
             int rotation = Surface.ROTATION_0;
-            WindowManager windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
-            if (windowManager != null && windowManager.getDefaultDisplay() != null) {
-                rotation = windowManager.getDefaultDisplay().getRotation();
+            if (activity != null && activity.getDisplay() != null) {
+                rotation = activity.getDisplay().getRotation();
             }
             if (orientation == Configuration.ORIENTATION_PORTRAIT) {
                 return ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;

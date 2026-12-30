@@ -68,7 +68,7 @@ data class SearchUiState(
 }
 
 /**
- * 搜索页：多站源并发搜索走 core 的 SourceViewModel.getSearch。
+ * 搜索页：多站源并发搜索走 core 的 SourceViewModel.getDetailFallbackSearch。
  * 并发调度为 6 个起步、3 秒让位、15 秒单源超时；
  * 离开搜索页暂停、回来续跑，迟到的回包按 token 丢弃。
  */
@@ -357,13 +357,12 @@ class SearchViewModel : ViewModel() {
         finishIfDone(task.token)
     }
 
-    /** 单站源搜索：core 的 getSearch，失败静默按空结果处理 */
+    /** 单站源搜索：core 的 getDetailFallbackSearch，失败静默按空结果处理 */
     private suspend fun fetchSourceItems(sourceKey: String, word: String, token: String): List<VodItem> = try {
         val source = SourceViewModel()
         // 爬虫调用放搜索专用线程池，不占 Dispatchers.IO（详情要用那条）
         val crawler = searchDispatcher ?: Dispatchers.IO
-        // searchResult 的回包只走 EventBus，LiveData 上没有值；
-        // detailFallbackSearchResult 是同一条搜索链路里正经 postValue 的通道
+        // detailFallbackSearchResult 是搜索链路 postValue 的回包通道
         val xml = source.detailFallbackSearchResult.request {
             withContext(crawler) { source.getDetailFallbackSearch(sourceKey, word, token) }
         }

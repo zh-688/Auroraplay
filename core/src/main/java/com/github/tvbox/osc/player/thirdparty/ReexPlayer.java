@@ -40,7 +40,7 @@ public class ReexPlayer {
     public static ReexPackageInfo getPackageInfo() {
         for (ReexPackageInfo pkg : PACKAGES) {
             try {
-                ApplicationInfo info = App.getInstance().getPackageManager().getApplicationInfo(pkg.packageName, 0);
+                ApplicationInfo info = App.getInstance().getPackageManager().getApplicationInfo(pkg.packageName, android.content.pm.PackageManager.ApplicationInfoFlags.of(0));
                 if (info.enabled)
                     return pkg;
                 else

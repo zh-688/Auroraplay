@@ -66,6 +66,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,10 +78,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -124,6 +124,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
+import kotlinx.coroutines.launch
 
 /** 设置页入口副标题：强调色名 · 外观模式 */
 fun themeSubtitle(config: ThemeConfig): String {
@@ -148,7 +149,8 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val config by ThemeState.config.collectAsStateWithLifecycle()
     val detailTitleSize = config.detailTitleSizeSp ?: 16
     val dynamicOn = config.dynamicColor
@@ -157,6 +159,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
     var scenePicker by remember { mutableStateOf<MotionScene?>(null) }
     var showDialogMotionPicker by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
+    var importInitial by remember { mutableStateOf("") }
     val homeTopOrder by HomeTopBarPrefs.order.collectAsStateWithLifecycle()
     val homeTopHidden by HomeTopBarPrefs.hidden.collectAsStateWithLifecycle()
     val dialogAlpha by DialogGlassPrefs.alpha.collectAsStateWithLifecycle()
@@ -638,15 +641,22 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
                 icon = Icons.Rounded.ContentCopy,
                 iconColor = SettingsTint.Blue,
                 onClick = {
-                    clipboard.setText(AnnotatedString(ThemeState.exportCode(context)))
-                    AppToast.show(context, "主题代码已复制")
+                    scope.launch {
+                        clipboard.setPlainText(ThemeState.exportCode(context))
+                        AppToast.show(context, "主题代码已复制")
+                    }
                 },
             )
             SettingsRow(
                 title = "导入主题代码",
                 icon = Icons.Rounded.Download,
                 iconColor = SettingsTint.Green,
-                onClick = { showImport = true },
+                onClick = {
+                    scope.launch {
+                        importInitial = clipboard.plainText()?.trim()?.takeIf { it.startsWith("{") }.orEmpty()
+                        showImport = true
+                    }
+                },
                 divider = false,
             )
         }
@@ -733,7 +743,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
 
     ImportThemeDialog(
         visible = showImport,
-        initial = if (showImport) clipboard.getText()?.text?.trim()?.takeIf { it.startsWith("{") }.orEmpty() else "",
+        initial = importInitial,
         onDismiss = { showImport = false },
         onImport = { code ->
             if (ThemeState.importCode(context, code)) {

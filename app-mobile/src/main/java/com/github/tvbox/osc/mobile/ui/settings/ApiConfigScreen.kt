@@ -77,6 +77,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,10 +86,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -115,6 +115,7 @@ import com.github.tvbox.osc.mobile.ui.local.LocalNetworkPermission
 import com.github.tvbox.osc.mobile.ui.local.rememberLocalScriptMultiPicker
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import kotlinx.coroutines.launch
 
 /** 一次「需要所有文件访问权限」的引导：说明为什么、去授权、回来自动继续原操作。 */
 private data class StoragePermissionPrompt(
@@ -138,7 +139,8 @@ fun ApiConfigScreen(
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val activity = context as Activity
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val lines by vm.lines.collectAsStateWithLifecycle()
     val activeUrl by vm.activeUrl.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
@@ -378,8 +380,10 @@ fun ApiConfigScreen(
                         },
                         onRefreshScripts = { syncLocalScripts() },
                         onCopy = {
-                            clipboard.setText(AnnotatedString(line.url))
-                            AppToast.show(context, "已复制到剪贴板")
+                            scope.launch {
+                                clipboard.setPlainText(line.url)
+                                AppToast.show(context, "已复制到剪贴板")
+                            }
                         },
                         onDelete = {
                             // 聚合接口的删除是清除全部自定义站源（含脚本文件），先确认再走权限/删除流程

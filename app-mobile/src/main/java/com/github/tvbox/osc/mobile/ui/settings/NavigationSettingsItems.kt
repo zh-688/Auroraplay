@@ -38,11 +38,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -281,14 +280,16 @@ private fun EditNavigationItem(
     var busy by remember(epoch, item.key) { mutableStateOf(false) }
     var recent by remember(epoch, item.key) { mutableStateOf(NavIconHistory.load()) }
     var menuRef by remember(epoch, item.key) { mutableStateOf<String?>(null) }
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val protected = item.key == "home" || item.key == "settings"
     val options = if (protected) placements.filterNot { it == "隐藏" } else placements
 
     fun copyIcon(ref: String) {
         val code = NavigationIconImages.exportText(context, ref) ?: return
-        clipboard.setText(AnnotatedString(code))
-        AppToast.show(context, "图标代码已复制，对方粘到「链接/代码」就能用")
+        scope.launch {
+            clipboard.setPlainText(code)
+            AppToast.show(context, "图标代码已复制，对方粘到「链接/代码」就能用")
+        }
     }
 
     fun shareIcon(ref: String) {

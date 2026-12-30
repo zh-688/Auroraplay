@@ -122,7 +122,7 @@ public class SimpleSubtitleView extends TextView
                 Subtitle line = subtitle.lines.get(i);
                 if (i > 0) builder.append('\n');
                 int start = builder.length();
-                builder.append(Html.fromHtml(formatText(line.content)));
+                builder.append(Html.fromHtml(formatText(line.content), Html.FROM_HTML_MODE_LEGACY));
                 int end = builder.length();
                 builder.setSpan(new ForegroundColorSpan(line.lyricCurrent ? Color.GREEN : Color.YELLOW), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
@@ -130,7 +130,7 @@ public class SimpleSubtitleView extends TextView
             invalidate();
             return;
         }
-        setText(Html.fromHtml(formatText(subtitle.content)));
+        setText(Html.fromHtml(formatText(subtitle.content), Html.FROM_HTML_MODE_LEGACY));
     }
 
     private String formatText(String text) {

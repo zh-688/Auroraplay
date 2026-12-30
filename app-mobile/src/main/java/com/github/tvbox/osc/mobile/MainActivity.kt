@@ -2,7 +2,6 @@ package com.github.tvbox.osc.mobile
 
 import com.github.tvbox.osc.mobile.ui.AppToast
 
-import android.graphics.Color
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -154,10 +153,6 @@ class MainActivity : ComponentActivity(), MediaInfoProvider {
                     Configuration.UI_MODE_NIGHT_YES
         }
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        @Suppress("DEPRECATION")
-        window.statusBarColor = Color.TRANSPARENT
-        @Suppress("DEPRECATION")
-        window.navigationBarColor = Color.TRANSPARENT
         window.isStatusBarContrastEnforced = false
         window.isNavigationBarContrastEnforced = false
         window.attributes = window.attributes.apply {
