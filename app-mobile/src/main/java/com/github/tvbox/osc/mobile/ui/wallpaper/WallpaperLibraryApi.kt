@@ -4,6 +4,8 @@ import android.net.Uri
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
 import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.mobile.data.executeCancellable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
@@ -108,13 +110,13 @@ object WallpaperLibraryApi {
                     .header("Accept-Encoding", "gzip")
                     .header("User-Agent", "okhttp/3.12.6")
                     .build()
-                http().newCall(request).execute().use { response ->
+                http().newCall(request).executeCancellable { response ->
                     if (!response.isSuccessful) {
-                        return@use WallpaperApiResult(false, response.code, "HTTP ${response.code}", null)
+                        return@executeCancellable WallpaperApiResult(false, response.code, "HTTP ${response.code}", null)
                     }
                     parseBody(com.github.catvod.net.OkHttp.readStringCapped(response.body))
                 }
-            }.getOrElse { WallpaperApiResult(false, -1, it.message ?: it.toString(), null) }
+            }.getOrElse { if (it is CancellationException) throw it; WallpaperApiResult(false, -1, it.message ?: it.toString(), null) }
         }
 
     private suspend fun get(endpoint: String, params: Map<String, String>, customBaseUrl: String?): WallpaperApiResult =
@@ -138,13 +140,13 @@ object WallpaperLibraryApi {
                     .header("Accept-Encoding", "gzip")
                     .header("User-Agent", "okhttp/3.12.6")
                     .build()
-                http().newCall(request).execute().use { response ->
+                http().newCall(request).executeCancellable { response ->
                     if (!response.isSuccessful) {
-                        return@use WallpaperApiResult(false, response.code, "HTTP ${response.code}", null)
+                        return@executeCancellable WallpaperApiResult(false, response.code, "HTTP ${response.code}", null)
                     }
                     parseBody(com.github.catvod.net.OkHttp.readStringCapped(response.body))
                 }
-            }.getOrElse { WallpaperApiResult(false, -1, it.message ?: it.toString(), null) }
+            }.getOrElse { if (it is CancellationException) throw it; WallpaperApiResult(false, -1, it.message ?: it.toString(), null) }
         }
 
     // ──────── 业务接口 ────────

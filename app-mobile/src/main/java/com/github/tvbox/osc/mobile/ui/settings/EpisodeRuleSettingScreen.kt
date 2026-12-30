@@ -26,8 +26,6 @@ import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.data.EpisodeNumber
-import com.github.tvbox.osc.mobile.data.HawkKeys
-import com.orhanobut.hawk.Hawk
 import com.github.tvbox.osc.mobile.data.EpisodeRule
 import com.github.tvbox.osc.mobile.data.EpisodeRules
 import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
@@ -60,7 +58,7 @@ fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
                 divider = false,
                 onCheckedChange = {
                     matchEnabled = it
-                    Hawk.put(HawkKeys.EPISODE_MATCH, it)
+                    EpisodeNumber.matchEnabled = it
                 },
             )
         }

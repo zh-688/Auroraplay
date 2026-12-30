@@ -250,9 +250,7 @@ class DetailViewModel : ViewModel() {
                 val cacheKey = "$historyApi|$sourceKey|$vodId"
                 val cacheable = openingItem != null && !vodId.startsWith("push://")
                 if (!CachePrefs.detailCache) detailCache.clear()
-                if (!CachePrefs.detailDiskCache) {
-                    withContext(Dispatchers.IO) { DetailDiskCache.clear() }
-                }
+                // 磁盘缓存关开关时已在 CachePrefs 清过目录，进详情不再扫删
                 val memoryHit = if (cacheable && !forceRefresh && CachePrefs.detailCache) {
                     detailCache[cacheKey]?.takeIf { System.currentTimeMillis() - it.at < CachePrefs.detailCacheMs }
                         .also { if (it == null) detailCache.remove(cacheKey) }
@@ -300,8 +298,12 @@ class DetailViewModel : ViewModel() {
                             }
                             if (CachePrefs.detailDiskCache) {
                                 val toStore = video
-                                withContext(Dispatchers.IO) {
-                                    DetailDiskCache.write(cacheKey, toStore, detailNotice, xmlSourceKey)
+                                // 异步落盘不挡起播：详情数据已在手，先往下走自动播放，
+                                // 写盘（JSON 编码+淘汰）在 IO 线程慢慢做，失败不影响本次
+                                viewModelScope.launch(Dispatchers.IO) {
+                                    runCatching {
+                                        DetailDiskCache.write(cacheKey, toStore, detailNotice, xmlSourceKey)
+                                    }
                                 }
                             }
                         }

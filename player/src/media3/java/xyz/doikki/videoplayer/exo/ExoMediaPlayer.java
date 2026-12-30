@@ -39,6 +39,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
 import java.util.Collections;
+import java.util.Set;
 
 import xyz.doikki.videoplayer.player.AbstractPlayer;
 import xyz.doikki.videoplayer.player.PlaybackEventLog;
@@ -233,77 +234,111 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
      * video_bitrate/audio_bitrate 只放按轨实测值并标注「（实测）」，不放声明值：
      * 分离声明优先由会话层保证，混流无分离声明时才读这里的实测兜底，
      * 无实测样本时不放该键（会话层显示未知）。
+     *
+     * 只算 keys 里可见的行：隐藏行不取格式、不算实测码率、不拼诊断快照。
+     * video/audio 是调用方已取好的实际轨格式快照（可为 null 表示无此轨），
+     * 与会话层单轨声明判断共用同一份，不重复 actualTrackFormat 扫描。
      */
-    public final Map<String, String> getPlaybackParams() {
+    public final Map<String, String> getPlaybackParams(Set<String> keys, Format video, Format audio) {
         Map<String, String> info = new java.util.LinkedHashMap<>();
-        Format video = actualTrackFormat(C.TRACK_TYPE_VIDEO);
-        Format audio = actualTrackFormat(C.TRACK_TYPE_AUDIO);
-        if (video != null && video.width > 0 && video.height > 0) {
+        if (keys.contains("resolution") && video != null && video.width > 0 && video.height > 0) {
             info.put("resolution", video.width + "×" + video.height);
         }
-        if (video != null && video.frameRate > 0) {
-            info.put("frame_rate", trimNumber(video.frameRate) + " fps");
-        } else {
-            int fps = mDiagnostics.renderedFps();
-            info.put("frame_rate", fps > 0 ? fps + " fps（实测）" : "未知");
-        }
-        int bitrate = video == null ? 0 : (video.bitrate > 0 ? video.bitrate : video.averageBitrate);
-        if (bitrate > 0) {
-            info.put("bitrate", String.format(java.util.Locale.ROOT, "%.2f Mbps", bitrate / 1_000_000d));
-        } else {
-            long measured = mDiagnostics.measuredBitrateBps();
-            info.put("bitrate", measured > 0
-                    ? String.format(java.util.Locale.ROOT, "%.2f Mbps（实测）", measured / 1_000_000d)
-                    : "未知");
-        }
-        long measuredVideoBitrate = mDiagnostics.measuredTrackBitrateBps(C.TRACK_TYPE_VIDEO);
-        if (measuredVideoBitrate > 0) {
-            info.put("video_bitrate", measuredBitrateLabel(measuredVideoBitrate));
-        }
-        long measuredAudioBitrate = mDiagnostics.measuredTrackBitrateBps(C.TRACK_TYPE_AUDIO);
-        if (measuredAudioBitrate > 0) {
-            info.put("audio_bitrate", measuredBitrateLabel(measuredAudioBitrate));
-        }
-        if (video != null) info.put("video_codec", codecLabel(video));
-        if (audio != null) {
-            info.put("audio_codec", codecLabel(audio));
-            StringBuilder spec = new StringBuilder();
-            if (audio.channelCount > 0) spec.append(audio.channelCount).append(" 声道");
-            if (audio.sampleRate > 0) {
-                if (spec.length() > 0) spec.append(" · ");
-                spec.append(audio.sampleRate).append(" Hz");
+        if (keys.contains("frame_rate")) {
+            if (video != null && video.frameRate > 0) {
+                info.put("frame_rate", trimNumber(video.frameRate) + " fps");
+            } else {
+                int fps = mDiagnostics.renderedFps();
+                info.put("frame_rate", fps > 0 ? fps + " fps（实测）" : "未知");
             }
-            if (audio.language != null && !"und".equals(audio.language)) {
-                if (spec.length() > 0) spec.append(" · ");
-                spec.append(audio.language);
-            }
-            if (spec.length() > 0) info.put("audio_spec", spec.toString());
         }
-        Map<String, String> diag = mDiagnostics.snapshot(mInternalPlayer);
-        putIfPresent(info, "decode_mode", diag.get("视频解码方式"));
-        putIfPresent(info, "video_decoder",
-                formatDecoder(diag.get("视频解码方式"), diag.get("视频解码器")));
-        putIfPresent(info, "audio_decoder",
-                formatDecoder(diag.get("音频解码方式"), diag.get("音频解码器")));
-        putIfPresent(info, "dropped", diag.get("视频丢帧"));
-        putIfPresent(info, "render_fps", diag.get("采样区间渲染帧率"));
-        putIfPresent(info, "color", diag.get("色彩信息"));
-        if (mInternalPlayer != null) {
-            long bufferedMs = Math.max(0L, mInternalPlayer.getTotalBufferedDuration());
-            info.put("buffered", String.format(java.util.Locale.ROOT, "%.1f 秒", bufferedMs / 1000d));
-            String state;
-            switch (mInternalPlayer.getPlaybackState()) {
-                case Player.STATE_BUFFERING: state = "缓冲中"; break;
-                case Player.STATE_READY: state = mInternalPlayer.isPlaying() ? "播放中" : "已暂停"; break;
-                case Player.STATE_ENDED: state = "已结束"; break;
-                default: state = "空闲"; break;
+        if (keys.contains("bitrate")) {
+            int bitrate = video == null ? 0 : (video.bitrate > 0 ? video.bitrate : video.averageBitrate);
+            if (bitrate > 0) {
+                info.put("bitrate", String.format(java.util.Locale.ROOT, "%.2f Mbps", bitrate / 1_000_000d));
+            } else {
+                long measured = mDiagnostics.measuredBitrateBps();
+                info.put("bitrate", measured > 0
+                        ? String.format(java.util.Locale.ROOT, "%.2f Mbps（实测）", measured / 1_000_000d)
+                        : "未知");
             }
-            if (mInternalPlayer.isLoading() && mInternalPlayer.getPlaybackState() == Player.STATE_READY) {
-                state += " · 加载中";
+        }
+        if (keys.contains("video_bitrate")) {
+            long measuredVideoBitrate = mDiagnostics.measuredTrackBitrateBps(C.TRACK_TYPE_VIDEO);
+            if (measuredVideoBitrate > 0) {
+                info.put("video_bitrate", measuredBitrateLabel(measuredVideoBitrate));
             }
-            info.put("state", state);
+        }
+        if (keys.contains("audio_bitrate")) {
+            long measuredAudioBitrate = mDiagnostics.measuredTrackBitrateBps(C.TRACK_TYPE_AUDIO);
+            if (measuredAudioBitrate > 0) {
+                info.put("audio_bitrate", measuredBitrateLabel(measuredAudioBitrate));
+            }
+        }
+        if (keys.contains("video_codec") && video != null) info.put("video_codec", codecLabel(video));
+        if (audio != null && (keys.contains("audio_codec") || keys.contains("audio_spec"))) {
+            if (keys.contains("audio_codec")) info.put("audio_codec", codecLabel(audio));
+            if (keys.contains("audio_spec")) {
+                StringBuilder spec = new StringBuilder();
+                if (audio.channelCount > 0) spec.append(audio.channelCount).append(" 声道");
+                if (audio.sampleRate > 0) {
+                    if (spec.length() > 0) spec.append(" · ");
+                    spec.append(audio.sampleRate).append(" Hz");
+                }
+                if (audio.language != null && !"und".equals(audio.language)) {
+                    if (spec.length() > 0) spec.append(" · ");
+                    spec.append(audio.language);
+                }
+                if (spec.length() > 0) info.put("audio_spec", spec.toString());
+            }
+        }
+        if (keys.contains("decode_mode") || keys.contains("video_decoder")
+                || keys.contains("audio_decoder") || keys.contains("dropped")
+                || keys.contains("render_fps") || keys.contains("color")) {
+            Map<String, String> diag = mDiagnostics.snapshot(mInternalPlayer);
+            if (keys.contains("decode_mode")) putIfPresent(info, "decode_mode", diag.get("视频解码方式"));
+            if (keys.contains("video_decoder")) {
+                putIfPresent(info, "video_decoder",
+                        formatDecoder(diag.get("视频解码方式"), diag.get("视频解码器")));
+            }
+            if (keys.contains("audio_decoder")) {
+                putIfPresent(info, "audio_decoder",
+                        formatDecoder(diag.get("音频解码方式"), diag.get("音频解码器")));
+            }
+            if (keys.contains("dropped")) putIfPresent(info, "dropped", diag.get("视频丢帧"));
+            if (keys.contains("render_fps")) putIfPresent(info, "render_fps", diag.get("采样区间渲染帧率"));
+            if (keys.contains("color")) putIfPresent(info, "color", diag.get("色彩信息"));
+        }
+        if (mInternalPlayer != null && (keys.contains("buffered") || keys.contains("state"))) {
+            if (keys.contains("buffered")) {
+                long bufferedMs = Math.max(0L, mInternalPlayer.getTotalBufferedDuration());
+                info.put("buffered", String.format(java.util.Locale.ROOT, "%.1f 秒", bufferedMs / 1000d));
+            }
+            if (keys.contains("state")) {
+                String state;
+                switch (mInternalPlayer.getPlaybackState()) {
+                    case Player.STATE_BUFFERING: state = "缓冲中"; break;
+                    case Player.STATE_READY: state = mInternalPlayer.isPlaying() ? "播放中" : "已暂停"; break;
+                    case Player.STATE_ENDED: state = "已结束"; break;
+                    default: state = "空闲"; break;
+                }
+                if (mInternalPlayer.isLoading() && mInternalPlayer.getPlaybackState() == Player.STATE_READY) {
+                    state += " · 加载中";
+                }
+                info.put("state", state);
+            }
         }
         return info;
+    }
+
+    /** 只算指定行，格式现取；单行查询（如解码方式）走这里 */
+    public final Map<String, String> getPlaybackParams(Set<String> keys) {
+        boolean needVideo = keys.contains("resolution") || keys.contains("frame_rate")
+                || keys.contains("bitrate") || keys.contains("video_codec");
+        boolean needAudio = keys.contains("audio_codec") || keys.contains("audio_spec");
+        return getPlaybackParams(keys,
+                needVideo ? actualTrackFormat(C.TRACK_TYPE_VIDEO) : null,
+                needAudio ? actualTrackFormat(C.TRACK_TYPE_AUDIO) : null);
     }
 
     /**

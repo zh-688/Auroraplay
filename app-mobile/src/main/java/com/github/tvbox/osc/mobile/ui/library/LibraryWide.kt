@@ -179,7 +179,7 @@ import kotlin.math.sign
 
 @Composable
 internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryItem) -> Unit, onOpenSetting: () -> Unit = {}) {
-    val state by vm.state.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, vm) {
         val observer = LifecycleEventObserver { _, event ->
@@ -422,7 +422,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
 
 @Composable
 internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) -> Unit) {
-    val state by vm.state.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.loadFavorites() }
     val haptic = LocalHapticFeedback.current
     val gridState = rememberLazyGridState()

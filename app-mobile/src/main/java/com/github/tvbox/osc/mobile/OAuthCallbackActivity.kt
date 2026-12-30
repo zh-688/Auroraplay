@@ -32,6 +32,6 @@ class OAuthCallbackActivity : Activity() {
             .setData(data)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         startActivity(target)
-        overridePendingTransition(0, 0)
+        overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
     }
 }

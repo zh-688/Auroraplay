@@ -9,9 +9,17 @@ import com.orhanobut.hawk.Hawk
  */
 object EpisodeNumber {
 
-    /** 集号匹配总开关，默认开；关时 [parse] 一律返回 null，调用方退回原始集名 */
-    val matchEnabled: Boolean
-        get() = Hawk.get(HawkKeys.EPISODE_MATCH, true)
+    /** 开关内存状态：每格标签/每次解析都读，不能每次走 Hawk 反序列化 */
+    @Volatile
+    private var matchEnabledCache: Boolean? = null
+
+    /** 集号匹配总开关，默认开；关时 [parse] 一律返回 null，调用方退回原始集名。设置页改开关走这里，立即生效 */
+    var matchEnabled: Boolean
+        get() = matchEnabledCache ?: Hawk.get(HawkKeys.EPISODE_MATCH, true).also { matchEnabledCache = it }
+        set(value) {
+            matchEnabledCache = value
+            Hawk.put(HawkKeys.EPISODE_MATCH, value)
+        }
 
     /** 预处理：先摘掉分辨率/体积/编码/年份这些数字，再找集号 */
     private val noise = listOf(

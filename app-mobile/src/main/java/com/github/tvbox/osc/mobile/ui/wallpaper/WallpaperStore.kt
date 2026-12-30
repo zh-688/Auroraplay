@@ -9,6 +9,8 @@ import androidx.compose.ui.geometry.Size
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.mobile.data.executeCancellable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -106,6 +108,10 @@ object WallpaperStore {
 
     /** 网络壁纸下载序号：连点多张时只认最后一次，慢的旧下载不覆盖新图 */
     private val downloadSeq = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /** 在飞的下载 Call：换图/清除时直接 cancel，旧下载立即释放连接不等超时 */
+    @Volatile
+    private var activeDownloadCall: okhttp3.Call? = null
 
     private val _state = MutableStateFlow(load())
     val state: StateFlow<WallpaperState> = _state.asStateFlow()
@@ -285,6 +291,8 @@ object WallpaperStore {
 
     /** 清除网络壁纸 */
     fun resetNetworkUrl() {
+        downloadSeq.incrementAndGet()
+        activeDownloadCall?.cancel()
         update { it.copy(networkUrl = "", cachedNetworkPath = "") }
         Hawk.put(KEY_NETWORK_URL, "")
         Hawk.put(KEY_CACHED_PATH, "")
@@ -294,6 +302,8 @@ object WallpaperStore {
     suspend fun setNetworkUrl(context: Context, url: String, name: String? = null) =
         withContext(Dispatchers.IO) {
             val seq = downloadSeq.incrementAndGet()
+            // 新图顶掉旧下载：先 cancel 在飞的 Call，旧协程随后按 seq 作废
+            activeDownloadCall?.cancel()
             if (url.isEmpty()) {
                 update { it.copy(networkUrl = "", cachedNetworkPath = "") }
                 Hawk.put(KEY_NETWORK_URL, "")
@@ -308,7 +318,7 @@ object WallpaperStore {
             val existing = _state.value.history.firstOrNull { it.id == id }
             if (existing != null && File(existing.path).exists()) {
                 if (seq != downloadSeq.get()) return@withContext
-                update { it.copy(cachedNetworkPath = existing.path) }
+                update { it.copy(cachedNetworkPath = existing.path, isDownloading = false) }
                 Hawk.put(KEY_CACHED_PATH, existing.path)
                 return@withContext
             }
@@ -325,12 +335,14 @@ object WallpaperStore {
                         WallpaperLibraryApi.getImageHeaders(url).forEach { (k, v) -> header(k, v) }
                     }
                     .build()
-                http().newCall(request).execute().use { response ->
+                val call = http().newCall(request)
+                activeDownloadCall = call
+                call.executeCancellable { response ->
                     val body = response.body
                     // 非 2xx / 无体 / 超上限都不落盘，缓存路径保持空，背景层在线加载
-                    if (!response.isSuccessful || body == null) return@use
-                    if (body.contentLength() > MAX_WALLPAPER_BYTES) return@use
-                    if (seq != downloadSeq.get()) return@use
+                    if (!response.isSuccessful || body == null) return@executeCancellable
+                    if (body.contentLength() > MAX_WALLPAPER_BYTES) return@executeCancellable
+                    if (seq != downloadSeq.get()) return@executeCancellable
                     val id = md5(url)
                     // 流式落临时文件：contentLength 可能撒谎或缺失，边写边限量，
                     // 不把整张图（上限 30MB）读进内存；魔数不对（HTML 错误页）不落盘
@@ -338,12 +350,12 @@ object WallpaperStore {
                     val ext = body.byteStream().use { copyBoundedWithMagic(it, tmp) }
                     if (ext == null) {
                         runCatching { tmp.delete() }
-                        return@use
+                        return@executeCancellable
                     }
                     if (seq != downloadSeq.get()) {
                         // 下载期间用户已换图：旧图不落盘、不进历史，不留孤儿文件
                         runCatching { tmp.delete() }
-                        return@use
+                        return@executeCancellable
                     }
                     val file = File(cacheDir(context), "$id$ext")
                     // 临时文件写完再原子改名，写一半不被背景层读到
@@ -351,7 +363,7 @@ object WallpaperStore {
                         tmp.copyTo(file, overwrite = true)
                         tmp.delete()
                     }
-                    if (seq != downloadSeq.get()) return@use
+                    if (seq != downloadSeq.get()) return@executeCancellable
                     update { it.copy(cachedNetworkPath = file.absolutePath) }
                     Hawk.put(KEY_CACHED_PATH, file.absolutePath)
                     addToHistory(
@@ -364,9 +376,12 @@ object WallpaperStore {
                         ),
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                // 下载失败保持在线加载，不清 networkUrl
+                // 下载失败保持在线加载，不清 networkUrl（被新图 cancel 的旧下载也走这里，seq 已作废）
             } finally {
+                if (seq == downloadSeq.get()) activeDownloadCall = null
                 if (seq == downloadSeq.get()) update { it.copy(isDownloading = false) }
             }
         }

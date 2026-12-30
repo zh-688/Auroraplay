@@ -1,6 +1,8 @@
 package xyz.doikki.videoplayer.player;
 
 import android.content.Context;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -44,15 +46,35 @@ final class AudioFocusHelper {
     private static FocusRequester systemFocusRequester(Context context) {
         final AudioManager manager = (AudioManager) context.getApplicationContext().getSystemService(Context.AUDIO_SERVICE);
         return new FocusRequester() {
+            // AudioFocusRequest 与 listener 一一对应：abandon 必须交回同一个 request 对象
+            private AudioFocusRequest currentRequest;
+            private AudioManager.OnAudioFocusChangeListener currentListener;
+
             @Override
             public int request(AudioManager.OnAudioFocusChangeListener listener) {
-                return manager == null ? AudioManager.AUDIOFOCUS_REQUEST_FAILED
-                        : manager.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+                if (manager == null) return AudioManager.AUDIOFOCUS_REQUEST_FAILED;
+                AudioFocusRequest request = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                        .setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                                .build())
+                        .setOnAudioFocusChangeListener(listener)
+                        .build();
+                int status = manager.requestAudioFocus(request);
+                if (status == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                    currentRequest = request;
+                    currentListener = listener;
+                }
+                return status;
             }
 
             @Override
             public void abandon(AudioManager.OnAudioFocusChangeListener listener) {
-                if (manager != null) manager.abandonAudioFocus(listener);
+                if (manager != null && currentRequest != null && currentListener == listener) {
+                    manager.abandonAudioFocusRequest(currentRequest);
+                    currentRequest = null;
+                    currentListener = null;
+                }
             }
         };
     }

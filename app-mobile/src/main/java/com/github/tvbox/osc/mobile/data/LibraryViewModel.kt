@@ -100,7 +100,6 @@ class LibraryViewModel : ViewModel() {
     private val _state = MutableStateFlow(LibraryUiState())
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
 
-    private val gson = Gson()
 
     private var favoritesObserver: Job? = null
     private var historyObserver: Job? = null
@@ -195,6 +194,17 @@ class LibraryViewModel : ViewModel() {
         }
     }
 
+    /**
+     * 历史页离开时停订阅：播放 checkpoint 每 10 秒写一行，不再触发整表
+     * 重发+增量解析。回页由已有 loadHistory 重新订阅（Room 立即发最新一份），
+     * 观看时长 StateFlow 重订也拿到最新值。状态与增量缓存保留，回页不闪空。
+     */
+    fun pauseHistory() {
+        historyObserver?.cancel()
+        historyObserver = null
+        historyGeneration++
+    }
+
     /** 站源列表后加载时，已订阅列表里的站源名还是空的；只补名字，不重查 Room、不重解析。 */
     private fun refreshSourceNames() {
         _state.update { state ->
@@ -242,8 +252,14 @@ class LibraryViewModel : ViewModel() {
     }
 
     private fun parseVodInfo(json: String?): VodInfo? = runCatching {
-        json?.takeIf { it.isNotBlank() }?.let { gson.fromJson<VodInfo>(it, object : TypeToken<VodInfo>() {}.type) }
+        json?.takeIf { it.isNotBlank() }?.let { GSON.fromJson<VodInfo>(it, VOD_INFO_TYPE) }
     }.getOrNull()
+
+    private companion object {
+        /** 历史解析共用一份 Gson 与 Type，不随 ViewModel/条目重建 */
+        val GSON = Gson()
+        val VOD_INFO_TYPE: java.lang.reflect.Type = object : TypeToken<VodInfo>() {}.type
+    }
 
     private fun VodCollect.toItem() = FavoriteItem(
         rowId = id,

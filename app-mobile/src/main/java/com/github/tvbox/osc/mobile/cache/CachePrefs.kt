@@ -54,71 +54,76 @@ object CachePrefs {
     /** 详情磁盘缓存时长档位（小时）；默认 24，重启还在，过期链接靠详情页刷新按钮兜底 */
     val detailDiskHoursOptions = listOf(1, 6, 12, 24, 72, 168)
 
-    @Volatile private var homeInstantCache: Boolean? = null
-
     var homeInstant: Boolean
-        get() = homeInstantCache ?: read(KEY_HOME_INSTANT, true).also { homeInstantCache = it }
-        set(value) { homeInstantCache = value; Hawk.put(KEY_HOME_INSTANT, value) }
+        get() = read(KEY_HOME_INSTANT, true)
+        set(value) { write(KEY_HOME_INSTANT, value) }
 
     /** 快照存了不到这个时长，进首页/切分类不联网；够旧才后台静默换新 */
     var snapshotQuietMin: Int
         get() = read(KEY_SNAPSHOT_QUIET_MIN, 30).coerceIn(0, 1440)
-        set(value) { Hawk.put(KEY_SNAPSHOT_QUIET_MIN, value) }
+        set(value) { write(KEY_SNAPSHOT_QUIET_MIN, value) }
 
     val snapshotQuietMs: Long get() = snapshotQuietMin * 60_000L
 
     /** 快照超过这个时长，进首页下好直接换屏，不再只存着等下拉 */
     var snapshotKeepHours: Int
         get() = read(KEY_SNAPSHOT_KEEP_HOURS, 24).coerceIn(1, 720)
-        set(value) { Hawk.put(KEY_SNAPSHOT_KEEP_HOURS, value) }
+        set(value) { write(KEY_SNAPSHOT_KEEP_HOURS, value) }
 
     val snapshotKeepMs: Long get() = snapshotKeepHours * 3_600_000L
 
     /** 快照最多保留份数，超出删最久没用的 */
     var snapshotMaxFiles: Int
         get() = read(KEY_SNAPSHOT_MAX_FILES, 24).coerceIn(1, 200)
-        set(value) { Hawk.put(KEY_SNAPSHOT_MAX_FILES, value) }
+        set(value) { write(KEY_SNAPSHOT_MAX_FILES, value) }
 
     /** 快照超过这个天数没更新就过期删除，也不再拿来秒开 */
     var snapshotExpireDays: Int
         get() = read(KEY_SNAPSHOT_EXPIRE_DAYS, 30).coerceIn(1, 365)
-        set(value) { Hawk.put(KEY_SNAPSHOT_EXPIRE_DAYS, value) }
+        set(value) { write(KEY_SNAPSHOT_EXPIRE_DAYS, value) }
 
     val snapshotExpireMs: Long get() = snapshotExpireDays * 86_400_000L
 
     /** 详情内存缓存开关，默认开：时长内重进同一详情不联网，关应用即清，不落盘 */
     var detailCache: Boolean
         get() = read(KEY_DETAIL_CACHE, true)
-        set(value) { Hawk.put(KEY_DETAIL_CACHE, value) }
+        set(value) { write(KEY_DETAIL_CACHE, value) }
 
     /** 详情内存缓存时长（分钟），超过重新请求详情 */
     var detailCacheMin: Int
         get() = read(KEY_DETAIL_CACHE_MIN, 10).coerceIn(1, 720)
-        set(value) { Hawk.put(KEY_DETAIL_CACHE_MIN, value.coerceIn(1, 720)) }
+        set(value) { write(KEY_DETAIL_CACHE_MIN, value.coerceIn(1, 720)) }
 
     val detailCacheMs: Long get() = detailCacheMin * 60_000L
 
     /** 详情磁盘缓存开关，默认开：内存没命中再读磁盘，关应用/重启后仍在 */
     var detailDiskCache: Boolean
         get() = read(KEY_DETAIL_DISK_CACHE, true)
-        set(value) { Hawk.put(KEY_DETAIL_DISK_CACHE, value) }
+        set(value) {
+            val wasOn = detailDiskCache
+            write(KEY_DETAIL_DISK_CACHE, value)
+            // 只在关开关这一刻清一次目录（后台线程），进详情不再反复扫删
+            if (wasOn && !value) {
+                Thread {
+                    runCatching { com.github.tvbox.osc.mobile.data.DetailDiskCache.clear() }
+                }.apply { isDaemon = true }.start()
+            }
+        }
 
     /** 详情磁盘缓存时长（小时），超过重新请求详情 */
     var detailDiskHours: Int
         get() = read(KEY_DETAIL_DISK_HOURS, 24).coerceIn(1, 720)
-        set(value) { Hawk.put(KEY_DETAIL_DISK_HOURS, value.coerceIn(1, 720)) }
+        set(value) { write(KEY_DETAIL_DISK_HOURS, value.coerceIn(1, 720)) }
 
     val detailDiskMs: Long get() = detailDiskHours * 3_600_000L
 
     var imageCacheMb: Int
         get() = read(KEY_IMAGE_MB, 512).coerceIn(64, 4096)
-        set(value) { Hawk.put(KEY_IMAGE_MB, value.coerceIn(64, 4096)) }
+        set(value) { write(KEY_IMAGE_MB, value.coerceIn(64, 4096)) }
 
     var videoCacheMb: Int
         get() = read(KEY_VIDEO_MB, 512).coerceIn(64, 4096)
-        set(value) { Hawk.put(KEY_VIDEO_MB, value.coerceIn(64, 4096)) }
-
-    @Volatile private var videoDiskCacheState: Boolean? = null
+        set(value) { write(KEY_VIDEO_MB, value.coerceIn(64, 4096)) }
 
     /**
      * 视频磁盘缓存开关，默认开（与紫映一致）：播放时下载的分片同时写入磁盘，
@@ -126,30 +131,40 @@ object CachePrefs {
      * 已缓存文件保留不清。切换后重新进入播放生效，注入即时完成。
      */
     var videoDiskCache: Boolean
-        get() = videoDiskCacheState ?: read(KEY_VIDEO_DISK, true).also { videoDiskCacheState = it }
+        get() = read(KEY_VIDEO_DISK, true)
         set(value) {
-            videoDiskCacheState = value
-            Hawk.put(KEY_VIDEO_DISK, value)
+            write(KEY_VIDEO_DISK, value)
             xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.setDiskCacheEnabled(value)
         }
 
     var autoMaintain: Boolean
         get() = read(KEY_AUTO_MAINTAIN, true)
-        set(value) { Hawk.put(KEY_AUTO_MAINTAIN, value) }
+        set(value) { write(KEY_AUTO_MAINTAIN, value) }
 
     var lastMaintainAt: Long
         get() = read(KEY_LAST_MAINTAIN, 0L)
-        set(value) { Hawk.put(KEY_LAST_MAINTAIN, value) }
+        set(value) { write(KEY_LAST_MAINTAIN, value) }
 
     var lastCleanAt: Long
         get() = read(KEY_LAST_CLEAN, 0L)
-        set(value) { Hawk.put(KEY_LAST_CLEAN, value) }
+        set(value) { write(KEY_LAST_CLEAN, value) }
 
     var lastCleanBytes: Long
         get() = read(KEY_LAST_CLEAN_BYTES, 0L)
-        set(value) { Hawk.put(KEY_LAST_CLEAN_BYTES, value) }
+        set(value) { write(KEY_LAST_CLEAN_BYTES, value) }
 
-    private fun <T> read(key: String, fallback: T): T = runCatching { Hawk.get(key, fallback) }.getOrNull() ?: fallback
+    /** 内存缓存：Hawk 每次读都要反序列化，策略值进程内只读一次，写时同步更新 */
+    private val memory = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> read(key: String, fallback: T): T =
+        (memory[key] as? T) ?: (runCatching { Hawk.get(key, fallback) }.getOrNull() ?: fallback)
+            .also { if (it != null) memory[key] = it as Any }
+
+    private fun write(key: String, value: Any) {
+        memory[key] = value
+        Hawk.put(key, value)
+    }
 }
 
 /** 冷启动首页出现时间的统计。 */

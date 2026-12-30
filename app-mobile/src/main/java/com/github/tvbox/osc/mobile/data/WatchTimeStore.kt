@@ -17,8 +17,13 @@ object WatchTimeStore {
 
     private class Counter(val apiUrl: String, var savedTotal: Long, savedPerVod: Map<String, Long>) {
         val total = MutableStateFlow(savedTotal)
+        /** 对外发布的每部时长快照；发布节流，见 publishPerVod */
         val perVod = MutableStateFlow(savedPerVod)
-        val savedPerVod = savedPerVod.toMutableMap()
+        /** 可变账本：每秒累加只改这一份，不再整表复制新 Map */
+        val perVodMutable = savedPerVod.toMutableMap()
+        /** 自上次落盘后变过的钥匙，flush 只写这些 */
+        val dirtyPerVod = HashSet<String>()
+        var lastPublishAtMs = 0L
     }
     private val counters = mutableMapOf<String, Counter>()
 
@@ -56,9 +61,19 @@ object WatchTimeStore {
         val counter = counter(apiUrl)
         counter.total.value += deltaMs
         if (vodKey != null) {
-            counter.perVod.value = counter.perVod.value + (vodKey to (counter.perVod.value[vodKey] ?: 0L) + deltaMs)
+            counter.perVodMutable[vodKey] = (counter.perVodMutable[vodKey] ?: 0L) + deltaMs
+            counter.dirtyPerVod.add(vodKey)
+            // 发布节流：历史卡片「看了多久」最多延迟 15 秒刷新，
+            // 不再每秒整表复制并触发历史页重组；flush/清空时立即发布
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - counter.lastPublishAtMs >= SAVE_INTERVAL_MS) publishPerVod(counter, now)
         }
         if (counter.total.value - counter.savedTotal >= SAVE_INTERVAL_MS) flush(apiUrl)
+    }
+
+    private fun publishPerVod(counter: Counter, nowMs: Long = android.os.SystemClock.elapsedRealtime()) {
+        counter.lastPublishAtMs = nowMs
+        counter.perVod.value = HashMap(counter.perVodMutable)
     }
 
     /** 一键清空某接口的观看统计：总数和每部剧的账一起清，历史记录和续播位置不动 */
@@ -71,23 +86,27 @@ object WatchTimeStore {
         editor.apply()
         counters[apiUrl]?.let { counter ->
             counter.total.value = 0L
+            counter.perVodMutable.clear()
+            counter.dirtyPerVod.clear()
             counter.perVod.value = emptyMap()
             counter.savedTotal = 0L
-            counter.savedPerVod.clear()
         }
     }
 
     @Synchronized
     fun flush(apiUrl: String) {
         val counter = counters[apiUrl] ?: return
+        // 停播/切集 flush 时把节流攒下的每部时长一并发布，回历史页看到最新值
+        if (counter.dirtyPerVod.isNotEmpty()) publishPerVod(counter)
         val total = counter.total.value
-        val dirty = counter.perVod.value.filter { (key, value) -> counter.savedPerVod[key] != value }
-        if (counter.savedTotal == total && dirty.isEmpty()) return
+        if (counter.savedTotal == total && counter.dirtyPerVod.isEmpty()) return
         val editor = checkNotNull(preferences).edit().putLong("total_watched_ms:$apiUrl", total)
         val prefix = perVodPrefix(apiUrl)
-        dirty.forEach { (key, value) -> editor.putLong(prefix + key, value) }
+        counter.dirtyPerVod.forEach { key ->
+            counter.perVodMutable[key]?.let { editor.putLong(prefix + key, it) }
+        }
         editor.apply()
         counter.savedTotal = total
-        counter.savedPerVod.putAll(dirty)
+        counter.dirtyPerVod.clear()
     }
 }

@@ -49,11 +49,13 @@ import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuStylePreview
 import com.github.tvbox.osc.mobile.ui.danmaku.rememberDanmakuStyleState
 import com.github.tvbox.osc.mobile.data.HawkKeys
 import com.orhanobut.hawk.Hawk
+import com.github.tvbox.osc.mobile.data.executeCancellable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.util.concurrent.TimeUnit
 
 /** 弹幕的二级页：枢纽页只放分组入口，细项都在各自页面里（同播放设置） */
 private enum class DanmakuSection { Hub, Style, Effects, Display, Service }
@@ -276,13 +278,20 @@ private fun DanmakuShellGroup() {
 private suspend fun pingShell(base: String): Boolean = withContext(Dispatchers.IO) {
     if (base.isBlank()) return@withContext false
     try {
-        val connection = URL("${base.trimEnd('/')}/search?source=爱&key=test").openConnection() as HttpURLConnection
-        connection.connectTimeout = 5000
-        connection.readTimeout = 5000
-        connection.requestMethod = "GET"
-        val ok = connection.responseCode in 200..499
-        connection.disconnect()
-        ok
+        val url = base.trimEnd('/').toHttpUrlOrNull()?.newBuilder()
+            ?.addPathSegment("search")
+            ?.addQueryParameter("source", "爱")
+            ?.addQueryParameter("key", "test")
+            ?.build() ?: return@withContext false
+        // 从默认客户端派生（代理/DNS 继承），5 秒超时，协程取消时断开
+        val client = com.github.tvbox.osc.util.OkGoHelper.getDefaultClient().newBuilder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .build()
+        client.newCall(okhttp3.Request.Builder().url(url).get().build())
+            .executeCancellable { response -> response.code in 200..499 }
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         false
     }

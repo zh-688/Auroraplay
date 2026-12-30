@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.github.tvbox.osc.api.DanmakuApi
+import com.github.tvbox.osc.mobile.data.executeCancellable
 import com.orhanobut.hawk.Hawk
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 import com.github.tvbox.osc.mobile.ui.settings.LogvarSources
@@ -165,7 +166,7 @@ internal object ShellDanmakuApi {
             .header("Accept", "*/*")
             .get()
             .build()
-        client().newCall(request).execute().use { response ->
+        client().newCall(request).executeCancellable { response ->
             val body = com.github.catvod.net.OkHttp.readStringCapped(response.body)
             if (!response.isSuccessful) throw IOException("弹幕服务请求失败 (HTTP ${response.code})")
             body
@@ -295,7 +296,12 @@ internal object DanmakuSearchApi {
         var backoffMs = 1_000L
         while (true) {
             try {
-                return withContext(Dispatchers.IO) { DanmakuApi.httpGetString(url) }
+                return withContext(Dispatchers.IO) {
+                    DanmakuApi.newHttpGetCall(url).executeCancellable { response ->
+                        if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                        com.github.catvod.net.OkHttp.readStringCapped(response.body)
+                    }
+                }
             } catch (e: IOException) {
                 if (backoffMs > 2_000L || !e.message.orEmpty().contains("429")) throw e
                 delay(backoffMs)
@@ -522,7 +528,13 @@ internal fun DanmakuSearchSheet(
                 val results = coroutineScope {
                     apis.map { api ->
                         async {
-                            runCatching { DanmakuSearchApi.search(api, word) }.getOrDefault(emptyList())
+                            try {
+                                DanmakuSearchApi.search(api, word)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                emptyList()
+                            }
                         }
                     }.awaitAll().flatten()
                 }

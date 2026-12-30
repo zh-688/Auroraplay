@@ -14,7 +14,6 @@ import com.github.tvbox.osc.util.DefaultConfig
 import com.github.tvbox.osc.util.HawkConfig
 import com.github.tvbox.osc.util.HistoryHelper
 import com.github.tvbox.osc.viewmodel.SourceViewModel
-import com.google.gson.JsonParser
 import com.orhanobut.hawk.Hawk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -689,7 +688,7 @@ class HomeViewModel : ViewModel() {
         declaredStyle = parseSourceStyle(bean.style)
         recommend = nextRecommend
         categoryCache.clear()
-        val recommendItems = recommend.map(::toVodItem)
+        val recommendItems = recommend.map { it.toVodItem(_state.value.sourceKey) }
         val snapshotTypeId = _state.value.selectedTypeId
         // 切接口、切站源、冷启动都走这一条入口，只按快照新旧分三种走法（时长可在存储页调）：
         // 不联网时长内原样留着零流量；到自动换新时长前留着、后台静默换新；
@@ -881,8 +880,8 @@ class HomeViewModel : ViewModel() {
         // toVodItem 用 state 里的站源给条目兜底，先把站源换过来
         _state.update { it.copy(sourceKey = snapshot.sourceKey, selectedTypeId = first) }
         val firstFeed = staleFeeds[cacheKeyOf(first, emptyMap())]
-        val items = (if (first == RECOMMEND_TYPE_ID) recommend else firstFeed?.videos.orEmpty()).map(::toVodItem)
-        val recommendItems = recommend.map(::toVodItem)
+        val items = (if (first == RECOMMEND_TYPE_ID) recommend else firstFeed?.videos.orEmpty()).map { it.toVodItem(_state.value.sourceKey) }
+        val recommendItems = recommend.map { it.toVodItem(_state.value.sourceKey) }
         _state.update {
             it.copy(
                 phase = LoadPhase.Ready,
@@ -1009,7 +1008,7 @@ class HomeViewModel : ViewModel() {
             val staleSort = sortDataList.firstOrNull { it.id == typeId }
             val stale = staleFeeds[staleKey]
             if (staleSort != null && stale != null && selectedFiltersOf(staleSort).isEmpty() && !categoryCache.containsKey(staleKey)) {
-                val mapped = stale.videos.map(::toVodItem)
+                val mapped = stale.videos.map { it.toVodItem(_state.value.sourceKey) }
                 if (mapped.isNotEmpty()) {
                     _state.update {
                         it.copy(
@@ -1052,7 +1051,7 @@ class HomeViewModel : ViewModel() {
         // 精选直接用首页带的推荐，没有分页
         if (currentFolder == null && typeId == RECOMMEND_TYPE_ID) {
             if (requestId != listRequestId) return
-            val mapped = recommend.map(::toVodItem)
+            val mapped = recommend.map { it.toVodItem(_state.value.sourceKey) }
             _state.update {
                 it.copy(
                     listPhase = if (mapped.isEmpty()) LoadPhase.Empty else LoadPhase.Ready,
@@ -1085,7 +1084,7 @@ class HomeViewModel : ViewModel() {
                 }
             if (cached != null) {
                 if (requestId != listRequestId) return
-                val mapped = cached.videos.map(::toVodItem)
+                val mapped = cached.videos.map { it.toVodItem(_state.value.sourceKey) }
                 android.util.Log.i(
                     "HomeVM/list",
                     "cache hit type=$typeId page=${cached.page}/${cached.pageCount} videos=${mapped.size}",
@@ -1167,7 +1166,7 @@ class HomeViewModel : ViewModel() {
         }
 
         if (refresh) {
-            val mapped = feed.videos.map(::toVodItem)
+            val mapped = feed.videos.map { it.toVodItem(_state.value.sourceKey) }
             _state.update {
                 it.copy(
                     listPhase = if (feed.videos.isEmpty()) LoadPhase.Empty else LoadPhase.Ready,
@@ -1186,7 +1185,7 @@ class HomeViewModel : ViewModel() {
             }
         } else {
             val previous = _state.value.items
-            val merged = mergeItems(previous, feed.videos.map(::toVodItem))
+            val merged = mergeVodItems(previous, feed.videos.map { it.toVodItem(_state.value.sourceKey) })
             // 源重复返回同一页时，当前列表和切回分类使用的缓存都记为已到底。
             val pageCount = if (merged.size == previous.size) feed.page else feed.pageCount
             android.util.Log.i(
@@ -1242,7 +1241,7 @@ class HomeViewModel : ViewModel() {
                 return
             }
             recommend = homeVideosOf(xml)
-            val mapped = recommend.map(::toVodItem)
+            val mapped = recommend.map { it.toVodItem(_state.value.sourceKey) }
             scheduleSnapshotSave()
             _state.update {
                 it.copy(
@@ -1346,15 +1345,6 @@ class HomeViewModel : ViewModel() {
             .map { SiteItem(it.key, it.name, it.isSearchable()) }
     }
 
-    /** 空 id 不参与跨页去重 */
-    private fun mergeItems(previous: List<VodItem>, incoming: List<VodItem>): List<VodItem> {
-        val merged = ArrayList<VodItem>(previous.size + incoming.size)
-        val seen = HashSet<String>(previous.size + incoming.size)
-        for (item in previous) if (item.id.isEmpty() || seen.add(item.id)) merged.add(item)
-        for (item in incoming) if (item.id.isEmpty() || seen.add(item.id)) merged.add(item)
-        return merged
-    }
-
     private fun mergeVideos(previous: List<Movie.Video>, incoming: List<Movie.Video>): List<Movie.Video> {
         val merged = ArrayList<Movie.Video>(previous.size + incoming.size)
         val seen = HashSet<String>(previous.size + incoming.size)
@@ -1408,24 +1398,6 @@ class HomeViewModel : ViewModel() {
         return merged.distinctBy { it.id }
     }
 
-    private fun toVodItem(video: Movie.Video): VodItem {
-        val id = video.id.orEmpty()
-        return VodItem(
-            id = id,
-            name = video.name.orEmpty(),
-            pic = video.pic.orEmpty(),
-            note = video.note.orEmpty(),
-            year = video.year,
-            type = video.type.orEmpty(),
-            area = video.area.orEmpty(),
-            sourceKey = video.sourceKey.orEmpty().ifEmpty { _state.value.sourceKey },
-            tag = video.tag.orEmpty(),
-            yearText = video.yearText.orEmpty(),
-            action = video.action,
-            style = parseSourceStyle(video.style),
-        )
-    }
-
     /** 按当前分类读取 class.style；条目 style 只作为该分类的兜底。 */
     private fun categoryStyle(typeId: String, items: List<VodItem> = emptyList()): VodStyle? {
         val raw = sortDataList.firstOrNull { it.id == typeId }?.style
@@ -1445,32 +1417,6 @@ class HomeViewModel : ViewModel() {
         ListDisplayStyle.of(Hawk.get(displayStyleKey(sourceKey), "grid"))
     /** 该站源有没有手动切过样式（没切过就让源声明的 style 生效） */
     private fun manualStyleOf(sourceKey: String): Boolean = Hawk.contains(displayStyleKey(sourceKey))
-
-    /** 站源声明可能是 {"type":"rect","ratio":1.33} 也可能直接是 "list"。圆形默认正方形。 */
-    private fun parseSourceStyle(raw: String?): VodStyle? {
-        val text = raw?.trim().orEmpty()
-        if (text.isEmpty()) return null
-        if (!text.startsWith("{")) {
-            val type = if (text.equals("circle", true)) "oval" else text.lowercase()
-            return VodStyle(type, if (type == "oval") 1f else 0f)
-        }
-        return runCatching {
-            val obj = JsonParser.parseString(text).asJsonObject
-            var type = obj.get("type")?.asString?.lowercase().orEmpty()
-            val circle = obj.get("circle")?.asInt == 1
-            val land = obj.get("land")?.asInt == 1
-            if (type.equals("circle", true)) type = "oval"
-            if (type.isEmpty() && circle) type = "oval"
-            if (type.isEmpty()) type = "rect"
-            val ratio = obj.get("ratio")?.asFloat?.takeIf { it > 0f }
-                ?: when {
-                    type == "oval" -> 1f
-                    land -> 1.33f
-                    else -> 0f
-                }
-            VodStyle(type, ratio)
-        }.getOrNull()
-    }
 
     /** 筛选默认展开，展开状态按站源记住 */
     private fun showFiltersOf(sourceKey: String): Boolean =

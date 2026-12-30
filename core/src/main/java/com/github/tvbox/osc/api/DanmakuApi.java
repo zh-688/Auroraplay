@@ -218,9 +218,14 @@ public class DanmakuApi {
         return normalizeBaseUrl(url);
     }
 
+    /** 建一个可取消的同步 GET Call：调用方协程取消时 cancel 它，立即释放连接 */
+    public static Call newHttpGetCall(String url) {
+        return OkHttp.newCall(OkHttp.client(BUILTIN_TIMEOUT), url, TAG);
+    }
+
     /** 同步 GET，返回响应体；失败抛 IOException，由调用方在 IO 线程处理 */
     public static String httpGetString(String url) throws IOException {
-        Call call = OkHttp.newCall(OkHttp.client(BUILTIN_TIMEOUT), url, TAG);
+        Call call = newHttpGetCall(url);
         Response response = call.execute();
         try {
             if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());

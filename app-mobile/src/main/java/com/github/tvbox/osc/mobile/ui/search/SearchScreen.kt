@@ -84,7 +84,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -142,7 +142,7 @@ fun SearchScreen(
     onBack: () -> Unit,
     onOpenItem: (VodItem) -> Unit,
 ) {
-    val state by vm.state.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
     // 按窗口宽高比判横屏：平板横放、折叠屏展开后的横向窗口都算
     val isLandscape = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape

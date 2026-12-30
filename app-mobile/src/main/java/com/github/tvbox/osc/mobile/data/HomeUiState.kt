@@ -1,5 +1,8 @@
 package com.github.tvbox.osc.mobile.data
 
+import com.github.tvbox.osc.bean.Movie
+import com.google.gson.JsonParser
+
 /** 首页推荐专用的分类 id */
 const val RECOMMEND_TYPE_ID = "recommend"
 
@@ -37,6 +40,61 @@ data class VodItem(
 ) {
     val isFolder: Boolean get() = tag == "folder"
     val isCategoryEntry: Boolean get() = tag == "folder" || tag == "cover"
+}
+
+/**
+ * Movie.Video → VodItem 的唯一映射：首页/搜索/文件夹/关联分类共用，
+ * yearText（非数值年份）与条目 style 在每个入口都不丢。
+ * fallbackSource 是条目没带 sourceKey 时的兜底站源。
+ */
+internal fun Movie.Video.toVodItem(fallbackSource: String): VodItem = VodItem(
+    id = id.orEmpty(),
+    name = name.orEmpty(),
+    pic = pic.orEmpty(),
+    note = note.orEmpty(),
+    year = year,
+    type = type.orEmpty(),
+    area = area.orEmpty(),
+    sourceKey = sourceKey.orEmpty().ifEmpty { fallbackSource },
+    tag = tag.orEmpty(),
+    yearText = yearText.orEmpty(),
+    action = action,
+    style = parseSourceStyle(style),
+)
+
+/** 站源声明可能是 {"type":"rect","ratio":1.33} 也可能直接是 "list"。圆形默认正方形。 */
+internal fun parseSourceStyle(raw: String?): VodStyle? {
+    val text = raw?.trim().orEmpty()
+    if (text.isEmpty()) return null
+    if (!text.startsWith("{")) {
+        val type = if (text.equals("circle", true)) "oval" else text.lowercase()
+        return VodStyle(type, if (type == "oval") 1f else 0f)
+    }
+    return runCatching {
+        val obj = JsonParser.parseString(text).asJsonObject
+        var type = obj.get("type")?.asString?.lowercase().orEmpty()
+        val circle = obj.get("circle")?.asInt == 1
+        val land = obj.get("land")?.asInt == 1
+        if (type.equals("circle", true)) type = "oval"
+        if (type.isEmpty() && circle) type = "oval"
+        if (type.isEmpty()) type = "rect"
+        val ratio = obj.get("ratio")?.asFloat?.takeIf { it > 0f }
+            ?: when {
+                type == "oval" -> 1f
+                land -> 1.33f
+                else -> 0f
+            }
+        VodStyle(type, ratio)
+    }.getOrNull()
+}
+
+/** 分页合并：空 id 不参与跨页去重（首页/文件夹/关联分类共用一份） */
+internal fun mergeVodItems(previous: List<VodItem>, incoming: List<VodItem>): List<VodItem> {
+    val merged = ArrayList<VodItem>(previous.size + incoming.size)
+    val seen = HashSet<String>(previous.size + incoming.size)
+    for (item in previous) if (item.id.isEmpty() || seen.add(item.id)) merged.add(item)
+    for (item in incoming) if (item.id.isEmpty() || seen.add(item.id)) merged.add(item)
+    return merged
 }
 
 /** 站源 */

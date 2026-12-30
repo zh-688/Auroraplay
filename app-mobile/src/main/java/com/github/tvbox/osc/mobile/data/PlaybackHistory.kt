@@ -85,7 +85,8 @@ internal object PlaybackHistory {
                     if (!initial && previous == null) return@execute
                     entry.playPosition = position ?: previous?.playPosition?.coerceAtLeast(0L) ?: 0L
                     entry.totalDuration = duration.takeIf { it > 0 } ?: previous?.totalDuration ?: 0L
-                    RoomDataManger.insertVodRecord(api, entry.sourceKey, entry)
+                    // 同名合并只在起播/切集首写（initial）做，checkpoint 不全表扫
+                    RoomDataManger.insertVodRecord(api, entry.sourceKey, entry, initial)
                 } catch (error: Exception) {
                     android.util.Log.e("PlaybackHistory", "History write failed", error)
                 }

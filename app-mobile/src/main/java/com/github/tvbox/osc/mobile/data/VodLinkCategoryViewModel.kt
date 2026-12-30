@@ -81,10 +81,10 @@ class VodLinkCategoryViewModel : ViewModel() {
             }
             return
         }
-        val items = movie.videoList.orEmpty().map { toVodItem(it, sourceKey) }
+        val items = movie.videoList.orEmpty().map { it.toVodItem(sourceKey) }
         val loadedPage = loadedPageOf(if (movie.page > 0) movie.page else 0, page)
         _state.update {
-            val merged = if (refresh) items else mergeItems(it.items, items)
+            val merged = if (refresh) items else mergeVodItems(it.items, items)
             val pageCount = when {
                 items.isEmpty() -> loadedPage
                 // 这一页没带新条目（源忽略 pg）也算到底
@@ -101,28 +101,6 @@ class VodLinkCategoryViewModel : ViewModel() {
                 message = if (merged.isEmpty()) "这个分类还没有内容" else "",
             )
         }
-    }
-
-    private fun toVodItem(video: com.github.tvbox.osc.bean.Movie.Video, fallbackSource: String): VodItem = VodItem(
-        id = video.id.orEmpty(),
-        name = video.name.orEmpty(),
-        pic = video.pic.orEmpty(),
-        note = video.note.orEmpty(),
-        year = video.year,
-        type = video.type.orEmpty(),
-        area = video.area.orEmpty(),
-        sourceKey = video.sourceKey.orEmpty().ifEmpty { fallbackSource },
-        tag = video.tag.orEmpty(),
-        yearText = video.yearText.orEmpty(),
-        action = video.action,
-    )
-
-    private fun mergeItems(previous: List<VodItem>, incoming: List<VodItem>): List<VodItem> {
-        val merged = ArrayList<VodItem>(previous.size + incoming.size)
-        val seen = HashSet<String>(previous.size + incoming.size)
-        for (item in previous) if (item.id.isEmpty() || seen.add(item.id)) merged.add(item)
-        for (item in incoming) if (item.id.isEmpty() || seen.add(item.id)) merged.add(item)
-        return merged
     }
 
     /** 先注册观察者再发请求，避免同步结果/缓存回调丢失 */

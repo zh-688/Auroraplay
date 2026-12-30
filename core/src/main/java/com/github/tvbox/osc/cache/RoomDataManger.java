@@ -46,8 +46,14 @@ public class RoomDataManger {
         }
     };
 
+    /** 历史 JSON 共用一份 Gson（线程安全）：checkpoint 每 10 秒写一次，不再每次新建 */
+    private static final Gson VOD_INFO_GSON =
+            new GsonBuilder().addSerializationExclusionStrategy(vodInfoStrategy).create();
+    private static final java.lang.reflect.Type VOD_INFO_TYPE = new TypeToken<VodInfo>() {
+    }.getType();
+
     private static Gson getVodInfoGson() {
-        return new GsonBuilder().addSerializationExclusionStrategy(vodInfoStrategy).create();
+        return VOD_INFO_GSON;
     }
 
     public static String currentHistoryApi() {
@@ -61,12 +67,22 @@ public class RoomDataManger {
 
     @WorkerThread
     public static void insertVodRecord(String apiUrl, String sourceKey, VodInfo vodInfo) {
-        AppDataBase database = AppDataManager.get();
-        database.runInTransaction(() -> saveHistory(database.getVodRecordDao(), apiUrl, sourceKey, vodInfo));
+        insertVodRecord(apiUrl, sourceKey, vodInfo, true);
     }
 
-    private static void saveHistory(VodRecordDao dao, String apiUrl, String sourceKey, VodInfo vodInfo) {
-        if (Hawk.get(HawkConfig.HISTORY_MERGE, false)) {
+    /**
+     * @param mergeSameName 同名合并（history_merge 开时全表扫+逐条解析删同名）：
+     *                      只在起播/切集的首写传 true，10 秒 checkpoint 传 false，
+     *                      不再每 10 秒全表扫一遍。
+     */
+    @WorkerThread
+    public static void insertVodRecord(String apiUrl, String sourceKey, VodInfo vodInfo, boolean mergeSameName) {
+        AppDataBase database = AppDataManager.get();
+        database.runInTransaction(() -> saveHistory(database.getVodRecordDao(), apiUrl, sourceKey, vodInfo, mergeSameName));
+    }
+
+    private static void saveHistory(VodRecordDao dao, String apiUrl, String sourceKey, VodInfo vodInfo, boolean mergeSameName) {
+        if (mergeSameName && Hawk.get(HawkConfig.HISTORY_MERGE, false)) {
             removeSameNameVodRecords(dao, apiUrl, sourceKey, vodInfo);
         }
         VodRecord record = dao.getVodRecord(apiUrl, sourceKey, vodInfo.id);
@@ -91,8 +107,7 @@ public class RoomDataManger {
         VodRecord record = AppDataManager.get().getVodRecordDao().getVodRecord(apiUrl, sourceKey, vodId);
         try {
             if (record != null && record.dataJson != null && !TextUtils.isEmpty(record.dataJson)) {
-                VodInfo vodInfo = getVodInfoGson().fromJson(record.dataJson, new TypeToken<VodInfo>() {
-                }.getType());
+                VodInfo vodInfo = getVodInfoGson().fromJson(record.dataJson, VOD_INFO_TYPE);
                 if (vodInfo.name == null)
                     return null;
                 return vodInfo;
@@ -123,8 +138,7 @@ public class RoomDataManger {
                 VodInfo info = null;
                 try {
                     if (record.dataJson != null && !TextUtils.isEmpty(record.dataJson)) {
-                        info = getVodInfoGson().fromJson(record.dataJson, new TypeToken<VodInfo>() {
-                        }.getType());
+                        info = getVodInfoGson().fromJson(record.dataJson, VOD_INFO_TYPE);
                         info.sourceKey = record.sourceKey;
                         if (info.name == null)
                             info = null;
@@ -155,8 +169,7 @@ public class RoomDataManger {
                 continue;
             }
             try {
-                VodInfo history = getVodInfoGson().fromJson(record.dataJson, new TypeToken<VodInfo>() {
-                }.getType());
+                VodInfo history = getVodInfoGson().fromJson(record.dataJson, VOD_INFO_TYPE);
                 if (TextUtils.equals(name, getVodRecordName(history))) {
                     dao.delete(record);
                 }

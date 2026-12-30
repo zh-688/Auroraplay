@@ -50,6 +50,10 @@ object EpisodeRules {
         }
     }.getOrDefault(emptyList())
 
+    /** ordered() 的内存缓存：选集每格解析都要走规则，不能每格读 Hawk+解析 JSON */
+    @Volatile
+    private var orderedCache: List<EpisodeRule>? = null
+
     fun save(rules: List<EpisodeRule>) {
         Hawk.put(
             KEY,
@@ -67,13 +71,16 @@ object EpisodeRules {
             }.toString(),
         )
         synchronized(compiled) { compiled.clear() }
+        // 改规则/恢复默认（save 空表）立即生效：缓存直接换成新顺序
+        orderedCache = rules + presets
     }
 
     fun create(name: String, pattern: String, group: Int = 1, ignoreCase: Boolean = true): EpisodeRule =
         EpisodeRule(UUID.randomUUID().toString(), name, pattern, group, ignoreCase)
 
-    /** 匹配顺序：先自定义，后预制 */
-    fun ordered(): List<EpisodeRule> = load() + presets
+    /** 匹配顺序：先自定义，后预制。内存缓存，save 时同步更新 */
+    fun ordered(): List<EpisodeRule> =
+        orderedCache ?: (load() + presets).also { orderedCache = it }
 
     fun errorOf(pattern: String): String? {
         val text = pattern.trim()

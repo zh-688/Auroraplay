@@ -240,20 +240,7 @@ class SearchViewModel : ViewModel() {
             xml?.movie?.videoList.orEmpty()
                 .filter { !it.id.isNullOrBlank() }
                 .distinctBy { it.id }
-                .map { video ->
-                    VodItem(
-                        id = video.id.orEmpty(),
-                        name = video.name.orEmpty(),
-                        pic = video.pic.orEmpty(),
-                        note = video.note.orEmpty(),
-                        year = video.year,
-                        type = video.type.orEmpty(),
-                        area = video.area.orEmpty(),
-                        sourceKey = sourceKey,
-                        tag = video.tag.orEmpty(),
-                        action = video.action,
-                    )
-                }
+                .map { video -> video.toVodItem(sourceKey).copy(sourceKey = sourceKey) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -369,20 +356,7 @@ class SearchViewModel : ViewModel() {
         xml?.movie?.videoList.orEmpty()
             .filter { !it.id.isNullOrBlank() }
             .distinctBy { it.id }
-            .map { video ->
-                VodItem(
-                    id = video.id.orEmpty(),
-                    name = video.name.orEmpty(),
-                    pic = video.pic.orEmpty(),
-                    note = video.note.orEmpty(),
-                    year = video.year,
-                    type = video.type.orEmpty(),
-                    area = video.area.orEmpty(),
-                    sourceKey = sourceKey,
-                    tag = video.tag.orEmpty(),
-                    action = video.action,
-                )
-            }
+            .map { video -> video.toVodItem(sourceKey).copy(sourceKey = sourceKey) }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {

@@ -85,6 +85,11 @@ enum class RepeatMode(val label: String) {
  */
 private const val PLAYBACK_ERROR_HINT = "播放出错，换条线路试试"
 
+/** 播放参数 OSD 里需要视频轨格式的行（可见才取格式快照） */
+private val VIDEO_FORMAT_KEYS = setOf("resolution", "frame_rate", "bitrate", "video_codec")
+private val AUDIO_FORMAT_KEYS = setOf("audio_codec", "audio_spec")
+private val TRACK_ROW_KEYS = setOf("video_track", "audio_track", "subtitle")
+
 class PlayerSession(context: Context) {
 
     private fun xyz.doikki.videoplayer.player.AbstractPlayer?.installedExo(): ExoPlayer? =
@@ -1663,7 +1668,7 @@ class PlayerSession(context: Context) {
      * 让新解码器立刻生效，不用退出重进。
      */
     fun toggleVideoDecode() {
-        val actual = videoView.mediaPlayer.installedExo()?.playbackParams?.get("decode_mode")
+        val actual = videoView.mediaPlayer.installedExo()?.getPlaybackParams(setOf("decode_mode"))?.get("decode_mode")
         val target = if (videoDecode == xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE ||
             (videoDecode == xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.AUTO && actual == "软解")
         ) {
@@ -2006,19 +2011,36 @@ class PlayerSession(context: Context) {
         // 订阅 1s 轮询：暂停/seek 后也重取实际轨码率，不停在切轨前的值
         @Suppress("UNUSED_EXPRESSION") osdTick
         if (!PlaybackPrefs.paramsOsdOn) return emptyList()
+        // 只算可见行：顺序与开关一次取齐，后面每行先判可见再算
+        val rows = PlaybackPrefs.paramRowOrder(surface)
+            .filter { PlaybackPrefs.paramRowVisible(surface, it) }
+        if (rows.isEmpty()) return emptyList()
+        val visible = rows.mapTo(HashSet()) { it.key }
         val exoPlayer = videoView.mediaPlayer.installedExo()
-        val exo = exoPlayer?.playbackParams.orEmpty()
-        fun selectedLabel(kind: TrackKind): String =
-            tracks(kind).firstOrNull { it.selected }?.label().orEmpty()
+        // 实际轨格式一次快照：内核行计算与单轨声明判断共用，不重复扫描轨道组。
+        // 单轨行任一可见就要两轨格式（判声明是否分离要看另一轨）。
+        val showVideoBitrate = "video_bitrate" in visible
+        val showAudioBitrate = "audio_bitrate" in visible
+        val needVideoFormat = showVideoBitrate || showAudioBitrate ||
+            visible.any { it in VIDEO_FORMAT_KEYS }
+        val needAudioFormat = showVideoBitrate || showAudioBitrate ||
+            visible.any { it in AUDIO_FORMAT_KEYS }
+        val videoFormat = if (needVideoFormat) exoPlayer?.actualTrackFormat(C.TRACK_TYPE_VIDEO) else null
+        val audioFormat = if (needAudioFormat) exoPlayer?.actualTrackFormat(C.TRACK_TYPE_AUDIO) else null
+        val exo = exoPlayer?.getPlaybackParams(visible, videoFormat, audioFormat).orEmpty()
         val values = HashMap(exo)
-        if (videoSizeText.isNotBlank()) values.putIfAbsent("resolution", videoSizeText)
-        values["startup"] = xyz.doikki.videoplayer.player.StartupTiming.summary().ifBlank { "未知" }
-        values["network"] = formatOsdSpeed(tcpSpeed)
-        values["traffic"] = formatTrafficBytes(sessionTrafficBytes)
-        values["played_time"] = formatTime(sessionPlayedMs)
+        if ("resolution" in visible && videoSizeText.isNotBlank()) {
+            values.putIfAbsent("resolution", videoSizeText)
+        }
+        if ("startup" in visible) {
+            values["startup"] = xyz.doikki.videoplayer.player.StartupTiming.summary().ifBlank { "未知" }
+        }
+        if ("network" in visible) values["network"] = formatOsdSpeed(tcpSpeed)
+        if ("traffic" in visible) values["traffic"] = formatTrafficBytes(sessionTrafficBytes)
+        if ("played_time" in visible) values["played_time"] = formatTime(sessionPlayedMs)
         // 屏幕实时刷新率：只在该行可见时取样（本函数仅参数 OSD 显示时每秒调用），
         // 取当前显示模式刷新率，自适应切换 60/90/120 时随之跳变；取不到显示未知。
-        if (PlaybackPrefs.paramRowVisible(surface, PlaybackPrefs.ParamRow.REFRESH_RATE)) {
+        if ("refresh_rate" in visible) {
             val hz = host.display?.refreshRate ?: 0f
             values["refresh_rate"] = when {
                 hz <= 0f -> "未知"
@@ -2028,38 +2050,40 @@ class PlayerSession(context: Context) {
         }
         // 视频/音频单独码率：分离声明值优先；混流源无分离声明时用内核同名键的
         // 按轨实测兜底（内核负责标注「实测」），都没有显示未知，绝不估算，
-        // 也不拿总码率拆分冒充单轨。判断声明是否分离要看另一轨（见
-        // declaredTrackBitrateLabel），所以任一行开着就两轨格式一起取；
-        // 两行都关时不取，零额外开销。
-        val showVideoBitrate = PlaybackPrefs.paramRowVisible(surface, PlaybackPrefs.ParamRow.VIDEO_BITRATE)
-        val showAudioBitrate = PlaybackPrefs.paramRowVisible(surface, PlaybackPrefs.ParamRow.AUDIO_BITRATE)
-        if (showVideoBitrate || showAudioBitrate) {
-            val videoFormat = exoPlayer?.actualTrackFormat(C.TRACK_TYPE_VIDEO)
-            val audioFormat = exoPlayer?.actualTrackFormat(C.TRACK_TYPE_AUDIO)
-            if (showVideoBitrate) {
-                values["video_bitrate"] = declaredTrackBitrateLabel(
-                    videoFormat, video = true, otherFormat = audioFormat,
-                ) ?: exo["video_bitrate"]?.takeIf { it.isNotBlank() } ?: "未知"
+        // 也不拿总码率拆分冒充单轨。声明标签每轨只算一次，格式用上面同一份快照。
+        if (showVideoBitrate) {
+            values["video_bitrate"] = declaredTrackBitrateLabel(
+                videoFormat, video = true, otherFormat = audioFormat,
+            ) ?: exo["video_bitrate"]?.takeIf { it.isNotBlank() } ?: "未知"
+        }
+        if (showAudioBitrate) {
+            values["audio_bitrate"] = declaredTrackBitrateLabel(
+                audioFormat, video = false, otherFormat = videoFormat,
+            ) ?: exo["audio_bitrate"]?.takeIf { it.isNotBlank() } ?: "未知"
+        }
+        if ("position" in visible) values["position"] = "${formatTime(position)}/${formatTime(duration)}"
+        if ("speed" in visible) values["speed"] = formatSpeedLabel(speed)
+        // 三轨共用一次 trackInfo 快照：原来每行各调 tracks() 全量重建三轨列表
+        if (visible.any { it in TRACK_ROW_KEYS }) {
+            val info = (videoView.mediaPlayer as? ExoPlayer)?.trackInfo
+            fun selectedLabel(list: List<TrackInfoBean>?): String =
+                list?.firstOrNull { it.selected }?.label().orEmpty()
+            if ("video_track" in visible) {
+                selectedLabel(info?.video).takeIf { it.isNotBlank() }?.let { values["video_track"] = it }
             }
-            if (showAudioBitrate) {
-                values["audio_bitrate"] = declaredTrackBitrateLabel(
-                    audioFormat, video = false, otherFormat = videoFormat,
-                ) ?: exo["audio_bitrate"]?.takeIf { it.isNotBlank() } ?: "未知"
+            if ("audio_track" in visible) {
+                selectedLabel(info?.audio).takeIf { it.isNotBlank() }?.let { values["audio_track"] = it }
+            }
+            if ("subtitle" in visible) {
+                values["subtitle"] = when {
+                    !subtitleOn -> "关闭"
+                    else -> selectedLabel(info?.subtitle).ifBlank {
+                        if (externalSubtitleUrl.isNotBlank()) "外挂字幕" else "无"
+                    }
+                }
             }
         }
-        values["position"] = "${formatTime(position)}/${formatTime(duration)}"
-        values["speed"] = formatSpeedLabel(speed)
-        selectedLabel(TrackKind.Video).takeIf { it.isNotBlank() }?.let { values["video_track"] = it }
-        selectedLabel(TrackKind.Audio).takeIf { it.isNotBlank() }?.let { values["audio_track"] = it }
-        values["subtitle"] = when {
-            !subtitleOn -> "关闭"
-            else -> selectedLabel(TrackKind.Subtitle).ifBlank {
-                if (externalSubtitleUrl.isNotBlank()) "外挂字幕" else "无"
-            }
-        }
-        return PlaybackPrefs.paramRowOrder(surface)
-            .filter { PlaybackPrefs.paramRowVisible(surface, it) }
-            .map { it.label to (values[it.key] ?: "未知") }
+        return rows.map { it.label to (values[it.key] ?: "未知") }
     }
 
     /**

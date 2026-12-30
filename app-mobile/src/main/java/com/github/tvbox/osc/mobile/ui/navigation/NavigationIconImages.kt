@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
+import com.github.tvbox.osc.mobile.data.executeCancellable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -123,19 +125,24 @@ object NavigationIconImages {
     }
 
     private suspend fun download(context: Context, url: String): String? {
-        val bytes = runCatching {
+        val bytes = try {
             val request = okhttp3.Request.Builder()
                 .url(url)
                 .header("User-Agent", USER_AGENT)
                 .apply { runCatching { java.net.URI(url) }.getOrNull()?.host?.let { header("Referer", "https://$it/") } }
                 .build()
-            http().newCall(request).execute().use { response ->
+            // 保存 Call 并随协程取消：离开设置页/取消导入时立即断开，不等读超时
+            http().newCall(request).executeCancellable { response ->
                 val body = response.body
                 if (!response.isSuccessful || body == null) null
                 else if (body.contentLength() > MAX_SOURCE_BYTES) null
                 else body.byteStream().use { readBounded(it, MAX_SOURCE_BYTES) }
             }
-        }.getOrNull() ?: return null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        } ?: return null
         return save(context, bytes)
     }
 

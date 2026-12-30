@@ -225,7 +225,7 @@ class MainActivity : ComponentActivity(), MediaInfoProvider {
                 it == "application/javascript" || it == "application/x-javascript"
         } == true
         intent.data?.let { if (scriptMime || isScriptUri(it)) uris += it }
-        val stream = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+        val stream = intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
         if (stream != null && (scriptMime || isScriptUri(stream))) uris += stream
         val clipData: ClipData? = intent.clipData
         if (clipData != null) {
