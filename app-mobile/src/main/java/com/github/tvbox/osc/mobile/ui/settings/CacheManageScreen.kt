@@ -1406,11 +1406,11 @@ private fun SnapshotSettingRow(
     }
 }
 
-private fun quietLabel(min: Int): String = when (min) {
-    0 -> "每次换新"
-    30 -> "半小时"
-    60 -> "1 小时"
-    in 1..59 -> "$min 分钟"
+private fun quietLabel(min: Int): String = when {
+    min == 0 -> "每次换新"
+    min == 30 -> "半小时"
+    min == 60 -> "1 小时"
+    min in 1..59 -> "$min 分钟"
     min % 60 == 0 -> "${min / 60} 小时"
     else -> "${min / 60} 小时 ${min % 60} 分"
 }
