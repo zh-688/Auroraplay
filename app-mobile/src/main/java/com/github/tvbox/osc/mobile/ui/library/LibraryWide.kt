@@ -134,7 +134,6 @@ import com.github.tvbox.osc.mobile.ui.adaptive.safeEndInset
 import com.github.tvbox.osc.mobile.ui.adaptive.safeStartInset
 import com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
-import com.github.tvbox.osc.mobile.ui.adaptive.windowLayout
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 import com.github.tvbox.osc.mobile.ui.settings.LibraryDisplayPrefs
 import com.github.tvbox.osc.mobile.ui.settings.LibraryPosterRatio

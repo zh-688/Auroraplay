@@ -18,33 +18,12 @@ public class TrackInfo {
         return audio;
     }
 
-    public int getAudioSelected(boolean track) {
-        return getSelected(audio, track);
-    }
-
-    public int getSubtitleSelected(boolean track) {
-        return getSelected(subtitle, track);
-    }
-
-    public int getSelected(List<TrackInfoBean> list, boolean track) {
-        int i = 0;
-        for (TrackInfoBean trackInfoBean : list) {
-            if (trackInfoBean.selected) return track ? trackInfoBean.trackId : i;
-            i++;
-        }
-        return 99999;
-    }
-
     public void addAudio(TrackInfoBean audio) {
         this.audio.add(audio);
     }
 
     public List<TrackInfoBean> getVideo() {
         return video;
-    }
-
-    public int getVideoSelected(boolean track) {
-        return getSelected(video, track);
     }
 
     public void addVideo(TrackInfoBean video) {

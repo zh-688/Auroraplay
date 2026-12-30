@@ -43,7 +43,4 @@ public final class L {
         }
     }
 
-    public static void setDebug(boolean isDebug) {
-        L.isDebug = isDebug;
-    }
 }

@@ -23,14 +23,11 @@ import com.github.tvbox.osc.mobile.ui.adaptive.tabContentPadding
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
@@ -47,8 +44,6 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.ViewWeek
@@ -83,11 +78,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
 import com.github.tvbox.osc.mobile.ui.wallpaper.hasValidWallpaper
-import java.io.File
-import kotlinx.coroutines.launch
 
 /** 设置页：一级只留常用入口（内容与播放 / 外观与布局 / 数据与维护 / 其他），次级项收进枢纽页，搜索仍可直达每一项 */
 @Composable

@@ -3,8 +3,6 @@ package com.github.tvbox.osc.player.thirdparty;
 import android.app.Activity;
 import android.text.TextUtils;
 
-import com.github.tvbox.osc.base.App;
-import com.github.tvbox.osc.server.RemoteServer;
 import com.github.tvbox.osc.util.HawkConfig;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.OkGoHelper;
@@ -15,7 +13,6 @@ import java.net.URLEncoder;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import okhttp3.Call;
 import okhttp3.FormBody;
@@ -66,59 +63,6 @@ public class RemoteTVBox {
         return true;
     }
 
-    public static void searchAvalible(Callback callback) {
-        final String localIp = RemoteServer.getLocalIPAddress(App.getInstance());
-        int divisionIp = TextUtils.isEmpty(localIp) ? -1 : localIp.lastIndexOf(".");
-        if (divisionIp <= 0) {
-            callback.fail(true, true);
-            return;
-        }
-        final String prefix = localIp.substring(0, divisionIp + 1);
-        final int port = 9978;
-        final AtomicInteger finishedNum = new AtomicInteger(0);
-        final AtomicInteger foundNum = new AtomicInteger(0);
-        final int total = 254;
-        for (int i = 1; i <= 255; i++) {
-            String ip = prefix + i;
-            if (ip.equals(localIp)) {
-                continue;
-            }
-            final String actionUrl = "http://" + ip + ":" + port + "/action";
-            final String viewHost = ip + ":" + port;
-            try {
-                post(actionUrl, null, new okhttp3.Callback() {
-                    @Override
-                    public void onFailure(Call call, IOException e) {
-                        notifySearchFail(callback, foundNum, finishedNum, total);
-                    }
-
-                    @Override
-                    public void onResponse(Call call, Response response) throws IOException {
-                        try {
-                            String result = com.github.catvod.net.OkHttp.readStringCapped(response.body());
-                            boolean end = finishedNum.incrementAndGet() == total;
-                            if ("ok".equalsIgnoreCase(result)) {
-                                foundNum.incrementAndGet();
-                                callback.found(viewHost, end);
-                            } else {
-                                callback.fail(foundNum.get() == 0 && end, end);
-                            }
-                        } finally {
-                            response.close();
-                        }
-                    }
-                });
-            } catch (Exception e) {
-                notifySearchFail(callback, foundNum, finishedNum, total);
-            }
-        }
-    }
-
-    private static void notifySearchFail(Callback callback, AtomicInteger foundNum, AtomicInteger finishedNum, int total) {
-        boolean end = finishedNum.incrementAndGet() == total;
-        callback.fail(foundNum.get() == 0 && end, end);
-    }
-
     public static String getAvalible() {
         return Hawk.get(HawkConfig.REMOTE_TVBOX, null);
     }
@@ -128,10 +72,6 @@ public class RemoteTVBox {
             return "";
         }
         return "http://" + getAvalible() + "/action";
-    }
-
-    public static void setAvalible(String viewHost) {
-        Hawk.put(HawkConfig.REMOTE_TVBOX, viewHost);
     }
 
     public static void post(String url, Map<String, String> params, okhttp3.Callback callback) {
@@ -148,11 +88,6 @@ public class RemoteTVBox {
         }
         FormBody formBody = formBodyBuilder.build();
         client.newCall(new Request.Builder().url(url).post(formBody).build()).enqueue(callback);
-    }
-
-    public abstract class Callback {
-        public abstract void found(String viewHost, boolean end);
-        public abstract void fail(boolean all, boolean end);
     }
 
 }

@@ -40,7 +40,7 @@ class FeedbackReviewTest {
             assertEquals(2, rows.size)
             assertEquals(2, rows.map { it.key }.toSet().size)
             first.writeText("# updated")
-            assertEquals(1, LocalScriptSourceStore.importFiles(listOf(first)))
+            assertEquals(1, LocalScriptSourceStore.importUris(context, listOf(Uri.fromFile(first))))
             assertEquals(listOf("# updated", "# source 1"), rows.map { File(it.path).readText() })
             val catalog = JSONObject(requireNotNull(LocalConfig.fromApi(LocalScriptSourceStore.aggregateApi())).readText()).getJSONArray("sites")
             assertEquals(rows.map { it.key }.toSet(), (0 until catalog.length()).map { catalog.getJSONObject(it).getString("key") }.filter { k -> k in rows.map { it.key } }.toSet())

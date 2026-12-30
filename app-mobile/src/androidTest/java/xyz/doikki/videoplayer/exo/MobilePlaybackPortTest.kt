@@ -1,15 +1,11 @@
 package xyz.doikki.videoplayer.exo
 
 import android.content.Context
-import android.os.Build
 import android.os.SystemClock
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.Format
 import androidx.media3.common.Player
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.tvbox.osc.player.ExoPlayer
 import org.junit.Assert.*
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 

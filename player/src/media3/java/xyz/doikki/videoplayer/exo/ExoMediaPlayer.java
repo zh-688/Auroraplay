@@ -37,8 +37,6 @@ import androidx.media3.common.VideoSize;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.List;
-import java.util.Collections;
 import java.util.Set;
 
 import xyz.doikki.videoplayer.player.AbstractPlayer;
@@ -81,7 +79,6 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
     private String mExternalPgsUri;
     private boolean mSelectExternalPgs;
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
-    private boolean mRendererDecisionsLogged;
 
     public ExoMediaPlayer(Context context) {
         mAppContext = context.getApplicationContext();
@@ -178,7 +175,6 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         mDiagnostics.reset();
         mExternalPgsUri = null;
         mSelectExternalPgs = false;
-        mRendererDecisionsLogged = false;
         mMediaSource = null;
         mPrimaryMediaSource = null;
         currentPlayPath = null;
@@ -521,11 +517,7 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
         mDiagnostics.reset();
         mExternalPgsUri = null;
         mSelectExternalPgs = false;
-        mRendererDecisionsLogged = false;
         resetRenderingState();
-        if (mTrackSelector instanceof MobileDecodeTrackSelector) {
-            ((MobileDecodeTrackSelector) mTrackSelector).resetDecisionLog();
-        }
         mMediaSource = mMediaSourceHelper.getPlaybackSource(path, copyHeaders(currentHeaders));
         mPrimaryMediaSource = mMediaSource;
         PlaybackEventLog.log("设置播放源");
@@ -787,18 +779,7 @@ public class ExoMediaPlayer extends AbstractPlayer implements Player.Listener {
                 }
             }
         }
-        logRendererDecisionsOnce();
         maybeNotifyRenderingStart();
-    }
-
-    /** 轨道映射完成后的渲染器判定记录（去重，一次数据源只记一次），诊断报告用 */
-    private void logRendererDecisionsOnce() {
-        if (mRendererDecisionsLogged || !(mTrackSelector instanceof MobileDecodeTrackSelector)) return;
-        mRendererDecisionsLogged = true;
-        String decisions = ((MobileDecodeTrackSelector) mTrackSelector).describeRendererDecisions();
-        if (!decisions.isEmpty()) {
-            PlaybackEventLog.log("渲染器判定 " + decisions);
-        }
     }
 
     private void maybeNotifyRenderingStart() {

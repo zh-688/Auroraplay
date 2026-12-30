@@ -3,10 +3,8 @@ package xyz.doikki.videoplayer.exo
 import android.content.Context
 import android.os.SystemClock
 import androidx.media3.common.MediaLibraryInfo
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -16,8 +14,6 @@ import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.tvbox.osc.player.ExoPlayer
-import com.github.tvbox.osc.util.HawkConfig
-import com.orhanobut.hawk.Hawk
 import fi.iki.elonen.NanoHTTPD
 import org.junit.Assert.*
 import org.junit.Test

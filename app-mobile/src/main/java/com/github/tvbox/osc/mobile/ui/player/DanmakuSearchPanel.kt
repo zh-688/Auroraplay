@@ -8,7 +8,6 @@ import com.github.tvbox.osc.mobile.ui.EmptyState
 
 import com.github.tvbox.osc.mobile.ui.AppToast
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable

@@ -79,15 +79,12 @@ import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.ManageSearch
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PictureInPicture
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
@@ -98,7 +95,6 @@ import androidx.compose.material.icons.rounded.Replay5
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.SouthEast
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Subtitles
@@ -127,10 +123,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -161,14 +155,12 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import xyz.doikki.videoplayer.player.VideoView
 
 /** 播放器控件自动隐藏延迟：3 秒 */
 private const val HIDE_DELAY = 3000L
 
-private val IconShadow = Color(0x80000000)
 private val ActiveIconTint = PlayerGlassSelected
 
 /** 手势期间显示的提示 */
@@ -2149,13 +2141,6 @@ internal fun textShadow(color: Long = 0x99000000, blur: Float = 10f): androidx.c
         offset = Offset(0f, 1f),
         blurRadius = blur,
     )
-
-/**
- * 分辨率显示：原样给出「宽×高」像素（如 1920×1080）；未知时显示「未知」。
- * 控件上用它替代画质分级，让用户看到真实像素。
- */
-internal fun resolutionLabel(videoSizeText: String): String =
-    videoSizeText.trim().ifBlank { "未知" }.replace('x', '×').replace('X', '×')
 
 // ---------------------------------------------------------------- 进度条
 

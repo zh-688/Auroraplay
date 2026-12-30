@@ -18,7 +18,6 @@ public class VideoViewConfig {
 
     public final boolean mPlayOnMobileNetwork;
 
-    public final boolean mEnableOrientation;
 
     public final boolean mEnableAudioFocus;
 
@@ -32,11 +31,9 @@ public class VideoViewConfig {
 
     public final RenderViewFactory mRenderViewFactory;
 
-    public final boolean mAdaptCutout;
 
     private VideoViewConfig(Builder builder) {
         mIsEnableLog = builder.mIsEnableLog;
-        mEnableOrientation = builder.mEnableOrientation;
         mPlayOnMobileNetwork = builder.mPlayOnMobileNetwork;
         mEnableAudioFocus = builder.mEnableAudioFocus;
         mProgressManager = builder.mProgressManager;
@@ -57,7 +54,6 @@ public class VideoViewConfig {
         } else {
             mRenderViewFactory = builder.mRenderViewFactory;
         }
-        mAdaptCutout = builder.mAdaptCutout;
     }
 
 
@@ -65,21 +61,11 @@ public class VideoViewConfig {
 
         private boolean mIsEnableLog;
         private boolean mPlayOnMobileNetwork = true;
-        private boolean mEnableOrientation;
         private boolean mEnableAudioFocus = true;
         private ProgressManager mProgressManager;
         private PlayerFactory mPlayerFactory;
         private int mScreenScaleType;
         private RenderViewFactory mRenderViewFactory;
-        private boolean mAdaptCutout = true;
-
-        /**
-         * 是否监听设备方向来切换全屏/半屏， 默认不开启
-         */
-        public Builder setEnableOrientation(boolean enableOrientation) {
-            mEnableOrientation = enableOrientation;
-            return this;
-        }
 
         /**
          * 在移动环境下调用start()后是否继续播放，默认不继续播放
@@ -106,14 +92,6 @@ public class VideoViewConfig {
         }
 
         /**
-         * 是否打印日志
-         */
-        public Builder setLogEnabled(boolean enableLog) {
-            mIsEnableLog = enableLog;
-            return this;
-        }
-
-        /**
          * 自定义播放核心
          */
         public Builder setPlayerFactory(PlayerFactory playerFactory) {
@@ -134,14 +112,6 @@ public class VideoViewConfig {
          */
         public Builder setRenderViewFactory(RenderViewFactory renderViewFactory) {
             mRenderViewFactory = renderViewFactory;
-            return this;
-        }
-
-        /**
-         * 是否适配刘海屏，默认适配
-         */
-        public Builder setAdaptCutout(boolean adaptCutout) {
-            mAdaptCutout = adaptCutout;
             return this;
         }
 

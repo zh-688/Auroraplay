@@ -317,10 +317,6 @@ object LocalScriptSourceStore {
         }?.name
     }
 
-    fun importFiles(files: List<File>): Int = importSources(files) { file ->
-        if (file.isFile) ScriptInput(file.name, file.canonicalPath) { file.inputStream() } else null
-    }
-
     private data class ScriptInput(val name: String, val identity: String, val open: () -> InputStream?)
 
     @Synchronized
@@ -601,24 +597,6 @@ object LocalScriptSourceStore {
         return persist(reordered, directory)
     }
 
-    @Synchronized
-    fun pinRecordByKey(key: String, directory: File = managedDirectory()): Boolean {
-        if (!canWriteManagedDirectory(directory)) return false
-        val current = records()
-        val pinned = pinByKey(current, key)
-        if (pinned.map { it.id } == current.map { it.id }) return false
-        return persist(pinned, directory)
-    }
-
-    @Synchronized
-    fun moveRecord(fromIndex: Int, toIndex: Int, directory: File = managedDirectory()): Boolean {
-        if (!canWriteManagedDirectory(directory)) return false
-        val current = records()
-        val moved = moveRecordAt(current, fromIndex, toIndex)
-        if (moved.map { it.id } == current.map { it.id }) return false
-        return persist(moved, directory)
-    }
-
     internal fun reorderByKeys(current: List<Record>, orderedKeys: List<String>): List<Record> {
         if (current.size <= 1 || orderedKeys.isEmpty()) return current
         val byKey = current.associateBy { it.key }
@@ -632,23 +610,6 @@ object LocalScriptSourceStore {
             if (seen.add(record.key)) reordered += record
         }
         return reordered
-    }
-
-    internal fun pinByKey(current: List<Record>, key: String): List<Record> {
-        val index = current.indexOfFirst { it.key == key }
-        if (index <= 0) return current
-        val result = ArrayList<Record>(current.size)
-        result += current[index]
-        current.forEachIndexed { i, record -> if (i != index) result += record }
-        return result
-    }
-
-    internal fun moveRecordAt(current: List<Record>, fromIndex: Int, toIndex: Int): List<Record> {
-        if (fromIndex !in current.indices || toIndex !in current.indices || fromIndex == toIndex) return current
-        val result = current.toMutableList()
-        val moved = result.removeAt(fromIndex)
-        result.add(toIndex, moved)
-        return result
     }
 
     @Synchronized

@@ -74,7 +74,6 @@ import androidx.compose.material.icons.rounded.Source
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.automirrored.rounded.ViewSidebar
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -128,7 +127,6 @@ import com.orhanobut.hawk.Hawk
 /** 搜索页尺寸与首页海报网格同一档：边距 16 / 间距 12；列表卡圆角基准 12（随圆角风格缩放） */
 private val SafeSpace = 16.dp
 private val CardSpace = 12.dp
-private val MdRadius = 12.dp
 // 历史词单个 chip 最大宽，超长片名省略
 private val HistoryChipMaxWidth = 220.dp
 

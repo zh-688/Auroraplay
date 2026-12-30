@@ -15,7 +15,6 @@ import com.github.tvbox.osc.mobile.ui.AppToast
 
 import androidx.compose.animation.AnimatedVisibility
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -62,7 +61,6 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SdStorage
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Wallpaper
@@ -77,7 +75,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
@@ -121,7 +118,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /*
  * 存储与缓存：一屏看清缓存占了多少、各自是什么、清了会怎样，以及缓存到底帮了多少忙。
@@ -1630,11 +1626,6 @@ private fun mbLabel(mb: Int): String = if (mb >= 1024 && mb % 1024 == 0) "${mb /
 
 private fun formatDuration(ms: Long): String =
     if (ms < 1000) "$ms ms" else String.format(Locale.US, "%.1f s", ms / 1000.0)
-
-private fun compactCount(n: Long): String = when {
-    n >= 10_000 -> String.format(Locale.US, "%.1f万", n / 10_000.0)
-    else -> n.toString()
-}
 
 private fun relativeTime(at: Long): String {
     val diff = System.currentTimeMillis() - at

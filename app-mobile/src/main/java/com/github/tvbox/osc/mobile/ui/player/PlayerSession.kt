@@ -12,7 +12,6 @@ import android.content.IntentFilter
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.os.Handler
-import android.widget.Toast
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
@@ -30,7 +29,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.github.tvbox.osc.api.DanmakuApi
-import com.github.tvbox.osc.bean.DanmuSearchResult
 import com.github.tvbox.osc.cache.CacheManager
 import com.github.tvbox.osc.mobile.data.ExternalSubtitle
 import com.github.tvbox.osc.mobile.data.PlayRequest
@@ -53,7 +51,6 @@ import com.github.tvbox.osc.util.MD5
 import com.github.tvbox.osc.util.PlayerHelper
 import com.orhanobut.hawk.Hawk
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -63,7 +60,6 @@ import kotlin.math.abs
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
-import org.json.JSONObject
 import xyz.doikki.videoplayer.player.PlaybackEventLog
 import xyz.doikki.videoplayer.player.ProgressManager
 import xyz.doikki.videoplayer.player.VideoView
@@ -111,10 +107,6 @@ class PlayerSession(context: Context) {
     private val secondarySubtitleView = SimpleSubtitleView(context)
     internal val exoSubtitleView = MobileSubtitleView(context)
     private var subtitleGeneration = 0
-    private var aiCueJob: kotlinx.coroutines.Job? = null
-    private var aiCueGeneration = 0
-    private var aiCueKey: String? = null
-    private var aiCueTranslated = false
     internal var externalSubtitleUrl by mutableStateOf("")
         private set
     /** 副字幕当前条（外挂/在线文本字幕），空 = 未开副字幕；切集清空需重选 */
@@ -268,8 +260,6 @@ class PlayerSession(context: Context) {
     var videoDecode by mutableIntStateOf(PlaybackPrefs.videoDecode)
         private set
     var audioDecode by mutableIntStateOf(PlaybackPrefs.audioDecode)
-        private set
-    var subtitlePosition by mutableIntStateOf(Hawk.get<Int>(HawkKeys.SUB_POS, 0))
         private set
     var subtitleOffsetPercent: Int
         get() = SubtitlePrefs.offsetPercent
@@ -933,11 +923,6 @@ class PlayerSession(context: Context) {
         syncVideoSize()
     }
 
-    fun toggleMute() {
-        muted = !muted
-        videoView.setMute(muted)
-    }
-
     fun tracks(kind: TrackKind): List<TrackInfoBean> {
         val player = videoView.mediaPlayer ?: return emptyList()
         val info = when {
@@ -1022,17 +1007,6 @@ class PlayerSession(context: Context) {
         exoSubtitleView.setSubtitleSize(subtitleSize)
         // 字号变了 descent 补偿跟着变，贴底位置按新字号重算
         layoutExternalSubtitle()
-    }
-
-    /**
-     * 字幕位置，0 低 / 1 中 / 2 高。内挂字幕（Exo）和外挂字幕（SimpleSubtitleView）用同一组比例，
-     * 都按画面高度算：以前外挂字幕写的是固定像素（72 / 160 / 280），竖屏小窗里「高」会跑到画面中间以上，
-     * 内挂字幕的比例又填反了，两种字幕同一档位置差得很远。
-     */
-    fun applySubtitlePosition(level: Int) {
-        subtitlePosition = level.coerceIn(0, 2)
-        Hawk.put(HawkKeys.SUB_POS, subtitlePosition)
-        applySubtitleOffset((subtitleLift(subtitlePosition) * 100).toInt())
     }
 
     /** Relative to the original cue position; legacy low/middle/high map to 0/10/20%. */
@@ -1122,40 +1096,6 @@ class PlayerSession(context: Context) {
         secondarySubtitleView.setSubtitleDelay(secondarySubtitleDelay.toInt())
     }
 
-    fun cycleDanmakuLines() {
-        val next = if (DanmuHelper.getMaxLine() >= 6) 1 else DanmuHelper.getMaxLine() + 1
-        DanmuHelper.setMaxLine(next)
-        danmakuLines = next
-        danmuController?.applySettings(false)
-    }
-
-    fun cycleDanmakuScale() {
-        val steps = listOf(0.6f, 0.8f, 1f, 1.2f, 1.5f, 1.8f)
-        val next = steps.firstOrNull { it > DanmuHelper.getSizeScale() + 0.01f } ?: steps.first()
-        DanmuHelper.setSizeScale(next)
-        danmakuScale = next
-        danmuController?.applySettings(false)
-    }
-
-    fun cycleDanmakuSpeed() {
-        val steps = listOf(1f, 1.25f, 1.5f, 1.75f, 2f, 0.75f)
-        val next = steps.firstOrNull { it > DanmuHelper.getSpeed() + 0.01f } ?: steps.first()
-        DanmuHelper.setSpeed(next)
-        danmakuSpeed = next
-        danmuController?.applySettings(false)
-    }
-
-    /** 外部改完 DanmuHelper 后实时应用到引擎（不重载弹幕） */
-    fun refreshDanmakuSettings() {
-        danmakuLines = DanmuHelper.getMaxLine()
-        danmakuScale = DanmuHelper.getSizeScale()
-        danmakuSpeed = DanmuHelper.getSpeed()
-        danmakuAlpha = DanmuHelper.getAlpha()
-        danmakuStroke = DanmuHelper.getStroke()
-        danmakuMargin = DanmuHelper.getMargin()
-        danmuController?.applySettings(false)
-    }
-
     /** 配色/色池/字体/描边样式改动后调用：屏幕上的弹幕即时重画，不重载 */
     fun refreshDanmakuStyle() {
         danmuController?.applyStyleSettings()
@@ -1188,30 +1128,6 @@ class PlayerSession(context: Context) {
         danmakuStroke = stroke
     }
 
-    fun cycleDanmakuStroke() {
-        val steps = listOf(0, 2, 3, 5, 7)
-        val next = steps.firstOrNull { it > DanmuHelper.getStroke() } ?: steps.first()
-        DanmuHelper.setStroke(next)
-        danmakuStroke = next
-        danmuController?.applySettings(false)
-    }
-
-    fun cycleDanmakuMargin() {
-        val steps = listOf(0, 8, 16, 24, 32)
-        val next = steps.firstOrNull { it > DanmuHelper.getMargin() } ?: steps.first()
-        DanmuHelper.setMargin(next)
-        danmakuMargin = next
-        danmuController?.applySettings(false)
-    }
-
-    fun cycleDanmakuAlpha() {
-        val steps = listOf(0.3f, 0.5f, 0.7f, 0.9f, 1f)
-        val next = steps.firstOrNull { it > DanmuHelper.getAlpha() + 0.01f } ?: steps.first()
-        DanmuHelper.setAlpha(next)
-        danmakuAlpha = next
-        danmuController?.applySettings(false)
-    }
-
     fun toggleDanmaku(): Boolean {
         // 还没起播时控制器是空的，只翻开关，下次起播按它加载
         val on = danmuController?.toggle() ?: !DanmuHelper.isOpen()
@@ -1228,58 +1144,10 @@ class PlayerSession(context: Context) {
         episodeTitle = name
     }
 
-    /** 当前用的弹幕接口，面板里展示 */
-    fun danmakuApiLabel(): String {
-        val custom = com.github.tvbox.osc.api.DanmakuApi.getDisplayApiUrl()
-        return if (custom.isBlank()) "未配置" else custom
-    }
-
     /** LogVar 接口按集号查：集名先归一成数字，「01-4K」才不会变成 14 */
     private fun episodeQuery(name: String): String {
         val text = name.trim()
         return com.github.tvbox.osc.mobile.data.EpisodeNumber.parse(text)?.toString() ?: text
-    }
-
-    /** 搜弹幕，结果和错误都交给 UI */
-    fun searchDanmaku(
-        name: String,
-        episode: String,
-        onResult: (List<DanmuSearchResult>, String) -> Unit,
-    ) {
-        val keyword = name.trim()
-        if (keyword.isEmpty()) {
-            onResult(emptyList(), "片名为空")
-            return
-        }
-        DanmakuApi.searchList(keyword, episodeQuery(episode), object : DanmakuApi.SearchListCallback {
-            override fun onSuccess(results: List<DanmuSearchResult>) = onResult(results, "")
-
-            override fun onError(msg: String) {
-                message = msg
-                onResult(emptyList(), msg.ifBlank { "搜索失败" })
-            }
-        })
-    }
-
-    /** 选中一条搜索结果，下载并装载弹幕 */
-    fun useDanmaku(result: DanmuSearchResult) {
-        DanmakuApi.loadSearchResult(result, object : DanmakuApi.SearchResultCallback {
-            override fun onSuccess(danmu: String) {
-                request?.danmaku = danmu
-                danmakuOn = true
-                DanmuHelper.setOpen(true)
-                loadDanmaku(
-                    danmu = danmu,
-                    title = title,
-                    episode = "",
-                    onLoaded = { count -> showLoadedToast(count) },
-                )
-            }
-
-            override fun onError(msg: String) {
-                message = msg
-            }
-        })
     }
 
     /**

@@ -11,8 +11,6 @@ import com.github.tvbox.osc.data.AppDataManager
 import com.github.tvbox.osc.mobile.BuildConfig
 import com.github.tvbox.osc.mobile.ui.local.LocalConfigImporter
 import com.github.tvbox.osc.util.LocalConfigSources
-import com.orhanobut.hawk.DefaultHawkFacade
-import com.orhanobut.hawk.HawkBuilder
 import com.orhanobut.hawk.Hawk
 import java.io.File
 import java.io.IOException
@@ -575,7 +573,7 @@ internal class BackupStore(
                         file.name.endsWith(".xml.bak") -> file.name.removeSuffix(".xml.bak")
                         else -> null
                     }
-                }.toSet() + setOf("Hawk2", "crypto.KEY_256", "audio_track_prefs", "local-file-browser")
+                }.toSet() + setOf("Hawk2", "crypto.KEY_256", "audio_track_prefs")
             }, { name -> app.getSharedPreferences(name, Context.MODE_PRIVATE) }, app.filesDir,
                 File(Environment.getExternalStorageDirectory(), LocalConfigSources.SCRIPT_DIRECTORY), {
                     Hawk.init(app).build()

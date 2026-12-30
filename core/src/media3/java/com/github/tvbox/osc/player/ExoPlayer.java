@@ -1,7 +1,6 @@
 package com.github.tvbox.osc.player;
 
 import android.content.Context;
-import android.util.Pair;
 
 import com.github.tvbox.osc.util.AudioTrackMemory;
 import com.github.tvbox.osc.util.LOG;
@@ -459,19 +458,6 @@ public class ExoPlayer extends ExoMediaPlayer {
             LOG.i("echo-setTrack error: " + e.getMessage());
             return false;
         }
-    }
-
-    public void loadDefaultTrack(String playKey) {
-        Pair<Integer, Integer> pair = memory.exoLoad(playKey);
-        if (pair == null) return;
-
-        MappingTrackSelector.MappedTrackInfo mappedInfo = trackSelector.getCurrentMappedTrackInfo();
-        if (mappedInfo == null) return;
-
-        int audioRendererIndex = findAudioRendererIndex(mappedInfo);
-        if (audioRendererIndex == C.INDEX_UNSET) return;
-
-        setTrack(audioRendererIndex, pair.first, pair.second, "");
     }
 
     public void loadDefaultSubtitleTrack() {

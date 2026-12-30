@@ -164,36 +164,6 @@ object WallpaperLibraryApi {
         ),
     )
 
-    /** PC 横屏壁纸 */
-    suspend fun getPcScreen(page: Int = 0, pageSize: Int = 30, sizeType: String = "0") = post(
-        "/v1/search/pcScreen",
-        mapOf(
-            "page" to "$page", "page_size" to "$pageSize",
-            "size_type" to sizeType, "sort_type" to "4",
-            "largeScale" to "true", "is_large_scale" to "-1",
-        ),
-    )
-
-    /** 按标签获取 */
-    suspend fun getByTag(tag: String, page: Int = 0, pageSize: Int = 30) = post(
-        "/api/wallpaper/client/byTag",
-        mapOf(
-            "tag" to tag, "page" to "$page", "page_size" to "$pageSize",
-            "sort_type" to "4", "is_large_scale" to "-1", "largeScale" to "true",
-            "size_type_list" to "[21,23,24,27,30,32]", "scene_type_list" to "[0]",
-        ),
-    )
-
-    /** 聊天背景/平板类通用列表 */
-    suspend fun getCommonList(tableType: String, page: Int = 0, pageSize: Int = 30) = post(
-        "/v2/search/commonList",
-        mapOf(
-            "table_type" to tableType, "page" to "$page", "page_size" to "$pageSize",
-            "sort_type" to "4", "largeScale" to "true", "is_large_scale" to "-1",
-            "search_word" to "",
-        ),
-    )
-
     /** 关键词搜索 */
     suspend fun search(keyword: String, page: Int = 0, pageSize: Int = 30) = post(
         "/api/wallpaper/common/search",

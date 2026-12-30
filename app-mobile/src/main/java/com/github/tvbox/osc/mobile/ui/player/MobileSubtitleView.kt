@@ -48,15 +48,6 @@ internal class MobileSubtitleView(context: Context) : FrameLayout(context) {
     fun setSubtitleSize(size: Int) =
         output.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * size / 24f, true)
 
-    /**
-     * 字幕整体上移多少（画面高度的比例）。官方 SubtitleView 的 bottomPaddingFraction 是离底边的距离，
-     * 不是「离顶部的位置」：以前填的 0.78 / 0.60 会把字幕抬到画面顶上，而且「中」比「高」还高。
-     * 低 = 0 保留 PGS / ASS 自带的位置。
-     */
-    fun setSubtitlePosition(level: Int) {
-        output.setBottomPaddingFraction(subtitleLift(level))
-    }
-
     fun setSubtitleOffset(percent: Int) {
         output.setBottomPaddingFraction(percent.coerceIn(0, 60) / 100f)
     }
@@ -101,11 +92,4 @@ internal class MobileSubtitleView(context: Context) : FrameLayout(context) {
         val y = (height - output.measuredHeight) / 2
         output.layout(x, y, x + output.measuredWidth, y + output.measuredHeight)
     }
-}
-
-/** 字幕位置档位对应的上移量（画面高度的比例）：低 0、中 0.10、高 0.20。内挂和外挂字幕共用 */
-internal fun subtitleLift(level: Int): Float = when (level) {
-    1 -> 0.10f
-    2 -> 0.20f
-    else -> 0f
 }

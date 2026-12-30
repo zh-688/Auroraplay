@@ -56,7 +56,6 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,15 +71,9 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
@@ -510,42 +503,6 @@ fun SettingsFootnote(text: String) {
     )
 }
 
-/**
- * LazyColumn 里的分组：每行各自是组的一段，首行圆上角、末行圆下角，拼起来就是一整块。
- * 壁纸描边只画外轮廓：中间行把上下边画到裁剪区外，不会在行间多出一道线。
- */
-fun Modifier.settingsGroupItem(first: Boolean, last: Boolean): Modifier = composed {
-    val scheme = MaterialTheme.colorScheme
-    val border = settingsBorder()
-    val radius = 16.dp * LocalThemeConfig.current.corner.factor
-    val shape = RoundedCornerShape(
-        topStart = if (first) radius else 0.dp,
-        topEnd = if (first) radius else 0.dp,
-        bottomStart = if (last) radius else 0.dp,
-        bottomEnd = if (last) radius else 0.dp,
-    )
-    this
-        .clip(shape)
-        .background(scheme.surfaceContainer)
-        .drawWithContent {
-            drawContent()
-            if (border.alpha > 0f) {
-                val stroke = 1.dp.toPx()
-                val extendTop = if (first) 0f else stroke * 2
-                val extendBottom = if (last) 0f else stroke * 2
-                val outline = shape.createOutline(
-                    Size(size.width, size.height + extendTop + extendBottom),
-                    layoutDirection,
-                    this,
-                )
-                // 描边一半落在形状外被 clip 掉，所以画两倍宽，留下的正好 1dp
-                translate(top = -extendTop) {
-                    drawOutline(outline, border, style = Stroke(stroke * 2))
-                }
-            }
-        }
-}
-
 /** 组内分隔线：[inset] 从文字起点画起 */
 @Composable
 fun SettingsDivider(inset: Boolean = true, start: androidx.compose.ui.unit.Dp = 16.dp) {
@@ -715,36 +672,6 @@ fun settingsSwitchColors(): androidx.compose.material3.SwitchColors {
     } else {
         androidx.compose.material3.SwitchDefaults.colors()
     }
-}
-
-/** 单选列表行：右侧勾选 */
-@Composable
-fun SettingsRadioRow(
-    title: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    divider: Boolean = true,
-) {
-    SettingsRow(
-        title = title,
-        modifier = modifier,
-        subtitle = subtitle,
-        divider = divider,
-        titleColor = if (selected) settingsAccent() else Color.Unspecified,
-        onClick = onClick,
-        trailing = {
-            if (selected) {
-                Icon(
-                    Icons.Rounded.Check,
-                    contentDescription = "已选择",
-                    tint = settingsAccent(),
-                    modifier = Modifier.size(AppIcon.Sm),
-                )
-            }
-        },
-    )
 }
 
 /**
@@ -1146,20 +1073,4 @@ fun SettingsEmpty(
             null
         },
     )
-}
-
-/** 列表页（API）的外层：顶栏 + 自定义内容，内容自己负责滚动 */
-@Composable
-fun SettingsListPage(
-    title: String,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    actions: @Composable RowScope.() -> Unit = {},
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    // 列表页内容自己滚动、自己决定宽度；这里只让开横屏两侧的挖孔和导航栏
-    Column(modifier.fillMaxSize().horizontalSafePadding()) {
-        SettingsTopBar(title = title, onBack = onBack, actions = actions)
-        content()
-    }
 }

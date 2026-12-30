@@ -13,7 +13,6 @@ import androidx.lifecycle.ViewModel;
 import com.github.catvod.net.OkHttp;
 import com.github.catvod.crawler.Spider;
 import com.github.tvbox.osc.api.ApiConfig;
-import com.github.tvbox.osc.base.App;
 import com.github.tvbox.osc.bean.AbsJson;
 import com.github.tvbox.osc.bean.AbsSortJson;
 import com.github.tvbox.osc.bean.AbsSortXml;
@@ -54,7 +53,6 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -1512,10 +1510,6 @@ public class SourceViewModel extends ViewModel {
         }else {
             postPlayResult(requestSeq, pushFallbackResult);
         }
-    }
-
-    public void cancelPlayRequest() {
-        playRequestSeq.incrementAndGet();
     }
 
     private boolean shouldDirectPlay(SourceBean sourceBean, String requestUrl) {

@@ -105,13 +105,6 @@ public final class FrameDanmakuView extends FrameLayout {
         if (layer == null && !changingLayer && !released) installLayer();
     }
 
-    /** 显式兼容选项；默认窗口绘制以减少跨线程纹理交接。 */
-    public void setThreadedRendering(boolean enabled) {
-        if (threadedRendering == enabled || released) return;
-        threadedRendering = enabled;
-        installLayer();
-    }
-
     /** 小窗等场景临时收起，内容和时钟保留 */
     public void setSuppressed(boolean value) {
         if (suppressed == value) return;
@@ -132,10 +125,6 @@ public final class FrameDanmakuView extends FrameLayout {
     public void setStatsEnabled(boolean enabled) {
         statsEnabled = enabled;
         run("stats", () -> engine.setStatsEnabled(enabled));
-    }
-
-    public long currentTimeMs() {
-        return engine.publishedTimeMs;
     }
 
     void setConfig(FrameConfig next) {

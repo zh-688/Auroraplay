@@ -1,6 +1,5 @@
 package com.github.tvbox.osc.mobile.ui.theme
 
-import androidx.compose.ui.unit.dp
 
 // 旧常量名保留兼容，数值已吸附到 DesignTokens 的统一阶梯
 val SpaceXs = AppSpace.Xs

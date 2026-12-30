@@ -20,7 +20,6 @@ android {
         }
         release {
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         // 与 :app-mobile 基准插件派生的两种模式对齐，消除 Project Structure
         // 匹配红错；继承 release 配置，只在基准/采集时按需编译，正式包不变。

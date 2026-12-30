@@ -52,7 +52,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.github.tvbox.osc.mobile.data.action.ActionDialogState
@@ -67,7 +66,6 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlin.math.PI
 import kotlin.math.atan2
-import kotlin.math.min
 
 /**
  * 源站脚本弹窗宿主（批次B 迁统一外壳）：五种弹窗原是原生 AlertDialog，

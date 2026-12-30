@@ -82,15 +82,6 @@ public class MyVideoView extends VideoView implements DrawHandler.Callback {
         }
     }
 
-    public int[] getVideoSize() {
-        return mVideoSize;
-    }
-
-    /** 当前画面截图，TextureView 渲染时可用 */
-    public android.graphics.Bitmap doScreenShot() {
-        return mRenderView == null ? null : mRenderView.doScreenShot();
-    }
-
     /** SurfaceView 渲染层，供 PixelCopy 抓帧 */
     public android.view.SurfaceView getSurfaceView() {
         return mRenderView instanceof android.view.SurfaceView ? (android.view.SurfaceView) mRenderView : null;
@@ -112,11 +103,6 @@ public class MyVideoView extends VideoView implements DrawHandler.Callback {
         long position = super.getCurrentPosition();
         if (position > 0) danmuClockPosition = position;
         return position;
-    }
-
-    /** 弹幕时钟用：最近一次读到的播放位置，不走播放器，弹幕线程可以随便读 */
-    public long getDanmuClockPosition() {
-        return danmuClockPosition;
     }
 
     @Override
@@ -184,10 +170,6 @@ public class MyVideoView extends VideoView implements DrawHandler.Callback {
     public void setDanmuView(DanmakuView view) {
         danmuView = view;
         if (danmuView != null) danmuView.setCallback(this);
-    }
-
-    public DanmakuView getDanmuView() {
-        return danmuView;
     }
 
     public void setDanmuSeekListener(DanmuSeekListener listener) {

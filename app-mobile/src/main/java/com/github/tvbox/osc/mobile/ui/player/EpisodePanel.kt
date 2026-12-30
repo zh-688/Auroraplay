@@ -80,7 +80,6 @@ import com.github.tvbox.osc.mobile.data.episodeLabel
 import com.github.tvbox.osc.mobile.ui.detail.icon
 import com.orhanobut.hawk.Hawk
 import com.github.tvbox.osc.mobile.data.PlaySource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
  * 最长那条集名大概占多宽：网盘那种长文件名据此把格子放宽，别让名字只剩半截。

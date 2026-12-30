@@ -61,10 +61,4 @@ public class ControlManager {
         } while (RemoteServer.serverPort < 9999);
     }
 
-    public synchronized void stopServer() {
-        if (mServer != null && mServer.isStarting()) {
-            mServer.stop();
-        }
-        mServer = null;
-    }
 }

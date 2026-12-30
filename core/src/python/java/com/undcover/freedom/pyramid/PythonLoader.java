@@ -2,7 +2,6 @@ package com.undcover.freedom.pyramid;
 
 import android.app.Application;
 import android.content.Context;
-import android.util.Base64;
 
 import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;

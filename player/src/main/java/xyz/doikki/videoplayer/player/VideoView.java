@@ -6,7 +6,6 @@ import android.content.res.AssetFileDescriptor;
 import android.content.res.TypedArray;
 import android.graphics.Bitmap;
 import android.graphics.Color;
-import android.net.Uri;
 import android.os.Parcelable;
 import android.text.TextUtils;
 import android.util.AttributeSet;
@@ -14,7 +13,6 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
-import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -161,13 +159,6 @@ public class VideoView<P extends AbstractPlayer> extends FrameLayout
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT);
         this.addView(mPlayerContainer, params);
-    }
-
-    /**
-     * 设置{@link #mPlayerContainer}的背景色
-     */
-    public void setPlayerBackgroundColor(int color) {
-        mPlayerContainer.setBackgroundColor(color);
     }
 
     /**
@@ -627,13 +618,6 @@ public class VideoView<P extends AbstractPlayer> extends FrameLayout
     }
 
     /**
-     * 获取当前播放器的状态
-     */
-    public int getCurrentPlayerState() {
-        return mCurrentPlayerState;
-    }
-
-    /**
      * 获取当前的播放状态
      */
     public int getCurrentPlayState() {
@@ -684,14 +668,6 @@ public class VideoView<P extends AbstractPlayer> extends FrameLayout
         mVideoSize[1] = 0;
     }
 
-    /**
-     * 用于播放assets里面的视频文件
-     */
-    public void setAssetFileDescriptor(AssetFileDescriptor fd) {
-        mUrl = null;
-        this.mAssetFileDescriptor = fd;
-    }
-
     public void setProgressKey(String key) {
         mProgressKey = key;
     }
@@ -702,13 +678,6 @@ public class VideoView<P extends AbstractPlayer> extends FrameLayout
         if (mMediaPlayer != null) {
             mMediaPlayer.setLive(live);
         }
-    }
-
-    /**
-     * 一开始播放就seek到预先设置好的位置
-     */
-    public void skipPositionWhenPlay(int position) {
-        this.mCurrentPosition = position;
     }
 
     /**
@@ -793,49 +762,6 @@ public class VideoView<P extends AbstractPlayer> extends FrameLayout
         return PlayerUtils.scanForActivity(getContext());
     }
 
-    /**
-     * 开启小屏
-     */
-    public void startTinyScreen() {
-        if (mIsTinyScreen) return;
-        ViewGroup contentView = getContentView();
-        if (contentView == null) return;
-        this.removeView(mPlayerContainer);
-        int width = mTinyScreenSize[0];
-        if (width <= 0) {
-            width = PlayerUtils.getScreenWidth(getContext()) / 2;
-        }
-
-        int height = mTinyScreenSize[1];
-        if (height <= 0) {
-            height = width * 9 / 16;
-        }
-
-        LayoutParams params = new LayoutParams(width, height);
-        params.gravity = Gravity.BOTTOM | Gravity.END;
-        contentView.addView(mPlayerContainer, params);
-        mIsTinyScreen = true;
-        setPlayerState(PLAYER_TINY_SCREEN);
-    }
-
-    /**
-     * 退出小屏
-     */
-    public void stopTinyScreen() {
-        if (!mIsTinyScreen) return;
-
-        ViewGroup contentView = getContentView();
-        if (contentView == null) return;
-        contentView.removeView(mPlayerContainer);
-        LayoutParams params = new LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT);
-        this.addView(mPlayerContainer, params);
-
-        mIsTinyScreen = false;
-        setPlayerState(PLAYER_NORMAL);
-    }
-
     public boolean isTinyScreen() {
         return mIsTinyScreen;
     }
@@ -899,15 +825,6 @@ public class VideoView<P extends AbstractPlayer> extends FrameLayout
     }
 
     /**
-     * 设置小屏的宽高
-     *
-     * @param tinyScreenSize 其中tinyScreenSize[0]是宽，tinyScreenSize[1]是高
-     */
-    public void setTinyScreenSize(int[] tinyScreenSize) {
-        this.mTinyScreenSize = tinyScreenSize;
-    }
-
-    /**
      * 设置播放状态并通知监听器
      */
     protected void setPlayState(int playState) {
@@ -945,19 +862,6 @@ public class VideoView<P extends AbstractPlayer> extends FrameLayout
     }
 
     /**
-     * OnStateChangeListener的空实现。用的时候只需要重写需要的方法
-     */
-    public static class SimpleOnStateChangeListener implements OnStateChangeListener {
-        @Override
-        public void onPlayerStateChanged(int playerState) {
-        }
-
-        @Override
-        public void onPlayStateChanged(int playState) {
-        }
-    }
-
-    /**
      * 添加一个播放状态监听器，播放状态发生变化时将会调用。
      */
     public void addOnStateChangeListener(@NonNull OnStateChangeListener listener) {
@@ -965,37 +869,6 @@ public class VideoView<P extends AbstractPlayer> extends FrameLayout
             mOnStateChangeListeners = new ArrayList<>();
         }
         mOnStateChangeListeners.add(listener);
-    }
-
-    /**
-     * 移除某个播放状态监听
-     */
-    public void removeOnStateChangeListener(@NonNull OnStateChangeListener listener) {
-        if (mOnStateChangeListeners != null) {
-            mOnStateChangeListeners.remove(listener);
-        }
-    }
-
-    /**
-     * 设置一个播放状态监听器，播放状态发生变化时将会调用，
-     * 如果你想同时设置多个监听器，推荐 {@link #addOnStateChangeListener(OnStateChangeListener)}。
-     */
-    public void setOnStateChangeListener(@NonNull OnStateChangeListener listener) {
-        if (mOnStateChangeListeners == null) {
-            mOnStateChangeListeners = new ArrayList<>();
-        } else {
-            mOnStateChangeListeners.clear();
-        }
-        mOnStateChangeListeners.add(listener);
-    }
-
-    /**
-     * 移除所有播放状态监听
-     */
-    public void clearOnStateChangeListeners() {
-        if (mOnStateChangeListeners != null) {
-            mOnStateChangeListeners.clear();
-        }
     }
 
     @Override

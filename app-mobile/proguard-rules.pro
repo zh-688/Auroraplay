@@ -24,8 +24,6 @@
 #     TypeAdapter 规则（全仓无子类）、xstream 子转换器重复规则（整包 keep 已覆盖）、
 #     R$* 整包 keep 与 On*Listener 成员 keep（模板残留，挡资源/代码收缩）、
 #     RecyclerView$LayoutManager keep（无 layoutManager 属性引用）。
-#   - core/proguard-rules.pro 未被任何模块引用（无 consumerProguardFiles 接线），
-#     是死文件、从未生效；删除需单独走文件删除，本批不动它，别误以为它在管事。
 
 # （无 -dontobfuscate：混淆开启，保名范围由下方 keep 规则划定）
 # Signature 保 Gson 泛型与 Kotlin 元数据；SourceFile+LineNumberTable 保堆栈可读

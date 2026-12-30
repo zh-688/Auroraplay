@@ -237,10 +237,6 @@ object PlaybackPrefs {
         Hawk.put(KEY_CHROME_ORDER, full.joinToString(",") { it.key })
     }
 
-    /** 同一行/同一菜单里的按钮按用户顺序排 */
-    fun chromeOrdered(buttons: List<ChromeButton>): List<ChromeButton> =
-        buttons.sortedBy { chromeOrderState.value.indexOf(it) }
-
     /**
      * 详情页（非全屏）实际出现的按钮；选集/倍速/锁定等
      * 全屏独有项不在此列。详情页显隐与顺序独立于全屏，位置仍是原排布槽位，

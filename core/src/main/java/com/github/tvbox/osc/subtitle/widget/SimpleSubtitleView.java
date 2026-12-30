@@ -25,7 +25,6 @@
 
 package com.github.tvbox.osc.subtitle.widget;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
 import androidx.annotation.Nullable;
 
@@ -42,11 +41,9 @@ import android.util.AttributeSet;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
-import com.github.tvbox.osc.cache.CacheManager;
 import com.github.tvbox.osc.subtitle.DefaultSubtitleEngine;
 import com.github.tvbox.osc.subtitle.SubtitleEngine;
 import com.github.tvbox.osc.subtitle.model.Subtitle;
-import com.github.tvbox.osc.util.MD5;
 
 import java.util.List;
 
@@ -56,7 +53,6 @@ import xyz.doikki.videoplayer.player.AbstractPlayer;
  * @author AveryZhong.
  */
 
-@SuppressLint("AppCompatCustomView")
 public class SimpleSubtitleView extends TextView
         implements SubtitleEngine, SubtitleEngine.OnSubtitleChangeListener,
         SubtitleEngine.OnSubtitlePreparedListener {
@@ -172,19 +168,8 @@ public class SimpleSubtitleView extends TextView
         }
     }
 
-    public void setLyricMode(boolean lyricMode) {
-        this.lyricMode = lyricMode;
-    }
-
     public String getPlaySubtitleCacheKey() {
         return mSubtitleEngine.getPlaySubtitleCacheKey();
-    }
-
-    public void clearSubtitleCache() {
-        String subtitleCacheKey = getPlaySubtitleCacheKey();
-        if (subtitleCacheKey != null && subtitleCacheKey.length() > 0) {
-            CacheManager.delete(MD5.string2MD5(subtitleCacheKey), "");
-        }
     }
 
     @Override

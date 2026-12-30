@@ -30,7 +30,6 @@ android {
                 //noinspection ChromeOsAbiSupport
                 abiFilters 'arm64-v8a'
             }
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
 
         // 与 :app-mobile 基准插件派生的两种模式对齐，消除 Project Structure

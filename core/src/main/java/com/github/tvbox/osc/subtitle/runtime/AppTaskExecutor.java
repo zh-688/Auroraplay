@@ -56,10 +56,6 @@ public class AppTaskExecutor extends TaskExecutor {
         mDelegate = mDefaultTaskExecutor;
     }
 
-    public void setDelegate(final TaskExecutor taskExecutor) {
-        mDelegate = taskExecutor == null ? mDefaultTaskExecutor : taskExecutor;
-    }
-
     @Override
     public void executeOnDeskIO(final Runnable task) {
         mDelegate.executeOnDeskIO(task);

@@ -10,7 +10,6 @@ import androidx.media3.common.TrackGroup;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.util.Clock;
 import androidx.media3.exoplayer.ExoPlaybackException;
-import androidx.media3.exoplayer.RendererCapabilities;
 import androidx.media3.exoplayer.RendererCapabilities.AdaptiveSupport;
 import androidx.media3.exoplayer.RendererCapabilities.Capabilities;
 import androidx.media3.exoplayer.source.TrackGroupArray;
@@ -49,8 +48,6 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
     private int audioMode;
     private int videoMode;
 
-    /** Per-source renderer decision log for the diagnostic report; reset on decode-mode change. */
-    private final StringBuilder rendererDecisions = new StringBuilder();
 
     public MobileDecodeTrackSelector(Context context) {
         this(context, new VideoTrackState());
@@ -67,7 +64,6 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
         if (this.audioMode == audioMode && this.videoMode == videoMode) return;
         this.audioMode = audioMode;
         this.videoMode = videoMode;
-        rendererDecisions.setLength(0);
         // Keep manual track choices when the same group moves to another renderer.
         Parameters.Builder builder = buildUponParameters();
         MappedTrackInfo mapped = getCurrentMappedTrackInfo();
@@ -95,7 +91,6 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
      */
     public void resetForNewSource() {
         videoState.reset();
-        rendererDecisions.setLength(0);
         setParameters(Parameters.DEFAULT);
     }
 
@@ -105,10 +100,6 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
      */
     public void unlockLowestVideoBitrate() {
         videoState.unlockAdaptive();
-    }
-
-    public boolean isLowestVideoBitrateLocked() {
-        return videoState.isLocked();
     }
 
     /** 同集重载恢复手动目标轨；状态只在内存中，不落盘。 */
@@ -240,61 +231,6 @@ public final class MobileDecodeTrackSelector extends DefaultTrackSelector {
         } catch (RuntimeException ignored) {
             return C.FORMAT_UNSUPPORTED_TYPE;
         }
-    }
-
-    // 官方 DefaultTrackSelector 无此钩子（蜂蜜专有）；渲染器按列表顺序选，
-    // 扩展渲染器已关、只剩 MediaCodec，此方法仅保留决策日志记录。
-    protected boolean isRendererAllowed(RendererCapabilities renderer, TrackGroup group) {
-        recordDecision(renderer, group, "allowed");
-        return true;
-    }
-
-    protected boolean isPreferredRenderer(RendererCapabilities renderer, TrackGroup group, int support) {
-        if (group.type != C.TRACK_TYPE_AUDIO && group.type != C.TRACK_TYPE_VIDEO) return false;
-        if (renderer.getTrackType() != group.type) return false;
-        int mode = group.type == C.TRACK_TYPE_VIDEO ? videoMode : audioMode;
-        return shouldPreferRenderer(renderer.getName(), group.type, mode, support);
-    }
-
-    static boolean shouldPreferRenderer(String rendererName, int trackType, int mode, int support) {
-        String suffix = trackType == C.TRACK_TYPE_VIDEO ? "VideoRenderer" : "AudioRenderer";
-        return support == C.FORMAT_HANDLED && rendererName.equals("MediaCodec" + suffix);
-    }
-
-    /** Appends one line per renderer/group decision; supportsFormat is queried lazily. */
-    private void recordDecision(RendererCapabilities renderer, TrackGroup group, String verdict) {
-        if (rendererDecisions.length() > 4096) return;
-        String mime = group.getFormat(0) != null ? group.getFormat(0).sampleMimeType : null;
-        @C.FormatSupport int support = C.FORMAT_UNSUPPORTED_TYPE;
-        try {
-            int capabilities = renderer.supportsFormat(group.getFormat(0));
-            support = RendererCapabilities.getFormatSupport(capabilities);
-        } catch (Exception ignored) {
-        }
-        rendererDecisions.append(renderer.getName()).append('/')
-                .append(mime != null ? mime : "unknown").append(':').append(verdict)
-                .append("(support=").append(supportName(support)).append(") ");
-    }
-
-    private static String supportName(@C.FormatSupport int support) {
-        switch (support) {
-            case C.FORMAT_HANDLED: return "HANDLED";
-            case C.FORMAT_EXCEEDS_CAPABILITIES: return "EXCEEDS";
-            case C.FORMAT_UNSUPPORTED_DRM: return "DRM";
-            case C.FORMAT_UNSUPPORTED_SUBTYPE: return "SUBTYPE";
-            case C.FORMAT_UNSUPPORTED_TYPE: return "TYPE";
-            default: return String.valueOf(support);
-        }
-    }
-
-    /** Renderer decision log for the diagnostic report; empty when nothing was evaluated. */
-    public String describeRendererDecisions() {
-        return rendererDecisions.toString().trim();
-    }
-
-    /** Clears the decision log; called per playback source so the report stays current. */
-    public void resetDecisionLog() {
-        rendererDecisions.setLength(0);
     }
 
     public boolean prefersRenderer(String name, int type) {
