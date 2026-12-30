@@ -75,16 +75,17 @@ android {
 dependencies {
     // api 再导出定版（第3批）：core 的公开签名与宿主面（app 编译、jar/py/js 源
     // 借用的 Gson/OkHttp 等类名）靠这里的 api 传递，勿改 implementation，
-    // 改了 app 与外部源会成片未解析。androidx.media 已移 app（实际使用者
-    // BackgroundPlaybackService 的 android.support.v4.media.*，core 零引用）。
+    // 改了 app 与外部源会成片未解析。androidx.media 已删（第4批：
+    // BackgroundPlaybackService 迁框架 android.media.session，见 app）。
     api 'org.nanohttpd:nanohttpd:2.3.1'
 
     // core 公开签名/直接引用原靠传递带入，现显式声明，版本对齐现有解析值：
     // annotation 1.10.0（OkHttp 5.5.1 带入，core/app 图一致）；
     // collection 1.5.0（lifecycle 2.11 带入，ArrayMap 在 OkHttp 公开签名；
     // app 图另由 haze 抬到 1.6.0，最终包不变）；
-    // sqlite 2.1.0（room-runtime 2.3.0 带入，SupportSQLiteDatabase 在
-    // AppDataManager 迁移回调签名）；core 1.7.0（原经 player 的 media3-ui
+    // sqlite 2.1.0 显式钉底（SupportSQLiteDatabase 在 AppDataManager 迁移
+    // 回调签名；room-runtime 2.8.5 传递带入更高版，解析取高者，最终包随
+    // Room 升级）；core 1.7.0（原经 player 的 media3-ui
     // -> recyclerview 带入，DiagnosticLogger 用 FileProvider，本批 media3-ui
     // 移 app 后在此钉住；app 图由 haze 的 core-ktx 抬到 1.19.1，最终包不变）。
     api 'androidx.annotation:annotation:1.10.0'
@@ -96,23 +97,38 @@ dependencies {
     // LiveData/ViewModel 原先靠 AppCompat 传递带入；删 AppCompat 后显式声明，版本与 app 对齐
     api 'androidx.lifecycle:lifecycle-livedata-core:2.11.0'
     api 'androidx.lifecycle:lifecycle-viewmodel:2.11.0'
-    api 'androidx.room:room-runtime:2.3.0'
-    annotationProcessor 'androidx.room:room-compiler:2.3.0'
+    // Room 2.8.5（2026-09-09，2.x 线最新稳定、维护模式）：与现工具链
+    // （AGP 9.5.3/Kotlin 2.4.21/compileSdk 37/minSdk 35）兼容，坐标与
+    // androidx.room 包名不变，Java 实体/DAO 继续走 annotationProcessor，
+    // 实体与 schema version 2 不动，历史/收藏/缓存原地保留。
+    // 不升 Room3 3.0.3：新坐标 androidx.room3、只生成 Kotlin、强制 KSP、
+    // 弃 SupportSQLite，本仓 core 是 Java 实体+AP，迁移面大且无收益。
+    api 'androidx.room:room-runtime:2.8.5'
+    annotationProcessor 'androidx.room:room-compiler:2.8.5'
     // OkHttp 5.5.1（2026-10-22，当前稳定 5.x）+ Okio 3.18.1：与 OkHttp 5.5.1 的
     // POM 及 Coil 3.6.3 的 Okio 要求对齐；Gradle module metadata 自动选 Android 变体。
     // jar 源以字节码引用 okhttp3/okio，proguard 整包 keep 不变（见批2）。
     api 'com.squareup.okhttp3:okhttp:5.5.1'
     api 'com.squareup.okio:okio:3.18.1'
-    api 'com.google.code.gson:gson:2.10.1'
-    api('com.thoughtworks.xstream:xstream:1.4.15') {
+    // Gson 2.15.0（2026-10-24 官方稳定）：类名/方法签名不变（jar 源真借
+    // 8 类，整包 keep 不变）；2.12+ 需 Java 8、2.15+ 需 API 24，均低于
+    // 本仓 Java 11/minSdk 35。2.14 删了 com.google.gson.graph 包，
+    // 本仓零引用；外部 jar 若借该包会失效（本地包冒烟时留意）。
+    api 'com.google.code.gson:gson:2.15.0'
+    // XStream 1.4.21（官方最新稳定）：1.4.18 起默认白名单，SourceViewModel
+    // 两处解析已显式 allowTypes 只放行 XML 源 bean 图，源站 XML 里的任意
+    // class 属性不再能实例化任意类型。xmlpull/xpp3 排除理由不变。
+    api('com.thoughtworks.xstream:xstream:1.4.21') {
         exclude group: 'xmlpull', module: 'xmlpull'
         // xpp3 的 org.xmlpull.v1 与 Android 框架同名类冲突，R8 会报错；Android 自带 kxml2
         exclude group: 'xpp3', module: 'xpp3_min'
     }
-    api 'org.greenrobot:eventbus:3.3.1'
     api 'com.orhanobut:hawk:2.0.1'
     api 'com.github.ctiao:DanmakuFlameMaster:0.9.25'
-    api 'org.jsoup:jsoup:1.14.1'
+    // jsoup 1.24.1（2026-11-03 官方稳定，Java 8+）：JS 宿主 HtmlParser
+    // 的 pdfh/pdfa 选择器默认仍是 legacy 查询模式（Web 模式 opt-in，
+    // 1.25.1 才默认），选择器语义不变；整包 keep 不变（宿主面）。
+    api 'org.jsoup:jsoup:1.24.1'
     api 'com.googlecode.juniversalchardet:juniversalchardet:1.0.3'
 
     api project(":player")

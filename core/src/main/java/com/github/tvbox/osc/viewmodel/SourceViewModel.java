@@ -1872,11 +1872,27 @@ public class SourceViewModel extends ViewModel {
         }
     }
 
+    // XStream 1.4.21 默认白名单：只放行 XML 源 bean 图（AbsXml/AbsSortXml
+    // 及其嵌套类），字符串/数字/集合走内置默认白名单。源站 XML 不可信，
+    // 其中的 class 属性不能再实例化任意类型（旧 1.4.15 默认全放行）。
+    private static XStream newXmlXStream(Class<?> rootType) {
+        XStream xstream = new XStream(new DomDriver());
+        XStream.setupDefaultSecurity(xstream);
+        xstream.allowTypes(new Class<?>[]{
+                AbsXml.class, AbsSortXml.class,
+                Movie.class, Movie.Video.class,
+                Movie.Video.UrlBean.class, Movie.Video.UrlBean.UrlInfo.class,
+                Movie.Video.UrlBean.UrlInfo.InfoBean.class,
+                MovieSort.class, MovieSort.SortData.class, MovieSort.SortFilter.class,
+        });
+        xstream.autodetectAnnotations(true);
+        xstream.processAnnotations(rootType);
+        return xstream;
+    }
+
     private AbsSortXml sortXml(MutableLiveData<AbsSortXml> result, String xml) {
         try {
-            XStream xstream = new XStream(new DomDriver());//创建Xstram对象
-            xstream.autodetectAnnotations(true);
-            xstream.processAnnotations(AbsSortXml.class);
+            XStream xstream = newXmlXStream(AbsSortXml.class);
             xstream.ignoreUnknownElements();
             AbsSortXml data = (AbsSortXml) xstream.fromXML(xml);
             for (MovieSort.SortData sort : data.classes.sortList) {
@@ -2010,9 +2026,7 @@ public class SourceViewModel extends ViewModel {
 
     private AbsXml xml(MutableLiveData<AbsXml> result, String xml, String sourceKey, String searchToken) {
         try {
-            XStream xstream = new XStream(new DomDriver());//创建Xstram对象
-            xstream.autodetectAnnotations(true);
-            xstream.processAnnotations(AbsXml.class);
+            XStream xstream = newXmlXStream(AbsXml.class);
             xstream.ignoreUnknownElements();
             if (xml.contains("<year></year>")) {
                 xml = xml.replace("<year></year>", "<year>0</year>");

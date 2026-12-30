@@ -61,10 +61,10 @@
 -keep class com.orhanobut.hawk.** { *; }
 # QuickJS 宿主：JNI + @Function 反射扫描
 -keep class com.whl.quickjs.** { *; }
-# jar 源常直接借宿主库解析/发事件：jsoup、EventBus、编码探测整包保名不收缩，
+# jar 源常直接借宿主库解析：jsoup、编码探测整包保名不收缩，
 # 否则混淆改名后 jar 字节码引用找不到类，整站失效（自带同库的 jar 不受影响）。
+# EventBus 第4批已删库（她本地包实查零引用；其他 jar 若借用将失效，见报告）。
 -keep class org.jsoup.** { *; }
--keep class org.greenrobot.eventbus.** { *; }
 -keep class org.mozilla.universalchardet.** { *; }
 # Python 宿主（pyramid/chaquo）整包保留在 core/proguard-python.pro
 
@@ -104,8 +104,6 @@
 # ---------------------------------------------------------------------------
 # 三、框架反射入口
 # ---------------------------------------------------------------------------
-# EventBus 3.3.1 自带 consumer 规则（@Subscribe/ThreadMode），此处不重复声明；
-# 整包保名在上方 jar 源宿主库段保留。
 # Room 生成的 *_Impl 靠类名反射加载
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
 -keep class com.github.tvbox.osc.data.** { *; }
@@ -124,8 +122,7 @@
 -keep,allowshrinking,allowoptimization class androidx.media3.** { *; }
 -keep,allowshrinking,allowoptimization class xyz.doikki.videoplayer.exo.** { *; }
 -keep,allowshrinking,allowoptimization class com.github.tvbox.osc.player.Exo** { *; }
-# androidx.media 旧包名类（MediaSessionCompat 等），只保名不整包留
--keep,allowshrinking,allowoptimization class android.support.v4.media.** { *; }
+# androidx.media/support.v4 已删（第4批迁框架 MediaSession），无 keep。
 # NanoHTTPD 是 jar/本地服务常见宿主面，整包保留，不只保名
 -keep class fi.iki.elonen.** { *; }
 -keep,allowshrinking,allowoptimization class com.google.zxing.** { *; }

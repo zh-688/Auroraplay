@@ -2,9 +2,9 @@ package com.github.tvbox.osc.mobile.ui.detail
 
 import android.net.Uri
 import android.os.SystemClock
-import android.support.v4.media.MediaMetadataCompat
-import android.support.v4.media.session.MediaControllerCompat
-import android.support.v4.media.session.MediaSessionCompat
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSession
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
@@ -350,9 +350,9 @@ class BackgroundEpisodePlaybackTest {
         }
     }
 
-    private fun awaitMetadata(controller: MediaControllerCompat, index: Int) {
+    private fun awaitMetadata(controller: MediaController, index: Int) {
         await("Native media metadata did not update while the Activity was stopped") {
-            controller.metadata?.getString(MediaMetadataCompat.METADATA_KEY_TITLE) == "后台测试剧 · 第${index + 1}集"
+            controller.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) == "后台测试剧 · 第${index + 1}集"
         }
     }
 
@@ -370,12 +370,12 @@ class BackgroundEpisodePlaybackTest {
     private fun activePlayer(): PlayerSession? = BackgroundPlaybackService::class.java
         .getDeclaredField("player").apply { isAccessible = true }.get(null) as? PlayerSession
 
-    private fun mediaController(): MediaControllerCompat {
+    private fun mediaController(): MediaController {
         val service = BackgroundPlaybackService::class.java
             .getDeclaredField("service").apply { isAccessible = true }.get(null)
         val session = BackgroundPlaybackService::class.java
-            .getDeclaredField("mediaSession").apply { isAccessible = true }.get(service) as MediaSessionCompat
-        return MediaControllerCompat(instrumentation.targetContext, session.sessionToken)
+            .getDeclaredField("mediaSession").apply { isAccessible = true }.get(service) as MediaSession
+        return MediaController(instrumentation.targetContext, session.sessionToken)
     }
 
     private class EpisodeServer(private val clip: File) : AutoCloseable {

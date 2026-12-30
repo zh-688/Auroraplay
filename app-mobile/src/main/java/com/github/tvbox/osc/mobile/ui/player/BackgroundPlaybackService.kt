@@ -8,16 +8,16 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
+import android.media.MediaMetadata
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
-import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import android.support.v4.media.MediaMetadataCompat
-import android.support.v4.media.session.MediaSessionCompat
-import android.support.v4.media.session.PlaybackStateCompat
 import com.github.tvbox.osc.mobile.MainActivity
 
 internal class BackgroundServiceStateMachine {
@@ -117,7 +117,7 @@ internal class BackgroundServiceStateMachine {
 }
 
 internal class BackgroundPlaybackService : Service() {
-    private lateinit var mediaSession: MediaSessionCompat
+    private lateinit var mediaSession: MediaSession
     private val mainHandler = Handler(Looper.getMainLooper())
     private val refresh = Runnable { refreshNotification() }
 
@@ -140,12 +140,16 @@ internal class BackgroundPlaybackService : Service() {
             lifecycle.onServiceCreated()
         }
         createNotificationChannel()
-        mediaSession = MediaSessionCompat(this, "ShiguangPlayback").apply {
+        // 框架 MediaSession（minSdk 35 恒可用）：原 MediaSessionCompat 的
+        // 回调/元数据/播放状态/通知 MediaStyle 一一对应，行为对齐；
+        // androidx.media 旧库整包删除，不再带 support.v4 兼容层。
+        @Suppress("DEPRECATION")
+        mediaSession = MediaSession(this, "ShiguangPlayback").apply {
             setFlags(
-                MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or
-                    MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS,
+                MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or
+                    MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS,
             )
-            setCallback(object : MediaSessionCompat.Callback() {
+            setCallback(object : MediaSession.Callback() {
                 override fun onPlay() = updatePlayback { activePlayer()?.play() }
                 override fun onPause() = updatePlayback { activePlayer()?.pause() }
                 override fun onSkipToNext() = updatePlayback { nextEpisode?.invoke() }
@@ -264,13 +268,13 @@ internal class BackgroundPlaybackService : Service() {
         val buffering = player.buffering && !playing
         val speed = player.speed
         val position = player.position
-        val actions = PlaybackStateCompat.ACTION_PLAY or
-            PlaybackStateCompat.ACTION_PAUSE or
-            PlaybackStateCompat.ACTION_PLAY_PAUSE or
-            (if (duration > 0) PlaybackStateCompat.ACTION_SEEK_TO else 0L) or
-            PlaybackStateCompat.ACTION_STOP or
-            (if (previousEpisode != null) PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS else 0L) or
-            (if (nextEpisode != null) PlaybackStateCompat.ACTION_SKIP_TO_NEXT else 0L)
+        val actions = PlaybackState.ACTION_PLAY or
+            PlaybackState.ACTION_PAUSE or
+            PlaybackState.ACTION_PLAY_PAUSE or
+            (if (duration > 0) PlaybackState.ACTION_SEEK_TO else 0L) or
+            PlaybackState.ACTION_STOP or
+            (if (previousEpisode != null) PlaybackState.ACTION_SKIP_TO_PREVIOUS else 0L) or
+            (if (nextEpisode != null) PlaybackState.ACTION_SKIP_TO_NEXT else 0L)
         val metadataChanged = !hasSnapshot || title != snapshotTitle || duration != snapshotDuration
         val notificationChanged = metadataChanged || playing != snapshotPlaying ||
             buffering != snapshotBuffering
@@ -282,21 +286,21 @@ internal class BackgroundPlaybackService : Service() {
         if (!metadataChanged && !notificationChanged && !stateChanged) return
         if (metadataChanged) {
             mediaSession.setMetadata(
-                MediaMetadataCompat.Builder()
-                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
-                    .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, duration)
+                MediaMetadata.Builder()
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                    .putLong(MediaMetadata.METADATA_KEY_DURATION, duration)
                     .build(),
             )
         }
         if (stateChanged) {
             mediaSession.setPlaybackState(
-                PlaybackStateCompat.Builder()
+                PlaybackState.Builder()
                     .setActions(actions)
                     .setState(
                         when {
-                            playing -> PlaybackStateCompat.STATE_PLAYING
-                            buffering -> PlaybackStateCompat.STATE_BUFFERING
-                            else -> PlaybackStateCompat.STATE_PAUSED
+                            playing -> PlaybackState.STATE_PLAYING
+                            buffering -> PlaybackState.STATE_BUFFERING
+                            else -> PlaybackState.STATE_PAUSED
                         },
                         position,
                         // 实际倍速（含长按临时倍速），系统据此推算进度；旧版写死 1f，
@@ -336,30 +340,37 @@ internal class BackgroundPlaybackService : Service() {
         val player = activePlayer()
         // 缓冲中不是暂停：图标给暂停、通知保持 ongoing，免得被划掉误停
         val playing = player?.playing == true || player?.buffering == true
-        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+        // 框架 Notification.Builder + MediaStyle，与原 NotificationCompat
+        // 同字段同动作顺序（上一集/播放暂停/下一集，紧凑视图 0,1,2）。
+        val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(player?.title?.substringBefore(" · ").orEmpty().ifBlank { "正在播放" })
             .setContentText(player?.title?.substringAfter(" · ", "").orEmpty().ifBlank { "正在后台播放" })
             .setContentIntent(openAppIntent())
             .setDeleteIntent(actionIntent(ACTION_STOP, 4))
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
             .setOnlyAlertOnce(true)
             .setOngoing(playing)
-            .addAction(android.R.drawable.ic_media_previous, "上一集", actionIntent(ACTION_PREVIOUS, 1))
+            .addAction(mediaAction(android.R.drawable.ic_media_previous, "上一集", actionIntent(ACTION_PREVIOUS, 1)))
             .addAction(
-                if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-                if (playing) "暂停" else "播放",
-                actionIntent(ACTION_TOGGLE, 2),
+                mediaAction(
+                    if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                    if (playing) "暂停" else "播放",
+                    actionIntent(ACTION_TOGGLE, 2),
+                ),
             )
-            .addAction(android.R.drawable.ic_media_next, "下一集", actionIntent(ACTION_NEXT, 3))
+            .addAction(mediaAction(android.R.drawable.ic_media_next, "下一集", actionIntent(ACTION_NEXT, 3)))
             .setStyle(
-                androidx.media.app.NotificationCompat.MediaStyle()
+                Notification.MediaStyle()
                     .setMediaSession(mediaSession.sessionToken)
                     .setShowActionsInCompactView(0, 1, 2),
             )
         return builder.build()
     }
+
+    private fun mediaAction(iconRes: Int, title: String, intent: PendingIntent): Notification.Action =
+        Notification.Action.Builder(Icon.createWithResource(this, iconRes), title, intent).build()
 
     private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
         this,

@@ -57,9 +57,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import okio.ByteString.Companion.encodeUtf8
 import kotlin.math.abs
-import org.greenrobot.eventbus.EventBus
-import org.greenrobot.eventbus.Subscribe
-import org.greenrobot.eventbus.ThreadMode
 import xyz.doikki.videoplayer.player.PlaybackEventLog
 import xyz.doikki.videoplayer.player.ProgressManager
 import xyz.doikki.videoplayer.player.VideoView
@@ -369,8 +366,11 @@ class PlayerSession(context: Context) {
      * spider 的弹幕匹配是异步的：匹配完成后通过
      * /action?do=refresh&type=danmaku 发事件通知壳子用新地址重新加载。
      */
-    @Subscribe(threadMode = ThreadMode.MAIN)
-    fun onRefreshEvent(event: RefreshEvent) {
+    // RefreshEvent 直连分发（原 EventBus @Subscribe MAIN，第4批删库）：
+    // 回调恒在主线程，语义不变。
+    private val refreshListener = RefreshEvent.Listener { event -> onRefreshEvent(event) }
+
+    private fun onRefreshEvent(event: RefreshEvent) {
         if (event.type != RefreshEvent.TYPE_DANMU_REFRESH) return
         val path = event.obj as? String ?: return
         val req = request ?: return
@@ -445,7 +445,7 @@ class PlayerSession(context: Context) {
 
     init {
         WatchTimeStore.initialize(appContext)
-        EventBus.getDefault().register(this)
+        RefreshEvent.register(refreshListener)
         host.setBackgroundColor(android.graphics.Color.BLACK)
         host.addView(videoView, FrameLayout.LayoutParams(-1, -1))
         danmakuView.isClickable = false
@@ -1310,7 +1310,7 @@ class PlayerSession(context: Context) {
         ioScope.cancel()
         wsDanmaku?.close()
         wsDanmaku = null
-        EventBus.getDefault().unregister(this)
+        RefreshEvent.unregister(refreshListener)
         main.removeCallbacksAndMessages(null)
         danmuController?.destroy()
         danmuController = null

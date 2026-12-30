@@ -13,15 +13,12 @@ import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.base.App;
 import com.github.tvbox.osc.bean.VodInfo;
 import com.github.tvbox.osc.event.RefreshEvent;
-import com.github.tvbox.osc.event.ServerEvent;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.LocalConfigSources;
 import com.github.tvbox.osc.util.OkGoHelper;
 import com.github.tvbox.osc.util.Proxy;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-
-import org.greenrobot.eventbus.EventBus;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -98,7 +95,7 @@ public class RemoteServer extends NanoHTTPD {
     public void start(int timeout, boolean daemon) throws IOException {
         isStarted = true;
         super.start(timeout, daemon);
-        EventBus.getDefault().post(new ServerEvent(ServerEvent.SERVER_SUCCESS));
+        // 原 EventBus ServerEvent 通知全仓无订阅者，第4批随 EventBus 一并删。
     }
 
     @Override
@@ -141,7 +138,6 @@ public class RemoteServer extends NanoHTTPD {
 
     @Override
     public Response serve(IHTTPSession session) {
-        EventBus.getDefault().post(new ServerEvent(ServerEvent.SERVER_CONNECTION));
         if (!session.getUri().isEmpty()) {
             String fileName = session.getUri();
             // NanoHTTPD already split the query before decoding the path. A decoded '?' can be a filename.
@@ -284,7 +280,7 @@ public class RemoteServer extends NanoHTTPD {
         String type = params.get("type");
         if ("danmaku".equals(type)) {
             String path = params.get("path");
-            EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_DANMU_REFRESH, path == null ? "" : path));
+            RefreshEvent.post(new RefreshEvent(RefreshEvent.TYPE_DANMU_REFRESH, path == null ? "" : path));
         }
     }
 
