@@ -2449,18 +2449,14 @@ private fun PlaybackParamsOsd(
 ) {
     val surface = if (fullscreen) PlaybackPrefs.ParamsSurface.FULLSCREEN
         else PlaybackPrefs.ParamsSurface.INLINE
-    val allRows = session.playbackParamRows(surface)
-    if (allRows.isEmpty()) return
+    // 不限行数：开启的行全部显示，一路排到最低部，重叠遮挡底栏/进度条可接受（Aurora 定）。
+    val rows = session.playbackParamRows(surface)
+    if (rows.isEmpty()) return
     val fontSize = (PlaybackPrefs.paramsFontSize(surface) - 1).coerceAtLeast(8)
     val config = LocalConfiguration.current
-    // 锚点与下方注释一致：上角贴标题副行下（全屏 52 / 详情 47），
-    // 下角避开底栏进度条（全屏 92 / 详情 42）。容量按两锚点之间算，
-    // 且「+N 行」本身占一行，超限时少放一行给它，不压进度条。
+    // 上角贴标题副行下（全屏 52 / 详情 47）；下角锚点距底（全屏 92 / 详情 42）。
     val topAnchor = if (fullscreen) 52 else 47
     val bottomAnchor = if (fullscreen) 92 else 42
-    val capacity = ((config.screenHeightDp - topAnchor - bottomAnchor) / (fontSize + 5)).coerceIn(3, 26)
-    val rows = if (allRows.size <= capacity) allRows else allRows.take(capacity - 1)
-    val hiddenRows = allRows.size - rows.size
     // 横屏向右扩展到屏宽 62%（封顶 560dp），长行尽量完整；竖屏贴满可用宽
     val maxWidth = if (config.screenWidthDp > config.screenHeightDp) {
         minOf(560.dp, (config.screenWidthDp * 0.62f).dp)
@@ -2485,11 +2481,9 @@ private fun PlaybackParamsOsd(
                 start = if (alignRight) 12.dp else if (fullscreen) 8.dp else 12.dp,
                 top = if (alignBottom) 12.dp else topAnchor.dp,
                 end = 12.dp,
-                bottom = if (alignBottom) bottomAnchor.dp else 12.dp,
+                bottom = if (alignBottom) bottomAnchor.dp else 0.dp,
             )
-            .widthIn(max = maxWidth)
-            .heightIn(max = ((fontSize + 5) * (rows.size + 1)).dp)
-            .clipToBounds(),
+            .widthIn(max = maxWidth),
         horizontalAlignment = if (alignRight) Alignment.End else Alignment.Start,
     ) {
         rows.forEach { (label, value) ->
@@ -2518,7 +2512,6 @@ private fun PlaybackParamsOsd(
                 )
             }
         }
-        if (hiddenRows > 0) Text("+$hiddenRows 行", color = Color.White.copy(alpha = 0.65f), fontSize = fontSize.sp, style = TextStyle(shadow = textShadow()))
     }
 }
 
