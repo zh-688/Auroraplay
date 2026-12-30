@@ -36,6 +36,11 @@ object PlaybackPrefs {
     private const val KEY_CHROME_ORDER = "mobile_chrome_order"
     private const val KEY_CHROME_ZONES = "mobile_chrome_zones"
     private const val KEY_CHROME_TEXT_LABELS = "mobile_chrome_text_labels"
+    private const val KEY_CHROME_CENTER_DP = "mobile_chrome_center_dp"
+    private const val KEY_CHROME_TITLE_MARGIN_DP = "mobile_chrome_title_margin_dp"
+    private const val KEY_CHROME_OPTION_MARGIN_DP = "mobile_chrome_option_margin_dp"
+    private const val KEY_CHROME_BATTERY_MARGIN_DP = "mobile_chrome_battery_margin_dp"
+    private const val KEY_CHROME_PARAMS_MARGIN_DP = "mobile_chrome_params_margin_dp"
     private const val KEY_DETAIL_CHROME_HIDDEN = "mobile_detail_chrome_hidden"
     private const val KEY_DETAIL_CHROME_ORDER = "mobile_detail_chrome_order"
     private const val KEY_PARAMS_ON = "mobile_params_osd_on"
@@ -136,6 +141,64 @@ object PlaybackPrefs {
             else -> label
         }
     }
+
+    // 全屏播放边距（dp）：上下中心距离是顶部/底部选项文字中心到屏幕上/下边的距离，
+    // 默认 20（旧固定排版约 23）；其余是可见边缘到屏幕边的距离，默认 16。
+    // 状态-backed，设置页滑杆拖动时预览与全屏界面读同一份值、同步移动。
+    private val chromeCenterDpState = mutableStateOf(
+        Hawk.get(KEY_CHROME_CENTER_DP, 20).coerceIn(12, 36)
+    )
+    var chromeCenterDistanceDp: Int
+        get() = chromeCenterDpState.value
+        set(value) {
+            val v = value.coerceIn(12, 36)
+            chromeCenterDpState.value = v
+            Hawk.put(KEY_CHROME_CENTER_DP, v)
+        }
+
+    private val chromeTitleMarginDpState = mutableStateOf(
+        Hawk.get(KEY_CHROME_TITLE_MARGIN_DP, 16).coerceIn(8, 32)
+    )
+    var chromeTitleMarginDp: Int
+        get() = chromeTitleMarginDpState.value
+        set(value) {
+            val v = value.coerceIn(8, 32)
+            chromeTitleMarginDpState.value = v
+            Hawk.put(KEY_CHROME_TITLE_MARGIN_DP, v)
+        }
+
+    private val chromeOptionMarginDpState = mutableStateOf(
+        Hawk.get(KEY_CHROME_OPTION_MARGIN_DP, 16).coerceIn(8, 32)
+    )
+    var chromeOptionMarginDp: Int
+        get() = chromeOptionMarginDpState.value
+        set(value) {
+            val v = value.coerceIn(8, 32)
+            chromeOptionMarginDpState.value = v
+            Hawk.put(KEY_CHROME_OPTION_MARGIN_DP, v)
+        }
+
+    private val chromeBatteryMarginDpState = mutableStateOf(
+        Hawk.get(KEY_CHROME_BATTERY_MARGIN_DP, 16).coerceIn(8, 32)
+    )
+    var chromeBatteryMarginDp: Int
+        get() = chromeBatteryMarginDpState.value
+        set(value) {
+            val v = value.coerceIn(8, 32)
+            chromeBatteryMarginDpState.value = v
+            Hawk.put(KEY_CHROME_BATTERY_MARGIN_DP, v)
+        }
+
+    private val chromeParamsMarginDpState = mutableStateOf(
+        Hawk.get(KEY_CHROME_PARAMS_MARGIN_DP, 16).coerceIn(8, 32)
+    )
+    var chromeParamsMarginDp: Int
+        get() = chromeParamsMarginDpState.value
+        set(value) {
+            val v = value.coerceIn(8, 32)
+            chromeParamsMarginDpState.value = v
+            Hawk.put(KEY_CHROME_PARAMS_MARGIN_DP, v)
+        }
 
     fun setChromeVisible(button: ChromeButton, visible: Boolean) {
         val next = if (visible) chromeHiddenState.value - button.key else chromeHiddenState.value + button.key
@@ -667,6 +730,8 @@ object PlaybackPrefs {
             // 集号匹配总开关回默认开；自定义集号规则不在播放设置重置范围，不删
             HawkKeys.EPISODE_MATCH, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER, KEY_CHROME_ZONES, KEY_CHROME_TEXT_LABELS,
             KEY_DETAIL_CHROME_HIDDEN, KEY_DETAIL_CHROME_ORDER,
+            KEY_CHROME_CENTER_DP, KEY_CHROME_TITLE_MARGIN_DP, KEY_CHROME_OPTION_MARGIN_DP,
+            KEY_CHROME_BATTERY_MARGIN_DP, KEY_CHROME_PARAMS_MARGIN_DP,
             KEY_PARAMS_ON, KEY_PARAMS_SHOWN, KEY_PARAMS_ORDER, KEY_PARAMS_POSITION, KEY_PARAMS_DECODE_MODE_MIGRATED, KEY_PARAMS_TRAFFIC_MIGRATED, KEY_OSD_POSITION, KEY_OSD_ITEM_POSITIONS,
             *ParamsSurface.entries.flatMap {
                 listOf(keyParamsShown(it), keyParamsOrder(it), keyParamsPosition(it), keyParamsFont(it))
@@ -675,6 +740,11 @@ object PlaybackPrefs {
         backgroundPlayState.value = false
         chromeHiddenState.value = emptySet()
         chromeTextLabelsState.value = false
+        chromeCenterDpState.value = 20
+        chromeTitleMarginDpState.value = 16
+        chromeOptionMarginDpState.value = 16
+        chromeBatteryMarginDpState.value = 16
+        chromeParamsMarginDpState.value = 16
         chromeOrderState.value = chromeDefaultOrder
         chromeZonesState.value = emptyMap()
         detailChromeHiddenState.value = emptySet()

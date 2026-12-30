@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.github.tvbox.osc.mobile.ui.player.ChromeMarginPreview
 import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
 
 /**
@@ -83,7 +84,9 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
     val pageScrollState = rememberScrollState()
     val density = LocalDensity.current
     val headerBandPx = with(density) { 48.dp.toPx() }
-    val edgeTopPx = with(density) { 124.dp.toPx() }
+    // 竖屏顶部常驻预览占约 230dp，边缘自动滚动的上判定线下移到预览下方，
+    // 手指拖到滚动区上沿就开始上滚，不必压到预览上；宽屏预览在左栏，判定线不变
+    val edgeTopPx = with(density) { (if (settingsWide()) 124.dp else 354.dp).toPx() }
     val edgeBottomPx = with(density) { 84.dp.toPx() }
 
     fun zoneOf(button: PlaybackPrefs.ChromeButton) = zones[button] ?: button.defaultZone
@@ -203,6 +206,20 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
         onBack = onBack,
         // 单列排布拖动语义才连续，宽屏也不拆两栏
         columns = false,
+        // 顶部常驻实时预览：拖边距滑杆时标题/选项/电池/播放参数同步移动，
+        // 下面的设置项单独滚动，预览不被遮挡（宽屏时预览在左栏常驻）
+        aside = {
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    "实时预览",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+                )
+                ChromeMarginPreview()
+            }
+        },
+        stickyAside = true,
         scrollState = pageScrollState,
         modifier = Modifier.onGloballyPositioned { coords ->
             pageTop = coords.positionInWindow().y
@@ -220,6 +237,56 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                 },
                 divider = false,
             )
+        }
+        SettingsGroup(
+            title = "边距",
+            footer = "上下中心距离是顶部/底部选项文字中心到屏幕上/下边的距离（标题、电池、" +
+                "进度条随行走，播放参数锚点同步跟随）；其余四项是可见边缘到屏幕边的距离，" +
+                "选项按钮边距管左右两侧与左中/右中竖栏。拖动时顶部预览同步移动，" +
+                "进全屏即按新边距排版；恢复播放设置默认会一并恢复这五项。",
+        ) {
+            SettingsBlock(divider = false) {
+                SettingsSlider(
+                    title = "上下中心距离",
+                    valueLabel = "${PlaybackPrefs.chromeCenterDistanceDp}dp",
+                    value = PlaybackPrefs.chromeCenterDistanceDp.toFloat(),
+                    range = 12f..36f,
+                    steps = 23,
+                    onValueChange = { PlaybackPrefs.chromeCenterDistanceDp = it.toInt() },
+                )
+                SettingsSlider(
+                    title = "标题左边距",
+                    valueLabel = "${PlaybackPrefs.chromeTitleMarginDp}dp",
+                    value = PlaybackPrefs.chromeTitleMarginDp.toFloat(),
+                    range = 8f..32f,
+                    steps = 23,
+                    onValueChange = { PlaybackPrefs.chromeTitleMarginDp = it.toInt() },
+                )
+                SettingsSlider(
+                    title = "选项按钮边距",
+                    valueLabel = "${PlaybackPrefs.chromeOptionMarginDp}dp",
+                    value = PlaybackPrefs.chromeOptionMarginDp.toFloat(),
+                    range = 8f..32f,
+                    steps = 23,
+                    onValueChange = { PlaybackPrefs.chromeOptionMarginDp = it.toInt() },
+                )
+                SettingsSlider(
+                    title = "电池右边距",
+                    valueLabel = "${PlaybackPrefs.chromeBatteryMarginDp}dp",
+                    value = PlaybackPrefs.chromeBatteryMarginDp.toFloat(),
+                    range = 8f..32f,
+                    steps = 23,
+                    onValueChange = { PlaybackPrefs.chromeBatteryMarginDp = it.toInt() },
+                )
+                SettingsSlider(
+                    title = "播放参数边距",
+                    valueLabel = "${PlaybackPrefs.chromeParamsMarginDp}dp",
+                    value = PlaybackPrefs.chromeParamsMarginDp.toFloat(),
+                    range = 8f..32f,
+                    steps = 23,
+                    onValueChange = { PlaybackPrefs.chromeParamsMarginDp = it.toInt() },
+                )
+            }
         }
         PlaybackPrefs.ChromeZone.entries.forEach { zone ->
             val zoneButtons = order.filter { zoneOf(it) == zone }

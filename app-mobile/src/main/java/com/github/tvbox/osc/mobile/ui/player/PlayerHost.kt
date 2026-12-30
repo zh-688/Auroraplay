@@ -1060,6 +1060,16 @@ internal fun isBuffering(session: PlayerSession): Boolean =
 
 // ---------------------------------------------------------------- 全屏
 
+/**
+ * 选项按钮容器边距：设置里的「选项按钮边距」指可见边缘（文字/图标）到屏幕边的距离，
+ * 容器还要扣掉行内 2dp 与文字内边距 6dp（图标模式扣行内 2dp 与图标居中内缩 10/11dp）。
+ * 边距调到比内缩还小时容器为 0，可见边缘停在内缩处（文字 8dp / 图标 12~13dp）。
+ */
+private fun chromeOptionContainerPad(compact: Boolean): Dp =
+    (PlaybackPrefs.chromeOptionMarginDp -
+        if (PlaybackPrefs.chromeTextLabels) 8 else if (compact) 12 else 13)
+        .coerceAtLeast(0).dp
+
 @Composable
 private fun FullscreenChrome(
     session: PlayerSession,
@@ -1118,6 +1128,11 @@ private fun FullscreenChrome(
     val headerInfoAtTop = PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.HEADER_INFO) &&
         PlaybackPrefs.chromeZone(PlaybackPrefs.ChromeButton.HEADER_INFO) ==
         PlaybackPrefs.ChromeZone.TOP_RIGHT
+    // 上下中心距离：旧固定排版顶部/底部选项文字中心距上/下边约 23dp，
+    // 设置值与 23 的差就是顶栏整行下移、底栏整块上移的量（标题/电池/进度随行走，
+    // 电池中心与选项中心的对齐关系不变）。默认 20 即上下各往边靠 3dp。
+    val centerDelta = (PlaybackPrefs.chromeCenterDistanceDp - 23).dp
+    val optionPad = chromeOptionContainerPad(compact)
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -1138,20 +1153,21 @@ private fun FullscreenChrome(
                         ),
                     )
                     // 不加横向安全区：横屏挖孔在左侧，safeDrawing 会把标题推远约46dp。
-                    // 播放选项可见边缘距屏幕四边统一16dp（Aurora 定）：标题左16；
-                    // 有电池时电池右16，无电池时右上选项文字右16（行内2+文字内边距6，故容器右8，图标模式4/3）；
-                    // 顶部：有副行时选项文字/电池上缘=上边距13+3=16，无副行时文字上缘16。
+                    // 边距走设置（播放界面按钮页滑杆）：标题左=标题左边距（默认16）；
+                    // 有电池时电池右=电池右边距（默认16），无电池时右上选项可见边缘=选项按钮边距；
+                    // 上下位置由中心距离平移整行（见 centerDelta）。
                     // 挖孔在左侧中段、标题行在顶部，不重叠；两侧竖栏仍单独让挖孔。
                     .padding(
-                        start = 16.dp,
-                        end = if (headerInfoAtTop) 16.dp else if (PlaybackPrefs.chromeTextLabels) 8.dp else if (compact) 4.dp else 3.dp,
+                        start = PlaybackPrefs.chromeTitleMarginDp.dp,
+                        end = if (headerInfoAtTop) PlaybackPrefs.chromeBatteryMarginDp.dp else optionPad,
                         top = (statusTop - 4.dp).coerceAtLeast(0.dp) +
                             if (metaLine.isNotBlank()) 13.dp else if (compact) 3.dp else 1.dp,
                         bottom = 6.dp,
                     ),
             ) {
                 Row(
-                    Modifier.fillMaxWidth().height(if (compact) 40.dp else 44.dp),
+                    Modifier.fillMaxWidth().height(if (compact) 40.dp else 44.dp)
+                        .offset(y = centerDelta),
                     // 有副行时整行顶对齐，右侧选项与标题第一行同一水平线，不再按两行块居中
                     verticalAlignment = if (metaLine.isNotBlank()) Alignment.Top else Alignment.CenterVertically,
                 ) {
@@ -1217,6 +1233,8 @@ private fun FullscreenChrome(
             Column(
                 Modifier
                     .fillMaxWidth()
+                    // 中心距离平移整块底栏（进度行随行走，与选项的相对位置不变）
+                    .offset(y = -centerDelta)
                     .background(
                         Brush.verticalGradient(
                             0f to Color.Transparent,
@@ -1224,10 +1242,11 @@ private fun FullscreenChrome(
                         ),
                     )
                     .padding(
-                        // 选项可见边缘距左/右/下统一16dp：文字模式容器8+行内2+文字内边距6=16，
-                        // 图标模式容器4/3+行内2+图标居中内缩10/11=16；下边距同理补到文字/图标下缘16
-                        start = if (PlaybackPrefs.chromeTextLabels) 8.dp else if (compact) 4.dp else 3.dp,
-                        end = if (PlaybackPrefs.chromeTextLabels) 8.dp else if (compact) 4.dp else 3.dp,
+                        // 选项可见边缘距左/右=选项按钮边距（默认16，容器扣内缩见
+                        // chromeOptionContainerPad）；下边距补到旧排版文字中心23dp，
+                        // 再由 centerDelta 平移到设置中心距离
+                        start = optionPad,
+                        end = optionPad,
                         top = 2.dp,
                         bottom = navBottom + if (PlaybackPrefs.chromeTextLabels) {
                             if (compact) 3.dp else 1.dp
@@ -1278,13 +1297,12 @@ private fun FullscreenChrome(
                 }
             }
         }
-        // 左中/右中：两侧竖栏无外圈，可见边缘距边统一16dp（列内2+文字内边距6，容器8；
-        // 图标模式容器4/3+列内2+图标内缩10/11）。挖孔侧在挖孔内侧再留16，不被挖孔挡。
-        // 高度封顶不碰顶栏与底栏
+        // 左中/右中：两侧竖栏无外圈，可见边缘距边=选项按钮边距（容器扣内缩同底栏）。
+        // 挖孔侧在挖孔内侧再留该边距，不被挖孔挡。高度封顶不碰顶栏与底栏
         val railMaxHeight = (config.screenHeightDp - 230).coerceIn(90, 320).dp
         val railBars = WindowInsets.systemBars.asPaddingValues()
         val railCutout = WindowInsets.displayCutout.asPaddingValues()
-        val railBase = if (PlaybackPrefs.chromeTextLabels) 8.dp else if (compact) 4.dp else 3.dp
+        val railBase = optionPad
         val railLeft = maxOf(
             railBars.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
             railCutout.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
@@ -1610,7 +1628,7 @@ private fun FullscreenTransport(
 private fun LockPill(navBottom: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
-            .padding(start = 16.dp, end = 16.dp, bottom = navBottom + 10.dp)
+            .padding(start = PlaybackPrefs.chromeOptionMarginDp.dp, end = PlaybackPrefs.chromeOptionMarginDp.dp, bottom = navBottom + 10.dp)
             .clickableNoRipple(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1815,12 +1833,243 @@ private fun DetailSnapshotCard(title: String, episode: String, meta: String) {  
 }
 
 /**
+ * 设置 → 播放界面按钮 的边距实时预览：不手绘复制品，直接用全屏同款组件
+ * （DockIcon 选项按钮、HeaderInfoCluster 电池时钟、TimeLabel）与真实状态
+ * （五区顺序/显隐、文字按钮开关、播放参数位置/字号/总开关、五项边距），
+ * 拖滑杆时与全屏界面读同一份 PlaybackPrefs 同步移动，不会与实际排版漂移。
+ * 预览框按真实 dp 摆：选项文字中心距框上/下边 = 上下中心距离，
+ * 标题/选项/电池/参数的可见边缘距框边 = 各自边距设置。
+ */
+@Composable
+internal fun ChromeMarginPreview() {
+    val center = PlaybackPrefs.chromeCenterDistanceDp
+    val optionPad = chromeOptionContainerPad(compact = true)
+    val headerInfoAtTop = PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.HEADER_INFO) &&
+        PlaybackPrefs.chromeZone(PlaybackPrefs.ChromeButton.HEADER_INFO) ==
+        PlaybackPrefs.ChromeZone.TOP_RIGHT
+    val clock = rememberClock()
+    val battery = rememberBatteryLevel()
+    fun zoneButtons(zone: PlaybackPrefs.ChromeZone) =
+        PlaybackPrefs.chromeZoneButtons(zone).filter { PlaybackPrefs.chromeVisible(it) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(196.dp)
+            .clip(RoundedCornerShape(AppRadius.Md))
+            .background(
+                Brush.verticalGradient(
+                    0f to Color(0xFF2A3138),
+                    0.5f to Color(0xFF14181D),
+                    1f to Color(0xFF232A31),
+                ),
+            ),
+    ) {
+        // 播放参数：真实位置角/字号/边距，锚点随中心距离同步（上角贴标题副行下、
+        // 下角避开进度行），总开关关着时淡显，方便关着也能调边距
+        val paramsPosition = PlaybackPrefs.paramsOsdPosition(PlaybackPrefs.ParamsSurface.FULLSCREEN)
+        val paramsRight = paramsPosition == PlaybackPrefs.ParamsOsdPosition.TOP_RIGHT ||
+            paramsPosition == PlaybackPrefs.ParamsOsdPosition.BOTTOM_RIGHT
+        val paramsBottom = paramsPosition == PlaybackPrefs.ParamsOsdPosition.BOTTOM_LEFT ||
+            paramsPosition == PlaybackPrefs.ParamsOsdPosition.BOTTOM_RIGHT
+        val paramsFont = (PlaybackPrefs.paramsFontSize(PlaybackPrefs.ParamsSurface.FULLSCREEN) - 1)
+            .coerceAtLeast(8)
+        val paramsAlpha = if (PlaybackPrefs.paramsOsdOn) 1f else 0.35f
+        Column(
+            Modifier
+                .align(
+                    when {
+                        paramsBottom && paramsRight -> Alignment.BottomEnd
+                        paramsBottom -> Alignment.BottomStart
+                        paramsRight -> Alignment.TopEnd
+                        else -> Alignment.TopStart
+                    },
+                )
+                .padding(
+                    start = PlaybackPrefs.chromeParamsMarginDp.dp,
+                    end = PlaybackPrefs.chromeParamsMarginDp.dp,
+                    top = (center + 20).dp,
+                    bottom = (center + 38).dp,
+                ),
+            horizontalAlignment = if (paramsRight) Alignment.End else Alignment.Start,
+        ) {
+            listOf("分辨率" to "1920×1080", "码率" to "8.0 Mbps", "网速" to "2.0 MB/s")
+                .forEach { (label, value) ->
+                    Row {
+                        Text(
+                            text = label,
+                            color = Color.White.copy(alpha = 0.65f * paramsAlpha),
+                            fontSize = paramsFont.sp,
+                            lineHeight = (paramsFont + 5).sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = TextStyle(shadow = textShadow()),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = value,
+                            color = Color.White.copy(alpha = paramsAlpha),
+                            fontSize = paramsFont.sp,
+                            lineHeight = (paramsFont + 5).sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = TextStyle(shadow = textShadow()),
+                        )
+                    }
+                }
+        }
+        // 顶栏：与全屏同构（标题+副行 / 右上区 / 电池簇），整行按中心距离平移，
+        // 行高 40dp、基准中心 20dp，offset 后文字中心距框顶 = 中心距离
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .offset(y = (center - 20).dp)
+                .padding(
+                    start = PlaybackPrefs.chromeTitleMarginDp.dp,
+                    end = if (headerInfoAtTop) PlaybackPrefs.chromeBatteryMarginDp.dp else optionPad,
+                ),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                Text(
+                    text = "标题示例",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(shadow = textShadow(0xA6000000, 14f)),
+                )
+                Text(
+                    text = "1920×1080",
+                    color = Color.White.copy(alpha = 0.64f),
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    maxLines = 1,
+                    modifier = Modifier.padding(top = 3.dp),
+                    style = TextStyle(shadow = textShadow(0x80000000)),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Row(
+                Modifier.offset(y = (-10).dp).padding(horizontal = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                zoneButtons(PlaybackPrefs.ChromeZone.TOP_RIGHT)
+                    .filter { it != PlaybackPrefs.ChromeButton.HEADER_INFO }
+                    .take(3)
+                    .forEach { button ->
+                        DockIcon(chromePreviewIcon(button), button.label, compact = true) {}
+                    }
+            }
+            if (headerInfoAtTop) {
+                Spacer(Modifier.width(10.dp))
+                // 电池中心对齐选项文字中心、时间左对齐，与全屏同一偏移
+                HeaderInfoCluster(clock = clock, battery = battery, modifier = Modifier.offset(y = 3.dp))
+            }
+        }
+        // 底栏：进度行 + 左下/右下区，整块按中心距离平移，
+        // 选项行高 40dp 贴框底时中心 20dp，offset 后中心距框底 = 中心距离
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .offset(y = (-(center - 20)).dp)
+                .padding(start = optionPad, end = optionPad),
+        ) {
+            Row(
+                Modifier.padding(
+                    horizontal = if (PlaybackPrefs.chromeTextLabels) 8.dp else 12.dp,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TimeLabel("12:34", compact = true)
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(2.6.dp)
+                        .background(Color(0x3DFFFFFF), RoundedCornerShape(AppRadius.Pill)),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(0.35f)
+                            .fillMaxHeight()
+                            .background(Color.White, RoundedCornerShape(AppRadius.Pill)),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                TimeLabel("45:00", compact = true)
+            }
+            Spacer(Modifier.height(1.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.padding(horizontal = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    zoneButtons(PlaybackPrefs.ChromeZone.BOTTOM_LEFT)
+                        .filter { it != PlaybackPrefs.ChromeButton.SIDE_TRANSPORT }
+                        .take(2)
+                        .forEach { button ->
+                            DockIcon(chromePreviewIcon(button), button.label, compact = true) {}
+                        }
+                }
+                Spacer(Modifier.weight(1f))
+                Row(
+                    Modifier.padding(horizontal = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    zoneButtons(PlaybackPrefs.ChromeZone.BOTTOM_RIGHT)
+                        .take(4)
+                        .forEach { button ->
+                            DockIcon(chromePreviewIcon(button), button.label, compact = true) {}
+                        }
+                }
+            }
+        }
+    }
+}
+
+/** 预览里选项按钮的图标，与全屏 ClassicZoneButton 同款（文字模式下不显示） */
+private fun chromePreviewIcon(button: PlaybackPrefs.ChromeButton): ImageVector = when (button) {
+    PlaybackPrefs.ChromeButton.URL -> Icons.Rounded.Link
+    PlaybackPrefs.ChromeButton.PARSE -> Icons.AutoMirrored.Rounded.AltRoute
+    PlaybackPrefs.ChromeButton.ENGINE -> Icons.Rounded.SurroundSound
+    PlaybackPrefs.ChromeButton.DECODE -> Icons.Rounded.Memory
+    PlaybackPrefs.ChromeButton.PARAMS -> Icons.Rounded.Info
+    PlaybackPrefs.ChromeButton.PIP -> Icons.Rounded.PictureInPicture
+    PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS -> Icons.Rounded.Subtitles
+    PlaybackPrefs.ChromeButton.DANMAKU_DELAY -> Icons.Rounded.Timer
+    PlaybackPrefs.ChromeButton.DANMAKU_SEARCH -> Icons.Rounded.ManageSearch
+    PlaybackPrefs.ChromeButton.FULLSCREEN -> Icons.Rounded.CloseFullscreen
+    PlaybackPrefs.ChromeButton.EPISODES -> Icons.Rounded.FormatListBulleted
+    PlaybackPrefs.ChromeButton.SKIP_INTRO -> Icons.Rounded.NorthEast
+    PlaybackPrefs.ChromeButton.SKIP_OUTRO -> Icons.Rounded.SouthEast
+    PlaybackPrefs.ChromeButton.SPEED -> Icons.Rounded.Speed
+    PlaybackPrefs.ChromeButton.SCALE -> Icons.Rounded.AspectRatio
+    PlaybackPrefs.ChromeButton.LOCK -> Icons.Rounded.LockOpen
+    PlaybackPrefs.ChromeButton.SCREENSHOT -> Icons.Rounded.PhotoCamera
+    PlaybackPrefs.ChromeButton.ROTATE -> Icons.Rounded.ScreenRotation
+    PlaybackPrefs.ChromeButton.SIDE_TRANSPORT -> Icons.Rounded.SkipNext
+    PlaybackPrefs.ChromeButton.SNAPSHOT -> Icons.Rounded.Movie
+    PlaybackPrefs.ChromeButton.VIDEO_TRACK -> Icons.Rounded.VideoSettings
+    PlaybackPrefs.ChromeButton.AUDIO_TRACK -> Icons.Rounded.Audiotrack
+    PlaybackPrefs.ChromeButton.SUBTITLE -> Icons.Rounded.ClosedCaption
+    else -> Icons.Rounded.Tune
+}
+
+/**
  * 紧凑时钟电量簇（像紫映右上角）：电池框内含电量数字、时间在电池下方。
  * 不单独占一行，高度约 26dp 塞进标题行。网速在播放参数里单独显示，簇里不再重复。
  */
 @Composable
 private fun HeaderInfoCluster(clock: String, battery: Int, modifier: Modifier = Modifier) {
-    // 时间与电池左侧对齐；电池右缘距屏幕边16dp由头部容器右边距决定，簇自身不再加边距
+    // 时间与电池左侧对齐；电池右缘距屏幕边由头部容器右边距（电池右边距设置）决定，簇自身不再加边距
     Column(
         horizontalAlignment = Alignment.Start,
         modifier = modifier,
@@ -2473,12 +2722,14 @@ private fun PlaybackParamsOsd(
     if (rows.isEmpty()) return
     val fontSize = (PlaybackPrefs.paramsFontSize(surface) - 1).coerceAtLeast(8)
     val config = LocalConfiguration.current
-    // 上角贴标题副行下（全屏 57 / 详情 47）；下角锚点距底（全屏随底栏补高 / 详情 42）。
-    val topAnchor = if (fullscreen) 57 else 47
+    // 锚点随上下中心距离同步平移（旧排版中心 23dp 时上角 57 / 下角 92+补高）：
+    // 中心往边靠，顶栏上移、参数跟着上移不留空；底栏下移、参数跟着下移不压底栏。
+    val centerDelta = if (fullscreen) PlaybackPrefs.chromeCenterDistanceDp - 23 else 0
+    val topAnchor = if (fullscreen) 57 + centerDelta else 47
     val compactOsd = config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT ||
         config.screenWidthDp < 840
     val bottomAnchor = if (fullscreen) {
-        92 + if (PlaybackPrefs.chromeTextLabels) {
+        92 + centerDelta + if (PlaybackPrefs.chromeTextLabels) {
             if (compactOsd) 3 else 1
         } else {
             if (compactOsd) 6 else 5
@@ -2491,10 +2742,10 @@ private fun PlaybackParamsOsd(
         (config.screenWidthDp - 24).dp
     }
     // 四角固定锚点：菜单栏唤出/消失都不动。
-    // 上角紧贴标题副行下方（间距约 3dp）：全屏标题块底 statusTop+54dp，锚点 57dp；
-    // 详情标题块底 44dp，锚点 47dp。左缘与标题同一 x：全屏 16dp（不让横屏左侧挖孔），详情 12dp；右缘全屏 16dp。
-    // 下角避开底栏与进度条：全屏底栏（进度行+按钮行）随下边距补高，锚点同步上移；
-    // 详情底行 36dp，锚点距底 42dp。右对齐时整块与文字都靠右。
+    // 上角紧贴标题副行下方（间距约 3dp），随中心距离与标题同步平移；详情标题块底 44dp，锚点 47dp。
+    // 左/右缘全屏走播放参数边距设置（默认 16，不让横屏左侧挖孔），详情 12dp。
+    // 下角避开底栏与进度条：锚点随中心距离与底栏同步平移；详情底行 36dp，锚点距底 42dp。
+    // 右对齐时整块与文字都靠右。
     // 不内部滚动（滚动会吃点击，溢出重叠可接受）。
     val position = PlaybackPrefs.paramsOsdPosition(surface)
     val alignRight = position == PlaybackPrefs.ParamsOsdPosition.TOP_RIGHT ||
@@ -2503,12 +2754,14 @@ private fun PlaybackParamsOsd(
         position == PlaybackPrefs.ParamsOsdPosition.BOTTOM_RIGHT
     Column(
         modifier
-            // 只让纵向安全区（竖屏挖孔在顶）；横向不让，左缘与标题同为16dp，不被横屏左侧挖孔推远
+            // 只让纵向安全区（竖屏挖孔在顶）；横向不让，不被横屏左侧挖孔推远
             .windowInsetsPadding(safeInsets.only(WindowInsetsSides.Vertical))
             .padding(
-                start = if (fullscreen) 16.dp else 12.dp,
-                top = if (alignBottom) 16.dp else topAnchor.dp,
-                end = if (fullscreen) 16.dp else 12.dp,
+                start = if (fullscreen) PlaybackPrefs.chromeParamsMarginDp.dp else 12.dp,
+                top = if (alignBottom) {
+                    if (fullscreen) PlaybackPrefs.chromeParamsMarginDp.dp else 16.dp
+                } else topAnchor.dp,
+                end = if (fullscreen) PlaybackPrefs.chromeParamsMarginDp.dp else 12.dp,
                 bottom = if (alignBottom) bottomAnchor.dp else 0.dp,
             )
             .widthIn(max = maxWidth),
