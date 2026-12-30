@@ -95,18 +95,6 @@ private class Pref<T>(initial: T, private val write: (T) -> Unit) {
 
 private data class Choice<T>(val value: T, val label: String)
 
-private val BufferChoices = listOf(
-    Choice(0, "标准"),
-    Choice(1, "快速起播"),
-    Choice(2, "流畅优先"),
-    Choice(3, "自定义"),
-)
-private val BufferHints = listOf(
-    "Exo 默认参数，适合大多数线路",
-    "攒够 1 秒就开播，切集更快；网络差时更容易卡",
-    "预读最多 3 分钟，起播稍慢，弱网和高码率更稳",
-    "起播、重缓冲、向前缓冲、已播保留、内存上限自己调，下次起播生效",
-)
 /** 内存占用上限档位 MB，0 不限 */
 private val BufferMemoryTiers = listOf(0, 32, 64, 128, 256, 512)
 private fun formatBufferSeconds(ms: Int): String =
@@ -134,7 +122,6 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
     var showReset by remember { mutableStateOf(false) }
 
     val render = remember(resetKey) { Pref(PlaybackPrefs.render) { PlaybackPrefs.render = it } }
-    val buffer = remember(resetKey) { Pref(PlaybackPrefs.bufferMode) { PlaybackPrefs.bufferMode = it } }
     val bufferStart = remember(resetKey) { Pref(PlaybackPrefs.bufferStartMs) { PlaybackPrefs.bufferStartMs = it } }
     val bufferRebuffer = remember(resetKey) { Pref(PlaybackPrefs.bufferRebufferMs) { PlaybackPrefs.bufferRebufferMs = it } }
     val bufferForward = remember(resetKey) { Pref(PlaybackPrefs.bufferForwardMs) { PlaybackPrefs.bufferForwardMs = it } }
@@ -272,8 +259,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                 title = "缓冲策略",
                 icon = Icons.Rounded.Bolt,
                 iconColor = SettingsTint.Amber,
-                subtitle = BufferChoices.getOrElse(buffer.value) { BufferChoices[0] }.label +
-                    (if (buffer.value == 3) " · 起播 " + formatBufferSeconds(bufferStart.value) else "") +
+                subtitle = "起播 " + formatBufferSeconds(bufferStart.value) +
                     (if (diskCache.value) " · 磁盘缓存开" else " · 磁盘缓存关"),
                 onClick = { section = PlaybackSection.Buffer },
             )
@@ -368,155 +354,152 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                 checked = diskCache.value,
                 onCheckedChange = diskCache::set,
             )
-            SettingsBlock(title = "策略", hint = BufferHints.getOrElse(buffer.value) { BufferHints[0] }, divider = false) {
-                SettingsChoices(BufferChoices.map { it.value to it.label }, buffer.value, { buffer.set(it) }, columns = 2)
-                if (buffer.value == 3) {
-                    SettingsSlider(
-                        title = "起播缓冲",
-                        valueLabel = formatBufferSeconds(bufferStart.value),
-                        value = bufferStart.value.toFloat(),
-                        onValueChange = { bufferStart.set((it / 500).toInt() * 500) },
-                        range = 500f..5_000f,
-                        steps = 8,
+            SettingsBlock(title = "缓冲", hint = "起播、重缓冲、向前缓冲、已播保留、内存上限自己调，下次起播生效", divider = false) {
+                SettingsSlider(
+                    title = "起播缓冲",
+                    valueLabel = formatBufferSeconds(bufferStart.value),
+                    value = bufferStart.value.toFloat(),
+                    onValueChange = { bufferStart.set((it / 500).toInt() * 500) },
+                    range = 500f..5_000f,
+                    steps = 8,
+                )
+                SettingsSlider(
+                    title = "重缓冲",
+                    valueLabel = formatBufferSeconds(bufferRebuffer.value),
+                    value = bufferRebuffer.value.toFloat(),
+                    onValueChange = { bufferRebuffer.set((it / 500).toInt() * 500) },
+                    range = 500f..10_000f,
+                    steps = 18,
+                )
+                SettingsBlock(
+                    title = "向前缓冲",
+                    hint = if (bufferForwardCustom.value) {
+                        "自己填下限和上限秒数：缓冲低于下限开始下载，攒到上限停"
+                    } else {
+                        "滑杆选上限，下限自动取上限的一半"
+                    },
+                    divider = false,
+                    horizontalInset = false,
+                ) {
+                    SettingsChoices(
+                        listOf(false to "滑杆档位", true to "手填上下限"),
+                        bufferForwardCustom.value,
+                        { bufferForwardCustom.set(it) },
+                        columns = 2,
                     )
-                    SettingsSlider(
-                        title = "重缓冲",
-                        valueLabel = formatBufferSeconds(bufferRebuffer.value),
-                        value = bufferRebuffer.value.toFloat(),
-                        onValueChange = { bufferRebuffer.set((it / 500).toInt() * 500) },
-                        range = 500f..10_000f,
-                        steps = 18,
-                    )
+                    Spacer(Modifier.height(12.dp))
+                    if (!bufferForwardCustom.value) {
+                        SettingsSlider(
+                            title = "向前缓冲范围",
+                            valueLabel = "${bufferForward.value / 2_000}~${bufferForward.value / 1_000} 秒",
+                            value = bufferForward.value.toFloat(),
+                            onValueChange = { bufferForward.set((it / 5_000).toInt() * 5_000) },
+                            range = 10_000f..180_000f,
+                            steps = 33,
+                        )
+                    } else {
+                        var minText by remember(resetKey, bufferForwardMin.value) {
+                            mutableStateOf((bufferForwardMin.value / 1_000).toString())
+                        }
+                        var maxText by remember(resetKey, bufferForwardMax.value) {
+                            mutableStateOf((bufferForwardMax.value / 1_000).toString())
+                        }
+                        val minSec = minText.toIntOrNull()
+                        val maxSec = maxText.toIntOrNull()
+                        val forwardError = when {
+                            minSec == null || maxSec == null -> "上下限都要填整数秒"
+                            minSec !in 1..300 -> "下限要在 1~300 秒之间"
+                            maxSec !in 2..600 -> "上限要在 2~600 秒之间"
+                            minSec >= maxSec -> "下限要小于上限"
+                            else -> null
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                            Text("下限（秒）", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
+                            Spacer(Modifier.height(4.dp))
+                            SettingsTextField(
+                                value = minText,
+                                onValueChange = { input ->
+                                    minText = input.filter { it.isDigit() }.take(3)
+                                    val v = minText.toIntOrNull()
+                                    val m = maxText.toIntOrNull()
+                                    if (v != null && m != null && v in 1..300 && m in 2..600 && v < m) {
+                                        bufferForwardMin.set(v * 1_000)
+                                    }
+                                },
+                                placeholder = "如 3",
+                                isError = forwardError != null,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            )
+                            }
+                            Text("~", color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 44.dp))
+                            Column(Modifier.weight(1f)) {
+                            Text("上限（秒）", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
+                            Spacer(Modifier.height(4.dp))
+                            SettingsTextField(
+                                value = maxText,
+                                onValueChange = { input ->
+                                    maxText = input.filter { it.isDigit() }.take(3)
+                                    val v = minText.toIntOrNull()
+                                    val m = maxText.toIntOrNull()
+                                    if (v != null && m != null && v in 1..300 && m in 2..600 && v < m) {
+                                        bufferForwardMax.set(m * 1_000)
+                                    }
+                                },
+                                placeholder = "如 8",
+                                isError = forwardError != null,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            )
+                            }
+                        }
+                        Text(
+                            forwardError ?: "已保存 ${bufferForwardMin.value / 1_000}~${bufferForwardMax.value / 1_000} 秒，下次起播生效",
+                            fontSize = AppType.BodySmall,
+                            color = if (forwardError != null) scheme.error else scheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+                SettingsSlider(
+                    title = "内存占用上限",
+                    valueLabel = if (bufferMemory.value == 0) "不限" else "${bufferMemory.value} MB",
+                    value = BufferMemoryTiers.indexOf(bufferMemory.value).coerceAtLeast(0).toFloat(),
+                    onValueChange = {
+                        bufferMemory.set(BufferMemoryTiers[it.toInt().coerceIn(0, BufferMemoryTiers.lastIndex)])
+                    },
+                    range = 0f..BufferMemoryTiers.lastIndex.toFloat(),
+                    steps = BufferMemoryTiers.size - 2,
+                )
+                if (bufferMemory.value > 0) {
                     SettingsBlock(
-                        title = "向前缓冲",
-                        hint = if (bufferForwardCustom.value) {
-                            "自己填下限和上限秒数：缓冲低于下限开始下载，攒到上限停"
+                        title = "时间与内存谁优先",
+                        hint = if (bufferPriority.value == 0) {
+                            "时间优先：先攒够向前缓冲下限时长，之后时长和内存谁先到顶停谁，起播更稳"
                         } else {
-                            "滑杆选上限，下限自动取上限的一半"
+                            "内存优先：内存到顶立即停下载，哪怕时长还没攒够，省内存但弱网更容易卡"
                         },
                         divider = false,
                         horizontalInset = false,
                     ) {
                         SettingsChoices(
-                            listOf(false to "滑杆档位", true to "自定义上下限"),
-                            bufferForwardCustom.value,
-                            { bufferForwardCustom.set(it) },
+                            listOf(0 to "时间优先", 1 to "内存优先"),
+                            bufferPriority.value,
+                            { bufferPriority.set(it) },
                             columns = 2,
                         )
-                        Spacer(Modifier.height(12.dp))
-                        if (!bufferForwardCustom.value) {
-                            SettingsSlider(
-                                title = "向前缓冲范围",
-                                valueLabel = "${bufferForward.value / 2_000}~${bufferForward.value / 1_000} 秒",
-                                value = bufferForward.value.toFloat(),
-                                onValueChange = { bufferForward.set((it / 5_000).toInt() * 5_000) },
-                                range = 10_000f..180_000f,
-                                steps = 33,
-                            )
-                        } else {
-                            var minText by remember(resetKey, bufferForwardMin.value) {
-                                mutableStateOf((bufferForwardMin.value / 1_000).toString())
-                            }
-                            var maxText by remember(resetKey, bufferForwardMax.value) {
-                                mutableStateOf((bufferForwardMax.value / 1_000).toString())
-                            }
-                            val minSec = minText.toIntOrNull()
-                            val maxSec = maxText.toIntOrNull()
-                            val forwardError = when {
-                                minSec == null || maxSec == null -> "上下限都要填整数秒"
-                                minSec !in 1..300 -> "下限要在 1~300 秒之间"
-                                maxSec !in 2..600 -> "上限要在 2~600 秒之间"
-                                minSec >= maxSec -> "下限要小于上限"
-                                else -> null
-                            }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                Text("下限（秒）", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
-                                Spacer(Modifier.height(4.dp))
-                                SettingsTextField(
-                                    value = minText,
-                                    onValueChange = { input ->
-                                        minText = input.filter { it.isDigit() }.take(3)
-                                        val v = minText.toIntOrNull()
-                                        val m = maxText.toIntOrNull()
-                                        if (v != null && m != null && v in 1..300 && m in 2..600 && v < m) {
-                                            bufferForwardMin.set(v * 1_000)
-                                        }
-                                    },
-                                    placeholder = "如 3",
-                                    isError = forwardError != null,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                )
-                                }
-                                Text("~", color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 44.dp))
-                                Column(Modifier.weight(1f)) {
-                                Text("上限（秒）", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
-                                Spacer(Modifier.height(4.dp))
-                                SettingsTextField(
-                                    value = maxText,
-                                    onValueChange = { input ->
-                                        maxText = input.filter { it.isDigit() }.take(3)
-                                        val v = minText.toIntOrNull()
-                                        val m = maxText.toIntOrNull()
-                                        if (v != null && m != null && v in 1..300 && m in 2..600 && v < m) {
-                                            bufferForwardMax.set(m * 1_000)
-                                        }
-                                    },
-                                    placeholder = "如 8",
-                                    isError = forwardError != null,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                )
-                                }
-                            }
-                            Text(
-                                forwardError ?: "已保存 ${bufferForwardMin.value / 1_000}~${bufferForwardMax.value / 1_000} 秒，下次起播生效",
-                                fontSize = AppType.BodySmall,
-                                color = if (forwardError != null) scheme.error else scheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
                     }
-                    SettingsSlider(
-                        title = "内存占用上限",
-                        valueLabel = if (bufferMemory.value == 0) "不限" else "${bufferMemory.value} MB",
-                        value = BufferMemoryTiers.indexOf(bufferMemory.value).coerceAtLeast(0).toFloat(),
-                        onValueChange = {
-                            bufferMemory.set(BufferMemoryTiers[it.toInt().coerceIn(0, BufferMemoryTiers.lastIndex)])
-                        },
-                        range = 0f..BufferMemoryTiers.lastIndex.toFloat(),
-                        steps = BufferMemoryTiers.size - 2,
-                    )
-                    if (bufferMemory.value > 0) {
-                        SettingsBlock(
-                            title = "时间与内存谁优先",
-                            hint = if (bufferPriority.value == 0) {
-                                "时间优先：先攒够向前缓冲下限时长，之后时长和内存谁先到顶停谁，起播更稳"
-                            } else {
-                                "内存优先：内存到顶立即停下载，哪怕时长还没攒够，省内存但弱网更容易卡"
-                            },
-                            divider = false,
-                            horizontalInset = false,
-                        ) {
-                            SettingsChoices(
-                                listOf(0 to "时间优先", 1 to "内存优先"),
-                                bufferPriority.value,
-                                { bufferPriority.set(it) },
-                                columns = 2,
-                            )
-                        }
-                    }
-                    SettingsSlider(
-                        title = "已播数据保留",
-                        valueLabel = if (bufferBack.value == 0) "不保留" else "${bufferBack.value / 1_000} 秒",
-                        value = bufferBack.value.toFloat(),
-                        onValueChange = { bufferBack.set((it / 5_000).toInt() * 5_000) },
-                        range = 0f..60_000f,
-                        steps = 11,
-                    )
                 }
+                SettingsSlider(
+                    title = "已播数据保留",
+                    valueLabel = if (bufferBack.value == 0) "不保留" else "${bufferBack.value / 1_000} 秒",
+                    value = bufferBack.value.toFloat(),
+                    onValueChange = { bufferBack.set((it / 5_000).toInt() * 5_000) },
+                    range = 0f..60_000f,
+                    steps = 11,
+                )
             }
         }
 

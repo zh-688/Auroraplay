@@ -4,7 +4,6 @@ import android.content.Context;
 import android.util.Pair;
 
 import com.github.tvbox.osc.util.AudioTrackMemory;
-import com.github.tvbox.osc.util.HawkConfig;
 import com.github.tvbox.osc.util.LOG;
 import androidx.media3.common.C;
 import androidx.media3.common.audio.AudioProcessor;
@@ -87,8 +86,7 @@ public class ExoPlayer extends ExoMediaPlayer {
 
     /** buildLoadControl 读到的全部 Hawk 输入，任一变化都要重建。 */
     private static String settingsFingerprint() {
-        return Hawk.get(HawkConfig.EXO_BUFFER_MODE, 0) + "/"
-                + Hawk.get(BUFFER_START_KEY, 1_000) + "/"
+        return Hawk.get(BUFFER_START_KEY, 1_000) + "/"
                 + Hawk.get(BUFFER_REBUFFER_KEY, 2_000) + "/"
                 + Hawk.get(BUFFER_FORWARD_KEY, 50_000) + "/"
                 + Hawk.get(BUFFER_BACK_KEY, 30_000) + "/"
@@ -145,54 +143,43 @@ public class ExoPlayer extends ExoMediaPlayer {
         super.setDataSource(path, headers);
     }
 
-    /** 缓冲策略（EXO_BUFFER_MODE）：0 标准，1 快速起播，2 流畅优先，3 自定义 */
+    /** 缓冲参数全部由用户在设置里调（起播/重缓冲/向前/已播保留/内存上限）。 */
     private static DefaultLoadControl buildLoadControl() {
-        int mode = Hawk.get(HawkConfig.EXO_BUFFER_MODE, 0);
         DefaultLoadControl.Builder builder = new DefaultLoadControl.Builder();
-        if (mode == 1) {
-            builder.setBufferDurationsMs(15_000, DefaultLoadControl.DEFAULT_MAX_BUFFER_MS, 1_000, 2_000);
-        } else if (mode == 2) {
-            builder.setBufferDurationsMs(60_000, 180_000, 3_000, 6_000)
-                    .setTargetBufferBytes(64 * 1024 * 1024);
-        } else if (mode == 3) {
-            int start = clamp(Hawk.get(BUFFER_START_KEY, 1_000), 500, 5_000);
-            int rebuffer = clamp(Hawk.get(BUFFER_REBUFFER_KEY, 2_000), 500, 10_000);
-            int forward = clamp(Hawk.get(BUFFER_FORWARD_KEY, 50_000), 10_000, 180_000);
-            int back = clamp(Hawk.get(BUFFER_BACK_KEY, 30_000), 0, 60_000);
-            int min;
-            int max;
-            if (Hawk.get(BUFFER_FORWARD_CUSTOM_KEY, false)) {
-                // 自定义上下限：下限 1~300 秒、上限 2~600 秒且大于下限；
-                // 下限还须不小于起播/重缓冲（Media3 断言），不够自动抬到两者较大值。
-                min = clamp(Hawk.get(BUFFER_FORWARD_MIN_KEY, 25_000), 1_000, 300_000);
-                min = Math.max(min, Math.max(start, rebuffer));
-                max = clamp(Hawk.get(BUFFER_FORWARD_MAX_KEY, 50_000), 2_000, 600_000);
-                max = Math.max(max, min + 1_000);
-            } else {
-                min = Math.max(forward / 2, Math.max(start, rebuffer));
-                max = Math.max(forward, min);
-            }
-            builder.setBufferDurationsMs(min, max, start, rebuffer)
-                    .setBackBuffer(back, true);
-            // 内存占用上限（0 不限，保持原行为）；与时间上限同时生效。
-            // 优先级：0 时间优先——未攒够最低缓冲时长（向前缓冲下限）前不因内存停，
-            // 攒够后时间/内存谁先到停谁；1 内存优先——内存到顶立即停，哪怕时长没攒够。
-            int memoryMb = Hawk.get(BUFFER_MEMORY_KEY, 0);
-            if (memoryMb > 0) {
-                builder.setTargetBufferBytes(memoryMb * 1024 * 1024);
-                builder.setPrioritizeTimeOverSizeThresholds(
-                        Hawk.get(BUFFER_PRIORITY_KEY, 0) == 0);
-            }
+        int start = clamp(Hawk.get(BUFFER_START_KEY, 1_000), 500, 5_000);
+        int rebuffer = clamp(Hawk.get(BUFFER_REBUFFER_KEY, 2_000), 500, 10_000);
+        int forward = clamp(Hawk.get(BUFFER_FORWARD_KEY, 50_000), 10_000, 180_000);
+        int back = clamp(Hawk.get(BUFFER_BACK_KEY, 30_000), 0, 60_000);
+        int min;
+        int max;
+        if (Hawk.get(BUFFER_FORWARD_CUSTOM_KEY, false)) {
+            // 手填上下限：下限 1~300 秒、上限 2~600 秒且大于下限；
+            // 下限还须不小于起播/重缓冲（Media3 断言），不够自动抬到两者较大值。
+            min = clamp(Hawk.get(BUFFER_FORWARD_MIN_KEY, 25_000), 1_000, 300_000);
+            min = Math.max(min, Math.max(start, rebuffer));
+            max = clamp(Hawk.get(BUFFER_FORWARD_MAX_KEY, 50_000), 2_000, 600_000);
+            max = Math.max(max, min + 1_000);
+        } else {
+            min = Math.max(forward / 2, Math.max(start, rebuffer));
+            max = Math.max(forward, min);
+        }
+        builder.setBufferDurationsMs(min, max, start, rebuffer)
+                .setBackBuffer(back, true);
+        // 内存占用上限（0 不限）；与时间上限同时生效。
+        // 优先级：0 时间优先——未攒够最低缓冲时长（向前缓冲下限）前不因内存停，
+        // 攒够后时间/内存谁先到停谁；1 内存优先——内存到顶立即停，哪怕时长没攒够。
+        int memoryMb = Hawk.get(BUFFER_MEMORY_KEY, 0);
+        if (memoryMb > 0) {
+            builder.setTargetBufferBytes(memoryMb * 1024 * 1024);
+            builder.setPrioritizeTimeOverSizeThresholds(
+                    Hawk.get(BUFFER_PRIORITY_KEY, 0) == 0);
         }
         return builder.build();
     }
 
-    /** 当前策略的内存上限字节（0 不限）：流畅优先固定 64MB，自定义取用户设置。 */
+    /** 内存上限字节（0 不限），取用户设置。 */
     private static int effectiveMemoryCapBytes() {
-        int mode = Hawk.get(HawkConfig.EXO_BUFFER_MODE, 0);
-        if (mode == 2) return 64 * 1024 * 1024;
-        if (mode == 3) return Hawk.get(BUFFER_MEMORY_KEY, 0) * 1024 * 1024;
-        return 0;
+        return Hawk.get(BUFFER_MEMORY_KEY, 0) * 1024 * 1024;
     }
 
     private static int clamp(int value, int min, int max) {

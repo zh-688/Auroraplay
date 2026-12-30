@@ -564,47 +564,42 @@ object PlaybackPrefs {
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.AUDIO_DECODE_KEY, 0).coerceIn(0, 1)
         set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.AUDIO_DECODE_KEY, value.coerceIn(0, 1)) }
 
-    /** 0 标准，1 快速起播，2 流畅优先，3 自定义 */
-    var bufferMode: Int
-        get() = Hawk.get(HawkConfig.EXO_BUFFER_MODE, 0).coerceIn(0, 3)
-        set(value) { Hawk.put(HawkConfig.EXO_BUFFER_MODE, value.coerceIn(0, 3)) }
-
-    /** 自定义缓冲：起播攒够多少毫秒开播 */
+    /** 缓冲：起播攒够多少毫秒开播 */
     var bufferStartMs: Int
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_START_KEY, 1_000).coerceIn(500, 5_000)
         set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.BUFFER_START_KEY, value.coerceIn(500, 5_000)) }
 
-    /** 自定义缓冲：卡顿后攒够多少毫秒恢复 */
+    /** 缓冲：卡顿后攒够多少毫秒恢复 */
     var bufferRebufferMs: Int
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_REBUFFER_KEY, 2_000).coerceIn(500, 10_000)
         set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.BUFFER_REBUFFER_KEY, value.coerceIn(500, 10_000)) }
 
-    /** 自定义缓冲：向前缓冲上限毫秒（下限取一半） */
+    /** 缓冲：向前缓冲上限毫秒（下限取一半） */
     var bufferForwardMs: Int
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_KEY, 50_000).coerceIn(10_000, 180_000)
         set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_KEY, value.coerceIn(10_000, 180_000)) }
 
-    /** 自定义缓冲：已播数据保留毫秒 */
+    /** 缓冲：已播数据保留毫秒 */
     var bufferBackMs: Int
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_BACK_KEY, 30_000).coerceIn(0, 60_000)
         set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.BUFFER_BACK_KEY, value.coerceIn(0, 60_000)) }
 
-    /** 向前缓冲是否用自定义上下限（关=滑杆档位，下限取上限一半） */
+    /** 向前缓冲是否手填上下限（关=滑杆档位，下限取上限一半） */
     var bufferForwardCustom: Boolean
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_CUSTOM_KEY, false)
         set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_CUSTOM_KEY, value) }
 
-    /** 自定义向前缓冲下限毫秒（1~300 秒） */
+    /** 向前缓冲下限毫秒（1~300 秒） */
     var bufferForwardMinMs: Int
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_MIN_KEY, 25_000).coerceIn(1_000, 300_000)
         set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_MIN_KEY, value.coerceIn(1_000, 300_000)) }
 
-    /** 自定义向前缓冲上限毫秒（2~600 秒） */
+    /** 向前缓冲上限毫秒（2~600 秒） */
     var bufferForwardMaxMs: Int
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_MAX_KEY, 50_000).coerceIn(2_000, 600_000)
         set(value) { Hawk.put(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_MAX_KEY, value.coerceIn(2_000, 600_000)) }
 
-    /** 自定义缓冲：内存占用上限 MB，0 不限（默认，保持原行为）；档位 32/64/128/256/512 */
+    /** 缓冲：内存占用上限 MB，0 不限（默认，保持原行为）；档位 32/64/128/256/512 */
     var bufferMemoryMb: Int
         get() = Hawk.get(com.github.tvbox.osc.player.ExoPlayer.BUFFER_MEMORY_KEY, 0)
             .let { if (it in listOf(0, 32, 64, 128, 256, 512)) it else 0 }
@@ -721,7 +716,7 @@ object PlaybackPrefs {
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_MIN_KEY)
         Hawk.delete(com.github.tvbox.osc.player.ExoPlayer.BUFFER_FORWARD_MAX_KEY)
         listOf(
-            HawkConfig.PLAY_SCALE, HawkConfig.EXO_BUFFER_MODE,
+            HawkConfig.PLAY_SCALE,
             KEY_AUTO_PIP, KEY_PIP_ACTIONS, KEY_PIP_HIDE_DANMAKU, KEY_BG_PLAY, KEY_AUDIO_FOCUS,
             KEY_NOISY_PAUSE, KEY_AUTO_PLAY, KEY_PLAYER_BG, KEY_AUTO_NEXT,
             KEY_RESUME_PROGRESS, KEY_REMEMBER_SPEED,
