@@ -4,6 +4,7 @@ import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import android.content.Context
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -125,6 +126,12 @@ fun SettingsScreen(
     var expandedHub by rememberSaveable { mutableStateOf<String?>(null) }
     fun toggleHub(name: String) { expandedHub = if (expandedHub == name) null else name }
     val searchFocus = remember { FocusRequester() }
+    // 搜索展开时系统返回先收起搜索（与点右上关闭钮一致：收起并清空关键词），
+    // 不落到根层的 tab 返回逻辑直接切回首页。子级 BackHandler 后注册、优先于根层。
+    BackHandler(enabled = searchExpanded) {
+        searchExpanded = false
+        searchQuery = ""
+    }
 
     LaunchedEffect(Unit) {
         // 和「存储与缓存」页同一份统计（同样的目录归类、同样的单位换算），两边数字对得上
