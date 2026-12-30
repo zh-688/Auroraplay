@@ -9,6 +9,7 @@ import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.bean.Movie
 import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
+import com.github.tvbox.osc.mobile.cache.CachePrefs
 import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
 import com.github.tvbox.osc.viewmodel.SourceViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,6 +90,17 @@ class DetailViewModel : ViewModel() {
     private var pendingResumeSource = -1
 
     private val linkedDetailCache = HashMap<String, DetailInfo>()
+
+    /** 详情内存缓存：接口+站源+id 为键，存详情返回的线路选集；时长内重进不联网，进程死即清 */
+    private class DetailCacheEntry(
+        val video: Movie.Video,
+        val notice: String?,
+        val xmlSourceKey: String?,
+        val at: Long,
+    )
+    private val detailCache = object : LinkedHashMap<String, DetailCacheEntry>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, DetailCacheEntry>) = size > 20
+    }
     /** 对应 TV 关闭临时 DetailActivity；原页面及其播放状态保持在原位。 */
     fun cancelOpening(): Boolean {
         val item = _openingItem.value ?: return false
@@ -176,15 +188,39 @@ class DetailViewModel : ViewModel() {
             try {
                 xyz.doikki.videoplayer.player.StartupTiming.mark(xyz.doikki.videoplayer.player.StartupTiming.Stage.DETAIL_REQ)
                 android.util.Log.i("MobileVodClick", "detail-request=start source=$sourceKey id=$vodId")
-                val source = SourceViewModel().apply { setResolvePushDetails(false) }
-                val xml = source.detailResult.request { withContext(Dispatchers.IO) { source.getDetail(sourceKey, vodId) } }
+                // 详情内存缓存：普通进详情（openingItem 非空）才读，失败重试绕过缓存强制换新；
+                // push:// 推送地址不缓存。开关关掉时顺手清掉已存的。
+                val cacheKey = "$historyApi|$sourceKey|$vodId"
+                val cacheable = openingItem != null && !vodId.startsWith("push://")
+                if (!CachePrefs.detailCache) detailCache.clear()
+                val cached = if (cacheable && CachePrefs.detailCache) {
+                    detailCache[cacheKey]?.takeIf { System.currentTimeMillis() - it.at < CachePrefs.detailCacheMs }
+                        .also { if (it == null) detailCache.remove(cacheKey) }
+                } else null
+                val video: Movie.Video?
+                val detailNotice: String?
+                val xmlSourceKey: String?
+                if (cached != null) {
+                    android.util.Log.i("MobileVodClick", "detail-request=cache-hit source=$sourceKey id=$vodId")
+                    video = cached.video
+                    detailNotice = cached.notice
+                    xmlSourceKey = cached.xmlSourceKey
+                } else {
+                    val source = SourceViewModel().apply { setResolvePushDetails(false) }
+                    val xml = source.detailResult.request { withContext(Dispatchers.IO) { source.getDetail(sourceKey, vodId) } }
+                    if (requestId != detailRequestId) return@launch
+                    video = xml?.movie?.videoList?.firstOrNull()
+                    // 壳层提示：HTTP 源在详情里用 msg 带回错误或通知（TV DetailActivity 同判据）
+                    detailNotice = xml?.msg?.trim().orEmpty()
+                        .takeIf { it.isNotEmpty() && it != "数据列表" }
+                    xmlSourceKey = xml?.sourceKey
+                    if (video != null && CachePrefs.detailCache && !vodId.startsWith("push://")) {
+                        detailCache[cacheKey] = DetailCacheEntry(video, detailNotice, xmlSourceKey, System.currentTimeMillis())
+                    }
+                }
                 xyz.doikki.videoplayer.player.StartupTiming.mark(xyz.doikki.videoplayer.player.StartupTiming.Stage.DETAIL_RESP)
                 if (requestId != detailRequestId) return@launch
-                val video = xml?.movie?.videoList?.firstOrNull()
                 android.util.Log.i("MobileVodClick", "detail-request=result source=$sourceKey id=$vodId hasVideo=${video != null}")
-                // 壳层提示：HTTP 源在详情里用 msg 带回错误或通知（TV DetailActivity 同判据）
-                val detailNotice = xml?.msg?.trim().orEmpty()
-                    .takeIf { it.isNotEmpty() && it != "数据列表" }
                 if (video == null) {
                     val message = detailNotice ?: "详情加载失败，检查接口或网络"
                     _state.update { it.copy(phase = LoadPhase.Error, detailLoading = false, message = message) }
@@ -193,7 +229,7 @@ class DetailViewModel : ViewModel() {
                 }
                 // push:// 和直链兜底可能已改用另一站点，播放器、历史必须跟随实际解析源。
                 val resolvedSourceKey = video.sourceKey?.takeIf { it.isNotBlank() }
-                    ?: xml?.sourceKey?.takeIf { it.isNotBlank() } ?: sourceKey
+                    ?: xmlSourceKey?.takeIf { it.isNotBlank() } ?: sourceKey
                 val resolvedSourceName = if (resolvedSourceKey == sourceKey) sourceName
                     else sourceNameOf(resolvedSourceKey).ifBlank { sourceName }
                 if (openingItem != null) {

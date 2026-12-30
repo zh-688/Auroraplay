@@ -1269,6 +1269,8 @@ private fun HomeSnapshotPanel(ui: CacheUi) {
     var keepHours by remember { mutableStateOf(CachePrefs.snapshotKeepHours) }
     var maxFiles by remember { mutableStateOf(CachePrefs.snapshotMaxFiles) }
     var expireDays by remember { mutableStateOf(CachePrefs.snapshotExpireDays) }
+    var detailCache by remember { mutableStateOf(CachePrefs.detailCache) }
+    var detailCacheMin by remember { mutableStateOf(CachePrefs.detailCacheMin) }
     val home = ui.report?.of(CacheKind.Home)
     val stats = ui.stats
     val instant = stats?.homeInstantMs ?: -1L
@@ -1344,7 +1346,21 @@ private fun HomeSnapshotPanel(ui: CacheUi) {
             onSelect = { maxFiles = it; CachePrefs.snapshotMaxFiles = it })
         SnapshotSettingRow("过期删除", "超过没更新就删", "$expireDays 天",
             CachePrefs.snapshotExpireDaysOptions.map { it to "$it 天" }, expireDays, "天", 1, 365,
-            onSelect = { expireDays = it; CachePrefs.snapshotExpireDays = it }, divider = false)
+            onSelect = { expireDays = it; CachePrefs.snapshotExpireDays = it })
+        SettingsSwitchRow(
+            title = "详情内存缓存",
+            subtitle = "时长内重进同一详情直接显示线路选集，不联网不跑流量；只存内存，关应用就清。播放链接带签名，时长别设太久",
+            icon = Icons.Rounded.Bolt,
+            iconColor = SettingsTint.Teal,
+            checked = detailCache,
+            onCheckedChange = { detailCache = it; CachePrefs.detailCache = it },
+            divider = detailCache,
+        )
+        if (detailCache) {
+            SnapshotSettingRow("详情缓存时长", "超过重新请求详情", quietLabel(detailCacheMin),
+                CachePrefs.detailCacheMinOptions.map { it to quietLabel(it) }, detailCacheMin, "分钟", 1, 720,
+                onSelect = { detailCacheMin = it; CachePrefs.detailCacheMin = it }, divider = false)
+        }
     }
 }
 

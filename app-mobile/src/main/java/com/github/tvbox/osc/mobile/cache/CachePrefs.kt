@@ -26,6 +26,8 @@ object CachePrefs {
     private const val KEY_SNAPSHOT_KEEP_HOURS = "kp_cache_snapshot_keep_hours"
     private const val KEY_SNAPSHOT_MAX_FILES = "kp_cache_snapshot_max_files"
     private const val KEY_SNAPSHOT_EXPIRE_DAYS = "kp_cache_snapshot_expire_days"
+    private const val KEY_DETAIL_CACHE = "kp_cache_detail_memory"
+    private const val KEY_DETAIL_CACHE_MIN = "kp_cache_detail_memory_min"
     private const val KEY_AUTO_MAINTAIN = "kp_cache_auto_maintain"
     private const val KEY_LAST_MAINTAIN = "kp_cache_last_maintain"
     private const val KEY_LAST_CLEAN = "kp_cache_last_clean"
@@ -44,6 +46,8 @@ object CachePrefs {
     val snapshotMaxFilesOptions = listOf(8, 16, 24, 48)
     /** 快照过期天数档位：超过没更新就删；默认 30 */
     val snapshotExpireDaysOptions = listOf(7, 14, 30, 90)
+    /** 详情内存缓存时长档位（分钟）；默认 10，播放链接带签名不宜太久 */
+    val detailCacheMinOptions = listOf(1, 3, 5, 10, 30, 60)
 
     @Volatile private var homeInstantCache: Boolean? = null
 
@@ -76,6 +80,18 @@ object CachePrefs {
         set(value) { Hawk.put(KEY_SNAPSHOT_EXPIRE_DAYS, value) }
 
     val snapshotExpireMs: Long get() = snapshotExpireDays * 86_400_000L
+
+    /** 详情内存缓存开关，默认开：时长内重进同一详情不联网，关应用即清，不落盘 */
+    var detailCache: Boolean
+        get() = read(KEY_DETAIL_CACHE, true)
+        set(value) { Hawk.put(KEY_DETAIL_CACHE, value) }
+
+    /** 详情内存缓存时长（分钟），超过重新请求详情 */
+    var detailCacheMin: Int
+        get() = read(KEY_DETAIL_CACHE_MIN, 10).coerceIn(1, 720)
+        set(value) { Hawk.put(KEY_DETAIL_CACHE_MIN, value.coerceIn(1, 720)) }
+
+    val detailCacheMs: Long get() = detailCacheMin * 60_000L
 
     var imageCacheMb: Int
         get() = read(KEY_IMAGE_MB, 512).coerceIn(64, 4096)

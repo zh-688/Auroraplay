@@ -268,7 +268,7 @@ fun SettingsScreen(
                 SearchEntry("启动页面", "启动 打开应用 上次页面", "外观与布局 › 导航与入口", onStartupSetting),
                 SearchEntry("历史与收藏", "历史 收藏 海报比例", "外观与布局", onLibrarySetting),
                 SearchEntry("本地备份", "备份 导出 导入", "数据与维护", onLocalBackup),
-                SearchEntry("存储与缓存", "存储 缓存 首页秒开 快照 清理", "数据与维护", onCacheManage),
+                SearchEntry("存储与缓存", "存储 缓存 首页秒开 快照 详情缓存 清理", "数据与维护", onCacheManage),
                 SearchEntry("日志与诊断", "日志 诊断 崩溃 排查", "数据与维护", onLogSettings),
                 SearchEntry("恢复全部设置默认", "恢复默认 重置", "其他", { showResetAll = true }),
                 SearchEntry("关于拾光", "关于 版本", "其他", onAbout),
