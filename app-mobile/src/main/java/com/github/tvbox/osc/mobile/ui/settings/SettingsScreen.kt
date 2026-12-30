@@ -4,6 +4,15 @@ import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +33,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -41,8 +52,10 @@ import androidx.compose.material.icons.rounded.ViewWeek
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,7 +69,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -98,6 +115,8 @@ fun SettingsScreen(
     var showDisclaimer by remember { mutableStateOf(false) }
     var showResetAll by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var searchExpanded by remember { mutableStateOf(false) }
+    val searchFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         // 和「存储与缓存」页同一份统计（同样的目录归类、同样的单位换算），两边数字对得上
@@ -128,25 +147,107 @@ fun SettingsScreen(
             .then(if (twoColumns) Modifier else Modifier.readableWidth()),
     ) {
         // 一级页标题与历史/收藏取齐：24sp ExtraBold，状态栏下 12dp（列 top 8 + 此处 4）、左缘 16dp
-        Text(
-            "设置",
-            fontSize = AppType.Display,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.3).sp,
-            color = scheme.onSurface,
-            modifier = Modifier.padding(top = 4.dp),
-        )
+        // 搜索默认只占右上角一个圆形图标，点开才展开搜索框，不常驻占版面
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "设置",
+                fontSize = AppType.Display,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.3).sp,
+                color = scheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(if (searchExpanded) settingsAccent().copy(alpha = 0.14f) else scheme.surfaceContainer)
+                    .border(
+                        com.github.tvbox.osc.mobile.ui.theme.AppStroke,
+                        if (searchExpanded) settingsAccent().copy(alpha = 0.45f) else settingsBorder(),
+                        CircleShape,
+                    )
+                    .clickable {
+                        searchExpanded = !searchExpanded
+                        if (!searchExpanded) searchQuery = ""
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                    contentDescription = if (searchExpanded) "收起搜索" else "搜索设置",
+                    tint = if (searchExpanded) settingsAccent() else scheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
 
-        // 设置内搜索：输入关键词列出对应入口，点一下直达；不输入时不占地方
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            singleLine = true,
-            placeholder = { Text("搜索设置，如：字幕、壁纸、启动") },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-        )
-        if (searchQuery.isNotBlank()) {
+        // 设置内搜索展开态：与设置卡同底色的圆角填充框，无生硬描边；展开自动聚焦，右侧一键清空
+        AnimatedVisibility(
+            visible = searchExpanded,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            LaunchedEffect(searchExpanded) {
+                if (searchExpanded) runCatching { searchFocus.requestFocus() }
+            }
+            TextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .focusRequester(searchFocus)
+                    .border(
+                        com.github.tvbox.osc.mobile.ui.theme.AppStroke,
+                        settingsBorder(),
+                        RoundedCornerShape(com.github.tvbox.osc.mobile.ui.theme.AppRadius.Lg),
+                    ),
+                singleLine = true,
+                shape = RoundedCornerShape(com.github.tvbox.osc.mobile.ui.theme.AppRadius.Lg),
+                placeholder = {
+                    Text("搜索设置，如字幕、壁纸、启动", color = scheme.onSurfaceVariant)
+                },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Search, contentDescription = null, tint = settingsAccent())
+                },
+                trailingIcon = if (searchQuery.isNotEmpty()) {
+                    {
+                        Box(
+                            Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(scheme.onSurface.copy(alpha = 0.08f))
+                                .clickable { searchQuery = "" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = "清空",
+                                tint = scheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = scheme.surfaceContainer,
+                    unfocusedContainerColor = scheme.surfaceContainer,
+                    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    cursorColor = settingsAccent(),
+                    focusedTextColor = scheme.onSurface,
+                    unfocusedTextColor = scheme.onSurface,
+                ),
+            )
+        }
+        if (searchExpanded && searchQuery.isNotBlank()) {
             val q = searchQuery.trim()
             val entries = listOf(
                 Triple("接口配置", "接口 站源 自定义站源", onEditApi),
