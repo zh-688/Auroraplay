@@ -1,0 +1,64 @@
+name: Apply Shiguang batch2A residue deletion
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete batch2A residue files
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected=10
+          deleted=0
+          missing=0
+          while IFS= read -r path; do
+            path="$(printf '%s' "$path" | sed 's/^ *//;s/ *$//')"
+            [ -z "$path" ] && continue
+            case "$path" in
+              /*|*..*)
+                echo "refusing unsafe path: $path"
+                exit 1
+                ;;
+            esac
+            if [ -e "$path" ]; then
+              rm -rf -- "$path"
+              deleted=$((deleted+1))
+              echo "deleted: $path"
+            else
+              missing=$((missing+1))
+              echo "missing (already gone): $path"
+            fi
+          done <<'PATHS'
+          app-mobile/src/main/java/com/github/tvbox/osc/mobile/cache/DiskJsonCache.kt
+          app-mobile/src/test/java/com/github/tvbox/osc/mobile/cache/DiskJsonCacheTest.kt
+          player/src/main/java/xyz/doikki/videoplayer/util/CutoutUtil.java
+          core/proguard-rules.pro
+          player/proguard-rules.pro
+          pyramid/proguard-rules.pro
+          pyramid/consumer-rules.pro
+          core/schemas/com.github.tvbox.osc.data.AppDataBase/3.json
+          app-mobile/src/main/res/values/ic_launcher_background.xml
+          player/src/main/res/values/strings.xml
+          PATHS
+          echo "expected=$expected deleted=$deleted missing=$missing"
+          if [ $((deleted+missing)) -ne "$expected" ]; then
+            echo "count mismatch: expected $expected accounted, got $((deleted+missing))"
+            exit 1
+          fi
+      - name: Commit deletion
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit (already applied)"
+          else
+            git commit -m "拾光第2批A：删除残留文件（DiskJsonCache/CutoutUtil/模板proguard/孤儿schema/未引用资源）"
+            git push
+          fi
