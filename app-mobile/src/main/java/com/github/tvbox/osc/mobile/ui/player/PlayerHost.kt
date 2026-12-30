@@ -1887,7 +1887,7 @@ internal fun ChromeMarginPreview() {
                 .padding(
                     start = PlaybackPrefs.chromeParamsMarginDp.dp,
                     end = PlaybackPrefs.chromeParamsMarginDp.dp,
-                    top = (center + 20).dp,
+                    top = (center + 34).dp,
                     bottom = (center + 38).dp,
                 ),
             horizontalAlignment = if (paramsRight) Alignment.End else Alignment.Start,
@@ -1917,13 +1917,14 @@ internal fun ChromeMarginPreview() {
                     }
                 }
         }
-        // 顶栏：与全屏同构（标题+副行 / 右上区 / 电池簇），整行按中心距离平移，
-        // 行高 40dp、基准中心 20dp，offset 后文字中心距框顶 = 中心距离
+        // 顶栏：与全屏同构（标题+副行 / 右上区 / 电池簇）。全屏顶栏上边距 13dp
+        // 再按中心距离相对旧基准 23dp 平移，净 offset = 中心距离 - 10dp；
+        // 标题第一行与选项文字中心距框顶 = 中心距离，最小 12dp 时标题顶留 2dp 不被框裁。
         Row(
             Modifier
                 .fillMaxWidth()
                 .height(40.dp)
-                .offset(y = (center - 20).dp)
+                .offset(y = (center - 10).dp)
                 .padding(
                     start = PlaybackPrefs.chromeTitleMarginDp.dp,
                     end = if (headerInfoAtTop) PlaybackPrefs.chromeBatteryMarginDp.dp else optionPad,
