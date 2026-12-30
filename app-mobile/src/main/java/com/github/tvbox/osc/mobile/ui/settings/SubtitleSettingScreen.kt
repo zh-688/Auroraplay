@@ -50,16 +50,22 @@ fun subtitleSubtitle(): String =
  */
 @Composable
 fun SubtitleSettingScreen(onBack: () -> Unit) {
+    var showReset by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     SettingsPage(
         title = "字幕",
         onBack = onBack,
-        actions = { SettingsTopAction("恢复默认", onClick = { SubtitlePrefs.resetStyle() }) },
+        actions = { SettingsTopAction("恢复默认", onClick = { showReset = true }) },
         aside = { SubtitlePreview() },
         stickyAside = true,
     ) {
         var sourcesExpanded by remember { mutableStateOf(false) }
         var enabledKeys by remember {
             mutableStateOf(OnlineSubtitles.sources.filter { OnlineSubtitles.enabled(it) }.map { it.key }.toSet())
+        }
+        SettingsResetConfirm(showReset, "恢复默认字幕样式", "只恢复字号、上移、颜色和描边；在线字幕源开关和延时不受影响。", { showReset = false }) {
+            SubtitlePrefs.resetStyle()
+            com.github.tvbox.osc.mobile.ui.AppToast.show(context, "已恢复字幕默认")
         }
         SettingsGroup(
             "字幕来源",

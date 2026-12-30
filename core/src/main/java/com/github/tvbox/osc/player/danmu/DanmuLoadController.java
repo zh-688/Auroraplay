@@ -59,6 +59,8 @@ public class DanmuLoadController implements DanmuController {
     public volatile int liveDanmakuCount;
     /** WS 实时弹幕模式：danmaku 地址是 ws:// 或 danmaku: 前缀时置位 */
     private volatile boolean liveMode;
+    private volatile long timeOffsetMs;
+    private long offsetPosition(long p) { return Math.max(0L, p + (liveMode ? 0L : timeOffsetMs)); }
     private final DanmuPlaybackClock playbackClock = new DanmuPlaybackClock();
     private final Handler playbackHandler = new Handler(Looper.getMainLooper());
     private final Runnable playbackSample = this::samplePlayback;
@@ -344,6 +346,8 @@ public class DanmuLoadController implements DanmuController {
         }
     }
 
+    @Override public void setTimeOffset(long offsetMs) { timeOffsetMs = offsetMs; samplePlaybackSoon(); }
+
     public void startIfReady() {
         samplePlaybackSoon();
         if (pendingPrepare && !TextUtils.isEmpty(danmuText) && DanmuHelper.isOpen()
@@ -514,7 +518,7 @@ public class DanmuLoadController implements DanmuController {
     }
 
     private void onDanmuSeek(long position) {
-        long targetPosition = Math.max(0, position);
+        long targetPosition = offsetPosition(position);
         playbackClock.seek(targetPosition, System.nanoTime());
         sampledClockGeneration = playbackClock.generation();
         // 暂停 seek 的落点要靠随后几次采样确认，给有限次，确认完就停
@@ -575,8 +579,8 @@ public class DanmuLoadController implements DanmuController {
                 || !DanmuHelper.isOpen()) {
             return;
         }
-        long position = videoView.getCurrentPosition();
-        if (position <= 0) position = Math.max(0, videoView.getPlaybackPosition());
+        long position = offsetPosition(videoView.getCurrentPosition());
+        if (position <= 0) position = offsetPosition(Math.max(0, videoView.getPlaybackPosition()));
         danmuView.setVisibility(View.VISIBLE);
         // seekTo starts DFM even when paused; enqueue pause afterward if needed.
         playbackClock.seek(position, System.nanoTime());
@@ -602,7 +606,7 @@ public class DanmuLoadController implements DanmuController {
 
     private void samplePlayback() {
         if (!samplingPlayback || videoView == null || TextUtils.isEmpty(danmuText) || !DanmuHelper.isOpen()) return;
-        long position = Math.max(0L, videoView.getCurrentPosition());
+        long position = offsetPosition(videoView.getCurrentPosition());
         boolean playing = videoView.isPlaying() && videoView.getCurrentPlayState() != VideoView.STATE_BUFFERING;
         int generation = playbackClock.sample(position, playing, videoView.getSpeed(), System.nanoTime());
         if (danmuView != null && danmuView.isPrepared()) {

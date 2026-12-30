@@ -95,8 +95,8 @@ import androidx.compose.material.icons.rounded.Subject
 import androidx.compose.material.icons.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Source
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -1183,11 +1183,11 @@ private fun DetailTabRow(
                     }
                 }
                 // 弹幕开关右侧是收藏星标，已收藏时用 error 色
-                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(44.dp)) {
                     Icon(
-                        if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                        if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         contentDescription = if (isFavorite) "取消收藏" else "收藏",
-                        tint = if (isFavorite) scheme.error else scheme.onSurfaceVariant,
+                        tint = if (isFavorite) com.github.tvbox.osc.mobile.ui.theme.AppCard.FavoriteColor else scheme.onSurfaceVariant,
                         modifier = Modifier.size(AppIcon.Md),
                     )
                 }
@@ -1207,6 +1207,8 @@ private fun IntroCard(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val posterW = (140f * info.posterRatio).coerceIn(84f, 168f).dp
+    val posterH = (posterW.value / info.posterRatio.coerceAtLeast(0.1f)).dp
     // 用户壁纸：直接贴上去（有壁纸时提前 return：
     // Padding(8,6,8,4)+Row[海报,元数据]，无卡片无底色无边框无海报水印）
     val wallpaperActive by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state
@@ -1222,7 +1224,7 @@ private fun IntroCard(
         ) {
             Box(
                 Modifier
-                    .size(width = 105.dp, height = 140.dp)
+                    .size(width = posterW, height = posterH)
                     .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(Color.Black.copy(alpha = 0.18f))
                     .clickable(onClick = onShowPoster),
@@ -1348,7 +1350,7 @@ private fun IntroCard(
         Row(Modifier.padding(if (immersiveCard) 0.dp else 12.dp)) {
             Box(
                 Modifier
-                    .size(width = 105.dp, height = 140.dp)
+                    .size(width = posterW, height = posterH)
                     .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(scheme.surfaceVariant)
                     .clickable(onClick = onShowPoster),

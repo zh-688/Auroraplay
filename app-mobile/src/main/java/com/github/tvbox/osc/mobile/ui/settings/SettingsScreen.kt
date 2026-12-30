@@ -116,8 +116,8 @@ fun SettingsScreen(
     var cacheSize by remember { mutableStateOf<String?>(null) }
     var showDisclaimer by remember { mutableStateOf(false) }
     var showResetAll by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    var searchExpanded by remember { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
     // 合并项在一级页内展开，不再进只有两三行的枢纽二级页；展开状态可保存，
     // 从子页返回一级时仍展开，返回逐级、不跳层
     var expandedHub by rememberSaveable { mutableStateOf<String?>(null) }
@@ -133,7 +133,7 @@ fun SettingsScreen(
 
     val layout = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout()
     // 宽屏（横屏/平板/折叠屏展开）分组排成左右两栏，竖屏保持单列
-    val twoColumns = layout.widthDp >= 720
+    val twoColumns = layout.widthDp >= com.github.tvbox.osc.mobile.ui.theme.AppBreakpoint.SettingsHub
     val settingsScroll = rememberScrollState()
     com.github.tvbox.osc.mobile.ui.adaptive.NavigationScrollToTop(settingsScroll)
     Column(
@@ -224,7 +224,7 @@ fun SettingsScreen(
                     {
                         Box(
                             Modifier
-                                .size(32.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(scheme.onSurface.copy(alpha = 0.08f))
                                 .clickable { searchQuery = "" },
@@ -255,30 +255,31 @@ fun SettingsScreen(
         }
         if (searchExpanded && searchQuery.isNotBlank()) {
             val q = searchQuery.trim()
+            data class SearchEntry(val title: String, val keywords: String, val path: String, val action: () -> Unit)
             val entries = listOf(
-                Triple("接口配置", "接口 站源 自定义站源", onEditApi),
-                Triple("播放设置", "播放 内核 缓冲 手势 画中画 倍速", onPlaybackSetting),
-                Triple("字幕", "字幕 在线字幕 描边 字号", onSubtitleSetting),
-                Triple("弹幕", "弹幕 弹幕样式 弹幕服务 logvar 集号", onDanmakuStyleSetting),
-                Triple("主题", "主题 配色 深色 字号 间距 动效 透明度", onThemeSetting),
-                Triple("壁纸", "壁纸 背景", onWallpaperSetting),
-                Triple("底部导航栏", "导航 底栏 胶囊", onNavigationSetting),
-                Triple("首页快捷入口", "首页 快捷入口 搜索按钮 历史 收藏按钮", onHomeTopSetting),
-                Triple("启动页面", "启动 打开应用 首页 上次页面", onStartupSetting),
-                Triple("历史与收藏", "历史 收藏 海报比例", onLibrarySetting),
-                Triple("本地备份", "备份 恢复 导出 导入", onLocalBackup),
-                Triple("存储与缓存", "存储 缓存 首页秒开 快照 清理", onCacheManage),
-                Triple("日志与诊断", "日志 诊断 崩溃 排查", onLogSettings),
-                Triple("主题与壁纸", "外观 主题 壁纸", { expandedHub = "appearance"; searchExpanded = false; searchQuery = ""; Unit }),
-                Triple("导航与入口", "导航 入口 启动 快捷", { expandedHub = "navigation"; searchExpanded = false; searchQuery = ""; Unit }),
-                                Triple("免责声明", "免责 使用须知", { showDisclaimer = true; Unit }),
-            ).filter { q in it.first || q in it.second }
+                SearchEntry("接口配置", "接口 站源 自定义站源", "内容与播放", onEditApi),
+                SearchEntry("播放设置", "播放 内核 缓冲 手势 画中画 倍速 参数 按钮 渲染 解码 自动播放", "内容与播放", onPlaybackSetting),
+                SearchEntry("字幕", "字幕 在线字幕 描边 字号 延时 来源", "播放设置 › 字幕", onSubtitleSetting),
+                SearchEntry("弹幕", "弹幕 弹幕样式 弹幕服务 logvar 集号 特效 显示", "播放设置 › 弹幕", onDanmakuStyleSetting),
+                SearchEntry("主题", "主题 配色 深色 外观模式 字号 间距 动效 透明度 圆角", "外观与布局 › 主题与壁纸", onThemeSetting),
+                SearchEntry("壁纸", "壁纸 背景", "外观与布局 › 主题与壁纸", onWallpaperSetting),
+                SearchEntry("底部导航栏", "导航 底栏 胶囊", "外观与布局 › 导航与入口", onNavigationSetting),
+                SearchEntry("首页快捷入口", "首页 快捷入口 搜索按钮", "外观与布局 › 导航与入口", onHomeTopSetting),
+                SearchEntry("启动页面", "启动 打开应用 上次页面", "外观与布局 › 导航与入口", onStartupSetting),
+                SearchEntry("历史与收藏", "历史 收藏 海报比例", "外观与布局", onLibrarySetting),
+                SearchEntry("本地备份", "备份 导出 导入", "数据与维护", onLocalBackup),
+                SearchEntry("存储与缓存", "存储 缓存 首页秒开 快照 清理", "数据与维护", onCacheManage),
+                SearchEntry("日志与诊断", "日志 诊断 崩溃 排查", "数据与维护", onLogSettings),
+                SearchEntry("恢复全部设置默认", "恢复默认 重置", "其他", { showResetAll = true }),
+                SearchEntry("关于拾光", "关于 版本", "其他", onAbout),
+                SearchEntry("免责声明", "免责 使用须知", "其他 › 关于拾光", { showDisclaimer = true }),
+            ).filter { q in it.title || q in it.keywords }
             SettingsGroup("搜索结果") {
                 if (entries.isEmpty()) {
                     SettingsRow(icon = Icons.Rounded.Search, iconColor = SettingsTint.Blue, title = "没有找到「$q」", value = "换个词试试", onClick = {}, divider = false)
                 } else {
                     entries.forEachIndexed { index, entry ->
-                        SettingsRow(icon = Icons.Rounded.Search, iconColor = SettingsTint.Blue, title = entry.first, onClick = entry.third, divider = index != entries.lastIndex)
+                        SettingsRow(icon = Icons.Rounded.Search, iconColor = SettingsTint.Blue, title = entry.title, value = entry.path, onClick = entry.action, divider = index != entries.lastIndex)
                     }
                 }
             }

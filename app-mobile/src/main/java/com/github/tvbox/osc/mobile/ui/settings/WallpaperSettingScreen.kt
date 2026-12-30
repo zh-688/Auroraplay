@@ -112,21 +112,22 @@ fun WallpaperSettingScreen(
     }
 
     var section by remember { mutableStateOf(WallpaperSection.Hub) }
+    var showReset by remember { mutableStateOf(false) }
     // 枢纽页滚动位置上提到这一层：进二级页再返回不回顶部（同播放设置）
     val hubScrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     androidx.activity.compose.BackHandler(enabled = section != WallpaperSection.Hub) {
         section = WallpaperSection.Hub
     }
 
+    SettingsResetConfirm(showReset, "恢复默认壁纸", "会关闭壁纸并清掉本地/网络壁纸路径，恢复默认设置。", { showReset = false }) {
+        WallpaperStore.resetToDefault(); AppToast.show(context, "已恢复壁纸默认")
+    }
     when (section) {
         WallpaperSection.Hub -> SettingsPage(
             title = "壁纸",
             onBack = onBack,
             actions = {
-                SettingsTopAction("重置", onClick = {
-                    WallpaperStore.resetToDefault()
-                    AppToast.show(context, "已重置为默认设置")
-                })
+                SettingsTopAction("恢复默认", onClick = { showReset = true })
             },
             scrollState = hubScrollState,
         ) {

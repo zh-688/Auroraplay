@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -234,7 +235,8 @@ internal fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) 
     val whiteTextShadow = hasWallpaper && (useLightText != selected)
     Box(
         Modifier
-            .heightIn(min = 32.dp)
+            .heightIn(min = 44.dp)
+            .widthIn(max = com.github.tvbox.osc.mobile.ui.theme.AppChip.MaxWidth)
             .clip(shape)
             .then(
                 if (!hasWallpaper && isLight) {

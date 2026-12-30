@@ -167,6 +167,7 @@ class DetailViewModel : ViewModel() {
                     content = "",
                     sourceKey = sourceKey,
                     sourceName = sourceName,
+                    posterRatio = openingItem.style?.ratio?.takeIf { it > 0f } ?: 0.75f,
                 ),
             )
         }
@@ -266,6 +267,7 @@ class DetailViewModel : ViewModel() {
                             historyApi = historyApi,
                             sourceName = resolvedSourceName,
                             article = DetailArticle.parse(video.contentJson),
+                            posterRatio = parsePosterRatio(video.style) ?: openingItem?.style?.ratio?.takeIf { it > 0f } ?: 0.75f,
                         ),
                         sources = playSources,
                         sourceIndex = resumeSource,
@@ -402,7 +404,15 @@ class DetailViewModel : ViewModel() {
         sourceKey = sourceKey,
         sourceName = sourceName,
         article = DetailArticle.parse(video.contentJson),
+        posterRatio = parsePosterRatio(video.style) ?: 0.75f,
     )
+
+    private fun parsePosterRatio(raw: String?): Float? {
+        val text = raw?.trim().orEmpty(); if (text.isEmpty()) return null
+        runCatching { org.json.JSONObject(text).optDouble("ratio", 0.0) }.getOrNull()
+            ?.takeIf { it > 0.0 }?.let { return it.toFloat() }
+        return Regex("""ratio\D{0,4}([0-9]+(?:\.[0-9]+)?)""").find(text)?.groupValues?.getOrNull(1)?.toFloatOrNull()?.takeIf { it > 0f }
+    }
 
     fun selectEpisode(index: Int) {
         if (index < 0) return

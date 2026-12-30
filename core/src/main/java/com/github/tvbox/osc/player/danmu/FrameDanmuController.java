@@ -33,6 +33,7 @@ public class FrameDanmuController implements DanmuController {
     private String danmuTitle = "";
     private String danmuEpisode = "";
     private boolean liveMode;
+    private volatile long timeOffsetMs;
     /** 弹幕开着但还没加载（关掉再打开、加载被关闭打断）：下一次 startIfReady 补上 */
     private boolean pendingLoad;
     private DanmuLoadController.LoadCallback loadCallback;
@@ -46,7 +47,7 @@ public class FrameDanmuController implements DanmuController {
         view.setPlaybackSource(new FrameDanmakuView.PlaybackSource() {
             @Override
             public long positionMs() {
-                return videoView == null ? 0L : Math.max(0L, videoView.getCurrentPosition());
+                return videoView == null ? 0L : Math.max(0L, videoView.getCurrentPosition() + (liveMode ? 0L : timeOffsetMs));
             }
 
             @Override
@@ -207,6 +208,8 @@ public class FrameDanmuController implements DanmuController {
         liveDanmakuCount++;
         if (view.getVisibility() != View.VISIBLE) view.setVisibility(View.VISIBLE);
     }
+
+    @Override public void setTimeOffset(long offsetMs) { timeOffsetMs = offsetMs; view.notifySeek(); }
 
     // ------------------------------------------------------------------ 设置
 

@@ -16,6 +16,9 @@ public interface DanmuController {
     /** WS 实时弹幕推入一条；mode 沿用 B 站编号（1 滚动、4 底部、5 顶部、7 高级） */
     void addLiveDanmaku(String content, int mode, int color, float fontSize);
 
+    /** 弹幕时延时钟偏移（正值提前）；实时弹幕忽略 */
+    default void setTimeOffset(long offsetMs) {}
+
     void applySettings(boolean reload);
 
     void applyStyleSettings();

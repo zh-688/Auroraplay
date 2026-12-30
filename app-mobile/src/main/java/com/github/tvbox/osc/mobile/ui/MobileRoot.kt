@@ -248,6 +248,8 @@ fun MobileRoot() {
     var detailItem by remember { mutableStateOf<VodItem?>(null) }
     // 详情页的来路：从搜索结果/收藏/历史点进去的，返回时回那一页
     var detailOrigin by remember { mutableStateOf(Page.Tabs) }
+    // 字幕/弹幕设置来路：搜索直达回设置主页，经播放设置进入回播放设置
+    var playbackSubOrigin by remember { mutableStateOf(Page.Tabs) }
     // 页面切换方向显式记录
     var navForward by remember { mutableStateOf(true) }
 
@@ -643,7 +645,7 @@ fun MobileRoot() {
             }
             page == Page.DanmakuSetting || page == Page.SubtitleSetting -> {
                 navForward = false
-                page = Page.PlaybackSetting
+                page = playbackSubOrigin
             }
             page == Page.EpisodeRuleSetting -> {
                 navForward = false
@@ -956,10 +958,12 @@ fun MobileRoot() {
                                     page = Page.NavigationSetting
                                 },
                                 onDanmakuStyleSetting = {
+                                    playbackSubOrigin = Page.Tabs
                                     navForward = true
                                     page = Page.DanmakuSetting
                                 },
                                 onSubtitleSetting = {
+                                    playbackSubOrigin = Page.Tabs
                                     navForward = true
                                     page = Page.SubtitleSetting
                                 },
@@ -1121,10 +1125,12 @@ fun MobileRoot() {
                         page = Page.PlaybackParamsSetting
                     },
                     onOpenSubtitle = {
+                        playbackSubOrigin = Page.PlaybackSetting
                         navForward = true
                         page = Page.SubtitleSetting
                     },
                     onOpenDanmaku = {
+                        playbackSubOrigin = Page.PlaybackSetting
                         navForward = true
                         page = Page.DanmakuSetting
                     },
@@ -1181,7 +1187,7 @@ fun MobileRoot() {
                 com.github.tvbox.osc.mobile.ui.settings.DanmakuStyleSettingScreen(
                     onBack = {
                         navForward = false
-                        page = Page.PlaybackSetting
+                        page = playbackSubOrigin
                     },
                     onOpenEpisodeRules = {
                         navForward = true
@@ -1193,7 +1199,7 @@ fun MobileRoot() {
             Page.SubtitleSetting -> Box(Modifier.fillMaxSize()) {
                 com.github.tvbox.osc.mobile.ui.settings.SubtitleSettingScreen(onBack = {
                     navForward = false
-                    page = Page.PlaybackSetting
+                    page = playbackSubOrigin
                 })
             }
 

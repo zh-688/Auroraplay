@@ -226,6 +226,7 @@ internal fun PlayerSheets(
         PlayerSheet.Subtitle -> {
             // 在线字幕搜索状态上提到面板层：「添加所选」要固定在面板底部栏，
             // 不随几十条结果列表滚动，选好直接点，不用滑到底
+            var subtitleTab by remember(session.title) { mutableStateOf(0) }
             val onlineState = remember(session.title) {
                 OnlineSubtitleState().apply { keyword = subtitleSearchKeyword(session.title) }
             }
@@ -258,13 +259,13 @@ internal fun PlayerSheets(
                 onDismiss = onDismiss,
                 // 无搜索结果时不显示底栏（与以前按钮只在有结果时出现一致）；
                 // 有结果但没选时按钮禁用显示「添加所选（0）」，语义不变
-                footer = if (onlineState.results.isNotEmpty()) {
+                footer = if (subtitleTab == 0 && onlineState.results.isNotEmpty()) {
                     { OnlineSubtitleAddBar(session = session, state = onlineState, onDismiss = onDismiss) }
                 } else {
                     null
                 },
             ) {
-                SubtitleSheetContent(session = session, onDismiss = onDismiss, onlineState = onlineState, onViewContent = { track, secondary -> viewing = track to secondary })
+                SubtitleSheetContent(session = session, onDismiss = onDismiss, onlineState = onlineState, tab = subtitleTab, onTabChange = { subtitleTab = it }, onViewContent = { track, secondary -> viewing = track to secondary })
             }
         }
 
@@ -453,10 +454,11 @@ private fun SubtitleSheetContent(
     session: PlayerSession,
     onDismiss: () -> Unit,
     onlineState: OnlineSubtitleState,
+    tab: Int = 0,
+    onTabChange: (Int) -> Unit = {},
     onViewContent: (com.github.tvbox.osc.mobile.data.ExternalSubtitle, Boolean) -> Unit,
 ) {
     // 顶部四页签：功能越加越多，长条滚动找起来费劲；在线搜索常用，放「字幕」页签顶部显眼处
-    var tab by remember { mutableStateOf(0) }
     val tabs = listOf("字幕", "副字幕", "样式", "延时")
     SingleChoiceSegmentedButtonRow(
         Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp),
@@ -464,7 +466,7 @@ private fun SubtitleSheetContent(
         tabs.forEachIndexed { index, label ->
             SegmentedButton(
                 selected = tab == index,
-                onClick = { tab = index },
+                onClick = { onTabChange(index) },
                 shape = SegmentedButtonDefaults.itemShape(index, tabs.size),
             ) { Text(label, fontSize = 13.sp) }
         }
@@ -917,9 +919,14 @@ private fun DanmakuDelayContent(session: PlayerSession, onDismiss: () -> Unit) {
         return (if (ahead) total else -total).coerceIn(-7_200_000L, 7_200_000L)
     }
 
+    val offsetNow = currentOffsetMs()
+    LaunchedEffect(offsetNow) {
+        kotlinx.coroutines.delay(300)
+        if (offsetNow != session.danmakuOffsetMs) session.setDanmakuOffset(offsetNow)
+    }
     Column(Modifier.fillMaxWidth()) {
         Text(
-            text = "可以直接按分钟和秒调整整体弹幕时间，正值提前，负值延后。",
+            text = "调整即时生效，正值提前，负值延后。",
             fontSize = 12.sp,
             color = scheme.onSurfaceVariant,
         )
@@ -1017,20 +1024,8 @@ private fun DanmakuDelayContent(session: PlayerSession, onDismiss: () -> Unit) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                Text("取消", fontSize = 13.sp)
-            }
-            Spacer(Modifier.width(12.dp))
-            Button(
-                onClick = {
-                    session.setDanmakuOffset(currentOffsetMs())
-                    onDismiss()
-                },
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("确认", fontSize = 13.sp)
-            }
+        Button(onClick = { session.setDanmakuOffset(currentOffsetMs()); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
+            Text("完成", fontSize = 13.sp)
         }
     }
 }

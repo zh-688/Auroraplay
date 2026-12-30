@@ -115,7 +115,7 @@ data class NavigationItem(
 fun libraryNavigationItems(): List<NavigationItem> = listOf(
     NavigationItem("history", "历史", Icons.Outlined.History, Icons.Rounded.History,
         optional = true, action = NavQuickAction.HISTORY),
-    NavigationItem("favorites", "收藏", Icons.Outlined.StarBorder, Icons.Rounded.Star,
+    NavigationItem("favorites", "收藏", Icons.Outlined.FavoriteBorder, Icons.Rounded.Favorite,
         optional = true, action = NavQuickAction.FAVORITES),
 )
 

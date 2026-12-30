@@ -44,7 +44,7 @@ data class WindowLayout(val widthDp: Int, val heightDp: Int) {
     val portrait: Boolean get() = !landscape
 
     /** 宽屏：平板、折叠屏内屏，可以并排两栏 */
-    val wide: Boolean get() = widthDp >= 600
+    val wide: Boolean get() = widthDp >= com.github.tvbox.osc.mobile.ui.theme.AppBreakpoint.Medium
 
     /** 横屏且高度不足（手机横放），竖向空间要省着用 */
     val shortHeight: Boolean get() = heightDp < 480

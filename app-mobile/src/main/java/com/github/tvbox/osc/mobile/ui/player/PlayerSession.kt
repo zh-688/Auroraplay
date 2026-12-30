@@ -489,6 +489,7 @@ class PlayerSession(context: Context) {
         } else {
             DanmuLoadController(videoView, danmuListener, danmakuView as MobileDanmakuView)
         }
+        danmuController?.setTimeOffset(danmakuOffsetMs)
         videoView.setProgressManager(progress)
         videoView.setScreenScaleType(scale)
         videoView.addOnStateChangeListener(object : VideoView.OnStateChangeListener {
@@ -1302,25 +1303,12 @@ class PlayerSession(context: Context) {
     fun setDanmakuOffset(ms: Long) {
         danmakuOffsetMs = ms.coerceIn(-7_200_000L, 7_200_000L)
         Hawk.put(HawkKeys.DANMAKU_OFFSET, danmakuOffsetMs)
-        request?.danmaku?.let { xml ->
-            // WS 实时弹幕没有 XML 时间轴可平移，时延不适用
-            if (xml.isNotBlank() && !xml.startsWith("http") && !DanmuLoadController.isWsDanmakuUrl(xml)) {
-                danmuController?.check(applyDanmakuOffset(xml), title, "")
-            }
-        }
+danmuController?.setTimeOffset(danmakuOffsetMs)
         message = if (danmakuOffsetMs == 0L) "弹幕时延已重置" else "弹幕时延：${formatDanmakuOffset(danmakuOffsetMs)}"
     }
 
-    /** 正值提前 = 每条弹幕的出现时间往前挪 */
-    private fun applyDanmakuOffset(xml: String): String {
-        val offset = danmakuOffsetMs
-        if (offset == 0L || !xml.contains("<d ")) return xml
-        val shift = -offset / 1000.0
-        return Regex("""<d p="([0-9.]+),""").replace(xml) { match ->
-            val time = (match.groupValues[1].toDoubleOrNull() ?: 0.0).plus(shift).coerceAtLeast(0.0)
-            """<d p="${"%.3f".format(time)},"""
-        }
-    }
+    /** 时延走引擎时钟偏移，XML/http 都生效，不再改文本 */
+    private fun applyDanmakuOffset(xml: String): String = xml
 
     /** "提前 1分30秒" 一类的短标签，时延按钮和提示共用 */
     fun formatDanmakuOffset(ms: Long): String {

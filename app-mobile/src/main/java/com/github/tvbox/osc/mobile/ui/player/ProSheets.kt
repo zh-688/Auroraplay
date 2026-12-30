@@ -91,7 +91,7 @@ internal fun ProMenuPopover(
     val screenH = configuration.screenHeightDp.dp
     val screenW = configuration.screenWidthDp.dp
     // 菜单底边留 offsetY 的空间，顶上再留 24dp，超出的部分内部滚动
-    val maxMenuH = (screenH - 112.dp).coerceAtLeast(160.dp)
+    val maxMenuH = (screenH - 112.dp).coerceAtLeast(160.dp) // 容器内再夹一次，见下
     val twoColumns = !wide && items.size > 5 && screenW >= 420.dp
 
     // 不用 AnimatedVisibility：它会动画容器尺寸，底边对齐时高度从 0 长起，
@@ -104,7 +104,8 @@ internal fun ProMenuPopover(
     LaunchedEffect(visible) {
         progress.animateTo(if (visible) 1f else 0f, motion.spec())
     }
-    Box(Modifier.fillMaxSize()) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val containerW = maxWidth; val containerH = maxHeight
         Box(
             Modifier
                 .fillMaxSize()
@@ -126,10 +127,10 @@ internal fun ProMenuPopover(
             Modifier
                 .padding(horizontal = 16.dp)
                 .widthIn(
-                    min = if (wide) minOf(320.dp, screenW - 32.dp) else 168.dp,
-                    max = if (wide) minOf(400.dp, screenW - 32.dp) else 232.dp,
+                    min = minOf(if (wide) 320.dp else 168.dp, (containerW - 32.dp).coerceAtLeast(120.dp)),
+                    max = minOf(if (wide) 400.dp else 232.dp, (containerW - 32.dp).coerceAtLeast(120.dp)),
                 )
-                .heightIn(max = maxMenuH)
+                .heightIn(max = minOf(maxMenuH, (containerH - 24.dp).coerceAtLeast(120.dp)))
                 .shadow(20.dp, RoundedCornerShape(PlayerGlassRadius), ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(RoundedCornerShape(PlayerGlassRadius))
                 .background(PlayerGlassBrush)

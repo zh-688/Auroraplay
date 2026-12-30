@@ -43,6 +43,8 @@ data class DetailInfo(
     /** 结构化图文详情（源返回 vod_content_json 时才有） */
     val article: DetailArticle? = null,
     val historyApi: String = "",
+    /** 源声明封面宽高比，1.49 等；默认竖版 */
+    val posterRatio: Float = 0.75f,
 )
 
 /** 图文详情里的一个内容块 */

@@ -95,10 +95,10 @@ fun WallpaperLibraryScreen(
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     val crossAxisCount = when {
         // 平板横放 / 折叠屏展开后的大横屏再多排两列
-        isLandscape && configuration.screenWidthDp > 1100 -> 6
-        isLandscape && configuration.screenWidthDp > 800 -> 4
+        isLandscape && configuration.screenWidthDp >= 1100 -> 6
+        isLandscape && configuration.screenWidthDp >= 800 -> 4
         isLandscape -> 3
-        configuration.screenWidthDp > 600 -> 3
+        configuration.screenWidthDp >= 600 -> 3
         else -> 2
     }
     val spacing = if (isLandscape) 10.dp else 12.dp

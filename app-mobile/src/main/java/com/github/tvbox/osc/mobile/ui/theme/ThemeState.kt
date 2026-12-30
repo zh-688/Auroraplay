@@ -226,7 +226,7 @@ object ThemeState {
         )
     }
 
-    fun reset() = update { ThemeConfig(customColors = it.customColors, navigationPresets = it.navigationPresets) }
+    fun reset() = update { ThemeConfig(customColors = it.customColors, navigationPresets = it.navigationPresets, navigation = it.navigation) }
 
     fun exportCode(context: Context): String = ThemeCodec.encode(NavigationIconEmbed.inlineTheme(context, _config.value))
 

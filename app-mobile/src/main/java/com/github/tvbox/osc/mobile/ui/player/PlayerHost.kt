@@ -946,6 +946,7 @@ private fun InlineChrome(
             )
             Spacer(Modifier.width(8.dp))
             TimeLabel(formatTime(session.duration), compact = false)
+            Row(Modifier.widthIn(max = 184.dp).horizontalScroll(rememberScrollState())) {
             PlaybackPrefs.detailChromeOrdered(
                 listOf(
                     PlaybackPrefs.ChromeButton.DECODE,
@@ -987,6 +988,7 @@ private fun InlineChrome(
                         ShadowIcon(Icons.Rounded.Fullscreen, "进入全屏", 36.dp, 18.dp) { onToggleFullscreen() }
                     else -> Unit
                 }
+            }
             }
         }
     }
@@ -2447,10 +2449,13 @@ private fun PlaybackParamsOsd(
 ) {
     val surface = if (fullscreen) PlaybackPrefs.ParamsSurface.FULLSCREEN
         else PlaybackPrefs.ParamsSurface.INLINE
-    val rows = session.playbackParamRows(surface)
-    if (rows.isEmpty()) return
+    val allRows = session.playbackParamRows(surface)
+    if (allRows.isEmpty()) return
     val fontSize = (PlaybackPrefs.paramsFontSize(surface) - 1).coerceAtLeast(8)
     val config = LocalConfiguration.current
+    val maxRows = ((config.screenHeightDp - if (fullscreen) 150 else 110) / (fontSize + 5)).coerceIn(3, 26)
+    val rows = allRows.take(maxRows)
+    val hiddenRows = allRows.size - rows.size
     // 横屏向右扩展到屏宽 62%（封顶 560dp），长行尽量完整；竖屏贴满可用宽
     val maxWidth = if (config.screenWidthDp > config.screenHeightDp) {
         minOf(560.dp, (config.screenWidthDp * 0.62f).dp)
@@ -2473,12 +2478,12 @@ private fun PlaybackParamsOsd(
             .windowInsetsPadding(safeInsets)
             .padding(
                 start = if (alignRight) 12.dp else if (fullscreen) 8.dp else 12.dp,
-                top = if (alignBottom) 12.dp else if (fullscreen) 52.dp else 47.dp,
+                top = if (alignBottom) 12.dp else if (fullscreen) 106.dp else 101.dp,
                 end = 12.dp,
-                bottom = if (alignBottom) (if (fullscreen) 92.dp else 42.dp) else 12.dp,
+                bottom = if (alignBottom) (if (fullscreen) 156.dp else 106.dp) else 12.dp,
             )
             .widthIn(max = maxWidth)
-            .heightIn(max = 480.dp)
+            .heightIn(max = ((fontSize + 5) * (rows.size + 1)).dp)
             .clipToBounds(),
         horizontalAlignment = if (alignRight) Alignment.End else Alignment.Start,
     ) {
@@ -2508,6 +2513,7 @@ private fun PlaybackParamsOsd(
                 )
             }
         }
+        if (hiddenRows > 0) Text("+$hiddenRows 行", color = Color.White.copy(alpha = 0.65f), fontSize = fontSize.sp, style = TextStyle(shadow = textShadow()))
     }
 }
 

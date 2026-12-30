@@ -81,4 +81,9 @@ data class HomeUiState(
     val fromSnapshot: Boolean = false,
 ) {
     val hasMore: Boolean get() = page < pageCount
+    /** 实际排版：源强制 list 且用户未手动选时为 List，图标/弹窗/列表共用 */
+    val effectiveStyle: ListDisplayStyle get() {
+        val forced = sourceStyle.takeIf { !manualStyle } ?: return displayStyle
+        return if (forced.type.equals("list", true)) ListDisplayStyle.List else ListDisplayStyle.Grid
+    }
 }

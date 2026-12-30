@@ -396,7 +396,9 @@ internal fun DanmakuSearchSheet(
     val selectedApiIds = remember { mutableStateListOf<String>().also { it += DanmakuSearchMemory.selectedApiIds } }
     var keyword by remember { mutableStateOf(DanmakuSearchMemory.keyword) }
     var searching by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var customError by remember { mutableStateOf<String?>(null) }
+    var shellError by remember { mutableStateOf<String?>(null) }
+    var searchGeneration by remember { mutableStateOf(0) }
     var allResults by remember { mutableStateOf(DanmakuSearchMemory.results) }
     var availableSources by remember {
         mutableStateOf(DanmakuSearchMemory.results.map { it.source }.distinct().sorted())
@@ -437,6 +439,7 @@ internal fun DanmakuSearchSheet(
     // 换剧时上面的 remember(showKey) 已在重组中重绑清空记忆态，
     // 这里把本地状态同步回来：面板常驻组合时换剧也要清屏并预填新剧名
     LaunchedEffect(showKey) {
+        customError = null; shellError = null; searching = false; shellSearching = false; searchGeneration++
         keyword = DanmakuSearchMemory.keyword
         allResults = DanmakuSearchMemory.results
         availableSources = DanmakuSearchMemory.results.map { it.source }.distinct().sorted()
@@ -486,17 +489,20 @@ internal fun DanmakuSearchSheet(
         keyboard?.hide()
         if (shellTab) {
             shellSearching = true
-            errorMessage = null
+            shellError = null
+            val generation = ++searchGeneration
             scope.launch {
                 try {
-                    shellResults = ShellDanmakuApi.search(shellSource, word)
-                    if (shellResults.isEmpty()) errorMessage = "未找到相关结果"
+                    val results = ShellDanmakuApi.search(shellSource, word)
+                    if (generation != searchGeneration) return@launch
+                    shellResults = results
+                    if (results.isEmpty()) shellError = "未找到相关结果"
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    errorMessage = e.message ?: "搜索失败"
+                    if (generation == searchGeneration) shellError = e.message ?: "搜索失败"
                 } finally {
-                    shellSearching = false
+                    if (generation == searchGeneration) shellSearching = false
                 }
             }
             return
@@ -507,7 +513,8 @@ internal fun DanmakuSearchSheet(
             return
         }
         searching = true
-        errorMessage = null
+        customError = null
+        val generation = ++searchGeneration
         selectedItem = null
         episodes = null
         scope.launch {
@@ -519,16 +526,17 @@ internal fun DanmakuSearchSheet(
                         }
                     }.awaitAll().flatten()
                 }
+                if (generation != searchGeneration) return@launch
                 allResults = results
                 availableSources = results.map { it.source }.distinct().sorted()
                 selectedSource = availableSources.firstOrNull().orEmpty()
-                if (results.isEmpty()) errorMessage = "未找到相关结果"
+                if (results.isEmpty()) customError = "未找到相关结果"
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                errorMessage = e.message ?: "搜索失败"
+                if (generation == searchGeneration) customError = e.message ?: "搜索失败"
             } finally {
-                searching = false
+                if (generation == searchGeneration) searching = false
             }
         }
     }
@@ -882,7 +890,7 @@ internal fun DanmakuSearchSheet(
                         },
                     )
 
-                    errorMessage != null -> Column(
+                    shellError != null -> Column(
                         Modifier.fillMaxSize().padding(horizontal = 24.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -894,7 +902,7 @@ internal fun DanmakuSearchSheet(
                             modifier = Modifier.size(48.dp),
                         )
                         Spacer(Modifier.height(16.dp))
-                        Text(errorMessage.orEmpty(), fontSize = 14.sp, color = scheme.onSurfaceVariant)
+                        Text(shellError.orEmpty(), fontSize = 14.sp, color = scheme.onSurfaceVariant)
                     }
 
                     shellResults.isEmpty() -> Column(
@@ -946,7 +954,7 @@ internal fun DanmakuSearchSheet(
                     onPickEpisode = { loadEpisode(current, it) },
                 )
 
-                errorMessage != null -> Column(
+                customError != null -> Column(
                     Modifier.fillMaxSize().padding(horizontal = 24.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -958,7 +966,7 @@ internal fun DanmakuSearchSheet(
                         modifier = Modifier.size(48.dp),
                     )
                     Spacer(Modifier.height(16.dp))
-                    Text(errorMessage.orEmpty(), fontSize = 14.sp, color = scheme.onSurfaceVariant)
+                    Text(customError.orEmpty(), fontSize = 14.sp, color = scheme.onSurfaceVariant)
                 }
 
                 results.isEmpty() -> Column(

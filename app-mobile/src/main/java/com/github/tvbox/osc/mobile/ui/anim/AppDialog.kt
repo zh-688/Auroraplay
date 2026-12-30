@@ -425,7 +425,7 @@ fun AppAlertDialog(
                     if (icon != null || title != null || text != null) Spacer(Modifier.height(4.dp))
                     // 取消/确认仍右下排布；按钮最小触控高收 40dp（默认 48dp 把底部撑空，
                     // 与顶部留空明显不对称），40dp 仍是常用触控下限
-                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 44.dp) {
                         Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,

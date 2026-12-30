@@ -75,6 +75,24 @@ object AppBadge {
     val FontSize = AppType.Caption
 }
 
+/** chip 统一限宽：超长分类/筛选项截断，不占满整行 */
+object AppChip { val MaxWidth = 180.dp; val LongMaxWidth = 220.dp }
+
+/** 卡片外观统一 token：海报卡/列表卡共用数值 */
+object AppCard {
+    val PosterRadius = AppRadius.Sm
+    val ListRadius = AppRadius.Md
+    const val BadgeAlpha = 0.54f
+    const val GradientAlpha = 0.87f
+    val TitleGap = AppSpace.Xs
+    val ListPadding = AppSpace.Md
+    val CompactPadding = AppSpace.Sm
+    val FavoriteColor = androidx.compose.ui.graphics.Color(0xFFFF4D6D)
+}
+
+/** 宽屏断点统一档位 */
+object AppBreakpoint { const val Medium = 600; const val SettingsHub = 720; const val Expanded = 840; const val Large = 960; const val ExtraLarge = 1200 }
+
 /**
  * 数字等宽（tnum）：播放参数/时间/码率/流量/集号等跳动数字用，
  * 开关在主题与外观 → 字号与间距，默认开；关掉回字体默认数字宽度。

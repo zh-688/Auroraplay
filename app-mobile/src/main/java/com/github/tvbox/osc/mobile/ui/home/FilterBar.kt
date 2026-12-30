@@ -251,6 +251,8 @@ private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
     }
     Box(
         Modifier
+            .heightIn(min = 44.dp)
+            .widthIn(max = com.github.tvbox.osc.mobile.ui.theme.AppChip.MaxWidth)
             .clip(shape)
             .then(
                 if (!hasWallpaper && isLight) {

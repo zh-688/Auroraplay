@@ -69,21 +69,26 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
     var danmakuToast by remember { mutableStateOf(com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.danmakuToast) }
     var frameDanmaku by remember { mutableStateOf(DanmuHelper.useFrameEngine()) }
     var danmakuOn by remember { mutableStateOf(DanmuHelper.isOpen()) }
+    var showResetHub by remember { mutableStateOf(false) }
+    var showResetStyle by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = section != DanmakuSection.Hub) {
         section = DanmakuSection.Hub
     }
 
+    SettingsResetConfirm(showResetHub, "恢复默认弹幕", "恢复弹幕样式，并把弹幕提示重新打开；服务地址和集号规则不受影响。", { showResetHub = false }) {
+        state.reset(); danmakuToast = true
+        com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.danmakuToast = true
+        AppToast.show(context, "已恢复弹幕默认")
+    }
+    SettingsResetConfirm(showResetStyle, "恢复默认弹幕样式", "只恢复配色、色池、渐变、字体和描边。", { showResetStyle = false }) {
+        state.reset(); AppToast.show(context, "已恢复弹幕样式默认")
+    }
     when (section) {
         DanmakuSection.Hub -> SettingsPage(
             title = "弹幕",
             onBack = onBack,
             scrollState = hubScrollState,
-            actions = { SettingsTopAction("恢复默认", onClick = {
-                state.reset()
-                danmakuToast = true
-                com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.danmakuToast = true
-                AppToast.show(context, "已恢复弹幕默认")
-            }) },
+            actions = { SettingsTopAction("恢复默认", onClick = { showResetHub = true }) },
         ) {
             SettingsGroup("外观") {
                 SettingsRow(
@@ -171,7 +176,7 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
             title = "弹幕样式",
             onBack = { section = DanmakuSection.Hub },
             intro = "配色、色池、渐变、字体和描边；正在播放的弹幕下次重绘时生效，播放器弹幕面板里也能改。",
-            actions = { SettingsTopAction("恢复默认", onClick = { state.reset() }) },
+            actions = { SettingsTopAction("恢复默认", onClick = { showResetStyle = true }) },
         ) {
         SettingsGroup {
             SettingsBlock(divider = false) {

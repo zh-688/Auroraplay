@@ -748,6 +748,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
                     TextButton(onClick = {
                         showReset = false
                         ThemeState.reset()
+                        AppToast.show(context, "已恢复默认外观")
                     }) { Text("恢复", color = MaterialTheme.colorScheme.primary) }
                 },
                 dismissButton = { TextButton(onClick = { showReset = false }) { Text("取消") } },

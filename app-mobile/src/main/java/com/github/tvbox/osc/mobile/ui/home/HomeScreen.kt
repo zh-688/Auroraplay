@@ -236,7 +236,7 @@ fun HomeScreen(
 
     if (showStylePicker) {
         DisplayStyleSheet(
-            selected = state.displayStyle,
+            selected = state.effectiveStyle,
             // 不在这里关弹窗：点选立即换样式，退出动画播完由 onDismiss 关闭
             onPick = { style -> onSelectStyle(style) },
             onDismiss = { showStylePicker = false },
@@ -268,7 +268,7 @@ private fun HomeBody(
         CategoryBar(
             classes = state.classes,
             selectedTypeId = state.selectedTypeId,
-            displayStyle = state.displayStyle,
+            displayStyle = state.effectiveStyle,
             showFilters = state.showFilters,
             hasFilters = state.filters.isNotEmpty(),
             canGoBack = state.canGoBack,
@@ -357,12 +357,7 @@ internal fun HomeItemList(
     onScroll: (Boolean, Int) -> Unit,
 ) {
     // 站源在接口里声明了 style（rect/oval/list）时按它排版；用户手动切过就听用户的
-    val forced = state.sourceStyle.takeIf { !state.manualStyle }
-    val effectiveStyle = when {
-        forced == null -> state.displayStyle
-        forced.type.equals("list", true) -> ListDisplayStyle.List
-        else -> ListDisplayStyle.Grid
-    }
+    val effectiveStyle = state.effectiveStyle
     // 比例始终按源声明的走（手动切只换排版），条目自己带 style 时按条目
     val posterRatio = state.sourceStyle?.ratio?.takeIf { it > 0f } ?: POSTER_RATIO
     val oval = state.sourceStyle?.type.equals("oval", true)

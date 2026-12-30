@@ -203,6 +203,19 @@ fun SettingsTopAction(label: String, onClick: () -> Unit, enabled: Boolean = tru
     }
 }
 
+/** 恢复默认统一确认：同名操作一律先弹窗写明范围，确认后由调用方提示 */
+@Composable
+fun SettingsResetConfirm(visible: Boolean, title: String, message: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(message) },
+        confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text("恢复", color = MaterialTheme.colorScheme.primary) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
 /** 顶栏右侧的图标操作 */
 @Composable
 fun SettingsTopIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
@@ -220,7 +233,7 @@ internal val SettingsWideWidth = 1200.dp
 @Composable
 internal fun settingsWide(): Boolean {
     val layout = windowLayout()
-    return layout.widthDp >= 840 && (layout.landscape || layout.widthDp >= 960)
+    return layout.widthDp >= com.github.tvbox.osc.mobile.ui.theme.AppBreakpoint.Expanded && (layout.landscape || layout.widthDp >= com.github.tvbox.osc.mobile.ui.theme.AppBreakpoint.Large)
 }
 
 /**
@@ -430,7 +443,8 @@ fun SettingsGroupTitle(
                 modifier = Modifier
                     .clip(RoundedCornerShape(AppRadius.Sm))
                     .clickable(onClick = onAction)
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
             )
         }
     }
@@ -874,7 +888,7 @@ fun SettingsChip(
     val shape = RoundedCornerShape(AppRadius.Pill)
     Row(
         modifier
-            .heightIn(min = 36.dp)
+            .heightIn(min = 44.dp)
             .clip(shape)
             .background(if (selected) accent.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else settingsIdleFill())
             .border(
@@ -901,6 +915,7 @@ fun SettingsChip(
             color = if (selected) accent else scheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = com.github.tvbox.osc.mobile.ui.theme.AppChip.MaxWidth),
         )
     }
 }
@@ -941,7 +956,7 @@ fun SettingsSlider(
                 activeTickColor = Color.Transparent,
                 inactiveTickColor = settingsAccent().copy(alpha = 0.35f),
             ),
-            modifier = Modifier.height(36.dp),
+            modifier = Modifier.height(44.dp),
         )
     }
 }
