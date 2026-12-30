@@ -955,6 +955,16 @@ private fun BoxScope.CinemaTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             var searchOpen by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
+            val keyboard = LocalSoftwareKeyboardController.current
+            // 搜索展开状态只在顶栏里，父级原先只按“有关键词”拦截返回：
+            // 空关键词展开时返回直接落到根层切回首页，有关键词时也只是清空、输入框还开着。
+            // 这里按展开状态拦截（与设置搜索一致），返回一次收起并清空，停留在本页；
+            // 管理模式下搜索框不显示，不抢退出管理的返回。
+            BackHandler(enabled = searchOpen && showTools && !editing) {
+                searchOpen = false
+                onQuery("")
+                keyboard?.hide()
+            }
             val searchWidth by animateDpAsState(
                 if (searchOpen) (if (compact) 220.dp else 280.dp) else 44.dp,
                 AppMotion.spec(),

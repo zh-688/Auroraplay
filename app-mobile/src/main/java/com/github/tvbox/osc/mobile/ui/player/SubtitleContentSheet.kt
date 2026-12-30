@@ -2,6 +2,7 @@ package com.github.tvbox.osc.mobile.ui.player
 
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -89,6 +90,12 @@ internal fun RowScope.SubtitleContentHeaderActions(state: SubtitleContentState) 
             runCatching { searchFocus.requestFocus() }
             keyboard?.show()
         }
+    }
+    // 搜索展开时系统返回先收起搜索（与点清空钮一致），不整层关字幕面板/退详情；
+    // 本组件在面板内后注册，优先于面板与详情页的返回拦截。
+    BackHandler(enabled = state.searchExpanded) {
+        state.closeSearch()
+        keyboard?.hide()
     }
     if (state.searchExpanded) {
         OutlinedTextField(
