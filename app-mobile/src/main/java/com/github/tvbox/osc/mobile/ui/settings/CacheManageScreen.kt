@@ -141,6 +141,8 @@ private fun lookOf(kind: CacheKind): KindLook = when (kind) {
         "已缓存分片会删除，下次播放重新下载。")
     CacheKind.Home -> KindLook("首页快照", "冷启动先显示的分类和列表", Icons.Rounded.Bolt, Color(0xFF8B5CF6),
         "下次冷启动要等接口返回才显示首页。")
+    CacheKind.Detail -> KindLook("详情缓存", "详情页的简介、线路和选集（磁盘）", Icons.Rounded.Bolt, Color(0xFF14B8A6),
+        "下次进详情要重新请求，内存缓存不受影响。")
     CacheKind.Spider -> KindLook("爬虫包", "jar / py / js 源脚本", Icons.Rounded.Extension, Color(0xFFF59E0B),
         "源脚本会重新下载，首页随后重新加载。")
     CacheKind.Network -> KindLook("网络请求", "接口响应和内置网页缓存", Icons.Rounded.Public, Color(0xFF6366F1),
@@ -1271,6 +1273,8 @@ private fun HomeSnapshotPanel(ui: CacheUi) {
     var expireDays by remember { mutableStateOf(CachePrefs.snapshotExpireDays) }
     var detailCache by remember { mutableStateOf(CachePrefs.detailCache) }
     var detailCacheMin by remember { mutableStateOf(CachePrefs.detailCacheMin) }
+    var detailDiskCache by remember { mutableStateOf(CachePrefs.detailDiskCache) }
+    var detailDiskHours by remember { mutableStateOf(CachePrefs.detailDiskHours) }
     val home = ui.report?.of(CacheKind.Home)
     val stats = ui.stats
     val instant = stats?.homeInstantMs ?: -1L
@@ -1354,12 +1358,27 @@ private fun HomeSnapshotPanel(ui: CacheUi) {
             iconColor = SettingsTint.Teal,
             checked = detailCache,
             onCheckedChange = { detailCache = it; CachePrefs.detailCache = it },
-            divider = detailCache,
+            divider = true,
         )
         if (detailCache) {
-            SnapshotSettingRow("详情缓存时长", "超过重新请求详情", quietLabel(detailCacheMin),
+            SnapshotSettingRow("详情内存时长", "超过改读磁盘或重新请求", quietLabel(detailCacheMin),
                 CachePrefs.detailCacheMinOptions.map { it to quietLabel(it) }, detailCacheMin, "分钟", 1, 720,
-                onSelect = { detailCacheMin = it; CachePrefs.detailCacheMin = it }, divider = false)
+                onSelect = { detailCacheMin = it; CachePrefs.detailCacheMin = it })
+        }
+        SettingsSwitchRow(
+            title = "详情磁盘缓存",
+            subtitle = "详情存磁盘，关应用/重启后重进不联网；内存先、磁盘后，两层都开最快。" +
+                "播放链接过期时用详情页的刷新按钮重拿",
+            icon = Icons.Rounded.Bolt,
+            iconColor = SettingsTint.Teal,
+            checked = detailDiskCache,
+            onCheckedChange = { detailDiskCache = it; CachePrefs.detailDiskCache = it },
+            divider = detailDiskCache,
+        )
+        if (detailDiskCache) {
+            SnapshotSettingRow("详情磁盘时长", "超过重新请求详情", keepLabel(detailDiskHours),
+                CachePrefs.detailDiskHoursOptions.map { it to keepLabel(it) }, detailDiskHours, "小时", 1, 720,
+                onSelect = { detailDiskHours = it; CachePrefs.detailDiskHours = it }, divider = false)
         }
     }
 }

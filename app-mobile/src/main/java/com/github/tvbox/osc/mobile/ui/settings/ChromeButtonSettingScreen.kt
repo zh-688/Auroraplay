@@ -20,6 +20,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragIndicator
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -444,6 +447,8 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
  */
 @Composable
 fun DetailChromeButtonSettingScreen(onBack: () -> Unit) {
+    var pageOrder by remember { mutableStateOf(PlaybackPrefs.detailPageOrder()) }
+    var pageHiddenTick by remember { mutableIntStateOf(0) }
     var order by remember { mutableStateOf(PlaybackPrefs.detailChromeOrder()) }
     var hiddenTick by remember { mutableIntStateOf(0) }
     var draggingKey by remember { mutableStateOf<String?>(null) }
@@ -540,7 +545,7 @@ fun DetailChromeButtonSettingScreen(onBack: () -> Unit) {
         },
     ) {
         SettingsGroup(
-            title = "详情页（非全屏）",
+            title = "详情页播放器按钮",
             footer = "只影响详情页里的播放器；全屏按钮在「按钮显示与排序」里单独设置，两边互不影响。" +
                 "关掉的按钮不再显示，返回、标题、播放/暂停、进度条始终保留。" +
                 "按住右侧手柄上下拖动调顺序，拖到屏幕上下边缘会自动滚动，松手落位；" +
@@ -649,6 +654,70 @@ fun DetailChromeButtonSettingScreen(onBack: () -> Unit) {
                 }
                 if (index != order.lastIndex) SettingsDivider()
               }
+            }
+        }
+        SettingsGroup(
+            title = "详情页页面按钮",
+            footer = "详情页页签行右侧的按钮：刷新详情绕过缓存重新请求详情，刷新播放地址只重新解析当前集。" +
+                "关掉的不显示，用上下箭头调顺序。",
+        ) {
+            pageOrder.forEachIndexed { index, button ->
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        button.label,
+                        fontSize = AppType.Title,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = PlaybackPrefs.detailPageVisible(button).also { pageHiddenTick },
+                        onCheckedChange = {
+                            PlaybackPrefs.setDetailPageVisible(button, it)
+                            pageHiddenTick++
+                        },
+                        colors = settingsSwitchColors(),
+                    )
+                    IconButton(
+                        onClick = {
+                            val next = pageOrder.toMutableList()
+                            val item = next.removeAt(index)
+                            next.add(index - 1, item)
+                            pageOrder = next
+                            PlaybackPrefs.setDetailPageOrder(next)
+                        },
+                        enabled = index > 0,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.KeyboardArrowUp,
+                            contentDescription = "上移",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(AppIcon.Md),
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            val next = pageOrder.toMutableList()
+                            val item = next.removeAt(index)
+                            next.add(index + 1, item)
+                            pageOrder = next
+                            PlaybackPrefs.setDetailPageOrder(next)
+                        },
+                        enabled = index < pageOrder.lastIndex,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "下移",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(AppIcon.Md),
+                        )
+                    }
+                }
+                if (index != pageOrder.lastIndex) SettingsDivider()
             }
         }
     }

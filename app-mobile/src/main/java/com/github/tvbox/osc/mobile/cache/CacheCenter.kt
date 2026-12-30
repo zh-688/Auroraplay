@@ -2,6 +2,7 @@ package com.github.tvbox.osc.mobile.cache
 
 import android.content.Context
 import android.os.StatFs
+import com.github.tvbox.osc.mobile.data.DetailDiskCache
 import com.github.tvbox.osc.mobile.data.HomeSnapshotStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -9,7 +10,7 @@ import java.io.File
 
 /** 存储页里的一类缓存。受保护的是用户数据，不进「全部清理」，只在对应页面里管理 */
 enum class CacheKind(val protected: Boolean = false) {
-    Image, Video, Home, Spider, Network, Temp,
+    Image, Video, Home, Detail, Spider, Network, Temp,
     Wallpaper(protected = true),
 }
 
@@ -97,6 +98,7 @@ object CacheCenter {
         }.getOrNull() ?: -1
 
         val (homeBytes, homeItems, homeStale) = HomeSnapshotStore.usage(SNAPSHOT_STALE_MS)
+        val (detailBytes, detailItems) = DetailDiskCache.usage()
 
         val stat = runCatching { StatFs(filesDir.absolutePath) }.getOrNull()
         CacheReport(
@@ -104,6 +106,7 @@ object CacheCenter {
                 CacheCategory(CacheKind.Image, imageBytes, imageItems, 0L),
                 CacheCategory(CacheKind.Video, video, -1, 0L),
                 CacheCategory(CacheKind.Home, homeBytes, homeItems, homeStale),
+                CacheCategory(CacheKind.Detail, detailBytes, detailItems, 0L),
                 CacheCategory(CacheKind.Spider, spider, -1, 0L),
                 CacheCategory(CacheKind.Network, network, -1, 0L),
                 CacheCategory(CacheKind.Temp, temp, tempItems, tempReclaimable),
@@ -131,6 +134,11 @@ object CacheCenter {
                     CacheKind.Home -> {
                         val before = HomeSnapshotStore.usage(0L).first
                         HomeSnapshotStore.clear()
+                        before
+                    }
+                    CacheKind.Detail -> {
+                        val before = DetailDiskCache.usage().first
+                        DetailDiskCache.clear()
                         before
                     }
                     CacheKind.Spider -> {

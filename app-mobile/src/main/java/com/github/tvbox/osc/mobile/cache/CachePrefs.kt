@@ -11,6 +11,7 @@ import java.io.File
 object KpCacheDirs {
     fun root(context: Context): File = File(context.noBackupFilesDir, "kp_cache")
     fun home(context: Context): File = File(root(context), "home")
+    fun detail(context: Context): File = File(root(context), "detail")
 }
 
 /** 缓存策略。频繁读的值在内存里留一份，Hawk 每次读都要反序列化。 */
@@ -28,6 +29,8 @@ object CachePrefs {
     private const val KEY_SNAPSHOT_EXPIRE_DAYS = "kp_cache_snapshot_expire_days"
     private const val KEY_DETAIL_CACHE = "kp_cache_detail_memory"
     private const val KEY_DETAIL_CACHE_MIN = "kp_cache_detail_memory_min"
+    private const val KEY_DETAIL_DISK_CACHE = "kp_cache_detail_disk"
+    private const val KEY_DETAIL_DISK_HOURS = "kp_cache_detail_disk_hours"
     private const val KEY_AUTO_MAINTAIN = "kp_cache_auto_maintain"
     private const val KEY_LAST_MAINTAIN = "kp_cache_last_maintain"
     private const val KEY_LAST_CLEAN = "kp_cache_last_clean"
@@ -48,6 +51,8 @@ object CachePrefs {
     val snapshotExpireDaysOptions = listOf(7, 14, 30, 90)
     /** 详情内存缓存时长档位（分钟）；默认 10，播放链接带签名不宜太久 */
     val detailCacheMinOptions = listOf(1, 3, 5, 10, 30, 60)
+    /** 详情磁盘缓存时长档位（小时）；默认 24，重启还在，过期链接靠详情页刷新按钮兜底 */
+    val detailDiskHoursOptions = listOf(1, 6, 12, 24, 72, 168)
 
     @Volatile private var homeInstantCache: Boolean? = null
 
@@ -92,6 +97,18 @@ object CachePrefs {
         set(value) { Hawk.put(KEY_DETAIL_CACHE_MIN, value.coerceIn(1, 720)) }
 
     val detailCacheMs: Long get() = detailCacheMin * 60_000L
+
+    /** 详情磁盘缓存开关，默认开：内存没命中再读磁盘，关应用/重启后仍在 */
+    var detailDiskCache: Boolean
+        get() = read(KEY_DETAIL_DISK_CACHE, true)
+        set(value) { Hawk.put(KEY_DETAIL_DISK_CACHE, value) }
+
+    /** 详情磁盘缓存时长（小时），超过重新请求详情 */
+    var detailDiskHours: Int
+        get() = read(KEY_DETAIL_DISK_HOURS, 24).coerceIn(1, 720)
+        set(value) { Hawk.put(KEY_DETAIL_DISK_HOURS, value.coerceIn(1, 720)) }
+
+    val detailDiskMs: Long get() = detailDiskHours * 3_600_000L
 
     var imageCacheMb: Int
         get() = read(KEY_IMAGE_MB, 512).coerceIn(64, 4096)

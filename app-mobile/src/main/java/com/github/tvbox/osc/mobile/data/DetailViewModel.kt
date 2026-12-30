@@ -128,12 +128,46 @@ class DetailViewModel : ViewModel() {
         val last = lastRequest
         if (_state.value.sources.isEmpty() && last != null) {
             _state.update { it.copy(phase = LoadPhase.Loading, message = "", detailLoading = true) }
-            fetch(last.first, last.second, last.third)
+            fetch(last.first, last.second, last.third, forceRefresh = true)
             return
         }
         val info = _state.value.info ?: return
         _state.update { it.copy(detailLoading = true, message = "") }
-        fetch(info.sourceKey, info.id, info.sourceName)
+        fetch(info.sourceKey, info.id, info.sourceName, forceRefresh = true)
+    }
+
+    /**
+     * 刷新详情：绕过内存/磁盘缓存重新请求详情（简介/线路/选集全换新），
+     * 成功后覆盖两层缓存。正在播的不中断，线路/集按名称尽量恢复选中态。
+     */
+    fun refreshDetail() {
+        val info = _state.value.info
+        val last = lastRequest
+        _state.update { it.copy(detailLoading = true, message = "") }
+        when {
+            info != null -> fetch(info.sourceKey, info.id, info.sourceName, forceRefresh = true)
+            last != null -> fetch(last.first, last.second, last.third, forceRefresh = true)
+            else -> _state.update { it.copy(detailLoading = false) }
+        }
+    }
+
+    /**
+     * 刷新播放地址：不拿详情，只对当前线路当前集重新解析播放地址
+     * （链接过期时用这个更快）；同集换址播放器保留当前进度。
+     */
+    fun refreshPlayAddress() {
+        val current = _state.value
+        val episodeIndex = when {
+            current.playingEpisodeIndex >= 0 &&
+                current.sourceIndex == current.playingSourceIndex -> current.playingEpisodeIndex
+            current.episodeIndex >= 0 -> current.episodeIndex
+            else -> -1
+        }
+        if (episodeIndex < 0 || current.currentSource?.episodes?.getOrNull(episodeIndex) == null) {
+            _state.update { it.copy(message = "先选一集再刷新播放地址") }
+            return
+        }
+        play(episodeIndex, current.inlinePlay?.autoplay ?: true)
     }
 
     /** 最近一次详情请求参数（sourceKey, vodId, sourceName），失败重试用 */
@@ -149,7 +183,25 @@ class DetailViewModel : ViewModel() {
         resumeFlag: String? = null,
         resumeIndex: Int = -1,
         requestedAutoplay: Boolean? = null,
+        forceRefresh: Boolean = false,
     ) {
+        // 刷新详情时记住当前线路/集（按 flag 与集名），新数据回来恢复选中态，不打断正在播的
+        val preserve = if (openingItem == null && _state.value.sources.isNotEmpty()) {
+            val cur = _state.value
+            Triple(
+                cur.currentSource?.flag,
+                cur.currentSource?.episodes?.getOrNull(
+                    if (cur.playingEpisodeIndex >= 0 && cur.sourceIndex == cur.playingSourceIndex) {
+                        cur.playingEpisodeIndex
+                    } else {
+                        cur.episodeIndex
+                    },
+                )?.name,
+                cur.playingSourceIndex >= 0 && cur.sourceIndex == cur.playingSourceIndex,
+            )
+        } else {
+            null
+        }
         val historyApi = RoomDataManger.currentHistoryApi()
         val requestId = ++detailRequestId
         detailJob?.cancel()
@@ -188,34 +240,67 @@ class DetailViewModel : ViewModel() {
             try {
                 xyz.doikki.videoplayer.player.StartupTiming.mark(xyz.doikki.videoplayer.player.StartupTiming.Stage.DETAIL_REQ)
                 android.util.Log.i("MobileVodClick", "detail-request=start source=$sourceKey id=$vodId")
-                // 详情内存缓存：普通进详情（openingItem 非空）才读，失败重试绕过缓存强制换新；
-                // push:// 推送地址不缓存。开关关掉时顺手清掉已存的。
+                // 详情缓存两层：内存先、磁盘后，普通进详情才读；
+                // 刷新详情/失败重试（forceRefresh）绕过两层强制换新，成功后覆盖两层。
+                // push:// 推送地址不缓存。某层开关关掉时顺手清掉该层已存的。
                 val cacheKey = "$historyApi|$sourceKey|$vodId"
                 val cacheable = openingItem != null && !vodId.startsWith("push://")
                 if (!CachePrefs.detailCache) detailCache.clear()
-                val cached = if (cacheable && CachePrefs.detailCache) {
+                if (!CachePrefs.detailDiskCache) {
+                    withContext(Dispatchers.IO) { DetailDiskCache.clear() }
+                }
+                val memoryHit = if (cacheable && !forceRefresh && CachePrefs.detailCache) {
                     detailCache[cacheKey]?.takeIf { System.currentTimeMillis() - it.at < CachePrefs.detailCacheMs }
                         .also { if (it == null) detailCache.remove(cacheKey) }
                 } else null
+                val diskHit = if (memoryHit == null && cacheable && !forceRefresh && CachePrefs.detailDiskCache) {
+                    withContext(Dispatchers.IO) { DetailDiskCache.read(cacheKey, CachePrefs.detailDiskMs) }
+                } else null
+                if (requestId != detailRequestId) return@launch
                 val video: Movie.Video?
                 val detailNotice: String?
                 val xmlSourceKey: String?
-                if (cached != null) {
-                    android.util.Log.i("MobileVodClick", "detail-request=cache-hit source=$sourceKey id=$vodId")
-                    video = cached.video
-                    detailNotice = cached.notice
-                    xmlSourceKey = cached.xmlSourceKey
-                } else {
-                    val source = SourceViewModel().apply { setResolvePushDetails(false) }
-                    val xml = source.detailResult.request { withContext(Dispatchers.IO) { source.getDetail(sourceKey, vodId) } }
-                    if (requestId != detailRequestId) return@launch
-                    video = xml?.movie?.videoList?.firstOrNull()
-                    // 壳层提示：HTTP 源在详情里用 msg 带回错误或通知（TV DetailActivity 同判据）
-                    detailNotice = xml?.msg?.trim().orEmpty()
-                        .takeIf { it.isNotEmpty() && it != "数据列表" }
-                    xmlSourceKey = xml?.sourceKey
-                    if (video != null && CachePrefs.detailCache && !vodId.startsWith("push://")) {
-                        detailCache[cacheKey] = DetailCacheEntry(video, detailNotice, xmlSourceKey, System.currentTimeMillis())
+                when {
+                    memoryHit != null -> {
+                        android.util.Log.i("MobileVodClick", "detail-request=cache-hit source=$sourceKey id=$vodId")
+                        video = memoryHit.video
+                        detailNotice = memoryHit.notice
+                        xmlSourceKey = memoryHit.xmlSourceKey
+                    }
+                    diskHit != null -> {
+                        android.util.Log.i("MobileVodClick", "detail-request=disk-cache-hit source=$sourceKey id=$vodId")
+                        video = diskHit.video
+                        detailNotice = diskHit.notice
+                        xmlSourceKey = diskHit.xmlSourceKey
+                        // 磁盘命中顺手回填内存，下次进详情走内存
+                        if (CachePrefs.detailCache) {
+                            detailCache[cacheKey] = DetailCacheEntry(
+                                diskHit.video, diskHit.notice, diskHit.xmlSourceKey, diskHit.at,
+                            )
+                        }
+                    }
+                    else -> {
+                        val source = SourceViewModel().apply { setResolvePushDetails(false) }
+                        val xml = source.detailResult.request { withContext(Dispatchers.IO) { source.getDetail(sourceKey, vodId) } }
+                        if (requestId != detailRequestId) return@launch
+                        video = xml?.movie?.videoList?.firstOrNull()
+                        // 壳层提示：HTTP 源在详情里用 msg 带回错误或通知（TV DetailActivity 同判据）
+                        detailNotice = xml?.msg?.trim().orEmpty()
+                            .takeIf { it.isNotEmpty() && it != "数据列表" }
+                        xmlSourceKey = xml?.sourceKey
+                        if (video != null && !vodId.startsWith("push://")) {
+                            if (CachePrefs.detailCache) {
+                                detailCache[cacheKey] = DetailCacheEntry(
+                                    video, detailNotice, xmlSourceKey, System.currentTimeMillis(),
+                                )
+                            }
+                            if (CachePrefs.detailDiskCache) {
+                                val toStore = video
+                                withContext(Dispatchers.IO) {
+                                    DetailDiskCache.write(cacheKey, toStore, detailNotice, xmlSourceKey)
+                                }
+                            }
+                        }
                     }
                 }
                 xyz.doikki.videoplayer.player.StartupTiming.mark(xyz.doikki.videoplayer.player.StartupTiming.Stage.DETAIL_RESP)
@@ -276,12 +361,22 @@ class DetailViewModel : ViewModel() {
                     HistoryResume(historyApi, it).target(playSources)
                 }
                 val fallback = playSources.indexOfFirst { it.flag == resumeFlag }
-                val resumeSource = target?.first ?: fallback.coerceAtLeast(0)
+                val preservedSource = preserve?.first?.let { flag ->
+                    playSources.indexOfFirst { it.flag == flag }.takeIf { it >= 0 }
+                }
+                val resumeSource = preservedSource ?: target?.first ?: fallback.coerceAtLeast(0)
                 val episodes = playSources.getOrNull(resumeSource)?.episodes.orEmpty()
-                val startEpisode = target?.second
+                val preservedEpisode = preserve?.second?.let { name ->
+                    episodes.indexOfFirst { it.name == name }.takeIf { it >= 0 }
+                }
+                val startEpisode = preservedEpisode ?: target?.second
                     ?: resumeIndex.takeIf { record == null && fallback >= 0 && it in episodes.indices }
                     ?: if (episodes.isEmpty()) -1 else 0
-                pendingResumePosition = if (target != null && record != null) record.playPosition.coerceAtLeast(0L) else 0L
+                pendingResumePosition = if (preserve == null && target != null && record != null) {
+                    record.playPosition.coerceAtLeast(0L)
+                } else {
+                    0L
+                }
                 pendingResumeEpisode = if (pendingResumePosition > 0) startEpisode else -1
                 pendingResumeSource = resumeSource
                 _state.update {
@@ -308,7 +403,18 @@ class DetailViewModel : ViewModel() {
                         sources = playSources,
                         sourceIndex = resumeSource,
                         // 选中态只代表已经实际交给播放器的线路/集；自动播放成功后由 play() 写入。
-                        episodeIndex = -1,
+                        // 刷新详情时恢复刷新前的选中集，正在播的不中断。
+                        episodeIndex = if (preserve != null) startEpisode else -1,
+                        playingSourceIndex = if (preserve?.third == true && preservedEpisode != null) {
+                            resumeSource
+                        } else {
+                            it.playingSourceIndex
+                        },
+                        playingEpisodeIndex = if (preserve?.third == true && preservedEpisode != null) {
+                            preservedEpisode
+                        } else {
+                            it.playingEpisodeIndex
+                        },
                     )
                 }
                 loadLinkedDisplayDetail(resumeSource)
@@ -317,7 +423,7 @@ class DetailViewModel : ViewModel() {
                 onReady?.invoke()
                 // 进页面直接放第一集（关掉「自动播放」就只选中这一集、铺封面等用户点）；
                 // 图文详情不自动起播，正文视频由文章页预置首帧
-                if (_state.value.info?.article == null && startEpisode >= 0) {
+                if (preserve == null && _state.value.info?.article == null && startEpisode >= 0) {
                     if (record != null && target == null && resumeIndex >= 0) {
                         _state.update { it.copy(episodeIndex = -1) }
                         onError?.invoke("上次播放的线路或剧集已变更，请重新选集")

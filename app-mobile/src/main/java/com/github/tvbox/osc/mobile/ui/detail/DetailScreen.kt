@@ -98,6 +98,8 @@ import androidx.compose.material.icons.rounded.Source
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -233,6 +235,10 @@ fun DetailScreen(
     onOpenVodLink: (VodLinkSpan) -> Unit = {},
     isFavorite: Boolean = false,
     onToggleFavorite: () -> Unit = {},
+    /** 刷新详情：绕过缓存重新请求详情 */
+    onRefreshDetail: () -> Unit = {},
+    /** 刷新播放地址：只重新解析当前集播放地址，不拿详情 */
+    onRefreshPlay: () -> Unit = {},
     /** 播放控制直接收集源状态，后台不依赖页面的生命周期收集与重组。 */
     playbackState: StateFlow<DetailUiState>? = null,
 ) {
@@ -601,6 +607,10 @@ fun DetailScreen(
                     onDanmakuSearch = { playerSheet = PlayerSheet.DanmakuSearch },
                     isFavorite = isFavorite,
                     onToggleFavorite = onToggleFavorite,
+                    detailLoading = state.detailLoading,
+                    resolving = state.resolving,
+                    onRefreshDetail = onRefreshDetail,
+                    onRefreshPlay = onRefreshPlay,
                 )
 
             androidx.compose.material3.MaterialTheme(
@@ -1112,6 +1122,12 @@ private fun DetailTabRow(
     onDanmakuSearch: () -> Unit,
     isFavorite: Boolean = false,
     onToggleFavorite: () -> Unit = {},
+    detailLoading: Boolean = false,
+    resolving: Boolean = false,
+    /** 刷新详情：绕过缓存重新请求详情 */
+    onRefreshDetail: () -> Unit = {},
+    /** 刷新播放地址：只重新解析当前集播放地址，不拿详情 */
+    onRefreshPlay: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -1160,36 +1176,90 @@ private fun DetailTabRow(
                 }
             }
         }
-        // 详情页 bar：弹幕搜索在左，弹幕开关在右（dm_on/dm_off 字体图标）。
+        // 详情页 bar 右侧页面按钮：刷新详情/刷新播放地址/弹幕搜索/弹幕开关/收藏，
+        // 显隐与顺序在设置 → 播放设置 → 详情页按钮里调。
         // 图标中心对齐页签文字中心（36dp 行），而不是整个 44dp bar
         Box(Modifier.height(36.dp)) {
             Row(
                 Modifier.fillMaxHeight(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onDanmakuSearch, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        Icons.Rounded.ManageSearch,
-                        contentDescription = "弹幕搜索",
-                        tint = if (immersive) Color.White.copy(alpha = 0.8f) else scheme.onSurfaceVariant,
-                        modifier = Modifier.size(AppIcon.Md),
-                    )
-                }
-                IconButton(onClick = onToggleDanmaku, modifier = Modifier.size(36.dp)) {
-                    if (danmakuOn) {
-                        DmOnIcon(iconSize = 22.dp, tint = if (immersive) Color.White else scheme.primary, label = "关闭弹幕")
-                    } else {
-                        DmOffIcon(iconSize = 22.dp, tint = if (immersive) Color.White.copy(alpha = 0.8f) else scheme.onSurfaceVariant, label = "开启弹幕")
+                val iconTint = if (immersive) Color.White.copy(alpha = 0.8f) else scheme.onSurfaceVariant
+                com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.detailPageButtons().forEach { button ->
+                    when (button) {
+                        com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.DetailPageButton.REFRESH_DETAIL ->
+                            IconButton(
+                                onClick = onRefreshDetail,
+                                enabled = !detailLoading,
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                if (detailLoading) {
+                                    CircularProgressIndicator(
+                                        color = scheme.primary,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Rounded.Refresh,
+                                        contentDescription = "刷新详情",
+                                        tint = iconTint,
+                                        modifier = Modifier.size(AppIcon.Md),
+                                    )
+                                }
+                            }
+                        com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.DetailPageButton.REFRESH_PLAY ->
+                            IconButton(
+                                onClick = onRefreshPlay,
+                                enabled = !resolving,
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                if (resolving) {
+                                    CircularProgressIndicator(
+                                        color = scheme.primary,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Rounded.RestartAlt,
+                                        contentDescription = "刷新播放地址",
+                                        tint = iconTint,
+                                        modifier = Modifier.size(AppIcon.Md),
+                                    )
+                                }
+                            }
+                        com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.DetailPageButton.DANMAKU_SEARCH ->
+                            IconButton(onClick = onDanmakuSearch, modifier = Modifier.size(36.dp)) {
+                                Icon(
+                                    Icons.Rounded.ManageSearch,
+                                    contentDescription = "弹幕搜索",
+                                    tint = iconTint,
+                                    modifier = Modifier.size(AppIcon.Md),
+                                )
+                            }
+                        com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.DetailPageButton.DANMAKU_TOGGLE ->
+                            IconButton(onClick = onToggleDanmaku, modifier = Modifier.size(36.dp)) {
+                                if (danmakuOn) {
+                                    DmOnIcon(iconSize = 22.dp, tint = if (immersive) Color.White else scheme.primary, label = "关闭弹幕")
+                                } else {
+                                    DmOffIcon(iconSize = 22.dp, tint = iconTint, label = "开启弹幕")
+                                }
+                            }
+                        com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.DetailPageButton.FAVORITE ->
+                            IconButton(onClick = onToggleFavorite, modifier = Modifier.size(44.dp)) {
+                                Icon(
+                                    if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                    contentDescription = if (isFavorite) "取消收藏" else "收藏",
+                                    tint = if (isFavorite) {
+                                        com.github.tvbox.osc.mobile.ui.theme.AppCard.FavoriteColor
+                                    } else {
+                                        scheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(AppIcon.Md),
+                                )
+                            }
                     }
-                }
-                // 弹幕开关右侧是收藏星标，已收藏时用 error 色
-                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(44.dp)) {
-                    Icon(
-                        if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = if (isFavorite) "取消收藏" else "收藏",
-                        tint = if (isFavorite) com.github.tvbox.osc.mobile.ui.theme.AppCard.FavoriteColor else scheme.onSurfaceVariant,
-                        modifier = Modifier.size(AppIcon.Md),
-                    )
                 }
             }
         }

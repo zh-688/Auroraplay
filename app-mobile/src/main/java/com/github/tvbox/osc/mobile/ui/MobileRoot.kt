@@ -1026,6 +1026,8 @@ fun MobileRoot() {
                     onToggleSummary = detailVm::toggleSummary,
                     isFavorite = detailState.isFavorite,
                     onToggleFavorite = detailVm::toggleFavorite,
+                    onRefreshDetail = detailVm::refreshDetail,
+                    onRefreshPlay = detailVm::refreshPlayAddress,
                     onOpenVodLink = ::openVodLink,
                 )
             }

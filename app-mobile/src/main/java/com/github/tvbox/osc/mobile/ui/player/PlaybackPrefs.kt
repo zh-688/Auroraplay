@@ -43,6 +43,8 @@ object PlaybackPrefs {
     private const val KEY_CHROME_PARAMS_MARGIN_DP = "mobile_chrome_params_margin_dp"
     private const val KEY_DETAIL_CHROME_HIDDEN = "mobile_detail_chrome_hidden"
     private const val KEY_DETAIL_CHROME_ORDER = "mobile_detail_chrome_order"
+    private const val KEY_DETAIL_PAGE_HIDDEN = "mobile_detail_page_hidden"
+    private const val KEY_DETAIL_PAGE_ORDER = "mobile_detail_page_order"
     private const val KEY_PARAMS_ON = "mobile_params_osd_on"
     // 旧版单套键：详情/全屏分开后只作两套的初始播种来源，不再写入
     private const val KEY_PARAMS_SHOWN = "mobile_params_osd_shown"
@@ -293,6 +295,54 @@ object PlaybackPrefs {
     /** 详情页同一行/同一菜单里的按钮按详情顺序排 */
     fun detailChromeOrdered(buttons: List<ChromeButton>): List<ChromeButton> =
         buttons.sortedBy { detailChromeOrderState.value.indexOf(it) }
+
+    /**
+     * 详情页页签行右侧的页面按钮（不是播放器按钮）：刷新详情、刷新播放地址、
+     * 弹幕搜索、弹幕开关、收藏。显隐与顺序在「详情页按钮」设置页里调。
+     */
+    enum class DetailPageButton(val key: String, val label: String) {
+        REFRESH_DETAIL("refresh_detail", "刷新详情"),
+        REFRESH_PLAY("refresh_play", "刷新播放地址"),
+        DANMAKU_SEARCH("danmaku_search", "弹幕搜索"),
+        DANMAKU_TOGGLE("danmaku_toggle", "弹幕开关"),
+        FAVORITE("favorite", "收藏"),
+    }
+
+    private val detailPageHiddenState = mutableStateOf(
+        Hawk.get(KEY_DETAIL_PAGE_HIDDEN, "").split(",").filter { it.isNotBlank() }.toSet()
+    )
+
+    fun detailPageVisible(button: DetailPageButton): Boolean =
+        button.key !in detailPageHiddenState.value
+
+    fun setDetailPageVisible(button: DetailPageButton, visible: Boolean) {
+        val next = if (visible) {
+            detailPageHiddenState.value - button.key
+        } else {
+            detailPageHiddenState.value + button.key
+        }
+        detailPageHiddenState.value = next
+        Hawk.put(KEY_DETAIL_PAGE_HIDDEN, next.joinToString(","))
+    }
+
+    private val detailPageOrderState = mutableStateOf(
+        Hawk.get(KEY_DETAIL_PAGE_ORDER, "").split(",").mapNotNull { key ->
+            DetailPageButton.entries.firstOrNull { it.key == key }
+        }.let { saved -> saved + DetailPageButton.entries.filter { it !in saved } }
+    )
+
+    /** 详情页页面按钮的当前顺序（设置页排序用） */
+    fun detailPageOrder(): List<DetailPageButton> = detailPageOrderState.value
+
+    fun setDetailPageOrder(order: List<DetailPageButton>) {
+        val full = order + DetailPageButton.entries.filter { it !in order }
+        detailPageOrderState.value = full
+        Hawk.put(KEY_DETAIL_PAGE_ORDER, full.joinToString(",") { it.key })
+    }
+
+    /** 详情页页签行按用户顺序排、只留显示的 */
+    fun detailPageButtons(): List<DetailPageButton> =
+        detailPageOrderState.value.filter { detailPageVisible(it) }
 
     // 旧存档里左上区（tl）已删除：解析不到就丢弃，该按钮回自己的默认区
     private val chromeZonesState = mutableStateOf(
@@ -724,7 +774,7 @@ object PlaybackPrefs {
             KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL,
             // 集号匹配总开关回默认开；自定义集号规则不在播放设置重置范围，不删
             HawkKeys.EPISODE_MATCH, KEY_CHROME_HIDDEN, KEY_CHROME_ORDER, KEY_CHROME_ZONES, KEY_CHROME_TEXT_LABELS,
-            KEY_DETAIL_CHROME_HIDDEN, KEY_DETAIL_CHROME_ORDER,
+            KEY_DETAIL_CHROME_HIDDEN, KEY_DETAIL_CHROME_ORDER, KEY_DETAIL_PAGE_HIDDEN, KEY_DETAIL_PAGE_ORDER,
             KEY_CHROME_CENTER_DP, KEY_CHROME_TITLE_MARGIN_DP, KEY_CHROME_OPTION_MARGIN_DP,
             KEY_CHROME_BATTERY_MARGIN_DP, KEY_CHROME_PARAMS_MARGIN_DP,
             KEY_PARAMS_ON, KEY_PARAMS_SHOWN, KEY_PARAMS_ORDER, KEY_PARAMS_POSITION, KEY_PARAMS_DECODE_MODE_MIGRATED, KEY_PARAMS_TRAFFIC_MIGRATED, KEY_OSD_POSITION, KEY_OSD_ITEM_POSITIONS,
@@ -744,6 +794,8 @@ object PlaybackPrefs {
         chromeZonesState.value = emptyMap()
         detailChromeHiddenState.value = emptySet()
         detailChromeOrderState.value = detailChromeButtons
+        detailPageHiddenState.value = emptySet()
+        detailPageOrderState.value = DetailPageButton.entries
         paramsOnState.value = true
         // 两套都回默认：行开关/排序/位置回出厂，字号回旧共用字号播种值
         // （屏显字号 OSD_FONT 本身不在播放设置重置范围内，与分开前一致）
