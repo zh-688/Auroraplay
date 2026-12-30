@@ -29,15 +29,36 @@ object LibraryDisplayPrefs {
     var ambient: Boolean
         get() = Hawk.get(HawkKeys.LIBRARY_AMBIENT, true)
         set(value) { Hawk.put(HawkKeys.LIBRARY_AMBIENT, value) }
-    /** 海报墙横版海报（16:9 居中裁切），默认竖版 */
-    var landscapePoster: Boolean
-        get() = Hawk.get(HawkKeys.LIBRARY_LANDSCAPE_POSTER, false)
-        set(value) { Hawk.put(HawkKeys.LIBRARY_LANDSCAPE_POSTER, value) }
+    /**
+     * 海报墙比例三档，默认竖版。新键存档位序号；旧横版开关只作迁移来源
+     * （新键没写过时，旧开关开 = 横版），写入时两键同步，旧备份恢复也不丢。
+     */
+    var posterRatio: LibraryPosterRatio
+        get() {
+            val stored = Hawk.get(HawkKeys.LIBRARY_POSTER_RATIO, -1)
+            if (stored in LibraryPosterRatio.entries.indices) return LibraryPosterRatio.entries[stored]
+            return if (Hawk.get(HawkKeys.LIBRARY_LANDSCAPE_POSTER, false)) {
+                LibraryPosterRatio.Landscape
+            } else {
+                LibraryPosterRatio.Portrait
+            }
+        }
+        set(value) {
+            Hawk.put(HawkKeys.LIBRARY_POSTER_RATIO, value.ordinal)
+            Hawk.put(HawkKeys.LIBRARY_LANDSCAPE_POSTER, value == LibraryPosterRatio.Landscape)
+        }
 
     fun summary(): String {
         val on = listOf(hero, heroAuto, shelf, stats, ambient).count { it }
         return if (on == 5) "全部开启" else "已开启 $on/5"
     }
+}
+
+/** 海报墙比例：竖版 0.75 / 1.49（JAV 封面常用）/ 横版 16:9，居中裁切不拉伸 */
+enum class LibraryPosterRatio(val ratio: Float, val label: String) {
+    Portrait(0.75f, "竖版"),
+    Wide149(1.49f, "1.49"),
+    Landscape(16f / 9f, "横版"),
 }
 
 /** 设置 → 历史与收藏：大海报等版式功能逐个开关 */
@@ -64,12 +85,16 @@ fun LibrarySettingScreen(onBack: () -> Unit) {
                 onCheckedChange = { LibraryDisplayPrefs.heroAuto = it; tick++ },
                 enabled = LibraryDisplayPrefs.hero,
             )
-            SettingsSwitchRow(
-                title = "横版海报",
-                subtitle = "海报墙改成 16:9 横版，居中裁切不拉伸，列数随之减少",
-                checked = LibraryDisplayPrefs.landscapePoster.also { tick },
-                onCheckedChange = { LibraryDisplayPrefs.landscapePoster = it; tick++ },
-            )
+            SettingsBlock(
+                title = "海报比例",
+                hint = "海报墙的宽高比，居中裁切不拉伸，比例越宽列数越少；历史页顶栏按钮也可切换",
+            ) {
+                SettingsChoices(
+                    LibraryPosterRatio.entries.map { it to it.label },
+                    LibraryDisplayPrefs.posterRatio.also { tick },
+                    { LibraryDisplayPrefs.posterRatio = it; tick++ },
+                )
+            }
             SettingsSwitchRow(
                 title = "横向货架",
                 subtitle = "历史的「继续观看」宽卡、收藏的「片库」站源合集",
