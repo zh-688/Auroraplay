@@ -10,6 +10,7 @@ import com.github.tvbox.osc.cache.CacheManager
 import com.github.tvbox.osc.data.AppDataManager
 import com.github.tvbox.osc.mobile.BuildConfig
 import com.github.tvbox.osc.mobile.ui.local.LocalConfigImporter
+import com.github.tvbox.osc.util.HawkGsonConverter
 import com.github.tvbox.osc.util.LocalConfigSources
 import com.orhanobut.hawk.Hawk
 import java.io.File
@@ -576,7 +577,7 @@ internal class BackupStore(
                 }.toSet() + setOf("Hawk2", "crypto.KEY_256", "audio_track_prefs")
             }, { name -> app.getSharedPreferences(name, Context.MODE_PRIVATE) }, app.filesDir,
                 File(Environment.getExternalStorageDirectory(), LocalConfigSources.SCRIPT_DIRECTORY), {
-                    Hawk.init(app).build()
+                    Hawk.init(app).setConverter(HawkGsonConverter()).build()
                 },
                 localConfigsDir = app.getExternalFilesDir(null)?.let { File(it, LOCAL_CONFIG_GROUP) },
                 snapshotLinkedPackages = { target -> runBlocking { LocalConfigImporter(app).snapshotLinkedPackages(target) } })

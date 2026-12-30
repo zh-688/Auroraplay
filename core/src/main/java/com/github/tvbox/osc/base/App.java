@@ -10,6 +10,7 @@ import com.github.tvbox.osc.server.ControlManager;
 import com.github.tvbox.osc.util.AppManager;
 import com.github.tvbox.osc.util.DiagnosticLogger;
 import com.github.tvbox.osc.util.HawkConfig;
+import com.github.tvbox.osc.util.HawkGsonConverter;
 import com.github.tvbox.osc.util.OkGoHelper;
 import com.orhanobut.hawk.Hawk;
 import com.github.catvod.crawler.JsLoader;
@@ -56,7 +57,8 @@ public class App extends Application {
 
     private void initParams() {
         // Hawk
-        Hawk.init(this).build();
+        // 自带转换器与 Gson 2.11+ 不兼容（集合读回全空），换 HawkGsonConverter
+        Hawk.init(this).setConverter(new HawkGsonConverter()).build();
         Hawk.put(HawkConfig.DEBUG_OPEN, false);
         if (!Hawk.contains(HawkConfig.PLAY_TYPE)) {
             Hawk.put(HawkConfig.PLAY_TYPE, 2);
