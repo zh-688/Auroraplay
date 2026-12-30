@@ -3,7 +3,6 @@ package com.github.tvbox.osc.mobile.data
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.invokeOnCancellation
 import kotlinx.coroutines.isActive
 import okhttp3.Call
 import okhttp3.Response
@@ -20,7 +19,9 @@ internal suspend fun <T> Call.executeCancellable(block: (Response) -> T): T {
         cancel()
         throw CancellationException("call cancelled before execute")
     }
-    val handle = context[Job]?.invokeOnCancellation { cancel() }
+    val handle = context[Job]?.invokeOnCompletion { cause ->
+        if (cause is CancellationException) cancel()
+    }
     try {
         return execute().use(block)
     } catch (e: IOException) {
