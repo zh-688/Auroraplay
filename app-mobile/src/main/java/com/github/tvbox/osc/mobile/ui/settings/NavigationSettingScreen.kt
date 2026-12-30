@@ -140,7 +140,7 @@ private fun navSectionValue(section: NavSection, c: NavigationConfig, items: Lis
         NavSection.ICONS -> c.labels.label
         NavSection.GLASS -> c.material.label
         NavSection.COLORS -> c.colorMode.label
-        NavSection.ACTIONS -> c.motion.label
+        NavSection.ACTIONS -> c.motion.millis?.let { c.motion.labelWithTime } ?: (c.motion.label + " " + ThemeState.config.value.motion.pageMillis + "ms")
         NavSection.SAVED -> "$presetCount 套"
         NavSection.STARTUP -> when (c.startupKey) { "" -> "跟随原设置"; "last" -> "上次主页面"; else -> items.firstOrNull { it.key == c.startupKey }?.label ?: "首页" }
     }

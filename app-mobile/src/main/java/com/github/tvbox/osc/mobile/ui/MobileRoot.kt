@@ -14,7 +14,6 @@ import com.github.tvbox.osc.mobile.ui.navigation.navigationBarHeight
 import com.github.tvbox.osc.mobile.ui.theme.NavPosition
 import com.github.tvbox.osc.mobile.ui.theme.NavLayout
 import com.github.tvbox.osc.mobile.ui.theme.NavQuickAction
-import com.github.tvbox.osc.mobile.ui.theme.NavMotion
 import com.github.tvbox.osc.mobile.ui.theme.MotionScene
 import com.github.tvbox.osc.mobile.ui.theme.MotionSpeed
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
@@ -1309,13 +1308,8 @@ fun MobileRoot() {
         }
 
         if (customNav && showNav) {
-            val visibilityDuration = if (LocalThemeConfig.current.motion == MotionSpeed.OFF) 0 else when (navigationConfig.motion) {
-                NavMotion.OFF -> 0
-                NavMotion.SOFT -> 360
-                NavMotion.STANDARD -> 260
-                NavMotion.LIVELY -> 180
-                NavMotion.FOLLOW -> AppMotion.Duration
-            }
+            val visibilityDuration = if (LocalThemeConfig.current.motion == MotionSpeed.OFF) 0
+                else navigationConfig.motion.millis ?: AppMotion.Duration
             AnimatedVisibility(
                 visible = !navScrolledAway || page != Page.Tabs,
                 modifier = Modifier.align(if (shellLandscape) {

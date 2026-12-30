@@ -127,7 +127,8 @@ internal fun NavigationInteractionPanel(c: NavigationConfig) {
         subtitle = "系统或全局关闭动画时，导航栏也停止动态效果；全局关闭触感时，导航触感同步关闭。",
         onReset = { changeNav { it.copy(motion = d.motion, haptics = d.haptics, animateIcons = d.animateIcons) } },
     ) {
-        NavChoices("切换动画", NavMotion.entries.map { it to it.label }, c.motion, { v -> changeNav { it.copy(motion = v) } }, divider = true)
+        NavChoices("切换动画", NavMotion.entries.map { it to it.labelWithTime }, c.motion, { v -> changeNav { it.copy(motion = v) } },
+            hint = "跟随全局 = 界面切换速度的页面时长，当前 " + ThemeState.config.value.motion.labelWithTime, divider = true)
         SettingsSwitchRow("图标轻微缩放", c.animateIcons, { v -> changeNav { it.copy(animateIcons = v) } },
             subtitle = "选中时轻微放大图标")
         SettingsSwitchRow("导航触感反馈", c.haptics, { v -> changeNav { it.copy(haptics = v) } }, divider = false)

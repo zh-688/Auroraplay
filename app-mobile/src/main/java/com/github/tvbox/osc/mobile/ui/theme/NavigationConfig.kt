@@ -8,7 +8,13 @@ enum class NavIndicator(val label: String) { LENS("滑动镜片"), PILL("胶囊"
 enum class NavPosition(val label: String) { AUTO("自动适配"), BOTTOM("始终底部"), SIDE("宽屏侧栏") }
 enum class NavAlignment(val label: String) { CENTER("居中"), START("靠左"), END("靠右") }
 enum class NavColorMode(val label: String) { THEME("跟随主题"), WALLPAPER("跟随壁纸"), CUSTOM("自定义") }
-enum class NavMotion(val label: String) { FOLLOW("跟随全局"), OFF("关闭"), SOFT("轻柔"), STANDARD("标准"), LIVELY("活泼") }
+enum class NavMotion(val label: String, val millis: Int?) {
+    FOLLOW("跟随全局", null), OFF("关闭", 0), SOFT("轻柔", 360), STANDARD("标准", 260), LIVELY("活泼", 180)
+    ;
+
+    /** 设置里带具体时间显示；跟随全局的实际时长由界面切换速度决定，单独标 */
+    val labelWithTime: String get() = millis?.let { "$label ${it}ms" } ?: label
+}
 enum class NavQuickAction(val label: String) { SEARCH("搜索"), HISTORY("历史"), FAVORITES("收藏") }
 
 data class NavGlass(

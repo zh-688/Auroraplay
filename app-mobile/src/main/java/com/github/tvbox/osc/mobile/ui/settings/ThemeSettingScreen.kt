@@ -211,7 +211,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
                     title = "字号与间距",
                     icon = Icons.Rounded.TextFields,
                     iconColor = SettingsTint.Teal,
-                    subtitle = "字体" + config.fontScalePercent + "% · 圆角" + config.corner.label +
+                    subtitle = "字体" + config.fontScalePercent + "% · 圆角" + config.corner.labelWithFactor +
                         " · 详情标题" + detailTitleSize + "sp",
                     onClick = { section = ThemeSection.Layout },
                 )
@@ -219,7 +219,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
                     title = "动效与反馈",
                     icon = Icons.Rounded.Gesture,
                     iconColor = SettingsTint.Orange,
-                    subtitle = "速度" + config.motion.label + " · 触感" + (if (config.haptics) "开" else "关"),
+                    subtitle = "速度" + config.motion.labelWithTime + " · 触感" + (if (config.haptics) "开" else "关"),
                     onClick = { section = ThemeSection.Motion },
                     divider = false,
                 )
@@ -368,7 +368,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
                 title = "圆角档位",
                 hint = if (config.navigation.enabled) "海报、搜索/历史/收藏与设置分组卡片；导航圆角已独立设置" else "海报、搜索/历史/收藏、设置分组卡片和底部导航栏",
             ) {
-                SettingsChoices(CornerStyle.entries.map { it to it.label }, config.corner, { corner ->
+                SettingsChoices(CornerStyle.entries.map { it to it.labelWithFactor }, config.corner, { corner ->
                     ThemeState.update { it.copy(corner = corner) }
                 })
             }
@@ -434,10 +434,16 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
             onBack = { section = ThemeSection.Hub },
         ) {
         SettingsGroup("动效与反馈", footer = "各场景可单独选动画，点开一次选完；速度关掉时全部无动画。") {
-            SettingsBlock(title = "界面切换速度", hint = "页面、面板和标签页的切换速度") {
-                SettingsChoices(MotionSpeed.entries.map { it to it.label }, config.motion, { speed ->
-                    ThemeState.update { it.copy(motion = speed) }
-                })
+            SettingsBlock(
+                title = "界面切换速度",
+                hint = "选项后是页面/弹窗时长；微交互与底弹层按同一倍率缩放（标准档 160/360ms），详情系统转场基准 450ms",
+            ) {
+                SettingsChoices(
+                    MotionSpeed.entries.map { it to it.labelWithTime }, config.motion, { speed ->
+                        ThemeState.update { it.copy(motion = speed) }
+                    },
+                    columns = 2,
+                )
             }
             MotionScene.entries.forEach { scene ->
                 SettingsRow(

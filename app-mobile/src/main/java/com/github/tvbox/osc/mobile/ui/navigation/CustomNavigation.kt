@@ -213,13 +213,7 @@ fun SharedNavigationBar(
     val haptics = LocalHapticFeedback.current
     val systemMotion = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
     val animate = theme.motion != MotionSpeed.OFF && config.motion != NavMotion.OFF && systemMotion > 0f
-    val duration = when (config.motion) {
-        NavMotion.OFF -> 0
-        NavMotion.SOFT -> 360
-        NavMotion.LIVELY -> 180
-        NavMotion.STANDARD -> 260
-        NavMotion.FOLLOW -> (260 * theme.motion.factor).toInt()
-    }
+    val duration = config.motion.millis ?: (260 * theme.motion.factor).toInt()
     val context = LocalContext.current
     val available = remember(items, config.order, config.hidden, config.optionalItems, config.itemOverrides, context) {
         val positions = config.order.withIndex().associate { it.value to it.index }

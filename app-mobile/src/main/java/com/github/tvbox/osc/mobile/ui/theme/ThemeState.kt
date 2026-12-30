@@ -34,6 +34,10 @@ enum class CornerStyle(val label: String, val factor: Float) {
     SQUARE("紧凑", 0.5f),
     STANDARD("标准", 1f),
     ROUND("圆润", 1.5f),
+    ;
+
+    /** 设置里带具体倍率显示，如「紧凑 ×0.5」 */
+    val labelWithFactor: String get() = label + " ×" + factor.toString().removeSuffix(".0")
 }
 
 /** 界面切换动画速度：按倍率缩放 AppMotion 时长，关闭 = 0 */
@@ -42,22 +46,27 @@ enum class MotionSpeed(val label: String, val factor: Float) {
     FAST("快速", 0.6f),
     NORMAL("标准", 1f),
     RELAXED("舒缓", 1.4f),
+    ;
+
+    /** 页面/弹窗中档时长（基准 260ms × 倍率），设置里标具体时间用 */
+    val pageMillis: Int get() = (260 * factor).toInt()
+    val labelWithTime: String get() = "$label ${pageMillis}ms"
 }
 
 /** 分场景页面转场样式；弹窗里一次列全，时长仍由 [MotionSpeed] 缩放 */
 enum class SceneMotion(val label: String, val hint: String) {
-    SYSTEM("系统", "系统默认转场，轻移加淡入"),
-    SLIDE("滑动", "整页左右滑动"),
-    FADE("纯淡入", "只淡入淡出，不位移"),
-    SCALE_FADE("缩放淡入", "轻微缩放加淡入淡出"),
-    OFF("关闭", "直接切换，无动画"),
+    SYSTEM("系统", "系统默认转场，轻移加淡入，基准 450ms"),
+    SLIDE("滑动", "整页左右滑动，基准 260ms"),
+    FADE("纯淡入", "只淡入淡出，不位移，基准 260ms"),
+    SCALE_FADE("缩放淡入", "轻微缩放加淡入淡出，基准 260ms"),
+    OFF("关闭", "直接切换，无动画，0ms"),
 }
 
 /** 居中弹窗进出样式；底弹层恒为上滑减速，关=全部直接出现/消失 */
 enum class DialogMotion(val label: String, val hint: String) {
-    SCALE_FADE("淡入放大", "淡入并从 96% 放大落位"),
-    FADE("纯淡入", "只淡入淡出，不缩放"),
-    OFF("关闭", "弹窗与底弹层直接出现/消失"),
+    SCALE_FADE("淡入放大", "淡入并从 96% 放大落位，基准 260ms"),
+    FADE("纯淡入", "只淡入淡出，不缩放，基准 260ms"),
+    OFF("关闭", "弹窗与底弹层直接出现/消失，0ms"),
 }
 
 /** 徽标/角标样式：高度/字号/内边距统一，只换外形 */
