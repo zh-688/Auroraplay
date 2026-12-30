@@ -3,6 +3,7 @@ package com.github.tvbox.osc.mobile.data
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.invokeOnCancellation
 import kotlinx.coroutines.isActive
 import okhttp3.Call
 import okhttp3.Response
