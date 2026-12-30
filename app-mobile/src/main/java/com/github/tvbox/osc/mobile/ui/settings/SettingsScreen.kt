@@ -84,7 +84,7 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.hasValidWallpaper
 import java.io.File
 import kotlinx.coroutines.launch
 
-/** 设置页：大标题 + 分组列表（内容源 / 播放 / 外观与布局 / 服务与存储 / 其他） */
+/** 设置页：一级只留常用入口（内容与播放 / 外观与布局 / 数据与维护 / 其他），次级项收进枢纽页，搜索仍可直达每一项 */
 @Composable
 fun SettingsScreen(
     onEditApi: () -> Unit,
@@ -116,6 +116,9 @@ fun SettingsScreen(
     var showResetAll by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var searchExpanded by remember { mutableStateOf(false) }
+    // 一级合并后的枢纽页：主题与壁纸 / 导航与入口 / 备份与存储 / 关于
+    var hub by remember { mutableStateOf<String?>(null) }
+    androidx.activity.compose.BackHandler(enabled = hub != null) { hub = null }
     val searchFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -130,7 +133,7 @@ fun SettingsScreen(
     val twoColumns = layout.widthDp >= 720
     val settingsScroll = rememberScrollState()
     com.github.tvbox.osc.mobile.ui.adaptive.NavigationScrollToTop(settingsScroll)
-    Column(
+    if (hub == null) Column(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
@@ -263,6 +266,10 @@ fun SettingsScreen(
                 Triple("本地备份", "备份 恢复 导出 导入", onLocalBackup),
                 Triple("存储与缓存", "存储 缓存 首页秒开 快照 清理", onCacheManage),
                 Triple("日志与诊断", "日志 诊断 崩溃 排查", onLogSettings),
+                Triple("主题与壁纸", "外观 主题 壁纸", { hub = "appearance"; Unit }),
+                Triple("导航与入口", "导航 入口 启动 快捷", { hub = "navigation"; Unit }),
+                Triple("备份与存储", "备份 存储 缓存", { hub = "data"; Unit }),
+                Triple("免责声明", "免责 使用须知", { showDisclaimer = true; Unit }),
             ).filter { q in it.first || q in it.second }
             SettingsGroup("搜索结果") {
                 if (entries.isEmpty()) {
@@ -276,13 +283,8 @@ fun SettingsScreen(
         }
 
         val contentGroups: @Composable () -> Unit = {
-            SettingsGroup("内容源") {
-                SettingsRow(icon = Icons.Rounded.Link, iconColor = SettingsTint.Blue, title = "接口配置", value = "接口 · 自定义站源", onClick = onEditApi,
-                    divider = false,
-                )
-            }
-
-            SettingsGroup("播放") {
+            SettingsGroup("内容与播放") {
+                SettingsRow(icon = Icons.Rounded.Link, iconColor = SettingsTint.Blue, title = "接口配置", value = "接口 · 自定义站源", onClick = onEditApi)
                 SettingsRow(icon = Icons.Rounded.SmartDisplay, iconColor = SettingsTint.Green, title = "播放设置", value = playbackSubtitle(), onClick = onPlaybackSetting)
                 SettingsRow(icon = Icons.Rounded.Subtitles, iconColor = SettingsTint.Pink, title = "字幕",
                     value = subtitleSubtitle(),
@@ -297,37 +299,20 @@ fun SettingsScreen(
         }
         val otherGroups: @Composable () -> Unit = {
             SettingsGroup("外观与布局") {
-                SettingsRow(icon = Icons.Rounded.Palette, iconColor = SettingsTint.Purple, title = "主题", value = themeSubtitle(themeConfig), onClick = onThemeSetting)
-                SettingsRow(icon = Icons.Rounded.Wallpaper, iconColor = SettingsTint.Indigo, title = "壁纸", value = wallpaperSubtitle(wallpaperState), onClick = onWallpaperSetting)
-                SettingsRow(icon = Icons.Rounded.ViewWeek, iconColor = SettingsTint.Teal, title = "底部导航栏",
-                    value = if (themeConfig.navigation.enabled) {
-                        "${themeConfig.navigation.layout.label} · ${themeConfig.navigation.material.label}"
-                    } else {
-                        "跟随主题"
-                    },
-                    onClick = onNavigationSetting,
-                )
-                SettingsRow(icon = Icons.Rounded.Home, iconColor = SettingsTint.Cyan, title = "首页快捷入口",
-                    value = com.github.tvbox.osc.mobile.data.HomeTopBarPrefs.summary(), onClick = onHomeTopSetting)
-                SettingsRow(icon = Icons.Rounded.PlayArrow, iconColor = SettingsTint.Orange, title = "启动页面",
-                    value = when (themeConfig.navigation.startupKey) {
-                        "" -> "跟随原设置"
-                        "last" -> "上次主页面"
-                        else -> "指定页面"
-                    }, onClick = onStartupSetting)
+                SettingsRow(icon = Icons.Rounded.Palette, iconColor = SettingsTint.Purple, title = "主题与壁纸",
+                    value = themeSubtitle(themeConfig) + " · 壁纸" + wallpaperSubtitle(wallpaperState),
+                    onClick = { hub = "appearance"; Unit })
+                SettingsRow(icon = Icons.Rounded.ViewWeek, iconColor = SettingsTint.Teal, title = "导航与入口",
+                    value = "底栏 · 快捷入口 · 启动页面", onClick = { hub = "navigation"; Unit })
                 SettingsRow(icon = Icons.Rounded.History, iconColor = SettingsTint.Cyan, title = "历史与收藏",
                     value = LibraryDisplayPrefs.summary(), onClick = onLibrarySetting,
                     divider = false,
                 )
             }
 
-            SettingsGroup("服务与存储") {
-                SettingsRow(icon = Icons.Rounded.Backup, iconColor = SettingsTint.Blue, title = "本地备份",
-                    value = "备份 · 恢复", onClick = onLocalBackup)
-                SettingsRow(icon = Icons.Rounded.CleaningServices, iconColor = SettingsTint.Teal, title = "存储与缓存",
-                    value = cacheSize ?: "计算中…",
-                    onClick = onCacheManage,
-                )
+            SettingsGroup("数据与维护") {
+                SettingsRow(icon = Icons.Rounded.Backup, iconColor = SettingsTint.Blue, title = "备份与存储",
+                    value = "备份 · 缓存 " + (cacheSize ?: "计算中…"), onClick = { hub = "data"; Unit })
                 SettingsRow(icon = Icons.Rounded.BugReport, iconColor = SettingsTint.Red, title = "日志与诊断",
                     value = "崩溃日志 · 问题排查",
                     onClick = onLogSettings,
@@ -339,10 +324,9 @@ fun SettingsScreen(
             SettingsGroup("其他") {
                 SettingsRow(icon = Icons.Rounded.RestartAlt, iconColor = SettingsTint.Red, title = "恢复全部设置默认",
                     value = "播放 · 字幕 · 弹幕 · 主题", onClick = { showResetAll = true })
-                SettingsRow(icon = Icons.Rounded.Gavel, iconColor = SettingsTint.Brown, title = "免责声明", value = "使用须知", onClick = { showDisclaimer = true })
                 SettingsRow(icon = Icons.Rounded.Info, iconColor = SettingsTint.Blue, title = "关于拾光",
-                    value = "v${versionName(context)}",
-                    onClick = onAbout,
+                    value = "v${versionName(context)} · 免责声明",
+                    onClick = { hub = "about" },
                     divider = false,
                 )
             }
@@ -364,6 +348,53 @@ fun SettingsScreen(
         }
     }
 
+    when (hub) {
+        "appearance" -> SettingsPage(title = "主题与壁纸", onBack = { hub = null }) {
+            SettingsGroup("外观") {
+                SettingsRow(icon = Icons.Rounded.Palette, iconColor = SettingsTint.Purple, title = "主题", value = themeSubtitle(themeConfig), onClick = onThemeSetting)
+                SettingsRow(icon = Icons.Rounded.Wallpaper, iconColor = SettingsTint.Indigo, title = "壁纸", value = wallpaperSubtitle(wallpaperState), onClick = onWallpaperSetting, divider = false)
+            }
+        }
+        "navigation" -> SettingsPage(title = "导航与入口", onBack = { hub = null }) {
+            SettingsGroup("导航与入口") {
+                SettingsRow(icon = Icons.Rounded.ViewWeek, iconColor = SettingsTint.Teal, title = "底部导航栏",
+                    value = if (themeConfig.navigation.enabled) {
+                        "${themeConfig.navigation.layout.label} · ${themeConfig.navigation.material.label}"
+                    } else {
+                        "跟随主题"
+                    },
+                    onClick = onNavigationSetting,
+                )
+                SettingsRow(icon = Icons.Rounded.Home, iconColor = SettingsTint.Cyan, title = "首页快捷入口",
+                    value = com.github.tvbox.osc.mobile.data.HomeTopBarPrefs.summary(), onClick = onHomeTopSetting)
+                SettingsRow(icon = Icons.Rounded.PlayArrow, iconColor = SettingsTint.Orange, title = "启动页面",
+                    value = when (themeConfig.navigation.startupKey) {
+                        "" -> "跟随原设置"
+                        "last" -> "上次主页面"
+                        else -> "指定页面"
+                    }, onClick = onStartupSetting, divider = false)
+            }
+        }
+        "data" -> SettingsPage(title = "备份与存储", onBack = { hub = null }) {
+            SettingsGroup("数据") {
+                SettingsRow(icon = Icons.Rounded.Backup, iconColor = SettingsTint.Blue, title = "本地备份",
+                    value = "备份 · 恢复", onClick = onLocalBackup)
+                SettingsRow(icon = Icons.Rounded.CleaningServices, iconColor = SettingsTint.Teal, title = "存储与缓存",
+                    value = cacheSize ?: "计算中…",
+                    onClick = onCacheManage,
+                    divider = false,
+                )
+            }
+        }
+        "about" -> SettingsPage(title = "关于拾光", onBack = { hub = null }) {
+            SettingsGroup("关于") {
+                SettingsRow(icon = Icons.Rounded.Info, iconColor = SettingsTint.Blue, title = "关于拾光",
+                    value = "v${versionName(context)}", onClick = onAbout)
+                SettingsRow(icon = Icons.Rounded.Gavel, iconColor = SettingsTint.Brown, title = "免责声明", value = "使用须知",
+                    onClick = { showDisclaimer = true }, divider = false)
+            }
+        }
+    }
     DisclaimerDialog(visible = showDisclaimer, onDismiss = { showDisclaimer = false })
     if (showResetAll) {
         AlertDialog(
