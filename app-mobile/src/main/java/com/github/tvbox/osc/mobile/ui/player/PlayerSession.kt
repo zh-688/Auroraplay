@@ -444,6 +444,10 @@ class PlayerSession(context: Context) {
     /** 当前流量是否计费（移动数据），同一会话只提示一次 */
     private var meteredHinted = false
 
+    /** 弹幕时延，毫秒；正值提前，负值延后 */
+    var danmakuOffsetMs by mutableLongStateOf(Hawk.get<Long>(HawkKeys.DANMAKU_OFFSET, 0L))
+        private set
+
     init {
         WatchTimeStore.initialize(appContext)
         EventBus.getDefault().register(this)
@@ -1296,14 +1300,10 @@ class PlayerSession(context: Context) {
         )
     }
 
-    /** 弹幕时延，毫秒；正值提前，负值延后 */
-    var danmakuOffsetMs by mutableLongStateOf(Hawk.get<Long>(HawkKeys.DANMAKU_OFFSET, 0L))
-        private set
-
     fun setDanmakuOffset(ms: Long) {
         danmakuOffsetMs = ms.coerceIn(-7_200_000L, 7_200_000L)
         Hawk.put(HawkKeys.DANMAKU_OFFSET, danmakuOffsetMs)
-danmuController?.setTimeOffset(danmakuOffsetMs)
+        danmuController?.setTimeOffset(danmakuOffsetMs)
         message = if (danmakuOffsetMs == 0L) "弹幕时延已重置" else "弹幕时延：${formatDanmakuOffset(danmakuOffsetMs)}"
     }
 
