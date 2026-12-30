@@ -693,7 +693,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                 onDismissRequest = { showReset = false },
                 containerColor = scheme.surface,
                 title = { Text("恢复默认播放设置", color = scheme.onSurface) },
-                text = { Text("渲染方式、内核、画中画、手势等选项都会恢复默认。", color = scheme.onSurfaceVariant) },
+                text = { Text("只恢复本页的渲染方式、内核、画中画、手势等选项；字幕、弹幕、主题不受影响。", color = scheme.onSurfaceVariant) },
                 confirmButton = {
                     TextButton(onClick = {
                         showReset = false

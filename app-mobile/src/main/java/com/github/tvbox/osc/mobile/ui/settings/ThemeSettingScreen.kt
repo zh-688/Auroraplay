@@ -144,7 +144,7 @@ private enum class ThemeSection { Hub, Appearance, Color, Layout, Motion, HomeTo
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ThemeSettingScreen(onBack: () -> Unit) {
+fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -165,11 +165,11 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
     val buttonScale by UiAlphaPrefs.buttonScale.collectAsStateWithLifecycle()
     var showReset by remember { mutableStateOf(false) }
 
-    var section by remember { mutableStateOf(ThemeSection.Hub) }
+    var section by remember { mutableStateOf(if (startAtHomeTop) ThemeSection.HomeTop else ThemeSection.Hub) }
     // 枢纽页滚动位置上提到这一层：进二级页再返回不回顶部（同播放设置）
     val hubScrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     androidx.activity.compose.BackHandler(enabled = section != ThemeSection.Hub) {
-        section = ThemeSection.Hub
+        if (startAtHomeTop && section == ThemeSection.HomeTop) onBack() else section = ThemeSection.Hub
     }
     val accentLabel = if (dynamicOn) "壁纸取色" else AccentPresets.nameOf(config.accent) ?: config.accent.toHexColor()
     when (section) {
@@ -214,13 +214,6 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                     subtitle = "字体" + config.fontScalePercent + "% · 圆角" + config.corner.label +
                         " · 详情标题" + detailTitleSize + "sp",
                     onClick = { section = ThemeSection.Layout },
-                )
-                SettingsRow(
-                    title = "首页快捷入口",
-                    icon = Icons.Rounded.Home,
-                    iconColor = SettingsTint.Cyan,
-                    subtitle = HomeTopBarPrefs.summary(),
-                    onClick = { section = ThemeSection.HomeTop },
                 )
                 SettingsRow(
                     title = "动效与反馈",
@@ -494,7 +487,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
 
         ThemeSection.HomeTop -> SettingsPage(
             title = "首页快捷入口",
-            onBack = { section = ThemeSection.Hub },
+            onBack = { if (startAtHomeTop) onBack() else section = ThemeSection.Hub },
         ) {
         SettingsGroup(
             "按钮",
@@ -750,7 +743,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
                 visible = showReset,
                 onDismissRequest = { showReset = false },
                 title = { Text("恢复默认外观") },
-                text = { Text("强调色、深浅模式和界面选项都会恢复默认，最近自定义的颜色会保留。") },
+                text = { Text("只恢复本页的强调色、深浅模式和界面选项；壁纸、底部导航栏、首页快捷入口不受影响，最近自定义的颜色会保留。") },
                 confirmButton = {
                     TextButton(onClick = {
                         showReset = false

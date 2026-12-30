@@ -184,14 +184,14 @@ private class Tab private constructor(
     }
 }
 
-private enum class Page { Tabs, Detail, ApiList, ThemeSetting, NavigationSetting, DanmakuSetting, SubtitleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, DetailChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, LibrarySetting, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder, CustomSources }
+private enum class Page { Tabs, Detail, ApiList, ThemeSetting, NavigationSetting, DanmakuSetting, SubtitleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, DetailChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, LibrarySetting, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder, CustomSources, HomeTopSetting, StartupSetting }
 
 /** 设置子页面：进出走「设置页」场景动画（接口配置也从设置进） */
 private val settingsPages = setOf(
     Page.ApiList, Page.CustomSources, Page.ThemeSetting, Page.NavigationSetting,
     Page.DanmakuSetting, Page.SubtitleSetting, Page.PlaybackSetting, Page.EpisodeRuleSetting,
     Page.ChromeButtonSetting, Page.DetailChromeButtonSetting, Page.PlaybackParamsSetting, Page.WallpaperSetting, Page.LibrarySetting,
-    Page.WallpaperLibrary, Page.CacheManage, Page.LogSettings,
+    Page.WallpaperLibrary, Page.CacheManage, Page.LogSettings, Page.HomeTopSetting, Page.StartupSetting,
     Page.LocalBackup,
 )
 
@@ -653,7 +653,7 @@ fun MobileRoot() {
                 navForward = false
                 page = customSourcesOrigin
             }
-            page == Page.ApiList ||
+            page == Page.ApiList || page == Page.HomeTopSetting || page == Page.StartupSetting ||
                 page == Page.WallpaperSetting || page == Page.ThemeSetting || page == Page.DanmakuSetting || page == Page.SubtitleSetting || page == Page.PlaybackSetting ||
                 page == Page.LibrarySetting || page == Page.CacheManage || page == Page.LogSettings || page == Page.LocalBackup ||
                 page == Page.Search || page == Page.Favorite || page == Page.History -> {
@@ -971,6 +971,14 @@ fun MobileRoot() {
                                     navForward = true
                                     page = Page.LogSettings
                                 },
+                                onHomeTopSetting = {
+                                    navForward = true
+                                    page = Page.HomeTopSetting
+                                },
+                                onStartupSetting = {
+                                    navForward = true
+                                    page = Page.StartupSetting
+                                },
                             )
 
                         }
@@ -1057,6 +1065,21 @@ fun MobileRoot() {
                 com.github.tvbox.osc.mobile.ui.settings.NavigationSettingScreen(
                     items = navigationItems,
                     onBack = { navForward = false; page = Page.Tabs },
+                )
+            }
+
+            Page.HomeTopSetting -> Box(Modifier.fillMaxSize()) {
+                com.github.tvbox.osc.mobile.ui.settings.ThemeSettingScreen(
+                    onBack = { navForward = false; page = Page.Tabs },
+                    startAtHomeTop = true,
+                )
+            }
+
+            Page.StartupSetting -> Box(Modifier.fillMaxSize()) {
+                com.github.tvbox.osc.mobile.ui.settings.NavigationSettingScreen(
+                    items = navigationItems,
+                    onBack = { navForward = false; page = Page.Tabs },
+                    startAtStartup = true,
                 )
             }
 

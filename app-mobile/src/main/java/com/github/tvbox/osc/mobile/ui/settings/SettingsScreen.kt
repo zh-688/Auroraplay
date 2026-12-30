@@ -38,6 +38,11 @@ import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.ViewWeek
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -78,6 +83,8 @@ fun SettingsScreen(
     onCacheManage: () -> Unit = {},
     onLogSettings: () -> Unit = {},
     onLocalBackup: () -> Unit = {},
+    onHomeTopSetting: () -> Unit = {},
+    onStartupSetting: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -89,6 +96,8 @@ fun SettingsScreen(
         .collectAsStateWithLifecycle()
     var cacheSize by remember { mutableStateOf<String?>(null) }
     var showDisclaimer by remember { mutableStateOf(false) }
+    var showResetAll by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         // 和「存储与缓存」页同一份统计（同样的目录归类、同样的单位换算），两边数字对得上
@@ -128,6 +137,43 @@ fun SettingsScreen(
             modifier = Modifier.padding(top = 4.dp),
         )
 
+        // 设置内搜索：输入关键词列出对应入口，点一下直达；不输入时不占地方
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            singleLine = true,
+            placeholder = { Text("搜索设置，如：字幕、壁纸、启动") },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+        )
+        if (searchQuery.isNotBlank()) {
+            val q = searchQuery.trim()
+            val entries = listOf(
+                Triple("接口配置", "接口 站源 自定义站源", onEditApi),
+                Triple("播放设置", "播放 内核 缓冲 手势 画中画 倍速", onPlaybackSetting),
+                Triple("字幕", "字幕 在线字幕 描边 字号", onSubtitleSetting),
+                Triple("弹幕", "弹幕 弹幕样式 弹幕服务 logvar 集号", onDanmakuStyleSetting),
+                Triple("主题", "主题 配色 深色 字号 间距 动效 透明度", onThemeSetting),
+                Triple("壁纸", "壁纸 背景", onWallpaperSetting),
+                Triple("底部导航栏", "导航 底栏 胶囊", onNavigationSetting),
+                Triple("首页快捷入口", "首页 快捷入口 搜索按钮 历史 收藏按钮", onHomeTopSetting),
+                Triple("启动页面", "启动 打开应用 首页 上次页面", onStartupSetting),
+                Triple("历史与收藏", "历史 收藏 海报比例", onLibrarySetting),
+                Triple("本地备份", "备份 恢复 导出 导入", onLocalBackup),
+                Triple("存储与缓存", "存储 缓存 首页秒开 快照 清理", onCacheManage),
+                Triple("日志与诊断", "日志 诊断 崩溃 排查", onLogSettings),
+            ).filter { q in it.first || q in it.second }
+            SettingsGroup("搜索结果") {
+                if (entries.isEmpty()) {
+                    SettingsRow(icon = Icons.Rounded.Search, iconColor = SettingsTint.Blue, title = "没有找到「$q」", value = "换个词试试", onClick = {}, divider = false)
+                } else {
+                    entries.forEachIndexed { index, entry ->
+                        SettingsRow(icon = Icons.Rounded.Search, iconColor = SettingsTint.Blue, title = entry.first, value = "点开直达", onClick = entry.third, divider = index != entries.lastIndex)
+                    }
+                }
+            }
+        }
+
         val contentGroups: @Composable () -> Unit = {
             SettingsGroup("内容源") {
                 SettingsRow(icon = Icons.Rounded.Link, iconColor = SettingsTint.Blue, title = "接口配置", value = "接口 · 自定义站源", onClick = onEditApi,
@@ -160,6 +206,14 @@ fun SettingsScreen(
                     },
                     onClick = onNavigationSetting,
                 )
+                SettingsRow(icon = Icons.Rounded.Home, iconColor = SettingsTint.Cyan, title = "首页快捷入口",
+                    value = com.github.tvbox.osc.mobile.data.HomeTopBarPrefs.summary(), onClick = onHomeTopSetting)
+                SettingsRow(icon = Icons.Rounded.PlayArrow, iconColor = SettingsTint.Orange, title = "启动页面",
+                    value = when (themeConfig.navigation.startupKey) {
+                        "" -> "跟随原设置"
+                        "last" -> "上次主页面"
+                        else -> "指定页面"
+                    }, onClick = onStartupSetting)
                 SettingsRow(icon = Icons.Rounded.History, iconColor = SettingsTint.Cyan, title = "历史与收藏",
                     value = LibraryDisplayPrefs.summary(), onClick = onLibrarySetting,
                     divider = false,
@@ -182,6 +236,8 @@ fun SettingsScreen(
         }
         val tailGroups: @Composable () -> Unit = {
             SettingsGroup("其他") {
+                SettingsRow(icon = Icons.Rounded.RestartAlt, iconColor = SettingsTint.Red, title = "恢复全部设置默认",
+                    value = "播放 · 字幕 · 弹幕 · 主题", onClick = { showResetAll = true })
                 SettingsRow(icon = Icons.Rounded.Gavel, iconColor = SettingsTint.Brown, title = "免责声明", value = "使用须知", onClick = { showDisclaimer = true })
                 SettingsRow(icon = Icons.Rounded.Info, iconColor = SettingsTint.Blue, title = "关于拾光",
                     value = "v${versionName(context)}",
@@ -208,6 +264,26 @@ fun SettingsScreen(
     }
 
     DisclaimerDialog(visible = showDisclaimer, onDismiss = { showDisclaimer = false })
+    if (showResetAll) {
+        AlertDialog(
+            onDismissRequest = { showResetAll = false },
+            title = { Text("恢复全部设置默认") },
+            text = { Text("播放、字幕（含延时）、弹幕样式与提示、主题、首页快捷入口都会恢复默认。接口、站源、历史、收藏、壁纸和底部导航方案不受影响。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showResetAll = false
+                    com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.reset()
+                    com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.danmakuToast = true
+                    com.github.tvbox.osc.mobile.data.SubtitlePrefs.resetStyleAndDelay()
+                    com.github.tvbox.osc.util.DanmuHelper.resetStyle()
+                    ThemeState.reset()
+                    com.github.tvbox.osc.mobile.data.HomeTopBarPrefs.reset()
+                    Toast.makeText(context, "已恢复全部设置默认", Toast.LENGTH_SHORT).show()
+                }) { Text("恢复") }
+            },
+            dismissButton = { TextButton(onClick = { showResetAll = false }) { Text("取消") } },
+        )
+    }
 }
 
 /** 壁纸入口副标题：已启用 · 类型 / 未启用 */

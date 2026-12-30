@@ -53,7 +53,7 @@ fun SubtitleSettingScreen(onBack: () -> Unit) {
     SettingsPage(
         title = "字幕",
         onBack = onBack,
-        actions = { SettingsTopAction("恢复默认", onClick = { SubtitlePrefs.resetStyleAndDelay() }) },
+        actions = { SettingsTopAction("恢复默认", onClick = { SubtitlePrefs.resetStyle() }) },
         aside = { SubtitlePreview() },
         stickyAside = true,
     ) {

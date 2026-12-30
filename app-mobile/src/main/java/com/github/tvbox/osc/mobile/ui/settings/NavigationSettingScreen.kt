@@ -129,6 +129,7 @@ private enum class NavSection(
     COLORS("配色", "浅色与深色分别调整", Icons.Rounded.Palette, SettingsTint.Pink, true),
     ACTIONS("动效与操作", "动画、触感与滑动手势", Icons.Rounded.Gesture, SettingsTint.Green, false),
     SAVED("我的方案", "保存、分享与恢复", Icons.Rounded.Bookmark, SettingsTint.Amber, false),
+    STARTUP("启动页面", "打开应用时进入哪个页面", Icons.Rounded.ViewWeek, SettingsTint.Cyan, false),
 }
 
 /** 分区入口右侧的当前状态，跟着配置实时变 */
@@ -141,6 +142,7 @@ private fun navSectionValue(section: NavSection, c: NavigationConfig, items: Lis
         NavSection.COLORS -> c.colorMode.label
         NavSection.ACTIONS -> c.motion.label
         NavSection.SAVED -> "$presetCount 套"
+        NavSection.STARTUP -> when (c.startupKey) { "" -> "跟随原设置"; "last" -> "上次主页面"; else -> items.firstOrNull { it.key == c.startupKey }?.label ?: "首页" }
     }
 
 /**
@@ -148,14 +150,14 @@ private fun navSectionValue(section: NavSection, c: NavigationConfig, items: Lis
  * 参数分到各分区页；改动即时生效，离开时统一落盘。
  */
 @Composable
-fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
+fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit, startAtStartup: Boolean = false) {
     val theme by ThemeState.config.collectAsStateWithLifecycle()
     val c = theme.navigation
     val initial = remember { c }
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scheme = MaterialTheme.colorScheme
-    var section by rememberSaveable { mutableStateOf<NavSection?>(null) }
+    var section by rememberSaveable { mutableStateOf<NavSection?>(if (startAtStartup) NavSection.STARTUP else null) }
     var showMenu by remember { mutableStateOf(false) }
     var saveDialog by remember { mutableStateOf(false) }
     var importDialog by remember { mutableStateOf(false) }
@@ -164,7 +166,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
     var previewDark by rememberSaveable { mutableStateOf(scheme.background.luminance() < .5f) }
     val sectionStates = rememberSaveableStateHolder()
     DisposableEffect(Unit) { onDispose { ThemeState.persistNavigation() } }
-    BackHandler(enabled = section != null) { section = null }
+    BackHandler(enabled = section != null) { if (startAtStartup && section == NavSection.STARTUP) { ThemeState.persistNavigation(); onBack() } else section = null }
 
     val current = section
     val export = {
@@ -176,7 +178,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
         SettingsTopBar(
             title = current?.label ?: "底部导航栏",
             onBack = {
-                if (current == null) {
+                if (current == null || (startAtStartup && current == NavSection.STARTUP)) {
                     ThemeState.persistNavigation()
                     onBack()
                 } else {
@@ -209,6 +211,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
                 NavSection.GLASS -> NavigationGlassPanel(c, previewDark, theme.isDark()) { previewDark = it }
                 NavSection.COLORS -> NavigationColorsPanel(c, previewDark, theme.isDark()) { previewDark = it }
                 NavSection.ACTIONS -> NavigationInteractionPanel(c)
+                NavSection.STARTUP -> StartupPagePanel(c, items)
                 NavSection.SAVED -> NavigationSavedPanel(
                     theme = theme,
                     onSave = { saveDialog = true },

@@ -86,11 +86,16 @@ object SubtitlePrefs {
     }
 
     /** 恢复样式与延时默认（在线字幕源开关不动） */
-    fun resetStyleAndDelay() {
+    /** 只恢复字幕设置页上的样式，不动播放器里调的延时 */
+    fun resetStyle() {
         setSize(24)
         setOffsetPercent(0)
         setColor(0)
         setStroke(false)
+    }
+
+    fun resetStyleAndDelay() {
+        resetStyle()
         setDelayMs(0L)
         setSecondaryDelayMs(0L)
     }

@@ -62,6 +62,7 @@ private enum class DanmakuSection { Hub, Style, Effects, Display, Service }
 @Composable
 fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {}) {
     val state = rememberDanmakuStyleState()
+    val context = LocalContext.current
     var section by remember { mutableStateOf(DanmakuSection.Hub) }
     // 枢纽页滚动位置上提到这一层：进二级页再返回不回顶部（同播放设置）
     val hubScrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
@@ -77,6 +78,12 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
             title = "弹幕",
             onBack = onBack,
             scrollState = hubScrollState,
+            actions = { SettingsTopAction("恢复默认", onClick = {
+                state.reset()
+                danmakuToast = true
+                com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.danmakuToast = true
+                AppToast.show(context, "已恢复弹幕默认")
+            }) },
         ) {
             SettingsGroup("外观") {
                 SettingsRow(
@@ -152,7 +159,7 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
                     title = "弹幕服务",
                     icon = Icons.Rounded.Link,
                     iconColor = SettingsTint.Blue,
-                    subtitle = (if (DanmakuServiceConfig.danmakuShellAvailable) "壳子已填写" else "壳子未配置") +
+                    subtitle = (if (DanmakuServiceConfig.danmakuShellAvailable) "专用服务已填写" else "专用服务未配置") +
                         " · LogVar ${LogvarSources.load().size} 个地址",
                     onClick = { section = DanmakuSection.Service },
                     divider = false,
@@ -196,7 +203,7 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
     }
 }
 
-/** 壳子弹幕地址：离开页面时自动保存，「测试连接」前也先保存 */
+/** 作者专用弹幕服务地址：离开页面时自动保存，「测试连接」前也先保存 */
 @Composable
 private fun DanmakuShellGroup() {
     val context = LocalContext.current
@@ -217,9 +224,9 @@ private fun DanmakuShellGroup() {
     }
     DisposableEffect(Unit) { onDispose { save() } }
 
-    SettingsGroup("壳子弹幕（作者非公开版）", footer = "仅适用于作者非公开版的弹幕服务，不兼容 LogVar。LogVar 地址请在下方「LogVar 弹幕地址」中添加。留空表示不启用此服务。") {
+    SettingsGroup("作者专用弹幕服务", footer = "这是作者自用的弹幕服务地址，普通用户不用填，留空即可。它和 LogVar 不兼容，LogVar 地址在下方添加。") {
         SettingsRow(
-            title = "壳子弹幕地址",
+            title = "服务地址",
             subtitle = "作者非公开版专用，此处不填写 LogVar 地址",
             icon = Icons.Rounded.Subtitles,
             iconColor = SettingsTint.Pink,
@@ -250,7 +257,7 @@ private fun DanmakuShellGroup() {
                             scope.launch {
                                 val ok = pingShell(DanmakuServiceConfig.danmakuShellBase)
                                 testing = false
-                                AppToast.show(context, if (ok) "壳子弹幕服务连接正常" else "壳子弹幕服务连接失败")
+                                AppToast.show(context, if (ok) "专用弹幕服务连接正常" else "专用弹幕服务连接失败")
                             }
                         }
                     })
@@ -260,7 +267,7 @@ private fun DanmakuShellGroup() {
     }
 }
 
-/** 壳子弹幕没有 /health，直接探测一次搜索请求，HTTP 通即算可用 */
+/** 作者专用弹幕服务没有 /health，直接探测一次搜索请求，HTTP 通即算可用 */
 private suspend fun pingShell(base: String): Boolean = withContext(Dispatchers.IO) {
     if (base.isBlank()) return@withContext false
     try {

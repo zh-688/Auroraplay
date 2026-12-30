@@ -134,13 +134,6 @@ internal fun NavigationItemsPanel(c: NavigationConfig, items: List<NavigationIte
         }
         if (ordered.isEmpty()) NavEmpty("暂无可配置的导航项目")
     }
-    NavSection("启动页面", subtitle = "指定的页面不可用时回到首页；“跟随原设置”继续使用已有的启动偏好。") {
-        val choices = listOf("" to "跟随原设置", "last" to "上次主页面") +
-            ordered.filter { it.available && it.action == null && it.isVisibleIn(c) }.map {
-                it.key to (c.itemOverrides[it.key]?.label?.takeIf(String::isNotBlank) ?: it.label)
-            }
-        NavChoices("打开应用时进入", choices, c.startupKey, { v -> changeNav { it.copy(startupKey = v) } })
-    }
     val missing = (c.order + c.hidden + c.overflow + c.optionalItems + c.itemOverrides.keys).distinct().count { saved -> items.none { it.key == saved } }
     if (missing > 0) NavNotice("另外保留了 $missing 个暂未安装入口的配置，入口恢复后可继续使用。")
     val editingItem = rememberRetained(editing)
@@ -593,5 +586,19 @@ private fun IconGrid(pool: List<NavigationItem>, selected: String, onSelect: (St
                 repeat(6 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+    }
+}
+
+/** 设置 → 外观与布局 → 启动页面（原埋在导航项目里，现提一级；选项与原处一致） */
+@Composable
+internal fun StartupPagePanel(c: NavigationConfig, items: List<NavigationItem>) {
+    val order = (c.order + items.map { it.key }).distinct()
+    val ordered = items.sortedBy { order.indexOf(it.key) }
+    NavSection("启动页面", subtitle = "指定的页面不可用时回到首页；“跟随原设置”继续使用已有的启动偏好。") {
+        val choices = listOf("" to "跟随原设置", "last" to "上次主页面") +
+            ordered.filter { it.available && it.action == null && it.isVisibleIn(c) }.map {
+                it.key to (c.itemOverrides[it.key]?.label?.takeIf(String::isNotBlank) ?: it.label)
+            }
+        NavChoices("打开应用时进入", choices, c.startupKey, { v -> changeNav { it.copy(startupKey = v) } })
     }
 }
