@@ -333,13 +333,17 @@ private fun LogListPane(
 
         SettingsGroup(
             title = "导出与清理",
-            footer = "所有日志只保存在这台设备上，不会自动上传；导出或分享前请自行确认接收方。",
+            footer = if (totalBytes > 0) {
+                "日志共 ${formatBytes(totalBytes)}。所有日志只保存在这台设备上，不会自动上传；导出或分享前请自行确认接收方。"
+            } else {
+                "所有日志只保存在这台设备上，不会自动上传；导出或分享前请自行确认接收方。"
+            },
         ) {
             SettingsBlock(divider = false) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SettingsPrimaryButton(
                         modifier = Modifier.weight(1.4f),
-                        text = if (totalBytes <= 0) "暂无日志可导出" else "导出全部日志（${formatBytes(totalBytes)}）",
+                        text = if (totalBytes <= 0) "暂无日志可导出" else "导出全部日志",
                         icon = Icons.Rounded.Share,
                         enabled = totalBytes > 0 && !exporting,
                         loading = exporting,
@@ -362,11 +366,31 @@ private fun LogListPane(
             footer = "应用意外退出时自动生成，不需要手动打开任何开关。最多保留最近 20 份，自动清理 14 天前的旧记录。",
         ) {
             if (crashFiles.isEmpty()) {
-                SettingsEmpty(
-                    icon = Icons.Rounded.Shield,
-                    title = "最近没有崩溃记录",
-                    detail = "运行稳定时这里保持空白，一旦发生意外退出会自动出现在这里。",
-                )
+                // 没记录时紧凑一行，不占大块空状态
+                SettingsBlock(divider = false) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.Shield,
+                            contentDescription = null,
+                            tint = SettingsTint.Green,
+                            modifier = Modifier.size(AppIcon.Sm),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "最近没有崩溃记录",
+                                fontSize = AppType.Title,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                "发生意外退出时会自动出现在这里",
+                                fontSize = AppType.BodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             } else {
                 crashFiles.forEachIndexed { index, file ->
                     SelectableLogRow(
