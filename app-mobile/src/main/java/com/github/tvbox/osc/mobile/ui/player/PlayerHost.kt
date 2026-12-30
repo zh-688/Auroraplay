@@ -1140,7 +1140,7 @@ private fun FullscreenChrome(
                         ),
                     )
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(start = 8.dp, end = 10.dp, top = statusTop + 4.dp + if (metaLine.isNotBlank() && topLeftButtons.isEmpty()) 12.dp else 0.dp, bottom = 6.dp),
+                    .padding(start = 8.dp, end = 10.dp, top = (statusTop - 4.dp).coerceAtLeast(0.dp) + if (metaLine.isNotBlank() && topLeftButtons.isEmpty()) 4.dp else 0.dp, bottom = 6.dp),
             ) {
                 if (topLeftButtons.isNotEmpty()) Row(
                     Modifier.fillMaxWidth(),
@@ -2458,8 +2458,8 @@ private fun PlaybackParamsOsd(
     if (rows.isEmpty()) return
     val fontSize = (PlaybackPrefs.paramsFontSize(surface) - 1).coerceAtLeast(8)
     val config = LocalConfiguration.current
-    // 上角贴标题副行下（全屏 56 / 详情 47）；下角锚点距底（全屏 92 / 详情 42）。
-    val topAnchor = if (fullscreen) 56 else 47
+    // 上角贴标题副行下（全屏 48 / 详情 47）；下角锚点距底（全屏 92 / 详情 42）。
+    val topAnchor = if (fullscreen) 48 else 47
     val bottomAnchor = if (fullscreen) 92 else 42
     // 横屏向右扩展到屏宽 62%（封顶 560dp），长行尽量完整；竖屏贴满可用宽
     val maxWidth = if (config.screenWidthDp > config.screenHeightDp) {
@@ -2468,7 +2468,7 @@ private fun PlaybackParamsOsd(
         (config.screenWidthDp - 24).dp
     }
     // 四角固定锚点：菜单栏唤出/消失都不动。
-    // 上角紧贴标题副行下方（间距约 3dp）：全屏标题块底 statusTop+53dp，锚点 56dp；
+    // 上角紧贴标题副行下方（间距约 3dp）：全屏标题块底 statusTop+45dp，锚点 48dp；
     // 详情标题块底 44dp，锚点 47dp。左缘与标题同一 x：全屏 inset+8dp，详情 12dp；右缘 12dp。
     // 下角避开底栏与进度条：全屏底栏（进度行+按钮行）约 86dp，锚点距底 92dp；
     // 详情底行 36dp，锚点距底 42dp。右对齐时整块与文字都靠右。
