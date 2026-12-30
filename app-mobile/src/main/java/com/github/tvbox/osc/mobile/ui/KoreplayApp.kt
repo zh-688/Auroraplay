@@ -31,28 +31,9 @@ fun KoreplayApp(onDecline: () -> Unit = {}) {
             val darkStatusIcons = !lightStatusIcons
             val darkNavigationIcons = !lightNavigationIcons
             // 图标明暗唯一写者（MainActivity 已不用 enableEdgeToEdge，没有隐藏的
-            // 转屏重写跟这里抢）。controller 与旧标志双通道一起写，同紫映
-            // applyDetailStatusBarAppearance，保证双来源读数一致。
+            // 转屏重写跟这里抢），只写新接口 controller。
             controller.isAppearanceLightStatusBars = darkStatusIcons
             controller.isAppearanceLightNavigationBars = darkNavigationIcons
-            window?.decorView?.let { decor ->
-                @Suppress("DEPRECATION")
-                var visibility = decor.systemUiVisibility
-                @Suppress("DEPRECATION")
-                visibility = if (darkStatusIcons) {
-                    visibility or android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-                } else {
-                    visibility and android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-                }
-                @Suppress("DEPRECATION")
-                visibility = if (darkNavigationIcons) {
-                    visibility or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-                } else {
-                    visibility and android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
-                }
-                @Suppress("DEPRECATION")
-                decor.systemUiVisibility = visibility
-            }
         }
     }
 
