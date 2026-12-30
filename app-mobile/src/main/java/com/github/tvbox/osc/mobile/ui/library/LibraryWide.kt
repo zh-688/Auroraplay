@@ -2014,7 +2014,8 @@ private fun LibraryToolbar(
 }
 
 @Composable
-private fun SectionHeader(title: String, hint: String?, trailing: String?, modifier: Modifier = Modifier, top: Dp = 12.dp) {
+// 段头在网格里，行距已有 12dp，上距只补 2dp：统计卡→「今天」、上一段海报→「昨天」都是 14dp，不再叠成 24dp
+private fun SectionHeader(title: String, hint: String?, trailing: String?, modifier: Modifier = Modifier, top: Dp = 2.dp) {
     val scheme = MaterialTheme.colorScheme
     Row(modifier.fillMaxWidth().padding(top = top, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
         Text(
