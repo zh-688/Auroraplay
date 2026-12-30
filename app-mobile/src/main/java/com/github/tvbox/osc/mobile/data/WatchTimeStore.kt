@@ -61,6 +61,22 @@ object WatchTimeStore {
         if (counter.total.value - counter.savedTotal >= SAVE_INTERVAL_MS) flush(apiUrl)
     }
 
+    /** 一键清空某接口的观看统计：总数和每部剧的账一起清，历史记录和续播位置不动 */
+    @Synchronized
+    fun clear(apiUrl: String) {
+        val prefs = checkNotNull(preferences)
+        val prefix = perVodPrefix(apiUrl)
+        val editor = prefs.edit().remove("total_watched_ms:$apiUrl")
+        prefs.all.keys.filter { it.startsWith(prefix) }.forEach { editor.remove(it) }
+        editor.apply()
+        counters[apiUrl]?.let { counter ->
+            counter.total.value = 0L
+            counter.perVod.value = emptyMap()
+            counter.savedTotal = 0L
+            counter.savedPerVod.clear()
+        }
+    }
+
     @Synchronized
     fun flush(apiUrl: String) {
         val counter = counters[apiUrl] ?: return

@@ -61,6 +61,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CropLandscape
 import androidx.compose.material.icons.rounded.CropPortrait
@@ -195,6 +196,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var heroIndex by rememberSaveable { mutableIntStateOf(0) }
     var confirmClear by remember { mutableStateOf(false) }
+    var showWatchedStats by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<List<HistoryItem>>(emptyList()) }
 
     val all = remember(state.history) { state.history.sortedByDescending { it.updateTime }.distinctBy { it.key } }
@@ -265,7 +267,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                 modifier = Modifier.horizontalSafePadding().padding(horizontal = 24.dp).verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (LibraryDisplayPrefs.stats) StatStrip(listOf("累计观看" to formatWatched(state.totalWatchedMs)), expand = true)
+                if (LibraryDisplayPrefs.stats) StatStrip(listOf("累计观看" to formatWatched(state.totalWatchedMs)), expand = true, onClick = { showWatchedStats = true })
                 Spacer(Modifier.height(24.dp))
                 CinemaEmpty(Icons.Rounded.History, "还没有播放记录", "播放过的影片会出现在这里，\n下次一点就能从上次停下的地方接着看")
             }
@@ -325,7 +327,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                         if (sourceCount > 0) "站源" to "$sourceCount 个" else null,
                     )
                 }
-                LibraryToolbar(m, top = if (heroVisible) 6.dp else 2.dp, stats = if (LibraryDisplayPrefs.stats) rawStats else emptyList(), showCompactStats = true) {
+                LibraryToolbar(m, top = if (heroVisible) 6.dp else 2.dp, stats = if (LibraryDisplayPrefs.stats) rawStats else emptyList(), showCompactStats = true, onStatsClick = { showWatchedStats = true }) {
                     SegmentRow(HistoryFilter.entries.map { it to "${it.label}  ${all.count(it.accept)}" }, filter, { filter = it })
                 }
             }
@@ -389,6 +391,16 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
             selected = emptySet()
             vm.clearHistory()
         },
+    )
+    WatchedStatsDialog(
+        visible = showWatchedStats,
+        totalMs = state.totalWatchedMs,
+        rows = remember(all, state.watchedByVod) {
+            all.map { clean(it.vodInfo.name) to (state.watchedByVod[it.watchedKey] ?: 0L) }
+                .sortedByDescending { it.second }
+        },
+        onDismiss = { showWatchedStats = false },
+        onClear = { vm.clearWatchStats() },
     )
     val targets = rememberRetained(pendingDelete.takeIf { it.isNotEmpty() })
     if (targets != null) {
@@ -1977,6 +1989,7 @@ private fun LibraryToolbar(
     top: Dp,
     stats: List<Pair<String, String>>,
     showCompactStats: Boolean = false,
+    onStatsClick: (() -> Unit)? = null,
     controls: @Composable RowScope.() -> Unit,
 ) {
     if (m.portrait || (m.compact && showCompactStats)) {
@@ -1988,14 +2001,14 @@ private fun LibraryToolbar(
             )
             if (stats.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
-                StatStrip(stats, expand = true)
+                StatStrip(stats, expand = true, onClick = onStatsClick)
             }
         }
     } else {
         Row(Modifier.fillMaxWidth().padding(top = top), verticalAlignment = Alignment.CenterVertically) {
             controls()
             Spacer(Modifier.weight(1f))
-            if (!m.compact && stats.isNotEmpty()) StatStrip(stats)
+            if (!m.compact && stats.isNotEmpty()) StatStrip(stats, onClick = onStatsClick)
         }
     }
 }
@@ -2154,35 +2167,132 @@ private fun MetaChips(parts: List<String>) {
 }
 
 @Composable
-private fun StatStrip(stats: List<Pair<String, String>>, expand: Boolean = false) {
+private fun StatStrip(stats: List<Pair<String, String>>, expand: Boolean = false, onClick: (() -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     val shape = themedShape(AppRadius.Lg)
-    // 统计收进一张与设置卡同底的圆角卡：数字在上、说明在下，竖线分隔，
-    // 不再是裸排在背景上的三组字；窄屏三项均分整行，长数字也不挤
+    // 统计卡：数字在上、说明在下，竖线分隔。列宽按内容长短分，不再三等分——
+    // 「2小时19分」这类长值多占宽，短的「2 部」让位；长值字号再降一档，双保险不截断。
+    // 历史页整卡可点，弹窗列每部看了多久；收藏页不可点。
     Row(
         Modifier
             .then(if (expand) Modifier.fillMaxWidth() else Modifier)
             .clip(shape)
             .background(scheme.surfaceContainer)
             .border(AppStroke, glassEdge(), shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         stats.forEachIndexed { i, (label, value) ->
             if (i > 0) Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(32.dp).background(scheme.outlineVariant.copy(alpha = 0.45f)))
-            Column(if (expand) Modifier.weight(1f) else Modifier) {
+            Column(if (expand) Modifier.weight(maxOf(1f, value.length / 3.5f)) else Modifier) {
                 Text(
-                    // 长数字（累计观看几十小时）自动降一档字号，不截断成省略号
                     value, fontSize = when {
-                        value.length <= 7 -> AppType.Headline
-                        value.length <= 10 -> AppType.Title
+                        value.length <= 5 -> AppType.Headline
+                        value.length <= 9 -> AppType.Title
                         else -> AppType.Body
                     },
                     fontWeight = FontWeight.SemiBold, color = scheme.onBackground, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
                     style = TextStyle(fontFeatureSettings = tabularFontFeature()),
                 )
                 Text(label, fontSize = AppType.Caption, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+        if (onClick != null) {
+            Icon(Icons.Rounded.ChevronRight, "查看每部观看时长", tint = scheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.padding(start = 4.dp).size(AppIcon.Md))
+        }
+    }
+}
+
+/** 点历史统计卡：每部剧实际看了多久，按时长从多到少；旧记录没分部账的显示「未记录」 */
+@Composable
+private fun WatchedStatsDialog(visible: Boolean, totalMs: Long, rows: List<Pair<String, Long>>, onDismiss: () -> Unit, onClear: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    SettingsFormDialog(
+        visible = visible,
+        icon = Icons.Rounded.History,
+        iconColor = SettingsTint.Orange,
+        title = "观看时长",
+        subtitle = "累计 ${formatWatched(totalMs)} · 按每部实际播放时间算，暂停和缓冲不算",
+        confirmText = "知道了",
+        dismissText = null,
+        onConfirm = onDismiss,
+        onDismiss = onDismiss,
+    ) {
+        if (rows.isEmpty()) {
+            Text("还没有播放记录。", fontSize = AppType.Body, color = scheme.onSurfaceVariant)
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                rows.forEach { (name, ms) ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            name.ifBlank { "未命名" },
+                            fontSize = AppType.Body, color = scheme.onSurface, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 12.dp),
+                        )
+                        Text(
+                            if (ms > 0) formatWatched(ms) else "未记录",
+                            fontSize = AppType.Body, fontWeight = FontWeight.SemiBold,
+                            color = if (ms > 0) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            maxLines = 1, softWrap = false,
+                            style = TextStyle(fontFeatureSettings = tabularFontFeature()),
+                        )
+                    }
+                }
+            }
+            if (rows.any { it.second <= 0L }) {
+                Text(
+                    "「未记录」是分部记账上线前看的，只有总数、拆不到每部；再播一次就开始累计。",
+                    fontSize = AppType.BodySmall, lineHeight = 17.sp, color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+        // 一键清空统计：只清时长账，历史记录和续播位置不动；点一次先变确认，防误触
+        var confirmingClear by remember(visible) { mutableStateOf(false) }
+        if (totalMs > 0L || rows.any { it.second > 0L }) {
+            if (!confirmingClear) {
+                Row(
+                    Modifier.fillMaxWidth().clip(themedShape(AppRadius.Md))
+                        .border(AppStroke, scheme.error.copy(alpha = 0.45f), themedShape(AppRadius.Md))
+                        .clickable { confirmingClear = true }
+                        .padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.DeleteOutline, null, tint = scheme.error, modifier = Modifier.size(AppIcon.Sm))
+                    Spacer(Modifier.width(6.dp))
+                    Text("一键清空统计", fontSize = AppType.Body, fontWeight = FontWeight.Medium, color = scheme.error)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        Modifier.weight(1f).clip(themedShape(AppRadius.Md))
+                            .border(AppStroke, scheme.outlineVariant, themedShape(AppRadius.Md))
+                            .clickable { confirmingClear = false }
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text("取消", fontSize = AppType.Body, fontWeight = FontWeight.Medium, color = scheme.onSurface)
+                    }
+                    Row(
+                        Modifier.weight(1f).clip(themedShape(AppRadius.Md))
+                            .background(scheme.error)
+                            .clickable { confirmingClear = false; onClear() }
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text("确认清空", fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    }
+                }
+                Text(
+                    "只清累计和每部的观看时长，播放历史和续播位置保留。",
+                    fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant,
+                )
             }
         }
     }

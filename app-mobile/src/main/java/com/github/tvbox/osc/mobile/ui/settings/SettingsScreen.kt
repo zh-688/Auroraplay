@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -168,13 +169,13 @@ fun SettingsScreen(
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
-            // 恢复原 44dp 圆钮和 22dp 图标；比上一版中心下移 3dp。
-            // 圆形裁剪必须在 clickable 前，否则按压波纹会按 44dp 方形点击区显示成方框。
-            // 行高仍只占 36dp，下面「内容与播放」不被圆钮撑出大空档。
+            // 44dp 圆钮、22dp 图标。标题行高只占 36dp（下面不留大空档），
+            // 圆钮必须用 requiredSize 无视行高约束，否则高度被压到 36dp、宽度 44dp，变成扁椭圆。
+            // 圆形裁剪必须在 clickable 前，否则按压波纹会按方形点击区显示成方框。
             Box(
                 Modifier
                     .offset(y = (-4).dp)
-                    .size(44.dp)
+                    .requiredSize(44.dp)
                     .clip(CircleShape)
                     .background(if (searchExpanded) settingsAccent().copy(alpha = 0.14f) else scheme.surfaceContainer)
                     .border(

@@ -211,6 +211,13 @@ class LibraryViewModel : ViewModel() {
         }
     }
 
+    /** 一键清空当前接口的观看统计（累计 + 每部），历史记录本身不动；状态流会自动刷成 0 */
+    fun clearWatchStats() {
+        val apiUrl = _state.value.historyApi ?: RoomDataManger.currentHistoryApi()
+        WatchTimeStore.initialize(App.getInstance())
+        WatchTimeStore.clear(apiUrl)
+    }
+
     fun deleteFavorite(item: FavoriteItem) {
         viewModelScope.launch(Dispatchers.IO) {
             RoomDataManger.deleteVodCollect(item.rowId)
