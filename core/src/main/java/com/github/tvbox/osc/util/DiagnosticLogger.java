@@ -428,7 +428,7 @@ public final class DiagnosticLogger {
         File shareDir = new File(context.getCacheDir(), "diagnostics_share");
         //noinspection ResultOfMethodCallIgnored
         shareDir.mkdirs();
-        File zipFile = new File(shareDir, "Koreplay_logs_" + FILE_TIME_FORMAT.get().format(new Date()) + ".zip");
+        File zipFile = new File(shareDir, "Shiguang_logs_" + FILE_TIME_FORMAT.get().format(new Date()) + ".zip");
         byte[] buffer = new byte[8192];
         try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(zipFile))) {
             zos.putNextEntry(new ZipEntry("日志说明.txt"));

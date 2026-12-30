@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.CircularProgressIndicator
@@ -331,6 +332,32 @@ private fun LogListPane(
         LogStatusCallout(crashCount = crashFiles.size, totalBytes = totalBytes)
 
         SettingsGroup(
+            title = "导出与清理",
+            footer = "所有日志只保存在这台设备上，不会自动上传；导出或分享前请自行确认接收方。",
+        ) {
+            SettingsBlock(divider = false) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SettingsPrimaryButton(
+                        modifier = Modifier.weight(1.4f),
+                        text = if (totalBytes <= 0) "暂无日志可导出" else "导出全部日志（${formatBytes(totalBytes)}）",
+                        icon = Icons.Rounded.Share,
+                        enabled = totalBytes > 0 && !exporting,
+                        loading = exporting,
+                        onClick = onExportAll,
+                    )
+                    SettingsSecondaryButton(
+                        modifier = Modifier.weight(1f),
+                        text = "清空全部",
+                        danger = true,
+                        icon = Icons.Rounded.DeleteForever,
+                        enabled = totalBytes > 0,
+                        onClick = onClearAll,
+                    )
+                }
+            }
+        }
+
+        SettingsGroup(
             title = "崩溃日志",
             footer = "应用意外退出时自动生成，不需要手动打开任何开关。最多保留最近 20 份，自动清理 14 天前的旧记录。",
         ) {
@@ -417,26 +444,6 @@ private fun LogListPane(
             )
         }
 
-        SettingsGroup(footer = "所有日志只保存在这台设备上，不会自动上传；导出或分享前请自行确认接收方。") {
-            SettingsBlock(divider = false) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SettingsPrimaryButton(
-                        text = if (totalBytes <= 0) "暂无日志可导出" else "导出全部日志（${formatBytes(totalBytes)}）",
-                        enabled = totalBytes > 0 && !exporting,
-                        loading = exporting,
-                        onClick = onExportAll,
-                    )
-                    SettingsSecondaryButton(
-                        modifier = Modifier.fillMaxWidth(),
-                        text = "清空全部日志",
-                        danger = true,
-                        icon = Icons.Rounded.DeleteForever,
-                        enabled = totalBytes > 0,
-                        onClick = onClearAll,
-                    )
-                }
-            }
-        }
     }
 }
 
