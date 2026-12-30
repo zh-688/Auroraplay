@@ -2076,7 +2076,7 @@ private fun formatWatched(ms: Long): String {
     return when {
         ms <= 0L -> "0分钟"
         minutes == 0L -> "不足1分钟"
-        minutes < 60 -> "$minutes分钟"
+        minutes < 60 -> "${minutes}分钟"
         minutes % 60 == 0L -> "${minutes / 60}小时"
         else -> "${minutes / 60}小时${minutes % 60}分"
     }
