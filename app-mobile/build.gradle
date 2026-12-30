@@ -237,13 +237,16 @@ tasks.matching { it.name ==~ /compile.*ArtProfile/ }.configureEach { enabled = !
 // AGP 9 的 Variant API：设置 APK 输出文件名
 androidComponents {
     onVariants(selector().all()) { variant ->
-        def fileName = "Shiguang_Mobile_${variant.buildType}-${variant.flavorName}.apk"
+        // 显示版本满百进位：99→1.0.99、100→1.1.0（debug 带 .debug 后缀与正式包区分）
+        def displayVersion = "1.${patchVersion.intdiv(100)}.${patchVersion % 100}"
+        // APK 文件名短名+版本号（如 Shiguang_1.0.94.apk），快速包/正式包同口径；
+        // debug 带 -debug 后缀，避免与同版本正式包同名覆盖。
+        def fileName = "Shiguang_${displayVersion}" + (variant.buildType == 'debug' ? '-debug' : '') + '.apk'
         variant.outputs.forEach { output ->
             if (variant.buildType == 'debug') {
                 output.versionCode.set(debugPackageVersionCode)
             }
-            // 显示版本满百进位：99→1.0.99、100→1.1.0（debug 带 .debug 后缀与正式包区分）
-            output.versionName.set("1.${patchVersion.intdiv(100)}.${patchVersion % 100}" + (variant.buildType == 'debug' ? '.debug' : ''))
+            output.versionName.set(displayVersion + (variant.buildType == 'debug' ? '.debug' : ''))
             output.outputFileName.set(fileName)
         }
     }
