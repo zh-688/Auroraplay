@@ -1137,10 +1137,18 @@ private fun FullscreenChrome(
                             1f to Color.Transparent,
                         ),
                     )
-                    // 不加横向安全区：横屏挖孔在左侧，safeDrawing 会把标题推远约46dp，
-                    // 而底栏不让位（文字左18dp），看着标题比底部选项还靠里。标题左8dp贴边，
+                    // 不加横向安全区：横屏挖孔在左侧，safeDrawing 会把标题推远约46dp。
+                    // 播放选项可见边缘距屏幕四边统一16dp（Aurora 定）：标题左16；
+                    // 有电池时电池右16，无电池时右上选项文字右16（行内2+文字内边距6，故容器右8，图标模式4/3）；
+                    // 顶部：有副行时选项文字/电池上缘=上边距13+3=16，无副行时文字上缘16。
                     // 挖孔在左侧中段、标题行在顶部，不重叠；两侧竖栏仍单独让挖孔。
-                    .padding(start = 8.dp, end = 10.dp, top = (statusTop - 4.dp).coerceAtLeast(0.dp) + if (metaLine.isNotBlank()) 4.dp else 0.dp, bottom = 6.dp),
+                    .padding(
+                        start = 16.dp,
+                        end = if (headerInfoAtTop) 16.dp else if (PlaybackPrefs.chromeTextLabels) 8.dp else if (compact) 4.dp else 3.dp,
+                        top = (statusTop - 4.dp).coerceAtLeast(0.dp) +
+                            if (metaLine.isNotBlank()) 13.dp else if (compact) 3.dp else 1.dp,
+                        bottom = 6.dp,
+                    ),
             ) {
                 Row(
                     Modifier.fillMaxWidth().height(if (compact) 40.dp else 44.dp),
@@ -1216,13 +1224,24 @@ private fun FullscreenChrome(
                         ),
                     )
                     .padding(
-                        start = 10.dp,
-                        end = 10.dp,
+                        // 选项可见边缘距左/右/下统一16dp：文字模式容器8+行内2+文字内边距6=16，
+                        // 图标模式容器4/3+行内2+图标居中内缩10/11=16；下边距同理补到文字/图标下缘16
+                        start = if (PlaybackPrefs.chromeTextLabels) 8.dp else if (compact) 4.dp else 3.dp,
+                        end = if (PlaybackPrefs.chromeTextLabels) 8.dp else if (compact) 4.dp else 3.dp,
                         top = 2.dp,
-                        bottom = navBottom,
+                        bottom = navBottom + if (PlaybackPrefs.chromeTextLabels) {
+                            if (compact) 3.dp else 1.dp
+                        } else {
+                            if (compact) 6.dp else 5.dp
+                        },
                     ),
             ) {
-                Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.padding(
+                        horizontal = if (PlaybackPrefs.chromeTextLabels) 8.dp else if (compact) 12.dp else 13.dp,
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     TimeLabel(formatTime(shown), compact = true)
                     Spacer(Modifier.width(10.dp))
                     ProSlider(
@@ -1259,18 +1278,21 @@ private fun FullscreenChrome(
                 }
             }
         }
-        // 左中/右中：两侧竖栏无外圈（原侧栏位置与边距：安全区+8，无安全区 10），高度封顶不碰顶栏与底栏
+        // 左中/右中：两侧竖栏无外圈，可见边缘距边统一16dp（列内2+文字内边距6，容器8；
+        // 图标模式容器4/3+列内2+图标内缩10/11）。挖孔侧在挖孔内侧再留16，不被挖孔挡。
+        // 高度封顶不碰顶栏与底栏
         val railMaxHeight = (config.screenHeightDp - 230).coerceIn(90, 320).dp
         val railBars = WindowInsets.systemBars.asPaddingValues()
         val railCutout = WindowInsets.displayCutout.asPaddingValues()
+        val railBase = if (PlaybackPrefs.chromeTextLabels) 8.dp else if (compact) 4.dp else 3.dp
         val railLeft = maxOf(
             railBars.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
             railCutout.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
-        ).let { if (it > 0.dp) it + 8.dp else 10.dp }
+        ) + railBase
         val railRight = maxOf(
             railBars.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
             railCutout.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
-        ).let { if (it > 0.dp) it + 8.dp else 10.dp }
+        ) + railBase
         zoneColumn(
             PlaybackPrefs.ChromeZone.MID_LEFT,
             Modifier.align(Alignment.CenterStart).padding(start = railLeft)
@@ -1798,10 +1820,10 @@ private fun DetailSnapshotCard(title: String, episode: String, meta: String) {  
  */
 @Composable
 private fun HeaderInfoCluster(clock: String, battery: Int, modifier: Modifier = Modifier) {
-    // 时间与电池左侧对齐；右缘留 2dp 安全边距，电池头不贴屏幕边（贴边时看着像一条多余的白色竖线）
+    // 时间与电池左侧对齐；电池右缘距屏幕边16dp由头部容器右边距决定，簇自身不再加边距
     Column(
         horizontalAlignment = Alignment.Start,
-        modifier = modifier.padding(end = 2.dp),
+        modifier = modifier,
     ) {
         BatteryIndicator(level = battery)
         Text(
@@ -2451,9 +2473,17 @@ private fun PlaybackParamsOsd(
     if (rows.isEmpty()) return
     val fontSize = (PlaybackPrefs.paramsFontSize(surface) - 1).coerceAtLeast(8)
     val config = LocalConfiguration.current
-    // 上角贴标题副行下（全屏 48 / 详情 47）；下角锚点距底（全屏 92 / 详情 42）。
-    val topAnchor = if (fullscreen) 48 else 47
-    val bottomAnchor = if (fullscreen) 92 else 42
+    // 上角贴标题副行下（全屏 57 / 详情 47）；下角锚点距底（全屏随底栏补高 / 详情 42）。
+    val topAnchor = if (fullscreen) 57 else 47
+    val compactOsd = config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT ||
+        config.screenWidthDp < 840
+    val bottomAnchor = if (fullscreen) {
+        92 + if (PlaybackPrefs.chromeTextLabels) {
+            if (compactOsd) 3 else 1
+        } else {
+            if (compactOsd) 6 else 5
+        }
+    } else 42
     // 横屏向右扩展到屏宽 62%（封顶 560dp），长行尽量完整；竖屏贴满可用宽
     val maxWidth = if (config.screenWidthDp > config.screenHeightDp) {
         minOf(560.dp, (config.screenWidthDp * 0.62f).dp)
@@ -2461,9 +2491,9 @@ private fun PlaybackParamsOsd(
         (config.screenWidthDp - 24).dp
     }
     // 四角固定锚点：菜单栏唤出/消失都不动。
-    // 上角紧贴标题副行下方（间距约 3dp）：全屏标题块底 statusTop+45dp，锚点 48dp；
-    // 详情标题块底 44dp，锚点 47dp。左缘与标题同一 x：全屏 8dp（不让横屏左侧挖孔），详情 12dp；右缘 12dp。
-    // 下角避开底栏与进度条：全屏底栏（进度行+按钮行）约 86dp，锚点距底 92dp；
+    // 上角紧贴标题副行下方（间距约 3dp）：全屏标题块底 statusTop+54dp，锚点 57dp；
+    // 详情标题块底 44dp，锚点 47dp。左缘与标题同一 x：全屏 16dp（不让横屏左侧挖孔），详情 12dp；右缘全屏 16dp。
+    // 下角避开底栏与进度条：全屏底栏（进度行+按钮行）随下边距补高，锚点同步上移；
     // 详情底行 36dp，锚点距底 42dp。右对齐时整块与文字都靠右。
     // 不内部滚动（滚动会吃点击，溢出重叠可接受）。
     val position = PlaybackPrefs.paramsOsdPosition(surface)
@@ -2473,12 +2503,12 @@ private fun PlaybackParamsOsd(
         position == PlaybackPrefs.ParamsOsdPosition.BOTTOM_RIGHT
     Column(
         modifier
-            // 只让纵向安全区（竖屏挖孔在顶）；横向不让，左缘与标题同为8dp，不被横屏左侧挖孔推远
+            // 只让纵向安全区（竖屏挖孔在顶）；横向不让，左缘与标题同为16dp，不被横屏左侧挖孔推远
             .windowInsetsPadding(safeInsets.only(WindowInsetsSides.Vertical))
             .padding(
-                start = if (alignRight) 12.dp else if (fullscreen) 8.dp else 12.dp,
-                top = if (alignBottom) 12.dp else topAnchor.dp,
-                end = 12.dp,
+                start = if (fullscreen) 16.dp else 12.dp,
+                top = if (alignBottom) 16.dp else topAnchor.dp,
+                end = if (fullscreen) 16.dp else 12.dp,
                 bottom = if (alignBottom) bottomAnchor.dp else 0.dp,
             )
             .widthIn(max = maxWidth),
@@ -2518,7 +2548,7 @@ private fun OsdCorners(session: PlayerSession, safeInsets: WindowInsets) {
     val size = session.osdFontSize.sp
     // 时间项关着（包括四项全关）就不起每秒时钟；开着也只在前台醒（见 rememberClock）
     val clock = rememberClock(withSeconds = true, enabled = session.osdTime)
-    val pad = 12.dp
+    val pad = 16.dp
     // 四项各选角落（更多设置 → 屏显逐项设置）；同角多项按标题/时间/进度/网速
     // 固定顺序堆叠，右角整块与文字都右对齐。默认即原四角分散布局。
     val enabled = mapOf(
