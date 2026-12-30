@@ -98,7 +98,7 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
                     onClick = { section = DanmakuSection.Effects },
                 )
                 SettingsRow(
-                    title = "显示",
+                    title = "弹幕显示",
                     icon = Icons.Rounded.Tune,
                     iconColor = SettingsTint.Teal,
                     subtitle = "${DanmuHelper.getMaxLine()} 行 · 字号 ${(DanmuHelper.getSizeScale() * 100).toInt()}% · 速度 ${(DanmuHelper.getSpeed() * 100).toInt()}%",

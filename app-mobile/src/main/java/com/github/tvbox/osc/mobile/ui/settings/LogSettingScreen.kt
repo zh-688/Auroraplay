@@ -409,7 +409,7 @@ private fun LogListPane(
             SettingsSwitchRow(
                 icon = Icons.Rounded.PictureInPictureAlt,
                 iconColor = SettingsTint.Purple,
-                title = "悬浮窗实时日志",
+                title = "悬浮实时日志",
                 subtitle = if (overlayEnabled) "悬浮球已显示" else "未开启",
                 checked = overlayEnabled,
                 divider = false,

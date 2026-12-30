@@ -120,7 +120,7 @@ fun WallpaperSettingScreen(
 
     when (section) {
         WallpaperSection.Hub -> SettingsPage(
-            title = "壁纸背景",
+            title = "壁纸",
             onBack = onBack,
             actions = {
                 SettingsTopAction("重置", onClick = {
@@ -132,7 +132,7 @@ fun WallpaperSettingScreen(
         ) {
             SettingsGroup(footer = "开启后首页、设置和各配置页铺上壁纸，本页也一样，调整效果当场可见。") {
                 SettingsSwitchRow(
-                    title = "启用壁纸背景",
+                    title = "启用壁纸",
                     icon = Icons.Rounded.Wallpaper,
                     iconColor = SettingsTint.Indigo,
                     checked = state.enabled,

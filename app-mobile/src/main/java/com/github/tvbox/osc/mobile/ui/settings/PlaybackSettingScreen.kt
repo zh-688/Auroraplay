@@ -208,7 +208,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
             actions = { SettingsTopAction("恢复默认", onClick = { showReset = true }) },
             scrollState = hubScrollState,
         ) {
-        SettingsGroup("界面") {
+        SettingsGroup("按钮与参数") {
             val hiddenCount = PlaybackPrefs.ChromeButton.entries.count { !PlaybackPrefs.chromeVisible(it) }
             SettingsRow(
                 title = "按钮显示与排序",

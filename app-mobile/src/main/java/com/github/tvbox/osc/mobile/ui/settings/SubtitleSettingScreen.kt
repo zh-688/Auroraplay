@@ -62,12 +62,12 @@ fun SubtitleSettingScreen(onBack: () -> Unit) {
             mutableStateOf(OnlineSubtitles.sources.filter { OnlineSubtitles.enabled(it) }.map { it.key }.toSet())
         }
         SettingsGroup(
-            "在线字幕源",
+            "字幕来源",
             footer = "关掉的源不参与搜索。搜索添加、选主/副字幕和延时在播放器字幕面板里调。",
         ) {
             val enabledNames = OnlineSubtitles.sources.filter { it.key in enabledKeys }.map { it.name }
             SettingsRow(
-                title = "字幕源",
+                title = "在线字幕源",
                 subtitle = if (enabledNames.isEmpty()) "全部关闭" else enabledNames.joinToString(" · "),
                 value = "已开启 " + enabledKeys.size + "/" + OnlineSubtitles.sources.size,
                 divider = sourcesExpanded,

@@ -130,7 +130,7 @@ fun SettingsScreen(
 
         val contentGroups: @Composable () -> Unit = {
             SettingsGroup("内容源") {
-                SettingsRow(icon = Icons.Rounded.Link, iconColor = SettingsTint.Blue, title = "接口配置", onClick = onEditApi,
+                SettingsRow(icon = Icons.Rounded.Link, iconColor = SettingsTint.Blue, title = "接口配置", value = "接口 · 自定义站源", onClick = onEditApi,
                     divider = false,
                 )
             }
@@ -182,7 +182,7 @@ fun SettingsScreen(
         }
         val tailGroups: @Composable () -> Unit = {
             SettingsGroup("其他") {
-                SettingsRow(icon = Icons.Rounded.Gavel, iconColor = SettingsTint.Brown, title = "免责声明", onClick = { showDisclaimer = true })
+                SettingsRow(icon = Icons.Rounded.Gavel, iconColor = SettingsTint.Brown, title = "免责声明", value = "使用须知", onClick = { showDisclaimer = true })
                 SettingsRow(icon = Icons.Rounded.Info, iconColor = SettingsTint.Blue, title = "关于拾光",
                     value = "v${versionName(context)}",
                     onClick = onAbout,

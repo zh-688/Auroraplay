@@ -50,7 +50,7 @@ object LibraryDisplayPrefs {
 
     fun summary(): String {
         val on = listOf(hero, heroAuto, shelf, stats, ambient).count { it }
-        return if (on == 5) "全部开启" else "已开启 $on/5"
+        return (if (on == 5) "全部开启" else "已开启 $on/5") + " · 海报" + posterRatio.label
     }
 }
 
