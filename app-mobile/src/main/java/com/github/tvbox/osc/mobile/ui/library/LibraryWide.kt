@@ -2264,18 +2264,13 @@ internal fun LibraryPill(text: String, onClick: () -> Unit, style: LibraryPillSt
 private fun PosterOrientationButton(posterRatio: LibraryPosterRatio, onCycle: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val buttonScale = libraryButtonScale()
-    val wide = posterRatio != LibraryPosterRatio.Portrait
+    // 三档全不亮：边框/图标与搜索按钮同色，当前比例只靠图标形状区分，不用强调色圈
     Box(
         Modifier
             .size(44.dp)
             .clip(CircleShape)
             .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.66f), buttonScale))
-            .border(
-                AppStroke,
-                if (wide) scheme.primary.copy(alpha = (0.6f * buttonScale).coerceIn(0f, 1f))
-                else wallpaperGlassBorder(glassEdge(), buttonScale),
-                CircleShape,
-            )
+            .border(AppStroke, wallpaperGlassBorder(glassEdge(), buttonScale), CircleShape)
             .clickable(onClick = onCycle),
         contentAlignment = Alignment.Center,
     ) {
@@ -2286,7 +2281,7 @@ private fun PosterOrientationButton(posterRatio: LibraryPosterRatio, onCycle: ()
                 LibraryPosterRatio.Landscape -> Icons.Rounded.CropLandscape
             },
             "海报比例${posterRatio.label}，点按切换",
-            tint = if (wide) scheme.primary else wallpaperGlassFg(scheme.onSurface),
+            tint = wallpaperGlassFg(scheme.onSurface),
             modifier = Modifier.size(AppIcon.Sm),
         )
     }
