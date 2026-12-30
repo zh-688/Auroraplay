@@ -1139,7 +1139,9 @@ private fun FullscreenChrome(
                             1f to Color.Transparent,
                         ),
                     )
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    // 不加横向安全区：横屏挖孔在左侧，safeDrawing 会把标题推远约46dp，
+                    // 而底栏不让位（文字左18dp），看着标题比底部选项还靠里。标题左8dp贴边，
+                    // 挖孔在左侧中段、标题行在顶部，不重叠；两侧竖栏仍单独让挖孔。
                     .padding(start = 8.dp, end = 10.dp, top = (statusTop - 4.dp).coerceAtLeast(0.dp) + if (metaLine.isNotBlank() && topLeftButtons.isEmpty()) 4.dp else 0.dp, bottom = 6.dp),
             ) {
                 if (topLeftButtons.isNotEmpty()) Row(
@@ -2469,7 +2471,7 @@ private fun PlaybackParamsOsd(
     }
     // 四角固定锚点：菜单栏唤出/消失都不动。
     // 上角紧贴标题副行下方（间距约 3dp）：全屏标题块底 statusTop+45dp，锚点 48dp；
-    // 详情标题块底 44dp，锚点 47dp。左缘与标题同一 x：全屏 inset+8dp，详情 12dp；右缘 12dp。
+    // 详情标题块底 44dp，锚点 47dp。左缘与标题同一 x：全屏 8dp（不让横屏左侧挖孔），详情 12dp；右缘 12dp。
     // 下角避开底栏与进度条：全屏底栏（进度行+按钮行）约 86dp，锚点距底 92dp；
     // 详情底行 36dp，锚点距底 42dp。右对齐时整块与文字都靠右。
     // 不内部滚动（滚动会吃点击，溢出重叠可接受）。
@@ -2480,7 +2482,8 @@ private fun PlaybackParamsOsd(
         position == PlaybackPrefs.ParamsOsdPosition.BOTTOM_RIGHT
     Column(
         modifier
-            .windowInsetsPadding(safeInsets)
+            // 只让纵向安全区（竖屏挖孔在顶）；横向不让，左缘与标题同为8dp，不被横屏左侧挖孔推远
+            .windowInsetsPadding(safeInsets.only(WindowInsetsSides.Vertical))
             .padding(
                 start = if (alignRight) 12.dp else if (fullscreen) 8.dp else 12.dp,
                 top = if (alignBottom) 12.dp else topAnchor.dp,
@@ -2533,7 +2536,7 @@ private fun OsdCorners(session: PlayerSession, safeInsets: WindowInsets) {
         PlaybackPrefs.OsdItem.PROGRESS to session.osdProgress,
         PlaybackPrefs.OsdItem.SPEED to session.osdSpeed,
     )
-    Box(Modifier.fillMaxSize().windowInsetsPadding(safeInsets).clipToBounds().padding(pad)) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(safeInsets.only(WindowInsetsSides.Vertical)).clipToBounds().padding(pad)) {
         PlaybackPrefs.OsdCorner.entries.forEach { corner ->
             val items = PlaybackPrefs.OsdItem.entries.filter {
                 enabled[it] == true && PlaybackPrefs.osdItemCorner(it) == corner
