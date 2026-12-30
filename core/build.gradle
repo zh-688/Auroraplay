@@ -73,9 +73,26 @@ android {
 }
 
 dependencies {
+    // api 再导出定版（第3批）：core 的公开签名与宿主面（app 编译、jar/py/js 源
+    // 借用的 Gson/OkHttp 等类名）靠这里的 api 传递，勿改 implementation，
+    // 改了 app 与外部源会成片未解析。androidx.media 已移 app（实际使用者
+    // BackgroundPlaybackService 的 android.support.v4.media.*，core 零引用）。
     api 'org.nanohttpd:nanohttpd:2.3.1'
 
-    api 'androidx.media:media:1.2.1'
+    // core 公开签名/直接引用原靠传递带入，现显式声明，版本对齐现有解析值：
+    // annotation 1.10.0（OkHttp 5.5.1 带入，core/app 图一致）；
+    // collection 1.5.0（lifecycle 2.11 带入，ArrayMap 在 OkHttp 公开签名；
+    // app 图另由 haze 抬到 1.6.0，最终包不变）；
+    // sqlite 2.1.0（room-runtime 2.3.0 带入，SupportSQLiteDatabase 在
+    // AppDataManager 迁移回调签名）；core 1.7.0（原经 player 的 media3-ui
+    // -> recyclerview 带入，DiagnosticLogger 用 FileProvider，本批 media3-ui
+    // 移 app 后在此钉住；app 图由 haze 的 core-ktx 抬到 1.19.1，最终包不变）。
+    api 'androidx.annotation:annotation:1.10.0'
+    api 'androidx.collection:collection:1.5.0'
+    api 'androidx.sqlite:sqlite:2.1.0'
+    api 'androidx.core:core:1.7.0'
+    // SubtitleLoader 直接用 extractor，原靠 player 的 media3-exoplayer 传递
+    api 'androidx.media3:media3-extractor:1.11.2'
     // LiveData/ViewModel 原先靠 AppCompat 传递带入；删 AppCompat 后显式声明，版本与 app 对齐
     api 'androidx.lifecycle:lifecycle-livedata-core:2.11.0'
     api 'androidx.lifecycle:lifecycle-viewmodel:2.11.0'

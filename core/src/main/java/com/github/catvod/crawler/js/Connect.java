@@ -3,7 +3,6 @@ package com.github.catvod.crawler.js;
 import android.util.Base64;
 
 import com.github.tvbox.osc.util.OkGoHelper;
-import com.google.common.net.HttpHeaders;
 import com.whl.quickjs.wrapper.JSArray;
 import com.whl.quickjs.wrapper.JSObject;
 import com.whl.quickjs.wrapper.JSUtils;
@@ -105,9 +104,10 @@ public class Connect {
         return jsObject;
     }
 
+    // Content-Type 原为 Guava HttpHeaders.CONTENT_TYPE 单常量，换字面量解耦（OkHttp 头名大小写不敏感，值不变）
     private static Request getRequest(String url, Req req, Headers headers, String tag) {
         if (req.getMethod().equalsIgnoreCase("post")) {
-            return new Request.Builder().url(url).tag(tag).headers(headers).post(getPostBody(req, headers.get(HttpHeaders.CONTENT_TYPE))).build();
+            return new Request.Builder().url(url).tag(tag).headers(headers).post(getPostBody(req, headers.get("Content-Type"))).build();
         } else if (req.getMethod().equalsIgnoreCase("header")) {
             return new Request.Builder().url(url).tag(tag).headers(headers).head().build();
         } else {
