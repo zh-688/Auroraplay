@@ -168,6 +168,69 @@ public final class DiagnosticLogger {
         Hawk.put(HawkConfig.DIAGNOSTIC_LOG_VERBOSE, enabled);
     }
 
+    // 日志分类：总开关打开后按类过滤，默认只开常用三类（播放/网络/站源），界面/其他需要时再开。
+    // 错误（tag=E）不受分类开关影响始终记录，免得关了某类把关键报错也丢了；崩溃日志更不受影响。
+    public static final int CAT_PLAYBACK = 0;
+    public static final int CAT_NETWORK = 1;
+    public static final int CAT_SOURCE = 2;
+    public static final int CAT_UI = 3;
+    public static final int CAT_OTHER = 4;
+    public static final int CATEGORY_COUNT = 5;
+    private static final String[] CATEGORY_NAMES = {"播放", "网络", "站源", "界面", "其他"};
+    private static final int DEFAULT_CATEGORY_MASK =
+            (1 << CAT_PLAYBACK) | (1 << CAT_NETWORK) | (1 << CAT_SOURCE);
+    private static volatile int categoryMaskCache = -1;
+
+    public static String categoryName(int category) {
+        return category >= 0 && category < CATEGORY_COUNT ? CATEGORY_NAMES[category] : CATEGORY_NAMES[CAT_OTHER];
+    }
+
+    public static int categoryMask() {
+        int cached = categoryMaskCache;
+        if (cached >= 0) return cached;
+        int mask = Hawk.get(HawkConfig.DIAGNOSTIC_LOG_CATEGORIES, DEFAULT_CATEGORY_MASK);
+        categoryMaskCache = mask;
+        return mask;
+    }
+
+    public static boolean isCategoryEnabled(int category) {
+        return isVerboseEnabled() && (categoryMask() & (1 << category)) != 0;
+    }
+
+    public static void setCategoryEnabled(int category, boolean enabled) {
+        int mask = categoryMask();
+        mask = enabled ? mask | (1 << category) : mask & ~(1 << category);
+        categoryMaskCache = mask;
+        Hawk.put(HawkConfig.DIAGNOSTIC_LOG_CATEGORIES, mask);
+    }
+
+    /** 按标签和内容归类：站源流程标签最明确，其次看关键词，认不出的进其他 */
+    public static int classify(String tag, String message) {
+        String t = tag == null ? "" : tag;
+        switch (t) {
+            case "sort": case "list": case "detail": case "search":
+            case "home-rec": case "action": case "parse":
+                return CAT_SOURCE;
+            case "play":
+                return CAT_PLAYBACK;
+        }
+        String m = message == null ? "" : message;
+        String lower = m.toLowerCase(Locale.ROOT);
+        if (lower.contains("okhttp") || lower.contains("okgo") || lower.contains("dns")
+                || lower.contains("http") || m.contains("网络")) return CAT_NETWORK;
+        if (lower.contains("player") || lower.contains("exo") || lower.contains("settrack")
+                || m.contains("播放") || m.contains("解码")) return CAT_PLAYBACK;
+        if (lower.contains("compose") || m.contains("界面") || m.contains("悬浮")) return CAT_UI;
+        if (m.contains("SourceViewModel") || m.contains("JarLoader") || m.contains("Python")
+                || m.contains("JsLoader") || m.contains("ApiConfig") || m.contains("爬虫")
+                || m.contains("站源")) return CAT_SOURCE;
+        return CAT_OTHER;
+    }
+
+    public static boolean isTagEnabled(String tag, String message) {
+        return isCategoryEnabled(classify(tag, message));
+    }
+
     public static boolean isFloatingOverlayEnabled() {
         return Hawk.get(HawkConfig.DIAGNOSTIC_LOG_FLOATING_OVERLAY, false);
     }
@@ -207,7 +270,10 @@ public final class DiagnosticLogger {
     /** LOG.trace / LOG.i / LOG.e 在开关打开时会调用这个；异步写盘，不拖主流程 */
     public static void appendRuntime(String tag, String message) {
         if (logDir == null || !isVerboseEnabled()) return;
+        int category = classify(tag, message);
+        if (!"E".equals(tag) && !isCategoryEnabled(category)) return;
         final String line = LINE_TIME_FORMAT.get().format(new Date())
+                + " [" + categoryName(category) + "]"
                 + (tag == null || tag.isEmpty() ? " " : " [" + tag + "] ")
                 + message;
         pushLive(line);
@@ -365,6 +431,17 @@ public final class DiagnosticLogger {
         File zipFile = new File(shareDir, "Koreplay_logs_" + FILE_TIME_FORMAT.get().format(new Date()) + ".zip");
         byte[] buffer = new byte[8192];
         try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(zipFile))) {
+            zos.putNextEntry(new ZipEntry("日志说明.txt"));
+            StringBuilder info = new StringBuilder();
+            info.append("导出时间: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new Date())).append('\n');
+            info.append("详细运行日志: ").append(isVerboseEnabled() ? "开" : "关").append('\n');
+            for (int i = 0; i < CATEGORY_COUNT; i++) {
+                info.append(categoryName(i)).append("日志: ")
+                        .append((categoryMask() & (1 << i)) != 0 ? "开" : "关").append('\n');
+            }
+            info.append("说明: 每行开头的 [播放]/[网络]/[站源]/[界面]/[其他] 是分类；错误始终记录，崩溃日志始终记录。\n");
+            zos.write(info.toString().getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
             for (LogFile logFile : files) {
                 try (FileInputStream fis = new FileInputStream(logFile.file)) {
                     zos.putNextEntry(new ZipEntry(logFile.getName()));

@@ -49,6 +49,10 @@ import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
@@ -136,6 +140,7 @@ fun LogSettingScreen(onBack: () -> Unit) {
 
     val verbose by DiagnosticLogSettings.verbose.collectAsStateWithLifecycle()
     val overlayEnabled by DiagnosticLogSettings.overlayEnabled.collectAsStateWithLifecycle()
+    val categoryMask by DiagnosticLogSettings.categoryMask.collectAsStateWithLifecycle()
 
     suspend fun refresh() {
         allFiles = withContext(Dispatchers.IO) { DiagnosticLogger.listLogFiles() }
@@ -202,6 +207,7 @@ fun LogSettingScreen(onBack: () -> Unit) {
             runtimeFiles = runtimeFiles,
             selected = selected,
             verbose = verbose,
+            categoryMask = categoryMask,
             overlayEnabled = overlayEnabled,
             totalBytes = totalBytes,
             exporting = exporting,
@@ -209,6 +215,7 @@ fun LogSettingScreen(onBack: () -> Unit) {
                 DiagnosticLogSettings.setVerbose(it)
                 if (it) scope.launch { delay(1200); refresh() }
             },
+            onCategoryChange = { category, enabled -> DiagnosticLogSettings.setCategory(category, enabled) },
             onOverlayEnabledChange = { DiagnosticLogSettings.setOverlayEnabled(it) },
             onSelect = { selected = it },
             onExportAll = ::exportAll,
@@ -309,10 +316,12 @@ private fun LogListPane(
     runtimeFiles: List<DiagnosticLogger.LogFile>,
     selected: DiagnosticLogger.LogFile?,
     verbose: Boolean,
+    categoryMask: Int,
     overlayEnabled: Boolean,
     totalBytes: Long,
     exporting: Boolean,
     onVerboseChange: (Boolean) -> Unit,
+    onCategoryChange: (Int, Boolean) -> Unit,
     onOverlayEnabledChange: (Boolean) -> Unit,
     onSelect: (DiagnosticLogger.LogFile) -> Unit,
     onExportAll: () -> Unit,
@@ -349,7 +358,7 @@ private fun LogListPane(
 
         SettingsGroup(
             title = "运行日志（排查爬虫源 / 接口问题）",
-            footer = "开启后，接口解析、爬虫源加载等调试链路会同时写入下面的运行日志；关闭不影响已经保存的记录。排查完成建议关闭，减少占用。",
+            footer = "先开总开关，再按问题开对应分类：播放问题开播放，加载慢/连不上开网络，列表详情不对开站源。默认只开常用三类。错误始终记录，关分类不会丢报错。排查完成建议关总开关。",
         ) {
             SettingsSwitchRow(
                 icon = Icons.Rounded.Terminal,
@@ -357,9 +366,28 @@ private fun LogListPane(
                 title = "记录详细运行日志",
                 subtitle = if (verbose) "正在记录" else "未开启",
                 checked = verbose,
-                divider = runtimeFiles.isNotEmpty(),
+                divider = true,
                 onCheckedChange = onVerboseChange,
             )
+            val categories = listOf(
+                Triple(DiagnosticLogger.CAT_PLAYBACK, Icons.Rounded.PlayArrow, "播放日志" to "起播、切集、播放地址"),
+                Triple(DiagnosticLogger.CAT_NETWORK, Icons.Rounded.Wifi, "网络日志" to "请求失败、DNS、连接问题"),
+                Triple(DiagnosticLogger.CAT_SOURCE, Icons.Rounded.Dns, "站源日志" to "分类、列表、详情、搜索返回"),
+                Triple(DiagnosticLogger.CAT_UI, Icons.Rounded.Dashboard, "界面日志" to "页面与悬浮窗相关"),
+                Triple(DiagnosticLogger.CAT_OTHER, Icons.Rounded.MoreHoriz, "其他日志" to "归不了类的记录"),
+            )
+            categories.forEachIndexed { index, (category, icon, texts) ->
+                SettingsSwitchRow(
+                    icon = icon,
+                    iconColor = SettingsTint.Indigo,
+                    title = texts.first,
+                    subtitle = texts.second,
+                    checked = categoryMask and (1 shl category) != 0,
+                    enabled = verbose,
+                    divider = index < categories.lastIndex || runtimeFiles.isNotEmpty(),
+                    onCheckedChange = { onCategoryChange(category, it) },
+                )
+            }
             runtimeFiles.forEachIndexed { index, file ->
                 SelectableLogRow(
                     title = "运行日志",

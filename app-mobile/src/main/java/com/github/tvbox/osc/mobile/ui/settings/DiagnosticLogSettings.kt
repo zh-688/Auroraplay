@@ -23,6 +23,14 @@ internal object DiagnosticLogSettings {
         DiagnosticLogger.setVerboseEnabled(enabled)
     }
 
+    private val _categoryMask = MutableStateFlow(DiagnosticLogger.categoryMask())
+    val categoryMask: StateFlow<Int> = _categoryMask.asStateFlow()
+
+    fun setCategory(category: Int, enabled: Boolean) {
+        DiagnosticLogger.setCategoryEnabled(category, enabled)
+        _categoryMask.value = DiagnosticLogger.categoryMask()
+    }
+
     private val _overlayEnabled = MutableStateFlow(DiagnosticLogger.isFloatingOverlayEnabled())
     val overlayEnabled: StateFlow<Boolean> = _overlayEnabled.asStateFlow()
 

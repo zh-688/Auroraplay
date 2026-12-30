@@ -82,25 +82,25 @@ public class PyLog {
     }
 
     public static void V(String tag, String msg) {
-        if (logLevel < LEVEL_V || !DiagnosticLogger.isVerboseEnabled())
+        if (logLevel < LEVEL_V || !DiagnosticLogger.isCategoryEnabled(DiagnosticLogger.CAT_SOURCE))
             return;
         Log.v(tag, msg);
     }
 
     public static void D(String tag, String msg) {
-        if (logLevel < LEVEL_D || !DiagnosticLogger.isVerboseEnabled())
+        if (logLevel < LEVEL_D || !DiagnosticLogger.isCategoryEnabled(DiagnosticLogger.CAT_SOURCE))
             return;
         Log.d(tag, msg);
     }
 
     public static void I(String tag, String msg) {
-        if (logLevel < LEVEL_I || !DiagnosticLogger.isVerboseEnabled())
+        if (logLevel < LEVEL_I || !DiagnosticLogger.isCategoryEnabled(DiagnosticLogger.CAT_SOURCE))
             return;
         Log.i(tag, msg);
     }
 
     public static void W(String tag, String msg) {
-        if (logLevel < LEVEL_W || !DiagnosticLogger.isVerboseEnabled())
+        if (logLevel < LEVEL_W || !DiagnosticLogger.isCategoryEnabled(DiagnosticLogger.CAT_SOURCE))
             return;
         Log.w(tag, msg);
     }
@@ -117,7 +117,7 @@ public class PyLog {
     // 非错误级别与「记录详细运行日志」开关对齐：关着时接口原文不进 logcat。
     private static void longLog(int priority, int level, String tag, String msg) {
         if (logLevel < level) return;
-        if (level != LEVEL_E && !DiagnosticLogger.isVerboseEnabled()) return;
+        if (level != LEVEL_E && !DiagnosticLogger.isCategoryEnabled(DiagnosticLogger.CAT_SOURCE)) return;
         String text = msg == null ? "null" : msg;
         for (int start = 0; start < text.length(); start += segmentSize) {
             Log.println(priority, tag,
