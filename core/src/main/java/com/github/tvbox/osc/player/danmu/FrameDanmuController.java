@@ -209,7 +209,12 @@ public class FrameDanmuController implements DanmuController {
         if (view.getVisibility() != View.VISIBLE) view.setVisibility(View.VISIBLE);
     }
 
-    @Override public void setTimeOffset(long offsetMs) { timeOffsetMs = offsetMs; view.notifySeek(); }
+    @Override public void setTimeOffset(long offsetMs) {
+        timeOffsetMs = offsetMs;
+        long positionMs = videoView == null ? 0L
+                : Math.max(0L, videoView.getCurrentPosition() + (liveMode ? 0L : offsetMs));
+        view.notifySeek(positionMs);
+    }
 
     // ------------------------------------------------------------------ 设置
 
