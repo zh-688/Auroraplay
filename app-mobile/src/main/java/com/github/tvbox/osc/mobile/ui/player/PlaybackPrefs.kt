@@ -19,6 +19,7 @@ object PlaybackPrefs {
     private const val KEY_AUDIO_FOCUS = "mobile_audio_focus"
     private const val KEY_NOISY_PAUSE = "mobile_noisy_pause"
     private const val KEY_AUTO_PLAY = "mobile_auto_play"
+    private const val KEY_HISTORY_AUTO_PLAY = "mobile_history_auto_play"
     private const val KEY_PLAYER_BG = "mobile_player_bg"
     private const val KEY_AUTO_NEXT = HawkKeys.AUTO_NEXT
     private const val KEY_RESUME_PROGRESS = HawkKeys.RESUME_PROGRESS
@@ -689,10 +690,15 @@ object PlaybackPrefs {
         get() = Hawk.get(KEY_NOISY_PAUSE, true)
         set(value) { Hawk.put(KEY_NOISY_PAUSE, value) }
 
-    /** 进详情页自动起播第一集；关掉只铺封面，点播放键才播 */
+    /** 首页/搜索/收藏进详情页自动起播；关掉只铺封面，点播放键才播。不管历史入口 */
     var autoPlay: Boolean
         get() = Hawk.get(KEY_AUTO_PLAY, true)
         set(value) { Hawk.put(KEY_AUTO_PLAY, value) }
+
+    /** 从播放历史点进自动续播；与 autoPlay 互不干扰，默认开保持原行为 */
+    var historyAutoPlay: Boolean
+        get() = Hawk.get(KEY_HISTORY_AUTO_PLAY, true)
+        set(value) { Hawk.put(KEY_HISTORY_AUTO_PLAY, value) }
 
     /** 起播准备期间用封面垫底；关掉是黑底加加载圈 */
     var playerBackground: Boolean
@@ -768,7 +774,7 @@ object PlaybackPrefs {
         listOf(
             HawkConfig.PLAY_SCALE,
             KEY_AUTO_PIP, KEY_PIP_ACTIONS, KEY_PIP_HIDE_DANMAKU, KEY_BG_PLAY, KEY_AUDIO_FOCUS,
-            KEY_NOISY_PAUSE, KEY_AUTO_PLAY, KEY_PLAYER_BG, KEY_AUTO_NEXT,
+            KEY_NOISY_PAUSE, KEY_AUTO_PLAY, KEY_HISTORY_AUTO_PLAY, KEY_PLAYER_BG, KEY_AUTO_NEXT,
             KEY_RESUME_PROGRESS, KEY_REMEMBER_SPEED,
             KEY_AUTO_FULLSCREEN, KEY_FULLSCREEN_ORIENTATION, KEY_CELLULAR_HINT, KEY_DOUBLE_TAP, KEY_SEEK_STEP,
             KEY_LONG_PRESS_SPEED, KEY_GESTURE_SEEK, KEY_GESTURE_LEVEL,

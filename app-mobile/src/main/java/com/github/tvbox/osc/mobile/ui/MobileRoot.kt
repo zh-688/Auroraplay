@@ -7,6 +7,7 @@ import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
 import com.github.tvbox.osc.mobile.data.HawkKeys
 
 import com.github.tvbox.osc.mobile.ui.player.rememberFullscreenRotation
+import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
 import com.github.tvbox.osc.mobile.ui.adaptive.*
 import com.github.tvbox.osc.mobile.ui.navigation.NavigationItem
 import com.github.tvbox.osc.mobile.ui.navigation.SharedNavigationBar
@@ -483,7 +484,10 @@ fun MobileRoot() {
             onError = { AppToast.show(context, it) },
             resumeFlag = resume?.flag,
             resumeIndex = resume?.index ?: -1,
-            requestedAutoplay = if (resume != null) true else null,
+            // 历史入口只看「历史自动播放」开关，与普通详情的「自动播放」互不干扰；
+            // 关掉时明确抑制起播（停在上次线路/集的封面等手动点），收藏仍走普通开关
+            requestedAutoplay = if (resume != null && PlaybackPrefs.historyAutoPlay) true else null,
+            suppressAutoplay = resume != null && !PlaybackPrefs.historyAutoPlay,
         )
     }
 

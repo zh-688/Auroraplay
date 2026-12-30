@@ -69,6 +69,7 @@ class DetailViewModel : ViewModel() {
         resumeFlag: String? = null,
         resumeIndex: Int = -1,
         requestedAutoplay: Boolean? = null,
+        suppressAutoplay: Boolean = false,
     ) {
         pushRedirects.clear()
         linkedDetailCache.clear()
@@ -76,7 +77,7 @@ class DetailViewModel : ViewModel() {
         pendingResumePosition = 0L
         pendingResumeEpisode = -1
         _state.value = DetailUiState(phase = LoadPhase.Loading, episodeDisplayMode = _state.value.episodeDisplayMode)
-        fetch(item.sourceKey, item.id, sourceName, item, onReady, onError, resumeFlag, resumeIndex, requestedAutoplay)
+        fetch(item.sourceKey, item.id, sourceName, item, onReady, onError, resumeFlag, resumeIndex, requestedAutoplay, suppressAutoplay = suppressAutoplay)
     }
 
 
@@ -184,6 +185,9 @@ class DetailViewModel : ViewModel() {
         resumeIndex: Int = -1,
         requestedAutoplay: Boolean? = null,
         forceRefresh: Boolean = false,
+        // 明确不起播（历史自动播放关）：只选中上次线路/集停在封面，不解析播放地址，
+        // 也不被普通「自动播放」开关带起来。手动点播仍带续播进度。
+        suppressAutoplay: Boolean = false,
     ) {
         // 刷新详情时记住当前线路/集（按 flag 与集名），新数据回来恢复选中态，不打断正在播的
         val preserve = if (openingItem == null && _state.value.sources.isNotEmpty()) {
@@ -427,7 +431,7 @@ class DetailViewModel : ViewModel() {
                     if (record != null && target == null && resumeIndex >= 0) {
                         _state.update { it.copy(episodeIndex = -1) }
                         onError?.invoke("上次播放的线路或剧集已变更，请重新选集")
-                    } else if (requestedAutoplay != null || PlaybackPrefs.autoPlay) {
+                    } else if (!suppressAutoplay && (requestedAutoplay != null || PlaybackPrefs.autoPlay)) {
                         play(startEpisode, requestedAutoplay ?: true)
                     } else {
                         _state.update { it.copy(episodeIndex = startEpisode) }

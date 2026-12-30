@@ -258,7 +258,7 @@ fun SettingsScreen(
             data class SearchEntry(val title: String, val keywords: String, val path: String, val action: () -> Unit)
             val entries = listOf(
                 SearchEntry("接口配置", "接口 站源 自定义站源", "内容与播放", onEditApi),
-                SearchEntry("播放设置", "播放 内核 缓冲 手势 画中画 倍速 参数 按钮 渲染 解码 自动播放", "内容与播放", onPlaybackSetting),
+                SearchEntry("播放设置", "播放 内核 缓冲 手势 画中画 倍速 参数 按钮 渲染 解码 自动播放 历史自动播放", "内容与播放", onPlaybackSetting),
                 SearchEntry("字幕", "字幕 在线字幕 描边 字号 延时 来源", "播放设置 › 字幕", onSubtitleSetting),
                 SearchEntry("弹幕", "弹幕 弹幕样式 弹幕服务 logvar 集号 特效 显示", "播放设置 › 弹幕", onDanmakuStyleSetting),
                 SearchEntry("主题", "主题 配色 深色 外观模式 字号 间距 动效 透明度 圆角", "外观与布局 › 主题与壁纸", onThemeSetting),

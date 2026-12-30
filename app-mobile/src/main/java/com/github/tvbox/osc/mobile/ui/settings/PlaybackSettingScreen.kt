@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -156,6 +157,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
     val noisyPause = remember(resetKey) { Pref(PlaybackPrefs.noisyPause) { PlaybackPrefs.noisyPause = it } }
     val autoNext = remember(resetKey) { Pref(PlaybackPrefs.autoNext) { PlaybackPrefs.autoNext = it } }
     val autoPlay = remember(resetKey) { Pref(PlaybackPrefs.autoPlay) { PlaybackPrefs.autoPlay = it } }
+    val historyAutoPlay = remember(resetKey) { Pref(PlaybackPrefs.historyAutoPlay) { PlaybackPrefs.historyAutoPlay = it } }
     val playerBg = remember(resetKey) { Pref(PlaybackPrefs.playerBackground) { PlaybackPrefs.playerBackground = it } }
     val resume = remember(resetKey) { Pref(PlaybackPrefs.resumeProgress) { PlaybackPrefs.resumeProgress = it } }
     val rememberSpeed = remember(resetKey) { Pref(PlaybackPrefs.rememberSpeed) { PlaybackPrefs.rememberSpeed = it } }
@@ -269,6 +271,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                 iconColor = SettingsTint.Green,
                 subtitle = buildList {
                     if (autoPlay.value) add("自动播放")
+                    if (historyAutoPlay.value) add("历史自动播放")
                     if (autoNext.value) add("自动下一集")
                     if (resume.value) add("记忆进度")
                     if (autoFullscreen.value) add("自动全屏")
@@ -514,9 +517,17 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                 title = "自动播放",
                 icon = Icons.Rounded.PlayArrow,
                 iconColor = SettingsTint.Blue,
-                subtitle = "进详情页直接开播第一集；关闭后停在封面，点一下播放键再播",
+                subtitle = "首页、搜索、收藏进详情页直接开播；关闭后停在封面，点一下播放键再播",
                 checked = autoPlay.value,
                 onCheckedChange = autoPlay::set,
+            )
+            SettingsSwitchRow(
+                title = "历史自动播放",
+                icon = Icons.Rounded.History,
+                iconColor = SettingsTint.Blue,
+                subtitle = "从播放历史点进直接续播上次的线路和集；关闭后停在封面等手动点，与上面的自动播放互不干扰",
+                checked = historyAutoPlay.value,
+                onCheckedChange = historyAutoPlay::set,
             )
             SettingsSwitchRow(
                 title = "显示播放背景",
