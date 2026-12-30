@@ -270,6 +270,8 @@ dependencies {
     implementation 'androidx.activity:activity-compose:1.13.0'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.0'
+    // LiveData.asFlow（Detail/LibraryViewModel）原先靠 AppCompat 传递带入；删 AppCompat 后显式声明
+    implementation 'androidx.lifecycle:lifecycle-livedata-ktx:2.11.0'
 
     implementation 'dev.chrisbanes.haze:haze:2.0.1'
     implementation 'dev.chrisbanes.haze:haze-blur:2.0.1'
