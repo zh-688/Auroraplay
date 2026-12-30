@@ -54,9 +54,8 @@ object PlaybackPrefs {
     private const val KEY_OSD_POSITION = "mobile_osd_position"
     private const val KEY_OSD_ITEM_POSITIONS = "mobile_osd_item_positions"
 
-    /** 全屏播放界面六区：按钮拖到哪区就显示在哪个位置 */
+    /** 全屏播放界面五区：按钮拖到哪区就显示在哪个位置（左上是标题，不设按钮区） */
     enum class ChromeZone(val key: String, val label: String) {
-        TOP_LEFT("tl", "左上"),
         TOP_RIGHT("tr", "右上"),
         MID_LEFT("ml", "左中"),
         MID_RIGHT("mr", "右中"),
@@ -232,6 +231,7 @@ object PlaybackPrefs {
     fun detailChromeOrdered(buttons: List<ChromeButton>): List<ChromeButton> =
         buttons.sortedBy { detailChromeOrderState.value.indexOf(it) }
 
+    // 旧存档里左上区（tl）已删除：解析不到就丢弃，该按钮回自己的默认区
     private val chromeZonesState = mutableStateOf(
         Hawk.get(KEY_CHROME_ZONES, "").split(",").mapNotNull { entry ->
             val parts = entry.split("=")

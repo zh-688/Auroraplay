@@ -1090,7 +1090,7 @@ private fun FullscreenChrome(
     val compact = config.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT ||
         config.screenWidthDp < 840
     // 原排版骨架（标题行 / 中央 / 进度行+源站卡与 dock 行）入流排版，
-    // 六区按钮嵌进原槽位：左上=标题行上方（有按钮才占行）、右上=标题行右侧、左下/右下=进度下方左右行，
+    // 五区按钮嵌进原槽位：左上是标题不设按钮区、右上=标题行右侧、左下/右下=进度下方左右行，
     // 左中/右中=两侧竖栏。行内横滑+宽度上限，互不重叠。
     val zoneRow: @Composable (PlaybackPrefs.ChromeZone, Modifier, Set<PlaybackPrefs.ChromeButton>) -> Unit =
         { zone, modifier, exclude ->
@@ -1113,13 +1113,11 @@ private fun FullscreenChrome(
             modifier = modifier,
         )
     }
-    // 时钟/电量不再单独占状态行：默认在左上或被拖到右上时，
-    // 都收进标题行右端的紧凑簇（电池含百分比、时间在下）；拖到其它区才在那区渲染。
+    // 时钟/电量不再单独占状态行：在右上时收进标题行右端的紧凑簇
+    // （电池含百分比、时间在下）；拖到其它区才在那区渲染。
     val headerInfoAtTop = PlaybackPrefs.chromeVisible(PlaybackPrefs.ChromeButton.HEADER_INFO) &&
-        PlaybackPrefs.chromeZone(PlaybackPrefs.ChromeButton.HEADER_INFO) in
-        setOf(PlaybackPrefs.ChromeZone.TOP_LEFT, PlaybackPrefs.ChromeZone.TOP_RIGHT)
-    val topLeftButtons = PlaybackPrefs.chromeZoneButtons(PlaybackPrefs.ChromeZone.TOP_LEFT)
-        .filter { PlaybackPrefs.chromeVisible(it) && it != PlaybackPrefs.ChromeButton.HEADER_INFO }
+        PlaybackPrefs.chromeZone(PlaybackPrefs.ChromeButton.HEADER_INFO) ==
+        PlaybackPrefs.ChromeZone.TOP_RIGHT
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -1129,7 +1127,7 @@ private fun FullscreenChrome(
                 session.videoSizeText.ifBlank { null },
                 if (abs(session.speed - 1f) > 0.001f) formatSpeedLabel(session.speed) else null,
             ).joinToString("  ·  ")
-            // 头部：左上区（有其它按钮才占一行）+ 标题行（标题 + 右上区 + 时钟电量簇）
+            // 头部：标题行（标题 + 右上区 + 时钟电量簇）
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -1142,15 +1140,8 @@ private fun FullscreenChrome(
                     // 不加横向安全区：横屏挖孔在左侧，safeDrawing 会把标题推远约46dp，
                     // 而底栏不让位（文字左18dp），看着标题比底部选项还靠里。标题左8dp贴边，
                     // 挖孔在左侧中段、标题行在顶部，不重叠；两侧竖栏仍单独让挖孔。
-                    .padding(start = 8.dp, end = 10.dp, top = (statusTop - 4.dp).coerceAtLeast(0.dp) + if (metaLine.isNotBlank() && topLeftButtons.isEmpty()) 4.dp else 0.dp, bottom = 6.dp),
+                    .padding(start = 8.dp, end = 10.dp, top = (statusTop - 4.dp).coerceAtLeast(0.dp) + if (metaLine.isNotBlank()) 4.dp else 0.dp, bottom = 6.dp),
             ) {
-                if (topLeftButtons.isNotEmpty()) Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    zoneRow(PlaybackPrefs.ChromeZone.TOP_LEFT, Modifier.weight(1f), emptySet())
-                }
-                if (topLeftButtons.isNotEmpty()) Spacer(Modifier.height(5.dp))
                 Row(
                     Modifier.fillMaxWidth().height(if (compact) 40.dp else 44.dp),
                     // 有副行时整行顶对齐，右侧选项与标题第一行同一水平线，不再按两行块居中

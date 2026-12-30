@@ -141,7 +141,6 @@ private fun playerMaxHeight(): Dp? {
 /** 小菜单跟随触发按钮所在区弹出：按钮拖到哪区，菜单就从哪边冒出 */
 private fun menuAnchor(button: PlaybackPrefs.ChromeButton, bottomOffset: Dp): Pair<Alignment, Dp> =
     when (PlaybackPrefs.chromeZone(button)) {
-        PlaybackPrefs.ChromeZone.TOP_LEFT -> Alignment.TopStart to 58.dp
         PlaybackPrefs.ChromeZone.TOP_RIGHT -> Alignment.TopEnd to 58.dp
         PlaybackPrefs.ChromeZone.MID_LEFT -> Alignment.CenterStart to 0.dp
         PlaybackPrefs.ChromeZone.MID_RIGHT -> Alignment.CenterEnd to 0.dp
