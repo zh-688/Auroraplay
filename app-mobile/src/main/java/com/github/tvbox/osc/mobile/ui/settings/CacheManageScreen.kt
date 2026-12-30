@@ -1262,6 +1262,11 @@ private fun SkeletonCard(modifier: Modifier) {
 @Composable
 private fun HomeSnapshotPanel(ui: CacheUi) {
     var homeInstant by remember { mutableStateOf(CachePrefs.homeInstant) }
+    var quietMin by remember { mutableStateOf(CachePrefs.snapshotQuietMin) }
+    var keepHours by remember { mutableStateOf(CachePrefs.snapshotKeepHours) }
+    var maxFiles by remember { mutableStateOf(CachePrefs.snapshotMaxFiles) }
+    var expireDays by remember { mutableStateOf(CachePrefs.snapshotExpireDays) }
+    val narrowChoices = windowLayout().widthDp < 560
     val home = ui.report?.of(CacheKind.Home)
     val stats = ui.stats
     val instant = stats?.homeInstantMs ?: -1L
@@ -1277,19 +1282,53 @@ private fun HomeSnapshotPanel(ui: CacheUi) {
         )
         SettingsBlock(
             title = "多久换新",
-            hint = "半小时内不联网；半小时到一天后台下好存着，下拉刷新或切换才显示；超过一天自动悄悄换成最新。",
+            hint = if (quietMin == 0) {
+                "每次进首页都后台下好存着，下拉刷新或切换才显示；超过${keepLabel(keepHours)}自动悄悄换成最新。"
+            } else {
+                "${quietLabel(quietMin)}内不联网；${quietLabel(quietMin)}到${keepLabel(keepHours)}后台下好存着，" +
+                    "下拉刷新或切换才显示；超过${keepLabel(keepHours)}自动悄悄换成最新。"
+            },
             divider = true,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FreshnessChip("半小时内", "直接看 · 零流量", Modifier.weight(1f))
-                FreshnessChip("半小时到一天", "后台存好 · 下拉看", Modifier.weight(1f))
-                FreshnessChip("超过一天", "自动换新", Modifier.weight(1f))
+                if (quietMin == 0) {
+                    FreshnessChip("每次进首页", "后台存好 · 下拉看", Modifier.weight(1f))
+                } else {
+                    FreshnessChip("${quietLabel(quietMin)}内", "直接看 · 零流量", Modifier.weight(1f))
+                    FreshnessChip("${quietLabel(quietMin)}到${keepLabel(keepHours)}", "后台存好 · 下拉看", Modifier.weight(1f))
+                }
+                FreshnessChip("超过${keepLabel(keepHours)}", "自动换新", Modifier.weight(1f))
             }
         }
         SettingsBlock(
+            title = "不联网时长",
+            hint = "快照存了不到这个时长，进首页和切分类都不联网；够旧才后台下好存着。选「每次换新」则每次进首页都后台下载。",
+            divider = true,
+        ) {
+            SettingsChoices(
+                options = CachePrefs.snapshotQuietMinOptions.map { it to quietLabel(it) },
+                selected = quietMin,
+                onSelect = { quietMin = it; CachePrefs.snapshotQuietMin = it },
+                columns = if (narrowChoices) 3 else CachePrefs.snapshotQuietMinOptions.size,
+            )
+        }
+        SettingsBlock(
+            title = "自动换新时长",
+            hint = "快照超过这个时长，进首页下好直接换成最新，不用下拉；没超过只后台存着。",
+            divider = true,
+        ) {
+            SettingsChoices(
+                options = CachePrefs.snapshotKeepHoursOptions.map { it to keepLabel(it) },
+                selected = keepHours,
+                onSelect = { keepHours = it; CachePrefs.snapshotKeepHours = it },
+                columns = if (narrowChoices) 3 else CachePrefs.snapshotKeepHoursOptions.size,
+            )
+        }
+        SettingsBlock(
             title = "快照占用",
-            hint = "每站源一份，增量合并：新加载的分类覆盖同分类，没加载的保留旧的；最多 24 份，30 天过期。只存文字，不存图片。",
-            divider = false,
+            hint = "每站源一份，增量合并：新加载的分类覆盖同分类，没加载的保留旧的；" +
+                "最多 $maxFiles 份，$expireDays 天过期。只存文字，不存图片。",
+            divider = true,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -1316,7 +1355,45 @@ private fun HomeSnapshotPanel(ui: CacheUi) {
                 )
             }
         }
+        SettingsBlock(
+            title = "最多保留份数",
+            hint = "每个接口加站源一份，超出后先删最久没用的；调小后下次保存快照时清理。",
+            divider = true,
+        ) {
+            SettingsChoices(
+                options = CachePrefs.snapshotMaxFilesOptions.map { it to "$it 份" },
+                selected = maxFiles,
+                onSelect = { maxFiles = it; CachePrefs.snapshotMaxFiles = it },
+                columns = if (narrowChoices) 2 else CachePrefs.snapshotMaxFilesOptions.size,
+            )
+        }
+        SettingsBlock(
+            title = "过期删除",
+            hint = "快照超过这个天数没更新就删掉，也不再拿来秒开。",
+            divider = false,
+        ) {
+            SettingsChoices(
+                options = CachePrefs.snapshotExpireDaysOptions.map { it to "$it 天" },
+                selected = expireDays,
+                onSelect = { expireDays = it; CachePrefs.snapshotExpireDays = it },
+                columns = if (narrowChoices) 2 else CachePrefs.snapshotExpireDaysOptions.size,
+            )
+        }
     }
+}
+
+private fun quietLabel(min: Int): String = when (min) {
+    0 -> "每次换新"
+    30 -> "半小时"
+    60 -> "1 小时"
+    in 1..59 -> "$min 分钟"
+    else -> "${min / 60} 小时"
+}
+
+private fun keepLabel(hours: Int): String = when {
+    hours < 24 -> "$hours 小时"
+    hours == 24 -> "一天"
+    else -> "${hours / 24} 天"
 }
 
 @Composable

@@ -3,6 +3,7 @@ package com.github.tvbox.osc.mobile.data
 import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.bean.Movie
 import com.github.tvbox.osc.bean.MovieSort
+import com.github.tvbox.osc.mobile.cache.CachePrefs
 import com.github.tvbox.osc.mobile.cache.KpCacheDirs
 import org.json.JSONArray
 import org.json.JSONObject
@@ -35,8 +36,7 @@ internal object HomeSnapshotStore {
     private const val VERSION = 1
     private const val MAX_VIDEOS = 60
     private const val MAX_FEEDS = 16
-    private const val MAX_FILES = 24
-    private const val MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
+    // 最多份数与过期天数在 CachePrefs（存储页可调，默认 24 份 / 30 天）
 
     fun dir(): File = KpCacheDirs.home(App.getInstance())
 
@@ -115,12 +115,12 @@ internal object HomeSnapshotStore {
     }
 
     /** 太旧的、超出份数的删掉；返回释放的字节数 */
-    fun trim(maxAgeMs: Long = MAX_AGE_MS): Long {
+    fun trim(maxAgeMs: Long = CachePrefs.snapshotExpireMs): Long {
         val files = dir().listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: return 0L
         val now = System.currentTimeMillis()
         var freed = 0L
         files.forEachIndexed { index, file ->
-            if (index >= MAX_FILES || now - file.lastModified() > maxAgeMs || file.name.endsWith(".tmp")) {
+            if (index >= CachePrefs.snapshotMaxFiles || now - file.lastModified() > maxAgeMs || file.name.endsWith(".tmp")) {
                 val size = file.length()
                 if (file.delete()) freed += size
             }
@@ -141,7 +141,7 @@ internal object HomeSnapshotStore {
 
     private fun readFile(file: File, apiUrl: String, sourceKey: String?): Snapshot? {
         if (!file.isFile) return null
-        if (System.currentTimeMillis() - file.lastModified() > MAX_AGE_MS) return null
+        if (System.currentTimeMillis() - file.lastModified() > CachePrefs.snapshotExpireMs) return null
         return runCatching {
             val root = JSONObject(file.readText())
             if (root.optInt("v") != VERSION || root.optString("api") != apiUrl) return null

@@ -691,9 +691,9 @@ class HomeViewModel : ViewModel() {
         categoryCache.clear()
         val recommendItems = recommend.map(::toVodItem)
         val snapshotTypeId = _state.value.selectedTypeId
-        // 切接口、切站源、冷启动都走这一条入口，只按快照新旧分三种走法：
-        // 半小时内原样留着零流量；半小时到一天留着、后台静默换新；
-        // 超过一天（或快照分类已不存在）停在原分类静默再验证；没快照才全新加载。
+        // 切接口、切站源、冷启动都走这一条入口，只按快照新旧分三种走法（时长可在存储页调）：
+        // 不联网时长内原样留着零流量；到自动换新时长前留着、后台静默换新；
+        // 超过自动换新时长（或快照分类已不存在）停在原分类静默再验证；没快照才全新加载。
         val snapshotAgeMs = System.currentTimeMillis() - shownSnapshotSavedAt
         val mode = homeEntryMode(fromSnapshot, classes, snapshotTypeId, snapshotAgeMs, _state.value.items.isNotEmpty())
         if (mode == HomeEntryMode.KeepSnapshot) {
@@ -707,8 +707,8 @@ class HomeViewModel : ViewModel() {
             }
             applyFilters(snapshotTypeId)
             // 快照刚存不久就别后台重拉分类第一页：切接口来回切每次都跑流量，
-            // 内容半小时内不会变多少，要最新下拉刷新。够旧才静默换新。
-            if (snapshotAgeMs >= QuietRefreshMinAgeMs) {
+            // 要最新下拉刷新。够旧（过不联网时长）才静默换新。
+            if (snapshotAgeMs >= CachePrefs.snapshotQuietMs) {
                 refreshQuietly(snapshotTypeId)
             }
         } else if (mode == HomeEntryMode.RevalidateSnapshot) {
@@ -753,7 +753,7 @@ class HomeViewModel : ViewModel() {
         // 快照里没有当前分类的第一页时屏幕是空的转圈，留着不动就永远出不来，
         // 必须走再验证把第一页拉回来（切接口回来空白转圈的根因）
         hasContent && folderId == null && classes.any { it.id == snapshotTypeId } &&
-            snapshotAgeMs in 0 until KeepSnapshotMs -> HomeEntryMode.KeepSnapshot
+            snapshotAgeMs in 0 until CachePrefs.snapshotKeepMs -> HomeEntryMode.KeepSnapshot
         else -> HomeEntryMode.RevalidateSnapshot
     }
 
@@ -1076,12 +1076,12 @@ class HomeViewModel : ViewModel() {
         val cacheKey = cacheKeyOf(typeId, filters)
 
         if (sortData != null && refresh && filters.isEmpty()) {
-            // 半小时内的快照旧页直接当缓存命中：切分类不绕过半小时零流量。
+            // 不联网时长内的快照旧页直接当缓存命中：切分类不绕过零流量。
             // 手动下拉刷新已先删掉 staleFeeds，不受影响；够旧照常联网换新。
             val snapshotAgeMs = System.currentTimeMillis() - shownSnapshotSavedAt
             val cached = categoryCache[cacheKey]
                 ?: staleFeeds[cacheKey]?.takeIf {
-                    it.videos.isNotEmpty() && snapshotAgeMs in 0 until QuietRefreshMinAgeMs
+                    it.videos.isNotEmpty() && snapshotAgeMs in 0 until CachePrefs.snapshotQuietMs
                 }
             if (cached != null) {
                 if (requestId != listRequestId) return
@@ -1574,11 +1574,7 @@ class HomeViewModel : ViewModel() {
         const val MaxCachedVideos = 1500
         const val MaxCachedVideosPerCategory = 600
 
-        /** 一天内的快照冷启动后原样保留；再旧的接口就绪后照常换成最新 */
-        const val KeepSnapshotMs = 24L * 60 * 60 * 1000
-
-        /** 快照存了不到半小时切接口不后台重拉分类，避免来回切每次跑流量 */
-        const val QuietRefreshMinAgeMs = 30L * 60 * 1000
+        // 快照不联网时长与自动换新时长在 CachePrefs（存储页可调），这里不再写死
 
         /** 快照写盘不跟 ViewModel 走：页面关了也要写完 */
         val snapshotIo = CoroutineScope(SupervisorJob() + Dispatchers.IO)
