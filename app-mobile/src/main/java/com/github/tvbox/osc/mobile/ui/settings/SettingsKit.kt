@@ -63,6 +63,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -873,7 +874,7 @@ fun SettingsChip(
     val shape = RoundedCornerShape(AppRadius.Pill)
     Row(
         modifier
-            .heightIn(min = 40.dp)
+            .heightIn(min = 36.dp)
             .clip(shape)
             .background(if (selected) accent.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else settingsIdleFill())
             .border(
@@ -882,7 +883,7 @@ fun SettingsChip(
                 shape,
             )
             .pressClickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -895,7 +896,7 @@ fun SettingsChip(
         }
         Text(
             label,
-            fontSize = AppType.Body,
+            fontSize = AppType.BodySmall,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) accent else scheme.onSurfaceVariant,
             maxLines = 1,
@@ -933,6 +934,14 @@ fun SettingsSlider(
             valueRange = range,
             steps = steps,
             onValueChangeFinished = onValueChangeFinished,
+            colors = SliderDefaults.colors(
+                thumbColor = settingsAccent(),
+                activeTrackColor = settingsAccent(),
+                inactiveTrackColor = scheme.onSurface.copy(alpha = 0.10f),
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = settingsAccent().copy(alpha = 0.35f),
+            ),
+            modifier = Modifier.height(36.dp),
         )
     }
 }

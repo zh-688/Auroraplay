@@ -1381,26 +1381,29 @@ private fun SnapshotSettingRow(
                 title = { Text(title, color = scheme.onSurface) },
                 text = {
                     Column {
+                        Text(hint, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
+                        Spacer(Modifier.height(12.dp))
                         SettingsChoices(options = options, selected = selected,
                             onSelect = { onSelect(it); open = false }, columns = 3)
                         Spacer(Modifier.height(12.dp))
-                        OutlinedTextField(
+                        SettingsTextField(
                             value = custom,
                             onValueChange = { custom = it.filter { c -> c.isDigit() }.take(4) },
-                            label = { Text("自定义（$minValue–$maxValue $unit）") },
-                            singleLine = true,
+                            placeholder = "自定义（$minValue–$maxValue $unit）",
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 },
                 confirmButton = {
-                    TextButton(
+                    Button(
                         enabled = custom.toIntOrNull()?.let { it in minValue..maxValue } == true,
                         onClick = { custom.toIntOrNull()?.let(onSelect); open = false },
+                        shape = RoundedCornerShape(AppRadius.Pill),
                     ) { Text("确定") }
                 },
-                dismissButton = { TextButton(onClick = { open = false }) { Text("取消") } },
+                dismissButton = {
+                    OutlinedButton(onClick = { open = false }, shape = RoundedCornerShape(AppRadius.Pill)) { Text("取消") }
+                },
             )
         }
     }
@@ -1437,49 +1440,35 @@ private fun FreshnessChip(title: String, caption: String, modifier: Modifier) {
     }
 }
 
-/** 缓存上限：图片、视频可调，网络固定，三项合计一处看清 */
+/** 缓存上限：图片、视频一行式点开选档，网络固定，三项合计一处看清 */
 @Composable
 private fun CacheLimitsPanel(report: CacheReport?) {
     var imageMb by remember { mutableStateOf(CachePrefs.imageCacheMb) }
     var videoMb by remember { mutableStateOf(CachePrefs.videoCacheMb) }
-    val narrowChoices = windowLayout().widthDp < 560
     val activeImageMb = report?.imageMaxBytes?.takeIf { it > 0 }?.let { (it / (1024 * 1024)).toInt() }
     val scheme = MaterialTheme.colorScheme
     SettingsSurface {
-        SettingsBlock(
+        CacheLimitRow(
             title = "图片缓存上限",
             hint = buildString {
-                append("封面等图片，超出后先淘汰最久没看过的。")
-                if (activeImageMb != null && activeImageMb != imageMb) append("重启后生效，当前仍为 ${mbLabel(activeImageMb)}。")
+                append("封面等图片，超出先淘汰最久没看过的")
+                if (activeImageMb != null && activeImageMb != imageMb) append("；重启后生效，当前 ${mbLabel(activeImageMb)}")
             },
-            divider = true,
-        ) {
-            SettingsChoices(
-                options = CachePrefs.imageMbOptions.map { it to mbLabel(it) },
-                selected = imageMb,
-                onSelect = { imageMb = it; CachePrefs.imageCacheMb = it },
-                columns = if (narrowChoices) 2 else CachePrefs.imageMbOptions.size,
-            )
-        }
-        SettingsBlock(
+            valueMb = imageMb,
+            options = CachePrefs.imageMbOptions,
+            onSelect = { imageMb = it; CachePrefs.imageCacheMb = it },
+        )
+        CacheLimitRow(
             title = "视频缓存上限",
-            hint = "播放分片落盘上限，超出后先淘汰最久没播的，重启后生效；磁盘缓存开关在播放设置 → 缓冲策略。",
-            divider = true,
-        ) {
-            SettingsChoices(
-                options = CachePrefs.videoMbOptions.map { it to mbLabel(it) },
-                selected = videoMb,
-                onSelect = { videoMb = it; CachePrefs.videoCacheMb = it },
-                columns = if (narrowChoices) 2 else CachePrefs.videoMbOptions.size,
-            )
-        }
-        SettingsBlock(divider = false) {
+            hint = "播放分片落盘，超出先淘汰最久没播的，重启后生效；开关在播放设置 → 缓冲策略",
+            valueMb = videoMb,
+            options = CachePrefs.videoMbOptions,
+            onSelect = { videoMb = it; CachePrefs.videoCacheMb = it },
+        )
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SettingsIconTile(Icons.Rounded.Public, SettingsTint.Blue, 34.dp)
-                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("网络请求缓存", fontSize = AppType.Title, color = scheme.onSurface)
-                    Spacer(Modifier.height(2.dp))
                     Text("接口响应和内置网页，固定上限不可调", fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
                 }
                 Text(mbLabel(CachePrefs.NETWORK_MB), fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
@@ -1501,6 +1490,48 @@ private fun CacheLimitsPanel(report: CacheReport?) {
                     color = settingsAccent(),
                 )
             }
+        }
+    }
+}
+
+/** 缓存上限单项：一行当前值，点开弹窗选档，和快照设置行同式 */
+@Composable
+private fun CacheLimitRow(title: String, hint: String, valueMb: Int, options: List<Int>, onSelect: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Column {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = AppType.Title, color = MaterialTheme.colorScheme.onSurface)
+                Text(hint, fontSize = AppType.BodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(mbLabel(valueMb), fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            Text("  ›", fontSize = AppType.Title, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)))
+    }
+    if (open) {
+        DialogGlassOverlay {
+            val scheme = MaterialTheme.colorScheme
+            AppAlertDialog(
+                visible = open,
+                onDismissRequest = { open = false },
+                containerColor = scheme.surface,
+                title = { Text(title, color = scheme.onSurface) },
+                text = {
+                    Column {
+                        Text(hint, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
+                        Spacer(Modifier.height(12.dp))
+                        SettingsChoices(options = options.map { it to mbLabel(it) }, selected = valueMb,
+                            onSelect = { onSelect(it); open = false }, columns = 4)
+                    }
+                },
+                confirmButton = {
+                    OutlinedButton(onClick = { open = false }, shape = RoundedCornerShape(AppRadius.Pill)) { Text("关闭") }
+                },
+            )
         }
     }
 }

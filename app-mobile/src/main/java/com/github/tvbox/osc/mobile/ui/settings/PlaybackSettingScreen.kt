@@ -369,7 +369,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                 onCheckedChange = diskCache::set,
             )
             SettingsBlock(title = "策略", hint = BufferHints.getOrElse(buffer.value) { BufferHints[0] }, divider = false) {
-                SettingsChoices(BufferChoices.map { it.value to it.label }, buffer.value, { buffer.set(it) }, columns = 4)
+                SettingsChoices(BufferChoices.map { it.value to it.label }, buffer.value, { buffer.set(it) }, columns = 2)
                 if (buffer.value == 3) {
                     SettingsSlider(
                         title = "起播缓冲",
@@ -442,7 +442,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                                             bufferForwardMin.set(v * 1_000)
                                         }
                                     },
-                                    label = "下限（秒）",
+                                    placeholder = "下限（秒）",
                                     isError = forwardError != null,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     modifier = Modifier.weight(1f),
@@ -458,7 +458,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                                             bufferForwardMax.set(m * 1_000)
                                         }
                                     },
-                                    label = "上限（秒）",
+                                    placeholder = "上限（秒）",
                                     isError = forwardError != null,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     modifier = Modifier.weight(1f),
