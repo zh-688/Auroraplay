@@ -62,7 +62,7 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.hasValidWallpaper
 import java.io.File
 import kotlinx.coroutines.launch
 
-/** 设置页：大标题 + 分组列表（内容源 / 播放 / 外观 / 布局与版式 / 服务与存储 / 其他） */
+/** 设置页：大标题 + 分组列表（内容源 / 播放 / 外观与布局 / 服务与存储 / 其他） */
 @Composable
 fun SettingsScreen(
     onEditApi: () -> Unit,
@@ -149,14 +149,9 @@ fun SettingsScreen(
             }
         }
         val otherGroups: @Composable () -> Unit = {
-            SettingsGroup("外观") {
-                SettingsRow(icon = Icons.Rounded.Palette, iconColor = SettingsTint.Purple, title = "主题与外观", value = themeSubtitle(themeConfig), onClick = onThemeSetting)
-                SettingsRow(icon = Icons.Rounded.Wallpaper, iconColor = SettingsTint.Indigo, title = "壁纸背景", value = wallpaperSubtitle(wallpaperState), onClick = onWallpaperSetting,
-                    divider = false,
-                )
-            }
-
-            SettingsGroup("布局与版式") {
+            SettingsGroup("外观与布局") {
+                SettingsRow(icon = Icons.Rounded.Palette, iconColor = SettingsTint.Purple, title = "主题", value = themeSubtitle(themeConfig), onClick = onThemeSetting)
+                SettingsRow(icon = Icons.Rounded.Wallpaper, iconColor = SettingsTint.Indigo, title = "壁纸", value = wallpaperSubtitle(wallpaperState), onClick = onWallpaperSetting)
                 SettingsRow(icon = Icons.Rounded.ViewWeek, iconColor = SettingsTint.Teal, title = "底部导航栏",
                     value = if (themeConfig.navigation.enabled) {
                         "${themeConfig.navigation.layout.label} · ${themeConfig.navigation.material.label}"

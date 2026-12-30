@@ -174,7 +174,7 @@ fun ThemeSettingScreen(onBack: () -> Unit) {
     val accentLabel = if (dynamicOn) "壁纸取色" else AccentPresets.nameOf(config.accent) ?: config.accent.toHexColor()
     when (section) {
         ThemeSection.Hub -> SettingsPage(
-            title = "主题与外观",
+            title = "主题",
             onBack = onBack,
             actions = { SettingsTopAction("恢复默认", onClick = { showReset = true }) },
             scrollState = hubScrollState,
