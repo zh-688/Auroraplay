@@ -59,12 +59,25 @@ internal fun NavigationLayoutPanel(c: NavigationConfig) {
     }
     NavSection(
         "留白与宽度",
-        onReset = { changeNav { it.copy(sideMarginDp = d.sideMarginDp, bottomGapDp = d.bottomGapDp, widthPercent = d.widthPercent,
+        onReset = { changeNav { it.copy(sideMarginDp = d.sideMarginDp, bottomGapDp = d.bottomGapDp, gestureBarMode = d.gestureBarMode, widthPercent = d.widthPercent,
             maxWidthDp = d.maxWidthDp, cornerDp = d.cornerDp, railWidthDp = d.railWidthDp) } },
     ) {
         if (c.layout != NavLayout.DOCKED) {
             NavIntRange("左右留白", c.sideMarginDp, d.sideMarginDp, 0..64) { v -> previewNav { it.copy(sideMarginDp = v) } }
-            NavIntRange("底部悬浮距离", c.bottomGapDp, d.bottomGapDp, 0..48) { v -> previewNav { it.copy(bottomGapDp = v) } }
+            NavChoices(
+                "小白条适配",
+                listOf(
+                    NavGestureBar.AVOID to "让开小白条",
+                    NavGestureBar.FIXED to "固定悬空 ${NAV_FIXED_BOTTOM_GAP_DP}dp",
+                ),
+                c.gestureBarMode,
+                { v -> ThemeState.updateNavigation { it.copy(gestureBarMode = v) } },
+                hint = "让开：底栏在小白条上方再加下面的悬浮距离；固定悬空：不算小白条高度，底栏恒距屏幕底 ${NAV_FIXED_BOTTOM_GAP_DP}dp，更贴底。",
+                divider = true,
+            )
+            if (c.gestureBarMode == NavGestureBar.AVOID) {
+                NavIntRange("底部悬浮距离", c.bottomGapDp, d.bottomGapDp, 0..48) { v -> previewNav { it.copy(bottomGapDp = v) } }
+            }
             NavIntRange("可用宽度占比", c.widthPercent, d.widthPercent, 50..100, unit = "%",
                 hint = "扣除左右留白后计算；小于 100% 时可以用「对齐方式」决定靠左、居中还是靠右") { v -> previewNav { it.copy(widthPercent = v) } }
             NavIntRange("大屏最大宽度", c.maxWidthDp, d.maxWidthDp, 240..1200) { v -> previewNav { it.copy(maxWidthDp = v) } }

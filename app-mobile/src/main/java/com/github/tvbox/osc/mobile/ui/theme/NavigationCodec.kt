@@ -39,6 +39,7 @@ object NavigationCodec {
             addProperty("heightDp", c.heightDp)
             addProperty("sideMarginDp", c.sideMarginDp)
             addProperty("bottomGapDp", c.bottomGapDp)
+            addProperty("gestureBarMode", c.gestureBarMode.name)
             addProperty("widthPercent", c.widthPercent)
             addProperty("maxWidthDp", c.maxWidthDp)
             addProperty("cornerDp", c.cornerDp)
@@ -101,6 +102,7 @@ object NavigationCodec {
             heightDp = o.int("heightDp", d.heightDp),
             sideMarginDp = o.int("sideMarginDp", d.sideMarginDp),
             bottomGapDp = o.int("bottomGapDp", d.bottomGapDp),
+            gestureBarMode = o.enumValue("gestureBarMode", d.gestureBarMode),
             widthPercent = o.int("widthPercent", d.widthPercent),
             maxWidthDp = o.int("maxWidthDp", d.maxWidthDp),
             cornerDp = o.int("cornerDp", d.cornerDp),

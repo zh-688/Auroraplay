@@ -17,6 +17,16 @@ enum class NavMotion(val label: String, val millis: Int?) {
 }
 enum class NavQuickAction(val label: String) { SEARCH("搜索"), HISTORY("历史"), FAVORITES("收藏") }
 
+/**
+ * 悬浮底栏怎么躲底部小白条（系统手势条）：
+ * AVOID = 拾光原做法，底栏位置 = 小白条高度 + 底部悬浮距离，小白条显隐都不跳；
+ * FIXED = 紫映做法，不算小白条高度，底栏恒悬在距屏幕底 [NAV_FIXED_BOTTOM_GAP_DP] 处。
+ * 贴底通栏不适用（底色铺到最底、按钮在栏内让开）。
+ */
+enum class NavGestureBar(val label: String) { AVOID("让开小白条"), FIXED("固定悬空") }
+
+const val NAV_FIXED_BOTTOM_GAP_DP = 14
+
 data class NavGlass(
     val transmission: Float = 0.65f,
     val frost: Float = 0.45f,
@@ -61,6 +71,7 @@ data class NavigationConfig(
     val heightDp: Int = 60,
     val sideMarginDp: Int = 20,
     val bottomGapDp: Int = 8,
+    val gestureBarMode: NavGestureBar = NavGestureBar.AVOID,
     val widthPercent: Int = 100,
     val maxWidthDp: Int = 560,
     val cornerDp: Int = 24,

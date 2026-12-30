@@ -101,6 +101,8 @@ import androidx.compose.ui.draw.alpha
 import com.github.tvbox.osc.mobile.ui.theme.LocalAccentTones
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.NavLayout
+import com.github.tvbox.osc.mobile.ui.theme.NavGestureBar
+import com.github.tvbox.osc.mobile.ui.theme.NAV_FIXED_BOTTOM_GAP_DP
 import com.github.tvbox.osc.mobile.ui.theme.NavigationConfig
 import com.github.tvbox.osc.mobile.ui.theme.NavigationCodec
 import com.github.tvbox.osc.mobile.ui.theme.ThemeConfig
@@ -389,7 +391,7 @@ private fun NavigationPreviewCard(
     var before by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf(items.firstOrNull { it.available }?.key ?: "home") }
     val raw = if (before) original else current
-    val config = if (raw.enabled) raw else legacyNavigationConfig(theme.navLabels)
+    val config = if (raw.enabled) raw else legacyNavigationConfig(theme.navLabels).copy(gestureBarMode = raw.gestureBarMode)
     LaunchedEffect(items, config.hidden, config.optionalItems) {
         val eligible = items.filter { it.available && it.isVisibleIn(config) }
         if (eligible.none { it.key == selected }) {
@@ -506,7 +508,11 @@ private fun NavigationPreviewCanvas(
     } else {
         lightColorScheme(primary = primary, background = Color(0xFFF0F3FA), surface = Color.White)
     }
-    val bottomGap = if (config.layout == NavLayout.DOCKED) 0.dp else config.bottomGapDp.dp
+    val bottomGap = when {
+        config.layout == NavLayout.DOCKED -> 0.dp
+        config.gestureBarMode == NavGestureBar.FIXED -> NAV_FIXED_BOTTOM_GAP_DP.dp
+        else -> config.bottomGapDp.dp
+    }
     CompositionLocalProvider(
         LocalThemeConfig provides theme.copy(mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, navigation = config),
     ) {
@@ -692,7 +698,7 @@ private fun NavigationImportDialog(visible: Boolean, initial: String, items: Lis
                     Spacer(Modifier.height(4.dp))
                     NavigationPreviewCanvas(
                         items = items,
-                        config = if (parsed.enabled) parsed else legacyNavigationConfig(theme.navLabels),
+                        config = if (parsed.enabled) parsed else legacyNavigationConfig(theme.navLabels).copy(gestureBarMode = parsed.gestureBarMode),
                         theme = theme,
                         dark = dark,
                         vertical = false,

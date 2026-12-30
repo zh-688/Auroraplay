@@ -14,6 +14,8 @@ import com.github.tvbox.osc.mobile.ui.navigation.SharedNavigationBar
 import com.github.tvbox.osc.mobile.ui.navigation.navigationBarHeight
 import com.github.tvbox.osc.mobile.ui.theme.NavPosition
 import com.github.tvbox.osc.mobile.ui.theme.NavLayout
+import com.github.tvbox.osc.mobile.ui.theme.NavGestureBar
+import com.github.tvbox.osc.mobile.ui.theme.NAV_FIXED_BOTTOM_GAP_DP
 import com.github.tvbox.osc.mobile.ui.theme.NavQuickAction
 import com.github.tvbox.osc.mobile.ui.theme.MotionScene
 import com.github.tvbox.osc.mobile.ui.theme.MotionSpeed
@@ -721,10 +723,18 @@ fun MobileRoot() {
         // 首页一直保留在详情下方，安全区不随覆盖层隐藏/显示系统栏而跳变。
         val systemBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
         val actualBarHeight = navigationBarHeight(navigationConfig)
-        val navigationBottomGap = if (navigationConfig.layout == NavLayout.DOCKED) 0.dp else navigationConfig.bottomGapDp.dp
+        // 小白条适配两种做法（设置→底部导航栏→留白与宽度）：让开=小白条高度+悬浮距离；
+        // 固定悬空=不算小白条高度，恒距屏幕底 14dp（紫映做法）。贴底通栏不适用。
+        val fixedGestureBar = navigationConfig.gestureBarMode == NavGestureBar.FIXED &&
+            navigationConfig.layout != NavLayout.DOCKED
+        val navigationBottomGap = when {
+            navigationConfig.layout == NavLayout.DOCKED -> 0.dp
+            fixedGestureBar -> NAV_FIXED_BOTTOM_GAP_DP.dp
+            else -> navigationConfig.bottomGapDp.dp
+        }
         val bottomInsetTarget = if (!customNav) null else if (!showNav || shellLandscape) {
             systemBottom + 16.dp
-        } else actualBarHeight + navigationBottomGap + systemBottom + 16.dp
+        } else actualBarHeight + navigationBottomGap + (if (fixedGestureBar) 0.dp else systemBottom) + 16.dp
         // 导航显隐/键盘弹出时内容让位平滑过渡，不瞬跳（与导航栏滑入滑出同时长同曲线）
         val bottomInsetAnimated by animateDpAsState(
             bottomInsetTarget ?: 0.dp, AppMotion.spec(), label = "bottomInset",
@@ -1373,6 +1383,7 @@ fun MobileRoot() {
                     .padding(start = if (!endRail) safeStartInset(ignoreVisibility = true) else 0.dp, end = if (endRail) safeEndInset(ignoreVisibility = true) else 0.dp)
                     .padding(vertical = 8.dp)
                 else if (navigationConfig.layout == NavLayout.DOCKED) Modifier
+                else if (fixedGestureBar) Modifier.padding(bottom = navigationBottomGap)
                 else Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(bottom = navigationBottomGap),
             )
             }
@@ -1401,6 +1412,7 @@ fun MobileRoot() {
                 BottomNavBar(
                     hazeState = hazeState,
                     current = tab,
+                    fixedGestureBar = navigationConfig.gestureBarMode == NavGestureBar.FIXED,
                     onSelect = { startupNavigationResolved = true; if (page != Page.Tabs) navForward = false; tab = it; page = Page.Tabs },
                 )
             }
@@ -1593,6 +1605,7 @@ private fun Placeholder(text: String) {
 private fun BottomNavBar(
     hazeState: HazeState,
     current: Tab,
+    fixedGestureBar: Boolean,
     onSelect: (Tab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1627,8 +1640,9 @@ private fun BottomNavBar(
         tint = barTint,
         modifier = modifier
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
-            .padding(start = 32.dp, end = 32.dp, bottom = 8.dp)
+            // 固定悬空：不吃小白条高度，恒距屏幕底 14dp；让开：小白条高度 + 8dp
+            .then(if (fixedGestureBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility))
+            .padding(start = 32.dp, end = 32.dp, bottom = if (fixedGestureBar) NAV_FIXED_BOTTOM_GAP_DP.dp else 8.dp)
             .height(52.dp)
             .shadow(
                 elevation = 16.dp,

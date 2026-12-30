@@ -277,7 +277,7 @@ fun SettingsScreen(
                 SearchEntry("弹幕", "弹幕 弹幕样式 弹幕服务 logvar 集号 特效 显示", "播放设置 › 弹幕", onDanmakuStyleSetting),
                 SearchEntry("主题", "主题 配色 深色 外观模式 字号 间距 动效 透明度 圆角", "外观与布局 › 主题与壁纸", onThemeSetting),
                 SearchEntry("壁纸", "壁纸 背景", "外观与布局 › 主题与壁纸", onWallpaperSetting),
-                SearchEntry("底部导航栏", "导航 底栏 胶囊", "外观与布局 › 导航与入口", onNavigationSetting),
+                SearchEntry("底部导航栏", "导航 底栏 胶囊 小白条 手势条", "外观与布局 › 导航与入口", onNavigationSetting),
                 SearchEntry("首页快捷入口", "首页 快捷入口 搜索按钮", "外观与布局 › 导航与入口", onHomeTopSetting),
                 SearchEntry("启动页面", "启动 打开应用 上次页面", "外观与布局 › 导航与入口", onStartupSetting),
                 SearchEntry("历史与收藏", "历史 收藏 海报比例", "外观与布局", onLibrarySetting),
