@@ -2453,8 +2453,13 @@ private fun PlaybackParamsOsd(
     if (allRows.isEmpty()) return
     val fontSize = (PlaybackPrefs.paramsFontSize(surface) - 1).coerceAtLeast(8)
     val config = LocalConfiguration.current
-    val maxRows = ((config.screenHeightDp - if (fullscreen) 150 else 110) / (fontSize + 5)).coerceIn(3, 26)
-    val rows = allRows.take(maxRows)
+    // 锚点与下方注释一致：上角贴标题副行下（全屏 52 / 详情 47），
+    // 下角避开底栏进度条（全屏 92 / 详情 42）。容量按两锚点之间算，
+    // 且「+N 行」本身占一行，超限时少放一行给它，不压进度条。
+    val topAnchor = if (fullscreen) 52 else 47
+    val bottomAnchor = if (fullscreen) 92 else 42
+    val capacity = ((config.screenHeightDp - topAnchor - bottomAnchor) / (fontSize + 5)).coerceIn(3, 26)
+    val rows = if (allRows.size <= capacity) allRows else allRows.take(capacity - 1)
     val hiddenRows = allRows.size - rows.size
     // 横屏向右扩展到屏宽 62%（封顶 560dp），长行尽量完整；竖屏贴满可用宽
     val maxWidth = if (config.screenWidthDp > config.screenHeightDp) {
@@ -2478,9 +2483,9 @@ private fun PlaybackParamsOsd(
             .windowInsetsPadding(safeInsets)
             .padding(
                 start = if (alignRight) 12.dp else if (fullscreen) 8.dp else 12.dp,
-                top = if (alignBottom) 12.dp else if (fullscreen) 106.dp else 101.dp,
+                top = if (alignBottom) 12.dp else topAnchor.dp,
                 end = 12.dp,
-                bottom = if (alignBottom) (if (fullscreen) 156.dp else 106.dp) else 12.dp,
+                bottom = if (alignBottom) bottomAnchor.dp else 12.dp,
             )
             .widthIn(max = maxWidth)
             .heightIn(max = ((fontSize + 5) * (rows.size + 1)).dp)
