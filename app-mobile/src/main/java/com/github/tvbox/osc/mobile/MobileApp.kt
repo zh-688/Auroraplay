@@ -11,8 +11,10 @@ import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.mobile.bootstrap.RestoreRestartActivity
 import com.github.tvbox.osc.mobile.cache.CachePrefs
 import com.github.tvbox.osc.mobile.data.HomeSnapshotStore
+import com.github.tvbox.osc.mobile.ui.AppToast
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
 import com.github.tvbox.osc.mobile.ui.theme.applyAppNightMode
+import com.github.tvbox.osc.util.HostToast
 import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.Settings
@@ -32,6 +34,10 @@ class MobileApp : App() {
     }
 
     override fun onPreferencesReady() {
+        // jar/py/js 宿主提示统一走拾光胶囊，不再各弹系统 Toast。
+        HostToast.register { context, text, longDuration ->
+            AppToast.show(context, text, longDuration)
+        }
         // 应用内深浅选择同步系统 per-app night mode：开屏/Toast/原生弹窗
         // 不再跟手机系统深浅走，选浅色全浅色、选深色全深色、跟随系统才跟系统。
         applyAppNightMode(this, ThemeState.config.value.mode)

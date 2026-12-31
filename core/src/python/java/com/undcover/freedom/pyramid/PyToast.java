@@ -3,12 +3,13 @@ package com.undcover.freedom.pyramid;
 import android.content.Context;
 import android.widget.Toast;
 
+import com.github.tvbox.osc.util.HostToast;
+
 
 /**
  * Created by UndCover on 16/9/7.
  */
 public class PyToast {
-    private static Toast innerToast;
     private static Context mContext;
     private static PyToast sInstance;
 
@@ -44,15 +45,10 @@ public class PyToast {
      * @param duration
      */
     public static void showCancelableToast(String msg, int duration) {
-        if (innerToast != null) {
-            innerToast.cancel();
-        }
-
-        innerToast = Toast.makeText(mContext, msg, duration);
-        innerToast.show();
+        HostToast.show(msg, duration == Toast.LENGTH_LONG);
     }
 
     public static void showMessage(String msg, int duration) {
-        Toast.makeText(mContext, msg, duration).show();
+        HostToast.show(msg, duration == Toast.LENGTH_LONG);
     }
 }

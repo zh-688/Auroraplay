@@ -5,6 +5,7 @@ import androidx.annotation.NonNull;
 
 import com.github.catvod.Proxy;
 import com.github.catvod.crawler.js.rsa.RSAEncrypt;
+import com.github.tvbox.osc.util.HostToast;
 import com.github.tvbox.osc.util.LOG;
 import com.whl.quickjs.wrapper.ContextSetter;
 import com.whl.quickjs.wrapper.Function;
@@ -58,6 +59,12 @@ public class Global {
     private String httpTag() {
         String current = func;
         return current == null ? httpTag : httpTag + ":" + current;
+    }
+
+    @Keep
+    @Function
+    public void toast(String text) {
+        HostToast.show(text, false);
     }
 
     @Keep
