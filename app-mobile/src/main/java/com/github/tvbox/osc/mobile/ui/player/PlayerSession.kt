@@ -108,6 +108,9 @@ class PlayerSession(context: Context) {
     internal val addedExternalSubtitles = mutableStateListOf<ExternalSubtitle>()
     /** 本集在线字幕恢复模式：online/internal/off，空 = 无记录；决定起播字幕开关 */
     private var restoredSubtitleMode = ""
+    /** 主/副外挂字幕加载前的状态：加载失败回滚到这里，不假装开启。 */
+    private var pendingMainSubtitle: Triple<String, String, Boolean>? = null
+    private var pendingSecondarySubtitle: Triple<String, String, Boolean>? = null
     internal val externalTextTracks: List<ExternalSubtitle>
         get() {
             val fromRequest = request?.let { active ->
@@ -454,6 +457,12 @@ class PlayerSession(context: Context) {
         )
         exoSubtitleView.visibility = View.GONE
         host.addView(exoSubtitleView, FrameLayout.LayoutParams(-1, -1))
+        subtitleView.setOnSubtitleLoadResultListener { path, success ->
+            onMainSubtitleLoadResult(path, success)
+        }
+        secondarySubtitleView.setOnSubtitleLoadResultListener { path, success ->
+            onSecondarySubtitleLoadResult(path, success)
+        }
         // 外挂字幕的留白按画面高度算：转屏、进出全屏后重新算一次
         host.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (bottom - top != oldBottom - oldTop) layoutExternalSubtitle()
@@ -1326,6 +1335,8 @@ class PlayerSession(context: Context) {
                 "internal" -> internal
                 else -> internal || external.isNotBlank()
             }
+            // 自动选外挂字幕的回滚基准以起播开关判定为准
+            pendingMainSubtitle = pendingMainSubtitle?.copy(third = subtitleOn)
         }
         updateSubtitleVisibility()
     }
@@ -1401,6 +1412,7 @@ class PlayerSession(context: Context) {
         if (externalSubtitleUrl == url) {
             val next = externalTextTracks.firstOrNull()
             if (next != null) selectExternalSubtitle(next.url) else {
+                pendingMainSubtitle = null
                 externalSubtitleUrl = ""
                 subtitleView.reset()
                 subtitleOn = false
@@ -1425,28 +1437,83 @@ class PlayerSession(context: Context) {
     internal fun selectExternalSubtitle(url: String) {
         // 同一条不能既是主又是副
         if (secondarySubtitleUrl == url) selectSecondarySubtitle("")
+        // 先记加载前状态，失败回滚；成功才记在线选择，不假成功
+        pendingMainSubtitle = Triple(url, externalSubtitleUrl, subtitleOn)
         externalSubtitleUrl = url
         subtitleView.text = ""
         subtitleView.setSubtitlePath(url)
         subtitleOn = true
         updateSubtitleVisibility()
-        // 在线添加的条目记为本集当前选择；源站外挂不记（源每次都会给）
-        if (addedExternalSubtitles.any { it.url == url }) {
-            persistOnlineSubtitleChoice(mode = "online")
+    }
+
+    private fun onMainSubtitleLoadResult(path: String, success: Boolean) {
+        val pending = pendingMainSubtitle ?: return
+        if (pending.first != path || externalSubtitleUrl != path) return
+        pendingMainSubtitle = null
+        if (success) {
+            if (addedExternalSubtitles.any { it.url == path }) {
+                persistOnlineSubtitleChoice(mode = "online")
+            }
+            return
         }
+        AppToast.show(appContext, "外挂字幕加载失败，已恢复之前的字幕设置")
+        val previousUrl = pending.second
+        subtitleOn = pending.third
+        if (previousUrl.isNotBlank() && previousUrl != path) {
+            externalSubtitleUrl = previousUrl
+            subtitleView.text = ""
+            // 回滚重载旧条：它若也失败，再回滚到无字幕、开关关，
+            // 不重复弹提示的口径由 pending 的空上一条保证。
+            pendingMainSubtitle = Triple(previousUrl, "", false)
+            subtitleView.setSubtitlePath(previousUrl)
+        } else {
+            externalSubtitleUrl = ""
+            subtitleView.reset()
+            subtitleView.text = ""
+            if (addedExternalSubtitles.any { it.url == path }) {
+                persistOnlineSubtitleChoice(mode = "off")
+            }
+        }
+        updateSubtitleVisibility()
     }
 
     /** 选副字幕（外挂/在线文本条），传空关闭副字幕；主字幕不受影响 */
     internal fun selectSecondarySubtitle(url: String) {
         if (url.isNotBlank() && url == externalSubtitleUrl) return
-        secondarySubtitleUrl = url
-        secondarySubtitleView.text = ""
         if (url.isBlank()) {
+            pendingSecondarySubtitle = null
+            secondarySubtitleUrl = url
+            secondarySubtitleView.text = ""
             secondarySubtitleView.reset()
         } else {
+            pendingSecondarySubtitle = Triple(url, secondarySubtitleUrl, subtitleOn)
+            secondarySubtitleUrl = url
+            secondarySubtitleView.text = ""
             secondarySubtitleView.setSubtitlePath(url)
             secondarySubtitleView.setSubtitleDelay(secondarySubtitleDelay.toInt())
             subtitleOn = true
+        }
+        updateSubtitleVisibility()
+    }
+
+    private fun onSecondarySubtitleLoadResult(path: String, success: Boolean) {
+        val pending = pendingSecondarySubtitle ?: return
+        if (pending.first != path || secondarySubtitleUrl != path) return
+        pendingSecondarySubtitle = null
+        if (success) return
+        AppToast.show(appContext, "副字幕加载失败，已恢复之前的字幕设置")
+        val previousUrl = pending.second
+        subtitleOn = pending.third
+        if (previousUrl.isNotBlank() && previousUrl != path) {
+            secondarySubtitleUrl = previousUrl
+            secondarySubtitleView.text = ""
+            pendingSecondarySubtitle = Triple(previousUrl, "", pending.third)
+            secondarySubtitleView.setSubtitlePath(previousUrl)
+            secondarySubtitleView.setSubtitleDelay(secondarySubtitleDelay.toInt())
+        } else {
+            secondarySubtitleUrl = ""
+            secondarySubtitleView.reset()
+            secondarySubtitleView.text = ""
         }
         updateSubtitleVisibility()
     }
@@ -1472,6 +1539,8 @@ class PlayerSession(context: Context) {
     }
 
     private fun clearSubtitleOutput() {
+        pendingMainSubtitle = null
+        pendingSecondarySubtitle = null
         subtitleGeneration++
         boundSubtitlePlayer = null
         externalSubtitleUrl = ""

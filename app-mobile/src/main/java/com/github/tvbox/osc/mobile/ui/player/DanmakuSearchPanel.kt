@@ -82,6 +82,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -404,6 +405,13 @@ internal fun DanmakuSearchSheet(
     var customError by remember { mutableStateOf<String?>(null) }
     var shellError by remember { mutableStateOf<String?>(null) }
     var searchGeneration by remember { mutableStateOf(0) }
+    // 详情/装载与搜索同口径：连点取消上一份 + 代次守卫，
+    // 慢的旧结果不覆盖新选择、不把错集弹幕装进播放器。
+    var detailGeneration by remember { mutableStateOf(0) }
+    var loadGeneration by remember { mutableStateOf(0) }
+    var searchJob by remember { mutableStateOf<Job?>(null) }
+    var detailJob by remember { mutableStateOf<Job?>(null) }
+    var loadJob by remember { mutableStateOf<Job?>(null) }
     var allResults by remember { mutableStateOf(DanmakuSearchMemory.results) }
     var availableSources by remember {
         mutableStateOf(DanmakuSearchMemory.results.map { it.source }.distinct().sorted())
@@ -445,6 +453,9 @@ internal fun DanmakuSearchSheet(
     // 这里把本地状态同步回来：面板常驻组合时换剧也要清屏并预填新剧名
     LaunchedEffect(showKey) {
         customError = null; shellError = null; searching = false; shellSearching = false; searchGeneration++
+        detailGeneration++; loadGeneration++
+        searchJob?.cancel(); detailJob?.cancel(); loadJob?.cancel()
+        detailLoading = false; shellDetailLoading = false
         keyword = DanmakuSearchMemory.keyword
         allResults = DanmakuSearchMemory.results
         availableSources = DanmakuSearchMemory.results.map { it.source }.distinct().sorted()
@@ -496,7 +507,8 @@ internal fun DanmakuSearchSheet(
             shellSearching = true
             shellError = null
             val generation = ++searchGeneration
-            scope.launch {
+            searchJob?.cancel()
+            searchJob = scope.launch {
                 try {
                     val results = ShellDanmakuApi.search(shellSource, word)
                     if (generation != searchGeneration) return@launch
@@ -522,7 +534,8 @@ internal fun DanmakuSearchSheet(
         val generation = ++searchGeneration
         selectedItem = null
         episodes = null
-        scope.launch {
+        searchJob?.cancel()
+        searchJob = scope.launch {
             try {
                 val results = coroutineScope {
                     apis.map { api ->
@@ -556,18 +569,24 @@ internal fun DanmakuSearchSheet(
         selectedItem = item
         episodes = null
         detailLoading = true
-        scope.launch {
+        val generation = ++detailGeneration
+        detailJob?.cancel()
+        detailJob = scope.launch {
             try {
-                episodes = DanmakuSearchApi.detail(item)
+                val result = DanmakuSearchApi.detail(item)
+                if (generation != detailGeneration) return@launch
+                episodes = result
                 episodePage = 0
-                if (episodes.isNullOrEmpty()) DanmakuToast.show(context, "暂无集数")
+                if (result.isEmpty()) DanmakuToast.show(context, "暂无集数")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                DanmakuToast.show(context, "加载详情失败：${e.message}")
-                selectedItem = null
+                if (generation == detailGeneration) {
+                    DanmakuToast.show(context, "加载详情失败：${e.message}")
+                    selectedItem = null
+                }
             } finally {
-                detailLoading = false
+                if (generation == detailGeneration) detailLoading = false
             }
         }
     }
@@ -577,19 +596,24 @@ internal fun DanmakuSearchSheet(
         shellSelected = item
         shellEpisodes = null
         shellDetailLoading = true
-        scope.launch {
+        val generation = ++detailGeneration
+        detailJob?.cancel()
+        detailJob = scope.launch {
             try {
                 val (_, eps) = ShellDanmakuApi.detail(shellSource, item.vodId)
+                if (generation != detailGeneration) return@launch
                 shellEpisodes = eps
                 shellEpisodePage = 0
                 if (eps.isEmpty()) DanmakuToast.show(context, "暂无集数")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                DanmakuToast.show(context, "加载详情失败：${e.message}")
-                shellSelected = null
+                if (generation == detailGeneration) {
+                    DanmakuToast.show(context, "加载详情失败：${e.message}")
+                    shellSelected = null
+                }
             } finally {
-                shellDetailLoading = false
+                if (generation == detailGeneration) shellDetailLoading = false
             }
         }
     }
@@ -598,37 +622,47 @@ internal fun DanmakuSearchSheet(
     fun loadShellEpisode(item: ShellDanmakuItem, episode: ShellDanmakuEpisode) {
         val index = shellEpisodes?.indexOfFirst { it.url == episode.url } ?: -1
         shellEpisodeKey = "${item.toSearchItem(shellSource, shellEpisodes?.size ?: 0).listKey}#$index"
-        scope.launch {
+        val generation = ++loadGeneration
+        loadJob?.cancel()
+        loadJob = scope.launch {
             try {
                 DanmakuToast.show(context, "正在加载弹幕...")
                 val xml = ShellDanmakuApi.danmakuXml(episode.url)
+                if (generation != loadGeneration) return@launch
                 // 把弹幕地址存进设置（t4DanmakuUrl）
                 Settings.DANMAKU_URL.put("${com.github.tvbox.osc.mobile.ui.settings.DanmakuServiceConfig.danmakuShellBase}/dm?url=" +
                         java.net.URLEncoder.encode(episode.url, "UTF-8") + "&format=xml", )
                 session.loadDanmakuXml(xml)
                 delay(300)
-                onDismiss()
+                if (generation == loadGeneration) onDismiss()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                DanmakuToast.show(context, "加载弹幕失败：${e.message}")
+                if (generation == loadGeneration) {
+                    DanmakuToast.show(context, "加载弹幕失败：${e.message}")
+                }
             }
         }
     }
 
     fun loadEpisode(item: DanmakuSearchItem, episode: DanmakuSearchEpisode) {
         selectedEpisodeKey = "${item.listKey}#${episode.episodeId}"
-        scope.launch {
+        val generation = ++loadGeneration
+        loadJob?.cancel()
+        loadJob = scope.launch {
             try {
                 DanmakuToast.show(context, "正在加载弹幕...")
                 val xml = DanmakuSearchApi.commentXml(item, episode.episodeId)
+                if (generation != loadGeneration) return@launch
                 session.loadDanmakuXml(xml)
                 delay(300)
-                onDismiss()
+                if (generation == loadGeneration) onDismiss()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                DanmakuToast.show(context, "加载弹幕失败：${e.message}")
+                if (generation == loadGeneration) {
+                    DanmakuToast.show(context, "加载弹幕失败：${e.message}")
+                }
             }
         }
     }

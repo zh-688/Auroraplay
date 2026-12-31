@@ -35,6 +35,11 @@ import okhttp3.Request;
 public final class Parser {
     public interface CancelChecker {
         boolean isCancelled();
+
+        /** 登记正在执行的 HTTP 调用，取消时由登记方直接 cancel 掉，
+         *  同步 execute 立刻抛错退出，不再等满 20 秒超时。 */
+        default void registerCall(okhttp3.Call call) {
+        }
     }
 
     private Parser() {
@@ -73,7 +78,7 @@ public final class Parser {
         if (source.startsWith("http")) {
             try {
                 if (isCancelled(checker)) return "";
-                okhttp3.Response response = executeHttp(source);
+                okhttp3.Response response = executeHttp(source, checker);
                 if (isCancelled(checker)) {
                     response.close();
                     return "";
@@ -84,11 +89,12 @@ public final class Parser {
                         + ", length: " + content.length());
                 return content;
             } catch (SocketTimeoutException e) {
+                if (isCancelled(checker)) return "";
                 if (isLocalProxy(source)) {
                     try {
                         LOG.e("echo-danmu load timeout, retry local proxy");
                         if (isCancelled(checker)) return "";
-                        okhttp3.Response response = executeHttp(source);
+                        okhttp3.Response response = executeHttp(source, checker);
                         if (isCancelled(checker)) {
                             response.close();
                             return "";
@@ -105,11 +111,12 @@ public final class Parser {
                 LOG.e("echo-danmu load error: timeout");
                 return "";
             } catch (Throwable th) {
+                if (isCancelled(checker)) return "";
                 if (source.startsWith("https") && isSslError(th)) {
                     try {
                         LOG.i("echo-danmu ssl verify failed, retry unsafe ssl");
                         if (isCancelled(checker)) return "";
-                        okhttp3.Response response = executeUnsafeHttp(source);
+                        okhttp3.Response response = executeUnsafeHttp(source, checker);
                         if (isCancelled(checker)) {
                             response.close();
                             return "";
@@ -154,14 +161,20 @@ public final class Parser {
         UNSAFE_HTTP_CLIENT = buildHttpClient(true);
     }
 
-    private static okhttp3.Response executeHttp(String source) throws IOException {
+    private static okhttp3.Response executeHttp(String source, CancelChecker checker) throws IOException {
         Request request = new Request.Builder().url(source).get().build();
-        return HTTP_CLIENT.newCall(request).execute();
+        okhttp3.Call call = HTTP_CLIENT.newCall(request);
+        if (checker != null) checker.registerCall(call);
+        if (isCancelled(checker)) call.cancel();
+        return call.execute();
     }
 
-    private static okhttp3.Response executeUnsafeHttp(String source) throws IOException {
+    private static okhttp3.Response executeUnsafeHttp(String source, CancelChecker checker) throws IOException {
         Request request = new Request.Builder().url(source).get().build();
-        return UNSAFE_HTTP_CLIENT.newCall(request).execute();
+        okhttp3.Call call = UNSAFE_HTTP_CLIENT.newCall(request);
+        if (checker != null) checker.registerCall(call);
+        if (isCancelled(checker)) call.cancel();
+        return call.execute();
     }
 
     private static boolean isSslError(Throwable th) {

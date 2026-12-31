@@ -61,6 +61,18 @@ public class SimpleSubtitleView extends TextView
 
     private SubtitleEngine mSubtitleEngine;
 
+    /** 外挂字幕加载结果：成功/失败都回报（含路径），上层据此回滚开关。 */
+    public interface OnSubtitleLoadResultListener {
+        void onSubtitleLoadResult(String path, boolean success);
+    }
+
+    private OnSubtitleLoadResultListener loadResultListener;
+    private String currentPath = "";
+
+    public void setOnSubtitleLoadResultListener(OnSubtitleLoadResultListener listener) {
+        loadResultListener = listener;
+    }
+
     public boolean isInternal = false;
 
     public boolean hasInternal = false;
@@ -103,7 +115,11 @@ public class SimpleSubtitleView extends TextView
 
     @Override
     public void onSubtitlePrepared(@Nullable final List<Subtitle> subtitles) {
-        start();
+        boolean success = subtitles != null && !subtitles.isEmpty();
+        if (success) start();
+        if (loadResultListener != null) {
+            loadResultListener.onSubtitleLoadResult(currentPath, success);
+        }
     }
 
     @Override
@@ -150,6 +166,7 @@ public class SimpleSubtitleView extends TextView
     @Override
     public void setSubtitlePath(final String path) {
         isInternal = false;
+        currentPath = path == null ? "" : path;
         mSubtitleEngine.setSubtitlePath(path);
     }
 
@@ -166,6 +183,7 @@ public class SimpleSubtitleView extends TextView
 
     @Override
     public void reset() {
+        currentPath = "";
         mSubtitleEngine.reset();
     }
 

@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.data
 
+import com.github.tvbox.osc.bean.Movie
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -43,5 +44,31 @@ class CategoryPagingTest {
 
     @Test fun echoedPageAheadIsTrusted() {
         assertEquals(3, loadedPageOf(3, 2))
+    }
+
+    private fun video(id: String) = Movie.Video().apply { this.id = id }
+
+    @Test fun snapshotFirstPageSurvivesLoadMoreMerge() {
+        // 冷启动快照第一页 + 补的第二页合并保存，第一页不丢、顺序不变
+        val merged = mergeCategoryVideos(
+            listOf(video("1"), video("2")),
+            listOf(video("3"), video("4")),
+        )
+        assertEquals(listOf("1", "2", "3", "4"), merged.map { it.id })
+    }
+
+    @Test fun mergeDedupesByIdAndKeepsEmptyIds() {
+        val merged = mergeCategoryVideos(
+            listOf(video("1"), video("")),
+            listOf(video("1"), video(""), video("2")),
+        )
+        assertEquals(listOf("1", "", "", "2"), merged.map { it.id })
+    }
+
+    @Test fun mergeWithNoPreviousPageIsIncomingOnly() {
+        assertEquals(
+            listOf("3"),
+            mergeCategoryVideos(emptyList(), listOf(video("3"))).map { it.id },
+        )
     }
 }

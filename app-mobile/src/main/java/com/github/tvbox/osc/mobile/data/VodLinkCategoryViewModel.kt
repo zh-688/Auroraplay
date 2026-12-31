@@ -6,6 +6,7 @@ import com.github.tvbox.osc.mobile.ui.detail.VodLinkSpan
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -59,7 +60,14 @@ class VodLinkCategoryViewModel : ViewModel() {
 
     private suspend fun loadPage(page: Int, refresh: Boolean) {
         val current = ++requestId
-        val xml = gateway.list(sourceKey, categoryId, page, filters)
+        val xml = try {
+            gateway.list(sourceKey, categoryId, page, filters)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("VodLinkVM", "link category failed", e)
+            null
+        }
         if (current != requestId) return
         val movie = xml?.movie
         if (movie == null) {
@@ -70,7 +78,16 @@ class VodLinkCategoryViewModel : ViewModel() {
             }
             return
         }
-        val items = movie.videoList.orEmpty().map { it.toVodItem(sourceKey) }
+        val items = try {
+            movie.videoList.orEmpty().map { it.toVodItem(sourceKey) }
+        } catch (e: Exception) {
+            android.util.Log.w("VodLinkVM", "link mapping failed", e)
+            _state.update {
+                if (refresh) it.copy(loading = false, loaded = true, message = "分类内容加载失败", items = emptyList())
+                else it.copy(loadingMore = false, pageCount = it.page)
+            }
+            return
+        }
         val loadedPage = loadedPageOf(if (movie.page > 0) movie.page else 0, page)
         _state.update {
             val merged = if (refresh) items else mergeVodItems(it.items, items)

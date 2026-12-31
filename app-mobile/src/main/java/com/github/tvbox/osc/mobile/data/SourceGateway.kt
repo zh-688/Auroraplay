@@ -11,6 +11,7 @@ import com.github.tvbox.osc.bean.SourceBean
 import com.github.tvbox.osc.util.OkGoHelper
 import com.github.tvbox.osc.viewmodel.SourceViewModel
 import java.util.concurrent.CompletableFuture
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -94,7 +95,9 @@ internal class SourceGateway {
     suspend fun homeCategories(sourceKey: String): AbsSortXml? {
         val requestSource = SourceViewModel()
         homeSource = requestSource
-        return runRequest(CategoriesTimeoutMs, dispatcher = null) {
+        // type4 的 getSort 在发起线程同步等 extend 拉取（最长 20 秒）：
+        // 必须在 IO 线程发起，绝不能堵主线程冻界面。
+        return runRequest(CategoriesTimeoutMs, Dispatchers.IO) {
             requestSource.getSort(sourceKey)
         }
     }
@@ -102,7 +105,7 @@ internal class SourceGateway {
     /** 精选下拉重拉等非首页加载的分类请求：不登记，不被取消首页误掐。 */
     suspend fun categories(sourceKey: String): AbsSortXml? {
         val requestSource = SourceViewModel()
-        return runRequest(CategoriesTimeoutMs, dispatcher = null) {
+        return runRequest(CategoriesTimeoutMs, Dispatchers.IO) {
             requestSource.getSort(sourceKey)
         }
     }
@@ -224,17 +227,27 @@ internal class SourceGateway {
         /**
          * 统一的超时/取消/旧结果口径：[start] 在 [dispatcher] 上发起
          * 请求拿一份新 future（dispatcher 为 null 时在调用线程发起，
-         * 分类请求与旧版一致），[timeoutMs] 内等不到回 null，超时或
-         * 协程取消连带取消 future，迟到结果完成不了已取消的 future、
-         * 盖不到下一次请求。null 也是合法回包（分类/播放失败）。
+         * 仅测试用；生产请求一律给 IO/搜索池，分类发起会同步等
+         * extend 拉取，绝不能落在主线程），[timeoutMs] 内等不到回
+         * null，超时或协程取消连带取消 future，迟到结果完成不了
+         * 已取消的 future、盖不到下一次请求。null 也是合法回包
+         * （分类/播放失败）：发起同步抛、future 异常完成一律在这里
+         * 转 null，各页面走自己已有的失败态/提示，不再有哪条路径
+         * 因网关抛异常闪退；协程取消原样抛，不伪装成失败。
          */
         internal suspend fun <T> runRequest(
             timeoutMs: Long,
             dispatcher: CoroutineDispatcher?,
             start: () -> CompletableFuture<T>,
-        ): T? = withTimeoutOrNull(timeoutMs) {
-            val future = if (dispatcher == null) start() else withContext(dispatcher) { start() }
-            future.awaitResult()
+        ): T? = try {
+            withTimeoutOrNull(timeoutMs) {
+                val future = if (dispatcher == null) start() else withContext(dispatcher) { start() }
+                future.awaitResult()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
         }
     }
 }

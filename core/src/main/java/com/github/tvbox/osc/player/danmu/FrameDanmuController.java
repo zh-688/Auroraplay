@@ -13,6 +13,7 @@ import com.github.tvbox.osc.util.LOG;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
 
@@ -46,6 +47,39 @@ public class FrameDanmuController {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final AtomicInteger loadSeq = new AtomicInteger();
     private ExecutorService executor;
+    /** 当前加载的取消令牌 + 任务：切集/关闭时取消 HTTP 调用并中断任务，
+     *  单线程池不再被旧集的同步请求堵住约 40 秒排队。 */
+    private volatile LoadToken loadToken;
+    private volatile Future<?> loadFuture;
+
+    private static final class LoadToken implements Parser.CancelChecker {
+        private volatile boolean cancelled;
+        private volatile okhttp3.Call call;
+
+        @Override
+        public boolean isCancelled() {
+            return cancelled;
+        }
+
+        @Override
+        public void registerCall(okhttp3.Call call) {
+            this.call = call;
+            if (cancelled) call.cancel();
+        }
+
+        void cancel() {
+            cancelled = true;
+            okhttp3.Call current = call;
+            if (current != null) current.cancel();
+        }
+    }
+
+    private void cancelLoad() {
+        LoadToken token = loadToken;
+        if (token != null) token.cancel();
+        Future<?> future = loadFuture;
+        if (future != null) future.cancel(true);
+    }
     private String danmuText = "";
     private String danmuTitle = "";
     private String danmuEpisode = "";
@@ -114,6 +148,7 @@ public class FrameDanmuController {
 
     public void check(String danmu, String title, String episode, LoadCallback callback) {
         DanmakuApi.cancel();
+        cancelLoad();
         loadSeq.incrementAndGet();
         loadCallback = callback;
         danmuText = TextUtils.isEmpty(danmu) ? "" : danmu.trim();
@@ -141,12 +176,25 @@ public class FrameDanmuController {
     private void load(String danmu) {
         if (TextUtils.isEmpty(danmu)) return;
         pendingLoad = false;
+        cancelLoad();
         final int seq = loadSeq.incrementAndGet();
         if (executor == null || executor.isShutdown()) executor = Executors.newSingleThreadExecutor();
         LOG.i("echo-danmu(frame) load title: " + danmuTitle + ", episode: " + danmuEpisode
                 + ", source: " + summary(danmu));
-        final Parser.CancelChecker cancel = () -> seq != loadSeq.get();
-        executor.execute(() -> {
+        final LoadToken token = new LoadToken();
+        loadToken = token;
+        final Parser.CancelChecker cancel = new Parser.CancelChecker() {
+            @Override
+            public boolean isCancelled() {
+                return token.isCancelled() || seq != loadSeq.get();
+            }
+
+            @Override
+            public void registerCall(okhttp3.Call call) {
+                token.registerCall(call);
+            }
+        };
+        loadFuture = executor.submit(() -> {
             FrameComments data;
             int sourceCount = 0;
             try {
@@ -271,6 +319,7 @@ public class FrameDanmuController {
 
     private void close() {
         DanmakuApi.cancel();
+        cancelLoad();
         loadSeq.incrementAndGet();
         pendingLoad = !TextUtils.isEmpty(danmuText) && !liveMode;
         view.clearContent();
@@ -279,6 +328,7 @@ public class FrameDanmuController {
 
     public void reset() {
         DanmakuApi.cancel();
+        cancelLoad();
         loadSeq.incrementAndGet();
         danmuText = "";
         danmuTitle = "";

@@ -10,14 +10,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 
 /**
  * 站源前台网关合同（runRequest）：分类/列表/详情/播放/搜索共用同一套
  * 超时/取消/旧结果口径——超时回 null 且连带取消 future，迟到结果完成
- * 不了已取消的 future、盖不到下一次请求；协程取消同样连带；null 是
- * 合法回包，异常解包到真实原因。超时数值与迁移前逐项一致。
+ * 不了已取消的 future、盖不到下一次请求；协程取消同样连带且原样抛；
+ * null 是合法回包，发起同步抛/future 异常完成一律转 null 走各页面
+ * 失败态，不闪退。超时数值与迁移前逐项一致。
  */
 class SourceGatewayTest {
 
@@ -69,15 +69,32 @@ class SourceGatewayTest {
         assertTrue(job.isCancelled)
     }
 
-    @Test fun failureUnwrapsToTheRealCause() = runBlocking {
-        val failed = CompletableFuture<String>()
-        failed.completeExceptionally(IllegalStateException("源挂了"))
-        try {
-            SourceGateway.runRequest(1_000, null) { failed }
-            fail("失败的 future 不该返回结果")
-        } catch (expected: IllegalStateException) {
-            assertEquals("源挂了", expected.message)
+    @Test fun failureBecomesNullNotCrash() = runBlocking {
+        // future 异常完成（已完成/挂起后异常）与发起同步抛都转 null
+        val alreadyFailed = CompletableFuture<String>()
+        alreadyFailed.completeExceptionally(IllegalStateException("源挂了"))
+        assertNull(SourceGateway.runRequest(1_000, null) { alreadyFailed })
+        val pending = CompletableFuture<String>()
+        val job = async(start = CoroutineStart.UNDISPATCHED) {
+            SourceGateway.runRequest(1_000, null) { pending }
         }
+        pending.completeExceptionally(IllegalArgumentException("参数坏了"))
+        assertNull(job.await())
+        assertNull(
+            SourceGateway.runRequest<String>(1_000, Dispatchers.IO) {
+                throw IllegalStateException("发起就抛")
+            },
+        )
+    }
+
+    @Test fun cancellationIsNotSwallowedAsNull() = runBlocking {
+        val future = CompletableFuture<String>()
+        val job = async(start = CoroutineStart.UNDISPATCHED) {
+            SourceGateway.runRequest(10_000, null) { future }
+        }
+        job.cancelAndJoin()
+        assertTrue(job.isCancelled)
+        assertTrue(future.isCancelled)
     }
 
     @Test fun startRunsOnGivenDispatcher() = runBlocking {

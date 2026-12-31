@@ -87,19 +87,15 @@ public class DefaultSubtitleEngine implements SubtitleEngine {
             @Override
             public void onSuccess(final SubtitleLoadSuccessResult subtitleLoadSuccessResult) {
                 if (generation != loadGeneration) return;
-                if (subtitleLoadSuccessResult == null) {
-                    Log.d(TAG, "onSuccess: subtitleLoadSuccessResult is null.");
-                    return;
-                }
-                if (subtitleLoadSuccessResult.timedTextObject == null) {
-                    Log.d(TAG, "onSuccess: timedTextObject is null.");
+                if (subtitleLoadSuccessResult == null
+                        || subtitleLoadSuccessResult.timedTextObject == null
+                        || subtitleLoadSuccessResult.timedTextObject.captions == null
+                        || subtitleLoadSuccessResult.timedTextObject.captions.isEmpty()) {
+                    // 空结果按失败通知上层回滚开关，不再静默假成功
+                    notifyPreparedFailed();
                     return;
                 }
                 final TreeMap<Integer, Subtitle> captions = subtitleLoadSuccessResult.timedTextObject.captions;
-                if (captions == null) {
-                    Log.d(TAG, "onSuccess: captions is null.");
-                    return;
-                }
                 mSubtitles = buildSubtitles(captions);
                 setSubtitleDelay(SubtitleHelper.getTimeDelay());
                 notifyPrepared();
@@ -120,7 +116,9 @@ public class DefaultSubtitleEngine implements SubtitleEngine {
 
             @Override
             public void onError(final Exception exception) {
+                if (generation != loadGeneration) return;
                 Log.e(TAG, "onError: " + exception.getMessage());
+                notifyPreparedFailed();
             }
         });
     }
@@ -275,6 +273,12 @@ public class DefaultSubtitleEngine implements SubtitleEngine {
             mUIRenderTask = new UIRenderTask(mOnSubtitleChangeListener);
         }
         mUIRenderTask.execute(subtitle);
+    }
+
+    private void notifyPreparedFailed() {
+        if (mOnSubtitlePreparedListener != null) {
+            mOnSubtitlePreparedListener.onSubtitlePrepared(null);
+        }
     }
 
     private void notifyPrepared() {

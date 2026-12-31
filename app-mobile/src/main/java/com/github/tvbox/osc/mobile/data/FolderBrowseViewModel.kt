@@ -6,6 +6,7 @@ import com.github.tvbox.osc.bean.Movie
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -128,8 +129,16 @@ class FolderBrowseViewModel : ViewModel() {
     private suspend fun loadPage(page: Int, refresh: Boolean) {
         val level = levels.lastOrNull()?.level ?: return
         val current = ++requestId
-        // 每次请求一份 future，回包不会被别的层抢走
-        val xml = gateway.list(level.sourceKey, level.categoryId, page, emptyMap())
+        // 每次请求一份 future，回包不会被别的层抢走；网关/映射抛异常
+        // 转失败态（与回 null 同口径），不闪退、不吞取消。
+        val xml = try {
+            gateway.list(level.sourceKey, level.categoryId, page, emptyMap())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("FolderVM", "folder list failed", e)
+            null
+        }
         if (current != requestId) return
 
         val movie: Movie? = xml?.movie
@@ -142,7 +151,16 @@ class FolderBrowseViewModel : ViewModel() {
             return
         }
 
-        val items = movie.videoList.orEmpty().map { it.toVodItem(level.sourceKey) }
+        val items = try {
+            movie.videoList.orEmpty().map { it.toVodItem(level.sourceKey) }
+        } catch (e: Exception) {
+            android.util.Log.w("FolderVM", "folder mapping failed", e)
+            _state.update {
+                if (refresh) it.copy(loading = false, loadingMore = false, message = "分类内容加载失败")
+                else it.copy(loadingMore = false, pageCount = it.page)
+            }
+            return
+        }
         val loadedPage = loadedPageOf(if (movie.page > 0) movie.page else 0, page)
         val slot = levels.lastOrNull() ?: return
         val merged = if (refresh) items else mergeVodItems(slot.items, items)

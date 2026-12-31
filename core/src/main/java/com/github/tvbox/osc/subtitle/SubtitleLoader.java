@@ -215,7 +215,16 @@ public class SubtitleLoader {
         headers.put("Referer", referer);
         headers.put("User-Agent", ua);
         Response response = OkGoHelper.executeGet(remoteSubtitlePath.split("#")[0], headers);
+        // HTTP 非 2xx 是失败不是字幕：以前不查状态码，404 页面被当
+        // 字幕解析成空结果静默无字幕，开关还显示开启（假成功）。
+        if (!response.isSuccessful()) {
+            int code = response.code();
+            response.close();
+            throw new IOException("字幕下载失败（HTTP " + code + "）");
+        }
         byte[] bytes = com.github.catvod.net.OkHttp.readBytesCapped(response.body(), com.github.catvod.net.OkHttp.MAX_LARGE_BODY_BYTES);
+        response.close();
+        if (bytes.length == 0) throw new IOException("字幕文件为空");
         String content = new String(bytes, detectEncoding(bytes));
         String filename = "";
         String contentDispostion = response.header("content-disposition", "");
@@ -253,9 +262,8 @@ public class SubtitleLoader {
             throws IOException, FatalParsingException {
         Log.d(TAG, "parseLocal: localSubtitlePath = " + localSubtitlePath);
         File file = new File(localSubtitlePath);
-        if (!file.exists()) {
-            Log.d(TAG, "parseLocal: localSubtitlePath = " + localSubtitlePath + " file not exsits");
-            return null;
+        if (!file.exists() || file.length() == 0) {
+            throw new IOException("字幕文件不存在或为空");
         }
         byte[] bytes = FileUtils.readSimple(file);
         String content = new String(bytes, detectEncoding(bytes));
@@ -346,6 +354,14 @@ public class SubtitleLoader {
         }
     }
 
+    /** 解析结果为空（无一条字幕）按失败抛，不再静默假成功。 */
+    private static TimedTextObject requireCaptions(TimedTextObject result) throws IOException {
+        if (result == null || result.captions == null || result.captions.isEmpty()) {
+            throw new IOException("字幕解析为空，没有可用字幕");
+        }
+        return result;
+    }
+
     private static TimedTextObject loadAndParse(final byte[] bytes, final String filePath)
             throws IOException, FatalParsingException {
         String fileName = filePath.substring(filePath.lastIndexOf("/") + 1);
@@ -372,7 +388,7 @@ public class SubtitleLoader {
                 result.captions.put(line.start.mseconds, line);
             });
             result.built = true;
-            return result;
+            return requireCaptions(result);
         }
         // UnicodeReader 按 BOM 解码后统一转回 UTF-8 字节流给各格式解析器
         // （Android 默认字符集恒为 UTF-8，与旧 commons-io ReaderInputStream 等价，依赖已删）
@@ -386,22 +402,24 @@ public class SubtitleLoader {
         }
         InputStream newInputStream = new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
         if (".srt".equalsIgnoreCase(ext)) {
-            return new FormatSRT().parseFile(fileName, newInputStream);
+            return requireCaptions(new FormatSRT().parseFile(fileName, newInputStream));
         } else if (".ass".equalsIgnoreCase(ext)) {
-            return new FormatASS().parseFile(fileName, newInputStream);
+            return requireCaptions(new FormatASS().parseFile(fileName, newInputStream));
         } else if (".stl".equalsIgnoreCase(ext)) {
-            return new FormatSTL().parseFile(fileName, newInputStream);
+            return requireCaptions(new FormatSTL().parseFile(fileName, newInputStream));
         }
         TimedTextFileFormat[] arr = {new FormatSRT(), new FormatASS(), new FormatSTL()};
         for(TimedTextFileFormat oneFormat : arr) {
             try {
-                TimedTextObject obj = oneFormat.parseFile(fileName, newInputStream);
-                return obj;
+                // 逐格式试：空结果也算没解析成，换下一种格式继续试
+                return requireCaptions(oneFormat.parseFile(fileName, newInputStream));
             } catch (Exception e) {
+                // InputStream 已被上一格式读过，重置后给下一格式
+                newInputStream = new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
                 continue;
             }
         }
-        return null;
+        throw new IOException("字幕解析为空，没有可用字幕");
     }
 
     public interface Callback {

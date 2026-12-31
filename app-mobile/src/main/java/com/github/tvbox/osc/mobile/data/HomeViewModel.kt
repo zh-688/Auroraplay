@@ -659,7 +659,14 @@ class HomeViewModel : ViewModel() {
         // 播种成了或首页源不用 jar，jar 在后台慢慢装，不挡首页。
         if (!seeded) awaitJarIfNeeded(bean.key)
 
-        val xml = gateway.homeCategories(bean.key)
+        val xml = try {
+            gateway.homeCategories(bean.key)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("HomeVM", "home categories failed", e)
+            null
+        }
         if (requestId != homeRequestId || requestApiUrl != Prefs.get(PrefsConfig.API_URL, "")) return
 
         if (xml == null || xml.requestFailed) {
@@ -813,6 +820,8 @@ class HomeViewModel : ViewModel() {
         viewModelScope.launch {
             val movie = try {
                 fetchList(sort, 1)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 android.util.Log.w("HomeVM", "quiet refresh failed", e)
                 null
@@ -1182,6 +1191,8 @@ class HomeViewModel : ViewModel() {
                 sortData != null -> fetchList(sortData, page) { requestId == listRequestId }
                 else -> null
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Throwable) {
             android.util.Log.w("HomeVM", "list request failed", e)
             null
@@ -1249,14 +1260,19 @@ class HomeViewModel : ViewModel() {
                 "page merged type=$typeId page=${feed.page}/$pageCount previous=${previous.size} incoming=${feed.videos.size} total=${merged.size}",
             )
             if (sortData != null && filters.isEmpty()) {
-                val cached = categoryCache[cacheKey]
-                val cachedVideos = mergeVideos(cached?.videos.orEmpty(), feed.videos)
+                // 冷启动快照铺屏后直接补页时第一页只在 staleFeeds，
+                // categoryCache 还是空的：两层都看，合并保存，
+                // 否则缓存只剩第 2 页、切回只剩第 2 页还当第一页存快照。
+                val cached = cachedFeed(cacheKey)
+                val cachedVideos = mergeCategoryVideos(cached?.videos.orEmpty(), feed.videos)
                 if (cachedVideos.size > MaxCachedVideosPerCategory) {
                     // 合并页数太多：整条缓存放掉，切回该分类重新拉第一页，
                     // 不截断列表（截断后 page 与条数对不上，补页会跳页）。
                     // 屏幕上的 state.items 不受影响，当前滚动不丢。
                     categoryCache.remove(cacheKey)
+                    staleFeeds.remove(cacheKey)
                 } else {
+                    staleFeeds.remove(cacheKey)
                     putCategoryCache(cacheKey, Feed(
                         page = feed.page,
                         pageCount = pageCount,
@@ -1308,6 +1324,11 @@ class HomeViewModel : ViewModel() {
                     pageCount = 1,
                 )
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("HomeVM", "recommend reload failed", e)
+            if (requestId == listRequestId) _actionMessage.value = "精选刷新失败，已保留上次的内容"
         } finally {
             if (requestId == listRequestId) {
                 _state.update { it.copy(refreshing = false, listSwitching = false) }
@@ -1377,20 +1398,6 @@ class HomeViewModel : ViewModel() {
         return gateway.switchSources()
             .filter { it.hide != 1 || it.key == activeKey }
             .map { SiteItem(it.key, it.name, it.isSearchable()) }
-    }
-
-    private fun mergeVideos(previous: List<Movie.Video>, incoming: List<Movie.Video>): List<Movie.Video> {
-        val merged = ArrayList<Movie.Video>(previous.size + incoming.size)
-        val seen = HashSet<String>(previous.size + incoming.size)
-        for (video in previous) {
-            val id = video.id.orEmpty()
-            if (id.isEmpty() || seen.add(id)) merged.add(video)
-        }
-        for (video in incoming) {
-            val id = video.id.orEmpty()
-            if (id.isEmpty() || seen.add(id)) merged.add(video)
-        }
-        return merged
     }
 
     private fun selectedFiltersOf(sortData: MovieSort.SortData?): Map<String, String> {

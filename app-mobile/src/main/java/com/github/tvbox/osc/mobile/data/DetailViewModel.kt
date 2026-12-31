@@ -112,6 +112,7 @@ class DetailViewModel : ViewModel() {
         ++detailRequestId
         ++playRequestId
         resolvingTarget = null
+        _state.update { it.copy(resolving = false) }
         pushRedirects.clear()
         _openingItem.value = null
         detailJob?.cancel()
@@ -207,6 +208,11 @@ class DetailViewModel : ViewModel() {
         ++playRequestId
         playJob?.cancel()
         resolvingTarget = null
+        // 刷新详情取消正在解析的播放请求时，状态里的 resolving 也必须
+        // 一起重置：被取消的 playJob 的 finally 因 playRequestId 已变
+        // 不会再清它，不清就永久卡在解析中（新详情占位状态除外，
+        // 那份状态 resolving 本就是 false）。
+        if (openingItem == null) _state.update { it.copy(resolving = false) }
         _openingItem.value = openingItem
         if (openingItem != null) {
             lastRequest = Triple(sourceKey, vodId, sourceName)
@@ -499,15 +505,22 @@ class DetailViewModel : ViewModel() {
         }
         linkedDetailJob?.cancel()
         linkedDetailJob = viewModelScope.launch {
-            val xml = gateway.detail(base.sourceKey, linkedId)
-            val video = xml?.movie?.videoList?.firstOrNull() ?: return@launch
-            val linked = detailInfoFromVideo(video, base.sourceKey, base.sourceName, linkedId, base.name)
-            linkedDetailCache[linkedId] = linked
-            val current = _state.value
-            if (current.sourceIndex == sourceIndex &&
-                current.sources.getOrNull(sourceIndex)?.linkedDetailId?.trim() == linkedId
-            ) {
-                _state.update { it.copy(displayInfo = linked) }
+            try {
+                val xml = gateway.detail(base.sourceKey, linkedId)
+                val video = xml?.movie?.videoList?.firstOrNull() ?: return@launch
+                val linked = detailInfoFromVideo(video, base.sourceKey, base.sourceName, linkedId, base.name)
+                linkedDetailCache[linkedId] = linked
+                val current = _state.value
+                if (current.sourceIndex == sourceIndex &&
+                    current.sources.getOrNull(sourceIndex)?.linkedDetailId?.trim() == linkedId
+                ) {
+                    _state.update { it.copy(displayInfo = linked) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 关联详情只是简介区增强：失败留原简介，不闪退、不打扰播放
+                android.util.Log.w("DetailVM", "linked detail failed", e)
             }
         }
     }
