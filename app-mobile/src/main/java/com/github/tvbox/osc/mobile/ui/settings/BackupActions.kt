@@ -172,9 +172,10 @@ fun rememberBackupActions(): BackupActions {
     LaunchedEffect(state) {
         (state as? BackupUiState.Preview)?.let { restoreSelection = it.summary.categories.toSet() }
     }
-    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.koreplay.backup")) { uri ->
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.shiguang.backup")) { uri ->
         uri?.let { model.backup(it, pendingBackupSelection.value) }
     }
+    // 导入不按后缀过滤、只验内容格式：新 .shiguangbackup 与旧 .korebackup 都能恢复。
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(model::inspect)
     }
@@ -209,7 +210,7 @@ fun rememberBackupActions(): BackupActions {
     fun launchExportPicker() {
         try {
             val time = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            exportPicker.launch("拾光_$time.korebackup")
+            exportPicker.launch("拾光_$time.shiguangbackup")
         } catch (_: ActivityNotFoundException) {
             model.pickerUnavailable()
         }
@@ -544,3 +545,4 @@ private fun BackupSummaryStat(value: String, label: String) {
         Text(label, fontSize = AppType.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+

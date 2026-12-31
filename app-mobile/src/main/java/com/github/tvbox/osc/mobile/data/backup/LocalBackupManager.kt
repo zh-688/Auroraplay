@@ -109,7 +109,7 @@ object LocalBackupManager {
     ): BackupSummary = guarded("备份失败") {
         operationLock.withLock {
             withWorkspace(context) { workspace ->
-                val archive = File(workspace, "export.korebackup")
+                val archive = File(workspace, "export.shiguangbackup")
                 val summary = exportToFile(BackupStore.create(context), archive, categories)
                 val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("无法写入所选备份文件")
                 output.use { archive.inputStream().use { input -> copyLimited(input, it, MAX_ARCHIVE_BYTES) } }
@@ -926,7 +926,7 @@ object LocalBackupManager {
 
     private fun copyDocument(context: Context, uri: Uri, workspace: File): File {
         val input = context.contentResolver.openInputStream(uri) ?: throw IOException("无法读取所选备份文件")
-        return File(workspace, "import.korebackup").also { file ->
+        return File(workspace, "import.shiguangbackup").also { file ->
             input.use { source -> file.outputStream().use { copyLimited(source, it, MAX_ARCHIVE_BYTES) } }
         }
     }
@@ -1038,3 +1038,4 @@ internal class BackupStore(
         }
     }
 }
+
