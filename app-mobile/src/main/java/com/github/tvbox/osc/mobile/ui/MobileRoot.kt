@@ -164,7 +164,7 @@ private class Tab private constructor(
     }
 }
 
-private enum class Page { Tabs, Detail, ApiList, ThemeSetting, NavigationSetting, DanmakuSetting, SubtitleSetting, PlaybackSetting, EpisodeRuleSetting, ChromeButtonSetting, DetailChromeButtonSetting, PlaybackParamsSetting, WallpaperSetting, LibrarySetting, CacheManage, LogSettings, LocalBackup, WallpaperLibrary, Search, Favorite, History, SourceFolder, CustomSources, HomeTopSetting, StartupSetting }
+private typealias Page = RootPage
 
 /** 设置子页面：进出走「设置页」场景动画（接口配置也从设置进） */
 private val settingsPages = setOf(
@@ -647,70 +647,52 @@ fun MobileRoot() {
         (homeState.phase == LoadPhase.Loading ||
             homeState.phase == LoadPhase.Ready && homeState.listPhase == LoadPhase.Loading)
     BackHandler(
-        enabled = vodLinkCategory != null ||
-            page != Page.Tabs || homeState.canGoBack || tab != Tab.Home || homeLoadInProgress,
+        enabled = rootBackEnabled(
+            vodLinkCategory != null, page, homeState.canGoBack, tab == Tab.Home, homeLoadInProgress,
+        ),
     ) {
-        when {
-            vodLinkCategory != null && !vodLinkUnderDetail -> vodLinkCategory = null
-            detailVmLazy.created && detailVm.cancelOpening() -> Unit
-            homeLoadInProgress -> homeVm.cancelHomeLoading()
-            page == Page.WallpaperLibrary -> {
+        // 返回判定（优先级/各页来路）在 RootBackStack，这里只执行动作；
+        // 取消详情打开是带副作用的探询，传 lambda 保证覆盖层优先时不先执行。
+        when (val action = rootBackAction(
+            vodLinkOpen = vodLinkCategory != null,
+            vodLinkUnderDetail = vodLinkUnderDetail,
+            cancelDetailOpening = { detailVmLazy.created && detailVm.cancelOpening() },
+            homeLoadInProgress = homeLoadInProgress,
+            page = page,
+            playbackSubOrigin = playbackSubOrigin,
+            customSourcesOrigin = customSourcesOrigin,
+            librarySettingOrigin = librarySettingOrigin,
+            homeCanGoBack = homeState.canGoBack,
+        )) {
+            RootBackAction.CloseVodLink -> vodLinkCategory = null
+            RootBackAction.CancelDetailOpening -> Unit
+            RootBackAction.CancelHomeLoading -> homeVm.cancelHomeLoading()
+            is RootBackAction.GoTo -> {
                 navForward = false
-                page = Page.WallpaperSetting
+                page = action.page
             }
-            page == Page.ChromeButtonSetting || page == Page.DetailChromeButtonSetting || page == Page.PlaybackParamsSetting -> {
-                navForward = false
-                page = Page.PlaybackSetting
-            }
-            page == Page.DanmakuSetting || page == Page.SubtitleSetting -> {
-                navForward = false
-                page = playbackSubOrigin
-            }
-            page == Page.EpisodeRuleSetting -> {
-                navForward = false
-                page = Page.DanmakuSetting
-            }
-            page == Page.NavigationSetting -> {
-                navForward = false
-                page = Page.Tabs
-            }
-            page == Page.CustomSources -> {
-                navForward = false
-                page = customSourcesOrigin
-            }
-            page == Page.LibrarySetting -> {
-                navForward = false
-                page = librarySettingOrigin
-            }
-            page == Page.Favorite || page == Page.History -> {
+            RootBackAction.GoTabsFromLibrary -> {
                 // 返回手势回的是底下那个 Tab（从设置进的历史，返回回设置，
                 // 不是首页）：方向按底栏位置，回右边的向左滑、回左边的向右滑
                 navForward = navForwardTo(tab.key)
                 page = Page.Tabs
             }
-            page == Page.ApiList || page == Page.HomeTopSetting || page == Page.StartupSetting ||
-                page == Page.WallpaperSetting || page == Page.ThemeSetting || page == Page.PlaybackSetting ||
-                page == Page.CacheManage || page == Page.LogSettings || page == Page.LocalBackup ||
-                page == Page.Search -> {
-                navForward = false
-                page = Page.Tabs
-            }
-            page == Page.Detail -> {
+            RootBackAction.DetailBack -> {
                 navForward = false
                 detailVm.close()
                 vodLinkUnderDetail = false
                 page = detailOrigin
                 detailOrigin = Page.Tabs
             }
-            page == Page.SourceFolder -> {
+            RootBackAction.FolderBackOrExit -> {
                 // 先在文件夹里退一层，退完了才关页面
                 if (!browseVm.back()) {
                     navForward = false
                     page = browseOrigin
                 }
             }
-            homeState.canGoBack -> homeVm.closeFolder()
-            else -> {
+            RootBackAction.CloseHomeFolder -> homeVm.closeFolder()
+            RootBackAction.GoHomeTab -> {
                 navForward = navForwardTo(Tab.Home.key)
                 tab = Tab.Home
             }

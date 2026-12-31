@@ -732,7 +732,7 @@ class HomeViewModel : ViewModel() {
             applyFilters(snapshotTypeId)
             // 快照刚存不久就别后台重拉分类第一页：切接口来回切每次都跑流量，
             // 要最新下拉刷新。够旧（过不联网时长）才静默换新。
-            if (snapshotAgeMs >= CachePrefs.snapshotQuietMs) {
+            if (HomeSnapshotPolicy.shouldRefreshQuietly(snapshotAgeMs, CachePrefs.snapshotQuietMs)) {
                 refreshQuietly(snapshotTypeId)
             }
         } else if (mode == HomeEntryMode.RevalidateSnapshot) {
@@ -772,12 +772,12 @@ class HomeViewModel : ViewModel() {
      * 手动刷新（下拉、刷新接口）不在这里判定，调用方直接走原路。
      */
     private fun canSeedFromSnapshot(bean: com.github.tvbox.osc.bean.SourceBean): Boolean {
-        if (shownSnapshotSavedAt <= 0 || sortsValidatedAt <= 0) return false
-        // 认分类上次联网确认的时间，不认快照 savedAt：分类页换新会续 savedAt，
-        // 认它的话播种能一直续命，分类永远不重新确认。
-        val ageMs = System.currentTimeMillis() - sortsValidatedAt
-        val quietMs = minOf(CachePrefs.snapshotQuietMs, CachePrefs.snapshotKeepMs)
-        if (ageMs !in 0 until quietMs) return false
+        // 时间判定在 HomeSnapshotPolicy（认分类联网确认时间、不认 savedAt 的理由在那）。
+        if (!HomeSnapshotPolicy.canSeedByAge(
+                shownSnapshotSavedAt, sortsValidatedAt, System.currentTimeMillis(),
+                CachePrefs.snapshotQuietMs, CachePrefs.snapshotKeepMs,
+            )
+        ) return false
         if (shownSnapshotFingerprint.isEmpty() || shownSnapshotFingerprint != fingerprintOf(bean)) return false
         if (sortDataList.isEmpty()) return false
         val ids = HashSet<String>(sortDataList.size)
@@ -807,23 +807,16 @@ class HomeViewModel : ViewModel() {
         ).joinToString("|")
     )
 
-    /** 首页入口的三种走法，判定只看快照在不在、分类还在不在、快照多旧。 */
-    private enum class HomeEntryMode { KeepSnapshot, RevalidateSnapshot, Fresh }
-
     private fun homeEntryMode(
         fromSnapshot: Boolean,
         classes: List<CategoryItem>,
         snapshotTypeId: String,
         snapshotAgeMs: Long,
         hasContent: Boolean,
-    ): HomeEntryMode = when {
-        !fromSnapshot -> HomeEntryMode.Fresh
-        // 快照里没有当前分类的第一页时屏幕是空的转圈，留着不动就永远出不来，
-        // 必须走再验证把第一页拉回来（切接口回来空白转圈的根因）
-        hasContent && folderId == null && classes.any { it.id == snapshotTypeId } &&
-            snapshotAgeMs in 0 until CachePrefs.snapshotKeepMs -> HomeEntryMode.KeepSnapshot
-        else -> HomeEntryMode.RevalidateSnapshot
-    }
+    ): HomeEntryMode = HomeSnapshotPolicy.entryMode(
+        fromSnapshot, hasContent, folderId != null,
+        classes.any { it.id == snapshotTypeId }, snapshotAgeMs, CachePrefs.snapshotKeepMs,
+    )
 
     /**
      * 冷启动快照留在屏幕上时，把当前分类的第一页在后台拉一遍：只进分类缓存和下一次的快照，
@@ -1160,7 +1153,7 @@ class HomeViewModel : ViewModel() {
             val snapshotAgeMs = System.currentTimeMillis() - shownSnapshotSavedAt
             val cached = categoryCache[cacheKey]
                 ?: staleFeeds[cacheKey]?.takeIf {
-                    it.videos.isNotEmpty() && snapshotAgeMs in 0 until CachePrefs.snapshotQuietMs
+                    it.videos.isNotEmpty() && HomeSnapshotPolicy.withinWindow(snapshotAgeMs, CachePrefs.snapshotQuietMs)
                 }
             if (cached != null) {
                 if (requestId != listRequestId) return

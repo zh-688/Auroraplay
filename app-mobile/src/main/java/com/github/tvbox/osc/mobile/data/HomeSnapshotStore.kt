@@ -155,7 +155,7 @@ internal object HomeSnapshotStore {
         val now = System.currentTimeMillis()
         var freed = 0L
         files.forEachIndexed { index, file ->
-            if (index >= CachePrefs.snapshotMaxFiles || now - file.lastModified() > maxAgeMs || file.name.endsWith(".tmp")) {
+            if (index >= CachePrefs.snapshotMaxFiles || HomeSnapshotPolicy.isExpired(now, file.lastModified(), maxAgeMs) || file.name.endsWith(".tmp")) {
                 val size = file.length()
                 if (file.delete()) freed += size
             }
@@ -170,13 +170,13 @@ internal object HomeSnapshotStore {
         return Triple(
             files.sumOf { it.length() },
             files.count { it.name.endsWith(".json") },
-            files.filter { now - it.lastModified() > staleMs || it.name.endsWith(".tmp") }.sumOf { it.length() },
+            files.filter { HomeSnapshotPolicy.isExpired(now, it.lastModified(), staleMs) || it.name.endsWith(".tmp") }.sumOf { it.length() },
         )
     }
 
     private fun readFile(file: File, apiUrl: String, sourceKey: String?): Snapshot? {
         if (!file.isFile) return null
-        if (System.currentTimeMillis() - file.lastModified() > CachePrefs.snapshotExpireMs) return null
+        if (HomeSnapshotPolicy.isExpired(System.currentTimeMillis(), file.lastModified(), CachePrefs.snapshotExpireMs)) return null
         return runCatching {
             val root = JSONObject(file.readText())
             if (root.optInt("v") != VERSION || root.optString("api") != apiUrl) return null

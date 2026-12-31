@@ -118,16 +118,9 @@ class PlayerSession(context: Context) {
             return (fromRequest + addedExternalSubtitles).distinctBy { it.url }
         }
     private var audioModeOverridden = false
-    /**
-     * 最低码率视轨锁定：新集/新片起播默认锁最低轨，用户手动选视轨后解锁。
-     * 只存会话内存、不落 Prefs，手动选择不带到下一集；同集重载（软硬解/DV/换解析/
-     * 换线路/直播刷新）按集标识保留解锁，切集/换片标识变化自动重新锁定。
-     */
-    private var manualVideoTrackUnlocked = false
-    private var manualVideoTrackEpisodeKey: String? = null
-    /** 同集重载恢复精确手动目标轨；只存会话内存，不落 Prefs。 */
-    private var manualVideoTrackDescriptor:
-        com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.ManualVideoTrackDescriptor? = null
+    /** 最低码率视轨锁定状态（合同见 ManualVideoTrackLock，只存会话内存、不落 Prefs）。 */
+    private val manualVideoTrackLock =
+        ManualVideoTrackLock<com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.ManualVideoTrackDescriptor>()
     private var subtitleColorValue = android.graphics.Color.WHITE
     private var boundSubtitlePlayer: Any? = null
     private var danmuController: FrameDanmuController? = null
@@ -569,15 +562,8 @@ class PlayerSession(context: Context) {
         updateWatchTime(playing = false, flush = true)
         clearSubtitleOutput()
         val previous = this.request
-        // 集标识：同一详情页内标题含集名，换线路/重载不变，切集/换片必变。
-        val episodeKey = request.historyApi + "\u0000" + request.title
-        val retainVideoTrackUnlock = manualVideoTrackUnlocked &&
-            manualVideoTrackEpisodeKey == episodeKey
-        if (!retainVideoTrackUnlock) {
-            manualVideoTrackUnlocked = false
-            manualVideoTrackEpisodeKey = episodeKey
-            manualVideoTrackDescriptor = null
-        }
+        val episodeKey = ManualVideoTrackLock.episodeKeyOf(request.historyApi, request.title)
+        val retainVideoTrackUnlock = manualVideoTrackLock.onPlay(episodeKey)
         val continuingLiveRecovery = pendingLiveRefresh?.title == request.title
         pendingLiveRefresh = null
         if (!continuingLiveRecovery) liveRecoveryAttempted = false
@@ -670,7 +656,7 @@ class PlayerSession(context: Context) {
         // 没有目标描述时才退回自适应解锁，不重新锁回最低。
         if (retainVideoTrackUnlock) {
             val exo = videoView.mediaPlayer
-            val descriptor = manualVideoTrackDescriptor
+            val descriptor = manualVideoTrackLock.descriptor
             if (descriptor != null) {
                 exo?.restoreManualVideoTrack(descriptor)
             } else {
@@ -930,11 +916,10 @@ class PlayerSession(context: Context) {
             updateWatchTime(playing = false)
             val applied = player.setTrack(bean, key, true)
             if (applied) {
-                manualVideoTrackUnlocked = true
-                manualVideoTrackEpisodeKey = request?.let {
-                    it.historyApi + "\u0000" + it.title
-                }
-                manualVideoTrackDescriptor = player.manualVideoTrackDescriptor
+                manualVideoTrackLock.onManualVideoTrackSelected(
+                    request?.let { ManualVideoTrackLock.episodeKeyOf(it.historyApi, it.title) },
+                    player.manualVideoTrackDescriptor,
+                )
             }
             return
         }
@@ -943,6 +928,7 @@ class PlayerSession(context: Context) {
         updateWatchTime(playing = false)
         player.pause()
         // 手动音轨/字幕、字幕开关自动选首条字幕都不解除视轨锁定。
+        manualVideoTrackLock.onNonVideoTrackSelected()
         player.setTrack(bean, key, false)
         if (kind == TrackKind.Subtitle) {
             externalSubtitleUrl = ""
