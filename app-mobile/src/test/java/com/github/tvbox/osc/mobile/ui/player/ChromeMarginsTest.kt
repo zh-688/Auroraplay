@@ -23,8 +23,8 @@ class ChromeMarginsTest {
         assertEquals(57, ChromeMargins.seedParamsTopMarginDp(23))
         assertEquals(46, ChromeMargins.seedParamsTopMarginDp(12))
         assertEquals(70, ChromeMargins.seedParamsTopMarginDp(36))
-        // 越界旧值先夹到参数上边距范围，不越界落盘
-        assertEquals(40, ChromeMargins.seedParamsTopMarginDp(0))
+        // 越界旧值先夹中心到 12..36，再加 34，参数锚点随中心一起夹回
+        assertEquals(46, ChromeMargins.seedParamsTopMarginDp(0))
         assertEquals(70, ChromeMargins.seedParamsTopMarginDp(99))
     }
 
