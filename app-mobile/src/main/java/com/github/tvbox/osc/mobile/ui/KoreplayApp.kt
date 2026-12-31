@@ -24,8 +24,9 @@ fun KoreplayApp(onDecline: () -> Unit = {}) {
     val config by ThemeState.config.collectAsStateWithLifecycle()
     val dark = config.isDark()
     val context = LocalContext.current
-    // 深浅模式一变就同步系统侧（per-app night mode + 桌面入口），
-    // 开屏下次冷启动即跟随，Toast/原生弹窗当场跟随。
+    // 深浅模式一变就同步系统侧：per-app night mode 当场生效，
+    // 桌面入口延后退后台切换（前台禁用当前入口会退桌面），
+    // 开屏下次冷启动跟随，Toast/原生弹窗当场跟随。
     LaunchedEffect(config.mode) { applyAppNightMode(context, config.mode) }
     val window = (context as? ComponentActivity)?.window
     val systemBarController = remember(window) {

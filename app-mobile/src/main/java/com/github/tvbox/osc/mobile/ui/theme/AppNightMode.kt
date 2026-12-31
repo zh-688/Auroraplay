@@ -1,10 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.theme
 
+import android.app.Activity
+import android.app.Application
 import android.app.UiModeManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.Bundle
 import android.util.Log
 import com.github.tvbox.osc.mobile.MainActivityDark
 import com.github.tvbox.osc.mobile.MainActivityLight
@@ -27,9 +30,12 @@ import com.github.tvbox.osc.mobile.MainActivitySystem
  *    本体主题（values-night 深色）。现三入口是 MainActivity 真子类，
  *    各带显式浅色/深色/跟随系统主题，只启用与选择对应的一个，
  *    下次从桌面冷启动系统画开屏直接按入口主题出，不再依赖系统认
- *    per-app 值。先启用目标再禁用其余，桌面上不会出现无入口的瞬间；
- *    DONT_KILL_APP 不杀正在运行的进程。切模式后点新图标若叠出第二
- *    实例，MainActivity 单实例守卫拦下。
+ *    per-app 值。先启用目标再禁用其余，桌面上不会出现无入口的瞬间。
+ *    入口启停必须延后到应用退后台才做：当前任务的 Activity 正是旧
+ *    入口本身，前台禁用它，DONT_KILL_APP 只保进程不保任务，系统会
+ *    把当前任务移除——真机实证设置里切模式直接退桌面。界面变色与
+ *    per-app 值当场生效，入口只影响下次冷启动开屏，延后无感。
+ *    切模式后点新图标若叠出第二实例，MainActivity 单实例守卫拦下。
  *
  * 3. 日志一行：模式、目标值、当前配置 uiMode 深浅位、启用入口及回读清单，
  *    导出日志即可分清是系统没认 per-app 值还是同步没跑。
@@ -51,9 +57,7 @@ fun applyAppNightMode(context: Context, mode: ThemeMode) {
         context.getSystemService(UiModeManager::class.java)
             ?.setApplicationNightMode(target)
     }.onFailure { Log.w("AppNightMode", "setApplicationNightMode failed", it) }
-    val entry = runCatching { syncLauncherEntry(context, mode) }
-        .onFailure { Log.w("AppNightMode", "launcher entry sync failed", it) }
-        .getOrNull()
+    val entry = scheduleLauncherEntrySync(context, mode)
     val nightBits = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
     Log.i(
         "AppNightMode",
@@ -61,6 +65,51 @@ fun applyAppNightMode(context: Context, mode: ThemeMode) {
             (if (nightBits == Configuration.UI_MODE_NIGHT_YES) "YES" else "NO") +
             " entry=$entry",
     )
+}
+
+/**
+ * 入口同步延后器：前台只记待办，started 计数归零（退后台）才真正
+ * 启停入口。启动时调用同样只记待办——那时入口与模式本就一致，
+ * 同步是无操作；不一致只剩「切模式后强杀」边角，下次开屏旧一次，
+ * 退后台即修正，再下次冷启动正确。
+ */
+private val entrySyncLock = Any()
+private var pendingEntryMode: ThemeMode? = null
+private var startedActivities = 0
+private var entrySyncCallbacksRegistered = false
+
+private fun scheduleLauncherEntrySync(context: Context, mode: ThemeMode): String {
+    pendingEntryMode = mode
+    val app = context.applicationContext as? Application ?: return "deferred(no-app)"
+    if (!entrySyncCallbacksRegistered) {
+        entrySyncCallbacksRegistered = true
+        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) {
+                synchronized(entrySyncLock) { startedActivities++ }
+            }
+
+            override fun onActivityStopped(activity: Activity) {
+                val toSync: ThemeMode?
+                synchronized(entrySyncLock) {
+                    startedActivities = (startedActivities - 1).coerceAtLeast(0)
+                    toSync = if (startedActivities == 0) pendingEntryMode else null
+                    if (toSync != null) pendingEntryMode = null
+                }
+                if (toSync != null) {
+                    runCatching { syncLauncherEntry(app, toSync) }
+                        .onSuccess { Log.i("AppNightMode", "deferred entry sync: $it") }
+                        .onFailure { Log.w("AppNightMode", "launcher entry sync failed", it) }
+                }
+            }
+
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityResumed(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
+    }
+    return "deferred(mode=$mode)"
 }
 
 /**
