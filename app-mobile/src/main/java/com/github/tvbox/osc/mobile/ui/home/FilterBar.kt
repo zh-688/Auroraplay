@@ -5,6 +5,7 @@ import com.github.tvbox.osc.mobile.ui.anim.pressClickable
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppChip
+import com.github.tvbox.osc.mobile.ui.theme.appChipGeometry
 
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 
@@ -83,13 +84,14 @@ fun FilterBar(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val chip = appChipGeometry()
     var sheetGroup by remember { mutableStateOf<FilterGroup?>(null) }
     // 横屏手机屏高只有三百多 dp：筛选最多露两行，其余进「更多」，列表才放得下
     val maxRows = if (com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().let { it.landscape && it.heightDp < 720 }) 2 else MAX_VISIBLE_ROWS
     val visibleRows = groups.size.coerceAtMost(maxRows)
 
     Column(modifier.fillMaxWidth().background(wallpaperSurface(scheme.background))) {
-        LazyColumn(Modifier.height(AppChip.TouchHeight * visibleRows)) {
+        LazyColumn(Modifier.height(chip.touchHeight * visibleRows)) {
             // 源站可能返回重复的筛选 key（如 cate_id），key 必须带索引，否则 LazyColumn 直接崩
             itemsIndexed(groups, key = { index, group -> "${group.key}#$index" }) { index, group ->
                 val canExpand = group.options.size > EXPAND_OPTION_THRESHOLD
@@ -111,7 +113,7 @@ fun FilterBar(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(AppChip.TouchHeight),
+                        .height(chip.touchHeight),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (group.name.isNotEmpty()) {
@@ -133,7 +135,7 @@ fun FilterBar(
                         LazyRow(
                             state = rowState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(end = if (canExpand) 32.dp else 0.dp),
+                            contentPadding = PaddingValues(end = if (canExpand) chip.height + 4.dp else 0.dp),
                             horizontalArrangement = Arrangement.spacedBy(LocalThemeConfig.current.filterItemSpacingDp.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -156,22 +158,22 @@ fun FilterBar(
                             }
                         }
                         if (canExpand) {
-                            // 展开钮只剩 28dp 圆形实心底板本身浮在芯片上层：
-                            // 芯片从底板下面滑过被盖住，不再有左侧 12dp 空白块、
-                            // 也没有渐变淡出；尾部内边距 32dp = 底板 28 + 4 间距，
+                            // 展开钮只剩与芯片同高的圆形实心底板本身浮在芯片上层：
+                            // 芯片从底板下面滑过被盖住，不再有左侧空白块、
+                            // 也没有渐变淡出；尾部内边距 = 底板宽 + 4 间距，
                             // 滑到底最后一个芯片停在底板左边。底板与分类行胶囊
-                            // 同高（28dp）同色（surfaceVariant 实色），深浅/壁纸下都看得清。
-                            // 圆底板视觉 28dp 居中，点击区保持 28 宽 × 整行 32 高
+                            // 同高同色（surfaceVariant 实色），深浅/壁纸下都看得清。
+                            // 圆底板居中，点击区保持底板宽 × 整行高
                             Box(
                                 Modifier
                                     .align(Alignment.CenterEnd)
-                                    .width(AppChip.Height)
+                                    .width(chip.height)
                                     .fillMaxHeight(),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Box(
                                     Modifier
-                                        .size(AppChip.Height)
+                                        .size(chip.height)
                                         .clip(CircleShape)
                                         .background(scheme.surfaceVariant),
                                 )
@@ -180,7 +182,7 @@ fun FilterBar(
                                     contentDescription = "展开${group.name.ifEmpty { "筛选" }}",
                                     tint = scheme.primary,
                                     onClick = { sheetGroup = group },
-                                    width = AppChip.Height,
+                                    width = chip.height,
                                 )
                             }
                         }
@@ -217,7 +219,8 @@ fun FilterBar(
 @Composable
 internal fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(AppChip.Radius)
+    val chip = appChipGeometry()
+    val shape = RoundedCornerShape(chip.radius)
     val isLight = scheme.surface.luminance() > 0.5f
     // 壁纸下走半透明果冻底+描边（同 CategoryBar 分类 chip）：浅色主题壁纸下
     // 原来 unselected 底是全透明，只剩描边浮在壁纸上，与分类 chip 不一致
@@ -248,19 +251,19 @@ internal fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
         selected -> scheme.onPrimaryContainer
         else -> scheme.onSurface
     }
-    // 外层 32dp 即行高承接触摸，内层 28dp 是看得见的 chip（与分类 chip 共用 AppChip）。
+    // 外层即行高承接触摸，内层是看得见的 chip（与分类 chip 共用一套几何）。
     // 内层必须 contentAlignment=Center：原来整块 Box 没设居中（默认左上），
     // 文字就贴顶、下面空一大块。
     Box(
         Modifier
-            .height(AppChip.TouchHeight)
+            .height(chip.touchHeight)
             .clip(shape)
             .pressClickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
-                .height(AppChip.Height)
+                .height(chip.height)
                 .widthIn(max = AppChip.MaxWidth)
                 .clip(shape)
                 .then(
@@ -332,8 +335,8 @@ fun FilterGroupSheet(
                     .verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             ) {
-                // 横向间距 6dp；纵向不另加：格子外层 32dp 触摸高含上下各 2dp，行间可见空隙 4dp
-                val spacing = 6.dp
+                // 横向间距跟筛选列间距设置；纵向不另加：格子外层行高含行间距，行间空隙即设置值
+                val spacing = LocalThemeConfig.current.filterItemSpacingDp.dp
                 val columns = ((maxWidth + spacing) / 108.dp).toInt().coerceIn(2, 5)
                 val density = LocalDensity.current
                 val cellWidth = with(density) {
@@ -367,25 +370,26 @@ private fun FilterOptionCell(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    // 与首页筛选 chip 同一套：外层 32dp 触摸、内层 28dp 视觉框
+    val chip = appChipGeometry()
+    // 与首页筛选 chip 同一套几何：外层行高触摸、内层视觉框
     Box(
         Modifier
             .width(width)
-            .height(AppChip.TouchHeight)
-            .clip(RoundedCornerShape(AppChip.Radius))
+            .height(chip.touchHeight)
+            .clip(RoundedCornerShape(chip.radius))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(AppChip.Height)
-                .clip(RoundedCornerShape(AppChip.Radius))
+                .height(chip.height)
+                .clip(RoundedCornerShape(chip.radius))
                 .background(if (selected) scheme.primaryContainer else wallpaperSurface(scheme.surface))
                 .border(
                     width = if (selected) 1.5.dp else 1.dp,
                     color = if (selected) scheme.primary else scheme.outlineVariant,
-                    shape = RoundedCornerShape(AppChip.Radius),
+                    shape = RoundedCornerShape(chip.radius),
                 )
                 .padding(horizontal = AppChip.HorizontalPadding),
             contentAlignment = Alignment.Center,

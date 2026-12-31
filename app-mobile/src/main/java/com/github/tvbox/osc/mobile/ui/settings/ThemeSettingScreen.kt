@@ -406,26 +406,48 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
                 )
             }
             DetailTitlePreview(detailTitleSize)
-            SettingsBlock(title = "首页分类项间距", hint = "分类栏选项之间的横向间距；0–32 dp，每步 1 dp，默认 4 dp") {
+            SettingsBlock(title = "芯片高度", hint = "分类/类型/年份等芯片看得见的高度；26–40 dp，每步 1 dp，默认 32 dp。展开弹窗与站源标签同步") {
+                SettingsStepper(
+                    title = "芯片高度",
+                    value = config.chipHeightDp,
+                    unit = "dp",
+                    range = ThemeConfig.CHIP_HEIGHT_RANGE,
+                    onValueChange = { value -> ThemeState.update { it.copy(chipHeightDp = value) } },
+                    onReset = { ThemeState.update { it.copy(chipHeightDp = 32) } },
+                    canReset = config.chipHeightDp != 32,
+                )
+            }
+            SettingsBlock(title = "芯片行间距", hint = "芯片行与行之间看得见的空隙，行高 = 芯片高 + 行间距；0–16 dp，每步 1 dp，默认 6 dp") {
+                SettingsStepper(
+                    title = "芯片行间距",
+                    value = config.chipRowGapDp,
+                    unit = "dp",
+                    range = ThemeConfig.CHIP_ROW_GAP_RANGE,
+                    onValueChange = { value -> ThemeState.update { it.copy(chipRowGapDp = value) } },
+                    onReset = { ThemeState.update { it.copy(chipRowGapDp = 6) } },
+                    canReset = config.chipRowGapDp != 6,
+                )
+            }
+            SettingsBlock(title = "首页分类项间距", hint = "分类栏选项之间的横向间距；0–32 dp，每步 1 dp，默认 6 dp") {
                 SettingsStepper(
                     title = "首页分类项间距",
                     value = config.homeCategorySpacingDp,
                     unit = "dp",
                     range = ThemeConfig.ITEM_SPACING_RANGE,
                     onValueChange = { value -> ThemeState.update { it.copy(homeCategorySpacingDp = value) } },
-                    onReset = { ThemeState.update { it.copy(homeCategorySpacingDp = 4) } },
-                    canReset = config.homeCategorySpacingDp != 4,
+                    onReset = { ThemeState.update { it.copy(homeCategorySpacingDp = 6) } },
+                    canReset = config.homeCategorySpacingDp != 6,
                 )
             }
-            SettingsBlock(title = "筛选项间距", hint = "筛选栏每行选项之间的横向间距；0–32 dp，每步 1 dp，默认 4 dp") {
+            SettingsBlock(title = "筛选项间距", hint = "筛选栏每行选项之间的横向间距；0–32 dp，每步 1 dp，默认 6 dp") {
                 SettingsStepper(
                     title = "筛选项间距",
                     value = config.filterItemSpacingDp,
                     unit = "dp",
                     range = ThemeConfig.ITEM_SPACING_RANGE,
                     onValueChange = { value -> ThemeState.update { it.copy(filterItemSpacingDp = value) } },
-                    onReset = { ThemeState.update { it.copy(filterItemSpacingDp = 4) } },
-                    canReset = config.filterItemSpacingDp != 4,
+                    onReset = { ThemeState.update { it.copy(filterItemSpacingDp = 6) } },
+                    canReset = config.filterItemSpacingDp != 6,
                 )
             }
             CategorySpacingPreview(config)
@@ -1185,8 +1207,11 @@ private fun DetailTitlePreview(detailTitleSize: Int) {
 private fun CategorySpacingPreview(config: ThemeConfig) {
     val scheme = MaterialTheme.colorScheme
     val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
-    FontPreviewBlock("分类间距", "首页 ${config.homeCategorySpacingDp} dp · 筛选 ${config.filterItemSpacingDp} dp") {
-        // 行距与首页一致：两行各 32dp 行高直接相接，中间不另加间距
+    FontPreviewBlock(
+        "芯片",
+        "高 ${config.chipHeightDp} dp · 行间距 ${config.chipRowGapDp} dp · 列间距 首页 ${config.homeCategorySpacingDp} / 筛选 ${config.filterItemSpacingDp} dp",
+    ) {
+        // 真组件预览：两行行高直接相接，行间可见空隙就是行间距设置值
         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(config.homeCategorySpacingDp.dp)) {
                 listOf("最新发布", "有码", "无码").forEachIndexed { index, chip ->

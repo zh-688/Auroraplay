@@ -3,6 +3,8 @@ package com.github.tvbox.osc.mobile.ui.home
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppChip
+import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
+import com.github.tvbox.osc.mobile.ui.theme.appChipGeometry
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,8 +55,8 @@ fun CategorySheet(
                     .verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             ) {
-                // 横向间距 6dp；纵向不另加：格子外层 32dp 触摸高含上下各 2dp，行间可见空隙 4dp
-                val spacing = 6.dp
+                // 横向间距跟分类列间距设置；纵向不另加：格子外层行高含行间距，行间空隙即设置值
+                val spacing = LocalThemeConfig.current.homeCategorySpacingDp.dp
                 val columns = ((maxWidth + spacing) / 108.dp).toInt().coerceIn(2, 5)
                 val density = LocalDensity.current
                 val cellWidth = with(density) {
@@ -90,26 +92,27 @@ private fun CategoryCell(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    // 与首页分类 chip 同一套：外层至少 32dp 触摸、内层至少 28dp 视觉框；
+    val chip = appChipGeometry()
+    // 与首页分类 chip 同一套几何：外层至少行高触摸、内层至少视觉高；
     // 长分类名两行时内层随文字长高，不截断成一行
     Box(
         modifier
             .width(width)
-            .heightIn(min = AppChip.TouchHeight)
-            .clip(RoundedCornerShape(AppChip.Radius))
+            .heightIn(min = chip.touchHeight)
+            .clip(RoundedCornerShape(chip.radius))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = AppChip.Height)
-                .clip(RoundedCornerShape(AppChip.Radius))
+                .heightIn(min = chip.height)
+                .clip(RoundedCornerShape(chip.radius))
                 .background(if (selected) scheme.primaryContainer else scheme.surface)
                 .border(
                     width = if (selected) 1.5.dp else 1.dp,
                     color = if (selected) scheme.primary else scheme.outlineVariant,
-                    shape = RoundedCornerShape(AppChip.Radius),
+                    shape = RoundedCornerShape(chip.radius),
                 )
                 .padding(horizontal = AppChip.HorizontalPadding, vertical = 4.dp),
             contentAlignment = Alignment.Center,

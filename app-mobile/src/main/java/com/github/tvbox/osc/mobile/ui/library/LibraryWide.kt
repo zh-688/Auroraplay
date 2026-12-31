@@ -267,11 +267,13 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (LibraryDisplayPrefs.stats) {
-                    // 预留有记录时工具条的高度（top 2 + 筛选段约 40 + 间隔 12），
-                    // 统计卡落在与有记录时相同的位置，不因列表为空被顶到屏幕中间
-                    Spacer(Modifier.height(54.dp))
+                    // 无记录时没有筛选工具条，不再预留它的高度假装有：统计卡
+                    // 直接贴在标题副标题下面（空状态顶距 topInset+4 之外只补
+                    // 8dp），与有记录时内容从标题下自然开始的观感一致；
+                    // 此前预留 54dp，副标题到卡约 65dp 空白（截图实证）。
+                    Spacer(Modifier.height(8.dp))
                     StatStrip(listOf("累计观看" to formatWatched(state.totalWatchedMs)), expand = true, onClick = { showWatchedStats = true })
-                    Spacer(Modifier.height(32.dp))
+                    Spacer(Modifier.height(24.dp))
                 } else {
                     Spacer(Modifier.height(EmptyTopReserve))
                 }
@@ -660,8 +662,8 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
 private const val HeroMax = 6
 private const val HeroIntervalMs = 8000
 private val TopBarHeight = 64.dp
-/** 历史（无统计卡时）/收藏空状态文案的共用顶距：靠上但不贴标题栏 */
-private val EmptyTopReserve = 56.dp
+/** 历史（无统计卡时）/收藏空状态文案的共用顶距：靠上但不贴标题栏（此前 56dp 与统计卡预留同病，副标题下大片空白） */
+private val EmptyTopReserve = 20.dp
 private val FullSpan: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
 /** 版式尺寸：按窗口高度定主视觉高度，矮屏（手机横放）走紧凑档 */
@@ -809,8 +811,8 @@ private fun CinemaScaffoldBody(
             if (!onWallpaper) AmbientBackdrop(ambient, collapse, m.portrait)
             if (isEmpty) {
                 // 空状态与有内容时同一顶距靠上（网格 contentPadding top = topInset + 4），
-                // 不再整屏居中：历史统计卡无记录时也停在顶部筛选下同一位置，
-                // 收藏空文案同理靠上，不一个靠上一个居中
+                // 不再整屏居中，也不预留不存在的工具条高度：统计卡/空文案
+                // 直接从标题下开始，收藏同理，不一个靠上一个居中
                 Box(Modifier.fillMaxSize().padding(top = topInset + 4.dp), contentAlignment = Alignment.TopCenter) { empty() }
             } else {
                 content(m)

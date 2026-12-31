@@ -6,6 +6,8 @@ import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 import com.github.tvbox.osc.mobile.ui.theme.AppChip
+import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
+import com.github.tvbox.osc.mobile.ui.theme.appChipGeometry
 
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 
@@ -129,6 +131,7 @@ fun SitePickerDialog(
     // 不包 BaseThemeOverlay：那会把主题顶回实底，弹窗成白卡；
     // scheme 取页面壁纸配色（文字色对），弹窗内再取 DialogGlassOverlay 的玻璃配色
     val scheme = MaterialTheme.colorScheme
+    val chip = appChipGeometry()
     run {
         AppDialog(visible = visible, onDismissRequest = onDismiss) {
             val dialogScheme = MaterialTheme.colorScheme
@@ -264,8 +267,8 @@ fun SitePickerDialog(
                         LazyRow(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(AppChip.TouchHeight),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                .height(chip.touchHeight),
+                            horizontalArrangement = Arrangement.spacedBy(LocalThemeConfig.current.filterItemSpacingDp.dp),
                         ) {
                             item {
                                 TagChip(
@@ -832,24 +835,25 @@ private fun ActiveSiteBadge() {
 @Composable
 private fun TagChip(text: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    // 与首页分类/筛选 chip 同一套：外层 32dp 触摸、内层 28dp 视觉框
+    val chip = appChipGeometry()
+    // 与首页分类/筛选 chip 同一套几何：外层行高触摸、内层视觉框
     Box(
         Modifier
-            .height(AppChip.TouchHeight)
+            .height(chip.touchHeight)
             .widthIn(max = AppChip.MaxWidth)
-            .clip(RoundedCornerShape(AppChip.Radius))
+            .clip(RoundedCornerShape(chip.radius))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
-                .height(AppChip.Height)
-                .clip(RoundedCornerShape(AppChip.Radius))
+                .height(chip.height)
+                .clip(RoundedCornerShape(chip.radius))
                 .background(if (selected) scheme.primaryContainer else scheme.surface)
                 .border(
                     width = if (selected) 1.5.dp else 1.dp,
                     color = if (selected) scheme.primary else scheme.outlineVariant,
-                    shape = RoundedCornerShape(AppChip.Radius),
+                    shape = RoundedCornerShape(chip.radius),
                 )
                 .padding(horizontal = AppChip.HorizontalPadding),
             contentAlignment = Alignment.Center,

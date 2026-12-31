@@ -17,4 +17,37 @@
         <item name="android:enforceStatusBarContrast">false</item>
         <item name="android:enforceNavigationBarContrast">false</item>
     </style>
+
+    <!-- 显式浅色开屏：只在 values 定义、不写 values-night 版本，系统深色时
+         解析结果仍是浅色。桌面入口别名 MainActivityLight 用它（见清单与
+         AppNightMode）：荣耀 Android 17 上 per-app night mode 同步后开屏
+         仍跟系统深色（真机实证），开屏深浅改由入口主题直接决定，不再
+         只靠系统认不认 per-app 值。条目与 MobileTheme 浅色保持一致。 -->
+    <style name="MobileThemeLight" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F3E7D0</item>
+        <item name="android:windowSplashScreenBackground">#F3E7D0</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:statusBarColor">#00000000</item>
+        <item name="android:navigationBarColor">#00000000</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+    </style>
+
+    <!-- 显式深色开屏：同理只在 values 定义，系统浅色时仍是深色。
+         桌面入口别名 MainActivityDark 用它；条目与 values-night 的
+         MobileTheme 保持一致。跟随系统走 MainActivitySystem + MobileTheme
+         （values 浅 / values-night 深）。 -->
+    <style name="MobileThemeDark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#17120C</item>
+        <item name="android:windowSplashScreenBackground">#17120C</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:statusBarColor">#00000000</item>
+        <item name="android:navigationBarColor">#00000000</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+    </style>
 </resources>

@@ -127,8 +127,12 @@ data class ThemeConfig(
     val tabularNumbers: Boolean = true,
     /** null 保留各布局原有字号；手动设置后所有详情文字片名使用同一字号。 */
     val detailTitleSizeSp: Int? = null,
-    val homeCategorySpacingDp: Int = 4,
-    val filterItemSpacingDp: Int = 4,
+    val homeCategorySpacingDp: Int = 6,
+    val filterItemSpacingDp: Int = 6,
+    /** 分类/筛选芯片视觉高；行高 = 芯片高 + 行间距（见 [chipRowGapDp]） */
+    val chipHeightDp: Int = 32,
+    /** 芯片行与行之间看得见的空隙；触摸区含上下各一半，行高随之增减 */
+    val chipRowGapDp: Int = 6,
     val corner: CornerStyle = CornerStyle.STANDARD,
     val motion: MotionSpeed = MotionSpeed.NORMAL,
     val sceneMotion: SceneMotionConfig = SceneMotionConfig(),
@@ -155,6 +159,8 @@ data class ThemeConfig(
         val FONT_SCALE_PERCENT_RANGE = 90..110
         val DETAIL_TITLE_SIZE_RANGE = 12..36
         val ITEM_SPACING_RANGE = 0..32
+        val CHIP_HEIGHT_RANGE = 26..40
+        val CHIP_ROW_GAP_RANGE = 0..16
     }
 }
 
@@ -170,6 +176,7 @@ object ThemeState {
     private const val ACCENT_MIGRATION_KEY = "themeAccentMigratedCobalt"
     private const val CHIP_SPACING_MIGRATION_KEY = "themeChipSpacingMigrated6"
     private const val CHIP_SPACING_4_MIGRATION_KEY = "themeChipSpacingMigrated4"
+    private const val CHIP_SPACING_6_MIGRATION_KEY = "themeChipSpacingMigrated6b"
     const val MAX_CUSTOM_COLORS = 8
 
     private val _config = MutableStateFlow(load())
@@ -250,19 +257,20 @@ object ThemeState {
 
     private fun load(): ThemeConfig {
         Prefs.get<String>(KEY, null)?.let { saved ->
-            ThemeCodec.decode(saved)?.let { return migrateChipSpacing4Once(migrateChipSpacingOnce(migrateAccentOnce(it))) }
+            ThemeCodec.decode(saved)?.let { return migrateChipSpacing6Once(migrateChipSpacing4Once(migrateChipSpacingOnce(migrateAccentOnce(it)))) }
         }
         // 新装用户直接用新默认值，标记为已迁移，以后手动改回旧值不会被改掉
         Prefs.put(ACCENT_MIGRATION_KEY, true)
         Prefs.put(CHIP_SPACING_MIGRATION_KEY, true)
         Prefs.put(CHIP_SPACING_4_MIGRATION_KEY, true)
+        Prefs.put(CHIP_SPACING_6_MIGRATION_KEY, true)
         val legacyDark = Prefs.get<Boolean>(LEGACY_DARK_KEY, false) ?: false
         return ThemeConfig(mode = if (legacyDark) ThemeMode.DARK else ThemeMode.LIGHT)
     }
 
     /**
      * 老用户升级：分类/筛选项间距旧默认 8dp 只自动收紧到 6dp 一次（再由
-     * [migrateChipSpacing4Once] 接力到现行默认 4dp）；自己改过的值
+     * [migrateChipSpacing4Once]、[migrateChipSpacing6Once] 接力到现行默认 6dp）；自己改过的值
      * （不等于 8）不动，之后再手动设回 8 也照常保留。
      */
     private fun migrateChipSpacingOnce(config: ThemeConfig): ThemeConfig {
@@ -274,7 +282,7 @@ object ThemeState {
     }
 
     /**
-     * 老用户升级：间距上一版默认 6dp 只自动收紧到现行默认 4dp 一次；
+     * 老用户升级：间距旧默认 6dp 只自动收紧到 4dp 一次（再由下一段迁移放宽回 6dp）；
      * 自己改过的值（不等于 6）不动，之后再手动设回 6 也照常保留。
      */
     private fun migrateChipSpacing4Once(config: ThemeConfig): ThemeConfig {
@@ -282,6 +290,18 @@ object ThemeState {
         val migrated = migrateChipSpacingDefault6To4(config)
         if (migrated != config) Prefs.put(KEY, ThemeCodec.encode(migrated))
         Prefs.put(CHIP_SPACING_4_MIGRATION_KEY, true)
+        return migrated
+    }
+
+    /**
+     * 芯片放大一轮：列间距上一版默认 4dp 只自动放宽到现行默认 6dp 一次；
+     * 自己改过的值（不等于 4）不动，之后再手动设回 4 也照常保留。
+     */
+    private fun migrateChipSpacing6Once(config: ThemeConfig): ThemeConfig {
+        if (Prefs.get<Boolean>(CHIP_SPACING_6_MIGRATION_KEY, false) == true) return config
+        val migrated = migrateChipSpacingDefault4To6(config)
+        if (migrated != config) Prefs.put(KEY, ThemeCodec.encode(migrated))
+        Prefs.put(CHIP_SPACING_6_MIGRATION_KEY, true)
         return migrated
     }
 
@@ -313,6 +333,12 @@ internal fun migrateChipSpacingDefault6To4(config: ThemeConfig): ThemeConfig = c
     filterItemSpacingDp = if (config.filterItemSpacingDp == 6) 4 else config.filterItemSpacingDp,
 )
 
+/** 列间距上一版默认 4dp → 现行默认 6dp；非 4 的值视为用户自己设的，原样保留 */
+internal fun migrateChipSpacingDefault4To6(config: ThemeConfig): ThemeConfig = config.copy(
+    homeCategorySpacingDp = if (config.homeCategorySpacingDp == 4) 6 else config.homeCategorySpacingDp,
+    filterItemSpacingDp = if (config.filterItemSpacingDp == 4) 6 else config.filterItemSpacingDp,
+)
+
 /** Existing presets win ID/name conflicts; incoming presets fill remaining slots in their saved order. */
 internal fun mergeImportedTheme(current: ThemeConfig, imported: ThemeConfig): ThemeConfig = imported.copy(
     customColors = (imported.customColors + current.customColors).distinct().take(ThemeState.MAX_CUSTOM_COLORS),
@@ -325,6 +351,8 @@ internal fun normalizeTheme(config: ThemeConfig): ThemeConfig = config.copy(
     detailTitleSizeSp = config.detailTitleSizeSp?.coerceIn(ThemeConfig.DETAIL_TITLE_SIZE_RANGE),
     homeCategorySpacingDp = config.homeCategorySpacingDp.coerceIn(ThemeConfig.ITEM_SPACING_RANGE),
     filterItemSpacingDp = config.filterItemSpacingDp.coerceIn(ThemeConfig.ITEM_SPACING_RANGE),
+    chipHeightDp = config.chipHeightDp.coerceIn(ThemeConfig.CHIP_HEIGHT_RANGE),
+    chipRowGapDp = config.chipRowGapDp.coerceIn(ThemeConfig.CHIP_ROW_GAP_RANGE),
     navigation = normalizeNavigation(config.navigation),
     navigationPresets = normalizeNavigationPresets(config.navigationPresets),
     customColors = config.customColors.distinct().take(ThemeState.MAX_CUSTOM_COLORS),
@@ -350,6 +378,8 @@ internal object ThemeCodec {
         c.detailTitleSizeSp?.let { addProperty("detailTitleSizeSp", it) }
         addProperty("homeCategorySpacingDp", c.homeCategorySpacingDp)
         addProperty("filterItemSpacingDp", c.filterItemSpacingDp)
+        addProperty("chipHeightDp", c.chipHeightDp)
+        addProperty("chipRowGapDp", c.chipRowGapDp)
         addProperty("corner", c.corner.name)
         addProperty("motion", c.motion.name)
         add("sceneMotion", JsonObject().apply {
@@ -399,6 +429,10 @@ internal object ThemeCodec {
                 .coerceIn(ThemeConfig.ITEM_SPACING_RANGE),
             filterItemSpacingDp = (o.string("filterItemSpacingDp")?.toIntOrNull() ?: d.filterItemSpacingDp)
                 .coerceIn(ThemeConfig.ITEM_SPACING_RANGE),
+            chipHeightDp = (o.string("chipHeightDp")?.toIntOrNull() ?: d.chipHeightDp)
+                .coerceIn(ThemeConfig.CHIP_HEIGHT_RANGE),
+            chipRowGapDp = (o.string("chipRowGapDp")?.toIntOrNull() ?: d.chipRowGapDp)
+                .coerceIn(ThemeConfig.CHIP_ROW_GAP_RANGE),
             corner = o.enumOf("corner", d.corner),
             motion = o.enumOf("motion", d.motion),
             sceneMotion = o.get("sceneMotion")?.takeIf { it.isJsonObject }?.asJsonObject?.let { s ->

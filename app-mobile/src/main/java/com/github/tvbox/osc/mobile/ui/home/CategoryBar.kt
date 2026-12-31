@@ -5,6 +5,7 @@ import com.github.tvbox.osc.mobile.ui.anim.pressClickable
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppChip
+import com.github.tvbox.osc.mobile.ui.theme.appChipGeometry
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -94,6 +95,7 @@ fun CategoryBar(
     onOpenPicker: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val chip = appChipGeometry()
     // 壁纸模式：行底透明、图标切壁纸色
     val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
     val hasWallpaper = wallpaper.isActive
@@ -116,7 +118,7 @@ fun CategoryBar(
     Row(
         Modifier
             .fillMaxWidth()
-            .height(AppChip.TouchHeight)
+            .height(chip.touchHeight)
             .background(wallpaperSurface(scheme.background)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -132,7 +134,7 @@ fun CategoryBar(
             Spacer(Modifier.width(4.dp))
         }
         // 芯片行铺满整行宽、从右侧按钮底板下面滑过（无渐变遮罩，滑到哪盖到哪）；
-        // 底板是 28dp 高实心胶囊浮在上层，按钮永远看得清。右侧不再留空白：
+        // 底板是与芯片同高的实心胶囊浮在上层，按钮永远看得清。右侧不再留空白：
         // 底板宽 = 按钮个数 × 24dp，尾部内边距只多 4dp 间距，滑到底最后一个
         // 芯片正好停在底板左边不被盖。底板实色 surfaceVariant、图标走主题色，
         // 深浅色与壁纸下对比都成立（壁纸白字压浅底板会看不清，故不用壁纸色）。
@@ -141,7 +143,7 @@ fun CategoryBar(
         Box(
             Modifier
                 .weight(1f)
-                .height(AppChip.TouchHeight),
+                .height(chip.touchHeight),
         ) {
             LazyRow(
                 state = listState,
@@ -159,18 +161,18 @@ fun CategoryBar(
                     )
                 }
             }
-            // 底板视觉 28dp 高居中，点击段保持整行 32dp 高（上下各 2dp 透明可点）
+            // 底板视觉与芯片同高居中，点击段保持整行高（上下透明可点）
             Box(
                 Modifier
                     .align(Alignment.CenterEnd)
-                    .height(AppChip.TouchHeight),
+                    .height(chip.touchHeight),
             ) {
                 Box(
                     Modifier
                         .align(Alignment.Center)
                         .width(plateWidth)
-                        .height(AppChip.Height)
-                        .clip(RoundedCornerShape(AppChip.Height / 2))
+                        .height(chip.height)
+                        .clip(RoundedCornerShape(chip.height / 2))
                         .background(scheme.surfaceVariant),
                 )
                 Row(
@@ -205,7 +207,7 @@ fun CategoryBar(
     }
 }
 
-/** 芯片行右侧底板里每个按钮占的宽；底板高与芯片视觉高同为 28dp */
+/** 芯片行右侧底板里每个按钮占的宽；底板高与芯片视觉高一致 */
 internal val ChipRowPlateSegmentWidth = 24.dp
 
 /**
@@ -243,7 +245,8 @@ internal fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) 
     // 壁纸模式：分类 chip 使用半透明玻璃样式
     val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
     val hasWallpaper = wallpaper.isActive
-    val shape = RoundedCornerShape(AppChip.Radius)
+    val chip = appChipGeometry()
+    val shape = RoundedCornerShape(chip.radius)
     val isLight = scheme.surface.luminance() > 0.5f
     val useLightText = wallpaper.useLightText
     // 壁纸下选中 chip 反色（浅字模式=白玻璃黑字，深字模式=黑玻璃白字），未选中随文字模式
@@ -283,17 +286,17 @@ internal fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) 
     )
     // 壁纸白字加轻阴影：浅色区域也清晰；仅白字时加
     val whiteTextShadow = hasWallpaper && (useLightText != selected)
-    // 外层 32dp 即行高承接触摸，内层 28dp 是看得见的 chip（与筛选 chip 共用 AppChip）
+    // 外层即行高承接触摸，内层是看得见的 chip（与筛选 chip 共用一套几何）
     Box(
         Modifier
-            .height(AppChip.TouchHeight)
+            .height(chip.touchHeight)
             .clip(shape)
             .pressClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
-                .height(AppChip.Height)
+                .height(chip.height)
                 .widthIn(max = AppChip.MaxWidth)
                 .clip(shape)
                 .then(
