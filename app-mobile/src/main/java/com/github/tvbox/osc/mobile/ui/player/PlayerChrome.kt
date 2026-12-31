@@ -240,20 +240,21 @@ internal fun InlineChrome(
                 ).forEach { button ->
                     if (!PlaybackPrefs.detailChromeVisible(button)) return@forEach
                     when (button) {
-                        PlaybackPrefs.ChromeButton.URL -> ShadowIcon(Icons.Rounded.Link, "播放地址", 32.dp, 18.dp) { onOpen(PlayerSheet.Url) }
+                        PlaybackPrefs.ChromeButton.URL -> ShadowIcon(Icons.Rounded.Link, "播放地址", 32.dp, 18.dp, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.Url) }
                         PlaybackPrefs.ChromeButton.PARSE -> if (session.canReparse) {
-                            ShadowIcon(Icons.AutoMirrored.Rounded.AltRoute, "解析线路", 32.dp, 18.dp) { onOpen(PlayerSheet.Parse) }
+                            ShadowIcon(Icons.AutoMirrored.Rounded.AltRoute, "解析线路", 32.dp, 18.dp, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.Parse) }
                         }
                         PlaybackPrefs.ChromeButton.ENGINE -> ShadowIcon(
                             icon = Icons.Rounded.SurroundSound,
                             label = "播放与解码",
                             size = 32.dp,
                             iconSize = 18.dp,
+                        fontSize = PlaybackPrefs.chromeFontSize(button),
                         ) { onOpen(PlayerSheet.Engine) }
-                        PlaybackPrefs.ChromeButton.VIDEO_TRACK -> ShadowIcon(Icons.Rounded.VideoSettings, "视轨", 32.dp, 18.dp) { onOpen(PlayerSheet.VideoTrack) }
-                        PlaybackPrefs.ChromeButton.AUDIO_TRACK -> ShadowIcon(Icons.Rounded.Audiotrack, "音轨", 32.dp, 18.dp) { onOpen(PlayerSheet.Audio) }
-                        PlaybackPrefs.ChromeButton.SUBTITLE -> ShadowIcon(Icons.Rounded.ClosedCaption, "字幕", 32.dp, 18.dp) { onOpen(PlayerSheet.Subtitle) }
-                        PlaybackPrefs.ChromeButton.SETTINGS -> ShadowIcon(Icons.Rounded.Tune, "高级设置", 32.dp, 18.dp) { onOpen(PlayerSheet.Settings) }
+                        PlaybackPrefs.ChromeButton.VIDEO_TRACK -> ShadowIcon(Icons.Rounded.VideoSettings, "视轨", 32.dp, 18.dp, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.VideoTrack) }
+                        PlaybackPrefs.ChromeButton.AUDIO_TRACK -> ShadowIcon(Icons.Rounded.Audiotrack, "音轨", 32.dp, 18.dp, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.Audio) }
+                        PlaybackPrefs.ChromeButton.SUBTITLE -> ShadowIcon(Icons.Rounded.ClosedCaption, "字幕", 32.dp, 18.dp, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.Subtitle) }
+                        PlaybackPrefs.ChromeButton.SETTINGS -> ShadowIcon(Icons.Rounded.Tune, "高级设置", 32.dp, 18.dp, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.Settings) }
                         else -> Unit
                     }
                 }
@@ -280,7 +281,7 @@ internal fun InlineChrome(
             contentAlignment = Alignment.Center,
         ) {
             if (PlaybackPrefs.chromeTextLabels) {
-                Text("画中画", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, style = TextStyle(shadow = textShadow()))
+                Text("画中画", color = Color.White, fontSize = PlaybackPrefs.chromeFontSize(PlaybackPrefs.ChromeButton.PIP).sp, fontWeight = FontWeight.Bold, maxLines = 1, style = TextStyle(shadow = textShadow()))
             } else {
                 Icon(
                     Icons.Rounded.PictureInPictureAlt,
@@ -332,6 +333,7 @@ internal fun InlineChrome(
                         label = "解码 ${session.videoDecodeLabel()}",
                         size = 36.dp,
                         iconSize = 18.dp,
+                        fontSize = PlaybackPrefs.chromeFontSize(button),
                         tint = if (session.videoDecode ==
                             com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.SOFTWARE
                         ) Color(0xFF9CCFFF) else Color.White,
@@ -341,15 +343,17 @@ internal fun InlineChrome(
                         label = "播放参数",
                         size = 36.dp,
                         iconSize = 18.dp,
+                        fontSize = PlaybackPrefs.chromeFontSize(button),
                         tint = if (PlaybackPrefs.paramsOsdOn) Color(0xFF9CCFFF) else Color.White,
                     ) { PlaybackPrefs.paramsOsdOn = !PlaybackPrefs.paramsOsdOn }
                     PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS ->
-                        ShadowIcon(Icons.Rounded.Subtitles, "弹幕设置", 36.dp, 18.dp) { onOpen(PlayerSheet.DanmakuSettings) }
+                        ShadowIcon(Icons.Rounded.Subtitles, "弹幕设置", 36.dp, 18.dp, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.DanmakuSettings) }
                     PlaybackPrefs.ChromeButton.DANMAKU_DELAY -> ShadowIcon(
                         icon = Icons.Rounded.AvTimer,
                         label = "弹幕时延",
                         size = 36.dp,
                         iconSize = 18.dp,
+                        fontSize = PlaybackPrefs.chromeFontSize(button),
                         tint = if (session.danmakuOffsetMs != 0L) Color(0xFF9CCFFF) else Color.White,
                     ) { onOpen(PlayerSheet.DanmakuDelay) }
                     PlaybackPrefs.ChromeButton.FULLSCREEN ->
@@ -579,6 +583,7 @@ internal fun FullscreenChrome(
                         Spacer(Modifier.width(10.dp))
                         HeaderInfoCluster(
                             clock = clock, battery = battery,
+                            fontSize = PlaybackPrefs.chromeFontSize(PlaybackPrefs.ChromeButton.HEADER_INFO),
                             // 电池中心对齐左侧选项文字中心（不是顶部齐平）：有副行时选项文字中心在行顶下10dp、电池中心在簇顶下6.75dp，下移3dp；无副行时簇在行内居中、电池中心高出文字中心6dp，下移6dp
                             modifier = Modifier.offset(y = if (metaLine.isNotBlank()) 3.dp else 6.dp),
                         )
@@ -813,16 +818,17 @@ private fun ClassicZoneButton(
 ) {
     when (button) {
         PlaybackPrefs.ChromeButton.URL ->
-            DockIcon(Icons.Rounded.Link, "播放地址", compact) { onOpen(PlayerSheet.Url) }
+            DockIcon(Icons.Rounded.Link, "播放地址", compact, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.Url) }
         PlaybackPrefs.ChromeButton.PARSE -> if (session.canReparse) {
-            DockIcon(Icons.AutoMirrored.Rounded.AltRoute, "解析线路", compact) { onOpen(PlayerSheet.Parse) }
+            DockIcon(Icons.AutoMirrored.Rounded.AltRoute, "解析线路", compact, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.Parse) }
         }
         PlaybackPrefs.ChromeButton.ENGINE ->
-            DockIcon(Icons.Rounded.SurroundSound, "播放与解码", compact) { onOpen(PlayerSheet.Engine) }
+            DockIcon(Icons.Rounded.SurroundSound, "播放与解码", compact, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.Engine) }
         PlaybackPrefs.ChromeButton.DECODE -> DockIcon(
             icon = Icons.Rounded.Memory,
             label = "解码 ${session.videoDecodeLabel()}",
             compact = compact,
+            fontSize = PlaybackPrefs.chromeFontSize(button),
             active = session.videoDecode ==
                 com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.SOFTWARE,
         ) { session.toggleVideoDecode() }
@@ -830,38 +836,42 @@ private fun ClassicZoneButton(
             icon = Icons.Rounded.Info,
             label = "播放参数",
             compact = compact,
+            fontSize = PlaybackPrefs.chromeFontSize(button),
             active = PlaybackPrefs.paramsOsdOn,
         ) { PlaybackPrefs.paramsOsdOn = !PlaybackPrefs.paramsOsdOn }
         PlaybackPrefs.ChromeButton.SETTINGS ->
-            DockIcon(Icons.Rounded.Tune, "高级设置", compact) { onOpen(PlayerSheet.Settings) }
+            DockIcon(Icons.Rounded.Tune, "高级设置", compact, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.Settings) }
         PlaybackPrefs.ChromeButton.PIP ->
-            DockIcon(Icons.Rounded.PictureInPicture, "画中画", compact, onClick = onPip)
+            DockIcon(Icons.Rounded.PictureInPicture, "画中画", compact, fontSize = PlaybackPrefs.chromeFontSize(button), onClick = onPip)
         PlaybackPrefs.ChromeButton.DANMAKU_TOGGLE -> OverlayCircleDm(
             danmakuOn = session.danmakuOn,
             size = if (compact) 40.dp else 44.dp,
             iconSize = if (compact) 19.dp else 21.dp,
+            fontSize = PlaybackPrefs.chromeFontSize(button),
             onClick = { session.toggleDanmaku() },
         )
         PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS ->
-            DockIcon(Icons.Rounded.Subtitles, "弹幕设置", compact) { onOpen(PlayerSheet.DanmakuSettings) }
+            DockIcon(Icons.Rounded.Subtitles, "弹幕设置", compact, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.DanmakuSettings) }
         PlaybackPrefs.ChromeButton.DANMAKU_DELAY -> if (session.hasDanmaku) {
             DockIcon(
                 icon = Icons.Rounded.Timer,
                 label = "弹幕时延 ${session.formatDanmakuOffset(session.danmakuOffsetMs)}",
                 compact = compact,
+                fontSize = PlaybackPrefs.chromeFontSize(button),
                 active = session.danmakuOffsetMs != 0L,
             ) { onOpen(PlayerSheet.DanmakuDelay) }
         }
         PlaybackPrefs.ChromeButton.DANMAKU_SEARCH ->
-            DockIcon(Icons.Rounded.ManageSearch, "弹幕搜索", compact, onClick = onDanmakuSearch)
+            DockIcon(Icons.Rounded.ManageSearch, "弹幕搜索", compact, fontSize = PlaybackPrefs.chromeFontSize(button), onClick = onDanmakuSearch)
         PlaybackPrefs.ChromeButton.FULLSCREEN ->
-            DockIcon(Icons.Rounded.CloseFullscreen, "退出全屏", compact) { onToggleFullscreen() }
+            DockIcon(Icons.Rounded.CloseFullscreen, "退出全屏", compact, fontSize = PlaybackPrefs.chromeFontSize(button)) { onToggleFullscreen() }
         PlaybackPrefs.ChromeButton.EPISODES ->
-            DockIcon(Icons.Rounded.FormatListBulleted, "选集", compact) { onOpen(PlayerSheet.Episodes) }
+            DockIcon(Icons.Rounded.FormatListBulleted, "选集", compact, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.Episodes) }
         PlaybackPrefs.ChromeButton.SKIP_INTRO -> DockIcon(
             icon = Icons.Rounded.NorthEast,
             label = if (session.skipIntro > 0) "清除片头" else "设为片头",
             compact = compact,
+            fontSize = PlaybackPrefs.chromeFontSize(button),
             active = session.skipIntro > 0,
         ) {
             if (session.skipIntro > 0) session.setSkip(0, session.skipOutro)
@@ -871,6 +881,7 @@ private fun ClassicZoneButton(
             icon = Icons.Rounded.SouthEast,
             label = if (session.skipOutro > 0) "清除片尾" else "设为片尾",
             compact = compact,
+            fontSize = PlaybackPrefs.chromeFontSize(button),
             active = session.skipOutro > 0,
         ) {
             if (session.skipOutro > 0) session.setSkip(session.skipIntro, 0)
@@ -880,40 +891,44 @@ private fun ClassicZoneButton(
             icon = Icons.Rounded.Speed,
             label = "倍速 ${formatSpeedLabel(session.speed)}",
             compact = compact,
+            fontSize = PlaybackPrefs.chromeFontSize(button),
         ) { onOpen(PlayerSheet.Speed) }
         PlaybackPrefs.ChromeButton.SCALE -> DockIcon(
             icon = Icons.Rounded.AspectRatio,
             label = "画面 ${PlayerHelper.getScaleName(session.scale)}",
             compact = compact,
+            fontSize = PlaybackPrefs.chromeFontSize(button),
         ) { onOpen(PlayerSheet.Scale) }
         PlaybackPrefs.ChromeButton.LOCK ->
-            DockIcon(Icons.Rounded.LockOpen, "锁定控件", compact, onClick = onLock)
+            DockIcon(Icons.Rounded.LockOpen, "锁定控件", compact, fontSize = PlaybackPrefs.chromeFontSize(button), onClick = onLock)
         PlaybackPrefs.ChromeButton.SCREENSHOT ->
-            DockIcon(Icons.Rounded.PhotoCamera, "截图", compact, onClick = onScreenshot)
+            DockIcon(Icons.Rounded.PhotoCamera, "截图", compact, fontSize = PlaybackPrefs.chromeFontSize(button), onClick = onScreenshot)
         PlaybackPrefs.ChromeButton.ROTATE ->
-            DockIcon(Icons.Rounded.ScreenRotation, "切换全屏方向", compact, onClick = onRotate)
+            DockIcon(Icons.Rounded.ScreenRotation, "切换全屏方向", compact, fontSize = PlaybackPrefs.chromeFontSize(button), onClick = onRotate)
         PlaybackPrefs.ChromeButton.SIDE_TRANSPORT -> {
             DockIcon(
                 icon = if (hasPrev) Icons.Rounded.SkipPrevious else seekBackIcon(),
                 label = if (hasPrev) "上一集" else "后退 ${PlaybackPrefs.seekStep} 秒",
                 compact = compact,
+                fontSize = PlaybackPrefs.chromeFontSize(button),
             ) { if (hasPrev) onPrev() else session.skipBack() }
             DockIcon(
                 icon = if (hasNext) Icons.Rounded.SkipNext else seekForwardIcon(),
                 label = if (hasNext) "下一集" else "前进 ${PlaybackPrefs.seekStep} 秒",
                 compact = compact,
+                fontSize = PlaybackPrefs.chromeFontSize(button),
             ) { if (hasNext) onNext() else session.skipForward() }
         }
         PlaybackPrefs.ChromeButton.HEADER_INFO ->
-            HeaderInfoCluster(clock = clock, battery = battery)
+            HeaderInfoCluster(clock = clock, battery = battery, fontSize = PlaybackPrefs.chromeFontSize(PlaybackPrefs.ChromeButton.HEADER_INFO))
         PlaybackPrefs.ChromeButton.SNAPSHOT ->
-            DetailSnapshotCard(title = title, episode = episodeName, meta = meta)
+            DetailSnapshotCard(title = title, episode = episodeName, meta = meta, fontSize = PlaybackPrefs.chromeFontSize(PlaybackPrefs.ChromeButton.SNAPSHOT))
         PlaybackPrefs.ChromeButton.VIDEO_TRACK ->
-            DockIcon(Icons.Rounded.VideoSettings, "视轨", compact) { onOpen(PlayerSheet.VideoTrack) }
+            DockIcon(Icons.Rounded.VideoSettings, "视轨", compact, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.VideoTrack) }
         PlaybackPrefs.ChromeButton.AUDIO_TRACK ->
-            DockIcon(Icons.Rounded.Audiotrack, "音轨", compact) { onOpen(PlayerSheet.Audio) }
+            DockIcon(Icons.Rounded.Audiotrack, "音轨", compact, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.Audio) }
         PlaybackPrefs.ChromeButton.SUBTITLE ->
-            DockIcon(Icons.Rounded.ClosedCaption, "字幕", compact) { onOpen(PlayerSheet.Subtitle) }
+            DockIcon(Icons.Rounded.ClosedCaption, "字幕", compact, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.Subtitle) }
     }
 }
 
@@ -1006,7 +1021,7 @@ internal fun LockPill(navBottom: Dp, onClick: () -> Unit, modifier: Modifier = M
             Icon(Icons.Rounded.LockOpen, contentDescription = "解锁", tint = Color.White, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text("已锁定", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, style = TextStyle(shadow = textShadow()))
+        Text("已锁定", color = Color.White, fontSize = PlaybackPrefs.chromeFontSize(PlaybackPrefs.ChromeButton.LOCK).sp, fontWeight = FontWeight.Bold, style = TextStyle(shadow = textShadow()))
     }
 }
 
@@ -1020,6 +1035,7 @@ private fun ShadowIcon(
     size: Dp,
     iconSize: Dp,
     tint: Color = Color.White,
+    fontSize: Int = ChromeFontSizes.DEFAULT_SP,
     onClick: () -> Unit,
 ) {
     val textMode = PlaybackPrefs.chromeTextLabels
@@ -1035,7 +1051,7 @@ private fun ShadowIcon(
         contentAlignment = Alignment.Center,
     ) {
         if (textMode) {
-            Text(PlaybackPrefs.chromeShortLabel(label), color = tint, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, style = TextStyle(shadow = textShadow()))
+            Text(PlaybackPrefs.chromeShortLabel(label), color = tint, fontSize = fontSize.sp, fontWeight = FontWeight.Bold, maxLines = 1, style = TextStyle(shadow = textShadow()))
         } else {
             Icon(
                 imageVector = icon,
@@ -1053,6 +1069,7 @@ private fun OverlayCircleDm(
     danmakuOn: Boolean,
     size: Dp,
     iconSize: Dp,
+    fontSize: Int = ChromeFontSizes.DEFAULT_SP,
     onClick: () -> Unit,
 ) {
     val textMode = PlaybackPrefs.chromeTextLabels
@@ -1070,7 +1087,7 @@ private fun OverlayCircleDm(
             Text(
                 "弹幕",
                 color = if (danmakuOn) ActiveIconTint else Color.White,
-                fontSize = 13.sp,
+                fontSize = fontSize.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 style = TextStyle(shadow = textShadow()),
@@ -1116,6 +1133,7 @@ internal fun DockIcon(
     label: String,
     compact: Boolean,
     active: Boolean = false,
+    fontSize: Int = ChromeFontSizes.DEFAULT_SP,
     onClick: () -> Unit,
 ) {
     val size = if (compact) 40.dp else 44.dp
@@ -1133,7 +1151,7 @@ internal fun DockIcon(
             Text(
                 PlaybackPrefs.chromeShortLabel(label),
                 color = if (active) ActiveIconTint else Color(0xEBFFFFFF),
-                fontSize = 13.sp,
+                fontSize = fontSize.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 style = TextStyle(shadow = textShadow()),
@@ -1154,18 +1172,18 @@ internal fun DockIcon(
  * 不单独占一行，高度约 26dp 塞进标题行。网速在播放参数里单独显示，簇里不再重复。
  */
 @Composable
-internal fun HeaderInfoCluster(clock: String, battery: Int, modifier: Modifier = Modifier) {
+internal fun HeaderInfoCluster(clock: String, battery: Int, modifier: Modifier = Modifier, fontSize: Int = ChromeFontSizes.DEFAULT_SP) {
     // 时间与电池左侧对齐；电池右缘距屏幕边由头部容器右边距（电池右边距设置）决定，簇自身不再加边距
     Column(
         horizontalAlignment = Alignment.Start,
         modifier = modifier,
     ) {
-        BatteryIndicator(level = battery)
+        BatteryIndicator(level = battery, fontSize = fontSize)
         Text(
             text = clock,
             color = Color.White.copy(alpha = 0.92f),
-            fontSize = 9.5.sp,
-            lineHeight = 11.sp,
+            fontSize = (fontSize - 3.5f).coerceAtLeast(7f).sp,
+            lineHeight = (fontSize - 2f).coerceAtLeast(8f).sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             modifier = Modifier.padding(top = 1.dp),
@@ -1176,13 +1194,15 @@ internal fun HeaderInfoCluster(clock: String, battery: Int, modifier: Modifier =
 
 /** 自绘电池：电量数字在框内（不带百分号），填充为半透明电量条，低电量变红。框圆角固定 4dp：小尺寸图标不走圆角阶梯，8dp 会把 13.5dp 高的框两端变成半圆 */
 @Composable
-private fun BatteryIndicator(level: Int) {
+private fun BatteryIndicator(level: Int, fontSize: Int = ChromeFontSizes.DEFAULT_SP) {
     val isLow = level in 1..19
     val color = if (isLow) Color(0xFFFF453A) else Color.White
+    // 框随按钮字号等比缩放（默认 13 时 24×13.5dp 与原样一致），免得字大了顶出框
+    val scale = fontSize / ChromeFontSizes.DEFAULT_SP.toFloat()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
-                .size(width = 24.dp, height = 13.5.dp)
+                .size(width = (24f * scale).dp, height = (13.5f * scale).dp)
                 .border(1.dp, color.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
                 .padding(1.5.dp),
             contentAlignment = Alignment.Center,
@@ -1197,8 +1217,8 @@ private fun BatteryIndicator(level: Int) {
             Text(
                 text = "$level",
                 color = Color.White,
-                fontSize = 9.sp,
-                lineHeight = 10.5.sp,
+                fontSize = (fontSize - 4f).coerceAtLeast(7f).sp,
+                lineHeight = (fontSize - 2.5f).coerceAtLeast(8f).sp,
                 letterSpacing = 0.4.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,

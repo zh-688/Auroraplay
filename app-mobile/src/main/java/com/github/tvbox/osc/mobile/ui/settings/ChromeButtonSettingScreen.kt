@@ -7,6 +7,7 @@ import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
@@ -68,6 +69,8 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
         mutableStateOf(PlaybackPrefs.ChromeButton.entries.associateWith { PlaybackPrefs.chromeZone(it) })
     }
     var hiddenTick by remember { mutableIntStateOf(0) }
+    var fontTick by remember { mutableIntStateOf(0) }
+    var expandedFontKey by remember { mutableStateOf<String?>(null) }
     var draggingKey by remember { mutableStateOf<String?>(null) }
     // 手指在窗口中的绝对 Y、手指相对行中心的抓取偏移；行中心始终跟手指走
     var pointerY by remember { mutableFloatStateOf(0f) }
@@ -238,8 +241,21 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                     PlaybackPrefs.chromeTextLabels = it
                     hiddenTick++
                 },
-                divider = false,
+                divider = true,
             )
+            SettingsBlock(divider = false) {
+                SettingsSlider(
+                    title = "按钮字号",
+                    valueLabel = "${PlaybackPrefs.chromeFontSizeUnified}sp",
+                    value = PlaybackPrefs.chromeFontSizeUnified.toFloat(),
+                    range = 9f..20f,
+                    steps = 10,
+                    onValueChange = {
+                        PlaybackPrefs.chromeFontSizeUnified = it.toInt()
+                        fontTick++
+                    },
+                )
+            }
         }
         SettingsGroup(
             title = "边距",
@@ -336,7 +352,9 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                         "拖到屏幕上下边缘会自动滚动，可一次拖到任意区，松手落位；只管全屏，" +
                         "详情页按钮在播放设置的「详情页按钮」里单独设置。" +
                         "上下集默认在中央、时钟/源站卡默认在原位，拖到其它区才挪走。" +
-                        "关掉的按钮不再显示，返回、播放/暂停、进度条始终保留。"
+                        "关掉的按钮不再显示，返回、播放/暂停、进度条始终保留。" +
+                        "点按钮名字可单独调它的字号，没单独调的跟随上面的统一字号；" +
+                        "字号只影响文字按钮，时钟/电量和源站卡始终按字号缩放，详情页按钮共用同一套字号。"
                 } else {
                     null
                 },
@@ -406,12 +424,30 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                                 .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                button.label,
-                                fontSize = AppType.Title,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f),
-                            )
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        expandedFontKey =
+                                            if (expandedFontKey == button.key) null else button.key
+                                    }
+                                    .padding(vertical = 4.dp),
+                            ) {
+                                Text(
+                                    button.label,
+                                    fontSize = AppType.Title,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    if (PlaybackPrefs.chromeFontSizeIsCustom(button)) {
+                                        "字号 ${PlaybackPrefs.chromeFontSize(button)}sp · 单独"
+                                    } else {
+                                        "字号 ${PlaybackPrefs.chromeFontSize(button)}sp"
+                                    }.also { fontTick },
+                                    fontSize = AppType.Caption,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             Switch(
                                 checked = PlaybackPrefs.chromeVisible(button).also { hiddenTick },
                                 onCheckedChange = {
@@ -463,6 +499,31 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(AppIcon.Md),
                                 )
+                            }
+                        }
+                        if (expandedFontKey == button.key && draggingKey == null) {
+                            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                                SettingsSlider(
+                                    title = "${button.label}字号",
+                                    valueLabel = "${PlaybackPrefs.chromeFontSize(button)}sp",
+                                    value = PlaybackPrefs.chromeFontSize(button).toFloat(),
+                                    range = 9f..20f,
+                                    steps = 10,
+                                    onValueChange = {
+                                        PlaybackPrefs.setChromeFontSize(button, it.toInt())
+                                        fontTick++
+                                    },
+                                )
+                                if (PlaybackPrefs.chromeFontSizeIsCustom(button)) {
+                                    SettingsSecondaryButton(
+                                        text = "恢复跟随统一字号",
+                                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                        onClick = {
+                                            PlaybackPrefs.setChromeFontSize(button, null)
+                                            fontTick++
+                                        },
+                                    )
+                                }
                             }
                         }
                         if (showDropLineBottom) DropLine()

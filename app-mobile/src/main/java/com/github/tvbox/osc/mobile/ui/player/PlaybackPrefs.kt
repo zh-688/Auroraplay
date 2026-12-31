@@ -67,6 +67,49 @@ object PlaybackPrefs {
             Settings.CHROME_TEXT_LABELS.put(value)
         }
 
+    // 按钮字号：统一字号管全部文字按钮，每按钮可单独覆盖（像播放参数字号独立于屏显，
+    // 这里再细到单个按钮）。状态-backed，设置页拖滑杆时顶部预览与播放界面同步变。
+    // 时钟/电量、源站卡不是文字按钮也始终有字，按各自按钮的字号等比缩放。
+    private val chromeFontSizeState = mutableStateOf(
+        ChromeFontSizes.clamp(Settings.CHROME_FONT_SIZE.get())
+    )
+
+    /** 全部按钮的统一字号 sp；单独设过的按钮不受它影响 */
+    var chromeFontSizeUnified: Int
+        get() = chromeFontSizeState.value
+        set(value) {
+            val v = ChromeFontSizes.clamp(value)
+            chromeFontSizeState.value = v
+            Settings.CHROME_FONT_SIZE.put(v)
+        }
+
+    private val chromeFontOverridesState = mutableStateOf(
+        ChromeFontSizes.parse(Settings.CHROME_FONT_SIZES.get())
+            .filterKeys { key -> ChromeButton.entries.any { it.key == key } }
+    )
+
+    /** 某按钮实际字号 sp：单独设过用单独的，没设过跟随统一字号 */
+    fun chromeFontSize(button: ChromeButton): Int =
+        ChromeFontSizes.effective(
+            chromeFontSizeState.value,
+            chromeFontOverridesState.value[button.key],
+        )
+
+    /** 某按钮是否单独设过字号（设置页标「单独」与恢复跟随用） */
+    fun chromeFontSizeIsCustom(button: ChromeButton): Boolean =
+        button.key in chromeFontOverridesState.value
+
+    /** 单独设某按钮字号；传 null 清除单独设置、回到跟随统一字号 */
+    fun setChromeFontSize(button: ChromeButton, sizeSp: Int?) {
+        val next = if (sizeSp == null) {
+            chromeFontOverridesState.value - button.key
+        } else {
+            chromeFontOverridesState.value + (button.key to ChromeFontSizes.clamp(sizeSp))
+        }
+        chromeFontOverridesState.value = next
+        Settings.CHROME_FONT_SIZES.put(ChromeFontSizes.serialize(next))
+    }
+
     /** 文字按钮短名：播放界面只显示短名，设置页/无障碍仍用全名 */
     fun chromeShortLabel(label: String): String = when {
         label.startsWith("倍速 ") -> label.removePrefix("倍速 ")
@@ -794,6 +837,8 @@ object PlaybackPrefs {
         backgroundPlayState.value = Settings.BG_PLAY.defaultValue
         chromeHiddenState.value = emptySet()
         chromeTextLabelsState.value = Settings.CHROME_TEXT_LABELS.defaultValue
+        chromeFontSizeState.value = Settings.CHROME_FONT_SIZE.defaultValue
+        chromeFontOverridesState.value = emptyMap()
         chromeTopCenterDpState.value = Settings.CHROME_TOP_CENTER_DP.defaultValue
         chromeBottomCenterDpState.value = Settings.CHROME_BOTTOM_CENTER_DP.defaultValue
         chromeTitleMarginDpState.value = Settings.CHROME_TITLE_MARGIN_DP.defaultValue

@@ -160,10 +160,10 @@ import com.github.tvbox.osc.player.MyVideoView
 
 /** 底部左侧影片快照卡 */
 @Composable
-internal fun DetailSnapshotCard(title: String, episode: String, meta: String) {    Row(
+internal fun DetailSnapshotCard(title: String, episode: String, meta: String, fontSize: Int = ChromeFontSizes.DEFAULT_SP) {    Row(
         Modifier
             .widthIn(max = 300.dp)
-            .height(50.dp)
+            .heightIn(min = 50.dp)
             .clip(RoundedCornerShape(AppRadius.Lg))
             .background(Brush.linearGradient(listOf(Color(0x331F252C), Color(0x22101317))))
             .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(AppRadius.Lg))
@@ -190,7 +190,7 @@ internal fun DetailSnapshotCard(title: String, episode: String, meta: String) { 
             Text(
                 text = if (episode.isBlank()) title else "$title · $episode",
                 color = Color(0xF5FFFFFF),
-                fontSize = 12.4.sp,
+                fontSize = (fontSize * 12.4f / ChromeFontSizes.DEFAULT_SP).sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.15).sp,
                 maxLines = 1,
@@ -200,7 +200,7 @@ internal fun DetailSnapshotCard(title: String, episode: String, meta: String) { 
                 Text(
                     text = meta,
                     color = Color(0xADFFFFFF),
-                    fontSize = 9.8.sp,
+                    fontSize = (fontSize * 9.8f / ChromeFontSizes.DEFAULT_SP).sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -342,13 +342,13 @@ internal fun ChromeMarginPreview() {
                     .filter { it != PlaybackPrefs.ChromeButton.HEADER_INFO }
                     .take(3)
                     .forEach { button ->
-                        DockIcon(chromePreviewIcon(button), button.label, compact = true) {}
+                        DockIcon(chromePreviewIcon(button), button.label, compact = true, fontSize = PlaybackPrefs.chromeFontSize(button)) {}
                     }
             }
             if (headerInfoAtTop) {
                 Spacer(Modifier.width(10.dp))
                 // 电池中心对齐选项文字中心、时间左对齐，与全屏同一偏移
-                HeaderInfoCluster(clock = clock, battery = battery, modifier = Modifier.offset(y = 3.dp))
+                HeaderInfoCluster(clock = clock, battery = battery, modifier = Modifier.offset(y = 3.dp), fontSize = PlaybackPrefs.chromeFontSize(PlaybackPrefs.ChromeButton.HEADER_INFO))
             }
         }
         // 底栏：进度行 + 左下/右下区，整块按下中心距离平移，
@@ -395,7 +395,7 @@ internal fun ChromeMarginPreview() {
                         .filter { it != PlaybackPrefs.ChromeButton.SIDE_TRANSPORT }
                         .take(2)
                         .forEach { button ->
-                            DockIcon(chromePreviewIcon(button), button.label, compact = true) {}
+                            DockIcon(chromePreviewIcon(button), button.label, compact = true, fontSize = PlaybackPrefs.chromeFontSize(button)) {}
                         }
                 }
                 Spacer(Modifier.weight(1f))
@@ -407,7 +407,7 @@ internal fun ChromeMarginPreview() {
                     zoneButtons(PlaybackPrefs.ChromeZone.BOTTOM_RIGHT)
                         .take(4)
                         .forEach { button ->
-                            DockIcon(chromePreviewIcon(button), button.label, compact = true) {}
+                            DockIcon(chromePreviewIcon(button), button.label, compact = true, fontSize = PlaybackPrefs.chromeFontSize(button)) {}
                         }
                 }
             }
@@ -433,15 +433,15 @@ internal fun ChromeMarginPreview() {
                     buttons.forEach { button ->
                         when (button) {
                             PlaybackPrefs.ChromeButton.HEADER_INFO ->
-                                HeaderInfoCluster(clock = clock, battery = battery)
+                                HeaderInfoCluster(clock = clock, battery = battery, fontSize = PlaybackPrefs.chromeFontSize(PlaybackPrefs.ChromeButton.HEADER_INFO))
                             PlaybackPrefs.ChromeButton.SIDE_TRANSPORT -> {
-                                DockIcon(Icons.Rounded.SkipPrevious, "上一集", compact = true) {}
-                                DockIcon(Icons.Rounded.SkipNext, "下一集", compact = true) {}
+                                DockIcon(Icons.Rounded.SkipPrevious, "上一集", compact = true, fontSize = PlaybackPrefs.chromeFontSize(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT)) {}
+                                DockIcon(Icons.Rounded.SkipNext, "下一集", compact = true, fontSize = PlaybackPrefs.chromeFontSize(PlaybackPrefs.ChromeButton.SIDE_TRANSPORT)) {}
                             }
                             PlaybackPrefs.ChromeButton.SNAPSHOT ->
-                                DetailSnapshotCard(title = "标题示例", episode = "", meta = "")
+                                DetailSnapshotCard(title = "标题示例", episode = "", meta = "", fontSize = PlaybackPrefs.chromeFontSize(PlaybackPrefs.ChromeButton.SNAPSHOT))
                             else ->
-                                DockIcon(chromePreviewIcon(button), button.label, compact = true) {}
+                                DockIcon(chromePreviewIcon(button), button.label, compact = true, fontSize = PlaybackPrefs.chromeFontSize(button)) {}
                         }
                     }
                 }
