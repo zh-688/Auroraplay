@@ -91,35 +91,7 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
             scrollState = hubScrollState,
             actions = { SettingsTopAction("恢复默认", onClick = { showResetHub = true }) },
         ) {
-            SettingsGroup("外观") {
-                SettingsRow(
-                    title = "弹幕样式",
-                    icon = Icons.Rounded.TextFields,
-                    iconColor = SettingsTint.Pink,
-                    subtitle = danmakuStyleSubtitle(),
-                    onClick = { section = DanmakuSection.Style },
-                )
-                SettingsRow(
-                    title = "特效弹幕",
-                    icon = Icons.Rounded.AutoAwesome,
-                    iconColor = SettingsTint.Purple,
-                    subtitle = if (DanmuHelper.isEffectEnabled()) {
-                        "已开启 · 每${DanmuHelper.getEffectStep()}条挑1条带皮肤"
-                    } else {
-                        "已关闭"
-                    },
-                    onClick = { section = DanmakuSection.Effects },
-                )
-                SettingsRow(
-                    title = "弹幕显示",
-                    icon = Icons.Rounded.Tune,
-                    iconColor = SettingsTint.Teal,
-                    subtitle = "${DanmuHelper.getMaxLine()} 行 · 字号 ${(DanmuHelper.getSizeScale() * 100).toInt()}% · 速度 ${(DanmuHelper.getSpeed() * 100).toInt()}%",
-                    onClick = { section = DanmakuSection.Display },
-                    divider = false,
-                )
-            }
-            SettingsGroup("播放与提示") {
+            SettingsGroup("开关与提示") {
                 SettingsSwitchRow(
                     title = "弹幕开关",
                     icon = Icons.Rounded.Subtitles,
@@ -148,6 +120,34 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
                     iconColor = SettingsTint.Indigo,
                     subtitle = "自定义正则 + 预制规则 + 自动兜底，弹幕自动匹配靠它认集号",
                     onClick = onOpenEpisodeRules,
+                    divider = false,
+                )
+            }
+            SettingsGroup("外观") {
+                SettingsRow(
+                    title = "弹幕样式",
+                    icon = Icons.Rounded.TextFields,
+                    iconColor = SettingsTint.Pink,
+                    subtitle = danmakuStyleSubtitle(),
+                    onClick = { section = DanmakuSection.Style },
+                )
+                SettingsRow(
+                    title = "特效弹幕",
+                    icon = Icons.Rounded.AutoAwesome,
+                    iconColor = SettingsTint.Purple,
+                    subtitle = if (DanmuHelper.isEffectEnabled()) {
+                        "已开启 · 每${DanmuHelper.getEffectStep()}条挑1条带皮肤"
+                    } else {
+                        "已关闭"
+                    },
+                    onClick = { section = DanmakuSection.Effects },
+                )
+                SettingsRow(
+                    title = "弹幕显示",
+                    icon = Icons.Rounded.Tune,
+                    iconColor = SettingsTint.Teal,
+                    subtitle = "${DanmuHelper.getMaxLine()} 行 · 字号 ${(DanmuHelper.getSizeScale() * 100).toInt()}% · 速度 ${(DanmuHelper.getSpeed() * 100).toInt()}%",
+                    onClick = { section = DanmakuSection.Display },
                     divider = false,
                 )
             }
@@ -322,7 +322,7 @@ private fun DanmakuDisplayPage(
             Column(Modifier.fillMaxWidth()) {
                 Text(
                     "实时预览",
-                    fontSize = 12.sp,
+                    fontSize = AppType.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
                 )

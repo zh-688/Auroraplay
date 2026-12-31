@@ -215,7 +215,7 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth()) {
                 Text(
                     "实时预览",
-                    fontSize = 12.sp,
+                    fontSize = AppType.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
                 )

@@ -570,7 +570,7 @@ private fun SelectableLogRow(
             if (divider) {
                 HorizontalDivider(
                     thickness = AppStroke,
-                    color = scheme.outlineVariant.copy(alpha = AppDividerAlpha),
+                    color = scheme.onSurface.copy(alpha = 0.09f),
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }

@@ -8,7 +8,6 @@ import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 
-import com.github.tvbox.osc.mobile.ui.theme.AppDividerAlpha
 
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
@@ -1445,7 +1444,7 @@ private fun SourceFormSheet(
                     content()
                     Spacer(Modifier.height(4.dp))
                 }
-                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = AppDividerAlpha))
+                HorizontalDivider(color = scheme.onSurface.copy(alpha = 0.09f))
                 Row(
                     Modifier
                         .fillMaxWidth()

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.data.OnlineSubtitles
 import com.github.tvbox.osc.mobile.data.SubtitlePrefs
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+import com.github.tvbox.osc.mobile.ui.theme.AppType
 import kotlin.math.roundToInt
 
 /** 设置页「字幕」入口副标题：在线源开启数 + 当前样式 */
@@ -66,41 +67,6 @@ fun SubtitleSettingScreen(onBack: () -> Unit) {
         SettingsResetConfirm(showReset, "恢复默认字幕样式", "只恢复字号、上移、颜色和描边；在线字幕源开关和延时不受影响。", { showReset = false }) {
             SubtitlePrefs.resetStyle()
             com.github.tvbox.osc.mobile.ui.AppToast.show(context, "已恢复字幕默认")
-        }
-        SettingsGroup(
-            "字幕来源",
-            footer = "关掉的源不参与搜索。搜索添加、选主/副字幕和延时在播放器字幕面板里调。",
-        ) {
-            val enabledNames = OnlineSubtitles.sources.filter { it.key in enabledKeys }.map { it.name }
-            SettingsRow(
-                title = "在线字幕源",
-                subtitle = if (enabledNames.isEmpty()) "全部关闭" else enabledNames.joinToString(" · "),
-                value = "已开启 " + enabledKeys.size + "/" + OnlineSubtitles.sources.size,
-                divider = sourcesExpanded,
-                onClick = { sourcesExpanded = !sourcesExpanded },
-                trailing = {
-                    Icon(
-                        if (sourcesExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                        contentDescription = if (sourcesExpanded) "收起" else "展开",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-            )
-            if (sourcesExpanded) {
-                OnlineSubtitles.sources.forEachIndexed { index, source ->
-                    SettingsSwitchRow(
-                        title = source.name,
-                        subtitle = null,
-                        checked = source.key in enabledKeys,
-                        onCheckedChange = { on ->
-                            enabledKeys = if (on) enabledKeys + source.key else enabledKeys - source.key
-                            OnlineSubtitles.setEnabled(source, on)
-                        },
-                        divider = index != OnlineSubtitles.sources.lastIndex,
-                    )
-                }
-            }
         }
         SettingsGroup("样式", footer = "副字幕样式跟随主字幕，字号为主字幕的 85%，叠在主字幕上方。") {
             SettingsBlock {
@@ -139,6 +105,41 @@ fun SubtitleSettingScreen(onBack: () -> Unit) {
                 divider = false,
             )
         }
+        SettingsGroup(
+            "字幕来源",
+            footer = "关掉的源不参与搜索。搜索添加、选主/副字幕和延时在播放器字幕面板里调。",
+        ) {
+            val enabledNames = OnlineSubtitles.sources.filter { it.key in enabledKeys }.map { it.name }
+            SettingsRow(
+                title = "在线字幕源",
+                subtitle = if (enabledNames.isEmpty()) "全部关闭" else enabledNames.joinToString(" · "),
+                value = "已开启 " + enabledKeys.size + "/" + OnlineSubtitles.sources.size,
+                divider = sourcesExpanded,
+                onClick = { sourcesExpanded = !sourcesExpanded },
+                trailing = {
+                    Icon(
+                        if (sourcesExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = if (sourcesExpanded) "收起" else "展开",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+            )
+            if (sourcesExpanded) {
+                OnlineSubtitles.sources.forEachIndexed { index, source ->
+                    SettingsSwitchRow(
+                        title = source.name,
+                        subtitle = null,
+                        checked = source.key in enabledKeys,
+                        onCheckedChange = { on ->
+                            enabledKeys = if (on) enabledKeys + source.key else enabledKeys - source.key
+                            OnlineSubtitles.setEnabled(source, on)
+                        },
+                        divider = index != OnlineSubtitles.sources.lastIndex,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -155,14 +156,14 @@ private fun SubtitlePreview() {
     Column(Modifier.fillMaxWidth()) {
         Text(
             "实时预览",
-            fontSize = 12.sp,
+            fontSize = AppType.Caption,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
         )
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(150.dp)
+                .height(132.dp)
                 .clip(RoundedCornerShape(AppRadius.Md))
                 .background(Brush.linearGradient(listOf(Color(0xFF2B3A55), Color(0xFF1A1F2B), Color(0xFF3B2B3F)))),
             contentAlignment = Alignment.BottomCenter,
