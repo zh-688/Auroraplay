@@ -39,8 +39,13 @@ public class App extends Application {
         ControlManager.init(this);
         //初始化数据库
         AppDataManager.init();
-        // 后台预载播放进度缓存，起播取进度只读内存，不在主线程查库
-        ProgressStore.preload();
+        // 后台预载播放进度缓存，起播取进度只读内存，不在主线程查库。
+        // 延后到主线程空闲（首帧后）再排队，不和冷启动首帧抢 IO；
+        // 预载未完成时起播取进度返回 0 并后台回填，语义不变。
+        android.os.Looper.myQueue().addIdleHandler(() -> {
+            ProgressStore.preload();
+            return false;
+        });
         // Runtimes initialize only when the user invokes their capability.
         onClientCreate();
     }

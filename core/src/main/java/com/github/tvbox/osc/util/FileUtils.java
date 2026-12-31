@@ -149,6 +149,21 @@ public class FileUtils {
         }
     }
 
+    /** 清目录但保留指定名字的子项（用户持久数据借住缓存目录时保命）。 */
+    public static void cleanDirectoryExcept(File dir, String keepName) {
+        if (!dir.exists()) return;
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File one : files) {
+            if (keepName.equals(one.getName())) continue;
+            try {
+                deleteFile(one);
+            } catch (Exception e) {
+                LOG.e("FileUtils", e);
+            }
+        }
+    }
+
     public static boolean isWeekAgo(File file)
     {
         long oneWeekMillis = 3L * 24 * 60 * 60 * 1000;
@@ -271,7 +286,8 @@ public class FileUtils {
     public static void clearSpiderCacheFiles() {
         cleanDirectory(new File(getFilePath() + "/csp/"));
         cleanDirectory(new File(getCachePath() + "/jar/"));
-        cleanDirectory(new File(getCachePath() + "/py/"));
+        // py/host-local 是 self.local 用户持久数据，不是缓存，清蜘蛛缓存必须保留
+        cleanDirectoryExcept(new File(getCachePath() + "/py/"), "host-local");
         cleanDirectory(new File(getCachePath() + "/catvod_jsapi/"));
         clearJsModuleCache();
     }

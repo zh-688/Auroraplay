@@ -60,7 +60,7 @@ internal object HomeSnapshotStore {
         if (apiUrl.isBlank() || prefetch?.apiUrl == apiUrl) return
         val task = java.util.concurrent.FutureTask { runCatching { latest(apiUrl) }.getOrNull() }
         prefetch = Prefetch(apiUrl, task)
-        Thread(task, "home-snapshot-prefetch").apply { priority = Thread.MAX_PRIORITY }.start()
+        Thread(task, "home-snapshot-prefetch").apply { priority = Thread.NORM_PRIORITY }.start()
     }
 
     /** 预读已经完成时立刻返回结果（不阻塞）；没完成返回 null，[await] 才会等 */

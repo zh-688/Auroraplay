@@ -20,6 +20,8 @@ public final class TrackBitrateMeter {
     private long minPtsUs = Long.MAX_VALUE;
     private long maxPtsUs = Long.MIN_VALUE;
     @Nullable private String formatKey;
+    @Nullable private Format lastFormat;
+    @Nullable private String lastFormatKey;
 
     public synchronized void reset() {
         totalBytes = 0;
@@ -34,7 +36,16 @@ public final class TrackBitrateMeter {
         if (data == null || timeUs == C.TIME_UNSET) return;
         int bytes = data.remaining();
         if (bytes <= 0) return;
-        String key = formatKey(format);
+        // Format 不可变且同轨复用同一对象：身份没变就复用上次指纹，
+        // 不再每样本拼字符串。换对象才重算，判定语义不变。
+        String key;
+        if (format == lastFormat) {
+            key = lastFormatKey;
+        } else {
+            key = formatKey(format);
+            lastFormat = format;
+            lastFormatKey = key;
+        }
         if (key != null && formatKey != null && !key.equals(formatKey)) {
             resetLocked();
         }

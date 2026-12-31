@@ -12,6 +12,8 @@ import java.io.File
 enum class CacheKind(val protected: Boolean = false) {
     Image, Video, Home, Detail, Spider, Network, Temp,
     Wallpaper(protected = true),
+    /** 弹幕字体、导航图标、诊断日志：用户文件，只统计不进清理 */
+    UserFiles(protected = true),
 }
 
 /**
@@ -66,8 +68,14 @@ object CacheCenter {
         cacheDir.listFiles().orEmpty().forEach { file ->
             when {
                 file.name == COIL_DIR -> Unit
+                file.name == "py" -> spider += sizeOfExcept(file, "host-local")
                 file.name in spiderCacheDirs -> spider += sizeOf(file)
                 file.name in networkCacheDirs -> network += sizeOf(file)
+                // 备份工作区正在用，计入占用但不可回收，清理也不碰
+                file.name.startsWith("local-backup-") -> {
+                    temp += sizeOf(file)
+                    tempItems++
+                }
                 else -> {
                     val size = sizeOf(file)
                     temp += size
@@ -111,6 +119,12 @@ object CacheCenter {
                 CacheCategory(CacheKind.Network, network, -1, 0L),
                 CacheCategory(CacheKind.Temp, temp, tempItems, tempReclaimable),
                 CacheCategory(CacheKind.Wallpaper, sizeOf(File(filesDir, "wallpaper_cache")), -1, 0L),
+                CacheCategory(
+                    CacheKind.UserFiles,
+                    sizeOf(File(filesDir, "danmaku_fonts")) + sizeOf(File(filesDir, "nav_icons")) +
+                        sizeOf(File(context.getExternalFilesDir(null) ?: filesDir, "diagnostics")),
+                    -1, 0L,
+                ),
             ),
             deviceFree = stat?.availableBytes ?: 0L,
             deviceTotal = stat?.totalBytes ?: 0L,
@@ -157,6 +171,7 @@ object CacheCenter {
                     }
                     CacheKind.Temp -> clearTemp(context)
                     CacheKind.Wallpaper -> 0L
+                    CacheKind.UserFiles -> 0L
                 }
             }
             freed
@@ -203,6 +218,7 @@ object CacheCenter {
         context.cacheDir.listFiles().orEmpty().forEach { file ->
             val name = file.name
             if (name == COIL_DIR || name in spiderCacheDirs || name in networkCacheDirs) return@forEach
+            if (name.startsWith("local-backup-")) return@forEach
             freed += deleteTree(file)
         }
         context.externalCacheDir?.listFiles().orEmpty().forEach { file ->
@@ -214,10 +230,17 @@ object CacheCenter {
 
     private fun spiderBytes(context: Context): Long {
         var bytes = sizeOf(File(context.filesDir, "csp"))
-        spiderCacheDirs.forEach { bytes += sizeOf(File(context.cacheDir, it)) }
+        spiderCacheDirs.forEach {
+            val dir = File(context.cacheDir, it)
+            bytes += if (it == "py") sizeOfExcept(dir, "host-local") else sizeOf(dir)
+        }
         context.externalCacheDir?.listFiles { f -> f.name.startsWith("qjscache_") }?.forEach { bytes += sizeOf(it) }
         return bytes
     }
+
+    /** 目录大小但不算指定子项（py/host-local 是 self.local 用户数据，不算蜘蛛缓存）。 */
+    private fun sizeOfExcept(dir: File, exceptName: String): Long =
+        dir.listFiles().orEmpty().filter { it.name != exceptName }.sumOf { sizeOf(it) }
 
     private fun sizeOf(file: File): Long = when {
         !file.exists() -> 0L

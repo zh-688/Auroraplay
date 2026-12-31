@@ -146,6 +146,7 @@ private fun lookOf(kind: CacheKind): KindLook = when (kind) {
     CacheKind.Temp -> KindLook("临时文件", "字幕、下载与备份残留", Icons.Rounded.Folder, Color(0xFF94A3B8),
         "都是可以放心删的残留。")
     CacheKind.Wallpaper -> KindLook("壁纸", "正在用和历史壁纸，在壁纸设置里管理", Icons.Rounded.Wallpaper, Color(0xFFEC4899), "")
+    CacheKind.UserFiles -> KindLook("字体与图标", "弹幕字体、导航图标和诊断日志，只统计不清", Icons.Rounded.Folder, Color(0xFF0EA5E9), "")
 }
 
 /** 宽屏内容最大宽度：超宽屏（大平板、外接显示器）不再无限拉开，两栏居中 */
