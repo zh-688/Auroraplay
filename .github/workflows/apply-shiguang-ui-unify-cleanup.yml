@@ -1,0 +1,21 @@
+name: apply
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete dead Dimens aliases
+        run: |
+          set -eu
+          f=app-mobile/src/main/java/com/github/tvbox/osc/mobile/ui/theme/Dimens.kt
+          if [ -f "$f" ]; then git rm -q "$f"; echo "expected=1 deleted=1"; else echo "expected=1 deleted=0 already_absent"; fi
+      - name: Commit
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --cached --quiet; then echo "nothing to commit"; else git commit -m "拾光：删死token Dimens旧别名（UI统一）" && git push; fi
