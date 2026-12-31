@@ -1246,7 +1246,7 @@ private fun CategorySpacingPreview(config: ThemeConfig) {
         // 真组件预览：两行行高直接相接，行间可见空隙就是行间距设置值
         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(config.homeCategorySpacingDp.dp)) {
-                listOf("最新发布", "有码", "无码").forEachIndexed { index, chip ->
+                listOf("最新发布", "电影", "综艺").forEachIndexed { index, chip ->
                     CategoryChip(name = chip, selected = index == 0, onClick = {})
                 }
             }

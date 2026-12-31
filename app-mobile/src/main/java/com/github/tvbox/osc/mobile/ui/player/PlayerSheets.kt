@@ -711,8 +711,8 @@ private fun OnlineSubtitleAddBar(session: PlayerSession, state: OnlineSubtitleSt
 
 /**
  * 字幕搜索默认词智能缩短：长标题整串搜往往搜不到、手动删又慢。
- * 规则：先提取番号（FC2-PPV-数字、字母-数字如 NPJS-296，丢弃 -ltx 等后缀）；
- * 无番号则去集名后缀（" · 1"、第X集/EPx）、括号标签与画质词，保留核心片名；
+ * 规则：先提取作品编号（字母-数字如 ABC-123，丢弃 -ltx 等后缀）；
+ * 无编号则去集名后缀（" · 1"、第X集/EPx）、括号标签与画质词，保留核心片名；
  * 提取结果为空时保留原标题。用户仍可在输入框里改。
  */
 private fun subtitleSearchKeyword(title: String): String {

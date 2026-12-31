@@ -53,7 +53,7 @@ object LibraryDisplayPrefs {
     }
 }
 
-/** 海报墙比例：竖版 0.75 / 1.49（JAV 封面常用）/ 横版 16:9，居中裁切不拉伸 */
+/** 海报墙比例：竖版 0.75 / 1.49（横版封面常用）/ 横版 16:9，居中裁切不拉伸 */
 enum class LibraryPosterRatio(val ratio: Float, val label: String) {
     Portrait(0.75f, "竖版 0.75"),
     Wide149(1.49f, "1.49"),
