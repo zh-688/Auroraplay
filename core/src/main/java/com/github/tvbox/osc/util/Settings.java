@@ -48,7 +48,7 @@ public final class Settings {
             Setting.integer("mobile_exo_buffer_rebuffer_ms", 2000, 500, 10000, Setting.Group.PLAYBACK);
     /** 向前缓冲上限毫秒 */
     public static final Setting<Integer> BUFFER_FORWARD_MS =
-            Setting.integer("mobile_exo_buffer_forward_ms", 50000, 10000, 180000, Setting.Group.PLAYBACK);
+            Setting.integer("mobile_exo_buffer_forward_ms", 30000, 10000, 180000, Setting.Group.PLAYBACK);
     /** 已播保留毫秒 */
     public static final Setting<Integer> BUFFER_BACK_MS =
             Setting.integer("mobile_exo_buffer_back_ms", 30000, 0, 60000, Setting.Group.PLAYBACK);
@@ -57,10 +57,10 @@ public final class Settings {
             Setting.bool("mobile_exo_buffer_forward_custom", false, Setting.Group.PLAYBACK);
     /** 向前缓冲下限毫秒 */
     public static final Setting<Integer> BUFFER_FORWARD_MIN_MS =
-            Setting.integer("mobile_exo_buffer_forward_min_ms", 25000, 1000, 300000, Setting.Group.PLAYBACK);
+            Setting.integer("mobile_exo_buffer_forward_min_ms", 15000, 1000, 300000, Setting.Group.PLAYBACK);
     /** 向前缓冲上限毫秒（手填） */
     public static final Setting<Integer> BUFFER_FORWARD_MAX_MS =
-            Setting.integer("mobile_exo_buffer_forward_max_ms", 50000, 2000, 600000, Setting.Group.PLAYBACK);
+            Setting.integer("mobile_exo_buffer_forward_max_ms", 30000, 2000, 600000, Setting.Group.PLAYBACK);
     /** 内存上限 MB，0 不限；档位集合在 PlaybackPrefs 校验 */
     public static final Setting<Integer> BUFFER_MEMORY_MB =
             Setting.integer("mobile_exo_buffer_memory_mb", 0, Setting.Group.PLAYBACK);
