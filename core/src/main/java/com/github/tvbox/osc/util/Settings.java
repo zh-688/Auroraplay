@@ -525,9 +525,9 @@ public final class Settings {
     /** 详细运行日志 */
     public static final Setting<Boolean> DIAGNOSTIC_LOG_VERBOSE =
             Setting.bool("diagnostic_log_verbose", false, Setting.Group.LOG);
-    /** 日志分类掩码，默认播放/网络/站源 */
+    /** 日志分类掩码，默认全关，碰到错误再打开抓 */
     public static final Setting<Integer> DIAGNOSTIC_LOG_CATEGORIES =
-            Setting.integer("diagnostic_log_categories", 7, 0, 31, Setting.Group.LOG);
+            Setting.integer("diagnostic_log_categories", 0, 0, 31, Setting.Group.LOG);
     /** 悬浮日志球 */
     public static final Setting<Boolean> DIAGNOSTIC_LOG_FLOATING_OVERLAY =
             Setting.bool("diagnostic_log_floating_overlay", false, Setting.Group.LOG);
