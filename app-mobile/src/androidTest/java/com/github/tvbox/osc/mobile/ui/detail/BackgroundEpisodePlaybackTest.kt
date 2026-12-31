@@ -73,7 +73,6 @@ class BackgroundEpisodePlaybackTest {
                 "mobile_remember_speed" to false,
                 "mobile_play_repeat" to "Order",
                 Settings.PLAY_SPEED.key to 1f,
-                Settings.PLAY_TYPE.key to 2,
                 Settings.HISTORY_MERGE.key to false,
             ).forEach { (key, value) ->
                 previousPreferences[key] = Prefs.get<Any?>(key, null)

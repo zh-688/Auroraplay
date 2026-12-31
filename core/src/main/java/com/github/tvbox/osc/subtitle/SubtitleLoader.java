@@ -378,10 +378,8 @@ public class SubtitleLoader {
             return new FormatASS().parseFile(fileName, newInputStream);
         } else if (".stl".equalsIgnoreCase(ext)) {
             return new FormatSTL().parseFile(fileName, newInputStream);
-        } else if (".ttml".equalsIgnoreCase(ext)) {
-            return new FormatSTL().parseFile(fileName, newInputStream);
         }
-        TimedTextFileFormat[] arr = {new FormatSRT(), new FormatASS(), new FormatSTL(), new FormatSTL()};
+        TimedTextFileFormat[] arr = {new FormatSRT(), new FormatASS(), new FormatSTL()};
         for(TimedTextFileFormat oneFormat : arr) {
             try {
                 TimedTextObject obj = oneFormat.parseFile(fileName, newInputStream);

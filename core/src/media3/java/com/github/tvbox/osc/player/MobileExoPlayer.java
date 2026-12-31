@@ -985,7 +985,6 @@ public class MobileExoPlayer implements Player.Listener {
     }
 
     public void initPlayer() {
-        com.github.tvbox.osc.security.ExecutionGuard.require("media3");
         setDecodeModes(Prefs.get(Settings.AUDIO_DECODE),
                 Prefs.get(Settings.VIDEO_DECODE));
         String fingerprint = settingsFingerprint();

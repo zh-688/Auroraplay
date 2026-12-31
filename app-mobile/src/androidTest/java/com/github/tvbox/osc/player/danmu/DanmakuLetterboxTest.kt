@@ -34,7 +34,6 @@ class DanmakuLetterboxTest {
     private fun checkPlayback(render: Int) {
         val clip = File.createTempFile("letterbox", ".mp4", instrumentation.targetContext.cacheDir)
         val prefs = mapOf(
-            Settings.PLAY_TYPE.key to 2,
             Settings.PLAY_RENDER.key to render,
             Settings.DANMU_OPEN.key to true,
             Settings.PLAY_SCALE.key to MyVideoView.SCREEN_SCALE_16_9,

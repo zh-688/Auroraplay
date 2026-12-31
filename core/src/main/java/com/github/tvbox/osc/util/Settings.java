@@ -25,9 +25,6 @@ public final class Settings {
 
 
     // ---- PLAYBACK ----
-    /** 内核：只剩 EXO=2，App 启动播种/纠正 */
-    public static final Setting<Integer> PLAY_TYPE =
-            Setting.integer("play_type", 2, 2, 2, Setting.Group.PLAYBACK);
     /** 0 TextureView，1 SurfaceView（默认，MobileApp 播种与播放设置一致） */
     public static final Setting<Integer> PLAY_RENDER =
             Setting.integer("play_render", 1, 0, 1, Setting.Group.PLAYBACK);
@@ -570,15 +567,12 @@ public final class Settings {
             Setting.string("doh_json", "", Setting.Group.NETWORK);
 
     // ---- STATE ----
-    /** 启动强制关，非用户设置 */
-    public static final Setting<Boolean> DEBUG_OPEN =
-            Setting.bool("debug_open", false, Setting.Group.STATE);
     /** 上次主页面（状态，非设置） */
     public static final Setting<String> NAVIGATION_LAST_TAB =
             Setting.string("navigationLastTab", "home", Setting.Group.STATE);
 
     private static final List<Setting<?>> ALL = Collections.unmodifiableList(Arrays.asList(
-            PLAY_TYPE, PLAY_RENDER, PLAY_SCALE, PLAY_SPEED, VIDEO_DECODE, AUDIO_DECODE, BUFFER_START_MS,
+            PLAY_RENDER, PLAY_SCALE, PLAY_SPEED, VIDEO_DECODE, AUDIO_DECODE, BUFFER_START_MS,
             BUFFER_REBUFFER_MS, BUFFER_FORWARD_MS, BUFFER_BACK_MS, BUFFER_FORWARD_CUSTOM,
             BUFFER_FORWARD_MIN_MS, BUFFER_FORWARD_MAX_MS, BUFFER_MEMORY_MB, BUFFER_PRIORITY, AUTO_PIP,
             PIP_ACTIONS, PIP_HIDE_DANMAKU, BG_PLAY, AUDIO_FOCUS, NOISY_PAUSE, AUTO_PLAY, HISTORY_AUTO_PLAY,
@@ -616,7 +610,7 @@ public final class Settings {
             DIAGNOSTIC_LOG_VERBOSE, DIAGNOSTIC_LOG_CATEGORIES, DIAGNOSTIC_LOG_FLOATING_OVERLAY,
             WALLPAPER_ENABLED, WALLPAPER_TYPE, WALLPAPER_TEXT_MODE, WALLPAPER_OPACITY, WALLPAPER_BLUR,
             WALLPAPER_DARK_OVERLAY, WALLPAPER_GRADIENT_COLORS, WALLPAPER_GRADIENT_DIRECTION, DOH_URL,
-            DOH_JSON, DEBUG_OPEN, NAVIGATION_LAST_TAB
+            DOH_JSON, NAVIGATION_LAST_TAB
     ));
 
     /** 全部注册设置项（恢复默认、完整性校验用）。 */

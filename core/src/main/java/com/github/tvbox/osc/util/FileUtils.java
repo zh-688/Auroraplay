@@ -369,18 +369,14 @@ public class FileUtils {
             LOG.i("echo-loadModule "+name);
             Matcher m = URL_JOIN.matcher(name);
             if (m.find()) {
-                if (!Prefs.get(Settings.DEBUG_OPEN)) {
-                    String cache = getCache(MD5.encode(name));
-                    rel= cache;
-                    if (StringUtils.isEmpty(cache)) {
-                        String netStr = get(name);
-                        if (!TextUtils.isEmpty(netStr)) {
-                            setCache(604800, MD5.encode(name), netStr);
-                        }
-                        rel= netStr;
+                String cache = getCache(MD5.encode(name));
+                rel= cache;
+                if (StringUtils.isEmpty(cache)) {
+                    String netStr = get(name);
+                    if (!TextUtils.isEmpty(netStr)) {
+                        setCache(604800, MD5.encode(name), netStr);
                     }
-                } else {
-                    rel= get(name);
+                    rel= netStr;
                 }
             } else if (name.startsWith("assets://")) {
                 rel= getAsOpen(name.substring(9));

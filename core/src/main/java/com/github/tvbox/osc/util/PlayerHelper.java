@@ -30,7 +30,6 @@ public class PlayerHelper {
         } catch (JSONException e) {
             LOG.e("PlayerHelper", e);
         }
-        com.github.tvbox.osc.security.ExecutionGuard.require("media3");
         // 大工程 2：内核恒 Media3、渲染面由 MyVideoView 按类型直接建，
         // 不再下发 PlayerFactory/RenderViewFactory 两层工厂。
         if(videoView!=null){
@@ -40,7 +39,6 @@ public class PlayerHelper {
     }
 
     public static void updateCfg(MyVideoView videoView) {
-        com.github.tvbox.osc.security.ExecutionGuard.require("media3");
         videoView.setRenderType(Prefs.get(Settings.PLAY_RENDER));
     }
 
@@ -74,7 +72,7 @@ public class PlayerHelper {
     public static HashMap<Integer, Boolean> getPlayersExistInfo() {
         if (mPlayersExistInfo == null) {
             HashMap<Integer, Boolean> playersExist = new HashMap<>();
-            playersExist.put(2, com.github.tvbox.osc.security.ExecutionGuard.available("media3"));
+            playersExist.put(2, true);
             playersExist.put(10, MXPlayer.getPackageInfo() != null);
             playersExist.put(11, ReexPlayer.getPackageInfo() != null);
             playersExist.put(12, Kodi.getPackageInfo() != null);

@@ -463,7 +463,7 @@ object LocalBackupManager {
     }
 
     private val PRESERVE_KEYS = setOf(
-        "debug_open", "navigationLastTab", "darkTheme", "themeAccentMigratedCobalt", "wallpaper_library_device_id")
+        "navigationLastTab", "darkTheme", "themeAccentMigratedCobalt", "wallpaper_library_device_id")
 
     private fun writePrefs(store: BackupStore, name: String, values: Map<String, Any>) {
         val editor = store.preferences(name).edit().clear()

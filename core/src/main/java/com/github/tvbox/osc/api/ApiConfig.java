@@ -91,19 +91,16 @@ public class ApiConfig {
 
     private JarLoader jarLoader;
     private synchronized JarLoader jarLoader() {
-        com.github.tvbox.osc.security.ExecutionGuard.require("java");
         if (jarLoader == null) jarLoader = new JarLoader();
         return jarLoader;
     }
     private JsLoader jsLoader;
     private synchronized JsLoader jsLoader() {
-        com.github.tvbox.osc.security.ExecutionGuard.require("quickjs");
         if (jsLoader == null) jsLoader = new JsLoader();
         return jsLoader;
     }
     private IPyLoader pyLoader;
     private synchronized IPyLoader pyLoader() {
-        com.github.tvbox.osc.security.ExecutionGuard.require("python");
         if (pyLoader == null) pyLoader = new pyLoader();
         return pyLoader;
     }
@@ -112,7 +109,6 @@ public class ApiConfig {
     private final ExecutorService configLoadExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService jarLoadExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService danmuSearchExecutor = Executors.newSingleThreadExecutor();
-    private final Set<String> warmedSearchSpiderKeys = new HashSet<>();
 
     /**
      * Jar 改为后台加载、不再挡首页：这里记着正在加载的那一份，
@@ -1074,43 +1070,6 @@ public class ApiConfig {
         }
     }
 
-    public void warmSearchSpiders() {
-        final ArrayList<SourceBean> sources = new ArrayList<>(sourceBeanList.values());
-        final SourceBean home = getHomeSourceBean();
-        final Set<String> sharedSpiderApis = new HashSet<>();
-        Set<String> spiderApis = new HashSet<>();
-        for (SourceBean source : sources) {
-            if (source == null || source.getType() != 3) continue;
-            String spiderApiKey = source.getJar() + "|" + source.getApi();
-            if (!spiderApis.add(spiderApiKey)) sharedSpiderApis.add(spiderApiKey);
-        }
-        configLoadExecutor.execute(new Runnable() {
-            @Override
-            public void run() {
-                LOG.i("echo-warm-spider start");
-                int eligibleCount = 0;
-                for (SourceBean source : sources) {
-                    if (source == null || source.getType() != 3 || !source.isSearchable()) continue;
-                    if (home != null && TextUtils.equals(home.getKey(), source.getKey())) continue;
-                    // 同类 Spider 可能通过静态状态保存 ext，不能在后台预热时交替初始化。
-                    if (sharedSpiderApis.contains(source.getJar() + "|" + source.getApi())) continue;
-                    if (eligibleCount >= 10) break;
-                    eligibleCount++;
-                    String warmKey = source.getKey() + "|" + source.getApi() + "|" + source.getJar() + "|" + source.getExt();
-                    synchronized (warmedSearchSpiderKeys) {
-                        if (warmedSearchSpiderKeys.contains(warmKey)) continue;
-                        warmedSearchSpiderKeys.add(warmKey);
-                    }
-                    try {
-//                        LOG.i("echo-warm-spider load:" + warmKey);
-                        getCSP(source);
-                    } catch (Throwable th) {
-                        LOG.e("echo-warm-search-spider-error " + source.getKey() + ":" + th.getMessage());
-                    }
-                }
-            }
-        });
-    }
 
     public void searchDanmuUi(String name, String episode, boolean longClick) {
         danmuSearchExecutor.execute(() -> {
@@ -1452,9 +1411,6 @@ public class ApiConfig {
         if (jarLoader != null) jarLoader.clear();
         if (pyLoader != null) pyLoader.clear();
         if (jsLoader != null) jsLoader.clear();
-        synchronized (warmedSearchSpiderKeys) {
-            warmedSearchSpiderKeys.clear();
-        }
     }
 
     public void clearSpiderCache() {

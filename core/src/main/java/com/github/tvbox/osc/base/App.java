@@ -11,7 +11,6 @@ import com.github.tvbox.osc.util.AppManager;
 import com.github.tvbox.osc.util.DiagnosticLogger;
 import com.github.tvbox.osc.util.OkGoHelper;
 import com.github.tvbox.osc.util.Prefs;
-import com.github.tvbox.osc.util.Settings;
 import com.github.catvod.crawler.JsLoader;
 
 /**
@@ -57,9 +56,7 @@ public class App extends Application {
     private void initParams() {
         // 自有设置存储，须在任何 Prefs 读之前初始化
         Prefs.init(this);
-        // 调试开关每次启动强制关；其余设置默认值（含内核 PLAY_TYPE=2、
-        // 详细运行日志默认关）由注册表 Settings 给出，不再启动播种。
-        Prefs.put(Settings.DEBUG_OPEN, false);
+        // 设置默认值由注册表 Settings 给出，不再启动播种。
     }
 
     public static App getInstance() {
@@ -69,7 +66,7 @@ public class App extends Application {
     @Override
     public void onTerminate() {
         super.onTerminate();
-        if (com.github.tvbox.osc.security.ExecutionGuard.available("quickjs")) JsLoader.destroy();
+        JsLoader.destroy();
     }
 
 

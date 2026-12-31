@@ -31,7 +31,6 @@ import javax.net.ssl.X509TrustManager;
 
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Log;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -121,8 +120,6 @@ public class OkGoHelper {
         // 免得 ensureClients 在类锁内重入递归
         OkHttpClient base = defaultClient;
         OkHttpClient.Builder builder = base != null ? base.newBuilder() : new OkHttpClient.Builder();
-        Interceptor loggingInterceptor = debugLoggingInterceptor("OkExoPlayer");
-        builder.addInterceptor(loggingInterceptor);
 
         builder.retryOnConnectionFailure(true);
         builder.followRedirects(true);
@@ -144,9 +141,7 @@ public class OkGoHelper {
 
         ItvClient=builder.build();
 
-        if (com.github.tvbox.osc.security.ExecutionGuard.available("media3")) {
-            ExoMediaSourceHelper.getInstance(App.getInstance()).setOkClient(ItvClient);
-        }
+        ExoMediaSourceHelper.getInstance(App.getInstance()).setOkClient(ItvClient);
     }
 
     public static DnsOverHttps dnsOverHttps = null;
@@ -241,8 +236,6 @@ public class OkGoHelper {
         builder.readTimeout(5, TimeUnit.SECONDS);
         builder.writeTimeout(5, TimeUnit.SECONDS);
         builder.callTimeout(8, TimeUnit.SECONDS);
-        Interceptor loggingInterceptor = debugLoggingInterceptor("OkExoPlayer");
-        builder.addInterceptor(loggingInterceptor);
         // 证书严格校验(配置/源站/DoH 流量);媒体宽松只在 initExoOkHttpClient
         // App 还没起来（极早期取用）时不挂磁盘缓存，别 NPE 把懒建打死
         // 上限 5MB：DNS 响应每条几百字节，100MB 纯浪费预算展示与磁盘。
@@ -327,11 +320,9 @@ public class OkGoHelper {
         // 少重握手；noRedirect/媒体/源/py/封面客户端都从这里派生、共用这一个池。
         // buildClients/reloadDns 各建新池，换 DNS/代理后旧连接不被复用。
         builder.connectionPool(new ConnectionPool(10, 5, TimeUnit.MINUTES));
-        Interceptor loggingInterceptor = debugLoggingInterceptor("OkGo");
 
         //builder.retryOnConnectionFailure(false);
 
-        builder.addInterceptor(loggingInterceptor);
 
         builder.readTimeout(DEFAULT_MILLISECONDS, TimeUnit.MILLISECONDS);
         builder.writeTimeout(DEFAULT_MILLISECONDS, TimeUnit.MILLISECONDS);
@@ -522,16 +513,4 @@ public class OkGoHelper {
         return getDefaultClient().newCall(builder.build()).execute();
     }
 
-    /** 调试日志开关打开时记录方法/地址/状态码/耗时;关闭时直通,不再依赖 OkGo 的日志拦截器。 */
-    private static Interceptor debugLoggingInterceptor(String tag) {
-        boolean debug = Prefs.get(Settings.DEBUG_OPEN);
-        return chain -> {
-            if (!debug) return chain.proceed(chain.request());
-            long startedAt = System.currentTimeMillis();
-            Response response = chain.proceed(chain.request());
-            Log.i(tag, chain.request().method() + " " + chain.request().url()
-                    + " -> " + response.code() + " " + (System.currentTimeMillis() - startedAt) + "ms");
-            return response;
-        };
-    }
 }

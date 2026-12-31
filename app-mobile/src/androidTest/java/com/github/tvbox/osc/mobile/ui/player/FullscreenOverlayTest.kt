@@ -89,7 +89,7 @@ class FullscreenOverlayTest {
         val activity = compose.activity
         val clip = File.createTempFile("fullscreen-overlay", ".mp4", activity.cacheDir)
         val prefs = mapOf(
-            Settings.PLAY_TYPE.key to 2, Settings.PLAY_RENDER.key to 1, Settings.BOTTOM_PROGRESS.key to mode,
+            Settings.PLAY_RENDER.key to 1, Settings.BOTTOM_PROGRESS.key to mode,
             Settings.AUTO_FULLSCREEN.key to false, Settings.BG_PLAY.key to false,
             "mobile_fullscreen_orientation" to "LANDSCAPE",
         )

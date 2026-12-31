@@ -94,7 +94,6 @@ public class PythonLoader {
 
     // 预热线程与首个 spider/字幕调用可能同时进来，启动过程串行化防重复 Python.start。
     public synchronized PythonLoader setApplication(Application app) {
-        com.github.tvbox.osc.security.ExecutionGuard.require("python");
         this.app = app;
         setSdk(this.app);
         if (pyInstance == null) {

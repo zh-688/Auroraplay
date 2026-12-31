@@ -27,14 +27,11 @@ class LivePlaybackSessionTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private lateinit var session: PlayerSession
     private lateinit var live: PlayRequest
-    private var previousEngine: Int? = null
     private var previousAutoNext: Boolean? = null
     private val refreshes = mutableListOf<PlayRequest>()
 
     @Before fun setUp() = main {
-        previousEngine = Prefs.get<Int?>(Settings.PLAY_TYPE.key, null)
         previousAutoNext = Prefs.get<Boolean?>(Settings.AUTO_NEXT.key, null)
-        Prefs.put(Settings.PLAY_TYPE, 2)
         Prefs.put(Settings.AUTO_NEXT, true)
         session = PlayerSession(instrumentation.targetContext)
         live = PlayRequest(
@@ -59,8 +56,6 @@ class LivePlaybackSessionTest {
         try {
             if (::session.isInitialized) session.release()
         } finally {
-            previousEngine?.let { Prefs.put(Settings.PLAY_TYPE, it) }
-                ?: Prefs.delete(Settings.PLAY_TYPE)
             previousAutoNext?.let { Prefs.put(Settings.AUTO_NEXT, it) }
                 ?: Prefs.delete(Settings.AUTO_NEXT)
         }
