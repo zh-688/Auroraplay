@@ -161,14 +161,20 @@ fun FilterBar(
                             // 也没有渐变淡出；尾部内边距 32dp = 底板 28 + 4 间距，
                             // 滑到底最后一个芯片停在底板左边。底板与分类行胶囊
                             // 同高（28dp）同色（surfaceVariant 实色），深浅/壁纸下都看得清。
+                            // 圆底板视觉 28dp 居中，点击区保持 28 宽 × 整行 32 高
                             Box(
                                 Modifier
                                     .align(Alignment.CenterEnd)
-                                    .size(AppChip.Height)
-                                    .clip(CircleShape)
-                                    .background(scheme.surfaceVariant),
+                                    .width(AppChip.Height)
+                                    .fillMaxHeight(),
                                 contentAlignment = Alignment.Center,
                             ) {
+                                Box(
+                                    Modifier
+                                        .size(AppChip.Height)
+                                        .clip(CircleShape)
+                                        .background(scheme.surfaceVariant),
+                                )
                                 ChipRowPlateSegment(
                                     icon = Icons.Rounded.KeyboardArrowDown,
                                     contentDescription = "展开${group.name.ifEmpty { "筛选" }}",

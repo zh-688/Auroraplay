@@ -159,21 +159,31 @@ fun CategoryBar(
                     )
                 }
             }
-            Row(
+            // 底板视觉 28dp 高居中，点击段保持整行 32dp 高（上下各 2dp 透明可点）
+            Box(
                 Modifier
                     .align(Alignment.CenterEnd)
-                    .height(AppChip.Height)
-                    .clip(RoundedCornerShape(AppChip.Height / 2))
-                    .background(scheme.surfaceVariant),
-                verticalAlignment = Alignment.CenterVertically,
+                    .height(AppChip.TouchHeight),
             ) {
-                if (hasFilters) {
-                    ChipRowPlateSegment(
-                        icon = if (showFilters) Icons.Rounded.FilterAlt else Icons.Rounded.FilterAltOff,
-                        contentDescription = if (showFilters) "隐藏筛选" else "显示筛选",
-                        tint = if (showFilters) scheme.primary else scheme.onSurfaceVariant,
-                        onClick = onToggleFilters,
-                    )
+                Box(
+                    Modifier
+                        .align(Alignment.Center)
+                        .width(plateWidth)
+                        .height(AppChip.Height)
+                        .clip(RoundedCornerShape(AppChip.Height / 2))
+                        .background(scheme.surfaceVariant),
+                )
+                Row(
+                    Modifier.fillMaxHeight(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                    if (hasFilters) {
+                        ChipRowPlateSegment(
+                            icon = if (showFilters) Icons.Rounded.FilterAlt else Icons.Rounded.FilterAltOff,
+                            contentDescription = if (showFilters) "隐藏筛选" else "显示筛选",
+                            tint = if (showFilters) scheme.primary else scheme.onSurfaceVariant,
+                            onClick = onToggleFilters,
+                        )
                 }
                 ChipRowPlateSegment(
                     icon = styleIcon(displayStyle),
@@ -188,6 +198,7 @@ fun CategoryBar(
                         tint = scheme.onSurfaceVariant,
                         onClick = onOpenPicker,
                     )
+                }
                 }
             }
         }
