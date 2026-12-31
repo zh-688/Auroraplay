@@ -43,6 +43,7 @@
             android:launchMode="singleTop"
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
+            android:theme="@style/MobileTheme"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -94,55 +95,70 @@
             </intent-filter>
         </activity>
 
-        <!-- 桌面入口三别名：开屏深浅由入口主题直接决定（浅/深显式主题，
+        <!-- 桌面入口三真 Activity：开屏深浅由入口主题直接决定（浅/深显式主题，
              跟随系统用 MobileTheme 的 values/values-night），同步逻辑见
-             AppNightMode。任一时刻只启用与应用内深浅选择对应的一个；
-             默认浅色（与 ThemeMode 默认一致）。MainActivity 本体不再是
-             桌面入口，但保持启用，打开 .py/.js 文件等深链不受影响。 -->
-        <activity-alias
+             AppNightMode。不能用 activity-alias：alias 不支持 android:theme，
+             写了被系统忽略，起始窗口永远取 MainActivity 本体主题（上一版
+             真机没生效的根因）。任一时刻只启用与应用内选择对应的一个；
+             默认浅色（与 ThemeMode 默认一致）。组件名与上一版别名相同，
+             桌面图标位置延续。MainActivity 本体保持启用接深链，单实例
+             守卫在 MainActivity.onCreate。 -->
+        <activity
             android:name=".MainActivityLight"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
             android:roundIcon="@mipmap/ic_launcher_round"
-            android:targetActivity=".MainActivity"
-            android:theme="@style/MobileThemeLight">
+            android:supportsPictureInPicture="true"
+            android:theme="@style/MobileThemeLight"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity-alias>
+        </activity>
 
-        <activity-alias
+        <activity
             android:name=".MainActivityDark"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
             android:roundIcon="@mipmap/ic_launcher_round"
-            android:targetActivity=".MainActivity"
-            android:theme="@style/MobileThemeDark">
+            android:supportsPictureInPicture="true"
+            android:theme="@style/MobileThemeDark"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity-alias>
+        </activity>
 
-        <activity-alias
+        <activity
             android:name=".MainActivitySystem"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
+            android:launchMode="singleTop"
+            android:resizeableActivity="true"
             android:roundIcon="@mipmap/ic_launcher_round"
-            android:targetActivity=".MainActivity"
-            android:theme="@style/MobileTheme">
+            android:supportsPictureInPicture="true"
+            android:theme="@style/MobileTheme"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity-alias>
+        </activity>
 
         <!-- 外部浏览器授权跳回 App 的落点：透明页，转给 MainActivity 后立即关闭 -->
         <activity

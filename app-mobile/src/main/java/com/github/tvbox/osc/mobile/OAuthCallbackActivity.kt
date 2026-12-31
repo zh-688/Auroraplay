@@ -3,6 +3,7 @@ package com.github.tvbox.osc.mobile
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import com.github.tvbox.osc.mobile.ui.theme.launcherEntryClassName
 
 /**
  * 外部回调链接的落点：`koreplay://<host>/...`（debug 包 `koreplay-debug://`）。
@@ -26,7 +27,7 @@ class OAuthCallbackActivity : Activity() {
 
     private fun forward(source: Intent?) {
         val data = source?.data ?: return
-        val target = Intent(this, MainActivity::class.java)
+        val target = Intent().setClassName(this, launcherEntryClassName(this))
             .setAction(Intent.ACTION_VIEW)
             .setData(data)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

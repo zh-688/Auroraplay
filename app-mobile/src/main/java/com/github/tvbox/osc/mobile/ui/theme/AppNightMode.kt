@@ -17,19 +17,21 @@ import android.util.Log
  *    系统侧被清/被厂商改），跳过逻辑会让同步永久失效且无从察觉。
  *    系统对相同值本就是无操作，不会多触发配置变更。
  *
- * 2. 桌面入口别名：开屏深浅改由入口主题直接决定。上一版只靠 per-app
- *    night mode，荣耀 Magic6 / Android 17 真机实证：系统深色 + 应用
- *    浅色，同步后冷启动开屏仍是深色——该机型起始窗口不认 per-app 值
- *    （或被厂商单应用深色名单覆盖），代码侧无法再靠这一条保证。
- *    三个别名分别带显式浅色主题、显式深色主题、跟随系统主题
- *    （MobileTheme 的 values/values-night），只启用与选择对应的一个，
- *    下次从桌面冷启动开屏即按选择出。先启用目标再禁用其余，桌面上
- *    不会出现无入口的瞬间；DONT_KILL_APP 不杀正在运行的进程。
+ * 2. 桌面入口真 Activity：开屏深浅由入口主题直接决定。per-app night
+ *    mode 在荣耀 Magic6 / Android 17 上没让开屏跟应用选择（真机实证）；
+ *    上一版用 activity-alias 带主题同样没生效——alias 不支持
+ *    android:theme，写了被系统静默忽略，起始窗口永远取 MainActivity
+ *    本体主题（values-night 深色）。现三入口是 MainActivity 真子类，
+ *    各带显式浅色/深色/跟随系统主题，只启用与选择对应的一个，
+ *    下次从桌面冷启动系统画开屏直接按入口主题出，不再依赖系统认
+ *    per-app 值。先启用目标再禁用其余，桌面上不会出现无入口的瞬间；
+ *    DONT_KILL_APP 不杀正在运行的进程。切模式后点新图标若叠出第二
+ *    实例，MainActivity 单实例守卫拦下。
  *
  * 3. 日志一行：模式、目标值、当前配置 uiMode 深浅位、启用别名，
  *    导出日志即可分清是系统没认 per-app 值还是同步没跑。
  *
- * 卓易通等容器若不支持别名切换或 per-app 设置，分别 runCatching，
+ * 卓易通等容器若不支持入口切换或 per-app 设置，分别 runCatching，
  * 界面布尔照常工作，开屏退回跟随系统。
  */
 fun applyAppNightMode(context: Context, mode: ThemeMode) {
@@ -47,25 +49,25 @@ fun applyAppNightMode(context: Context, mode: ThemeMode) {
             ?.setApplicationNightMode(target)
     }.onFailure { Log.w("AppNightMode", "setApplicationNightMode failed", it) }
     val alias = runCatching { syncLauncherAlias(context, mode) }
-        .onFailure { Log.w("AppNightMode", "launcher alias sync failed", it) }
+        .onFailure { Log.w("AppNightMode", "launcher entry sync failed", it) }
         .getOrNull()
     val nightBits = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
     Log.i(
         "AppNightMode",
         "mode=$mode target=$target uiModeNight=" +
             (if (nightBits == Configuration.UI_MODE_NIGHT_YES) "YES" else "NO") +
-            " alias=$alias",
+            " entry=$alias",
     )
 }
 
-/** 三个别名与清单默认启用状态（浅色默认启用，其余默认禁用） */
+/** 三个入口与清单默认启用状态（浅色默认启用，其余默认禁用） */
 private val LAUNCHER_ALIASES = listOf(
     ThemeMode.LIGHT to (".MainActivityLight" to true),
     ThemeMode.DARK to (".MainActivityDark" to false),
     ThemeMode.SYSTEM to (".MainActivitySystem" to false),
 )
 
-/** 只启用与 [mode] 对应的桌面入口别名，返回启用中的别名短名 */
+/** 只启用与 [mode] 对应的桌面入口，返回启用中的入口短名 */
 private fun syncLauncherAlias(context: Context, mode: ThemeMode): String {
     val pm = context.packageManager
     val pkg = context.packageName
@@ -97,4 +99,10 @@ private fun syncLauncherAlias(context: Context, mode: ThemeMode): String {
         }
     }
     return targetSuffix
+}
+
+/** 当前模式对应的桌面入口类全名：通知/回调落点指它，复用正在运行的实例 */
+fun launcherEntryClassName(context: Context): String {
+    val suffix = LAUNCHER_ALIASES.first { it.first == ThemeState.config.value.mode }.second.first
+    return context.packageName + suffix
 }

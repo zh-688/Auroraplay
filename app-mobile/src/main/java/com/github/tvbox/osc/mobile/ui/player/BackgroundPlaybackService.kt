@@ -18,7 +18,6 @@ import android.os.Looper
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import com.github.tvbox.osc.mobile.MainActivity
 
 internal class BackgroundServiceStateMachine {
     enum class StartDecision {
@@ -375,7 +374,7 @@ internal class BackgroundPlaybackService : Service() {
     private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
         this,
         0,
-        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        Intent().setClassName(this, com.github.tvbox.osc.mobile.ui.theme.launcherEntryClassName(this)).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 

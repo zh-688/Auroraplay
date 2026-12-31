@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.asSharedFlow
  * 不实现 MediaInfoProvider、不注册 AppManager，接口的弹幕匹配就拿不到
  * 上下文、永远返回空。
  */
-class MainActivity : ComponentActivity(), MediaInfoProvider {
+open class MainActivity : ComponentActivity(), MediaInfoProvider {
 
     private var uiMounted = false
     private var registeredWithAppManager = false
@@ -106,6 +106,10 @@ class MainActivity : ComponentActivity(), MediaInfoProvider {
     }
 
     companion object {
+        /** 当前活着的主实例：三个桌面入口是不同子类，切模式后点新图标
+         *  可能在同一任务叠出第二个实例，靠它在 onCreate 拦下。 */
+        @Volatile internal var aliveInstance: MainActivity? = null
+
         private val _externalScriptUris = MutableSharedFlow<List<Uri>>(
             replay = 1,
             extraBufferCapacity = 8,
@@ -135,6 +139,15 @@ class MainActivity : ComponentActivity(), MediaInfoProvider {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val existing = aliveInstance
+        if (existing != null && existing !== this && !existing.isFinishing && !existing.isDestroyed) {
+            // 已有主实例在任务里：深链脚本先发布给它，自己立刻退出，
+            // 任务前台露出的仍是原实例，不叠第二份界面/播放器。
+            publishExternalScriptIntent(intent)
+            finishFromUserBack()
+            return
+        }
+        aliveInstance = this
         // 手动 edge-to-edge，不用 androidx enableEdgeToEdge：它会在 decor 里埋一个
         // 隐藏 View，onConfigurationChanged（转屏）时重跑 setUp，按启动时选定的
         // SystemBarStyle 把 isAppearanceLightStatusBars 写回去——浅色模式恒写深色图标，
@@ -248,6 +261,7 @@ class MainActivity : ComponentActivity(), MediaInfoProvider {
     }
 
     override fun onDestroy() {
+        if (aliveInstance === this) aliveInstance = null
         onSpiderFinish = null
         if (uiMounted) PipController.detach(this)
         uiMounted = false
@@ -288,3 +302,16 @@ class MainActivity : ComponentActivity(), MediaInfoProvider {
         info
     }.getOrDefault(JsonObject())
 }
+
+
+/**
+ * 三个桌面入口必须是真 Activity 子类，不能用 activity-alias：
+ * alias 不支持 android:theme（写了被系统静默忽略），起始窗口主题
+ * 永远取 targetActivity 本体，上一版开屏深浅因此没生效（真机实证）。
+ * 子类各带显式浅/深/跟随系统主题，系统画开屏时直接按入口主题出。
+ * 组件名与上一版别名相同，桌面图标位置与启用状态延续。
+ * 任一时刻只启用与应用内选择对应的一个，同步见 AppNightMode。
+ */
+class MainActivityLight : MainActivity()
+class MainActivityDark : MainActivity()
+class MainActivitySystem : MainActivity()
