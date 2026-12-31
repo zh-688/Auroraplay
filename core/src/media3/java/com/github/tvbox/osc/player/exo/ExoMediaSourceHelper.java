@@ -116,7 +116,7 @@ public final class ExoMediaSourceHelper {
         return buildMediaSource(uri, headers, isCache, contentType);
     }
 
-    MediaSource getPlaybackSource(String uri, Map<String, String> headers) {
+    public MediaSource getPlaybackSource(String uri, Map<String, String> headers) {
         return buildMediaSource(uri, headers, false, inferContentType(uri, headers));
     }
 
@@ -266,7 +266,7 @@ public final class ExoMediaSourceHelper {
     }
 
     /** Only an unidentified HTTP endpoint may hide an HLS manifest behind a progressive URL. */
-    boolean canRetryAsHls(String uri, Map<String, String> headers) {
+    public boolean canRetryAsHls(String uri, Map<String, String> headers) {
         Uri parsedUri = Uri.parse(uri);
         if (inferFormatContentType(headers) != TYPE_UNKNOWN || isProgressiveUri(uri)
                 || isOpaqueNodeDownloadUri(parsedUri)) return false;

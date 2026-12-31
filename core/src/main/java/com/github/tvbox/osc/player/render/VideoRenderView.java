@@ -21,7 +21,7 @@ public interface VideoRenderView {
 
     void setVideoRotation(int degree);
 
-    /** MyMyVideoView.SCREEN_SCALE_* */
+    /** MyVideoView.SCREEN_SCALE_* */
     void setScaleType(int scaleType);
 
     View getView();
