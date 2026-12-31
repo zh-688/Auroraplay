@@ -24,5 +24,5 @@ internal object ChromeMargins {
 
     /** 旧中心距离 → 播放参数上边距：旧锚点 = 旧中心 + 34，播种后参数位置不变。 */
     fun seedParamsTopMarginDp(legacyCenterDp: Int): Int =
-        (legacyCenterDp + 34).coerceIn(PARAMS_TOP_MIN_DP, PARAMS_TOP_MAX_DP)
+        (seedCenterDp(legacyCenterDp) + 34).coerceIn(PARAMS_TOP_MIN_DP, PARAMS_TOP_MAX_DP)
 }

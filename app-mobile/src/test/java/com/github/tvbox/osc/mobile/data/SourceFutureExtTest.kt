@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,7 +31,7 @@ class SourceFutureExtTest {
         assertNull(job.await())
     }
 
-    @Test fun failureUnwrapsToTheRealCause() = runBlocking {
+    @Test fun failureUnwrapsToTheRealCause() = runBlocking { supervisorScope {
         val alreadyFailed = CompletableFuture<String>()
         alreadyFailed.completeExceptionally(IllegalStateException("源挂了"))
         try {
@@ -48,7 +49,7 @@ class SourceFutureExtTest {
         } catch (expected: IllegalArgumentException) {
             assertEquals("参数坏了", expected.message)
         }
-    }
+    } }
 
     @Test fun coroutineCancellationCancelsFutureAndRejectsLateResult() = runBlocking {
         val future = CompletableFuture<String>()

@@ -47,8 +47,10 @@ internal object StableImageKeys : Interceptor {
         if (q < 0) return null
         val hash = url.indexOf('#', q).let { if (it < 0) url.length else it }
         val path = url.substring(0, q)
-        // 无扩展名路径（CDN 缩略图 /thumb/123?sign=…）同样只去掉公认签名参数，
-        // 其余参数保留区分图片，不误伤
+        // 脚本接口（pic.php?t=…）的查询参数可能就是图片身份，整条不动；
+        // 无扩展名路径（CDN 缩略图 /thumb/123?sign=…）只去掉公认签名参数
+        val lowerPath = path.lowercase()
+        if (listOf(".php", ".asp", ".aspx", ".jsp", ".cgi").any { lowerPath.endsWith(it) }) return null
         val parts = url.substring(q + 1, hash).split('&').filter { it.isNotEmpty() }
         val kept = parts.filterNot { part ->
             val name = part.substringBefore('=').lowercase()

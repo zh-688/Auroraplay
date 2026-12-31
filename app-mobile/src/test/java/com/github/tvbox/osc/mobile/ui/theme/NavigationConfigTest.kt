@@ -94,7 +94,8 @@ class NavigationConfigTest {
         ))
         assertEquals(listOf("home", "ext:later", "settings"), result.order)
         assertEquals(setOf("library", "ext:later"), result.hidden)
-        assertEquals(setOf("settings", "ext:later"), result.overflow)
+        // 隐藏与更多互斥，隐藏优先：ext:later 已隐藏，不再同时进更多
+        assertEquals(setOf("settings"), result.overflow)
         assertEquals("", result.startupKey)
     }
 
