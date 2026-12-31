@@ -42,10 +42,8 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -138,7 +136,7 @@ fun themeSubtitle(config: ThemeConfig): String {
 }
 
 /** 主题设置的二级页：枢纽页只放分组入口，细项都在各自页面里（同播放设置） */
-private enum class ThemeSection { Hub, Appearance, Color, Layout, Motion, HomeTop, Dialog, Share }
+private enum class ThemeSection { Hub, Color, Layout, Motion, HomeTop, Dialog }
 
 /**
  * 主题与外观：枢纽（界面与外观 / 配色 / 字号与间距 / 动效与反馈 / 分享主题）+ 二级页。
@@ -184,14 +182,19 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
             scrollState = hubScrollState,
         ) {
             SettingsGroup("外观") {
-                SettingsRow(
-                    title = "外观模式",
-                    icon = Icons.Rounded.Dashboard,
-                    iconColor = SettingsTint.Blue,
-                    subtitle = config.mode.label +
-                        (if (config.mode != ThemeMode.LIGHT) " · " + config.darkStyle.label else ""),
-                    onClick = { section = ThemeSection.Appearance },
-                )
+                // 外观模式只有三档 + 深色底色：直接在枢纽页选，不再进只有两项的二级页
+                SettingsBlock(title = "外观模式") {
+                    SettingsChoices(ThemeMode.entries.map { it to it.label }, config.mode, { mode ->
+                        ThemeState.update { it.copy(mode = mode) }
+                    })
+                }
+                if (config.mode != ThemeMode.LIGHT) {
+                    SettingsBlock(title = "深色底色", hint = "纯黑更省电，适合 OLED 屏幕") {
+                        SettingsChoices(DarkStyle.entries.map { it to it.label }, config.darkStyle, { style ->
+                            ThemeState.update { it.copy(darkStyle = style) }
+                        })
+                    }
+                }
                 SettingsRow(
                     title = "配色",
                     icon = Icons.Rounded.Palette,
@@ -228,37 +231,31 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
                     divider = false,
                 )
             }
-            SettingsGroup("分享") {
+            SettingsGroup("分享主题", footer = "把当前配置复制成主题代码发给别人，或导入别人的主题。") {
                 SettingsRow(
-                    title = "分享主题",
-                    icon = Icons.Rounded.Share,
+                    title = "导出主题代码",
+                    icon = Icons.Rounded.ContentCopy,
+                    iconColor = SettingsTint.Blue,
+                    onClick = {
+                        scope.launch {
+                            clipboard.setPlainText(ThemeState.exportCode(context))
+                            AppToast.show(context, "主题代码已复制")
+                        }
+                    },
+                )
+                SettingsRow(
+                    title = "导入主题代码",
+                    icon = Icons.Rounded.Download,
                     iconColor = SettingsTint.Green,
-                    subtitle = "导出或导入主题代码",
-                    onClick = { section = ThemeSection.Share },
+                    onClick = {
+                        scope.launch {
+                            importInitial = clipboard.plainText()?.trim()?.takeIf { it.startsWith("{") }.orEmpty()
+                            showImport = true
+                        }
+                    },
                     divider = false,
                 )
             }
-        }
-
-        ThemeSection.Appearance -> SettingsPage(
-            title = "外观模式",
-            onBack = { section = ThemeSection.Hub },
-        ) {
-        SettingsGroup("外观模式") {
-            SettingsBlock(divider = config.mode != ThemeMode.LIGHT) {
-                SettingsChoices(ThemeMode.entries.map { it to it.label }, config.mode, { mode ->
-                    ThemeState.update { it.copy(mode = mode) }
-                })
-            }
-            if (config.mode != ThemeMode.LIGHT) {
-                SettingsBlock(title = "深色底色", hint = "纯黑更省电，适合 OLED 屏幕", divider = false) {
-                    SettingsChoices(DarkStyle.entries.map { it to it.label }, config.darkStyle, { style ->
-                        ThemeState.update { it.copy(darkStyle = style) }
-                    })
-                }
-            }
-        }
-
         }
 
         ThemeSection.Color -> SettingsPage(
@@ -646,36 +643,6 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
         }
         }
 
-        ThemeSection.Share -> SettingsPage(
-            title = "分享主题",
-            onBack = { section = ThemeSection.Hub },
-        ) {
-        SettingsGroup("分享主题", footer = "把当前配置复制成主题代码发给别人，或导入别人的主题。") {
-            SettingsRow(
-                title = "导出主题代码",
-                icon = Icons.Rounded.ContentCopy,
-                iconColor = SettingsTint.Blue,
-                onClick = {
-                    scope.launch {
-                        clipboard.setPlainText(ThemeState.exportCode(context))
-                        AppToast.show(context, "主题代码已复制")
-                    }
-                },
-            )
-            SettingsRow(
-                title = "导入主题代码",
-                icon = Icons.Rounded.Download,
-                iconColor = SettingsTint.Green,
-                onClick = {
-                    scope.launch {
-                        importInitial = clipboard.plainText()?.trim()?.takeIf { it.startsWith("{") }.orEmpty()
-                        showImport = true
-                    }
-                },
-                divider = false,
-            )
-        }
-        }
     }
 
     val scene = rememberRetained(scenePicker)

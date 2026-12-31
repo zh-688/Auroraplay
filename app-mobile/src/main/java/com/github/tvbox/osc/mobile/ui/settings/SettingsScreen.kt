@@ -44,6 +44,8 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.ViewWeek
 import androidx.compose.material.icons.rounded.Home
@@ -51,8 +53,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Icon
@@ -103,8 +103,6 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val themeConfig by ThemeState.config.collectAsStateWithLifecycle()
-    // 从弹幕页返回时设置页重新组合，读一次当前快照版本刷新副标题
-    val danmakuStyleVersion = com.github.tvbox.osc.player.danmu.DanmuStyle.current().version
     val wallpaperState by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state
         .collectAsStateWithLifecycle()
     var cacheSize by remember { mutableStateOf<String?>(null) }
@@ -112,10 +110,7 @@ fun SettingsScreen(
     var showResetAll by remember { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
-    // 合并项在一级页内展开，不再进只有两三行的枢纽二级页；展开状态可保存，
-    // 从子页返回一级时仍展开，返回逐级、不跳层
-    var expandedHub by rememberSaveable { mutableStateOf<String?>(null) }
-    fun toggleHub(name: String) { expandedHub = if (expandedHub == name) null else name }
+    // 一级页按使用频率直达每一项：不再先展开合并项再点第二下，少一层、少一次点击
     val searchFocus = remember { FocusRequester() }
     // 搜索展开时系统返回先收起搜索（与点右上关闭钮一致：收起并清空关键词），
     // 不落到根层的 tab 返回逻辑直接切回首页。子级 BackHandler 后注册、优先于根层。
@@ -264,20 +259,20 @@ fun SettingsScreen(
             val entries = listOf(
                 SearchEntry("接口配置", "接口 站源 自定义站源", "内容与播放", onEditApi),
                 SearchEntry("播放设置", "播放 内核 缓冲 手势 画中画 倍速 参数 按钮 渲染 解码 自动播放 历史自动播放", "内容与播放", onPlaybackSetting),
-                SearchEntry("字幕", "字幕 在线字幕 描边 字号 延时 来源", "播放设置 › 字幕", onSubtitleSetting),
-                SearchEntry("弹幕", "弹幕 弹幕样式 弹幕服务 logvar 集号 特效 显示", "播放设置 › 弹幕", onDanmakuStyleSetting),
-                SearchEntry("主题", "主题 配色 深色 外观模式 字号 间距 芯片 分类 筛选 动效 透明度 圆角", "外观与布局 › 主题与壁纸", onThemeSetting),
-                SearchEntry("壁纸", "壁纸 背景", "外观与布局 › 主题与壁纸", onWallpaperSetting),
-                SearchEntry("底部导航栏", "导航 底栏 胶囊 小白条 手势条", "外观与布局 › 导航与入口", onNavigationSetting),
-                SearchEntry("首页快捷入口", "首页 快捷入口 搜索按钮", "外观与布局 › 导航与入口", onHomeTopSetting),
-                SearchEntry("启动页面", "启动 打开应用 上次页面", "外观与布局 › 导航与入口", onStartupSetting),
+                SearchEntry("字幕", "字幕 在线字幕 描边 字号 延时 来源 副字幕", "内容与播放", onSubtitleSetting),
+                SearchEntry("弹幕", "弹幕 弹幕样式 弹幕服务 logvar 集号 特效 显示 时延", "内容与播放", onDanmakuStyleSetting),
+                SearchEntry("主题", "主题 配色 深色 外观模式 字号 间距 芯片 分类 筛选 动效 透明度 圆角 徽标 分享主题 字体", "外观与布局", onThemeSetting),
+                SearchEntry("壁纸", "壁纸 背景 模糊 遮罩 不透明度", "外观与布局", onWallpaperSetting),
+                SearchEntry("底部导航栏", "导航 底栏 胶囊 小白条 手势条 玻璃", "外观与布局", onNavigationSetting),
+                SearchEntry("首页快捷入口", "首页 快捷入口 搜索按钮 历史 收藏 自定义站源", "外观与布局", onHomeTopSetting),
+                SearchEntry("启动页面", "启动 打开应用 上次页面 首页", "外观与布局", onStartupSetting),
                 SearchEntry("历史与收藏", "历史 收藏 海报比例", "外观与布局", onLibrarySetting),
                 SearchEntry("本地备份", "备份 导出 导入", "数据与维护", onLocalBackup),
                 SearchEntry("存储与缓存", "存储 缓存 首页秒开 快照 详情缓存 清理", "数据与维护", onCacheManage),
                 SearchEntry("日志与诊断", "日志 诊断 崩溃 排查", "数据与维护", onLogSettings),
                 SearchEntry("恢复全部设置默认", "恢复默认 重置", "其他", { showResetAll = true }),
                 SearchEntry("关于拾光", "关于 版本", "其他", onAbout),
-                SearchEntry("免责声明", "免责 使用须知", "其他 › 关于拾光", { showDisclaimer = true }),
+                SearchEntry("免责声明", "免责 使用须知", "其他", { showDisclaimer = true }),
             ).filter { q in it.title || q in it.keywords }
             SettingsGroup("搜索结果") {
                 if (entries.isEmpty()) {
@@ -290,50 +285,41 @@ fun SettingsScreen(
             }
         }
 
+        // 新分类逻辑（按使用频率 + 功能归属）：
+        // 内容与播放=天天用的（换源、播放、字幕、弹幕）直达；外观与布局=调一次看很久的；
+        // 数据与维护=低频维护；其他=恢复/关于/免责。全部一级直达，不再展开合并项。
         val contentGroups: @Composable () -> Unit = {
             SettingsGroup("内容与播放") {
                 SettingsRow(icon = Icons.Rounded.Link, iconColor = SettingsTint.Blue, title = "接口配置", value = "接口 · 自定义站源", onClick = onEditApi)
                 SettingsRow(icon = Icons.Rounded.SmartDisplay, iconColor = SettingsTint.Green, title = "播放设置",
-                    value = playbackSubtitle() + " · 字幕 · 弹幕", onClick = onPlaybackSetting, divider = false)
+                    value = playbackSubtitle(), onClick = onPlaybackSetting)
+                SettingsRow(icon = Icons.Rounded.Subtitles, iconColor = SettingsTint.Pink, title = "字幕",
+                    value = "样式 · 在线字幕 · 来源", onClick = onSubtitleSetting)
+                SettingsRow(icon = Icons.Rounded.TextFields, iconColor = SettingsTint.Teal, title = "弹幕",
+                    value = "样式 · 显示 · 服务", onClick = onDanmakuStyleSetting, divider = false)
             }
         }
         val otherGroups: @Composable () -> Unit = {
             SettingsGroup("外观与布局") {
-                SettingsRow(icon = Icons.Rounded.Palette, iconColor = SettingsTint.Purple, title = "主题与壁纸",
-                    value = themeSubtitle(themeConfig) + " · 壁纸" + " · " + wallpaperSubtitle(wallpaperState),
-                    onClick = { toggleHub("appearance") },
-                    trailing = { HubExpandIcon(expandedHub == "appearance") })
-                if (expandedHub == "appearance") {
-                    SettingsRow(icon = Icons.Rounded.Palette, iconColor = SettingsTint.Purple, title = "主题",
-                        value = themeSubtitle(themeConfig), onClick = onThemeSetting,
-                        modifier = Modifier.padding(start = 28.dp))
-                    SettingsRow(icon = Icons.Rounded.Wallpaper, iconColor = SettingsTint.Indigo, title = "壁纸",
-                        value = wallpaperSubtitle(wallpaperState), onClick = onWallpaperSetting,
-                        modifier = Modifier.padding(start = 28.dp))
-                }
-                SettingsRow(icon = Icons.Rounded.ViewWeek, iconColor = SettingsTint.Teal, title = "导航与入口",
-                    value = "底栏 · 快捷入口 · 启动页面", onClick = { toggleHub("navigation") },
-                    trailing = { HubExpandIcon(expandedHub == "navigation") })
-                if (expandedHub == "navigation") {
-                    SettingsRow(icon = Icons.Rounded.ViewWeek, iconColor = SettingsTint.Teal, title = "底部导航栏",
-                        value = if (themeConfig.navigation.enabled) {
-                            "${themeConfig.navigation.layout.label} · ${themeConfig.navigation.material.label}"
-                        } else {
-                            "跟随主题"
-                        },
-                        onClick = onNavigationSetting,
-                        modifier = Modifier.padding(start = 28.dp))
-                    SettingsRow(icon = Icons.Rounded.Home, iconColor = SettingsTint.Cyan, title = "首页快捷入口",
-                        value = com.github.tvbox.osc.mobile.data.HomeTopBarPrefs.summary(), onClick = onHomeTopSetting,
-                        modifier = Modifier.padding(start = 28.dp))
-                    SettingsRow(icon = Icons.Rounded.PlayArrow, iconColor = SettingsTint.Orange, title = "启动页面",
-                        value = when (themeConfig.navigation.startupKey) {
-                            "" -> "跟随原设置"
-                            "last" -> "上次主页面"
-                            else -> "指定页面"
-                        }, onClick = onStartupSetting,
-                        modifier = Modifier.padding(start = 28.dp))
-                }
+                SettingsRow(icon = Icons.Rounded.Palette, iconColor = SettingsTint.Purple, title = "主题",
+                    value = themeSubtitle(themeConfig), onClick = onThemeSetting)
+                SettingsRow(icon = Icons.Rounded.Wallpaper, iconColor = SettingsTint.Indigo, title = "壁纸",
+                    value = wallpaperSubtitle(wallpaperState), onClick = onWallpaperSetting)
+                SettingsRow(icon = Icons.Rounded.ViewWeek, iconColor = SettingsTint.Teal, title = "底部导航栏",
+                    value = if (themeConfig.navigation.enabled) {
+                        "${themeConfig.navigation.layout.label} · ${themeConfig.navigation.material.label}"
+                    } else {
+                        "跟随主题"
+                    },
+                    onClick = onNavigationSetting)
+                SettingsRow(icon = Icons.Rounded.Home, iconColor = SettingsTint.Cyan, title = "首页快捷入口",
+                    value = com.github.tvbox.osc.mobile.data.HomeTopBarPrefs.summary(), onClick = onHomeTopSetting)
+                SettingsRow(icon = Icons.Rounded.PlayArrow, iconColor = SettingsTint.Orange, title = "启动页面",
+                    value = when (themeConfig.navigation.startupKey) {
+                        "" -> "跟随原设置"
+                        "last" -> "上次主页面"
+                        else -> "指定页面"
+                    }, onClick = onStartupSetting)
                 SettingsRow(icon = Icons.Rounded.History, iconColor = SettingsTint.Cyan, title = "历史与收藏",
                     value = LibraryDisplayPrefs.summary(), onClick = onLibrarySetting,
                     divider = false,
@@ -357,18 +343,9 @@ fun SettingsScreen(
                 SettingsRow(icon = Icons.Rounded.RestartAlt, iconColor = SettingsTint.Red, title = "恢复全部设置默认",
                     value = "播放 · 字幕 · 弹幕 · 主题 · 缓存 · 日志", onClick = { showResetAll = true })
                 SettingsRow(icon = Icons.Rounded.Info, iconColor = SettingsTint.Blue, title = "关于拾光",
-                    value = "v${versionName(context)} · 免责声明",
-                    onClick = { toggleHub("about") },
-                    divider = expandedHub == "about",
-                    trailing = { HubExpandIcon(expandedHub == "about") })
-                if (expandedHub == "about") {
-                    SettingsRow(icon = Icons.Rounded.Info, iconColor = SettingsTint.Blue, title = "关于拾光",
-                        value = "v${versionName(context)}", onClick = onAbout,
-                        modifier = Modifier.padding(start = 28.dp))
-                    SettingsRow(icon = Icons.Rounded.Gavel, iconColor = SettingsTint.Brown, title = "免责声明",
-                        value = "使用须知", onClick = { showDisclaimer = true }, divider = false,
-                        modifier = Modifier.padding(start = 28.dp))
-                }
+                    value = "v${versionName(context)}", onClick = onAbout)
+                SettingsRow(icon = Icons.Rounded.Gavel, iconColor = SettingsTint.Brown, title = "免责声明",
+                    value = "使用须知", onClick = { showDisclaimer = true }, divider = false)
             }
         }
 
@@ -405,17 +382,6 @@ fun SettingsScreen(
             dismissButton = { TextButton(onClick = { showResetAll = false }) { Text("取消") } },
         )
     }
-}
-
-/** 合并项展开/收起箭头 */
-@Composable
-private fun HubExpandIcon(expanded: Boolean) {
-    Icon(
-        if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-        contentDescription = if (expanded) "收起" else "展开",
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(22.dp),
-    )
 }
 
 /** 壁纸入口副标题：已启用 · 类型 / 未启用 */

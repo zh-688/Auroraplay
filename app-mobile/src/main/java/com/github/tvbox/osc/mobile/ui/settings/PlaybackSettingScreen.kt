@@ -107,7 +107,7 @@ private val LongPressChoices = listOf(2f, 3f, 4f).map { Choice(it, "${it.toInt()
 private enum class PlaybackSection { Hub, Render, Buffer, Behavior, Gesture, Pip, Background }
 
 /**
- * 设置 → 播放设置：枢纽页（界面 / 播放 / 小窗与后台）+ 二级页。字幕、弹幕入口在本页。
+ * 设置 → 播放设置：枢纽按频率排（常用 / 字幕与弹幕 / 按钮与参数 / 画面与手势 / 小窗与后台）+ 二级页。
  * 改动在下次起播时生效（手势、画中画开关即时生效）。
  */
 @Composable
@@ -198,6 +198,30 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
             actions = { SettingsTopAction("恢复默认", onClick = { showReset = true }) },
             scrollState = hubScrollState,
         ) {
+        SettingsGroup("常用") {
+            SettingsRow(
+                title = "播放行为",
+                icon = Icons.Rounded.PlayCircle,
+                iconColor = SettingsTint.Green,
+                subtitle = buildList {
+                    if (autoPlay.value) add("自动播放")
+                    if (historyAutoPlay.value) add("历史自动播放")
+                    if (autoNext.value) add("自动下一集")
+                    if (resume.value) add("记忆进度")
+                    if (autoFullscreen.value) add("自动全屏")
+                }.joinToString(" · ").ifEmpty { "全部手动" },
+                onClick = { section = PlaybackSection.Behavior },
+            )
+            SettingsRow(
+                title = "缓冲策略",
+                icon = Icons.Rounded.Bolt,
+                iconColor = SettingsTint.Amber,
+                subtitle = "起播 " + formatBufferSeconds(bufferStart.value) +
+                    (if (diskCache.value) " · 磁盘缓存开" else " · 磁盘缓存关"),
+                onClick = { section = PlaybackSection.Buffer },
+                divider = false,
+            )
+        }
         SettingsGroup("字幕与弹幕") {
             SettingsRow(icon = Icons.Rounded.Subtitles, iconColor = SettingsTint.Pink, title = "字幕",
                 value = subtitleSubtitle(), onClick = onOpenSubtitle)
@@ -247,7 +271,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
             )
         }
 
-        SettingsGroup("播放") {
+        SettingsGroup("画面与手势") {
             SettingsRow(
                 title = "渲染与解码",
                 icon = Icons.Rounded.Tune,
@@ -255,27 +279,6 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                 subtitle = PlayerHelper.getRenderName(render.value) + " · " +
                     listOf("自动解码", "硬解", "软解").getOrElse(videoDecode.value) { "自动解码" },
                 onClick = { section = PlaybackSection.Render },
-            )
-            SettingsRow(
-                title = "缓冲策略",
-                icon = Icons.Rounded.Bolt,
-                iconColor = SettingsTint.Amber,
-                subtitle = "起播 " + formatBufferSeconds(bufferStart.value) +
-                    (if (diskCache.value) " · 磁盘缓存开" else " · 磁盘缓存关"),
-                onClick = { section = PlaybackSection.Buffer },
-            )
-            SettingsRow(
-                title = "播放行为",
-                icon = Icons.Rounded.PlayCircle,
-                iconColor = SettingsTint.Green,
-                subtitle = buildList {
-                    if (autoPlay.value) add("自动播放")
-                    if (historyAutoPlay.value) add("历史自动播放")
-                    if (autoNext.value) add("自动下一集")
-                    if (resume.value) add("记忆进度")
-                    if (autoFullscreen.value) add("自动全屏")
-                }.joinToString(" · ").ifEmpty { "全部手动" },
-                onClick = { section = PlaybackSection.Behavior },
             )
             SettingsRow(
                 title = "手势与操作",
@@ -287,7 +290,6 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                 divider = false,
             )
         }
-
         SettingsGroup("小窗与后台") {
             SettingsRow(
                 title = "画中画",
