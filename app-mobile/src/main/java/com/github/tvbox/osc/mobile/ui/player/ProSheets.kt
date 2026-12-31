@@ -101,7 +101,12 @@ internal fun ProMenuPopover(
     val progress = remember { Animatable(0f) }
     val motion = com.github.tvbox.osc.mobile.ui.anim.AppMotion
     LaunchedEffect(visible) {
-        progress.animateTo(if (visible) 1f else 0f, motion.spec())
+        // 小菜单归弹窗类：弹窗动画关时直接出现/消失
+        if (motion.dialogOff) {
+            progress.snapTo(if (visible) 1f else 0f)
+        } else {
+            progress.animateTo(if (visible) 1f else 0f, motion.spec())
+        }
     }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val containerW = maxWidth; val containerH = maxHeight

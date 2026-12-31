@@ -17,11 +17,6 @@ import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -253,20 +248,28 @@ fun LogSettingScreen(onBack: () -> Unit) {
                 LogDetailContent(selected!!, detailText, query) { query = it }
             }
         } else {
+            // 日志列表↔详情归「设置页」场景：此前自带 1/3 滑动，设置页关动画时还滑
+            val logOffsetPx = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.roundToPx() }
             AnimatedContent(
                 targetState = selected,
                 transitionSpec = {
-                    val toDetail = targetState != null
-                    val enter = slideInHorizontally(AppMotion.spec()) { w -> if (toDetail) w / 3 else -w / 3 } + fadeIn(AppMotion.spec())
-                    val exit = slideOutHorizontally(AppMotion.spec()) { w -> if (toDetail) -w / 3 else w / 3 } + fadeOut(AppMotion.spec())
-                    enter togetherWith exit
+                    AppMotion.scene(
+                        AppMotion.sceneStyle(com.github.tvbox.osc.mobile.ui.theme.MotionScene.SETTINGS),
+                        forward = targetState != null,
+                        systemOffsetPx = logOffsetPx,
+                    )
                 },
                 label = "log_master_detail",
             ) { sel ->
-                if (sel == null) {
-                    Column(Modifier.fillMaxWidth()) { listPane(this) }
-                } else {
-                    LogDetailContent(sel, detailText, query) { query = it }
+                com.github.tvbox.osc.mobile.ui.wallpaper.TransitionBackdrop(
+                    AppMotion.sceneEnabled(com.github.tvbox.osc.mobile.ui.theme.MotionScene.SETTINGS),
+                    fill = false,
+                ) {
+                    if (sel == null) {
+                        Column(Modifier.fillMaxWidth()) { listPane(this) }
+                    } else {
+                        LogDetailContent(sel, detailText, query) { query = it }
+                    }
                 }
             }
         }

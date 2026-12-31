@@ -129,6 +129,42 @@ object SettingsTint {
 @Composable
 fun settingsOnWallpaper(): Boolean = LocalWallpaperBaseScheme.current != null
 
+/**
+ * 设置页内部层级转场（枢纽 ↔ 二级分区）：归「设置页」场景，与设置子页面
+ * 进出同一套样式/关闭；此前内部 when 硬切、只有外层页面有动画，覆盖不全。
+ * 播动画时每层铺不透明底（同 MobileRoot 页面层），新层间隙不透旧层文字。
+ * [hub] 是枢纽层标识：离开枢纽为前进、回到枢纽为返回。
+ */
+@Composable
+fun <T> SettingsSectionTransition(
+    section: T,
+    hub: T,
+    content: @Composable (T) -> Unit,
+) {
+    val offsetPx = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.roundToPx() }
+    androidx.compose.animation.AnimatedContent(
+        targetState = section,
+        transitionSpec = {
+            com.github.tvbox.osc.mobile.ui.anim.AppMotion.scene(
+                com.github.tvbox.osc.mobile.ui.anim.AppMotion.sceneStyle(
+                    com.github.tvbox.osc.mobile.ui.theme.MotionScene.SETTINGS,
+                ),
+                forward = initialState == hub,
+                systemOffsetPx = offsetPx,
+            )
+        },
+        label = "settingsSection",
+    ) { current ->
+        com.github.tvbox.osc.mobile.ui.wallpaper.TransitionBackdrop(
+            com.github.tvbox.osc.mobile.ui.anim.AppMotion.sceneEnabled(
+                com.github.tvbox.osc.mobile.ui.theme.MotionScene.SETTINGS,
+            ),
+        ) {
+            content(current)
+        }
+    }
+}
+
 /** 选中态/文字按钮的强调色：壁纸上强调色可能和壁纸撞色，改用壁纸文字色 */
 @Composable
 fun settingsAccent(): Color =

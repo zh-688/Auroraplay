@@ -179,7 +179,9 @@ fun FloatingLogOverlayHost(onOpenFullLog: () -> Unit) {
         val maxY = (heightPx - ballPx).coerceAtLeast(0f)
         val ballX by animateFloatAsState(
             targetValue = xFraction.coerceIn(0f, 1f) * maxX,
-            animationSpec = if (dragging) snap() else spring(dampingRatio = 0.82f, stiffness = 600f),
+            // 速度关：日志球贴边直接落位，不弹簧
+            animationSpec = if (dragging || com.github.tvbox.osc.mobile.ui.anim.AppMotion.speedOff) snap()
+                else spring(dampingRatio = 0.82f, stiffness = 600f),
             label = "floatingLogBallX",
         )
         val ballY = yFraction.coerceIn(0f, 1f) * maxY
@@ -275,7 +277,7 @@ private fun FloatingLogBall(
 ) {
     val shape = CircleShape
     // 正在记录时球体外围一圈缓慢呼吸的光晕，像录音/录屏指示灯，一眼就知道「现在在抓日志」
-    val pulse by rememberInfiniteTransition(label = "floatingLogPulse").animateFloat(
+    val pulseAnim by rememberInfiniteTransition(label = "floatingLogPulse").animateFloat(
         initialValue = 0.28f,
         targetValue = 0.85f,
         animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
@@ -305,7 +307,7 @@ private fun FloatingLogBall(
                 Modifier
                     .fillMaxSize()
                     .clip(shape)
-                    .background(Brush.radialGradient(listOf(ConsoleAccent.copy(alpha = pulse * 0.45f), Color.Transparent))),
+                    .background(Brush.radialGradient(listOf(ConsoleAccent.copy(alpha = (if (com.github.tvbox.osc.mobile.ui.anim.AppMotion.speedOff) 0.55f else pulseAnim) * 0.45f), Color.Transparent))),
             )
         }
         Box(
@@ -370,7 +372,12 @@ private fun FloatingLogPanel(
 
     LaunchedEffect(visible.size, paused, pinnedToBottom) {
         if (!paused && pinnedToBottom && visible.isNotEmpty()) {
-            listState.animateScrollToItem(visible.lastIndex)
+            // 速度关：贴底直接跳，不滚动动画
+            if (com.github.tvbox.osc.mobile.ui.anim.AppMotion.speedOff) {
+                listState.scrollToItem(visible.lastIndex)
+            } else {
+                listState.animateScrollToItem(visible.lastIndex)
+            }
         }
     }
     // 用户往上翻看旧记录时取消自动贴底；手动滑回底部附近再恢复，和聊天 App 的日志流一个手感
@@ -446,7 +453,15 @@ private fun FloatingLogPanel(
                         .background(ConsoleAccent)
                         .clickable {
                             pinnedToBottom = true
-                            scope.launch { if (visible.isNotEmpty()) listState.animateScrollToItem(visible.lastIndex) }
+                            scope.launch {
+                                if (visible.isNotEmpty()) {
+                                    if (com.github.tvbox.osc.mobile.ui.anim.AppMotion.speedOff) {
+                                        listState.scrollToItem(visible.lastIndex)
+                                    } else {
+                                        listState.animateScrollToItem(visible.lastIndex)
+                                    }
+                                }
+                            }
                         }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -471,7 +486,7 @@ private fun FloatingLogPanelHeader(
     onOpenFullLog: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val dotPulse by rememberInfiniteTransition(label = "floatingLogDot").animateFloat(
+    val dotPulseAnim by rememberInfiniteTransition(label = "floatingLogDot").animateFloat(
         initialValue = 0.4f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(1000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
@@ -482,7 +497,7 @@ private fun FloatingLogPanelHeader(
             Icon(
                 Icons.Rounded.Circle,
                 contentDescription = null,
-                tint = if (verbose) ConsoleAccent.copy(alpha = dotPulse) else ConsoleTextSecondary.copy(alpha = 0.5f),
+                tint = if (verbose) ConsoleAccent.copy(alpha = if (com.github.tvbox.osc.mobile.ui.anim.AppMotion.speedOff) 1f else dotPulseAnim) else ConsoleTextSecondary.copy(alpha = 0.5f),
                 modifier = Modifier.size(9.dp),
             )
             Spacer(Modifier.width(8.dp))

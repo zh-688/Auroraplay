@@ -487,9 +487,9 @@ public final class Settings {
     /** 视频缓存上限 MB */
     public static final Setting<Integer> CACHE_VIDEO_MB =
             Setting.integer("kp_cache_video_mb", 512, 64, 4096, Setting.Group.CACHE);
-    /** 视频磁盘缓存开关 */
+    /** 视频磁盘缓存开关，默认关：新装/恢复全部不落盘，老存档不迁移 */
     public static final Setting<Boolean> CACHE_VIDEO_DISK =
-            Setting.bool("kp_cache_video_disk", true, Setting.Group.CACHE);
+            Setting.bool("kp_cache_video_disk", false, Setting.Group.CACHE);
     /** 首页秒开 */
     public static final Setting<Boolean> CACHE_HOME_INSTANT =
             Setting.bool("kp_cache_home_instant", true, Setting.Group.CACHE);

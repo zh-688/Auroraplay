@@ -23,6 +23,8 @@ import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Path
+import com.github.tvbox.osc.mobile.ui.theme.DialogMotion
+import com.github.tvbox.osc.mobile.ui.theme.MotionScene
 import com.github.tvbox.osc.mobile.ui.theme.SceneMotion
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
 
@@ -44,6 +46,23 @@ object AppMotion {
 
     private fun scaled(base: Int): Int =
         (base * ThemeState.config.value.motion.factor).toInt()
+
+    /** 任意基准时长按界面切换速度缩放；速度关 = 0。硬编码时长（氛围交叉淡入等）走这里，不许绕过总闸 */
+    fun scaledMillis(base: Int): Int = scaled(base)
+
+    /** 界面切换速度是否关闭（总闸）：关 = 全部界面动画时长为 0 */
+    val speedOff: Boolean get() = ThemeState.config.value.motion.factor == 0f
+
+    /** 某场景当前选的转场样式 */
+    fun sceneStyle(scene: MotionScene): SceneMotion = ThemeState.config.value.sceneMotion[scene]
+
+    /** 某场景是否真的会播动画：速度开且该场景样式不是关闭 */
+    fun sceneEnabled(scene: MotionScene): Boolean =
+        !speedOff && sceneStyle(scene) != SceneMotion.OFF
+
+    /** 弹窗/底弹层动画是否关闭（弹窗样式关，或速度总闸关） */
+    val dialogOff: Boolean
+        get() = speedOff || ThemeState.config.value.dialogMotion == DialogMotion.OFF
 
     /** 中档时长（毫秒）：页面与弹窗进出 */
     val Duration: Int get() = scaled(MediumMillis)

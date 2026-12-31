@@ -557,8 +557,8 @@ internal fun EpisodeNameCard(label: String, name: String, onDismiss: () -> Unit,
     androidx.activity.compose.BackHandler(enabled = handleBack && !closing) { closing = true }
     AnimatedVisibility(
         visible = visible,
-        enter = AppMotion.scrimEnter(),
-        exit = AppMotion.scrimExit(),
+        enter = if (AppMotion.dialogOff) androidx.compose.animation.EnterTransition.None else AppMotion.scrimEnter(),
+        exit = if (AppMotion.dialogOff) androidx.compose.animation.ExitTransition.None else AppMotion.scrimExit(),
     ) {
     val cardBg = Color(0xFF23262C)
     val labelColor = Color(0xFF9AA0AB)

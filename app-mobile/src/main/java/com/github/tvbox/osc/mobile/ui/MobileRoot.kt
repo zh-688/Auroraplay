@@ -129,6 +129,7 @@ import com.github.tvbox.osc.mobile.ui.settings.ApiConfigScreen
 import com.github.tvbox.osc.mobile.ui.settings.ApiPickerDialog
 import com.github.tvbox.osc.mobile.ui.settings.AboutDialog
 import com.github.tvbox.osc.mobile.ui.settings.SettingsScreen
+import com.github.tvbox.osc.mobile.ui.wallpaper.TransitionBackdrop
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperBackground
 import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
 import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
@@ -793,8 +794,14 @@ fun MobileRoot() {
         val hazeSourceState = if (navConsumerVisible || hazeExiting) hazeState else null
         // 系统转场的 96dp 位移（按当前密度换算）
         val detailSystemOffsetPx = with(LocalDensity.current) { 96.dp.roundToPx() }
-        // 分场景动画：详情 / 设置子页 / 其余二级页各选各的，默认与原来一致
+        // 分场景动画：详情 / 设置子页 / 其余二级页各选各的，默认全部关闭
         val sceneMotion = LocalThemeConfig.current.sceneMotion
+        // 转场不透明底只在真的播动画时铺：页面透明、根层壁纸一份，滑动时
+        // 新页间隙会透出旧页重叠（截图实证）；动画关时不铺、零开销
+        val pageBackdrop = AppMotion.sceneEnabled(MotionScene.SECONDARY) ||
+            AppMotion.sceneEnabled(MotionScene.DETAIL) ||
+            AppMotion.sceneEnabled(MotionScene.SETTINGS)
+        val tabBackdrop = AppMotion.sceneEnabled(MotionScene.BOTTOM_NAV)
         // 壁纸层只在根层挂一份常驻：页面/底栏切换时壁纸不动，只有内容转场，
         // 不再每页各挂一份随动画滑动叠化（切换割裂、亮度叠加的来源）
         WallpaperBackground(
@@ -813,6 +820,7 @@ fun MobileRoot() {
             },
             label = "page",
         ) { current ->
+            TransitionBackdrop(pageBackdrop) {
             // 用 SaveableStateProvider 按 page 归档每页状态，返回上一级时滚动位置等自动恢复
             pageStateHolder.SaveableStateProvider(current) {
             when (current) {
@@ -844,6 +852,7 @@ fun MobileRoot() {
                             },
                             label = "tab",
                         ) { current ->
+                        TransitionBackdrop(tabBackdrop) {
                         tabStateHolder.SaveableStateProvider(current.key) {
                         androidx.compose.runtime.CompositionLocalProvider(LocalNavigationKey provides current.key) {
                         when (current) {
@@ -988,6 +997,7 @@ fun MobileRoot() {
                                 },
                             )
 
+                        }
                         }
                         }
                         }
@@ -1304,6 +1314,7 @@ fun MobileRoot() {
             }
         }
             }
+            }
         }
         } // 根层壁纸
 
@@ -1493,10 +1504,17 @@ fun MobileRoot() {
     }
     if (vodLinkMounted) {
         vodLinkShown?.let { (sourceKey, _) ->
+            // 分类列表层归「二级页」场景：样式/关闭都跟二级页一致，不再自带滑动
             AnimatedVisibility(
                 visible = vodLinkVisible,
-                enter = slideInHorizontally(AppMotion.spec()) { it },
-                exit = slideOutHorizontally(AppMotion.spec()) { it },
+                enter = AppMotion.scene(
+                    AppMotion.sceneStyle(MotionScene.SECONDARY), forward = true,
+                    systemOffsetPx = detailSystemOffsetPx,
+                ).targetContentEnter,
+                exit = AppMotion.scene(
+                    AppMotion.sceneStyle(MotionScene.SECONDARY), forward = false,
+                    systemOffsetPx = detailSystemOffsetPx,
+                ).initialContentExit,
             ) {
                 val vodLinkState by vodLinkVm.state.collectAsStateWithLifecycle()
                 com.github.tvbox.osc.mobile.ui.detail.VodLinkCategoryScreen(

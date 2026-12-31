@@ -190,8 +190,11 @@ fun SettingsScreen(
         // 设置内搜索展开态：与设置卡同底色的圆角填充框，无生硬描边；展开自动聚焦，右侧一键清空
         AnimatedVisibility(
             visible = searchExpanded,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
+            // 走 AppMotion：默认规格会绕过界面切换速度总闸，关动画时还展开
+            enter = fadeIn(com.github.tvbox.osc.mobile.ui.anim.AppMotion.spec()) +
+                expandVertically(com.github.tvbox.osc.mobile.ui.anim.AppMotion.spec()),
+            exit = fadeOut(com.github.tvbox.osc.mobile.ui.anim.AppMotion.spec()) +
+                shrinkVertically(com.github.tvbox.osc.mobile.ui.anim.AppMotion.spec()),
         ) {
             LaunchedEffect(searchExpanded) {
                 if (searchExpanded) runCatching { searchFocus.requestFocus() }

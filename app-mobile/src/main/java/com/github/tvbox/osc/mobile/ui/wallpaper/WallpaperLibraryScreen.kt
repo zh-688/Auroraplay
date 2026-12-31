@@ -344,7 +344,7 @@ private fun LibraryWallpaperCard(
                 model = remember(currentUrl, context) {
                     ImageRequest.Builder(context)
                         .data(currentUrl)
-                        .crossfade(true)
+                        .crossfade(com.github.tvbox.osc.mobile.ui.anim.AppMotion.scaledMillis(300))
                         .httpHeaders(
                             NetworkHeaders.Builder().apply {
                                 WallpaperLibraryApi.getImageHeaders(currentUrl).forEach { (k, v) -> set(k, v) }

@@ -173,7 +173,17 @@ internal fun PlayerSheets(
     // 在新面板下层，其遮罩点不到（新面板遮罩整幅盖在上面），状态随淡出结束卸载。
     AnimatedContent(
         targetState = sheet,
-        transitionSpec = { AppMotion.softFade() },
+        transitionSpec = {
+            // 面板互换归弹窗类：弹窗动画关时直接切换
+            if (AppMotion.dialogOff) {
+                androidx.compose.animation.ContentTransform(
+                    androidx.compose.animation.EnterTransition.None,
+                    androidx.compose.animation.ExitTransition.None,
+                )
+            } else {
+                AppMotion.softFade()
+            }
+        },
         label = "playerSheetSwap",
         modifier = Modifier.fillMaxSize(),
     ) { current ->

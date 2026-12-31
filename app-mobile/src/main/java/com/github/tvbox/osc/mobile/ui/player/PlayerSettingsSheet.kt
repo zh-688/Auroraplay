@@ -87,7 +87,17 @@ internal fun PlayerSettingsPanel(
     AnimatedContent(
         targetState = page,
         transitionSpec = {
-            if (targetState.ordinal > initialState.ordinal) AppMotion.pageForward() else AppMotion.pageBackward()
+            // 播放器面板内下钻归弹窗类：弹窗动画关时直接切换
+            if (AppMotion.dialogOff) {
+                androidx.compose.animation.ContentTransform(
+                    androidx.compose.animation.EnterTransition.None,
+                    androidx.compose.animation.ExitTransition.None,
+                )
+            } else if (targetState.ordinal > initialState.ordinal) {
+                AppMotion.pageForward()
+            } else {
+                AppMotion.pageBackward()
+            }
         },
         label = "settingsDrill",
     ) { current ->

@@ -203,7 +203,12 @@ internal fun SubtitleContentList(
     // 开关关或搜索中不自动滚，手动滑不会被下一句拽回去，高亮与点行跳转不受影响
     LaunchedEffect(currentIndex, state.autoLocate, state.searchExpanded) {
         if (state.autoLocate && !state.searchExpanded && currentIndex >= 0) {
-            listState.animateScrollToItem((currentIndex - 2).coerceAtLeast(0))
+            // 速度关：定位直接跳，不滚动动画
+            if (com.github.tvbox.osc.mobile.ui.anim.AppMotion.speedOff) {
+                listState.scrollToItem((currentIndex - 2).coerceAtLeast(0))
+            } else {
+                listState.animateScrollToItem((currentIndex - 2).coerceAtLeast(0))
+            }
         }
     }
     // 控件已移到标题行，列表直接顶到标题行下方，省一行

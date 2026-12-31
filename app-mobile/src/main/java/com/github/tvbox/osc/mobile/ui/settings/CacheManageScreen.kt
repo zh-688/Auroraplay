@@ -1210,12 +1210,14 @@ private fun CategoryRow(
 /** 扫描中的呼吸灰块 */
 @Composable
 private fun PulseBox(modifier: Modifier, radius: Dp = 4.dp) {
-    val pulse by rememberInfiniteTransition(label = "skeleton").animateFloat(
+    val pulseAnim by rememberInfiniteTransition(label = "skeleton").animateFloat(
         initialValue = 0.05f,
         targetValue = 0.11f,
         animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
         label = "skeletonAlpha",
     )
+    // 速度关：骨架灰块静止不呼吸
+    val pulse = if (com.github.tvbox.osc.mobile.ui.anim.AppMotion.speedOff) 0.08f else pulseAnim
     Box(modifier.clip(RoundedCornerShape(radius)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = pulse)))
 }
 

@@ -176,7 +176,8 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
         section = ThemeSection.Hub
     }
     val accentLabel = if (dynamicOn) "壁纸取色" else AccentPresets.nameOf(config.accent) ?: config.accent.toHexColor()
-    when (section) {
+    SettingsSectionTransition(section, ThemeSection.Hub) { currentSection ->
+    when (currentSection) {
         ThemeSection.Hub -> SettingsPage(
             title = "主题",
             onBack = onBack,
@@ -673,6 +674,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
         }
         }
 
+    }
     }
 
     val scene = rememberRetained(scenePicker)

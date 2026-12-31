@@ -280,8 +280,8 @@ fun ArticleImageViewer(url: String, alt: String, onDismiss: () -> Unit) {
             ClearDialogDim()
         AnimatedVisibility(
             visible = visible,
-            enter = AppMotion.scrimEnter(),
-            exit = AppMotion.scrimExit(),
+            enter = if (AppMotion.dialogOff) androidx.compose.animation.EnterTransition.None else AppMotion.scrimEnter(),
+            exit = if (AppMotion.dialogOff) androidx.compose.animation.ExitTransition.None else AppMotion.scrimExit(),
         ) {
         Box(
             Modifier

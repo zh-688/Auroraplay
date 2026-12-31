@@ -85,14 +85,14 @@ enum class MotionScene(val title: String, val subtitle: String) {
 }
 
 /**
- * 各场景的转场样式。默认保持原有样子：详情系统转场、二级页与设置页整页滑、
- * 底部导航淡入淡出；恢复默认外观时一并回到这组默认值。
+ * 各场景的转场样式。默认全部关闭：新装与恢复默认都是直接切换、无动画；
+ * 已存的旧设置不迁移、不覆盖，想开动画在动效页逐项选。
  */
 data class SceneMotionConfig(
-    val secondary: SceneMotion = SceneMotion.SLIDE,
-    val detail: SceneMotion = SceneMotion.SYSTEM,
-    val bottomNav: SceneMotion = SceneMotion.FADE,
-    val settings: SceneMotion = SceneMotion.SLIDE,
+    val secondary: SceneMotion = SceneMotion.OFF,
+    val detail: SceneMotion = SceneMotion.OFF,
+    val bottomNav: SceneMotion = SceneMotion.OFF,
+    val settings: SceneMotion = SceneMotion.OFF,
 ) {
     operator fun get(scene: MotionScene): SceneMotion = when (scene) {
         MotionScene.SECONDARY -> secondary
@@ -134,7 +134,8 @@ data class ThemeConfig(
     /** 芯片行与行之间看得见的空隙；触摸区含上下各一半，行高随之增减 */
     val chipRowGapDp: Int = 6,
     val corner: CornerStyle = CornerStyle.STANDARD,
-    val motion: MotionSpeed = MotionSpeed.NORMAL,
+    /** 界面切换速度默认关闭：新装/恢复默认全无动画，老存档不迁移 */
+    val motion: MotionSpeed = MotionSpeed.OFF,
     val sceneMotion: SceneMotionConfig = SceneMotionConfig(),
     val haptics: Boolean = true,
     /** 按压反馈：卡片/按钮按下 0.97 + 轻微变暗，松手回弹（替代强弱不一的 ripple） */
@@ -143,7 +144,8 @@ data class ThemeConfig(
     val navIndicatorSlide: Boolean = true,
     /** 列表滚动边缘渐隐（首页/搜索/收藏历史/设置页） */
     val listEdgeFade: Boolean = true,
-    val dialogMotion: DialogMotion = DialogMotion.SCALE_FADE,
+    /** 弹窗/底弹层动画默认关闭，与界面切换速度、四场景一并默认关 */
+    val dialogMotion: DialogMotion = DialogMotion.OFF,
     val badgeStyle: BadgeStyle = BadgeStyle.PILL,
     /** 空/错误态统一模板（圆底图标+标题+说明+主按钮）；关=只显示文字 */
     val emptyStateTemplate: Boolean = true,

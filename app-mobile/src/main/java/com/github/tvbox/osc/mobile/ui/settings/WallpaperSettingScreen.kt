@@ -120,7 +120,8 @@ fun WallpaperSettingScreen(
     SettingsResetConfirm(showReset, "恢复默认壁纸", "会关闭壁纸并清掉本地/网络壁纸路径，恢复默认设置。", { showReset = false }) {
         WallpaperStore.resetToDefault(); AppToast.show(context, "已恢复壁纸默认")
     }
-    when (section) {
+    SettingsSectionTransition(section, WallpaperSection.Hub) { currentSection ->
+    when (currentSection) {
         WallpaperSection.Hub -> SettingsPage(
             title = "壁纸",
             onBack = onBack,
@@ -452,6 +453,7 @@ fun WallpaperSettingScreen(
             }
         }
         }
+    }
     }
 
     // 清空历史确认（弹窗恢复原主题实底，页面本体透壁纸）

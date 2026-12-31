@@ -4,20 +4,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SceneMotionTest {
-    @Test fun defaultsKeepCurrentMotion() {
+    @Test fun defaultsAllOff() {
         val config = SceneMotionConfig()
-        assertEquals(SceneMotion.SYSTEM, config[MotionScene.DETAIL])
-        assertEquals(SceneMotion.SLIDE, config[MotionScene.SECONDARY])
-        assertEquals(SceneMotion.SLIDE, config[MotionScene.SETTINGS])
-        assertEquals(SceneMotion.FADE, config[MotionScene.BOTTOM_NAV])
+        assertEquals(SceneMotion.OFF, config[MotionScene.DETAIL])
+        assertEquals(SceneMotion.OFF, config[MotionScene.SECONDARY])
+        assertEquals(SceneMotion.OFF, config[MotionScene.SETTINGS])
+        assertEquals(SceneMotion.OFF, config[MotionScene.BOTTOM_NAV])
+        val theme = ThemeConfig()
+        assertEquals(MotionSpeed.OFF, theme.motion)
+        assertEquals(DialogMotion.OFF, theme.dialogMotion)
     }
 
     @Test fun withOnlyChangesThatScene() {
-        val config = SceneMotionConfig().with(MotionScene.DETAIL, SceneMotion.OFF)
-        assertEquals(SceneMotion.OFF, config.detail)
-        assertEquals(SceneMotion.SLIDE, config.secondary)
-        assertEquals(SceneMotion.FADE, config.bottomNav)
-        assertEquals(SceneMotion.SLIDE, config.settings)
+        val config = SceneMotionConfig().with(MotionScene.DETAIL, SceneMotion.SYSTEM)
+        assertEquals(SceneMotion.SYSTEM, config.detail)
+        assertEquals(SceneMotion.OFF, config.secondary)
+        assertEquals(SceneMotion.OFF, config.bottomNav)
+        assertEquals(SceneMotion.OFF, config.settings)
     }
 
     @Test fun themeCodeRoundTripsSceneMotion() {
@@ -44,8 +47,8 @@ class SceneMotionTest {
                 """{"v":2,"accent":"#2F45FF","sceneMotion":{"detail":"NOPE","settings":"FADE"}}""",
             ),
         )
-        assertEquals(SceneMotion.SYSTEM, decoded.sceneMotion.detail)
+        assertEquals(SceneMotion.OFF, decoded.sceneMotion.detail)
         assertEquals(SceneMotion.FADE, decoded.sceneMotion.settings)
-        assertEquals(SceneMotion.SLIDE, decoded.sceneMotion.secondary)
+        assertEquals(SceneMotion.OFF, decoded.sceneMotion.secondary)
     }
 }

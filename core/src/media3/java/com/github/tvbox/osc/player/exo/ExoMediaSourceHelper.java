@@ -40,7 +40,8 @@ public final class ExoMediaSourceHelper {
 
     private static volatile ExoMediaSourceHelper sInstance;
     private static volatile long sDiskCacheMaxBytes = 512L * 1024 * 1024;
-    private static volatile boolean sDiskCacheEnabled = true;
+    // 默认关，与设置注册表 CACHE_VIDEO_DISK 默认值一致；启动注入前也不落盘
+    private static volatile boolean sDiskCacheEnabled = false;
 
     /** 视频磁盘缓存上限，由壳子在启动时按设置注入；已创建的缓存下次进程生效。 */
     public static void setDiskCacheMaxBytes(long bytes) {
@@ -48,7 +49,7 @@ public final class ExoMediaSourceHelper {
     }
 
     /**
-     * 视频磁盘缓存开关（默认开，与紫映一致），由壳子按设置注入，切换后重新进入播放生效。
+     * 视频磁盘缓存开关（默认关），由壳子按设置注入，切换后重新进入播放生效。
      * 开：远程播放走 CacheDataSource，下载的分片同时写入 SimpleCache（上限见上，LRU 淘汰），
      * 同一次播放拖回已播位置直接读磁盘。关：绕过 CacheDataSource 纯内存缓冲，
      * 不读不写磁盘，已缓存文件保留不清。

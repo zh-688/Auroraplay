@@ -94,7 +94,9 @@ fun rememberPicModel(raw: String?, sizePx: Int? = null): ImageRequest? =
 @Composable
 fun rememberPicModelFade(raw: String?, sizePx: Int? = null, crossfadeMs: Int = 180): ImageRequest? {
     val context = LocalContext.current
-    return remember(raw, sizePx, crossfadeMs, context) {
+    // 封面淡入归速度总闸：关=图片直接出现
+    val fadeMs = com.github.tvbox.osc.mobile.ui.anim.AppMotion.scaledMillis(crossfadeMs)
+    return remember(raw, sizePx, fadeMs, context) {
         if (raw.isNullOrBlank()) return@remember null
         val (url, headers) = parse(raw)
         if (url.isEmpty()) null
@@ -103,7 +105,7 @@ fun rememberPicModelFade(raw: String?, sizePx: Int? = null, crossfadeMs: Int = 1
             .apply { headers?.let { httpHeaders(it) } }
             // sizePx 用于动图 logo：容器虽小，但按较大分辨率解码，避免动图被压成单帧
             .apply { sizePx?.let { size(it) } }
-            .crossfade(crossfadeMs)
+            .crossfade(fadeMs)
             .build()
     }
 }

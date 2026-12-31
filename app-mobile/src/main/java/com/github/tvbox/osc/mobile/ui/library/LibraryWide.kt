@@ -864,7 +864,8 @@ private fun AmbientBackdrop(pic: String?, collapse: State<Float>, portrait: Bool
     val bg = scheme.background
     val accent = scheme.primary
     val dark = bg.luminance() < 0.4f
-    Crossfade(targetState = pic, animationSpec = tween(900), label = "ambient") { url ->
+    // 氛围换图归速度总闸：关=直接换色
+    Crossfade(targetState = pic, animationSpec = tween(AppMotion.scaledMillis(900)), label = "ambient") { url ->
         if (!url.isNullOrBlank()) {
             AsyncImage(
                 model = rememberPicModel(url, sizePx = 120),
@@ -1103,8 +1104,9 @@ private fun <T> CinemaHero(
     val progress = remember { Animatable(0f) }
     val latestOnIndex by rememberUpdatedState(onIndex)
     // 自动轮换：圆点里的进度条走满就换下一部；管理模式下停住
-    LaunchedEffect(index, autoPlay, pool.size) {
-        if (!autoPlay || pool.size < 2) {
+    LaunchedEffect(index, autoPlay, pool.size, AppMotion.Duration) {
+        // 速度关：主视觉不自动轮换，停在当前一张（手动滑动照常）
+        if (!autoPlay || pool.size < 2 || AppMotion.speedOff) {
             progress.snapTo(1f)
             return@LaunchedEffect
         }
@@ -2170,7 +2172,9 @@ private fun Modifier.bleed(horizontal: Dp): Modifier = layout { measurable, cons
 private fun Eyebrow(text: String, trailing: String?, color: Color, pulse: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val transition = rememberInfiniteTransition(label = "pulse")
-    val a by transition.animateFloat(1f, 0.25f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulseA")
+    val pulseAlpha by transition.animateFloat(1f, 0.25f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulseA")
+    // 速度关：呼吸点静止常亮
+    val a = if (AppMotion.speedOff) 1f else pulseAlpha
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).graphicsLayer { alpha = if (pulse) a else 1f }.clip(CircleShape).background(color))
         Spacer(Modifier.width(8.dp))

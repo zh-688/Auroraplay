@@ -172,8 +172,8 @@ internal fun PlayerPanel(
         // 空白层：透明不压暗画面（与视轨等小菜单一致），只负责点空白关闭
         AnimatedVisibility(
             visible = visible,
-            enter = AppMotion.scrimEnter(),
-            exit = AppMotion.scrimExit(),
+            enter = if (AppMotion.dialogOff) androidx.compose.animation.EnterTransition.None else AppMotion.scrimEnter(),
+            exit = if (AppMotion.dialogOff) androidx.compose.animation.ExitTransition.None else AppMotion.scrimExit(),
             modifier = if (anchorTop != null) {
                 Modifier.align(Alignment.TopStart).fillMaxSize().padding(top = anchorTop)
             } else {
@@ -194,8 +194,11 @@ internal fun PlayerPanel(
         // 面板：竖屏底部升起 / 横屏右侧滑入（统一规范）
         AnimatedVisibility(
             visible = visible,
-            enter = if (useBottom) AppMotion.sheetEnter() else AppMotion.panelEnter(),
-            exit = if (useBottom) AppMotion.sheetExit() else AppMotion.panelExit(),
+            // 播放器面板是底弹层/侧弹层：弹窗动画关时直接出现/消失
+            enter = if (AppMotion.dialogOff) androidx.compose.animation.EnterTransition.None
+                else if (useBottom) AppMotion.sheetEnter() else AppMotion.panelEnter(),
+            exit = if (AppMotion.dialogOff) androidx.compose.animation.ExitTransition.None
+                else if (useBottom) AppMotion.sheetExit() else AppMotion.panelExit(),
             modifier = when {
                 anchorTop != null -> Modifier.align(Alignment.TopCenter).padding(top = anchorTop)
                 useBottom -> Modifier.align(Alignment.BottomCenter)

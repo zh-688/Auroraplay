@@ -191,7 +191,8 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
         section = PlaybackSection.Hub
     }
 
-    when (section) {
+    SettingsSectionTransition(section, PlaybackSection.Hub) { currentSection ->
+    when (currentSection) {
         PlaybackSection.Hub -> SettingsPage(
             title = "播放设置",
             onBack = onBack,
@@ -698,6 +699,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
         }
 
     }
+    }
 
     DialogGlassOverlay {
         val scheme = MaterialTheme.colorScheme
@@ -711,7 +713,8 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                     TextButton(onClick = {
                         showReset = false
                         PlaybackPrefs.reset()
-                        com.github.tvbox.osc.mobile.cache.CachePrefs.videoDiskCache = true
+                        // 恢复默认与注册表默认值一致：磁盘缓存关
+                        com.github.tvbox.osc.mobile.cache.CachePrefs.videoDiskCache = false
                         PipController.refresh()
                         resetKey++
                         AppToast.show(context, "已恢复默认")

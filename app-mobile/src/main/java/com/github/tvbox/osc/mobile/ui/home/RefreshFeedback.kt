@@ -50,6 +50,13 @@ class RefreshFeedback internal constructor() {
 fun rememberRefreshFeedback(refreshing: Boolean): RefreshFeedback {
     val fb = remember { RefreshFeedback() }
     LaunchedEffect(refreshing) {
+        // 速度关：不做最短转动保持、不播刷新入场脉冲，数据回来直接显示
+        if (com.github.tvbox.osc.mobile.ui.anim.AppMotion.speedOff) {
+            fb.wasRefreshing = false
+            fb.holding = false
+            fb.anim.snapTo(1f)
+            return@LaunchedEffect
+        }
         if (refreshing) {
             if (!fb.wasRefreshing) fb.startedAt = System.currentTimeMillis()
             fb.wasRefreshing = true
@@ -60,7 +67,7 @@ fun rememberRefreshFeedback(refreshing: Boolean): RefreshFeedback {
             fb.wasRefreshing = false
             fb.holding = false
             fb.anim.snapTo(0f)
-            fb.anim.animateTo(1f, tween(RefreshFeedback.PULSE_MS, easing = LinearEasing))
+            fb.anim.animateTo(1f, tween(com.github.tvbox.osc.mobile.ui.anim.AppMotion.scaledMillis(RefreshFeedback.PULSE_MS), easing = LinearEasing))
         } else {
             fb.holding = false
         }

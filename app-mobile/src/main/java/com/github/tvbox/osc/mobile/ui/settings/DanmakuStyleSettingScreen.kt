@@ -84,7 +84,8 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
     SettingsResetConfirm(showResetStyle, "恢复默认弹幕样式", "只恢复配色、色池、渐变、字体和描边。", { showResetStyle = false }) {
         state.reset(); AppToast.show(context, "已恢复弹幕样式默认")
     }
-    when (section) {
+    SettingsSectionTransition(section, DanmakuSection.Hub) { currentSection ->
+    when (currentSection) {
         DanmakuSection.Hub -> SettingsPage(
             title = "弹幕",
             onBack = onBack,
@@ -197,6 +198,7 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
             DanmakuShellGroup()
             LogvarSourceManager()
         }
+    }
     }
 }
 

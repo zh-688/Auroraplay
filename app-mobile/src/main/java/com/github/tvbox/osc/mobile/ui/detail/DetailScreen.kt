@@ -205,8 +205,11 @@ private sealed interface DetailInlineSlot {
 private fun InlineDetailSlot(visible: Boolean, fade: Boolean, content: @Composable () -> Unit) {
     AnimatedVisibility(
         visible = visible,
-        enter = if (fade) AppMotion.introFadeEnter() else AppMotion.inlineEnter(),
-        exit = if (fade) AppMotion.introFadeExit() else AppMotion.inlineExit(),
+        // 详情内面板归弹窗/底弹层类：弹窗动画关时直接出现/消失
+        enter = if (AppMotion.dialogOff) androidx.compose.animation.EnterTransition.None
+            else if (fade) AppMotion.introFadeEnter() else AppMotion.inlineEnter(),
+        exit = if (AppMotion.dialogOff) androidx.compose.animation.ExitTransition.None
+            else if (fade) AppMotion.introFadeExit() else AppMotion.inlineExit(),
         modifier = Modifier.clipToBounds(),
     ) {
         content()
@@ -696,7 +699,8 @@ fun DetailScreen(
                             AnimatedContent(
                                 targetState = shownInlineSlot,
                                 transitionSpec = {
-                                    if (initialState is DetailInlineSlot.Page ||
+                                    if (AppMotion.dialogOff ||
+                                        initialState is DetailInlineSlot.Page ||
                                         targetState is DetailInlineSlot.Page
                                     ) {
                                         androidx.compose.animation.ContentTransform(
@@ -888,8 +892,8 @@ fun DetailScreen(
             ClearDialogDim()
             AnimatedVisibility(
                 visible = posterVisible,
-                enter = AppMotion.scrimEnter(),
-                exit = AppMotion.scrimExit(),
+                enter = if (AppMotion.dialogOff) androidx.compose.animation.EnterTransition.None else AppMotion.scrimEnter(),
+                exit = if (AppMotion.dialogOff) androidx.compose.animation.ExitTransition.None else AppMotion.scrimExit(),
             ) {
             Box(
                 Modifier
@@ -1595,8 +1599,8 @@ private fun IntroDetailSheet(
                 )
                 AnimatedVisibility(
                     visible = visible,
-                    enter = AppMotion.introFadeEnter(),
-                    exit = AppMotion.introFadeExit(),
+                    enter = if (AppMotion.dialogOff) androidx.compose.animation.EnterTransition.None else AppMotion.introFadeEnter(),
+                    exit = if (AppMotion.dialogOff) androidx.compose.animation.ExitTransition.None else AppMotion.introFadeExit(),
                     modifier = Modifier.fillMaxSize().padding(top = anchorTop),
                 ) {
                     MaterialTheme(colorScheme = baseScheme) {
@@ -1642,8 +1646,8 @@ private fun IntroDetailSheet(
                 )
                 AnimatedVisibility(
                     visible = visible,
-                    enter = AppMotion.introFadeEnter(),
-                    exit = AppMotion.introFadeExit(),
+                    enter = if (AppMotion.dialogOff) androidx.compose.animation.EnterTransition.None else AppMotion.introFadeEnter(),
+                    exit = if (AppMotion.dialogOff) androidx.compose.animation.ExitTransition.None else AppMotion.introFadeExit(),
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
                     MaterialTheme(colorScheme = baseScheme) {
@@ -2287,7 +2291,8 @@ private fun AmbientBackground(url: String) {
     Box(Modifier.fillMaxSize()) {
         Crossfade(
             targetState = url,
-            animationSpec = tween(1800),
+            // 氛围换图交叉淡入归速度总闸：关=直接换图
+            animationSpec = tween(AppMotion.scaledMillis(1800)),
             label = "ambient",
         ) { current ->
             // 背景降采样到 720px 解码：全屏铺+模糊+遮罩下看不出差别，

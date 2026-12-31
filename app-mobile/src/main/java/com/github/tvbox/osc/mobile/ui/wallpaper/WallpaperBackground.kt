@@ -143,7 +143,7 @@ fun WallpaperBackground(
                 ) {
                     // 对齐形态与根层同一张图同一取景，不做交叉淡入，
                     // 否则进面板时壁纸先变淡再恢复，看起来像换了壁纸
-                    WallpaperLayer(state, crossfadeMs = if (alignToWindow) 0 else 180)
+                    WallpaperLayer(state, crossfadeMs = if (alignToWindow) 0 else com.github.tvbox.osc.mobile.ui.anim.AppMotion.scaledMillis(180))
                 }
                 if (state.darkOverlay > 0f) {
                     Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = state.darkOverlay)))
@@ -168,6 +168,36 @@ fun WallpaperBackground(
                 content()
             }
         }
+    }
+}
+
+/**
+ * 页面转场的不透明底：根层壁纸只挂一份、页面本身透明，滑动/系统转场时
+ * 新页卡片之间的透明间隙会透出旧页文字、两页重叠错位（真机截图实证）。
+ * 真系统转场里每个窗口自带不透明底，旧页只在未被盖住的那条边露出来；
+ * 这里给转场中的每一页铺一层与根层逐像素对齐的壁纸底（无壁纸回主题底色），
+ * 效果同真窗口：新页盖住旧页，只剩位移露出的那条边。
+ * [enabled] 为假（动画关）时原样透传，不多画一层、零开销。
+ */
+@Composable
+fun TransitionBackdrop(
+    enabled: Boolean,
+    // 整页转场铺满；嵌在滚动区里的局部转场传 false，底只盖内容自身大小
+    fill: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    // 底作兄弟层垫在内容下、内容组合位置不随开关变化：在动效页里拨开关
+    // 不会把当前页面状态重置回枢纽
+    Box(if (fill) Modifier.fillMaxSize() else Modifier) {
+        if (enabled) {
+            // 同详情面板：先恢复原主题作底再派生壁纸配色，否则 scheme.background
+            // 在壁纸配色下是透明的，底就不透明了
+            val baseScheme = LocalWallpaperBaseScheme.current ?: MaterialTheme.colorScheme
+            MaterialTheme(colorScheme = baseScheme) {
+                WallpaperBackground(Modifier.matchParentSize(), alignToWindow = true) { }
+            }
+        }
+        content()
     }
 }
 

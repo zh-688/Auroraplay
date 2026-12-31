@@ -359,7 +359,9 @@ fun styleIcon(style: ListDisplayStyle): ImageVector = when (style) {
 }
 
 /** 把 index 项滚到视口中央 */
-internal suspend fun centerLazyItem(listState: androidx.compose.foundation.lazy.LazyListState, index: Int, animate: Boolean) {
+internal suspend fun centerLazyItem(listState: androidx.compose.foundation.lazy.LazyListState, index: Int, animateRequested: Boolean) {
+    // 分类/筛选居中滚动归速度总闸：关=直接落位
+    val animate = animateRequested && !com.github.tvbox.osc.mobile.ui.anim.AppMotion.speedOff
     val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
     val viewport = listState.layoutInfo.viewportEndOffset - listState.layoutInfo.viewportStartOffset
     if (info != null && viewport > 0) {
