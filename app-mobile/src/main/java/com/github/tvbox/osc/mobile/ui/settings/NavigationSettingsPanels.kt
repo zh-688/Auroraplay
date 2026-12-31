@@ -33,10 +33,10 @@ internal fun NavigationLayoutPanel(c: NavigationConfig) {
         onReset = { changeNav { it.copy(layout = d.layout, alignment = d.alignment, position = d.position, railOnRight = d.railOnRight) } },
     ) {
         NavChoices("导航外形", NavLayout.entries.map { it to it.label }, c.layout, { v -> changeNav { it.copy(layout = v) } }, divider = true)
-        if (alignable) {
-            NavChoices("对齐方式", NavAlignment.entries.map { it to it.label }, c.alignment, { v -> changeNav { it.copy(alignment = v) } },
-                hint = "靠左、靠右时栏宽收到内容宽度，贴在那一侧", divider = true)
-        }
+        // 始终占位、不可调时禁用：拖「可用宽度占比」跨过 100% 时整行插入/消失
+        // 会把下方内容顶动，页面看着自己跳。提示文案也不随状态换，免得行高变。
+        NavChoices("对齐方式", NavAlignment.entries.map { it to it.label }, c.alignment, { v -> changeNav { it.copy(alignment = v) } },
+            hint = "靠左、靠右时栏宽收到内容宽度，贴在那一侧", divider = true, enabled = alignable)
         NavChoices("横屏与大屏", NavPosition.entries.map { it to it.label }, c.position, { v -> changeNav { it.copy(position = v) } },
             hint = "按实际窗口空间适配，旋转和分屏时保留当前页面", divider = true)
         SettingsSwitchRow("侧栏放在右侧", c.railOnRight, { v -> changeNav { it.copy(railOnRight = v) } },

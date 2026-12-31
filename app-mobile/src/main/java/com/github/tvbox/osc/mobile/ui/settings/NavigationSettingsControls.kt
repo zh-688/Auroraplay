@@ -53,6 +53,7 @@ internal fun <T> NavChoices(
     onSelect: (T) -> Unit,
     hint: String? = null,
     divider: Boolean = false,
+    enabled: Boolean = true,
 ) {
     SettingsBlock(title = title, hint = hint, divider = divider) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -63,7 +64,7 @@ internal fun <T> NavChoices(
                 else -> 3
             }
             SettingsChoices(options = options, selected = selected, onSelect = onSelect,
-                modifier = Modifier.fillMaxWidth(), columns = columns)
+                modifier = Modifier.fillMaxWidth(), columns = columns, enabled = enabled)
         }
     }
 }
