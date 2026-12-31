@@ -53,8 +53,10 @@ public class SourceLeaseTest {
     @Test
     public void schedulerBlocksSameSourceUntilLeaseReleased() throws Exception {
         String key = "lease-block-" + System.nanoTime();
+        CountDownLatch started = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         Future<String> zombie = SourceViewModel.submitSpiderCall(key, () -> {
+            started.countDown();
             boolean done = false;
             while (!done) {
                 try {
@@ -65,6 +67,9 @@ public class SourceLeaseTest {
             }
             return "late";
         });
+        // 必须等僵尸真开跑再取消：还没开始就取消时调用不会跑，
+        // 租约直接释放是正确行为，同源任务本就该放行。
+        assertTrue(started.await(2, TimeUnit.SECONDS));
         zombie.cancel(true);
         SourceViewModel.SourceScheduler scheduler = new SourceViewModel.SourceScheduler();
         AtomicBoolean ran = new AtomicBoolean();
