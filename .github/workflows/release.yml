@@ -2,7 +2,7 @@ name: Build and release APK (embedded)
 run-name: Embedded release by @${{ github.actor }}
 
 # 内嵌版：ui/media3/python/java/quickjs 全部在正式包内，
-# 普通 assembleUniversalRelease + 签名 + 上传 APK，不再有插件增量/基线/封签。
+# 普通 assembleRelease + 签名 + 上传 APK，不再有插件增量/基线/封签。
 on:
   workflow_dispatch:
     inputs:
@@ -90,7 +90,7 @@ jobs:
       - name: Build embedded release APK
         run: |
           chmod +x gradlew
-          ./gradlew ':app-mobile:assembleUniversalRelease' --no-daemon --stacktrace --max-workers=2 \
+          ./gradlew ':app-mobile:assembleRelease' --no-daemon --stacktrace --max-workers=2 \
             "-PpythonExe=$(command -v python3)" \
             "-PpyWheelDir=$GITHUB_WORKSPACE/build/pywheels"
           apk="$(find app-mobile/build/outputs/apk -name '*.apk' | sort | head -n 1)"
