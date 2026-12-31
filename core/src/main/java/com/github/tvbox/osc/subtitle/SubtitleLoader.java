@@ -24,9 +24,6 @@ import com.github.tvbox.osc.util.OkGoHelper;
 import java.util.HashMap;
 import java.util.Map;
 
-import android.icu.text.CharsetDetector;
-import android.icu.text.CharsetMatch;
-
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
@@ -272,12 +269,11 @@ public class SubtitleLoader {
     }
 
     /**
-     * 字幕编码探测（体积批：删 juniversalchardet，改系统 ICU，minSdk 35 恒可用）。
-     * 顺序：BOM 先判（UTF-16 的字节也可能凑成合法 UTF-8，必须抢在前面）；
-     * 严格 UTF-8 校验通过直接 UTF-8（纯 ASCII/短 UTF-8 字幕旧探测常给不出
-     * 结果靠兜底，这里确定性命中，也防 ICU 把 UTF-8 中文误判成 GBK）；
-     * 其余（GBK/Big5/Shift_JIS/EUC-KR/windows-125x 等）交 ICU CharsetDetector，
-     * 探测失败/结果不支持时兜底 UTF-8，与旧行为一致。
+     * 字幕编码探测（体积批删 juniversalchardet；系统 ICU 的 CharsetDetector
+     * 不是 Android 公开 API，编译不过，改自写候选试解）。
+     * 顺序：BOM 先判；严格 UTF-8 通过直接 UTF-8；其余依次严格试解
+     * GB18030/Big5/Shift_JIS/EUC-KR/windows-1252，按解出的假名/谚文/汉字
+     * 记分选最高，同分靠前优先（中文网字幕以 GBK 为主），全失败兜底 UTF-8。
      */
     private static String detectEncoding(byte[] bytes) {
         if (bytes.length >= 3
@@ -291,18 +287,38 @@ public class SubtitleLoader {
             return "UTF-16BE";
         }
         if (isValidUtf8(bytes)) return "UTF-8";
-        try {
-            CharsetDetector detector = new CharsetDetector();
-            detector.setText(bytes);
-            CharsetMatch match = detector.detect();
-            if (match != null && !TextUtils.isEmpty(match.getName())
-                    && Charset.isSupported(match.getName())) {
-                return match.getName();
+        String[] candidates = {"GB18030", "Big5", "Shift_JIS", "EUC-KR", "windows-1252"};
+        String best = null;
+        int bestScore = Integer.MIN_VALUE;
+        for (String name : candidates) {
+            if (!Charset.isSupported(name)) continue;
+            try {
+                String text = Charset.forName(name).newDecoder()
+                        .onMalformedInput(CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(CodingErrorAction.REPORT)
+                        .decode(ByteBuffer.wrap(bytes)).toString();
+                int score = scoreDecoded(text);
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = name;
+                }
+            } catch (CharacterCodingException ignored) {
             }
-        } catch (RuntimeException e) {
-            LOG.e("SubtitleLoader", e);
         }
-        return "UTF-8";
+        return best != null ? best : "UTF-8";
+    }
+
+    private static int scoreDecoded(String text) {
+        int score = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c >= 0x3040 && c <= 0x30FF) score += 3;        // 假名
+            else if (c >= 0xAC00 && c <= 0xD7A3) score += 3;   // 谚文
+            else if (c >= 0x4E00 && c <= 0x9FFF) score += 1;   // 汉字
+            else if (c < 0x20 && c != '\n' && c != '\r' && c != '\t') score -= 5;
+            else if (c >= 0xE000 && c <= 0xF8FF) score -= 5;   // 私用区多为误解
+        }
+        return score;
     }
 
     private static boolean isValidUtf8(byte[] bytes) {
