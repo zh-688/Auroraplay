@@ -1,9 +1,11 @@
 package com.github.tvbox.osc.viewmodel;
 
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -21,10 +23,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 final class SourceLease {
     private final ConcurrentHashMap<String, Set<CompletableFuture<?>>> held =
             new ConcurrentHashMap<>();
-    private volatile Runnable onRelease;
+    // 每个调度器实例都要收到释放通知：只绑一个监听时，其他实例的
+    // 工人等在 lock.wait() 上永远醒不来，被租约挡住的任务永不放行。
+    private final List<Runnable> onReleaseListeners = new CopyOnWriteArrayList<>();
 
-    void setOnRelease(Runnable onRelease) {
-        this.onRelease = onRelease;
+    void addOnRelease(Runnable onRelease) {
+        if (onRelease != null) onReleaseListeners.add(onRelease);
     }
 
     /** 登记一份租约；future 完成（真终止）时自动注销并通知。 */
@@ -37,8 +41,7 @@ final class SourceLease {
                 leases.remove(lease);
                 if (leases.isEmpty()) held.remove(sourceKey, leases);
             }
-            Runnable listener = onRelease;
-            if (listener != null) listener.run();
+            for (Runnable listener : onReleaseListeners) listener.run();
         });
         // 登记前就已完成的租约 whenComplete 也会立刻回调，上面已注销。
     }

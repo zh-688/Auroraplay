@@ -195,16 +195,13 @@ public class SourceViewModel {
     static final int PRIORITY_HIGH = 0;
     static final int PRIORITY_NORMAL = 1;
     static final int PRIORITY_LOW = 2;
-    private static final SourceScheduler SOURCE_SCHEDULER = new SourceScheduler();
     /**
      * 同源 spider 调用租约：取消/超时后僵尸线程没真停之前，调度器
      * 不放行同源下一个任务。所有内层 spider 调用经 submitSpiderCall。
+     * 必须先于 SOURCE_SCHEDULER 初始化：调度器构造时向租约注册唤醒。
      */
     static final SourceLease SPIDER_LEASE = new SourceLease();
-
-    static {
-        SPIDER_LEASE.setOnRelease(SOURCE_SCHEDULER::wake);
-    }
+    private static final SourceScheduler SOURCE_SCHEDULER = new SourceScheduler();
 
     /** 内层 spider 调用统一入口：独立线程 + 租约登记（见 SourceLease）。 */
     static Future<String> submitSpiderCall(String sourceKey, Callable<String> call) {
@@ -274,6 +271,12 @@ public class SourceViewModel {
         private int runningLow;
         private int runningNormal;
         private long sequence;
+
+        SourceScheduler() {
+            // 每个实例都注册：被租约挡住的任务靠释放通知叫醒工人，
+            // 只通知静态实例时其他实例的任务会一直等下去。
+            SPIDER_LEASE.addOnRelease(this::wake);
+        }
 
         Future<?> submit(String sourceKey, int priority, Runnable body) {
             return submit(sourceKey, priority, body, null);
