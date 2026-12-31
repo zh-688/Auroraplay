@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 
@@ -662,7 +663,7 @@ internal fun DanmakuSearchSheet(
                     .height(34.dp)
                     .clip(RoundedCornerShape(AppRadius.Sm))
                     .background(scheme.surfaceContainerHighest.copy(alpha = 0.55f))
-                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(AppRadius.Sm))
+                    .border(1.dp, scheme.outlineVariant.copy(alpha = AppAlpha.BorderStrong), RoundedCornerShape(AppRadius.Sm))
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -745,7 +746,7 @@ internal fun DanmakuSearchSheet(
                         Modifier
                             .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else scheme.surfaceContainerHighest)
-                            .border(if (selected) 1.5.dp else 1.dp, if (selected) scheme.primary else Color.White.copy(alpha = 0.35f), RoundedCornerShape(AppRadius.Md))
+                            .border(if (selected) 1.5.dp else 1.dp, if (selected) scheme.primary else Color.White.copy(alpha = AppAlpha.BorderSubtle), RoundedCornerShape(AppRadius.Md))
                             .clickable {
                                 shellSource = source
                                 if (keyword.isNotBlank()) performSearch()
@@ -796,7 +797,7 @@ internal fun DanmakuSearchSheet(
                             .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else scheme.surfaceContainerHighest)
                             .border(
                                 if (selected) 1.5.dp else 1.dp,
-                                if (selected) scheme.primary else Color.White.copy(alpha = 0.35f),
+                                if (selected) scheme.primary else Color.White.copy(alpha = AppAlpha.BorderSubtle),
                                 RoundedCornerShape(AppRadius.Md),
                             )
                             .clickable {
@@ -846,7 +847,7 @@ internal fun DanmakuSearchSheet(
                         Modifier
                             .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else scheme.surfaceContainerHighest)
-                            .border(if (selected) 1.5.dp else 1.dp, if (selected) scheme.primary else Color.White.copy(alpha = 0.35f), RoundedCornerShape(AppRadius.Md))
+                            .border(if (selected) 1.5.dp else 1.dp, if (selected) scheme.primary else Color.White.copy(alpha = AppAlpha.BorderSubtle), RoundedCornerShape(AppRadius.Md))
                             .clickable { selectedSource = source }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
@@ -1016,22 +1017,12 @@ internal fun DanmakuSearchSheet(
 
 @Composable
 private fun ShellTabChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(AppRadius.Md))
-            .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else scheme.surfaceContainerHighest)
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) scheme.primary else Color.White.copy(alpha = 0.35f), RoundedCornerShape(AppRadius.Md))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-    ) {
-        Text(
-            label,
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            color = if (selected) scheme.primary else scheme.onSurface,
-        )
-    }
+    com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        tonal = true,
+    )
 }
 
 /** 壳子源搜索结果行：58dp 海报 + 标题 + 备注 */
@@ -1177,12 +1168,12 @@ private fun DanmakuSearchDetail(
             Modifier
                 .width(90.dp)
                 .fillMaxHeight()
-                .border(0.5.dp, scheme.outlineVariant.copy(alpha = 0.1f)),
+                .border(0.5.dp, scheme.outlineVariant.copy(alpha = AppAlpha.BorderFaint)),
         ) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .border(0.5.dp, scheme.outlineVariant.copy(alpha = 0.1f))
+                    .border(0.5.dp, scheme.outlineVariant.copy(alpha = AppAlpha.BorderFaint))
                     .padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1281,7 +1272,7 @@ private fun DanmakuSearchDetail(
                                     Modifier
                                         .fillMaxWidth()
                                         .background(scheme.surface)
-                                        .border(0.5.dp, scheme.outlineVariant.copy(alpha = 0.1f))
+                                        .border(0.5.dp, scheme.outlineVariant.copy(alpha = AppAlpha.BorderFaint))
                                         .padding(horizontal = 8.dp, vertical = 8.dp),
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1347,7 +1338,7 @@ private fun EpisodeButtonFlow(
                         .border(
                             width = if (isSelected) 1.5.dp else 0.5.dp,
                             color = if (isSelected) scheme.primary.copy(alpha = 0.8f)
-                            else scheme.outlineVariant.copy(alpha = 0.15f),
+                            else scheme.outlineVariant.copy(alpha = AppAlpha.BorderFaint),
                             shape = RoundedCornerShape(AppRadius.Sm),
                         )
                         .clickable { onPick(episode) }

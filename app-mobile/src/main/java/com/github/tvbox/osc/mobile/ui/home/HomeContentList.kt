@@ -5,9 +5,9 @@ package com.github.tvbox.osc.mobile.ui.home
 import com.github.tvbox.osc.mobile.ui.EmptyState
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import com.github.tvbox.osc.mobile.ui.anim.verticalEdgeFade
-import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.ErrorOutline
 
 import androidx.compose.material.icons.Icons
 
@@ -16,13 +16,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
@@ -34,8 +31,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperSurface
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,7 +50,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.github.tvbox.osc.mobile.data.CategoryItem
 import com.github.tvbox.osc.mobile.data.HomeUiState
@@ -404,24 +398,21 @@ internal fun ErrorBody(
     onOpenApi: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier.padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = "重试: ${message.ifBlank { "接口加载失败" }}",
-            color = scheme.onSurface,
-            fontSize = AppType.Body,
-            textAlign = TextAlign.Center,
+    Box(modifier, contentAlignment = Alignment.Center) {
+        EmptyState(
+            icon = Icons.Rounded.ErrorOutline,
+            title = "接口加载失败",
+            message = message.ifBlank { null },
+            error = true,
+            primaryActionLabel = "重试",
+            onPrimaryAction = onRetry,
+            actions = {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = onSwitchSite) { Text("切换站源") }
+                    OutlinedButton(onClick = onOpenApi) { Text("切换接口") }
+                }
+            },
         )
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FilledTonalButton(onClick = onRetry) { Text("重试") }
-            OutlinedButton(onClick = onSwitchSite) { Text("切换站源") }
-            OutlinedButton(onClick = onOpenApi) { Text("切换接口") }
-        }
     }
 }
 

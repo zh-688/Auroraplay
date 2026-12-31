@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -43,6 +44,7 @@ fun AppBadge(
     modifier: Modifier = Modifier,
     background: androidx.compose.ui.graphics.Color,
     foreground: androidx.compose.ui.graphics.Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
 ) {
     val style = com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig.current.badgeStyle
     val shape = when (style) {
@@ -76,6 +78,15 @@ fun AppBadge(
             ),
         contentAlignment = Alignment.Center,
     ) {
+      androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            androidx.compose.material3.Icon(
+                icon,
+                contentDescription = null,
+                tint = foreground,
+                modifier = Modifier.size(12.dp).padding(end = 3.dp),
+            )
+        }
         Text(
             text,
             color = foreground,
@@ -86,5 +97,6 @@ fun AppBadge(
             style = androidx.compose.ui.text.TextStyle(
                 fontFeatureSettings = com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature()),
         )
+      }
     }
 }

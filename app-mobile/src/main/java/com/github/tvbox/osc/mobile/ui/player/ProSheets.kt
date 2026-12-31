@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import androidx.compose.foundation.Canvas
@@ -58,7 +59,7 @@ import kotlin.math.abs
 
 /**
  * 播放器控件的小面板组件。
- * ProMenuPopover：贴着触发按钮的最小弹出菜单（倍速/画面/切换播放器这类单项选择），深色 0xF014171B、圆角 18，一行一项，宽度适应内容。
+ * ProMenuPopover：贴着触发按钮的最小弹出菜单（倍速/画面/切换播放器这类单项选择），深色 0xF014171B、圆角 20，一行一项，宽度适应内容。
  * ProSettingRow/ProSettingSlider：弹幕设置面板的开关行和滑条行。
  */
 
@@ -66,14 +67,15 @@ import kotlin.math.abs
 internal val PlayerGlassBg = Color(0xE61B1916)
 internal val PlayerGlassEdge = Color(0x24FFFFFF)
 internal val PlayerGlassSelected = Color(0xFFF0B860)
-internal val PlayerGlassRadius = 18.dp
-internal val PlayerPanelRadius = 22.dp
+// 面板/小菜单圆角与弹窗统一固定 20dp（原 18/22 两套），不随「卡片圆角」档缩放
+internal val PlayerGlassRadius = AppRadius.Lg
+internal val PlayerPanelRadius = AppRadius.Lg
 internal val PlayerGlassBrush = Brush.verticalGradient(
     listOf(Color(0xF226221C), Color(0xE6151310)),
 )
 
 /**
- * 最小弹出菜单：不占满屏、不带遮罩，点空白处关闭，采用深色、圆角 18。
+ * 最小弹出菜单：不占满屏、不带遮罩，点空白处关闭，采用深色、圆角 20。
  * 横屏全屏屏高只有 360dp：菜单限高可滚动，选项多且屏够宽时排两列，避免一列竖条顶出屏幕。
  */
 @Composable
@@ -172,7 +174,7 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier, large: B
             .background(if (item.selected) selectedColor.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.06f))
             .border(
                 width = if (item.selected) 1.5.dp else 1.dp,
-                color = if (item.selected) selectedColor else Color.White.copy(alpha = 0.35f),
+                color = if (item.selected) selectedColor else Color.White.copy(alpha = AppAlpha.BorderSubtle),
                 shape = RoundedCornerShape(AppRadius.Md),
             )
             .clickable { item.onClick() }

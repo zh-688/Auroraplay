@@ -3,10 +3,13 @@ package com.github.tvbox.osc.mobile.data.playback
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.graphics.Bitmap
+import android.graphics.drawable.GradientDrawable
 import android.net.http.SslError
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
@@ -382,6 +385,10 @@ object MobileWebSniffer {
                 minimumHeight = viewportHeight
                 addView(browser.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, viewportHeight))
             }
+            // 外壳与 AppAlertDialog 对齐：圆角 20dp（AppRadius.Lg）、不压暗、底色走
+            // activity 主题 colorBackground。本弹窗在 data 层 Session 里持有并回收
+            // WebView，迁 Compose 外壳要把 WebView 生命周期跨层交给 UI 宿主，
+            // 风险大于收益；验证页需要大面积，窗口尺寸保持全屏不变。
             browser.dialog = AlertDialog.Builder(activity)
                 .setTitle("请完成网页验证")
                 .setView(container)
@@ -389,7 +396,24 @@ object MobileWebSniffer {
                 .setOnCancelListener { fail("已取消网页验证") }
                 .create().also { dialog ->
                     dialog.show()
-                    dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    dialog.window?.let { window ->
+                        val density = activity.resources.displayMetrics.density
+                        val bg = TypedValue()
+                        activity.theme.resolveAttribute(android.R.attr.colorBackground, bg, true)
+                        window.setBackgroundDrawable(GradientDrawable().apply {
+                            cornerRadius = 20 * density
+                            setColor(
+                                if (bg.type in TypedValue.TYPE_FIRST_COLOR_INT..TypedValue.TYPE_LAST_COLOR_INT) {
+                                    bg.data
+                                } else {
+                                    android.graphics.Color.WHITE
+                                },
+                            )
+                        })
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                        window.setDimAmount(0f)
+                        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    }
                 }
         }
 

@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import com.github.tvbox.osc.mobile.ui.anim.ClearDialogDim
@@ -377,7 +378,7 @@ internal fun EpisodePanel(
                             )
                             .border(
                                 width = if (isCurrent) 1.5.dp else 0.5.dp,
-                                color = if (isCurrent) scheme.primary else scheme.outlineVariant.copy(alpha = 0.35f),
+                                color = if (isCurrent) scheme.primary else scheme.outlineVariant.copy(alpha = AppAlpha.BorderSubtle),
                                 shape = RoundedCornerShape(AppRadius.Sm),
                             )
                             .combinedClickable(
@@ -532,7 +533,8 @@ private fun CompactEpisodeOptions(
 }
 
 /** 长按集数：整条集名摊开看，网盘那种上百字也放得下，字可以选中复制。
- *  卡片自带实底配色，不吃当前主题——播放器面板里的主题是玻璃半透明的，跟着主题走会糊成一片。 */
+ *  卡片走播放器暖炭玻璃（PlayerGlassBrush/Edge），不吃当前主题——播放器面板里的
+ *  主题是玻璃半透明的，跟着主题走会糊成一片；背后不压黑遮罩，只留点空白关闭。 */
 @Composable
 internal fun EpisodeNameCard(label: String, name: String, onDismiss: () -> Unit, closeSignal: Int = 0, handleBack: Boolean = false) {
     // 进出统一淡入淡出：关闭先播淡出再真正卸载（面板内/详情 Dialog 两处共用）
@@ -559,13 +561,11 @@ internal fun EpisodeNameCard(label: String, name: String, onDismiss: () -> Unit,
         enter = if (AppMotion.dialogOff) androidx.compose.animation.EnterTransition.None else AppMotion.scrimEnter(),
         exit = if (AppMotion.dialogOff) androidx.compose.animation.ExitTransition.None else AppMotion.scrimExit(),
     ) {
-    val cardBg = Color(0xFF23262C)
-    val labelColor = Color(0xFF9AA0AB)
-    val bodyColor = Color(0xFFF3F4F6)
+    val labelColor = Color(0xFFB3A898)
+    val bodyColor = Color(0xFFF5EFE6)
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -578,7 +578,8 @@ internal fun EpisodeNameCard(label: String, name: String, onDismiss: () -> Unit,
             Modifier
                 .widthIn(max = 380.dp)
                 .clip(RoundedCornerShape(AppRadius.Lg))
-                .background(cardBg)
+                .background(PlayerGlassBrush)
+                .border(0.5.dp, PlayerGlassEdge, RoundedCornerShape(AppRadius.Lg))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -648,7 +649,7 @@ private fun RichEpisodeCell(
             )
             .border(
                 width = if (isCurrent) 1.5.dp else 0.5.dp,
-                color = if (isCurrent) scheme.primary else scheme.outlineVariant.copy(alpha = 0.35f),
+                color = if (isCurrent) scheme.primary else scheme.outlineVariant.copy(alpha = AppAlpha.BorderSubtle),
                 shape = RoundedCornerShape(AppRadius.Sm),
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)

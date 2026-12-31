@@ -7,8 +7,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * 界面统一设计常量（批一收口）：字号 6 档、圆角 4 档、间距 4 的倍数、
- * 图标 3 档、描边 1dp。调用点一律吸附到这里，不再各写零头数值。
+ * 界面统一设计常量（批一收口，C 组再收口）：字号 6 档、圆角 3 档+胶囊、
+ * 图标 3 档、描边 1dp、描边/分隔线透明度阶梯 [AppAlpha]。
+ * 调用点一律吸附到这里，不再各写零头数值；没有引用的 token 直接删，不留别名层。
  * 播放器 OSD / 字幕 / 弹幕有各自独立字号设置，不走 [AppType] 阶梯，
  * 只共用等宽数字开关（见 [tabularFontFeature]）。
  */
@@ -34,24 +35,19 @@ object AppType {
     val TitleLetterSpacing = 0.2.sp
 }
 
+/**
+ * 圆角阶梯。跟随语义（C 组定版）：
+ * - 卡片/海报/底栏/设置分组：经 themedShape 按「卡片圆角」档缩放；
+ * - 居中弹窗/底部弹层/播放器面板：固定 [Lg]=20dp，不缩放（圆润档 ×1.5 会到 30dp，
+ *   28dp 已实测整块发笨），走 Theme.kt 的 dialogShape/dialogTopShape；
+ * - chip：圆角由 [AppChipGeometry] 按视觉高推导，不缩放；
+ * - 按钮：胶囊 [Pill]（M3 Button 默认 CircleShape 同理），不缩放。
+ */
 object AppRadius {
     val Sm = 8.dp
     val Md = 14.dp
     val Lg = 20.dp
-    /** M3 extra-large：居中弹窗、底部弹层顶部 */
-    val Xl = 28.dp
     val Pill = 999.dp
-}
-
-object AppSpace {
-    val Xs = 4.dp
-    val Sm = 8.dp
-    val Md = 12.dp
-    /** 页面左右边距（搜索结果网格 12dp 是既有特例，保留） */
-    val Page = 16.dp
-    val Lg = 20.dp
-    val Xl = 24.dp
-    val Xxl = 32.dp
 }
 
 object AppIcon {
@@ -60,13 +56,44 @@ object AppIcon {
     val Lg = 26.dp
 }
 
-/** 描边统一 1dp；分隔线同为 1dp，透明度统一走这里 */
+/** 描边统一 1dp；分隔线同为 1dp */
 val AppStroke = 1.dp
-/** M3 分隔线只作弱分层，不抢内容：outlineVariant 再压到 0.38 */
-const val AppDividerAlpha = 0.38f
 
-/** 选中态统一：主色浅底透明度（16%~22% 取 18%），描边主色 1dp，字重 SemiBold */
-const val AppSelectedAlpha = 0.18f
+/**
+ * 描边/分隔线透明度阶梯（C 组）：原字面量 0.1/0.14/0.15、0.28/0.3/0.35、
+ * 0.45、0.5/0.55/0.6/0.7 四簇吸附到四档，调用点只选档、不再写零头。
+ * 基色不同不可混档：[Divider] 是 outlineVariant 基，[DividerOnSurface] 是
+ * onSurface 基（白卡上 outlineVariant×0.38 几乎看不见，设置分隔线走后者）。
+ * 选中环/错误/强调色描边是语义色，不走本阶梯。
+ */
+object AppAlpha {
+    /** 弱描边：玻璃面/图片边一圈若有若无的线 */
+    const val BorderFaint = 0.12f
+    /** 常规描边：卡片/输入框/未选中项 */
+    const val BorderSubtle = 0.32f
+    /** 明确描边：分组卡/弹窗内卡片 */
+    const val Border = 0.45f
+    /** 强描边：可点选框/未选中但需看清边界 */
+    const val BorderStrong = 0.58f
+    /** 分隔线（outlineVariant 基）：只作弱分层，不抢内容 */
+    const val Divider = 0.38f
+    /** 分隔线（onSurface 基）：设置组内分隔线 */
+    const val DividerOnSurface = 0.09f
+    /** 底弹层拖拽柄（onSurfaceVariant/白 基） */
+    const val Handle = 0.30f
+    /** 选中态主色浅底（16%~22% 取 18%），描边主色 1dp，字重 SemiBold */
+    const val Selected = 0.18f
+}
+
+/** 旧名保留为阶梯别名（引用面大，不为改名 churn）；新代码直接用 [AppAlpha] */
+const val AppDividerAlpha = AppAlpha.Divider
+const val AppSelectedAlpha = AppAlpha.Selected
+
+/** 底弹层拖拽柄统一度量：AppBottomSheet 与播放器面板共用，不再 32/40 两套 */
+object AppSheetHandle {
+    val Width = 32.dp
+    val Height = 4.dp
+}
 
 /** 徽标/角标统一度量：高 20dp、胶囊圆角、11sp、横向内边距 8dp */
 object AppBadge {
@@ -79,7 +106,7 @@ object AppBadge {
  * 首页分类/筛选 chip 共用一套几何，避免各处各写一份漂移。
  * 视觉高与行间距可在主题与外观 → 字号与间距里调（默认视觉高 32dp、
  * 行间距 6dp，行高即触摸高 = 38dp，透明外层上下各含一半行间距）；
- * 圆角随视觉高走（半高减 1dp，接近半圆但不满，长 chip 仍是圆角矩形）。
+ * 圆角随视觉高走（半高减 1dp，接近半圆但不满，长 chip 仍是圆角矩形），明确不随「卡片圆角」档缩放。
  * 分类栏/筛选行/展开弹窗/全部分类弹窗/站源标签/设置预览共用这一套，
  * 预览用真 chip 组件，改数值当场可见。超长分类/筛选项按
  * [AppChip.MaxWidth] 截断，不占满整行。
@@ -106,17 +133,8 @@ fun appChipGeometry(): AppChipGeometry = with(LocalThemeConfig.current) {
     AppChipGeometry(height = chipHeightDp.dp, rowGap = chipRowGapDp.dp)
 }
 
-/** 卡片外观统一 token：海报卡/列表卡共用数值 */
-object AppCard {
-    val PosterRadius = AppRadius.Sm
-    val ListRadius = AppRadius.Md
-    const val BadgeAlpha = 0.54f
-    const val GradientAlpha = 0.87f
-    val TitleGap = AppSpace.Xs
-    val ListPadding = AppSpace.Md
-    val CompactPadding = AppSpace.Sm
-    val FavoriteColor = androidx.compose.ui.graphics.Color(0xFFFF4D6D)
-}
+/** 收藏红：详情页收藏图标专用（卡片 token 其余字段零引用已删，只留这一色） */
+val AppFavoriteColor = androidx.compose.ui.graphics.Color(0xFFFF4D6D)
 
 /** 宽屏断点统一档位 */
 object AppBreakpoint { const val Medium = 600; const val SettingsHub = 720; const val Expanded = 840; const val Large = 960; const val ExtraLarge = 1200 }

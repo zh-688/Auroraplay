@@ -1,6 +1,8 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+import com.github.tvbox.osc.mobile.ui.theme.AppSheetHandle
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -245,6 +247,8 @@ internal fun PlayerPanel(
                 .imePadding(),
         ) {
           MaterialTheme(
+            // 只换配色：shapes 透传外层，否则内层 M3 组件回默认圆角阶梯
+            shapes = MaterialTheme.shapes,
             colorScheme = darkColorScheme(
                 primary = PlayerGlassSelected,
                 onPrimary = Color(0xFF2A1D08),
@@ -272,9 +276,9 @@ internal fun PlayerPanel(
                     Modifier
                         .align(Alignment.CenterHorizontally)
                         .padding(top = 10.dp)
-                        .size(width = 40.dp, height = 4.dp)
+                        .size(width = AppSheetHandle.Width, height = AppSheetHandle.Height)
                         .clip(RoundedCornerShape(AppRadius.Pill))
-                        .background(Color.White.copy(alpha = 0.3f)),
+                        .background(Color.White.copy(alpha = AppAlpha.Handle)),
                 )
             }
             if ((title != null || headerActions != null) && !(hideTitle && onBack == null && headerActions == null)) {
@@ -488,7 +492,7 @@ internal fun PanelSection(title: String, compact: Boolean = false) {
     )
 }
 
-/** 小胶囊开关 */
+/** 小胶囊开关：几何/字号/选中态与设置选项共用 AppChoiceChip */
 @Composable
 internal fun PanelChip(
     label: String,
@@ -496,26 +500,13 @@ internal fun PanelChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        modifier
-            .clip(RoundedCornerShape(AppRadius.Pill))
-            .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
-            .border(
-                1.dp,
-                if (selected) scheme.primary.copy(alpha = 0.5f) else scheme.outlineVariant.copy(alpha = 0.6f),
-                RoundedCornerShape(AppRadius.Pill),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-    ) {
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            color = if (selected) scheme.primary else scheme.onSurfaceVariant,
-        )
-    }
+    com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        tonal = true,
+    )
 }
 
 /** 面板里的键值信息行 */

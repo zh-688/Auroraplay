@@ -218,93 +218,13 @@ fun FilterBar(
 
 @Composable
 internal fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val chip = appChipGeometry()
-    val shape = RoundedCornerShape(chip.radius)
-    val isLight = scheme.surface.luminance() > 0.5f
-    // 壁纸下走半透明果冻底+描边（同 CategoryBar 分类 chip）：浅色主题壁纸下
-    // 原来 unselected 底是全透明，只剩描边浮在壁纸上，与分类 chip 不一致
-    val wallpaper by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state
-        .collectAsStateWithLifecycle()
-    val hasWallpaper = wallpaper.isActive
-    val useLightText = wallpaper.useLightText
-    val jellyBg = when {
-        hasWallpaper && selected ->
-            if (useLightText) Color.White.copy(alpha = 0.38f) else Color.Black.copy(alpha = 0.35f)
-        hasWallpaper ->
-            if (useLightText) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.12f)
-        selected -> scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha)
-        else -> Color.White.copy(alpha = 0.12f)
-    }
-    val jellyBorder = when {
-        hasWallpaper && selected ->
-            if (useLightText) Color.White.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.45f)
-        hasWallpaper ->
-            if (useLightText) Color.White.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.35f)
-        selected -> scheme.primary.copy(alpha = 0.55f)
-        else -> Color.White.copy(alpha = 0.32f)
-    }
-    val topLight = Color.White.copy(alpha = if (selected) 0.32f else 0.2f)
-    val textColor = when {
-        hasWallpaper && selected -> if (useLightText) Color.Black.copy(alpha = 0.87f) else Color.White
-        hasWallpaper -> wallpaper.textColor()
-        selected -> scheme.onPrimaryContainer
-        else -> scheme.onSurface
-    }
-    // 外层即行高承接触摸，内层是看得见的 chip（与分类 chip 共用一套几何）。
-    // 内层必须 contentAlignment=Center：原来整块 Box 没设居中（默认左上），
-    // 文字就贴顶、下面空一大块。
-    Box(
-        Modifier
-            .height(chip.touchHeight)
-            .clip(shape)
-            .pressClickable { onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .height(chip.height)
-                .widthIn(max = AppChip.MaxWidth)
-                .clip(shape)
-                .then(
-                    if (!hasWallpaper && isLight) {
-                        Modifier.background(if (selected) scheme.primaryContainer else scheme.surface)
-                    } else {
-                        Modifier.background(
-                            Brush.linearGradient(
-                                colorStops = arrayOf(0f to topLight, 0.7f to jellyBg),
-                                start = Offset.Zero,
-                                end = Offset.Infinite,
-                            ),
-                        )
-                    },
-                )
-                .border(
-                    width = com.github.tvbox.osc.mobile.ui.theme.AppStroke,
-                    color = if (!hasWallpaper && isLight) {
-                        if (selected) scheme.primary else scheme.outlineVariant
-                    } else {
-                        jellyBorder
-                    },
-                    shape = shape,
-                )
-                .padding(horizontal = AppChip.HorizontalPadding),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = name,
-                fontSize = AppType.BodySmall,
-                style = androidx.compose.ui.text.TextStyle(
-                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-                ),
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = textColor,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+    // 玻璃芯片本体与分类行共用 AppGlassChip，筛选层级用 BodySmall 字号
+    com.github.tvbox.osc.mobile.ui.component.AppGlassChip(
+        name = name,
+        selected = selected,
+        onClick = onClick,
+        fontSize = AppType.BodySmall,
+    )
 }
 
 /** 单个筛选组的弹窗：流式排列，点中即选中并关闭 */
@@ -369,44 +289,12 @@ private fun FilterOptionCell(
     width: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val chip = appChipGeometry()
-    // 与首页筛选 chip 同一套几何：外层行高触摸、内层视觉框
-    Box(
-        Modifier
-            .width(width)
-            .height(chip.touchHeight)
-            .clip(RoundedCornerShape(chip.radius))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(chip.height)
-                .clip(RoundedCornerShape(chip.radius))
-                .background(if (selected) scheme.primaryContainer else wallpaperSurface(scheme.surface))
-                .border(
-                    width = if (selected) 1.5.dp else 1.dp,
-                    color = if (selected) scheme.primary else scheme.outlineVariant,
-                    shape = RoundedCornerShape(chip.radius),
-                )
-                .padding(horizontal = AppChip.HorizontalPadding),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = option.name,
-                fontSize = AppType.BodySmall,
-                // 与首页 chip 一致裁掉字体上下边距，文字上下留白不比首页多一截
-                style = androidx.compose.ui.text.TextStyle(
-                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-                ),
-                color = if (selected) scheme.primary else scheme.onSurface,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+    // 与分类展开/站源标签共用 AppChoiceChip：同一几何、字号与选中态
+    com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+        label = option.name,
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier.width(width),
+        fillWidth = true,
+    )
 }

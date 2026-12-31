@@ -91,45 +91,14 @@ private fun CategoryCell(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val chip = appChipGeometry()
-    // 与首页分类 chip 同一套几何：外层至少行高触摸、内层至少视觉高；
-    // 长分类名两行时内层随文字长高，不截断成一行
-    Box(
-        modifier
-            .width(width)
-            .heightIn(min = chip.touchHeight)
-            .clip(RoundedCornerShape(chip.radius))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = chip.height)
-                .clip(RoundedCornerShape(chip.radius))
-                .background(if (selected) scheme.primaryContainer else scheme.surface)
-                .border(
-                    width = if (selected) 1.5.dp else 1.dp,
-                    color = if (selected) scheme.primary else scheme.outlineVariant,
-                    shape = RoundedCornerShape(chip.radius),
-                )
-                .padding(horizontal = AppChip.HorizontalPadding, vertical = 4.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = item.name,
-                fontSize = AppType.Body,
-                // 与首页 chip 一致裁掉字体上下边距，文字上下留白不比首页多一截
-                style = androidx.compose.ui.text.TextStyle(
-                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-                ),
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) scheme.primary else scheme.onSurface,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+    // 与筛选展开/站源标签共用 AppChoiceChip；长分类名两行不截断成一行，
+    // 内层随文字长高（heightIn min 视觉高）
+    com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+        label = item.name,
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier.width(width),
+        fillWidth = true,
+        maxLines = 2,
+    )
 }

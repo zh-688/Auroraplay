@@ -80,7 +80,6 @@ fun ColorPickerDialog(
         AppAlertDialog(
             visible = visible,
             onDismissRequest = onDismiss,
-            containerColor = scheme.surface,
             title = { Text(title, color = scheme.onSurface) },
             text = {
                 Column {

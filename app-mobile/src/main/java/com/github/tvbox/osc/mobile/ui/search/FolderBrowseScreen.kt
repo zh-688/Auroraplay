@@ -24,12 +24,12 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,10 +92,14 @@ fun FolderBrowseScreen(
             }
 
             state.message.isNotEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(state.message, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant)
-                    TextButton(onClick = onRetry) { Text("重试") }
-                }
+                com.github.tvbox.osc.mobile.ui.EmptyState(
+                    icon = Icons.Rounded.ErrorOutline,
+                    title = "加载失败",
+                    message = state.message,
+                    error = true,
+                    primaryActionLabel = "重试",
+                    onPrimaryAction = onRetry,
+                )
             }
 
             else -> FolderGrid(state, onLoadMore = onLoadMore, onOpenItem = onOpenItem, onItemLongPress = onItemLongPress)

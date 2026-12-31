@@ -74,7 +74,6 @@ internal fun LogvarSourceManager(onChanged: () -> Unit = {}) {
     AppAlertDialog(
         visible = editorOpen,
         onDismissRequest = { editorOpen = false },
-        containerColor = MaterialTheme.colorScheme.surface,
         title = { Text(if (original == null) "添加 LogVar 地址" else "编辑 LogVar 地址") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -115,7 +114,6 @@ internal fun LogvarSourceManageDialog(visible: Boolean, onChanged: () -> Unit, o
     AppAlertDialog(
         visible = visible,
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
         title = { Text("LogVar 弹幕接口管理") },
         text = {
             Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {

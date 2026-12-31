@@ -246,7 +246,6 @@ internal fun StoragePermissionDialog(
         AppAlertDialog(
             visible = visible,
             onDismissRequest = onDismiss,
-            containerColor = dialogScheme.surface,
             title = { Text("需要文件访问权限", color = dialogScheme.onSurface) },
             text = { Text(prompt.message, color = dialogScheme.onSurfaceVariant) },
             confirmButton = {

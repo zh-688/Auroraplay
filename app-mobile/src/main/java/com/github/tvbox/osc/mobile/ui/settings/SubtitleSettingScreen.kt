@@ -151,11 +151,13 @@ private fun SubtitlePreview() {
         2 -> Color(0xFFFFB6C1)
         else -> Color.White
     }
-    // 预览字号封顶，免得 72 档把预览框撑爆；相对大小仍随滑条变化
+    // 预览字号封顶 40，免得 72 档把预览框撑爆；超过封顶时在预览里明说，
+    // 不让 40~72 档看起来毫无变化、误以为滑条没生效
+    val capped = SubtitlePrefs.size > 40
     val mainSp = SubtitlePrefs.size.coerceIn(12, 40).sp
     Column(Modifier.fillMaxWidth()) {
         Text(
-            "实时预览",
+            if (capped) "实时预览 · 字号 ${SubtitlePrefs.size}（预览封顶 40 显示）" else "实时预览",
             fontSize = AppType.Caption,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
@@ -168,6 +170,14 @@ private fun SubtitlePreview() {
                 .background(Brush.linearGradient(listOf(Color(0xFF2B3A55), Color(0xFF1A1F2B), Color(0xFF3B2B3F)))),
             contentAlignment = Alignment.BottomCenter,
         ) {
+            if (capped) {
+                com.github.tvbox.osc.mobile.ui.component.AppBadge(
+                    text = "实际 ${SubtitlePrefs.size} · 预览 40",
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                    background = Color.Black.copy(alpha = 0.54f),
+                    foreground = Color.White,
+                )
+            }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(

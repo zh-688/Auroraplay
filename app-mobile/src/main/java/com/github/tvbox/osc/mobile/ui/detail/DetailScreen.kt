@@ -88,6 +88,7 @@ import com.github.tvbox.osc.mobile.ui.player.rememberSelectionRowState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Subject
@@ -105,7 +106,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -168,6 +168,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
 import com.github.tvbox.osc.mobile.ui.wallpaper.secondaryTextColor
 import com.github.tvbox.osc.mobile.ui.theme.isDarkTone
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.FlowRow
 import com.github.tvbox.osc.mobile.ui.wallpaper.LocalWallpaperBaseScheme
@@ -617,6 +618,7 @@ fun DetailScreen(
 
             androidx.compose.material3.MaterialTheme(
                 colorScheme = if (immersive) ImmersiveColorScheme else scheme,
+                shapes = androidx.compose.material3.MaterialTheme.shapes,
             ) {
                 // 可读文字主题：正文使用白色 94% 不透明度
                 // 裸 Text/Icon 读 LocalContentColor（默认黑）而不是 colorScheme，
@@ -652,16 +654,18 @@ fun DetailScreen(
                         }
                     }
 
-                    LoadPhase.Error -> Column(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    LoadPhase.Error -> Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(state.message.ifBlank { "加载失败" }, color = scheme.onSurfaceVariant)
-                        Spacer(Modifier.height(12.dp))
-                        TextButton(onClick = onRetry) { Text("重试") }
+                        com.github.tvbox.osc.mobile.ui.EmptyState(
+                            icon = Icons.Rounded.ErrorOutline,
+                            title = "加载失败",
+                            message = state.message.ifBlank { null },
+                            error = true,
+                            primaryActionLabel = "重试",
+                            onPrimaryAction = onRetry,
+                        )
                     }
 
                     else -> Box(
@@ -1255,7 +1259,7 @@ private fun DetailTabRow(
                                     if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                     contentDescription = if (isFavorite) "取消收藏" else "收藏",
                                     tint = if (isFavorite) {
-                                        com.github.tvbox.osc.mobile.ui.theme.AppCard.FavoriteColor
+                                        com.github.tvbox.osc.mobile.ui.theme.AppFavoriteColor
                                     } else {
                                         scheme.onSurfaceVariant
                                     },
@@ -1393,7 +1397,7 @@ private fun IntroCard(
             .background(if (immersiveCard) Color.Transparent else scheme.surfaceContainerHighest.copy(alpha = 0.9f))
             .then(
                 if (immersiveCard) Modifier
-                else Modifier.border(AppStroke, scheme.outlineVariant.copy(alpha = 0.28f), shape),
+                else Modifier.border(AppStroke, scheme.outlineVariant.copy(alpha = AppAlpha.BorderSubtle), shape),
             ),
     ) {
         if (posterUrl != null && !immersiveCard) {
@@ -1859,7 +1863,7 @@ private fun SourceSelector(
                         .border(
                             width = AppStroke,
                             color = if (isSelected) scheme.primary
-                            else scheme.outlineVariant.copy(alpha = 0.55f),
+                            else scheme.outlineVariant.copy(alpha = AppAlpha.BorderStrong),
                             shape = RoundedCornerShape(AppRadius.Md),
                         )
                         .pressClickable { onSelect(index) }
@@ -1922,7 +1926,7 @@ private fun QualitySelector(
                         .border(
                             width = com.github.tvbox.osc.mobile.ui.theme.AppStroke,
                             color = if (isSelected) scheme.primary
-                            else scheme.outlineVariant.copy(alpha = 0.55f),
+                            else scheme.outlineVariant.copy(alpha = AppAlpha.BorderStrong),
                             shape = RoundedCornerShape(AppRadius.Md),
                         )
                         .pressClickable { onSelect(index) }

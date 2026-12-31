@@ -9,6 +9,7 @@ import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 
 import com.github.tvbox.osc.mobile.ui.theme.AppDividerAlpha
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.AppToast
@@ -279,7 +280,6 @@ fun LogSettingScreen(onBack: () -> Unit) {
         AppAlertDialog(
             visible = confirmClearAll,
             onDismissRequest = { confirmClearAll = false },
-            containerColor = MaterialTheme.colorScheme.surface,
             title = { Text("清空全部日志？") },
             text = { Text("崩溃日志和运行日志都会被删除，且无法恢复。", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
@@ -298,7 +298,6 @@ fun LogSettingScreen(onBack: () -> Unit) {
         AppAlertDialog(
             visible = confirmDeleteSelected,
             onDismissRequest = { confirmDeleteSelected = false },
-            containerColor = MaterialTheme.colorScheme.surface,
             title = { Text("删除这份日志？") },
             text = { Text("删除后无法恢复，分享前请确认是否还需要它。", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
@@ -811,7 +810,7 @@ private fun RuntimeEntryRow(entry: RuntimeEntry, query: String) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(AppRadius.Md))
             .background(scheme.onSurface.copy(alpha = 0.035f))
-            .border(AppStroke, scheme.outlineVariant.copy(alpha = 0.3f), RoundedCornerShape(AppRadius.Md))
+            .border(AppStroke, scheme.outlineVariant.copy(alpha = AppAlpha.BorderSubtle), RoundedCornerShape(AppRadius.Md))
             .padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

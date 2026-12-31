@@ -16,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -169,7 +168,6 @@ fun rememberLocalConfigActions(title: String, onPicked: (api: String, name: Stri
                     pending = null
                     cleanup.launch { runCatching { importer.discard(imported.root) } }
                 },
-                containerColor = MaterialTheme.colorScheme.surface,
                 title = { Text("选择配置文件") },
                 text = {
                     Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
@@ -199,7 +197,6 @@ fun rememberLocalConfigActions(title: String, onPicked: (api: String, name: Stri
             AppAlertDialog(
                 visible = error != null,
                 onDismissRequest = { error = null },
-                containerColor = MaterialTheme.colorScheme.surface,
                 title = { Text(if (needsFolder) "请选择完整配置文件夹" else "无法读取配置") },
                 text = { Text(failure.message ?: "文件不可读，请重新选择") },
                 confirmButton = {

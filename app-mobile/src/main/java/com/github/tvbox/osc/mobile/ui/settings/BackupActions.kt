@@ -2,6 +2,7 @@ package com.github.tvbox.osc.mobile.ui.settings
 
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import android.app.Application
@@ -469,7 +470,7 @@ private fun BackupCategoryPicker(
                         when {
                             checked -> accent
                             settingsOnWallpaper() -> settingsBorder()
-                            else -> scheme.outlineVariant.copy(alpha = 0.55f)
+                            else -> scheme.outlineVariant.copy(alpha = AppAlpha.BorderStrong)
                         },
                         shape,
                     )

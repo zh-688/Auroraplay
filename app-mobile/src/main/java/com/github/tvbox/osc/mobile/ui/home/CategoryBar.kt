@@ -241,111 +241,13 @@ internal fun ChipRowPlateSegment(
 
 @Composable
 internal fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    // 壁纸模式：分类 chip 使用半透明玻璃样式
-    val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
-    val hasWallpaper = wallpaper.isActive
-    val chip = appChipGeometry()
-    val shape = RoundedCornerShape(chip.radius)
-    val isLight = scheme.surface.luminance() > 0.5f
-    val useLightText = wallpaper.useLightText
-    // 壁纸下选中 chip 反色（浅字模式=白玻璃黑字，深字模式=黑玻璃白字），未选中随文字模式
-    val jellyBgTarget = when {
-        hasWallpaper && selected ->
-            if (useLightText) Color.White.copy(alpha = 0.38f) else Color.Black.copy(alpha = 0.35f)
-        hasWallpaper ->
-            if (useLightText) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.12f)
-        selected -> scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha)
-        else -> Color.White.copy(alpha = 0.12f)
-    }
-    val jellyBorderTarget = when {
-        hasWallpaper && selected ->
-            if (useLightText) Color.White.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.45f)
-        hasWallpaper ->
-            if (useLightText) Color.White.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.35f)
-        selected -> scheme.primary.copy(alpha = 0.75f)
-        else -> Color.White.copy(alpha = 0.35f)
-    }
-    val topLightTarget = Color.White.copy(alpha = if (selected) 0.28f else 0.22f)
-    val textColorTarget = when {
-        hasWallpaper && selected -> if (useLightText) Color.Black.copy(alpha = 0.87f) else Color.White
-        hasWallpaper -> wallpaper.textColor()
-        selected -> scheme.onPrimaryContainer
-        else -> scheme.onSurface
-    }
-    // 选中态颜色过渡，不硬切
-    val jellyBg by animateColorAsState(jellyBgTarget, AppMotion.microSpec(), label = "chipBg")
-    val jellyBorder by animateColorAsState(jellyBorderTarget, AppMotion.microSpec(), label = "chipBorder")
-    val topLight by animateColorAsState(topLightTarget, AppMotion.microSpec(), label = "chipLight")
-    val textColor by animateColorAsState(textColorTarget, AppMotion.microSpec(), label = "chipText")
-    val lightBg by animateColorAsState(
-        if (selected) scheme.primaryContainer else scheme.surface, AppMotion.microSpec(), label = "chipLightBg",
+    // 玻璃芯片本体与筛选行共用 AppGlassChip，分类层级高一档用 Title 字号
+    com.github.tvbox.osc.mobile.ui.component.AppGlassChip(
+        name = name,
+        selected = selected,
+        onClick = onClick,
+        fontSize = AppType.Title,
     )
-    val lightBorder by animateColorAsState(
-        if (selected) scheme.primary else scheme.outlineVariant, AppMotion.microSpec(), label = "chipLightBorder",
-    )
-    // 壁纸白字加轻阴影：浅色区域也清晰；仅白字时加
-    val whiteTextShadow = hasWallpaper && (useLightText != selected)
-    // 外层即行高承接触摸，内层是看得见的 chip（与筛选 chip 共用一套几何）
-    Box(
-        Modifier
-            .height(chip.touchHeight)
-            .clip(shape)
-            .pressClickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .height(chip.height)
-                .widthIn(max = AppChip.MaxWidth)
-                .clip(shape)
-                .then(
-                    if (!hasWallpaper && isLight) {
-                        Modifier.background(lightBg)
-                    } else {
-                        Modifier.background(
-                            Brush.linearGradient(
-                                colorStops = arrayOf(0f to topLight, 0.7f to jellyBg),
-                                start = Offset.Zero,
-                                end = Offset.Infinite,
-                            ),
-                        )
-                    },
-                )
-                .border(
-                    width = com.github.tvbox.osc.mobile.ui.theme.AppStroke,
-                    color = if (!hasWallpaper && isLight) {
-                        lightBorder
-                    } else {
-                        jellyBorder
-                    },
-                    shape = shape,
-                )
-                .padding(horizontal = AppChip.HorizontalPadding),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = name,
-                fontSize = AppType.Title,
-                // 裁掉 CJK 字体上下边距，使文字视觉大小与右侧 20dp 图标协调
-                style = androidx.compose.ui.text.TextStyle(
-                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-                    shadow = if (whiteTextShadow) {
-                        androidx.compose.ui.graphics.Shadow(
-                            color = Color.Black.copy(alpha = 0.26f),
-                            blurRadius = 1.5f,
-                            offset = Offset(0f, 0.5f),
-                        )
-                    } else null,
-                ),
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = textColor,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
 }
 
 fun styleIcon(style: ListDisplayStyle): ImageVector = when (style) {

@@ -11,6 +11,12 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -19,6 +25,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -41,7 +48,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -245,43 +251,49 @@ fun DanmakuColorModeRow(state: DanmakuStyleState, modifier: Modifier = Modifier)
 
 @Composable
 private fun ModeCell(label: String, selected: Boolean, swatch: Brush, modifier: Modifier, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val accent = com.github.tvbox.osc.mobile.ui.settings.settingsAccent()
-    val shape = RoundedCornerShape(AppRadius.Sm)
-    Row(
-        modifier
-            .clip(shape)
-            .background(if (selected) accent.copy(alpha = 0.12f) else com.github.tvbox.osc.mobile.ui.settings.settingsIdleFill())
-            .border(1.dp, if (selected) accent.copy(alpha = 0.6f) else scheme.outlineVariant.copy(alpha = 0.6f), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Box(
-            Modifier
-                .size(14.dp)
-                .clip(CircleShape)
-                .background(swatch)
-                .border(0.8.dp, Color.Black.copy(alpha = 0.25f), CircleShape),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            label,
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) accent else scheme.onSurfaceVariant,
-            maxLines = 1,
-        )
-    }
+    com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        fillWidth = true,
+        tonal = true,
+        accent = com.github.tvbox.osc.mobile.ui.settings.settingsAccent(),
+        leading = {
+            Box(
+                Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(swatch)
+                    .border(0.8.dp, Color.Black.copy(alpha = 0.25f), CircleShape),
+            )
+        },
+    )
 }
 
 /**
- * 实时预览：深色画面上按当前配色/字体/描边画几条示例弹幕，
- * 配色规则与播放器一致（同一套种子 → 同一条弹幕颜色不变）。
+ * 实时预览：深色画面上按当前配色/字体/描边画示例弹幕，配色规则与播放器
+ * 一致（同一套种子 → 同一条弹幕颜色不变）。
+ *
+ * 几何与逐帧引擎同公式，不再近似：字号 px = 25 × max(1, density-0.6) ×
+ * 字号倍率（FrameSpriteRecorder），描边宽是原始 px 不乘 density、阴影
+ * 半径描边+1.5（FrameConfig/Recorder），轨道高 = 该字号字体行高、步距
+ * 再加边距 margin，行数 = min(设置行数, 预览高能放下的轨道数)
+ * （FrameLanes.configure）。速度按引擎滚动时长公式
+ * base=3800×宽/682 夹 4000~9000ms 再乘速度系数（系数越大越慢，
+ * 与引擎一致）平移示例弹幕；全局动效关时静止。拖动中的行数/字号/
+ * 速度/不透明度/描边由调用方传入实时值，不读未落盘的 DanmuHelper。
  */
 @Composable
-fun DanmakuStylePreview(state: DanmakuStyleState, stroke: Float = DanmuHelper.getStroke().toFloat(), modifier: Modifier = Modifier) {
+fun DanmakuStylePreview(
+    state: DanmakuStyleState,
+    lines: Int = DanmuHelper.getMaxLine(),
+    scale: Float = DanmuHelper.getSizeScale(),
+    speed: Float = DanmuHelper.getSpeed(),
+    alpha: Float = DanmuHelper.getAlpha(),
+    stroke: Float = DanmuHelper.getStroke().toFloat(),
+    modifier: Modifier = Modifier,
+) {
     val density = LocalDensity.current
     val typeface = remember(state.font, state.bold) {
         DanmuStyle.loadTypeface(state.font, state.bold) ?: Typeface.DEFAULT
@@ -297,75 +309,113 @@ fun DanmakuStylePreview(state: DanmakuStyleState, stroke: Float = DanmuHelper.ge
         )
     }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
-    Canvas(
+    val motionOff = com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig.current.motion ==
+        com.github.tvbox.osc.mobile.ui.theme.MotionSpeed.OFF
+    BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(124.dp)
             .clip(RoundedCornerShape(AppRadius.Md))
             .background(Brush.linearGradient(listOf(Color(0xFF2B3A55), Color(0xFF1A1F2B), Color(0xFF3B2B3F)))),
     ) {
-        val canvas = drawContext.canvas.nativeCanvas
-        val textSize = with(density) { 16.sp.toPx() } * DanmuHelper.getSizeScale().coerceIn(0.5f, 2f)
-        val alpha = (DanmuHelper.getAlpha().coerceIn(0f, 1f) * 255).toInt()
-        val effectOn = DanmuHelper.isEffectEnabled()
-        val effectStep = DanmuHelper.getEffectStep().coerceAtLeast(1)
-        val lineHeight = textSize * 1.55f
-        paint.typeface = typeface
-        paint.textSize = textSize
-        samples.forEachIndexed { index, (text, original, xFraction) ->
-            val x = size.width * xFraction
-            val y = lineHeight * (index / 2 + 1) - (lineHeight - textSize) / 2 + 4f
-            val width = paint.measureText(text)
-            val seed = DanmuStyle.seedOf(index, text)
-            // 特效开启时每 effectStep 条画真实特效底板，文字随底板内偏移
-            val textX = if (effectOn && index % effectStep == 0) {
-                val tp = android.text.TextPaint(paint)
-                com.github.tvbox.osc.player.danmu.DanmuEffect.drawPreview(
-                    canvas, tp, index, x, y - textSize, width, textSize, alpha,
-                )
-                x + com.github.tvbox.osc.player.danmu.DanmuEffect.previewTextLeft(paint, textSize, index)
-            } else x
-            val recolor = state.recolors(original)
-            val fill: Int
-            var gradient: IntArray? = null
-            when {
-                !recolor -> fill = original
-                state.colorMode == DanmuStyle.COLOR_GRADIENT -> {
-                    gradient = state.gradients[seed % state.gradients.size].toIntArray()
-                    fill = gradient.mixColor()
+        val widthPx = with(density) { maxWidth.toPx() }
+        // 引擎滚动时长：base 随宽度、夹 4~9 秒，再乘速度系数
+        val speedFactor = speed.takeIf { it.isFinite() && it > 0.05f } ?: 1f
+        val durationMs = ((3800f * widthPx / 682f).coerceIn(4000f, 9000f) * speedFactor)
+            .toInt().coerceAtLeast(1)
+        val transition = rememberInfiniteTransition(label = "danmakuPreview")
+        val phase by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = durationMs, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "danmakuPreviewPhase",
+        )
+        val shift = if (motionOff) 0f else phase
+        Canvas(Modifier.fillMaxWidth().height(124.dp)) {
+            val canvas = drawContext.canvas.nativeCanvas
+            // 引擎字号公式：默认 25 × max(1, density-0.6) × 字号倍率（px）
+            val sizeScale = scale.takeIf { it.isFinite() && it > 0.05f } ?: 1f
+            val textSize = 25f * maxOf(1f, density.density - 0.6f) * sizeScale
+            val alphaInt = (alpha.coerceIn(0f, 1f) * 255).toInt()
+            val effectOn = DanmuHelper.isEffectEnabled()
+            val effectStep = DanmuHelper.getEffectStep().coerceAtLeast(1)
+            paint.typeface = typeface
+            paint.textSize = textSize
+            // 轨道：行高取字体 metrics（同 baseLineHeight），步距加边距
+            val metrics = paint.fontMetrics
+            val laneHeight = metrics.descent - metrics.ascent + metrics.leading
+            val margin = DanmuHelper.getMargin().coerceAtLeast(0).toFloat()
+            val stride = laneHeight + margin
+            val fit = ((size.height + margin) / stride).toInt()
+            val rows = lines.coerceIn(1, 64).coerceAtMost(maxOf(1, fit))
+            // 每行两条，行数不够时只画放得下的行，多了循环示例补满
+            repeat(rows * 2) { index ->
+                val (text, original, xFraction) = samples[index % samples.size]
+                val row = index / 2
+                val width = paint.measureText(text)
+                // 按引擎速度平移：一个时长内走完预览宽，移出左边的从右边绕回
+                val travelled = shift * (size.width + width)
+                var x = size.width * xFraction - travelled
+                if (x < -width) x += size.width + width + size.width * 0.2f
+                // 轨道内居中（同 FrameLanes.topOf），基线 = 轨道顶 - ascent
+                val top = row * stride + (laneHeight - (metrics.descent - metrics.ascent)) / 2f
+                val y = top - metrics.ascent
+                val seed = DanmuStyle.seedOf(index, text)
+                // 特效开启时每 effectStep 条画真实特效底板，文字随底板内偏移
+                val textX = if (effectOn && index % effectStep == 0) {
+                    val tp = android.text.TextPaint(paint)
+                    com.github.tvbox.osc.player.danmu.DanmuEffect.drawPreview(
+                        canvas, tp, index, x, y - textSize, width, textSize, alphaInt,
+                    )
+                    x + com.github.tvbox.osc.player.danmu.DanmuEffect.previewTextLeft(paint, textSize, index)
+                } else x
+                val recolor = state.recolors(original)
+                val fill: Int
+                var gradient: IntArray? = null
+                when {
+                    !recolor -> fill = original
+                    state.colorMode == DanmuStyle.COLOR_GRADIENT -> {
+                        gradient = state.gradients[seed % state.gradients.size].toIntArray()
+                        fill = gradient.mixColor()
+                    }
+                    else -> fill = state.colors[seed % state.colors.size]
                 }
-                else -> fill = state.colors[seed % state.colors.size]
-            }
-            val outline = if (DanmuStyle.isLight(fill)) android.graphics.Color.BLACK else android.graphics.Color.WHITE
-            if (stroke > 0 && state.strokeStyle == DanmuStyle.STROKE_OUTLINE) {
-                paint.shader = null
-                paint.clearShadowLayer()
-                paint.style = Paint.Style.FILL_AND_STROKE
-                paint.strokeWidth = stroke * density.density * 0.75f
-                paint.color = outline
-                paint.alpha = alpha
-                canvas.drawText(text, textX, y, paint)
-            }
-            paint.style = Paint.Style.FILL
-            if (stroke > 0 && state.strokeStyle == DanmuStyle.STROKE_SHADOW) {
-                paint.setShadowLayer(stroke + 1.5f, 0f, 0f, outline)
-            } else {
-                paint.clearShadowLayer()
-            }
-            paint.color = if (gradient != null) android.graphics.Color.WHITE else fill
-            paint.alpha = alpha
-            paint.shader = gradient?.let {
-                val stops = if (it.size >= 2) it else intArrayOf(it[0], it[0])
-                if (state.gradientDirection == DanmuStyle.GRADIENT_VERTICAL) {
-                    android.graphics.LinearGradient(textX, y + paint.ascent(), textX, y + paint.descent(), stops, null, android.graphics.Shader.TileMode.CLAMP)
+                val outline = if (DanmuStyle.isLight(fill)) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+                if (stroke > 0 && state.strokeStyle == DanmuStyle.STROKE_OUTLINE) {
+                    paint.shader = null
+                    paint.clearShadowLayer()
+                    paint.style = Paint.Style.FILL_AND_STROKE
+                    // 引擎描边宽是原始 px，不乘 density
+                    paint.strokeWidth = stroke
+                    paint.strokeJoin = Paint.Join.ROUND
+                    paint.color = outline
+                    paint.alpha = alphaInt
+                    canvas.drawText(text, textX, y, paint)
+                }
+                paint.style = Paint.Style.FILL
+                if (stroke > 0 && state.strokeStyle == DanmuStyle.STROKE_SHADOW) {
+                    paint.setShadowLayer(stroke + 1.5f, 0f, 0f, outline)
                 } else {
-                    android.graphics.LinearGradient(textX, y, textX + width, y, stops, null, android.graphics.Shader.TileMode.CLAMP)
+                    paint.clearShadowLayer()
                 }
+                paint.color = if (gradient != null) android.graphics.Color.WHITE else fill
+                paint.alpha = alphaInt
+                paint.shader = gradient?.let {
+                    val stops = if (it.size >= 2) it else intArrayOf(it[0], it[0])
+                    if (state.gradientDirection == DanmuStyle.GRADIENT_VERTICAL) {
+                        android.graphics.LinearGradient(textX, y + paint.ascent(), textX, y + paint.descent(), stops, null, android.graphics.Shader.TileMode.CLAMP)
+                    } else {
+                        android.graphics.LinearGradient(textX, y, textX + width, y, stops, null, android.graphics.Shader.TileMode.CLAMP)
+                    }
+                }
+                canvas.drawText(text, textX, y, paint)
+                paint.shader = null
             }
-            canvas.drawText(text, textX, y, paint)
-            paint.shader = null
+            paint.clearShadowLayer()
         }
-        paint.clearShadowLayer()
     }
 }
 
@@ -592,7 +642,6 @@ fun DanmakuStyleEditor(state: DanmakuStyleState, modifier: Modifier = Modifier, 
         AppAlertDialog(
             visible = deleteFont != null,
             onDismissRequest = { deleteFont = null },
-            containerColor = scheme.surface,
             title = { Text("删除字体", color = scheme.onSurface) },
             text = { Text("删除「${font.name}」？正在使用时会改回系统默认字体。", color = scheme.onSurfaceVariant) },
             confirmButton = {
@@ -653,7 +702,6 @@ private fun GradientEditorDialog(
         AppAlertDialog(
             visible = visible,
             onDismissRequest = onDismiss,
-            containerColor = scheme.surface,
             title = { Text(if (isNew) "添加渐变" else "编辑渐变", color = scheme.onSurface) },
             text = {
                 Column {
@@ -752,8 +800,8 @@ private fun GradientEditorDialog(
 private fun EditorTitle(text: String, hint: String? = null) {
     val scheme = MaterialTheme.colorScheme
     Spacer(Modifier.height(14.dp))
-    Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
-    if (hint != null) Text(hint, fontSize = 11.sp, color = scheme.onSurfaceVariant)
+    Text(text, fontSize = com.github.tvbox.osc.mobile.ui.theme.AppType.Body, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+    if (hint != null) Text(hint, fontSize = com.github.tvbox.osc.mobile.ui.theme.AppType.Caption, color = scheme.onSurfaceVariant)
     Spacer(Modifier.height(8.dp))
 }
 
@@ -765,48 +813,26 @@ private fun SwitchLine(
     onChange: (Boolean) -> Unit,
     enabled: Boolean = true,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(AppRadius.Sm))
-            .clickable(enabled = enabled) { onChange(!checked) }
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, color = if (enabled) scheme.onSurface else scheme.onSurface.copy(alpha = 0.4f))
-            Text(subtitle, fontSize = 11.sp, color = scheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.5f))
-        }
-        Spacer(Modifier.width(10.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            enabled = enabled,
-            colors = com.github.tvbox.osc.mobile.ui.settings.settingsSwitchColors(),
-        )
-    }
+    // 编辑器已在设置块/面板内边距里，inset=false 不叠第二层
+    com.github.tvbox.osc.mobile.ui.settings.SettingsSwitchRow(
+        title = title,
+        subtitle = subtitle,
+        checked = checked,
+        onCheckedChange = onChange,
+        enabled = enabled,
+        divider = false,
+        inset = false,
+    )
 }
 
 @Composable
 private fun SmallChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val accent = com.github.tvbox.osc.mobile.ui.settings.settingsAccent()
-    Text(
-        label,
-        fontSize = 12.sp,
-        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-        color = if (selected) accent else scheme.onSurfaceVariant,
-        modifier = Modifier
-            .clip(RoundedCornerShape(AppRadius.Pill))
-            .background(if (selected) accent.copy(alpha = 0.12f) else Color.Transparent)
-            .border(
-                1.dp,
-                if (selected) accent.copy(alpha = 0.5f) else scheme.outlineVariant.copy(alpha = 0.6f),
-                RoundedCornerShape(AppRadius.Pill),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+    com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        tonal = true,
+        accent = com.github.tvbox.osc.mobile.ui.settings.settingsAccent(),
     )
 }
 
@@ -865,7 +891,7 @@ private fun FontRow(font: DanmakuFont, selected: Boolean, onClick: () -> Unit, o
             // 每项一圈粗亮描边围住（照海报网格弹层），行间 6dp 间距圈不贴
             .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(AppRadius.Md))
-            .background(if (selected) accent.copy(alpha = 0.14f) else scheme.surfaceContainerHighest.copy(alpha = 0.45f))
+            .background(if (selected) accent.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else scheme.surfaceContainerHighest.copy(alpha = 0.45f))
             .border(
                 width = if (selected) 1.5.dp else 1.dp,
                 color = if (selected) accent else scheme.outlineVariant,

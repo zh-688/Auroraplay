@@ -335,7 +335,6 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
         AppAlertDialog(
             visible = showPositionPicker,
             onDismissRequest = { showPositionPicker = false },
-            containerColor = scheme.surface,
             title = { Text("${surface.label}显示位置", color = scheme.onSurface) },
             text = {
                 Column {

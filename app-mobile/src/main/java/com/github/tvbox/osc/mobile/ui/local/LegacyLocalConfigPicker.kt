@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -146,7 +145,6 @@ internal fun rememberLegacyLocalConfigPicker(
             AppAlertDialog(
                 visible = permissionTarget != null,
                 onDismissRequest = { permissionTarget = null; permissionError = null },
-                containerColor = MaterialTheme.colorScheme.surface,
                 title = { Text("需要存储权限") },
                 text = {
                     Text(shownPermissionError ?: "关联原文件需要访问手机存储。配置及其引用的 spider.jar、.py 等资源继续从原路径读取，请在系统设置中允许文件访问。")
@@ -178,7 +176,6 @@ internal fun rememberLegacyLocalConfigPicker(
             AppAlertDialog(
                 visible = candidates != null,
                 onDismissRequest = { if (!busy) candidates = null },
-                containerColor = MaterialTheme.colorScheme.surface,
                 title = { Text("选择配置文件") },
                 text = {
                     Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
@@ -209,7 +206,6 @@ internal fun rememberLegacyLocalConfigPicker(
             AppAlertDialog(
                 visible = error != null,
                 onDismissRequest = { error = null },
-                containerColor = MaterialTheme.colorScheme.surface,
                 title = { Text("无法关联原文件") },
                 text = { Text(failure.message) },
                 confirmButton = {

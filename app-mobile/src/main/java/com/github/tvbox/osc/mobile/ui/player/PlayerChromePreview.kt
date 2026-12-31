@@ -213,7 +213,7 @@ internal fun DetailSnapshotCard(title: String, episode: String, meta: String) { 
 /**
  * 设置 → 播放界面按钮 的边距实时预览：不手绘复制品，直接用全屏同款组件
  * （DockIcon 选项按钮、HeaderInfoCluster 电池时钟、TimeLabel）与真实状态
- * （五区顺序/显隐、文字按钮开关、播放参数位置/字号/总开关、七项边距），
+ * （五区顺序/显隐含左中/右中竖栏、文字按钮开关、播放参数位置/字号/总开关、七项边距），
  * 拖滑杆时与全屏界面读同一份 PlaybackPrefs 同步移动，不会与实际排版漂移。
  * 预览框按真实 dp 摆：顶部/底部选项文字中心距框上/下边 = 上/下中心距离，
  * 标题/选项/电池/参数的可见边缘距框边 = 各自边距设置。
@@ -409,6 +409,41 @@ internal fun ChromeMarginPreview() {
                         .forEach { button ->
                             DockIcon(chromePreviewIcon(button), button.label, compact = true) {}
                         }
+                }
+            }
+        }
+        // 左中/右中竖栏：与全屏同构（两侧居中竖列、间距 6dp、容器边距扣
+        // 内缩同底栏、宽上限 140dp）；预览高有限只画前 3 个，全屏可竖滑看全
+        listOf(
+            PlaybackPrefs.ChromeZone.MID_LEFT to Alignment.CenterStart,
+            PlaybackPrefs.ChromeZone.MID_RIGHT to Alignment.CenterEnd,
+        ).forEach { (zone, alignment) ->
+            val buttons = zoneButtons(zone).take(3)
+            if (buttons.isNotEmpty()) {
+                Column(
+                    Modifier
+                        .align(alignment)
+                        .padding(start = optionPad, end = optionPad)
+                        .widthIn(max = 140.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    buttons.forEach { button ->
+                        when (button) {
+                            PlaybackPrefs.ChromeButton.HEADER_INFO ->
+                                HeaderInfoCluster(clock = clock, battery = battery)
+                            PlaybackPrefs.ChromeButton.SIDE_TRANSPORT -> {
+                                DockIcon(Icons.Rounded.SkipPrevious, "上一集", compact = true) {}
+                                DockIcon(Icons.Rounded.SkipNext, "下一集", compact = true) {}
+                            }
+                            PlaybackPrefs.ChromeButton.SNAPSHOT ->
+                                DetailSnapshotCard(title = "标题示例", episode = "", meta = "")
+                            else ->
+                                DockIcon(chromePreviewIcon(button), button.label, compact = true) {}
+                        }
+                    }
                 }
             }
         }

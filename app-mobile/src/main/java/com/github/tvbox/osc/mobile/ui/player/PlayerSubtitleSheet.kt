@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import com.github.tvbox.osc.mobile.ui.AppToast
@@ -304,7 +305,7 @@ internal fun OnlineSubtitleAddBar(session: PlayerSession, state: OnlineSubtitleS
         Modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.Divider)),
     )
     Button(
         enabled = state.picked.isNotEmpty() && !state.adding,

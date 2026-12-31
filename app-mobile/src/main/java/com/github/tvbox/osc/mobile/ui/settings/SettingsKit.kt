@@ -92,6 +92,7 @@ import com.github.tvbox.osc.mobile.ui.adaptive.readableWidth
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
 import com.github.tvbox.osc.mobile.ui.theme.withTabularNumbers
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.wallpaper.LocalWallpaperBaseScheme
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperCardBorder
 import kotlin.math.roundToInt
@@ -526,7 +527,7 @@ fun SettingsSurface(
                 when {
                     selected -> accent
                     settingsOnWallpaper() -> settingsBorder()
-                    else -> scheme.outlineVariant.copy(alpha = 0.45f)
+                    else -> scheme.outlineVariant.copy(alpha = AppAlpha.Border)
                 },
                 shape,
             )
@@ -553,7 +554,7 @@ fun SettingsDivider(inset: Boolean = true, start: androidx.compose.ui.unit.Dp = 
     HorizontalDivider(
         thickness = AppStroke,
         // onSurface 叠色：浅色/深色/壁纸上对比一致；旧 outlineVariant*0.38 在白卡上几乎看不见，项与项糊在一起
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f),
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = AppAlpha.DividerOnSurface),
         modifier = Modifier.padding(start = if (inset) start else 0.dp),
     )
 }
@@ -593,6 +594,8 @@ fun SettingsRow(
     titleColor: Color = Color.Unspecified,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    /** 已在 SettingsBlock 等带内边距容器里时传 false，不再叠一层 16dp */
+    inset: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     // 值不能让标题没地方：窄屏按比例收，宽屏维持 180dp
@@ -602,7 +605,7 @@ fun SettingsRow(
         modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.pressClickable(enabled = enabled, pressedScale = 0.99f, onClick = onClick) else Modifier)
-            .padding(start = if (icon != null) 12.dp else 16.dp),
+            .padding(start = if (!inset) 0.dp else if (icon != null) 12.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -619,7 +622,7 @@ fun SettingsRow(
                 Modifier
                     .fillMaxWidth()
                     .alpha(if (enabled) 1f else 0.45f)
-                    .padding(end = 12.dp, top = 7.dp, bottom = 7.dp),
+                    .padding(end = if (inset) 12.dp else 0.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f).padding(end = 8.dp)) {
@@ -668,7 +671,7 @@ fun SettingsRow(
             if (divider) {
                 HorizontalDivider(
                     thickness = AppStroke,
-                    color = scheme.onSurface.copy(alpha = 0.09f),
+                    color = scheme.onSurface.copy(alpha = AppAlpha.DividerOnSurface),
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
@@ -688,6 +691,7 @@ fun SettingsSwitchRow(
     subtitle: String? = null,
     enabled: Boolean = true,
     divider: Boolean = true,
+    inset: Boolean = true,
 ) {
     SettingsRow(
         title = title,
@@ -697,6 +701,7 @@ fun SettingsSwitchRow(
         subtitle = subtitle,
         enabled = enabled,
         divider = divider,
+        inset = inset,
         onClick = { onCheckedChange(!checked) },
         trailing = {
             Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled, colors = settingsSwitchColors())
@@ -850,7 +855,7 @@ private fun SettingsStepButton(
                 .background(settingsIdleFill())
                 .border(
                     AppStroke,
-                    if (settingsOnWallpaper()) settingsBorder() else scheme.outlineVariant.copy(alpha = 0.45f),
+                    if (settingsOnWallpaper()) settingsBorder() else scheme.outlineVariant.copy(alpha = AppAlpha.Border),
                     CircleShape,
                 )
                 .alpha(if (enabled) 1f else 0.35f),
@@ -962,6 +967,7 @@ fun <T> SettingsChoices(
                         label = label,
                         selected = value == selected,
                         enabled = enabled,
+                        fillWidth = true,
                         modifier = Modifier.weight(1f),
                         onClick = {
                             if (value != selected) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -975,7 +981,11 @@ fun <T> SettingsChoices(
     }
 }
 
-/** 单个选项胶囊（M3 filter chip）：选中色调底 + 对勾，未选中淡叠色 + 壁纸描边 */
+/**
+ * 单个选项胶囊：几何/选中态走共享 [com.github.tvbox.osc.mobile.ui.component.AppChoiceChip]
+ * （芯片高/圆角随芯片设置，选中强调色浅底+粗亮描边+对勾），设置页只
+ * 注入壁纸感知的强调色。等宽分段传 [fillWidth] 撑满格宽，横滑行不传。
+ */
 @Composable
 fun SettingsChip(
     label: String,
@@ -983,49 +993,21 @@ fun SettingsChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    fillWidth: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val accent = settingsAccent()
-    // M3 filter chip：胶囊形、高 40dp 起，选中带对勾
-    val shape = RoundedCornerShape(AppRadius.Pill)
-    Row(
-        modifier
-            .heightIn(min = 40.dp)
-            .clip(shape)
-            .background(if (selected) accent.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else settingsIdleFill())
-            .border(
-                // 每个选项都围一圈：选中粗亮强调色，未选中淡描边（实底上也不能只剩一块灰底）
-                if (selected) 1.5.dp else com.github.tvbox.osc.mobile.ui.theme.AppStroke,
-                when {
-                    selected -> accent
-                    settingsOnWallpaper() -> settingsBorder()
-                    else -> scheme.outlineVariant.copy(alpha = 0.55f)
-                },
-                shape,
-            )
-            .pressClickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (leading != null) {
-            leading()
-            Spacer(Modifier.width(4.dp))
-        } else if (selected) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = accent, modifier = Modifier.size(AppIcon.Sm))
-            Spacer(Modifier.width(4.dp))
-        }
-        Text(
-            label,
-            fontSize = AppType.BodySmall,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) accent else scheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = com.github.tvbox.osc.mobile.ui.theme.AppChip.MaxWidth),
-        )
-    }
+    com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        fillWidth = fillWidth,
+        tonal = true,
+        accent = settingsAccent(),
+        showCheck = true,
+        enabled = enabled,
+        leading = leading,
+    )
 }
 
 /**
@@ -1044,6 +1026,8 @@ fun SettingsSlider(
     onValueChangeFinished: (() -> Unit)? = null,
     hint: String? = null,
     divider: Boolean = false,
+    onReset: (() -> Unit)? = null,
+    canReset: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth()) {
@@ -1059,6 +1043,9 @@ fun SettingsSlider(
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
                 SettingsValuePill(valueLabel)
+                if (onReset != null) {
+                    SettingsResetButton(title = title, enabled = canReset, onClick = onReset)
+                }
             }
             if (hint != null) {
                 Text(

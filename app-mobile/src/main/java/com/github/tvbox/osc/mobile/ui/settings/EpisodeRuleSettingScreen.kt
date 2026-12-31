@@ -132,7 +132,6 @@ fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
     AppAlertDialog(
         visible = editorOpen,
         onDismissRequest = { editorOpen = false },
-        containerColor = MaterialTheme.colorScheme.surface,
         title = { Text(if (original == null) "添加集号规则" else "编辑集号规则") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {

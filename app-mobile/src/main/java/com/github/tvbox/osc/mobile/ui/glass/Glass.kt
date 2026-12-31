@@ -61,7 +61,7 @@ fun GlassSurface(
  * 玻璃面同数值的 [wallpaperGlassBrush] 渐变与 [wallpaperGlassBorder] 1dp
  * 细描边；文字走 DialogGlassOverlay 的壁纸文字色，不再是白色实底黑字。
  * 无壁纸时 scrim 与 brush 都回退 [solid] 全不透明，结果与原实底一致。
- * [solid] 按不透明色传入（surface / surfaceContainerHigh 等），仅无壁纸时用。
+ * [solid] 按不透明色传入（弹窗统一 surface），仅无壁纸时用。
  */
 @Composable
 fun Modifier.appDialogGlass(solid: Color, shape: Shape, borderFallback: Color): Modifier {

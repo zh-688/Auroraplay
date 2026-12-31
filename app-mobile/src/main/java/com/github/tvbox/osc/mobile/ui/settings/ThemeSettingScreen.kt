@@ -962,7 +962,6 @@ private fun ImportThemeDialog(visible: Boolean, initial: String, onDismiss: () -
         AppAlertDialog(
             visible = visible,
             onDismissRequest = onDismiss,
-            containerColor = scheme.surface,
             title = { Text("导入主题", color = scheme.onSurface) },
             text = {
                 Column {

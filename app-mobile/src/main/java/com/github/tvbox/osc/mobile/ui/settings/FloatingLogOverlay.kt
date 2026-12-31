@@ -7,6 +7,7 @@ import com.github.tvbox.osc.mobile.ui.theme.AppStroke
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 
 import androidx.activity.compose.BackHandler
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
@@ -316,7 +317,7 @@ private fun FloatingLogBall(
                 .shadow(8.dp, shape)
                 .clip(shape)
                 .background(Brush.linearGradient(listOf(Color(0xFF232833), Color(0xFF14171F))))
-                .border(AppStroke, Color.White.copy(alpha = 0.10f), shape),
+                .border(AppStroke, Color.White.copy(alpha = AppAlpha.BorderFaint), shape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

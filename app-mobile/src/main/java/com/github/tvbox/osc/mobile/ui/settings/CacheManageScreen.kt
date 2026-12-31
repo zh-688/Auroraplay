@@ -7,6 +7,7 @@ import com.github.tvbox.osc.mobile.ui.theme.AppType
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
@@ -230,7 +231,6 @@ fun CacheManageScreen(onBack: () -> Unit, onSpiderCleared: () -> Unit) {
             AppAlertDialog(
                 visible = confirmKind != null,
                 onDismissRequest = { confirmKind = null },
-                containerColor = scheme.surface,
                 icon = { SettingsIconTile(look.icon, look.color, 40.dp) },
                 title = { Text("清理${look.title}？", color = scheme.onSurface) },
                 text = {
@@ -261,7 +261,6 @@ fun CacheManageScreen(onBack: () -> Unit, onSpiderCleared: () -> Unit) {
         AppAlertDialog(
             visible = pickerOpen,
             onDismissRequest = { pickerOpen = false },
-            containerColor = scheme.surface,
             title = { Text("自选清理", color = scheme.onSurface) },
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
@@ -1403,7 +1402,7 @@ private fun SnapshotSettingRow(
             Text(valueLabel, fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
             Text("  ›", fontSize = AppType.Title, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (divider) Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)))
+        if (divider) Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.Divider)))
     }
     if (open) {
         DialogGlassOverlay {
@@ -1411,7 +1410,6 @@ private fun SnapshotSettingRow(
             AppAlertDialog(
                 visible = open,
                 onDismissRequest = { open = false },
-                containerColor = scheme.surface,
                 title = { Text(title, color = scheme.onSurface) },
                 text = {
                     Column {
@@ -1429,14 +1427,13 @@ private fun SnapshotSettingRow(
                     }
                 },
                 confirmButton = {
-                    Button(
+                    TextButton(
                         enabled = custom.toIntOrNull()?.let { it in minValue..maxValue } == true,
                         onClick = { custom.toIntOrNull()?.let(onSelect); open = false },
-                        shape = RoundedCornerShape(AppRadius.Pill),
                     ) { Text("确定") }
                 },
                 dismissButton = {
-                    OutlinedButton(onClick = { open = false }, shape = RoundedCornerShape(AppRadius.Pill)) { Text("取消") }
+                    TextButton(onClick = { open = false }) { Text("取消") }
                 },
             )
         }
@@ -1544,7 +1541,7 @@ private fun CacheLimitRow(title: String, hint: String, valueMb: Int, options: Li
             Text(mbLabel(valueMb), fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
             Text("  ›", fontSize = AppType.Title, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)))
+        Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.Divider)))
     }
     if (open) {
         DialogGlassOverlay {
@@ -1552,7 +1549,6 @@ private fun CacheLimitRow(title: String, hint: String, valueMb: Int, options: Li
             AppAlertDialog(
                 visible = open,
                 onDismissRequest = { open = false },
-                containerColor = scheme.surface,
                 title = { Text(title, color = scheme.onSurface) },
                 text = {
                     Column {
@@ -1563,7 +1559,7 @@ private fun CacheLimitRow(title: String, hint: String, valueMb: Int, options: Li
                     }
                 },
                 confirmButton = {
-                    OutlinedButton(onClick = { open = false }, shape = RoundedCornerShape(AppRadius.Pill)) { Text("关闭") }
+                    TextButton(onClick = { open = false }) { Text("关闭") }
                 },
             )
         }

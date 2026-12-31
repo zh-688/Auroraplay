@@ -394,7 +394,6 @@ fun SitePickerDialog(
             AppAlertDialog(
                 visible = actionSite != null,
                 onDismissRequest = { actionSite = null },
-                containerColor = scheme.surface,
                 title = {
                     Text(
                         text = site.name,
@@ -466,7 +465,6 @@ fun SitePickerDialog(
             AppAlertDialog(
                 visible = deletingSite != null,
                 onDismissRequest = { deletingSite = null },
-                containerColor = scheme.surface,
                 title = { Text("删除自定义站源", color = scheme.onSurface) },
                 text = { Text(detail, color = scheme.onSurfaceVariant, fontSize = AppType.Body) },
                 confirmButton = {
@@ -815,60 +813,22 @@ private fun ManageableSiteList(
 
 @Composable
 private fun ActiveSiteBadge() {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(AppRadius.Sm))
-            .background(scheme.primary.copy(alpha = 0.16f))
-            .padding(horizontal = 4.dp, vertical = 1.dp),
-    ) {
-        Text(
-            text = "当前",
-            fontSize = AppType.Caption,
-            fontWeight = FontWeight.SemiBold,
-            color = scheme.primary,
-        )
-    }
+    // 徽标走 AppBadge，外形随「徽标样式」设置
+    com.github.tvbox.osc.mobile.ui.component.AppBadge(
+        text = "当前",
+        background = MaterialTheme.colorScheme.primary.copy(
+            alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha,
+        ),
+        foreground = MaterialTheme.colorScheme.primary,
+    )
 }
 
 @Composable
 private fun TagChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val chip = appChipGeometry()
-    // 与首页分类/筛选 chip 同一套几何：外层行高触摸、内层视觉框
-    Box(
-        Modifier
-            .height(chip.touchHeight)
-            .widthIn(max = AppChip.MaxWidth)
-            .clip(RoundedCornerShape(chip.radius))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .height(chip.height)
-                .clip(RoundedCornerShape(chip.radius))
-                .background(if (selected) scheme.primaryContainer else scheme.surface)
-                .border(
-                    width = if (selected) 1.5.dp else 1.dp,
-                    color = if (selected) scheme.primary else scheme.outlineVariant,
-                    shape = RoundedCornerShape(chip.radius),
-                )
-                .padding(horizontal = AppChip.HorizontalPadding),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = text,
-                fontSize = AppType.BodySmall,
-                // 与首页 chip 一致裁掉字体上下边距，文字上下留白不比首页多一截
-                style = androidx.compose.ui.text.TextStyle(
-                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-                ),
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) scheme.primary else scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+    // 与分类/筛选展开共用 AppChoiceChip：同一几何、字号与选中态
+    com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+        label = text,
+        selected = selected,
+        onClick = onClick,
+    )
 }

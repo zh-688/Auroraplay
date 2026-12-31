@@ -135,6 +135,7 @@ import com.github.tvbox.osc.mobile.ui.adaptive.safeStartInset
 import com.github.tvbox.osc.mobile.ui.adaptive.stableStatusTop
 import com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 import com.github.tvbox.osc.mobile.ui.settings.LibraryDisplayPrefs
 import com.github.tvbox.osc.mobile.ui.settings.LibraryPosterRatio
@@ -1068,7 +1069,7 @@ private fun BoxScope.SelectionDock(visible: Boolean, count: Int, allVisibleSelec
                 .shadow(28.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.45f))
                 .clip(CircleShape)
                 .background(wallpaperGlassBrush(scheme.surfaceContainerHigh, buttonScale))
-                .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.35f), buttonScale), CircleShape)
+                .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = AppAlpha.BorderSubtle), buttonScale), CircleShape)
                 .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1725,7 +1726,7 @@ private fun StackPoster(
                     drawRect(Brush.linearGradient(0f to Color.White.copy(alpha = 0.16f), 0.32f to Color.Transparent))
                 },
             )
-            Box(Modifier.fillMaxSize().border(AppStroke, Color.White.copy(alpha = 0.14f), shape))
+            Box(Modifier.fillMaxSize().border(AppStroke, Color.White.copy(alpha = AppAlpha.BorderFaint), shape))
         }
         Spacer(Modifier.height(8.dp))
         PosterReflection(pic, width, height, reflection, shape)
@@ -1804,7 +1805,7 @@ private fun UpNextCard(item: HistoryItem, compact: Boolean, watchedMs: Long = 0L
                 drawRect(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f)))
             },
         )
-        Box(Modifier.fillMaxSize().border(AppStroke, Color.White.copy(alpha = 0.10f), shape))
+        Box(Modifier.fillMaxSize().border(AppStroke, Color.White.copy(alpha = AppAlpha.BorderFaint), shape))
         Row(Modifier.fillMaxSize().padding(12.dp)) {
             PosterImage(
                 pic, item.vodInfo.name,
@@ -1954,14 +1955,13 @@ private fun PosterCard(
     Column(
         modifier.combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick),
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(posterRatio.ratio)
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(shape)
-                .background(scheme.surfaceVariant)
-                .border(if (selected && editing) 3.dp else 0.dp, ring, shape),
+        // 画框/标题/元信息与首页、搜索网格共用 PosterKit；编辑缩放与选中圈是本卡特有
+        com.github.tvbox.osc.mobile.ui.component.PosterFrame(
+            ratio = posterRatio.ratio,
+            shape = shape,
+            scale = scale,
+            borderWidth = if (selected && editing) 3.dp else 0.dp,
+            borderColor = ring,
         ) {
             PosterImage(pic, name, Modifier.fillMaxSize())
             overlay()
@@ -1970,13 +1970,10 @@ private fun PosterCard(
                 CheckBadge(selected, Modifier.align(Alignment.TopEnd).padding(8.dp))
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Text(title, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(2.dp))
-        Text(meta, fontSize = AppType.BodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        com.github.tvbox.osc.mobile.ui.component.PosterTitle(title)
+        com.github.tvbox.osc.mobile.ui.component.PosterMetaText(meta)
         if (subMeta.isNotBlank()) {
-            Spacer(Modifier.height(2.dp))
-            Text(subMeta, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            com.github.tvbox.osc.mobile.ui.component.PosterMetaText(subMeta, accent = true)
         }
     }
 }
@@ -1999,16 +1996,14 @@ private fun CheckBadge(selected: Boolean, modifier: Modifier) {
 
 @Composable
 private fun GlassBadge(text: String, icon: ImageVector?, modifier: Modifier) {
-    Row(
-        modifier.heightIn(min = com.github.tvbox.osc.mobile.ui.theme.AppBadge.Height).clip(CircleShape).background(Color.Black.copy(alpha = 0.50f)).padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(12.dp))
-            Spacer(Modifier.width(3.dp))
-        }
-        Text(text, fontSize = AppType.Caption, fontWeight = FontWeight.SemiBold, color = Color.White)
-    }
+    // 徽标走 AppBadge，外形随「徽标样式」设置，与海报年份角标同底色
+    com.github.tvbox.osc.mobile.ui.component.AppBadge(
+        text = text,
+        modifier = modifier,
+        background = Color.Black.copy(alpha = 0.54f),
+        foreground = Color.White,
+        icon = icon,
+    )
 }
 
 @Composable
@@ -2139,7 +2134,7 @@ private fun formatWatched(ms: Long): String {
 @Composable
 private fun glassEdge(): Color {
     val scheme = MaterialTheme.colorScheme
-    return if (scheme.background.luminance() < 0.4f) Color.White.copy(alpha = 0.09f) else scheme.outlineVariant.copy(alpha = 0.45f)
+    return if (scheme.background.luminance() < 0.4f) Color.White.copy(alpha = AppAlpha.BorderFaint) else scheme.outlineVariant.copy(alpha = AppAlpha.Border)
 }
 
 /**
@@ -2202,7 +2197,7 @@ private fun MetaChips(parts: List<String>) {
                     .widthIn(max = 180.dp)
                     .clip(CircleShape)
                     .background(on.copy(alpha = 0.08f))
-                    .border(AppStroke, on.copy(alpha = 0.10f), CircleShape)
+                    .border(AppStroke, on.copy(alpha = AppAlpha.BorderFaint), CircleShape)
                     .padding(horizontal = 12.dp, vertical = 4.dp),
             )
         }
@@ -2227,7 +2222,7 @@ private fun StatStrip(stats: List<Pair<String, String>>, expand: Boolean = false
         verticalAlignment = Alignment.CenterVertically,
     ) {
         stats.forEachIndexed { i, (label, value) ->
-            if (i > 0) Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(32.dp).background(scheme.outlineVariant.copy(alpha = 0.45f)))
+            if (i > 0) Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(32.dp).background(scheme.outlineVariant.copy(alpha = AppAlpha.Divider)))
             Column(if (expand) Modifier.weight(maxOf(1f, value.length / 3.5f)) else Modifier) {
                 Text(
                     value, fontSize = when {

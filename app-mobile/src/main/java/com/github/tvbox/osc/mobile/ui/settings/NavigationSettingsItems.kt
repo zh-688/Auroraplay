@@ -529,27 +529,16 @@ private fun RecentIconTile(ref: String, selected: Boolean, onClick: () -> Unit, 
     }
 }
 
-/** 图标来源的小按钮；[selected] 只改颜色，不动字重，避免文字宽度变化带着整行跳动 */
+/** 图标来源的小按钮：与其它选择芯片共用 AppChoiceChip */
 @Composable
 private fun IconActionChip(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    val accent = settingsAccent()
-    val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(AppRadius.Sm)
-    Text(
-        label,
-        fontSize = AppType.BodySmall,
-        color = when {
-            !enabled -> scheme.onSurfaceVariant.copy(alpha = .4f)
-            selected -> accent
-            else -> scheme.onSurfaceVariant
-        },
-        maxLines = 1,
-        modifier = Modifier
-            .clip(shape)
-            .background(if (selected) accent.copy(alpha = .12f) else settingsIdleFill())
-            .border(if (selected) 1.5.dp else AppStroke, if (selected) accent else scheme.outlineVariant, shape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+    com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+        label = label,
+        selected = selected,
+        onClick = onClick,
+        tonal = true,
+        accent = settingsAccent(),
+        enabled = enabled,
     )
 }
 

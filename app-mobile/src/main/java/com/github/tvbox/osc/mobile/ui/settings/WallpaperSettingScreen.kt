@@ -462,7 +462,6 @@ fun WallpaperSettingScreen(
     AppAlertDialog(
         visible = showClearHistory,
         onDismissRequest = { showClearHistory = false },
-        containerColor = dialogScheme.surface,
         title = { Text("清空历史", color = dialogScheme.onSurface) },
         text = { Text("确定要清空所有历史壁纸吗？", color = dialogScheme.onSurfaceVariant) },
         confirmButton = {
@@ -485,7 +484,6 @@ fun WallpaperSettingScreen(
     AppAlertDialog(
         visible = deleteTarget != null,
         onDismissRequest = { deleteTarget = null },
-        containerColor = dialogScheme.surface,
         title = { Text("删除壁纸", color = dialogScheme.onSurface) },
         text = { Text("确定要删除\"${target?.name ?: "壁纸"}\"吗？", color = dialogScheme.onSurfaceVariant) },
         confirmButton = {
@@ -660,7 +658,7 @@ private fun TypeChip(
     Column(
         modifier
             .clip(shape)
-            .background(if (selected) accent.copy(alpha = 0.14f) else settingsIdleFill())
+            .background(if (selected) accent.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else settingsIdleFill())
             .border(if (selected) 1.5.dp else 1.dp, if (selected) accent else settingsBorder(), shape)
             .clickable(onClick = onClick)
             .padding(vertical = 12.dp),

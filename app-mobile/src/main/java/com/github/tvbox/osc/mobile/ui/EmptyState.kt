@@ -38,6 +38,8 @@ import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
  * 主按钮胶囊 44dp。走 MaterialTheme 配色，深浅色与壁纸下都可读。
  * 开关在主题与外观 → 字号与间距「空状态模板」：关掉只剩标题+说明+按钮。
  * [primaryActionLabel]/[onPrimaryAction] 是模板主按钮；复杂操作仍可用 [actions]。
+ * [error]=true 是错误变体：圆底与图标改 error 色（其余尺寸/字号/按钮与空态一致），
+ * 加载失败类页面统一走它 + 主按钮「重试」，不再各写 Text+TextButton。
  */
 @Composable
 fun EmptyState(
@@ -46,6 +48,8 @@ fun EmptyState(
     modifier: Modifier = Modifier,
     message: String? = null,
     compact: Boolean = false,
+    /** 错误变体：图标圆底与图标走 scheme.error，区分「没内容」与「加载失败」 */
+    error: Boolean = false,
     /** 设置页预览小档：真组件同结构同配色，只缩尺寸与兄弟预览同密度，不用于真实页面 */
     preview: Boolean = false,
     primaryActionLabel: String? = null,
@@ -66,7 +70,8 @@ fun EmptyState(
                     .clip(CircleShape)
                     .background(
                         com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush(
-                            scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha),
+                            (if (error) scheme.error else scheme.primary)
+                                .copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha),
                         ),
                     ),
                 contentAlignment = Alignment.Center,
@@ -74,7 +79,7 @@ fun EmptyState(
                 Icon(
                     icon,
                     contentDescription = null,
-                    tint = scheme.primary,
+                    tint = if (error) scheme.error else scheme.primary,
                     modifier = Modifier.size(if (preview) AppIcon.Sm else if (compact) AppIcon.Md else AppIcon.Lg),
                 )
             }

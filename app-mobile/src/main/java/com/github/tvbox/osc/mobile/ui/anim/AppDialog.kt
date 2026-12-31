@@ -2,7 +2,11 @@ package com.github.tvbox.osc.mobile.ui.anim
 
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+import com.github.tvbox.osc.mobile.ui.theme.AppSheetHandle
+import com.github.tvbox.osc.mobile.ui.theme.dialogShape
+import com.github.tvbox.osc.mobile.ui.theme.dialogTopShape
 
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 
@@ -191,7 +195,7 @@ fun AppBottomSheet(
                             .fillMaxWidth()
                             .appDialogGlass(
                                 solid = scheme.surface,
-                                shape = RoundedCornerShape(topStart = AppRadius.Lg, topEnd = AppRadius.Lg),
+                                shape = dialogTopShape(),
                                 borderFallback = scheme.outlineVariant,
                             )
                             // 拦截点击，不透传到遮罩误关
@@ -205,10 +209,10 @@ fun AppBottomSheet(
                         Box(
                             Modifier
                                 .padding(vertical = 8.dp)
-                                .width(32.dp)
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(scheme.onSurfaceVariant.copy(alpha = 0.3f))
+                                .width(AppSheetHandle.Width)
+                                .height(AppSheetHandle.Height)
+                                .clip(RoundedCornerShape(AppRadius.Pill))
+                                .background(scheme.onSurfaceVariant.copy(alpha = AppAlpha.Handle))
                                 .align(Alignment.CenterHorizontally),
                         )
                         content(close)
@@ -348,10 +352,10 @@ fun AppDialog(
  * 图标→标题 12dp、标题→正文 8dp、正文→按钮 4dp、按钮靠右间距 8dp；标题左缩进 12dp 与选项文字对齐；
  * 上下留空按字形算对称：标题字形距顶约 19dp，按钮最小触控高收 40dp 后按钮字形距底约 18dp
  * （原上 20/下 12 加按钮 48dp 触控高，底部字形距底约 33dp，截图实测上下明显不一样）；
- * 标题 18sp 半粗、正文 bodyMedium。容器玻璃底（见 appDialogGlass）：默认实底
- * surfaceContainerHigh，调用方显式传的 containerColor（如 surface）作玻璃的
- * 主题底色——壁纸下叠页面玻璃渐变+细描边透出压暗壁纸，无壁纸即该色实底，
- * 不再被显式 containerColor 顶成纯实底。文字走原主题明暗，不写死。
+ * 标题 18sp 半粗、正文 bodyMedium。容器玻璃底（见 appDialogGlass）：实底统一
+ * scheme.surface（与底部弹层同底，调用方不再传 containerColor）作玻璃的
+ * 主题底色——壁纸下叠页面玻璃渐变+细描边透出压暗壁纸，无壁纸即 surface 实底。
+ * 文字走原主题明暗，不写死。
  * 正文超高时只滚正文，标题与按钮固定。visible 语义同 [AppDialog]。
  */
 @Composable
@@ -363,14 +367,13 @@ fun AppAlertDialog(
     icon: (@Composable () -> Unit)? = null,
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
-    containerColor: Color? = null,
 ) {
     AppDialog(visible = visible, onDismissRequest = onDismissRequest) {
         val scheme = MaterialTheme.colorScheme
         Box(Modifier.padding(vertical = 24.dp)) {
             Surface(
                 modifier = Modifier.appDialogWidth(),
-                shape = RoundedCornerShape(AppRadius.Lg),
+                shape = dialogShape(),
                 // 底色由内层玻璃复合绘制，Surface 只留形状/阴影/内容色
                 color = Color.Transparent,
                 shadowElevation = 6.dp,
@@ -378,8 +381,8 @@ fun AppAlertDialog(
                 Column(
                     Modifier
                         .appDialogGlass(
-                            solid = containerColor ?: scheme.surfaceContainerHigh,
-                            shape = RoundedCornerShape(AppRadius.Lg),
+                            solid = scheme.surface,
+                            shape = dialogShape(),
                             borderFallback = scheme.outlineVariant,
                         )
                         // 紧凑内边距：左右 16dp、上 16dp、下 8dp（配合按钮 40dp 触控高，上下字形留空对称）

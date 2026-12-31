@@ -7,6 +7,7 @@ import com.github.tvbox.osc.mobile.ui.theme.AppStroke
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 
 
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
@@ -577,7 +578,6 @@ fun ApiConfigScreen(
                     storagePrompt = null
                     prompt.onCancelled()
                 },
-                containerColor = dialogScheme.surface,
                 title = { Text("需要文件访问权限", color = dialogScheme.onSurface) },
                 text = {
                     Text(prompt.message, color = dialogScheme.onSurfaceVariant)
@@ -617,7 +617,6 @@ fun ApiConfigScreen(
         AppAlertDialog(
             visible = deleting != null,
             onDismissRequest = { deleting = null },
-            containerColor = scheme.surface,
             title = { Text("删除接口", color = scheme.onSurface) },
             text = { Text("确定要删除接口\"${line.name}\"吗？", color = scheme.onSurfaceVariant) },
             confirmButton = {
@@ -648,7 +647,6 @@ fun ApiConfigScreen(
         AppAlertDialog(
             visible = confirmClearCustomSources,
             onDismissRequest = { confirmClearCustomSources = false },
-            containerColor = scheme.surface,
             title = { Text("清除全部自定义站源", color = scheme.onSurface) },
             text = {
                 Text(
@@ -689,7 +687,6 @@ fun ApiConfigScreen(
                     failMessage = null
                     vm.refresh()
                 },
-                containerColor = scheme.surface,
                 title = { Text("切换失败", color = scheme.onSurface) },
                 text = {
                     Column(
@@ -1042,7 +1039,6 @@ private fun CustomSourcesManagerPage(
             AppAlertDialog(
                 visible = deleting != null,
                 onDismissRequest = { deleting = null },
-                containerColor = scheme.surface,
                 title = { Text("删除自定义站源", color = scheme.onSurface) },
                 text = { Text("确定删除“${record.name}”吗？", color = scheme.onSurfaceVariant) },
                 confirmButton = {
@@ -1444,7 +1440,7 @@ private fun SourceFormSheet(
                     content()
                     Spacer(Modifier.height(4.dp))
                 }
-                HorizontalDivider(color = scheme.onSurface.copy(alpha = 0.09f))
+                HorizontalDivider(color = scheme.onSurface.copy(alpha = AppAlpha.DividerOnSurface))
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -1536,7 +1532,7 @@ private fun SourceTypeSelector(selected: Int, onSelect: (Int) -> Unit) {
                         .background(if (active) scheme.primary else scheme.onSurface.copy(alpha = 0.05f))
                         .border(
                             AppStroke,
-                            if (active) scheme.primary else scheme.outlineVariant.copy(alpha = 0.7f),
+                            if (active) scheme.primary else scheme.outlineVariant.copy(alpha = AppAlpha.BorderStrong),
                             RoundedCornerShape(AppRadius.Md),
                         )
                         .clickable { onSelect(value) }

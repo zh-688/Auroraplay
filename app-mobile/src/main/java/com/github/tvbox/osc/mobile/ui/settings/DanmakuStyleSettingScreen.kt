@@ -183,7 +183,7 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
         ) {
         SettingsGroup("特效弹幕", footer = "特效就是普通的滚动弹幕，只是多了层皮肤：轨道、字号、速度和透明度都跟其他弹幕一致，按条数抽取。徽章用详情页已经缓存的演员头像。") {
             SettingsBlock(divider = false) {
-                DanmakuEffectsSettings(showReset = true)
+                DanmakuEffectsSettings(showReset = true, inset = false)
             }
         }
         }
@@ -327,14 +327,21 @@ private fun DanmakuDisplayPage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
                 )
-                DanmakuStylePreview(state, stroke = stroke.toFloat())
+                DanmakuStylePreview(
+                    state,
+                    lines = lines,
+                    scale = scale,
+                    speed = speed,
+                    alpha = alpha,
+                    stroke = stroke.toFloat(),
+                )
             }
         },
         stickyAside = true,
     ) {
         SettingsGroup("配色") {
             SettingsBlock(divider = false) {
-                DanmakuColorSwitches(state)
+                DanmakuColorSwitches(state, inset = false)
             }
         }
         SettingsGroup("显示") {
@@ -350,6 +357,7 @@ private fun DanmakuDisplayPage(
                         commit()
                     },
                     onCommit = { commit() },
+                    inset = false,
                 )
             }
         }

@@ -8,6 +8,7 @@ import com.github.tvbox.osc.mobile.ui.anim.verticalEdgeFade
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.ErrorOutline
 
 import androidx.compose.material.icons.Icons
 
@@ -295,13 +296,14 @@ private fun HomeBody(
                     }
 
                     state.listPhase == LoadPhase.Error -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = state.listMessage.ifBlank { "加载失败" },
-                                color = scheme.onSurface,
-                            )
-                            TextButton(onClick = onRefresh) { Text("重试", color = scheme.primary) }
-                        }
+                        EmptyState(
+                            icon = Icons.Rounded.ErrorOutline,
+                            title = "加载失败",
+                            message = state.listMessage.ifBlank { null },
+                            error = true,
+                            primaryActionLabel = "重试",
+                            onPrimaryAction = onRefresh,
+                        )
                     }
 
                     state.items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

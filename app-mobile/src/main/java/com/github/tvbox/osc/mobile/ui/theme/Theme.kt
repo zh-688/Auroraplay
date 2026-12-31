@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -152,7 +153,8 @@ fun KoreplayTheme(config: ThemeConfig = ThemeConfig(), content: @Composable () -
     val systemHaptics = LocalHapticFeedback.current
     val haptics = if (config.haptics) systemHaptics else NoHaptics
 
-    MaterialTheme(colorScheme = scheme, typography = KoreplayTypography) {
+    val shapes = remember(config.corner) { appShapes(config.corner) }
+    MaterialTheme(colorScheme = scheme, typography = KoreplayTypography, shapes = shapes) {
         CompositionLocalProvider(
             LocalThemeConfig provides config,
             LocalAccentTones provides tones,
@@ -224,8 +226,40 @@ fun detailTitleLineHeight(): TextUnit =
     LocalThemeConfig.current.detailTitleSizeSp?.let { (it * 1.3f).sp }
         ?: LocalTextStyle.current.lineHeight
 
-/** 按用户的圆角风格缩放的圆角形状，卡片/海报/底栏用 */
+/**
+ * MaterialTheme shapes 与 [AppRadius] 阶梯对齐（C 组）：此前没设，M3 组件
+ * （AlertDialog/BottomSheet/Chip/TextField/Card 等默认形状）走的是 M3 默认
+ * 4/8/12/16/28，与自绘表面 8/14/20 两套圆角并存。
+ * extraSmall/small/medium/large 随「卡片圆角」档缩放；extraLarge 是
+ * M3 弹窗/底弹层默认形状，固定 [AppRadius.Lg]=20dp 不缩放，与自绘弹窗
+ * [dialogShape] 同值（圆润档 ×1.5 到 30dp 太笨，28dp 已实测）。
+ * 嵌套 MaterialTheme 只换 colorScheme 时必须把 shapes 一并透传
+ * （shapes = MaterialTheme.shapes），否则内层又回 M3 默认。
+ */
+internal fun appShapes(corner: CornerStyle): Shapes {
+    val f = corner.factor
+    return Shapes(
+        extraSmall = RoundedCornerShape(AppRadius.Sm * f / 2),
+        small = RoundedCornerShape(AppRadius.Sm * f),
+        medium = RoundedCornerShape(AppRadius.Md * f),
+        large = RoundedCornerShape(AppRadius.Lg * f),
+        extraLarge = RoundedCornerShape(AppRadius.Lg),
+    )
+}
+
+/**
+ * 按用户的圆角风格缩放的圆角形状，只给卡片/海报/底栏/设置分组用。
+ * 弹窗/底弹层/播放器面板不走这里（固定 20dp，见 [dialogShape]）；
+ * chip 圆角由高度推导、按钮胶囊，同样不缩放（见 [AppRadius] 语义表）。
+ */
 @Composable
 @ReadOnlyComposable
 fun themedShape(radius: Dp): RoundedCornerShape =
     RoundedCornerShape(radius * LocalThemeConfig.current.corner.factor)
+
+/** 居中弹窗/播放器面板固定圆角 20dp，明确不随「卡片圆角」档缩放 */
+fun dialogShape(): RoundedCornerShape = RoundedCornerShape(AppRadius.Lg)
+
+/** 底部弹层顶部固定圆角 20dp，明确不随「卡片圆角」档缩放 */
+fun dialogTopShape(): RoundedCornerShape =
+    RoundedCornerShape(topStart = AppRadius.Lg, topEnd = AppRadius.Lg)

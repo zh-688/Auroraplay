@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -120,58 +121,24 @@ fun PosterCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
     val shape = if (oval) CircleShape else themedShape(AppRadius.Sm)
     Column(
         modifier.pressCombinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(ratio)
-                .clip(shape)
-                .background(scheme.surfaceVariant),
-        ) {
+        // 画框/年份角标/备注渐变/标题与资料库、搜索网格共用 PosterKit
+        com.github.tvbox.osc.mobile.ui.component.PosterFrame(ratio = ratio, shape = shape) {
             VodImage(item, Modifier.fillMaxSize())
             if (item.yearText.isNotBlank() || item.year > 0) {
-                com.github.tvbox.osc.mobile.ui.component.AppBadge(
+                com.github.tvbox.osc.mobile.ui.component.PosterYearBadge(
                     text = item.yearText.ifBlank { "${item.year}" },
                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
-                    background = Color(0x8A000000),
-                    foreground = Color.White,
                 )
             }
             if (item.note.isNotBlank()) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD000000))),
-                        )
-                        .padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
-                ) {
-                    Text(
-                        text = item.note,
-                        color = Color.White,
-                        fontSize = AppType.Caption,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                com.github.tvbox.osc.mobile.ui.component.PosterNoteOverlay(item.note)
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = item.name,
-            fontSize = AppType.BodySmall,
-            fontWeight = FontWeight.Medium,
-            color = scheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        com.github.tvbox.osc.mobile.ui.component.PosterTitle(item.name)
     }
 }
 
@@ -195,11 +162,9 @@ fun BannerCard(
         ) {
             VodImage(item, Modifier.fillMaxSize())
             if (item.yearText.isNotBlank() || item.year > 0) {
-                com.github.tvbox.osc.mobile.ui.component.AppBadge(
+                com.github.tvbox.osc.mobile.ui.component.PosterYearBadge(
                     text = item.yearText.ifBlank { "${item.year}" },
                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
-                    background = Color(0xA6000000),
-                    foreground = Color.White,
                 )
             }
             if (item.note.isNotBlank()) {
@@ -308,7 +273,7 @@ fun CompactCard(
             .padding(bottom = 8.dp)
             .clip(themedShape(AppRadius.Md))
             .background(scheme.surfaceContainerHigh)
-            .border(AppStroke, scheme.outlineVariant.copy(alpha = 0.45f), themedShape(AppRadius.Md))
+            .border(AppStroke, scheme.outlineVariant.copy(alpha = AppAlpha.Border), themedShape(AppRadius.Md))
             .pressCombinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
@@ -373,7 +338,7 @@ fun TextListCard(
             .padding(bottom = 8.dp)
             .clip(themedShape(AppRadius.Md))
             .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.72f)))
-            .border(AppStroke, scheme.outlineVariant.copy(alpha = 0.35f), themedShape(AppRadius.Md))
+            .border(AppStroke, scheme.outlineVariant.copy(alpha = AppAlpha.BorderSubtle), themedShape(AppRadius.Md))
             .pressCombinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
@@ -451,7 +416,7 @@ fun LargeCard(
                 com.github.tvbox.osc.mobile.ui.component.AppBadge(
                     text = item.note,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                    background = Color(0xB3000000),
+                    background = Color.Black.copy(alpha = 0.54f),
                     foreground = Color.White,
                 )
             }

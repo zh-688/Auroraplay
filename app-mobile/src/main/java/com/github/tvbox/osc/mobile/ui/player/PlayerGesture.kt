@@ -2,6 +2,7 @@ package com.github.tvbox.osc.mobile.ui.player
 
 import com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature
 
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import com.github.tvbox.osc.mobile.ui.anim.ClearDialogDim
@@ -420,7 +421,7 @@ internal fun GestureHudView(hud: GestureHud) {
             Modifier
                 .clip(RoundedCornerShape(AppRadius.Md))
                 .background(Color.Black.copy(alpha = 0.55f))
-                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(AppRadius.Md))
+                .border(1.dp, Color.White.copy(alpha = AppAlpha.BorderFaint), RoundedCornerShape(AppRadius.Md))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

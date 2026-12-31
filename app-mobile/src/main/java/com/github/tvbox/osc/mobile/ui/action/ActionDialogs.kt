@@ -119,7 +119,6 @@ private fun InputDialog(state: ActionDialogState, visible: Boolean) {
 
     AppAlertDialog(
         visible = visible,
-        containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = {
             if (canceledOnTouchOutside) MobileActionHandler.cancel(state.id)
         },
@@ -269,7 +268,6 @@ private fun MultiInputDialog(state: ActionDialogState, visible: Boolean) {
 
     AppAlertDialog(
         visible = visible,
-        containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = { MobileActionHandler.cancel(state.id) },
         title = { Text(title) },
         text = {
@@ -387,7 +385,6 @@ private fun MenuDialog(state: ActionDialogState, visible: Boolean) {
     var selected by remember(state.id) { mutableIntStateOf(config.int("selectedIndex", -1)) }
     AppAlertDialog(
         visible = visible,
-        containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = { MobileActionHandler.cancel(state.id) },
         title = { Text(config.str("title").ifEmpty { "选择" }) },
         text = {
@@ -438,7 +435,6 @@ private fun SelectDialog(state: ActionDialogState, visible: Boolean) {
     }
     AppAlertDialog(
         visible = visible,
-        containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = { MobileActionHandler.cancel(state.id) },
         title = { Text(config.str("title").ifEmpty { "多选" }) },
         text = {
@@ -486,7 +482,6 @@ private fun MsgBoxDialog(state: ActionDialogState, visible: Boolean) {
     val message = config.str("htmlMsg").replace(Regex("<[^>]*>"), "").ifEmpty { config.str("msg") }
     AppAlertDialog(
         visible = visible,
-        containerColor = MaterialTheme.colorScheme.surface,
         onDismissRequest = { MobileActionHandler.cancel(state.id) },
         title = { Text(config.str("title").ifEmpty { "消息" }) },
         text = {

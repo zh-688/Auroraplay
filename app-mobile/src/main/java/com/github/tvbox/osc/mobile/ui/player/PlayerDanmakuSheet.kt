@@ -100,7 +100,14 @@ internal fun DanmakuSettingsContent(session: PlayerSession, onOpenStyle: () -> U
             color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 8.dp, top = 2.dp, bottom = 6.dp),
         )
-        com.github.tvbox.osc.mobile.ui.danmaku.DanmakuStylePreview(style, stroke = stroke.toFloat())
+        com.github.tvbox.osc.mobile.ui.danmaku.DanmakuStylePreview(
+            style,
+            lines = lines,
+            scale = scale,
+            speed = speed,
+            alpha = alpha,
+            stroke = stroke.toFloat(),
+        )
         Spacer(Modifier.height(6.dp))
         com.github.tvbox.osc.mobile.ui.danmaku.DanmakuColorSwitches(style)
         PanelRow(

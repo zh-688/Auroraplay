@@ -156,6 +156,33 @@ internal fun BottomNavBar(
     onSelect: (Tab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    ClassicBottomNavBar(
+        hazeState = hazeState,
+        items = visibleTabs().map { NavigationItem(it.key, it.label, it.icon, it.activeIcon) },
+        selectedKey = current.key,
+        fixedGestureBar = fixedGestureBar,
+        onSelect = { key -> visibleTabs().firstOrNull { it.key == key }?.let(onSelect) },
+        modifier = modifier,
+    )
+}
+
+/**
+ * 经典底栏本体：高 52dp、左右各留 32dp、底距固定悬空 14dp / 让开小白条
+ * 8dp，玻璃材质与选中胶囊同真实界面。导航设置预览在自定义关闭时直接
+ * 用这一份，不再拿一套近似的自定义参数冒充经典栏。
+ * [applyGestureInset] 预览画布没有系统小白条，关掉后底距只剩 8/14dp，
+ * 与真机上小白条之外的可见几何一致。
+ */
+@Composable
+internal fun ClassicBottomNavBar(
+    hazeState: HazeState,
+    items: List<NavigationItem>,
+    selectedKey: String,
+    fixedGestureBar: Boolean,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    applyGestureInset: Boolean = true,
+) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val themeConfig = com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig.current
@@ -188,7 +215,7 @@ internal fun BottomNavBar(
         modifier = modifier
             .fillMaxWidth()
             // 固定悬空：不吃小白条高度，恒距屏幕底 14dp；让开：小白条高度 + 8dp
-            .then(if (fixedGestureBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility))
+            .then(if (fixedGestureBar || !applyGestureInset) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility))
             .padding(start = 32.dp, end = 32.dp, bottom = if (fixedGestureBar) NAV_FIXED_BOTTOM_GAP_DP.dp else 8.dp)
             .height(52.dp)
             .shadow(
@@ -203,13 +230,13 @@ internal fun BottomNavBar(
                 .fillMaxSize()
                 .border(AppStroke, scheme.outlineVariant, shape),
         ) {
-            val navEntries = visibleTabs()
+            val navEntries = items.filter { it.available }
             // 选中胶囊指示器滑动（开关在动效与反馈；关=回到只有图标变色的原样）。
             // 自定义导航有自己的指示器设置，这里只管经典底栏，不双控。
             if (themeConfig.navIndicatorSlide && navEntries.isNotEmpty()) {
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
                     val itemWidth = maxWidth / navEntries.size
-                    val selectedIndex = navEntries.indexOf(current).coerceAtLeast(0)
+                    val selectedIndex = navEntries.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
                     val capsuleX by androidx.compose.animation.core.animateDpAsState(
                         itemWidth * selectedIndex + 8.dp,
                         AppMotion.spec(),
@@ -232,7 +259,7 @@ internal fun BottomNavBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 navEntries.forEach { entry ->
-                    val selected = entry == current
+                    val selected = entry.key == selectedKey
                     val tint = if (selected) scheme.primary else inactiveTint
                     Column(
                         Modifier
@@ -241,7 +268,7 @@ internal fun BottomNavBar(
                             .clickable(
                                 interactionSource = interaction,
                                 indication = null,
-                            ) { onSelect(entry) },
+                            ) { onSelect(entry.key) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -287,10 +314,29 @@ internal fun SideNavRail(
     onSelect: (Tab) -> Unit,
     modifier: Modifier,
 ) {
+    ClassicSideNavRail(
+        hazeState = hazeState,
+        items = visibleTabs().map { NavigationItem(it.key, it.label, it.icon, it.activeIcon) },
+        selectedKey = current.key,
+        onSelect = { key -> visibleTabs().firstOrNull { it.key == key }?.let(onSelect) },
+        modifier = modifier,
+    )
+}
+
+/** 经典侧栏本体（宽 58dp + 左 8dp），导航设置预览侧栏模式同用这一份 */
+@Composable
+internal fun ClassicSideNavRail(
+    hazeState: HazeState,
+    items: List<NavigationItem>,
+    selectedKey: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    applyWindowInsets: Boolean = true,
+) {
     val scheme = MaterialTheme.colorScheme
     val themeConfig = com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig.current
     val wallpaper by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state.collectAsStateWithLifecycle()
-    val entries = visibleTabs()
+    val entries = items.filter { it.available }
     val shape = com.github.tvbox.osc.mobile.ui.theme.themedShape(AppRadius.Lg)
     val showLabels = themeConfig.navLabels
 
@@ -302,10 +348,15 @@ internal fun SideNavRail(
         else -> scheme.onSurfaceVariant.copy(alpha = 0.6f)
     }
     val railModifier = modifier
-        .windowInsetsPadding(
-            WindowInsets.displayCutout.union(WindowInsets.navigationBarsIgnoringVisibility).only(WindowInsetsSides.Start),
+        .then(
+            if (applyWindowInsets) {
+                Modifier
+                    .windowInsetsPadding(
+                        WindowInsets.displayCutout.union(WindowInsets.navigationBarsIgnoringVisibility).only(WindowInsetsSides.Start),
+                    )
+                    .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
+            } else Modifier,
         )
-        .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
         .padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
         .width(NavRailWidth - 18.dp)
         .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.2f))
@@ -319,7 +370,7 @@ internal fun SideNavRail(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             entries.forEach { entry ->
-                val selected = entry == current
+                val selected = entry.key == selectedKey
                 val tint = if (selected) accent else idle
                 Column(
                     Modifier
@@ -329,7 +380,7 @@ internal fun SideNavRail(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                        ) { onSelect(entry) }
+                        ) { onSelect(entry.key) }
                         .padding(vertical = if (showLabels) 8.dp else 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,

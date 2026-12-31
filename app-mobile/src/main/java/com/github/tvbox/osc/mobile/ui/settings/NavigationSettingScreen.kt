@@ -93,6 +93,8 @@ import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import com.github.tvbox.osc.mobile.ui.adaptive.readableWidth
 import com.github.tvbox.osc.mobile.ui.navigation.NavigationItem
 import com.github.tvbox.osc.mobile.ui.navigation.isVisibleIn
+import com.github.tvbox.osc.mobile.ui.ClassicBottomNavBar
+import com.github.tvbox.osc.mobile.ui.ClassicSideNavRail
 import com.github.tvbox.osc.mobile.ui.navigation.SharedNavigationBar
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperLayer
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
@@ -400,9 +402,16 @@ private fun NavigationPreviewCard(
     var before by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf(items.firstOrNull { it.available }?.key ?: "home") }
     val raw = if (before) original else current
+    // 自定义关 = 真实界面走经典底栏/侧栏，预览直接画经典组件本体，
+    // 不再拿 legacy 参数套自定义栏近似（几何/材质/选中态都会漂）
+    val classic = !raw.enabled
     val config = if (raw.enabled) raw else legacyNavigationConfig(theme.navLabels).copy(gestureBarMode = raw.gestureBarMode)
-    LaunchedEffect(items, config.hidden, config.optionalItems) {
-        val eligible = items.filter { it.available && it.isVisibleIn(config) }
+    LaunchedEffect(items, config.hidden, config.optionalItems, classic) {
+        val eligible = if (classic) {
+            items.filter { it.available && (it.key == "home" || it.key == "settings") }
+        } else {
+            items.filter { it.available && it.isVisibleIn(config) }
+        }
         if (eligible.none { it.key == selected }) {
             selected = eligible.firstOrNull { it.key == "home" }?.key ?: eligible.firstOrNull()?.key.orEmpty()
         }
@@ -415,9 +424,12 @@ private fun NavigationPreviewCard(
         else (screenHeight * 0.25f).dp.coerceIn(192.dp, 220.dp)
     val shape = RoundedCornerShape(AppRadius.Lg)
     val summary = buildString {
-        append(current.material.label)
+        append(if (classic) "经典底栏" else current.material.label)
         append(" · ").append(if (dark) "深色" else "浅色")
-        append(" · ").append(items.count { it.available }).append(" 项")
+        append(" · ").append(
+            if (classic) items.count { it.available && (it.key == "home" || it.key == "settings") }
+            else items.count { it.available },
+        ).append(" 项")
     }
     Column(
         modifier
@@ -462,6 +474,7 @@ private fun NavigationPreviewCard(
             NavigationPreviewCanvas(
                 items = items,
                 config = config,
+                classic = classic,
                 theme = theme,
                 dark = dark,
                 vertical = vertical,
@@ -477,21 +490,13 @@ private fun NavigationPreviewCard(
 
 @Composable
 private fun PreviewSwitch(label: String, on: Boolean, onClick: () -> Unit) {
-    val accent = settingsAccent()
-    val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(AppRadius.Sm)
-    Text(
-        label,
+    com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+        label = label,
+        selected = on,
+        onClick = onClick,
         fontSize = AppType.Caption,
-        fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
-        color = if (on) accent else scheme.onSurfaceVariant,
-        maxLines = 1,
-        modifier = Modifier
-            .clip(shape)
-            .background(if (on) accent.copy(alpha = 0.12f) else settingsIdleFill())
-            .border(if (on) 1.5.dp else AppStroke, if (on) accent else scheme.outlineVariant, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+        tonal = true,
+        accent = settingsAccent(),
     )
 }
 
@@ -499,6 +504,7 @@ private fun PreviewSwitch(label: String, on: Boolean, onClick: () -> Unit) {
 private fun NavigationPreviewCanvas(
     items: List<NavigationItem>,
     config: NavigationConfig,
+    classic: Boolean = false,
     theme: ThemeConfig,
     dark: Boolean,
     vertical: Boolean,
@@ -537,17 +543,44 @@ private fun NavigationPreviewCanvas(
                         }
                     }
                 }
-                SharedNavigationBar(
-                    items = items, selectedKey = selectedKey, config = config, hazeState = haze,
-                    onSelect = onSelect, vertical = vertical, preview = true,
-                    modifier = if (vertical) {
-                        Modifier
-                            .align(if (config.railOnRight) Alignment.CenterEnd else Alignment.CenterStart)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                if (classic) {
+                    // 真经典栏：52dp 高、左右 32dp、底距 8/14dp、玻璃材质与
+                    // 选中胶囊都与真实界面同一组件；经典栏只有首页/设置两项
+                    val classicItems = items.filter { it.key == "home" || it.key == "settings" }
+                    val classicSelected = selectedKey.takeIf { key -> classicItems.any { it.key == key } } ?: "home"
+                    if (vertical) {
+                        ClassicSideNavRail(
+                            hazeState = haze,
+                            items = classicItems,
+                            selectedKey = classicSelected,
+                            onSelect = onSelect,
+                            modifier = Modifier.align(Alignment.CenterStart),
+                            applyWindowInsets = false,
+                        )
                     } else {
-                        Modifier.align(Alignment.BottomCenter).padding(bottom = bottomGap)
-                    },
-                )
+                        ClassicBottomNavBar(
+                            hazeState = haze,
+                            items = classicItems,
+                            selectedKey = classicSelected,
+                            fixedGestureBar = config.gestureBarMode == NavGestureBar.FIXED,
+                            onSelect = onSelect,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                            applyGestureInset = false,
+                        )
+                    }
+                } else {
+                    SharedNavigationBar(
+                        items = items, selectedKey = selectedKey, config = config, hazeState = haze,
+                        onSelect = onSelect, vertical = vertical, preview = true,
+                        modifier = if (vertical) {
+                            Modifier
+                                .align(if (config.railOnRight) Alignment.CenterEnd else Alignment.CenterStart)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        } else {
+                            Modifier.align(Alignment.BottomCenter).padding(bottom = bottomGap)
+                        },
+                    )
+                }
             }
         }
     }
@@ -708,6 +741,7 @@ private fun NavigationImportDialog(visible: Boolean, initial: String, items: Lis
                     NavigationPreviewCanvas(
                         items = items,
                         config = if (parsed.enabled) parsed else legacyNavigationConfig(theme.navLabels).copy(gestureBarMode = parsed.gestureBarMode),
+                        classic = !parsed.enabled,
                         theme = theme,
                         dark = dark,
                         vertical = false,

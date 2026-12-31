@@ -73,7 +73,6 @@ import androidx.compose.material.icons.rounded.Source
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.automirrored.rounded.ViewSidebar
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -122,6 +121,7 @@ import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.data.visibleSources
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.util.Settings
 
 /** 搜索页尺寸与首页海报网格同一档：边距 16 / 间距 12；列表卡圆角基准 12（随圆角风格缩放） */
@@ -237,7 +237,6 @@ fun SearchScreen(
         AppAlertDialog(
             visible = confirmClearHistory,
             onDismissRequest = { confirmClearHistory = false },
-            containerColor = scheme.surface,
             title = { Text("确定清空搜索历史？") },
             confirmButton = {
                 TextButton(onClick = {
@@ -391,7 +390,7 @@ private fun HistoryView(state: SearchUiState, vm: SearchViewModel, confirmClear:
         Surface(
             color = scheme.surfaceContainerHigh,
             shape = themedShape(AppRadius.Lg),
-            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.14f)),
+            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = AppAlpha.BorderFaint)),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(12.dp)) {
@@ -424,27 +423,23 @@ private fun HistoryView(state: SearchUiState, vm: SearchViewModel, confirmClear:
     }
 }
 
-/** 历史词 chips：竖屏 SearchText 样式（onInverseSurface 底、6dp 圆角），长按删除 */
+/** 历史词 chips：与其它选择芯片共用 AppChoiceChip，长按删除 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HistoryChipWrap(history: List<String>, onOpen: (String) -> Unit, onDelete: (String) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(CardSpace),
         verticalArrangement = Arrangement.spacedBy(CardSpace),
     ) {
         history.forEach { word ->
-            Box(
-                Modifier
-                    .widthIn(max = HistoryChipMaxWidth)
-                    .clip(RoundedCornerShape(AppRadius.Sm))
-                    .background(scheme.surfaceVariant)
-                    .combinedClickable(onClick = { onOpen(word) }, onLongClick = { onDelete(word) })
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-            ) {
-                Text(word, fontSize = AppType.Body, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+                label = word,
+                selected = false,
+                onClick = { onOpen(word) },
+                tonal = true,
+                onLongClick = { onDelete(word) },
+            )
         }
     }
 }
@@ -490,7 +485,7 @@ private fun SourceRail(state: SearchUiState, vm: SearchViewModel, modifier: Modi
             .padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
             .clip(RoundedCornerShape(AppRadius.Lg))
             .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
-            .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(AppRadius.Lg)),
+            .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = AppAlpha.BorderSubtle)), RoundedCornerShape(AppRadius.Lg)),
     ) {
         LazyColumn(
             contentPadding = PaddingValues(8.dp),
@@ -514,7 +509,7 @@ private fun SourceRail(state: SearchUiState, vm: SearchViewModel, modifier: Modi
                         .border(
                             if (selected) 1.5.dp else AppStroke,
                             if (selected) scheme.primary
-                            else wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.55f)),
+                            else wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = AppAlpha.BorderStrong)),
                             RoundedCornerShape(AppRadius.Md),
                         )
                         .clickable { vm.selectTab(index) }
@@ -596,7 +591,8 @@ private fun ResultsContent(
             EmptyState(
                 icon = Icons.Rounded.SearchOff,
                 title = "未找到相关视频",
-                actions = { FilledTonalButton(onClick = { vm.search() }) { Text("重试") } },
+                primaryActionLabel = "重试",
+                onPrimaryAction = { vm.search() },
             )
         }
         state.resultViewMode == 1 -> {
@@ -639,7 +635,7 @@ private fun ResultsContent(
     }
 }
 
-/** 网格结果卡：与首页海报卡同一外观（0.75 图、圆角随风格、13sp 标题），年份/备注/文件夹标识保留 */
+/** 网格结果卡：画框/年份角标/备注渐变/标题与首页、资料库共用 PosterKit，文件夹标识保留 */
 @Composable
 private fun ResultGridCard(
     item: VodItem,
@@ -652,13 +648,7 @@ private fun ResultGridCard(
             .fillMaxWidth()
             .pressClickable(onClick = onOpen),
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(0.75f)
-                .clip(themedShape(AppRadius.Sm))
-                .background(LocalWallpaperBaseScheme.current?.surfaceVariant ?: scheme.surfaceVariant),
-        ) {
+        com.github.tvbox.osc.mobile.ui.component.PosterFrame(ratio = 0.75f) {
             if (item.pic.isNotEmpty()) {
                 AsyncImage(
                     model = rememberPicModel(item.pic),
@@ -675,37 +665,13 @@ private fun ResultGridCard(
                 )
             }
             if (item.yearText.isNotBlank() || item.year > 0) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .clip(RoundedCornerShape(AppRadius.Sm))
-                        .background(Color(0x8A000000))
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                ) {
-                    Text(item.yearText.ifBlank { "${item.year}" }, fontSize = AppType.Caption, color = Color.White)
-                }
+                com.github.tvbox.osc.mobile.ui.component.PosterYearBadge(
+                    text = item.yearText.ifBlank { "${item.year}" },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+                )
             }
             if (item.note.isNotEmpty()) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.87f))),
-                        )
-                        .padding(start = 4.dp, top = 12.dp, end = 4.dp, bottom = 4.dp),
-                ) {
-                    Text(
-                        stripHtml(item.note),
-                        fontSize = AppType.Caption,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                com.github.tvbox.osc.mobile.ui.component.PosterNoteOverlay(stripHtml(item.note))
             }
             if (item.isFolder) {
                 Box(
@@ -725,15 +691,7 @@ private fun ResultGridCard(
                 }
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            stripHtml(item.name),
-            fontSize = AppType.BodySmall,
-            fontWeight = FontWeight.Medium,
-            color = scheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        com.github.tvbox.osc.mobile.ui.component.PosterTitle(stripHtml(item.name))
     }
 }
 
@@ -758,7 +716,7 @@ private fun ResultListCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(AppRadius.Md))
             .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
-            .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(AppRadius.Md))
+            .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = AppAlpha.BorderSubtle)), RoundedCornerShape(AppRadius.Md))
             .clickable(onClick = onOpen),
     ) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.Top) {
@@ -818,33 +776,23 @@ private fun ResultListCard(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        // 元信息/备注徽标走 AppBadge，外形随「徽标样式」设置，
+                        // 不再手写圆角矩形与首页角标两套
                         meta.forEach { text ->
-                            Box(
-                                Modifier
-                                    .clip(RoundedCornerShape(AppRadius.Sm))
-                                    .background(fg.copy(alpha = 0.10f))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                            ) {
-                                Text(text, fontSize = AppType.Caption, lineHeight = 14.sp, color = fg.copy(alpha = 0.78f), maxLines = 1)
-                            }
+                            com.github.tvbox.osc.mobile.ui.component.AppBadge(
+                                text = text,
+                                background = fg.copy(alpha = 0.10f),
+                                foreground = fg.copy(alpha = 0.78f),
+                            )
                         }
                         if (note.isNotEmpty()) {
-                            Box(
-                                Modifier
-                                    .clip(RoundedCornerShape(AppRadius.Sm))
-                                    .background(scheme.primary.copy(alpha = 0.20f))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                            ) {
-                                Text(
-                                    note,
-                                    fontSize = AppType.Caption,
-                                    lineHeight = 14.sp,
-                                    color = scheme.primary,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            com.github.tvbox.osc.mobile.ui.component.AppBadge(
+                                text = note,
+                                background = scheme.primary.copy(
+                                    alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha,
+                                ),
+                                foreground = scheme.primary,
+                            )
                         }
                     }
                 }
@@ -941,50 +889,32 @@ private fun SourceTopBar(state: SearchUiState, vm: SearchViewModel, modifier: Mo
                 val isAll = key == SearchViewModel.ALL_SOURCE
                 val entry = if (isAll) null else state.entryOf(key)
                 val count = if (isAll) state.aggregated.size else entry?.items?.size ?: 0
-                Row(
-                    Modifier
-                        .height(32.dp)
-                        .clip(RoundedCornerShape(AppRadius.Sm))
-                        .background(
-                            if (selected) scheme.primaryContainer else scheme.surfaceVariant.copy(alpha = 0.3f),
-                        )
-                        .border(
-                            if (selected) BorderStroke(1.5.dp, scheme.primary) else BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
-                            RoundedCornerShape(AppRadius.Sm),
-                        )
-                        .clickable { vm.selectTab(index) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    if (isAll) {
-                        Icon(
-                            Icons.Rounded.Layers,
-                            contentDescription = null,
-                            tint = scheme.primary,
-                            modifier = Modifier.size(AppIcon.Sm),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                    }
-                    Text(
-                        name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (selected || isAll) FontWeight.SemiBold else FontWeight.Normal,
-                        // 选中字体变主色（同海报网格弹层）
-                        color = if (selected) scheme.primary else scheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (count > 0) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            "$count",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = scheme.primary,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
+                // 站源 tab 与其它选择芯片共用 AppChoiceChip（几何随芯片设置）
+                com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+                    label = name,
+                    selected = selected,
+                    onClick = { vm.selectTab(index) },
+                    leading = if (isAll) {
+                        {
+                            Icon(
+                                Icons.Rounded.Layers,
+                                contentDescription = null,
+                                tint = scheme.primary,
+                                modifier = Modifier.size(AppIcon.Sm),
+                            )
+                        }
+                    } else null,
+                    trailing = if (count > 0) {
+                        {
+                            Text(
+                                "$count",
+                                fontSize = AppType.Caption,
+                                color = scheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    } else null,
+                )
             }
         }
     }
@@ -1031,7 +961,7 @@ private fun SourceFilterSheet(
                             .height(44.dp)
                             .clip(RoundedCornerShape(AppRadius.Md))
                             .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
-                            .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(AppRadius.Md))
+                            .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = AppAlpha.BorderSubtle)), RoundedCornerShape(AppRadius.Md))
                             .clickable { action() },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1047,7 +977,7 @@ private fun SourceFilterSheet(
                     .padding(horizontal = 16.dp)
                     .clip(RoundedCornerShape(AppRadius.Md))
                     .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
-                    .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(AppRadius.Md)),
+                    .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = AppAlpha.BorderSubtle)), RoundedCornerShape(AppRadius.Md)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -1130,7 +1060,7 @@ private fun SourceFilterSheet(
                                 .border(
                                     AppStroke,
                                     if (enabled) scheme.primary.copy(alpha = 0.45f)
-                                    else wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)),
+                                    else wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = AppAlpha.BorderSubtle)),
                                     RoundedCornerShape(AppRadius.Md),
                                 )
                                 .clickable(enabled = searchable) { onToggleSource(key) }
@@ -1162,7 +1092,7 @@ private fun SourceFilterSheet(
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                     .clip(RoundedCornerShape(AppRadius.Md))
                     .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
-                    .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = 0.3f)), RoundedCornerShape(AppRadius.Md))
+                    .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = AppAlpha.BorderSubtle)), RoundedCornerShape(AppRadius.Md))
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

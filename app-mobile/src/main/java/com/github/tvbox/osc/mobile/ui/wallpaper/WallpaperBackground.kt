@@ -160,6 +160,7 @@ fun WallpaperBackground(
             LocalContentColor provides state.textColor(),
         ) {
             MaterialTheme(
+                shapes = MaterialTheme.shapes,
                 colorScheme = wallpaperScheme(
                     base = scheme,
                     text = state.textColor(),
@@ -195,7 +196,7 @@ fun TransitionBackdrop(
             // 同详情面板：先恢复原主题作底再派生壁纸配色，否则 scheme.background
             // 在壁纸配色下是透明的，底就不透明了
             val baseScheme = LocalWallpaperBaseScheme.current ?: MaterialTheme.colorScheme
-            MaterialTheme(colorScheme = baseScheme) {
+            MaterialTheme(colorScheme = baseScheme, shapes = MaterialTheme.shapes) {
                 WallpaperBackground(Modifier.matchParentSize(), alignToWindow = true) { }
             }
         }
@@ -308,7 +309,7 @@ fun BaseThemeOverlay(content: @Composable () -> Unit) {
         return
     }
     CompositionLocalProvider(LocalWallpaperBaseScheme provides null) {
-        MaterialTheme(colorScheme = base) {
+        MaterialTheme(colorScheme = base, shapes = MaterialTheme.shapes) {
             CompositionLocalProvider(LocalContentColor provides base.onSurface) {
                 content()
             }
@@ -356,7 +357,7 @@ fun DialogGlassOverlay(content: @Composable () -> Unit) {
         LocalWallpaperBaseScheme provides null,
         LocalContentColor provides state.textColor(),
     ) {
-        MaterialTheme(colorScheme = scheme) { content() }
+        MaterialTheme(colorScheme = scheme, shapes = MaterialTheme.shapes) { content() }
     }
 }
 

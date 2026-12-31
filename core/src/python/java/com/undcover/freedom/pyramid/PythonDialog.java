@@ -57,8 +57,8 @@ public final class PythonDialog {
             try {
                 LinearLayout layout = new LinearLayout(activity);
                 layout.setOrientation(LinearLayout.VERTICAL);
-                // 内边距与 AppAlertDialog 对齐（24dp）
-                int pad = (int) (24 * activity.getResources().getDisplayMetrics().density);
+                // 内边距与 AppAlertDialog 对齐（左右 16dp）
+                int pad = (int) (16 * activity.getResources().getDisplayMetrics().density);
                 layout.setPadding(pad, pad / 2, pad, 0);
                 String message = options.optString("message");
                 TextView messageView = null;
@@ -133,24 +133,25 @@ public final class PythonDialog {
                     else builder.setNeutralButton(button.optString("label", id), listener);
                 }
                 dialog = builder.create();
-                // 外壳与 AppAlertDialog 对齐：圆角 28dp、遮罩变暗 0.32。
-                // 本弹窗是阻塞式 latch + 回调 patch 语义且在 core 模块（无 Compose），
-                // 迁 Compose 外壳要新建跨模块桥并重做 patch/close 时序，风险大于收益，
-                // 只对齐视觉数值，标题保留作语义。
+                // 外壳与 AppAlertDialog 对齐：圆角 20dp（AppRadius.Lg）、不压暗、
+                // 底色走 activity 主题 colorBackground（明暗跟随 MobileTheme）。
+                // 本弹窗是阻塞式 latch + 回调 patch 语义且在 core 模块（无 Compose，
+                // app-mobile 反向依赖 core），迁 Compose 外壳要新建跨模块桥并重做
+                // patch/close 时序，风险大于收益，只对齐视觉数值，标题保留作语义。
                 if (dialog.getWindow() != null) {
                     float density = activity.getResources().getDisplayMetrics().density;
                     TypedValue bg = new TypedValue();
                     activity.getTheme().resolveAttribute(
                             android.R.attr.colorBackground, bg, true);
                     GradientDrawable shape = new GradientDrawable();
-                    shape.setCornerRadius(28 * density);
+                    shape.setCornerRadius(20 * density);
                     shape.setColor(bg.type >= TypedValue.TYPE_FIRST_COLOR_INT
                             && bg.type <= TypedValue.TYPE_LAST_COLOR_INT
                             ? bg.data : 0xFFFFFFFF);
                     dialog.getWindow().setBackgroundDrawable(shape);
-                    dialog.getWindow().addFlags(
+                    dialog.getWindow().clearFlags(
                             WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-                    dialog.getWindow().setDimAmount(0.32f);
+                    dialog.getWindow().setDimAmount(0f);
                 }
                 dialog.show();
             } catch (Throwable error) {
