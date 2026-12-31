@@ -69,14 +69,13 @@ private const val LOAD_MORE_AHEAD = 1
 /** 网格/列表底部的留白，避开底部导航 */
 private val ListBottomPadding = 100.dp
 
-/** 列表本体：按站源/用户样式排版，滚动位移回报给顶栏收起逻辑 */
+/** 列表本体：按站源/用户样式排版 */
 @Composable
 internal fun HomeItemList(
     state: HomeUiState,
     onLoadMore: () -> Unit,
     onItemTap: (VodItem) -> Unit,
     onItemLongPress: (VodItem) -> Unit,
-    onScroll: (Boolean, Int) -> Unit,
 ) {
     // 站源在接口里声明了 style（rect/oval/list）时按它排版；用户手动切过就听用户的
     val effectiveStyle = state.effectiveStyle
@@ -95,16 +94,6 @@ internal fun HomeItemList(
         LaunchedEffect(shownTypeId) {
             if (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0) {
                 gridState.scrollToItem(0)
-            }
-        }
-        LaunchedEffect(gridState) {
-            var last = -1
-            snapshotFlow {
-                gridState.firstVisibleItemIndex * 10000 + gridState.firstVisibleItemScrollOffset
-            }.collect { now ->
-                val delta = if (last < 0) 0 else now - last
-                last = now
-                onScroll(now == 0, delta)
             }
         }
         ContentByStyle(

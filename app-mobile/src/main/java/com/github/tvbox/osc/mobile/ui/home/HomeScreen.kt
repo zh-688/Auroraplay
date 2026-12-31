@@ -3,7 +3,6 @@
 package com.github.tvbox.osc.mobile.ui.home
 
 import com.github.tvbox.osc.mobile.ui.EmptyState
-import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import com.github.tvbox.osc.mobile.ui.anim.verticalEdgeFade
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
@@ -12,7 +11,6 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 
 import androidx.compose.material.icons.Icons
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +46,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -68,7 +65,6 @@ import com.github.tvbox.osc.mobile.ui.adaptive.stableStatusTop
 import com.github.tvbox.osc.mobile.ui.adaptive.tabContentPadding
 import com.github.tvbox.osc.mobile.ui.component.StateHint
 import kotlin.math.abs
-import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** 内容区左右边距 */
 private val ContentPadding = 16.dp
@@ -105,18 +101,9 @@ fun HomeScreen(
     val haptic = LocalHapticFeedback.current
     var showSites by remember { mutableStateOf(false) }
     var showCategories by remember { mutableStateOf(false) }
-    var showTopBar by remember { mutableStateOf(true) }
     val statusTop = stableStatusTop()
-    // 顶栏整块高度：展开是状态栏 + 56dp，收起只剩状态栏高度，和页签栏之间不留缝。
-    // 只动画顶栏本身的 56dp，状态栏这截在动画外相加：首帧 inset 未到时
-    // statusTop 是 0，若把整块塞进动画，inset 到齐后差值会被 260ms 滑出来，
-    // 首页刚进来顶部距离小、随后整体下移（2026-12-31 实证）。
-    val topBarAnimated by animateDpAsState(
-        targetValue = if (showTopBar) TopBarHeight else 0.dp,
-        animationSpec = AppMotion.spec(),
-        label = "topArea",
-    )
-    val topAreaHeight = statusTop + topBarAnimated
+    // 顶栏高度固定（状态栏 + 56dp），上滑不再收缩：Aurora 不喜欢顶部动来动去。
+    val topAreaHeight = statusTop + TopBarHeight
 
     Column(
         Modifier
@@ -189,10 +176,6 @@ fun HomeScreen(
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onItemLongPress(item)
                 },
-                onScroll = { _, delta ->
-                    if (delta > 5) showTopBar = false
-                    else if (delta < -5) showTopBar = true
-                },
             )
         }
     }
@@ -246,7 +229,6 @@ private fun HomeBody(
     onLoadMore: () -> Unit,
     onRefresh: () -> Unit,
     onOpenCategories: () -> Unit,
-    onScroll: (Boolean, Int) -> Unit,
     onOpenFolder: (VodItem) -> Unit,
     onFolderBack: () -> Unit,
     onOpenDetail: (VodItem) -> Unit,
@@ -327,7 +309,6 @@ private fun HomeBody(
                                 onLoadMore = onLoadMore,
                                 onItemTap = onOpenDetail,
                                 onItemLongPress = onItemLongPress,
-                                onScroll = onScroll,
                             )
                         }
                     }
