@@ -8,16 +8,21 @@ import com.github.tvbox.osc.mobile.ui.theme.AppChip
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -38,6 +43,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Slideshow
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewModule
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +63,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.tvbox.osc.mobile.data.CategoryItem
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
@@ -124,16 +131,22 @@ fun CategoryBar(
             )
             Spacer(Modifier.width(4.dp))
         }
-        Row(
+        // 芯片行铺满整行宽、从右侧按钮底板下面滑过（无渐变遮罩，滑到哪盖到哪）；
+        // 底板是 28dp 高实心胶囊浮在上层，按钮永远看得清。右侧不再留空白：
+        // 底板宽 = 按钮个数 × 24dp，尾部内边距只多 4dp 间距，滑到底最后一个
+        // 芯片正好停在底板左边不被盖。底板实色 surfaceVariant、图标走主题色，
+        // 深浅色与壁纸下对比都成立（壁纸白字压浅底板会看不清，故不用壁纸色）。
+        val plateButtonCount = (if (hasFilters) 1 else 0) + 1 + (if (classes.size > 5) 1 else 0)
+        val plateWidth = ChipRowPlateSegmentWidth * plateButtonCount
+        Box(
             Modifier
                 .weight(1f)
                 .height(AppChip.TouchHeight),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
             LazyRow(
                 state = listState,
-                modifier = Modifier.weight(1f).height(AppChip.TouchHeight),
-                contentPadding = PaddingValues(end = 4.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(end = plateWidth + 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(LocalThemeConfig.current.homeCategorySpacingDp.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -148,36 +161,68 @@ fun CategoryBar(
             }
             Row(
                 Modifier
-                    .height(AppChip.TouchHeight)
-                    .padding(start = 4.dp, end = 4.dp),
+                    .align(Alignment.CenterEnd)
+                    .height(AppChip.Height)
+                    .clip(RoundedCornerShape(AppChip.Height / 2))
+                    .background(scheme.surfaceVariant),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (hasFilters) {
-                    BarIcon(
+                    ChipRowPlateSegment(
                         icon = if (showFilters) Icons.Rounded.FilterAlt else Icons.Rounded.FilterAltOff,
                         contentDescription = if (showFilters) "隐藏筛选" else "显示筛选",
-                        tint = if (hasWallpaper) {
-                            if (showFilters) wallpaper.iconColor() else wallpaper.iconColor(isPrimary = false)
-                        } else if (showFilters) scheme.primary else scheme.onSurfaceVariant,
+                        tint = if (showFilters) scheme.primary else scheme.onSurfaceVariant,
                         onClick = onToggleFilters,
                     )
                 }
-                BarIcon(
+                ChipRowPlateSegment(
                     icon = styleIcon(displayStyle),
                     contentDescription = displayStyle.label,
-                    tint = if (hasWallpaper) wallpaper.iconColor(isPrimary = false) else scheme.onSurfaceVariant,
+                    tint = scheme.onSurfaceVariant,
                     onClick = onCycleStyle,
                 )
                 if (classes.size > 5) {
-                    BarIcon(
+                    ChipRowPlateSegment(
                         icon = Icons.Rounded.KeyboardArrowDown,
                         contentDescription = "全部分类",
-                        tint = if (hasWallpaper) wallpaper.iconColor(isPrimary = false) else scheme.onSurfaceVariant,
+                        tint = scheme.onSurfaceVariant,
                         onClick = onOpenPicker,
                     )
                 }
             }
         }
+    }
+}
+
+/** 芯片行右侧底板里每个按钮占的宽；底板高与芯片视觉高同为 28dp */
+internal val ChipRowPlateSegmentWidth = 24.dp
+
+/**
+ * 芯片行右侧实心底板上的一个按钮段：底色由外层胶囊/圆形底板给，
+ * 这里只管 18dp 图标居中与点击（无水波纹，避免溢出底板形状）。
+ * 分类行三按钮共用一条胶囊底板，筛选行展开钮是同高同色的圆形底板，
+ * 两处都用这一段，尺寸/图标/点击手感一致。
+ */
+@Composable
+internal fun ChipRowPlateSegment(
+    icon: ImageVector,
+    contentDescription: String?,
+    tint: Color,
+    onClick: () -> Unit,
+    width: Dp = ChipRowPlateSegmentWidth,
+) {
+    Box(
+        Modifier
+            .width(width)
+            .fillMaxHeight()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(18.dp))
     }
 }
 

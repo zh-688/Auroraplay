@@ -6,8 +6,6 @@ import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppChip
 
-import com.github.tvbox.osc.mobile.ui.theme.AppIcon
-
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 
 import androidx.compose.foundation.background
@@ -40,7 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -136,7 +133,7 @@ fun FilterBar(
                         LazyRow(
                             state = rowState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(end = if (canExpand) 40.dp else 0.dp),
+                            contentPadding = PaddingValues(end = if (canExpand) 32.dp else 0.dp),
                             horizontalArrangement = Arrangement.spacedBy(LocalThemeConfig.current.filterItemSpacingDp.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -159,35 +156,26 @@ fun FilterBar(
                             }
                         }
                         if (canExpand) {
-                            // 整块 40dp 宽 × 行高（触摸高 32dp）都可点，28dp 圆钮在行内垂直居中
+                            // 展开钮只剩 28dp 圆形实心底板本身浮在芯片上层：
+                            // 芯片从底板下面滑过被盖住，不再有左侧 12dp 空白块、
+                            // 也没有渐变淡出；尾部内边距 32dp = 底板 28 + 4 间距，
+                            // 滑到底最后一个芯片停在底板左边。底板与分类行胶囊
+                            // 同高（28dp）同色（surfaceVariant 实色），深浅/壁纸下都看得清。
                             Box(
                                 Modifier
                                     .align(Alignment.CenterEnd)
-                                    .fillMaxHeight()
-                                    .background(wallpaperSurface(scheme.background))
-                                    .clickable(
-                                        interactionSource = remember {
-                                            androidx.compose.foundation.interaction.MutableInteractionSource()
-                                        },
-                                        indication = null,
-                                    ) { sheetGroup = group }
-                                    .padding(start = 12.dp),
+                                    .size(AppChip.Height)
+                                    .clip(CircleShape)
+                                    .background(scheme.surfaceVariant),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Box(
-                                    Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .background(scheme.surfaceVariant),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.KeyboardArrowDown,
-                                        contentDescription = "展开${group.name.ifEmpty { "筛选" }}",
-                                        tint = scheme.primary,
-                                        modifier = Modifier.size(AppIcon.Sm),
-                                    )
-                                }
+                                ChipRowPlateSegment(
+                                    icon = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = "展开${group.name.ifEmpty { "筛选" }}",
+                                    tint = scheme.primary,
+                                    onClick = { sheetGroup = group },
+                                    width = AppChip.Height,
+                                )
                             }
                         }
                     }
