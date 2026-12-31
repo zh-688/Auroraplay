@@ -1,0 +1,47 @@
+name: Apply Shiguang variant cleanup
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Move baseline profile and update release command
+        shell: bash
+        run: |
+          set -euo pipefail
+          old="app-mobile/src/universalRelease/generated/baselineProfiles"
+          new="app-mobile/src/release/generated/baselineProfiles"
+          if [ -d "$old" ]; then
+            mkdir -p "$new"
+            mv "$old/baseline-prof.txt" "$new/baseline-prof.txt"
+            mv "$old/startup-prof.txt" "$new/startup-prof.txt"
+            rm -rf "app-mobile/src/universalRelease"
+            echo "moved baseline profile to $new"
+          else
+            echo "baseline already moved (old dir gone)"
+          fi
+          test -s "$new/baseline-prof.txt"
+          test -s "$new/startup-prof.txt"
+          sed -i 's/assembleUniversalRelease/assembleRelease/g; s/Build embedded universal release/Build embedded release/' .github/workflows/release.yml
+          grep -q "assembleRelease" .github/workflows/release.yml
+          if grep -q "assembleUniversalRelease" .github/workflows/release.yml; then
+            echo "release.yml still has old task name"
+            exit 1
+          fi
+          echo "expected=2 moved_or_present=2"
+      - name: Commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit (already applied)"
+          else
+            git commit -m "拾光：Baseline 搬 src/release，发布命令改 assembleRelease（变体清理）"
+            git push
+          fi
