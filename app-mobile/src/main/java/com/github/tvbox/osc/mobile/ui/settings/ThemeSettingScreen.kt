@@ -474,10 +474,15 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
             title = "动效与反馈",
             onBack = { section = ThemeSection.Hub },
         ) {
-        SettingsGroup("动效与反馈", footer = "各场景可单独选动画，点开一次选完；速度关掉时全部无动画。") {
+        SettingsGroup("动效与反馈", footer = "各场景可单独选动画样式，点开一次选完；样式只决定怎么动，播多久统一由上面的界面切换速度决定。") {
             SettingsBlock(
                 title = "界面切换速度",
-                hint = "选项后是页面/弹窗时长；微交互与底弹层按同一倍率缩放（标准档 160/360ms），详情系统转场基准 450ms",
+                hint = if (config.motion == MotionSpeed.OFF) {
+                    "这是所有动画的总开关。现在关着：下面选的动画暂时都不播，全部直接切换。"
+                } else {
+                    "选项后的时间，就是这一档下页面和弹窗实际播的时长；系统、滑动、淡入、缩放四种样式都一样，不再有谁单独更慢。" +
+                        "微交互（按压、指示器滑动）这一档 ${config.motion.microMillis}ms，底弹层 ${config.motion.sheetMillis}ms。"
+                },
             ) {
                 SettingsChoices(
                     MotionSpeed.entries.map { it to it.labelWithTime }, config.motion, { speed ->
@@ -485,6 +490,25 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
                     },
                     columns = 2,
                 )
+                if (config.motion == MotionSpeed.OFF) {
+                    Spacer(Modifier.height(10.dp))
+                    // 关闭的影响就地说明：深浅色都用主题色浅底+正文色，文字自动换行，
+                    // 横屏/平板只是行变宽，不溢出；只在关闭时出现，打开即收起。
+                    Text(
+                        "关闭的影响：二级页、详情页、底部导航、设置页、弹窗和底弹层都直接切换、直接出现；" +
+                            "按压缩小、底栏指示器滑动等微交互也停（按压回到系统水波纹）。" +
+                            "下面各动画选项可以先选好，但暂时不起作用；想恢复动画，先在这里选快速、标准或舒缓。" +
+                            "触感反馈和列表边缘渐隐不受影响。",
+                        fontSize = AppType.BodySmall,
+                        lineHeight = 17.sp,
+                        color = scheme.onSurface,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(AppRadius.Md))
+                            .background(scheme.primary.copy(alpha = 0.10f))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                }
             }
             MotionScene.entries.forEach { scene ->
                 SettingsRow(
@@ -502,7 +526,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
                 divider = false,
             )
         }
-        SettingsGroup("界面统一与动效", footer = "改完立即生效。动画时长只有快/中/慢三档，统一由上面的界面切换速度缩放；速度关掉时按压与滑动也不动。") {
+        SettingsGroup("界面统一与动效", footer = "改完立即生效。下面这些也归上面的界面切换速度管：速度关掉时按压不缩小、指示器不滑动、弹窗直接出现，开关本身不用关。") {
             SettingsSwitchRow(
                 title = "按压反馈",
                 subtitle = "卡片、按钮、胶囊按下轻微缩小变暗，松手回弹；关闭回系统水波纹",
@@ -523,7 +547,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
             )
             SettingsRow(
                 title = "弹窗动画样式",
-                subtitle = "居中弹窗进出方式；底弹层始终上滑减速，关则直接出现",
+                subtitle = "居中弹窗进出方式；底弹层始终上滑（标准档 360ms），关则直接出现",
                 value = config.dialogMotion.label,
                 onClick = { showDialogMotionPicker = true },
                 divider = false,
@@ -687,6 +711,15 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
                 title = { Text("${scene?.title}动画") },
                 text = {
                     Column {
+                        if (config.motion == MotionSpeed.OFF) {
+                            Text(
+                                "界面切换速度现在是关闭，选了也暂时不播；先打开速度才生效。",
+                                fontSize = AppType.BodySmall,
+                                lineHeight = 17.sp,
+                                color = scheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 8.dp),
+                            )
+                        }
                         // 弹窗在 BaseThemeOverlay 内，settingsAccent() 本就退化为 primary，
                         // 共享行用 primary 选中底/对勾与原逻辑同色，不额外撞壁纸
                         SceneMotion.entries.forEachIndexed { index, style ->
@@ -720,6 +753,15 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
         title = { Text("弹窗动画样式") },
         text = {
             Column {
+                if (config.motion == MotionSpeed.OFF) {
+                    Text(
+                        "界面切换速度现在是关闭，选了也暂时不播，弹窗直接出现；先打开速度才生效。",
+                        fontSize = AppType.BodySmall,
+                        lineHeight = 17.sp,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
                 com.github.tvbox.osc.mobile.ui.theme.DialogMotion.entries.forEachIndexed { index, style ->
                     AppDialogOptionRow(
                         title = style.label,

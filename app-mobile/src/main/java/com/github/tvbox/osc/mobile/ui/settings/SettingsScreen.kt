@@ -260,7 +260,7 @@ fun SettingsScreen(
                 SearchEntry("播放设置", "播放 内核 缓冲 手势 画中画 倍速 参数 按钮 渲染 解码 自动播放 历史自动播放", "内容与播放", onPlaybackSetting),
                 SearchEntry("字幕", "字幕 在线字幕 描边 字号 延时 来源 副字幕", "内容与播放 · 播放设置", onSubtitleSetting),
                 SearchEntry("弹幕", "弹幕 弹幕样式 弹幕服务 logvar 集号 特效 显示 时延", "内容与播放 · 播放设置", onDanmakuStyleSetting),
-                SearchEntry("主题", "主题 配色 深色 外观模式 字号 间距 芯片 分类 筛选 动效 透明度 圆角 徽标 分享主题 字体", "外观与布局", onThemeSetting),
+                SearchEntry("主题", "主题 配色 深色 外观模式 字号 间距 芯片 分类 筛选 动效 动画 界面切换速度 透明度 圆角 徽标 分享主题 字体", "外观与布局", onThemeSetting),
                 SearchEntry("壁纸", "壁纸 背景 模糊 遮罩 不透明度", "外观与布局", onWallpaperSetting),
                 SearchEntry("底部导航栏", "导航 底栏 胶囊 小白条 手势条 玻璃", "外观与布局", onNavigationSetting),
                 SearchEntry("首页快捷入口", "首页 快捷入口 搜索按钮 历史 收藏 自定义站源", "外观与布局 · 主题", onHomeTopSetting),

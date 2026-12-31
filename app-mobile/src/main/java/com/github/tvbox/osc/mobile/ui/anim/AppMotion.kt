@@ -37,9 +37,10 @@ import com.github.tvbox.osc.mobile.ui.theme.ThemeState
  * 底部 tab 淡入淡出。
  */
 object AppMotion {
-    // 时长只剩三档：快 160（微交互/按压/选中色）/ 中 260（页面/弹窗/标签）/
-    // 慢 360（底弹层/面板/数据条）。全部随「动效与反馈 → 界面切换速度」缩放，
-    // 速度关 = 0；分场景转场样式（SceneMotion）只选几何，不改时长语义。
+    // 时长只剩三档：快 160（微交互/按压/选中色）/ 中 260（页面/弹窗/标签，
+    // 「系统」样式也在这一档）/ 慢 360（底弹层/面板/数据条）。全部随
+    // 「动效与反馈 → 界面切换速度」缩放，速度关 = 0；分场景转场样式
+    // （SceneMotion）只选怎么动（移多远/淡不淡/缩不缩），不另设时长。
     const val FastMillis = 160
     const val MediumMillis = 260
     const val SlowMillis = 360
@@ -105,10 +106,13 @@ object AppMotion {
             slideOutHorizontally(spec()) { it }
 
     /**
-     * 系统默认 Activity 转场（@android:style/Animation.Activity）的 Compose 复刻，
-     * 只用于进出详情页：单 Activity 没法真播窗口动画，按 AOSP 参数照搬——
-     * 新页右移 96dp 起步、450ms fast_out_extra_slow_in 落位，alpha 延迟 50ms 后
-     * 83ms 线性淡入；旧页左移 96dp 不淡出。时长仍随动画速度设置缩放。
+     * 仿系统默认 Activity 转场（@android:style/Animation.Activity）的 Compose
+     * 复刻：单 Activity 没法真播窗口动画，借它的样子——新页只右移 96dp 起步
+     * （不是整页滑入）、alpha 延迟 50ms 后 83ms 线性淡入，旧页左移 96dp 不淡出，
+     * 缓动用它那条 fast_out_extra_slow_in 曲线。原先连它的 450ms 时长也照搬，
+     * 结果同一速度档下只有「系统」比滑动/淡入/缩放慢一截、设置里标的 260ms
+     * 对不上；现时长统一走中档 260ms 基准随速度缩放（关 0 / 快速 156 /
+     * 标准 260 / 舒缓 364），与其它样式的区别只剩位移距离、淡入时机和曲线。
      */
     private val SystemEasing = PathEasing(
         Path().apply {
@@ -123,12 +127,12 @@ object AppMotion {
 
     fun systemPageForward(offsetPx: Int): ContentTransform = ContentTransform(
         targetContentEnter = slideInHorizontally(
-            tween(systemDuration(450), easing = SystemEasing),
+            tween(Duration, easing = SystemEasing),
         ) { offsetPx } + fadeIn(
             tween(systemDuration(83), delayMillis = systemDuration(50), easing = LinearEasing),
         ),
         initialContentExit = slideOutHorizontally(
-            tween(systemDuration(450), easing = SystemEasing),
+            tween(Duration, easing = SystemEasing),
         ) { -offsetPx },
         targetContentZIndex = 1f,
     )
@@ -136,10 +140,10 @@ object AppMotion {
     /** 系统默认关闭转场：详情页右移 96dp、alpha 延迟 35ms 后 83ms 淡出；下层页从 -96dp 复位 */
     fun systemPageBackward(offsetPx: Int): ContentTransform = ContentTransform(
         targetContentEnter = slideInHorizontally(
-            tween(systemDuration(450), easing = SystemEasing),
+            tween(Duration, easing = SystemEasing),
         ) { -offsetPx },
         initialContentExit = slideOutHorizontally(
-            tween(systemDuration(450), easing = SystemEasing),
+            tween(Duration, easing = SystemEasing),
         ) { offsetPx } + fadeOut(
             tween(systemDuration(83), delayMillis = systemDuration(35), easing = LinearEasing),
         ),
