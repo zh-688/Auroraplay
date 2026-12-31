@@ -3,15 +3,11 @@ package com.github.tvbox.osc.mobile.data
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.tvbox.osc.mobile.ui.detail.VodLinkSpan
-import com.github.tvbox.osc.viewmodel.SourceViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** 简介超链接的分类列表：走源自己的分类接口，带 extend 筛选 */
 data class VodLinkCategoryState(
@@ -33,7 +29,7 @@ class VodLinkCategoryViewModel : ViewModel() {
     private var sourceKey = ""
     private var categoryId = ""
     private var filters: Map<String, String> = emptyMap()
-    private var source = SourceViewModel()
+    private val gateway = SourceGateway()
     private var requestId = 0
 
     /** 同一个链接重复点直接复用，换了链接才重拉 */
@@ -43,7 +39,6 @@ class VodLinkCategoryViewModel : ViewModel() {
         sourceKey = key
         categoryId = nextId
         filters = span.filters
-        source = SourceViewModel()
         _state.value = VodLinkCategoryState(title = span.categoryName.ifEmpty { span.text }, loading = true)
         viewModelScope.launch { loadPage(1, refresh = true) }
     }
@@ -64,10 +59,7 @@ class VodLinkCategoryViewModel : ViewModel() {
 
     private suspend fun loadPage(page: Int, refresh: Boolean) {
         val current = ++requestId
-        val xml = withTimeoutOrNull(30_000L) {
-            withContext(Dispatchers.IO) { source.getList(sourceKey, categoryId, page, filters) }
-                .awaitResult()
-        }
+        val xml = gateway.list(sourceKey, categoryId, page, filters)
         if (current != requestId) return
         val movie = xml?.movie
         if (movie == null) {

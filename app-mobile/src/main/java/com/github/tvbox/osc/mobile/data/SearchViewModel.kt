@@ -4,11 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.github.catvod.crawler.JsLoader
-import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.util.HistoryHelper
-import com.github.tvbox.osc.viewmodel.SourceViewModel
-import com.github.tvbox.osc.util.OkGoHelper
 import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Settings
 import com.github.tvbox.osc.util.PrefsConfig
@@ -20,8 +16,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Collections
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -66,11 +60,13 @@ data class SearchUiState(
 }
 
 /**
- * 搜索页：多站源并发搜索走 core 的 SourceViewModel.getDetailFallbackSearch。
+ * 搜索页：多站源并发搜索走站源前台网关（见 SourceGateway）。
  * 并发调度为 6 个起步、3 秒让位、15 秒单源超时；
  * 离开搜索页暂停、回来续跑，迟到的回包按 token 丢弃。
  */
 class SearchViewModel : ViewModel() {
+
+    private val gateway = SourceGateway()
 
     private val _state = MutableStateFlow(SearchUiState())
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
@@ -178,17 +174,17 @@ class SearchViewModel : ViewModel() {
         startedTasks.clear()
         searchPaused = false
 
-        val beans = runCatching { ApiConfig.get().sourceBeanList.visibleSources() }.getOrDefault(emptyList())
+        val beans = gateway.visibleSources()
             .filter { it.isSearchable() }
         val current = _state.value
         val toSearch = if (restrictSourceKey != null) {
             // 指定站源：只在该源里搜
             beans.filter { it.key == restrictSourceKey }
         } else if (current.onlyDefaultSource) {
-            val home = ApiConfig.get().homeSourceBean
-            beans.filter { home != null && it.key == home.key }
+            val home = gateway.homeSourceBean()
+            beans.filter { it.key == home.key }
         } else {
-            val homeKey = ApiConfig.get().homeSourceBean?.key
+            val homeKey = gateway.homeSourceBean().key
             val enabled = beans.filter { it.key !in current.blockedSources }
             // 首页选中的源优先
             enabled.sortedByDescending { bean -> bean.key == homeKey }
@@ -231,12 +227,9 @@ class SearchViewModel : ViewModel() {
 
     private suspend fun quickSearchOnce(word: String, sourceKey: String): List<VodItem> {
         return try {
-            val source = SourceViewModel()
-            val xml = withTimeoutOrNull(25_000L) {
-                withContext(Dispatchers.IO) {
-                    source.getDetailFallbackSearch(sourceKey, word, "q${System.currentTimeMillis()}", true)
-                }.awaitResult()
-            }
+            val xml = gateway.search(
+                sourceKey, word, "q${System.currentTimeMillis()}", urgent = true,
+            )
             xml?.movie?.videoList.orEmpty()
                 .filter { !it.id.isNullOrBlank() }
                 .distinctBy { it.id }
@@ -344,16 +337,12 @@ class SearchViewModel : ViewModel() {
         finishIfDone(task.token)
     }
 
-    /** 单站源搜索：core 的 getDetailFallbackSearch，失败静默按空结果处理 */
+    /** 单站源搜索：走网关，失败静默按空结果处理 */
     private suspend fun fetchSourceItems(sourceKey: String, word: String, token: String): List<VodItem> = try {
-        val source = SourceViewModel()
-        // 爬虫调用放搜索专用线程池，不占 Dispatchers.IO（详情要用那条）
-        val crawler = searchDispatcher ?: Dispatchers.IO
-        // spider 搜索是同步阻塞调用，future 在 withContext 返回时多半已完成；
-        // HTTP 源则异步完成，awaitResult 等它。超时/取消丢弃迟到结果。
-        val xml = withTimeoutOrNull(25_000L) {
-            withContext(crawler) { source.getDetailFallbackSearch(sourceKey, word, token) }.awaitResult()
-        }
+        // 爬虫调用放搜索专用线程池，不占 Dispatchers.IO（详情要用那条）；
+        // spider 搜索是同步阻塞调用，future 多半同步完成，HTTP 源异步完成，
+        // 网关统一等它，超时/取消丢弃迟到结果。
+        val xml = gateway.search(sourceKey, word, token, dispatcher = searchDispatcher ?: Dispatchers.IO)
         xml?.movie?.videoList.orEmpty()
             .filter { !it.id.isNullOrBlank() }
             .distinctBy { it.id }
@@ -480,16 +469,12 @@ class SearchViewModel : ViewModel() {
 
     /** 只掐某个源的搜索请求（单源超时用），其他源照常跑 */
     private fun cancelSourceNetwork(sourceKey: String) {
-        runCatching { OkGoHelper.cancelTag("$SEARCH_REQUEST_TAG|$sourceKey") }
-        runCatching { com.github.catvod.crawler.Spider.cancelSearchCalls(sourceKey) }
-        runCatching { JsLoader.stopSearch(sourceKey) }
+        gateway.cancelSearchSource(sourceKey)
     }
 
     /** 掐断还挂在网络上的搜索请求和搜索中的 JS 请求，详情/播放不受影响 */
     private fun cancelNetwork() {
-        runCatching { OkGoHelper.cancelTagPrefix(SEARCH_REQUEST_TAG) }
-        runCatching { com.github.catvod.crawler.Spider.cancelAllSearchCalls() }
-        runCatching { JsLoader.stopSearch() }
+        gateway.cancelAllSearch()
     }
 
     fun selectTab(index: Int) {
@@ -531,8 +516,7 @@ class SearchViewModel : ViewModel() {
     }
 
     fun setAllSourcesBlocked(blocked: Boolean) {
-        val keys = runCatching { ApiConfig.get().sourceBeanList.visibleSources().map { it.key } }
-            .getOrDefault(emptyList())
+        val keys = gateway.visibleSources().map { it.key }
         val value = if (blocked) keys else emptyList()
         Settings.SEARCH_BLOCKED_SOURCES.put(ArrayList(value))
         _state.update { it.copy(blockedSources = value.toSet()) }
@@ -570,9 +554,6 @@ class SearchViewModel : ViewModel() {
 
     companion object {
         const val ALL_SOURCE = "__all__"
-        /** core 搜索请求的 tag，暂停/换词时按它掐断 */
-        private const val SEARCH_REQUEST_TAG = "detail_fallback_search"
-
         // 并发搜索调度阈值
         private const val SEARCH_BATCH_SIZE = 6
         private const val SEARCH_ADVANCE_MILLIS = 3_000L

@@ -4,13 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asFlow
 import com.github.tvbox.osc.data.AppDataManager
 import androidx.lifecycle.viewModelScope
-import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.bean.Movie
 import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
 import com.github.tvbox.osc.mobile.cache.CachePrefs
 import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
-import com.github.tvbox.osc.viewmodel.SourceViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import com.github.tvbox.osc.util.Settings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import com.github.tvbox.osc.player.exo.ExoMediaSourceHelper
@@ -30,8 +27,10 @@ import com.github.tvbox.osc.player.exo.ExoMediaSourceHelper
 
 
 
-/** 详情页：详情走 core 的 getDetail，播放地址走 core 的 getPlay */
+/** 详情页：详情与播放地址走站源前台网关（见 SourceGateway）。 */
 class DetailViewModel : ViewModel() {
+
+    private val gateway = SourceGateway()
 
     private var detailJob: Job? = null
     private var playJob: Job? = null
@@ -278,10 +277,7 @@ class DetailViewModel : ViewModel() {
                         }
                     }
                     else -> {
-                        val source = SourceViewModel().apply { setResolvePushDetails(false) }
-                        val xml = withTimeoutOrNull(30_000L) {
-                            withContext(Dispatchers.IO) { source.getDetail(sourceKey, vodId) }.awaitResult()
-                        }
+                        val xml = gateway.detail(sourceKey, vodId)
                         if (requestId != detailRequestId) return@launch
                         video = xml?.movie?.videoList?.firstOrNull()
                         // 壳层提示：HTTP 源在详情里用 msg 带回错误或通知（TV DetailActivity 同判据）
@@ -503,10 +499,7 @@ class DetailViewModel : ViewModel() {
         }
         linkedDetailJob?.cancel()
         linkedDetailJob = viewModelScope.launch {
-            val sourceVm = SourceViewModel().apply { setResolvePushDetails(false) }
-            val xml = withTimeoutOrNull(30_000L) {
-                withContext(Dispatchers.IO) { sourceVm.getDetail(base.sourceKey, linkedId) }.awaitResult()
-            }
+            val xml = gateway.detail(base.sourceKey, linkedId)
             val video = xml?.movie?.videoList?.firstOrNull() ?: return@launch
             val linked = detailInfoFromVideo(video, base.sourceKey, base.sourceName, linkedId, base.name)
             linkedDetailCache[linkedId] = linked
@@ -625,13 +618,9 @@ class DetailViewModel : ViewModel() {
         allowInteractiveChallenge: Boolean,
     ): ResolveOutcome {
         val createHistory = historyFactory
-        val source = SourceViewModel().apply { setResolvePushDetails(false) }
         com.github.tvbox.osc.player.StartupTiming.mark(com.github.tvbox.osc.player.StartupTiming.Stage.PLAYER_REQ)
-        val result = withTimeoutOrNull(30_000L) {
-            withContext(Dispatchers.IO) {
-                source.getPlay(sourceInfo.sourceKey, playSource.flag, "", episode.url, "")
-            }.awaitResult()
-        } ?: return ResolveOutcome.Failure("解析播放地址失败")
+        val result = gateway.play(sourceInfo.sourceKey, playSource.flag, episode.url)
+            ?: return ResolveOutcome.Failure("解析播放地址失败")
 
         val rawUrl = result.optString("url", "")
         if (rawUrl.isEmpty()) return ResolveOutcome.Failure("没有拿到播放地址")
@@ -796,8 +785,7 @@ class DetailViewModel : ViewModel() {
                             _state.update { it.copy(message = "推送地址为空或出现循环跳转") }
                             return@launch
                         }
-                        val pushSource = ApiConfig.get().getSource(sourceInfo.sourceKey)?.takeIf { it.isPush }
-                            ?: ApiConfig.get().pushSourceBean
+                        val pushSource = gateway.pushSourceFor(sourceInfo.sourceKey)
                                         _state.value = DetailUiState(phase = LoadPhase.Loading, episodeDisplayMode = _state.value.episodeDisplayMode)
                         fetch(pushSource.key, pushUrl, pushSource.name, openingItem = VodItem(
                             id = pushUrl, name = sourceInfo.name, pic = sourceInfo.pic, note = "",
@@ -940,7 +928,7 @@ class DetailViewModel : ViewModel() {
     }
 
     /** 站源名，详情页头部标签用 */
-    fun sourceNameOf(key: String): String = ApiConfig.get().getSource(key)?.name.orEmpty()
+    fun sourceNameOf(key: String): String = gateway.source(key)?.name.orEmpty()
 
     // ---- 收藏 / 播放历史（RoomDataManger） ----
 

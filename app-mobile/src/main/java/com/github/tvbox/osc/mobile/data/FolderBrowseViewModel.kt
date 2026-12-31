@@ -3,15 +3,11 @@ package com.github.tvbox.osc.mobile.data
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.tvbox.osc.bean.Movie
-import com.github.tvbox.osc.viewmodel.SourceViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** 一层文件夹：站源 + 分类 id，走源自己的 categoryContent */
 data class FolderLevel(
@@ -35,6 +31,8 @@ data class FolderBrowseState(
  * 不回源头重拉。
  */
 class FolderBrowseViewModel : ViewModel() {
+
+    private val gateway = SourceGateway()
 
     private val _state = MutableStateFlow(FolderBrowseState())
     val state: StateFlow<FolderBrowseState> = _state.asStateFlow()
@@ -131,12 +129,7 @@ class FolderBrowseViewModel : ViewModel() {
         val level = levels.lastOrNull()?.level ?: return
         val current = ++requestId
         // 每次请求一份 future，回包不会被别的层抢走
-        val source = SourceViewModel()
-        val xml = withTimeoutOrNull(RequestTimeoutMs) {
-            withContext(Dispatchers.IO) {
-                source.getList(level.sourceKey, level.categoryId, page, emptyMap())
-            }.awaitResult()
-        }
+        val xml = gateway.list(level.sourceKey, level.categoryId, page, emptyMap())
         if (current != requestId) return
 
         val movie: Movie? = xml?.movie
@@ -177,9 +170,5 @@ class FolderBrowseViewModel : ViewModel() {
                 message = if (merged.isEmpty()) "这个分类还没有内容" else "",
             )
         }
-    }
-
-    private companion object {
-        const val RequestTimeoutMs = 30_000L
     }
 }

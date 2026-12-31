@@ -12,7 +12,6 @@ import com.github.tvbox.osc.mobile.cache.CacheStats
 import com.github.tvbox.osc.util.DefaultConfig
 import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.HistoryHelper
-import com.github.tvbox.osc.viewmodel.SourceViewModel
 import com.github.tvbox.osc.util.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -29,13 +28,13 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /** 首页数据与交互状态 */
 class HomeViewModel : ViewModel() {
 
-    private var source = SourceViewModel()
+    /** 站源前台网关：分类/列表请求、超时与取消都走它（见 SourceGateway）。 */
+    private val gateway = SourceGateway()
     private var homeLoadJob: Job? = null
     private var homeRequestSourceKey: String? = null
     private var loadedApiUrl = ""
@@ -63,9 +62,6 @@ class HomeViewModel : ViewModel() {
     private var listGeneration = 0
 
     private var loadingMore = false
-
-    /** 在飞列表请求的实例登记：切分类/换源时按各自源键取消（见 invalidateListRequests）。 */
-    private val activeListSources = LinkedHashMap<SourceViewModel, String>()
 
     /** 最近一次接口初始化的失败原因（直接显示在首页错误态） */
     private var initError: String? = null
@@ -186,7 +182,7 @@ class HomeViewModel : ViewModel() {
                     "prefetchResolved=${HomeSnapshotStore.prefetchResolved(apiUrl)}"
             }
             snapshot?.let {
-                if (ApiConfig.get().sourceBeanList.isEmpty()) applySnapshot(it, emptyList())
+                if (!gateway.hasSources()) applySnapshot(it, emptyList())
             }
         }
     }
@@ -207,7 +203,7 @@ class HomeViewModel : ViewModel() {
                 _configurationReady.value = true
                 return@load
             }
-            if (force || ApiConfig.get().sourceBeanList.isEmpty()) {
+            if (force || !gateway.hasSources()) {
                 sourcesReady = false
                 // 冷启动：接口和爬虫还在初始化，先把上次的首页铺出来
                 if (!force) showLatestSnapshot()
@@ -369,7 +365,7 @@ class HomeViewModel : ViewModel() {
         _state.update { it.copy(refreshing = true) }
         // 手动刷新顺带失效 homeContent 缓存：分类/推荐下次切回来重新联网确认，
         // 不被无推荐源的分类缓存一直冻住
-        _state.value.sourceKey.takeIf { it.isNotEmpty() }?.let { SourceViewModel.clearSortCache(it) }
+        _state.value.sourceKey.takeIf { it.isNotEmpty() }?.let { gateway.clearCategoriesCache(it) }
         // 精选没有分页，走自己的重拉
         if (folderId == null && typeId == RECOMMEND_TYPE_ID) {
             viewModelScope.launch { reloadRecommend() }
@@ -386,8 +382,7 @@ class HomeViewModel : ViewModel() {
     /** 按 key 换首页站源 */
     fun switchSiteByKey(key: String) {
         if (key == _state.value.sourceKey) return
-        val bean = ApiConfig.get().getSource(key) ?: return
-        ApiConfig.get().setSourceBean(bean)
+        gateway.switchHomeSource(key) ?: return
         startHomeLoad { loadHome() }
     }
 
@@ -400,7 +395,7 @@ class HomeViewModel : ViewModel() {
         }
         if (!ApiConfig.get().reorderSources(orderedKeys)) return
         _state.update { it.copy(sites = sitesOf(), canManageSites = true) }
-        val snapshotKeys = ApiConfig.get().getSwitchSourceBeanList().map { it.key }
+        val snapshotKeys = gateway.switchSources().map { it.key }
         viewModelScope.launch {
             val saved = customSitePersistMutex.withLock {
                 withContext(Dispatchers.IO) {
@@ -425,7 +420,7 @@ class HomeViewModel : ViewModel() {
             _actionMessage.value = "需要开启「所有文件访问」权限才能置顶站源：系统设置 → 应用 → 拾光 → 权限 → 所有文件访问"
             return
         }
-        val current = ApiConfig.get().getSwitchSourceBeanList().map { it.key }
+        val current = gateway.switchSources().map { it.key }
         val index = current.indexOf(key)
         if (index <= 0) return
         val reordered = buildList(current.size) {
@@ -433,7 +428,7 @@ class HomeViewModel : ViewModel() {
             current.forEach { if (it != key) add(it) }
         }
         reorderCustomSites(reordered)
-        val name = ApiConfig.get().getSource(key)?.name.orEmpty()
+        val name = gateway.source(key)?.name.orEmpty()
         if (name.isNotBlank()) _actionMessage.value = "已置顶「$name」"
     }
 
@@ -447,7 +442,7 @@ class HomeViewModel : ViewModel() {
         val currentSites = _state.value.sites
         val removedIndex = currentSites.indexOfFirst { it.key == key }
         val removedName = currentSites.getOrNull(removedIndex)?.name
-            ?: ApiConfig.get().getSource(key)?.name
+            ?: gateway.source(key)?.name
             ?: key
         val wasActive = key == _state.value.sourceKey
         val fallbackKey = if (removedIndex >= 0) {
@@ -516,10 +511,10 @@ class HomeViewModel : ViewModel() {
             ApiConfig.get().removeSource(key)
             val updatedSites = sitesOf()
             if (wasActive) {
-                val nextBean = fallbackKey?.let { ApiConfig.get().getSource(it) }
-                    ?: ApiConfig.get().getSwitchSourceBeanList().firstOrNull()
+                val nextBean = fallbackKey?.let { gateway.source(it) }
+                    ?: gateway.switchSources().firstOrNull()
                 if (nextBean != null) {
-                    ApiConfig.get().setSourceBean(nextBean)
+                    gateway.setHomeSource(nextBean)
                     _state.update { it.copy(sites = updatedSites, canManageSites = canManageCustomSites()) }
                     _actionMessage.value = "已删除「$removedName」，已切换到「${nextBean.name}」"
                     startHomeLoad { loadHome() }
@@ -570,7 +565,7 @@ class HomeViewModel : ViewModel() {
     private fun invalidateHomeLoad() {
         ++homeRequestId
         invalidateListRequests()
-        homeRequestSourceKey?.let { source.cancelHomeRequests(it) }
+        homeRequestSourceKey?.let { gateway.cancelHome(it) }
         homeRequestSourceKey = null
         homeLoadJob?.cancel()
         homeLoadJob = null
@@ -581,15 +576,10 @@ class HomeViewModel : ViewModel() {
         ++listRequestId
         ++listGeneration
         loadingMore = false
-        _state.value.sourceKey.takeIf { it.isNotEmpty() }?.let { source.cancelList(it) }
         // 独立请求源也要中断；否则旧分类可能一直占着 listMutex 到超时，
-        // 新分类看起来就像“切过去不能翻页”。
-        // 按每个在飞请求自己的源键取消：换源后 state.sourceKey 已是新源，
-        // 只按新键取消会漏掉旧源的慢分类，它会一直占着 listMutex，
-        // 新源的分类请求排队等超时（切分类转圈半天出不来）。
-        activeListSources.toList().forEach { (requestSource, key) ->
-            if (key.isNotEmpty()) requestSource.cancelList(key)
-        }
+        // 新分类看起来就像“切过去不能翻页”。网关按每个在飞请求自己的
+        // 源键逐个取消（换源后只按新键取消会漏掉旧源的慢分类）。
+        gateway.cancelList(_state.value.sourceKey)
         _state.update { if (it.loadingMore) it.copy(loadingMore = false) else it }
     }
 
@@ -617,11 +607,8 @@ class HomeViewModel : ViewModel() {
         val requestApiUrl = Prefs.get(PrefsConfig.API_URL, "")
         loadedApiUrl = requestApiUrl
         sourcesReady = true
-        // 每次首页加载一份新实例+新 future，旧接口的迟到结果进不了这次请求。
-        val requestSource = SourceViewModel()
-        source = requestSource
-
-        val bean = ApiConfig.get().homeSourceBean
+        // 每次首页加载一份新 future，旧接口的迟到结果进不了这次请求。
+        val bean = gateway.homeSourceBean()
         homeRequestSourceKey = bean.key
         val sites = sitesOf()
         val manageable = canManageCustomSites(requestApiUrl)
@@ -645,7 +632,7 @@ class HomeViewModel : ViewModel() {
                     sites = sites,
                     canManageSites = manageable,
                     sourceName = bean.name,
-                    apiLogo = ApiConfig.get().logo.orEmpty().ifEmpty { it.apiLogo },
+                    apiLogo = gateway.logo().ifEmpty { it.apiLogo },
                     canGoBack = false,
                 )
             }
@@ -661,18 +648,18 @@ class HomeViewModel : ViewModel() {
         var seeded = false
         if (manualRefresh) {
             // 手动刷新走原路：清掉排序缓存，homeContent 真发一次重新确认分类/推荐。
-            SourceViewModel.clearSortCache(bean.key)
+            gateway.clearCategoriesCache(bean.key)
         } else if (fromSnapshot && canSeedFromSnapshot(bean)) {
-            // 不联网窗口内：用快照分类/推荐播种排序缓存，下面的 getSort 直接命中，
+            // 不联网窗口内：用快照分类/推荐播种排序缓存，下面的网关分类请求直接命中，
             // 不发 homeContent、不为首页初始化 spider。播种被拒（带 action 的推荐、
-            // 豆瓣首源）就照常联网，seedSortCache 内部守这条。
-            seeded = SourceViewModel.seedSortCache(bean.key, sortDataList, recommend)
+            // 豆瓣首源）就照常联网，网关播种内部守这条。
+            seeded = gateway.seedCategoriesCache(bean.key, sortDataList, recommend)
         }
         // 没播种成的 jar 首页照旧等 jar 装好再发 homeContent（等待不吃请求超时）；
         // 播种成了或首页源不用 jar，jar 在后台慢慢装，不挡首页。
         if (!seeded) awaitJarIfNeeded(bean.key)
 
-        val xml = withTimeoutOrNull(RequestTimeoutMs) { requestSource.getSort(bean.key).awaitResult() }
+        val xml = gateway.homeCategories(bean.key)
         if (requestId != homeRequestId || requestApiUrl != Prefs.get(PrefsConfig.API_URL, "")) return
 
         if (xml == null || xml.requestFailed) {
@@ -789,11 +776,7 @@ class HomeViewModel : ViewModel() {
      * py/js/type4 和自带 jar 的站源直接放行。等待上限在 ApiConfig 闸门里。
      */
     private suspend fun awaitJarIfNeeded(sourceKey: String) {
-        val bean = ApiConfig.get().getSource(sourceKey) ?: return
-        val api = bean.api.orEmpty()
-        val needsMainJar = bean.type == 3 && bean.jar.isNullOrEmpty() &&
-            !api.contains(".py") && !api.endsWith(".js") && !api.contains(".js?")
-        if (needsMainJar) withContext(Dispatchers.IO) { ApiConfig.get().awaitJarLoad() }
+        gateway.awaitJarIfNeeded(sourceKey)
     }
 
     /** 站源指纹：改了 api/ext/jar/categories 或类型，快照分类就不能再当现成的用。 */
@@ -885,7 +868,7 @@ class HomeViewModel : ViewModel() {
                 canManageSites = canManageCustomSites(),
                 sourceKey = key,
                 sourceName = name,
-                apiLogo = ApiConfig.get().logo.orEmpty(),
+                apiLogo = gateway.logo(),
                 sourceStyle = parseSourceStyle(style),
                 displayStyle = styleOf(key),
                 manualStyle = manualStyleOf(key),
@@ -1020,13 +1003,13 @@ class HomeViewModel : ViewModel() {
             apiUrl = loadedApiUrl,
             sourceKey = st.sourceKey,
             sourceName = st.sourceName,
-            sourceStyle = runCatching { ApiConfig.get().getSource(st.sourceKey)?.style }.getOrNull().orEmpty(),
+            sourceStyle = runCatching { gateway.source(st.sourceKey)?.style }.getOrNull().orEmpty(),
             apiLogo = st.apiLogo,
             savedAt = if (preserveSavedAt > 0) preserveSavedAt else System.currentTimeMillis(),
             sorts = sortDataList.toList(),
             recommend = recommend.toList(),
             feeds = feeds,
-            sourceFingerprint = ApiConfig.get().getSource(st.sourceKey)?.let { fingerprintOf(it) }.orEmpty(),
+            sourceFingerprint = gateway.source(st.sourceKey)?.let { fingerprintOf(it) }.orEmpty(),
             sortsAt = sortsValidatedAt,
         )
         val saveKey = snapshotIdOf(snapshot.apiUrl, snapshot.sourceKey)
@@ -1297,16 +1280,15 @@ class HomeViewModel : ViewModel() {
     /** 精选没有分页：下拉时按当前站源重拉一次首页推荐 */
     private suspend fun reloadRecommend() {
         val requestId = ++listRequestId
-        val bean = ApiConfig.get().homeSourceBean
+        val bean = gateway.homeSourceBean()
         if (bean.key.isBlank()) {
             _state.update { it.copy(refreshing = false) }
             return
         }
         try {
-            val requestSource = SourceViewModel()
             // 首页内容按站源缓存，不清掉就一直拿到上次那份
-            SourceViewModel.clearSortCache(bean.key)
-            val xml = withTimeoutOrNull(RequestTimeoutMs) { requestSource.getSort(bean.key).awaitResult() }
+            gateway.clearCategoriesCache(bean.key)
+            val xml = gateway.categories(bean.key)
             if (requestId != listRequestId) return
             if (xml == null || xml.requestFailed || xml.recommendFailed ||
                 (xml.classes?.sortList.isNullOrEmpty() && homeVideosOf(xml).isEmpty() && recommend.isNotEmpty())) {
@@ -1366,15 +1348,7 @@ class HomeViewModel : ViewModel() {
         // 快照秒开后立刻点分类时 jar 可能还在后台装：先等闸门，别让等待吃掉分类超时
         awaitJarIfNeeded(_state.value.sourceKey)
         if (!stillValid()) return@withLock null
-        val requestSource = SourceViewModel()
-        activeListSources[requestSource] = _state.value.sourceKey
-        try {
-            withTimeoutOrNull(RequestTimeoutMs) {
-                withContext(Dispatchers.IO) { requestSource.getList(sortData, page) }.awaitResult()
-            }?.movie
-        } finally {
-            activeListSources -= requestSource
-        }
+        gateway.list(sortData, page, _state.value.sourceKey)?.movie
     }
 
     /** 文件夹按条目自己的站源和 id 拉，不能拿首页分类的 sortData 去问 */
@@ -1387,16 +1361,7 @@ class HomeViewModel : ViewModel() {
         if (!stillValid()) return@withLock null
         awaitJarIfNeeded(sourceKey)
         if (!stillValid()) return@withLock null
-        val requestSource = SourceViewModel()
-        activeListSources[requestSource] = sourceKey
-        try {
-            withTimeoutOrNull(RequestTimeoutMs) {
-                withContext(Dispatchers.IO) { requestSource.getList(sourceKey, id, page, emptyMap()) }
-                    .awaitResult()
-            }?.movie
-        } finally {
-            activeListSources -= requestSource
-        }
+        gateway.list(sourceKey, id, page, emptyMap())?.movie
     }
 
     private fun applyFilters(typeId: String) {
@@ -1408,8 +1373,8 @@ class HomeViewModel : ViewModel() {
 
     /** 接口里给源配了 hide:1 的不进首页源列表；正在用的那个例外，不然弹窗里选不中当前源 */
     private fun sitesOf(): List<SiteItem> {
-        val activeKey = ApiConfig.get().homeSourceBean.key
-        return ApiConfig.get().getSwitchSourceBeanList()
+        val activeKey = gateway.homeSourceBean().key
+        return gateway.switchSources()
             .filter { it.hide != 1 || it.key == activeKey }
             .map { SiteItem(it.key, it.name, it.isSearchable()) }
     }
@@ -1599,9 +1564,6 @@ class HomeViewModel : ViewModel() {
         }
 
     private companion object {
-        /** 分类请求的最长等待：源不回包时放掉互斥锁，别把后面所有分类一起卡住 */
-        const val RequestTimeoutMs = 30_000L
-
         /** 分类缓存淘汰上限：条目数 / 全部条目视频总数 / 单分类合并条数 */
         const val MaxCachedCategories = 12
         const val MaxCachedVideos = 1500
