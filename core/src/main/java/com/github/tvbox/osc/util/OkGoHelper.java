@@ -220,6 +220,18 @@ public class OkGoHelper {
             LOG.e("OkGoHelper", e);
         }
 
+        String dohUrl = getDohUrl(dohSelector);
+        // DoH 关闭（档位 0 / 无 URL）不建专用客户端与磁盘缓存：此前关着也建
+        // 100MB dohcache 客户端，永远用不上。dnsOverHttps 置 null 后 OkDns
+        // 走系统 DNS，与此前 url=null 时 DnsOverHttps.lookup 的回退一致；
+        // RemoteServer 的 /dns-query 本就对 null 返回空。
+        // 重建（reloadDns 改档位/代理）先关旧客户端连接池与 cache：
+        // 同目录双 Cache 官方不支持，旧池连接也不该留着。
+        closeDohClient();
+        if (dohUrl.isEmpty()) {
+            dnsOverHttps = null;
+            return;
+        }
         OkHttpClient.Builder builder = new OkHttpClient.Builder();
         builder.proxySelector(proxySelector());
         builder.proxyAuthenticator(proxyAuthenticator());
@@ -233,15 +245,26 @@ public class OkGoHelper {
         builder.addInterceptor(loggingInterceptor);
         // 证书严格校验(配置/源站/DoH 流量);媒体宽松只在 initExoOkHttpClient
         // App 还没起来（极早期取用）时不挂磁盘缓存，别 NPE 把懒建打死
+        // 上限 5MB：DNS 响应每条几百字节，100MB 纯浪费预算展示与磁盘。
         if (App.getInstance() != null) {
-            builder.cache(new Cache(new File(App.getInstance().getCacheDir().getAbsolutePath(), "dohcache"), 100 * 1024 * 1024));
+            builder.cache(new Cache(new File(App.getInstance().getCacheDir().getAbsolutePath(), "dohcache"), 5 * 1024 * 1024));
         }
         OkHttpClient dohClient = builder.build();
-        String dohUrl = getDohUrl(Prefs.get(Settings.DOH_URL));
-//        if (!dohUrl.isEmpty()) is_doh = true;
-//        LOG.i("echo-initDnsOverHttps dohUrl:"+dohUrl);
-//        LOG.i("echo-initDnsOverHttps ips:"+ips);
-        dnsOverHttps = new DnsOverHttps.Builder().client(dohClient).url(dohUrl.isEmpty() ? null : HttpUrl.get(dohUrl)).bootstrapDnsHosts((ips!=null && !dohUrl.equals("https://doh.pub/dns-query"))?DohIps(ips):null).build();
+        dnsOverHttps = new DnsOverHttps.Builder().client(dohClient).url(HttpUrl.get(dohUrl)).bootstrapDnsHosts((ips!=null && !dohUrl.equals("https://doh.pub/dns-query"))?DohIps(ips):null).build();
+    }
+
+    /** 关旧 DoH 客户端的连接池与磁盘缓存（重建/关闭时）；无旧客户端直接返回。 */
+    private static void closeDohClient() {
+        DnsOverHttps old = dnsOverHttps;
+        if (old == null) return;
+        try {
+            OkHttpClient oldClient = old.client();
+            oldClient.connectionPool().evictAll();
+            Cache oldCache = oldClient.cache();
+            if (oldCache != null) oldCache.close();
+        } catch (Exception e) {
+            LOG.e("OkGoHelper", e);
+        }
     }
 
     static OkHttpClient defaultClient = null;

@@ -22,8 +22,8 @@ object CachePrefs {
 
     val imageMbOptions = listOf(256, 512, 1024, 2048)
     val videoMbOptions = listOf(256, 512, 1024, 2048)
-    /** 网络请求（DoH/接口）缓存上限，core 里固定 100MB，计入总预算展示 */
-    const val NETWORK_MB = 100
+    /** 网络请求（DoH）缓存上限，core 里固定 5MB（DoH 关闭不建），计入总预算展示 */
+    const val NETWORK_MB = 5
 
     /** 快照不联网时长档位（分钟）：0 = 每次进首页都后台换新；默认 30 */
     val snapshotQuietMinOptions = listOf(0, 10, 30, 60, 180, 360)
