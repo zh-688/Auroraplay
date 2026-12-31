@@ -192,10 +192,24 @@ public class SourceViewModel {
     //   LOW 最多占 6 个工人、非 HIGH 最多占 7 个，永远给详情/播放留位，
     //   搜索再多也不会把起播堵死（已在跑的任务不抢占，只排队序）。
     // 搜索的同步调用也进同一调度（调用方等 Future），同源搜索与详情不再并发。
-    private static final int PRIORITY_HIGH = 0;
-    private static final int PRIORITY_NORMAL = 1;
-    private static final int PRIORITY_LOW = 2;
+    static final int PRIORITY_HIGH = 0;
+    static final int PRIORITY_NORMAL = 1;
+    static final int PRIORITY_LOW = 2;
     private static final SourceScheduler SOURCE_SCHEDULER = new SourceScheduler();
+    /**
+     * 同源 spider 调用租约：取消/超时后僵尸线程没真停之前，调度器
+     * 不放行同源下一个任务。所有内层 spider 调用经 submitSpiderCall。
+     */
+    static final SourceLease SPIDER_LEASE = new SourceLease();
+
+    static {
+        SPIDER_LEASE.setOnRelease(SOURCE_SCHEDULER::wake);
+    }
+
+    /** 内层 spider 调用统一入口：独立线程 + 租约登记（见 SourceLease）。 */
+    static Future<String> submitSpiderCall(String sourceKey, Callable<String> call) {
+        return SPIDER_LEASE.submit(sourceKey, call);
+    }
 
     /**
      * 兼容旧入口（jar 源可能引用）：无源键的普通任务走同一调度。
@@ -239,10 +253,17 @@ public class SourceViewModel {
     private final Map<String, Future<?>> sortTasks = new ConcurrentHashMap<>();
     private final Map<String, Future<?>> listTasks = new ConcurrentHashMap<>();
 
-    private static final class SourceScheduler {
+    static final class SourceScheduler {
         private static final int WORKERS = 8;
         private static final int LOW_CAP = 6;
         private static final int NON_HIGH_CAP = 7;
+        /**
+         * 同源排队上限：僵尸租约占着串行位时同源任务会一直堆，堆满后
+         * 丢最旧的非 HIGH 任务（多半已被新操作顶替），HIGH（详情/播放）
+         * 不丢。被丢任务的 onDropped 负责给等待方回包；没给 onDropped
+         * 的靠调用方外层超时收尾。
+         */
+        static final int MAX_QUEUED_PER_SOURCE = 6;
 
         private final Object lock = new Object();
         private final ArrayList<Task> queue = new ArrayList<>();
@@ -255,9 +276,34 @@ public class SourceViewModel {
         private long sequence;
 
         Future<?> submit(String sourceKey, int priority, Runnable body) {
+            return submit(sourceKey, priority, body, null);
+        }
+
+        Future<?> submit(String sourceKey, int priority, Runnable body, Runnable onDropped) {
             Task task;
+            Task dropped = null;
             synchronized (lock) {
-                task = new Task(sourceKey, priority, sequence++, body);
+                task = new Task(sourceKey, priority, sequence++, body, onDropped);
+                if (sourceKey != null) {
+                    int queued = 0;
+                    Task oldestLow = null;
+                    Task oldestNormal = null;
+                    for (Task other : queue) {
+                        if (!sourceKey.equals(other.sourceKey) || other.isCancelled()) continue;
+                        queued++;
+                        if (other.priority == PRIORITY_LOW
+                                && (oldestLow == null || other.sequence < oldestLow.sequence)) {
+                            oldestLow = other;
+                        } else if (other.priority == PRIORITY_NORMAL
+                                && (oldestNormal == null || other.sequence < oldestNormal.sequence)) {
+                            oldestNormal = other;
+                        }
+                    }
+                    if (queued >= MAX_QUEUED_PER_SOURCE) {
+                        dropped = oldestLow != null ? oldestLow : oldestNormal;
+                        if (dropped != null) queue.remove(dropped);
+                    }
+                }
                 // 按 (优先级, 入队序) 插入，同优先级先来先跑
                 int index = queue.size();
                 while (index > 0) {
@@ -275,7 +321,29 @@ public class SourceViewModel {
                 }
                 lock.notifyAll();
             }
+            if (dropped != null) {
+                dropped.cancel(false);
+                if (dropped.onDropped != null) dropped.onDropped.run();
+            }
             return task;
+        }
+
+        /** 租约释放后叫醒等待的工人重新挑任务。 */
+        void wake() {
+            synchronized (lock) {
+                lock.notifyAll();
+            }
+        }
+
+        int queuedCount(String sourceKey) {
+            synchronized (lock) {
+                int count = 0;
+                for (Task task : queue) {
+                    if (sourceKey != null && sourceKey.equals(task.sourceKey)
+                            && !task.isCancelled()) count++;
+                }
+                return count;
+            }
         }
 
         /** 当前线程是否正以该源键在调度器里跑（同步搜索重入时直接内联，防自堵）。 */
@@ -326,6 +394,8 @@ public class SourceViewModel {
             for (Task task : queue) {
                 if (task.isCancelled()) continue;
                 if (task.sourceKey != null && runningKeys.contains(task.sourceKey)) continue;
+                // 僵尸租约：上一个同源调用取消/超时后还没真停，不放行。
+                if (task.sourceKey != null && SPIDER_LEASE.isHeld(task.sourceKey)) continue;
                 if (task.priority == PRIORITY_LOW
                         && (runningLow >= LOW_CAP || runningLow + runningNormal >= NON_HIGH_CAP)) continue;
                 if (task.priority == PRIORITY_NORMAL
@@ -339,13 +409,15 @@ public class SourceViewModel {
             final String sourceKey;
             final int priority;
             final long sequence;
+            final Runnable onDropped;
             volatile Thread runner;
 
-            Task(String sourceKey, int priority, long sequence, Runnable body) {
+            Task(String sourceKey, int priority, long sequence, Runnable body, Runnable onDropped) {
                 super(body, null);
                 this.sourceKey = sourceKey;
                 this.priority = priority;
                 this.sequence = sequence;
+                this.onDropped = onDropped;
             }
 
             @Override
@@ -370,14 +442,16 @@ public class SourceViewModel {
      * 实际 spider 调用在调度工人上跑，同源串行、跨源并行、优先级排队。
      * 调用方被中断（暂停搜索 shutdownNow）时连带取消排队/在跑任务。
      */
-    private void runSearchSync(String sourceKey, int priority, Runnable body) {
+    private void runSearchSync(String sourceKey, int priority, Runnable body, Runnable onDropped) {
         if (SOURCE_SCHEDULER.isCurrentKey(sourceKey)) {
             body.run();
             return;
         }
-        Future<?> task = SOURCE_SCHEDULER.submit(sourceKey, priority, body);
+        Future<?> task = SOURCE_SCHEDULER.submit(sourceKey, priority, body, onDropped);
         try {
             task.get();
+        } catch (java.util.concurrent.CancellationException e) {
+            // 排队堆积被丢弃：onDropped 已给等待方回包，这里直接收尾。
         } catch (InterruptedException e) {
             task.cancel(true);
             Thread.currentThread().interrupt();
@@ -424,6 +498,9 @@ public class SourceViewModel {
         boolean hasClasses = sortXml.classes != null && sortXml.classes.sortList != null
                 && !sortXml.classes.sortList.isEmpty();
         if (!hasClasses && !hasHomeRecVideos(sortXml)) return;
+        // 真联网结果：打入缓存时刻并清播种标记，首页据此判断续期。
+        sortXml.cachedAtMs = System.currentTimeMillis();
+        sortXml.seeded = false;
         attachSortSource(sourceKey, sortXml);
         SourceBean sourceBean = ApiConfig.get().getSource(sourceKey);
         if (!shouldBypassSortCache(sourceKey, sourceBean) && !hasActionSort(sortXml)) {
@@ -462,6 +539,9 @@ public class SourceViewModel {
         // getSort 对这类源在查缓存前就返回空，播种了也命中不了，别白播。
         String name = sourceBean.getName();
         if (name != null && name.length() <= 3 && name.endsWith("搜")) return false;
+        // 快照播种：标记 seeded + 播种时刻，首页别把播种当真联网续期。
+        sortXml.cachedAtMs = System.currentTimeMillis();
+        sortXml.seeded = true;
         attachSortSource(sourceKey, sortXml);
         synchronized (sortCache) {
             // 播种期间真请求可能已经把结果放进来了，以真结果为准。
@@ -615,8 +695,7 @@ public class SourceViewModel {
             Runnable waitResponse = new Runnable() {
                 @Override
                 public void run() {
-                    ExecutorService executor = Executors.newSingleThreadExecutor();
-                    Future<String> future = executor.submit(new Callable<String>() {
+                    Future<String> future = submitSpiderCall(sourceKey, new Callable<String>() {
                         @Override
                         public String call() throws Exception {
                             Spider sp = ApiConfig.get().getCSP(sourceBean);
@@ -671,15 +750,10 @@ public class SourceViewModel {
                             trace("sort", sourceBean, "结束", "result=null elapsedMs=" + (System.currentTimeMillis() - startedAt));
                             postSortResult(sourceKey, null, request);
                         }
-                        try {
-                            executor.shutdownNow();
-                        } catch (Throwable th) {
-                            LOG.e("SourceViewModel", th);
-                        }
                     }
                 }
             };
-            Future<?> task = SOURCE_SCHEDULER.submit(sourceKey, PRIORITY_NORMAL, waitResponse);
+            Future<?> task = SOURCE_SCHEDULER.submit(sourceKey, PRIORITY_NORMAL, waitResponse, () -> postSortResult(sourceKey, null, request));
             sortTasks.put(sourceKey, task);
             request.onCancel(() -> task.cancel(true));
         } else if (type == 0 || type == 1) {
@@ -833,8 +907,7 @@ public class SourceViewModel {
             Future<?> task = SOURCE_SCHEDULER.submit(homeSourceBean.getKey(), PRIORITY_NORMAL, new Runnable() {
                 @Override
                 public void run() {
-                    ExecutorService executor = Executors.newSingleThreadExecutor();
-                    Future<String> future = executor.submit(new Callable<String>() {
+                    Future<String> future = submitSpiderCall(homeSourceBean.getKey(), new Callable<String>() {
                         @Override
                         public String call() throws Exception {
                             Spider sp = ApiConfig.get().getCSP(homeSourceBean);
@@ -860,7 +933,6 @@ public class SourceViewModel {
                         LOG.i("echo--getList-error--" + homeSourceBean.getKey() + "--" + e.getClass().getSimpleName() + "--" + (cause != null ? cause.getClass().getSimpleName() + ":" + cause.getMessage() : e.getMessage()));
                         LOG.e("SourceViewModel", e);
                     } finally {
-                        executor.shutdownNow();
                         if (json != null && !Thread.currentThread().isInterrupted()) {
                             trace("list", homeSourceBean, "原始返回 categoryContent", json);
                             json(request, RESULT_LIST, json, homeSourceBean.getKey());
@@ -870,7 +942,7 @@ public class SourceViewModel {
                         }
                     }
                 }
-            });
+            }, () -> request.complete(null));
             listTasks.put(homeSourceBean.getKey(), task);
             request.onCancel(() -> task.cancel(true));
         } else if (type == 0 || type == 1) {
@@ -981,8 +1053,7 @@ public class SourceViewModel {
             Future<?> task = SOURCE_SCHEDULER.submit(sourceKey, PRIORITY_NORMAL, new Runnable() {
                 @Override
                 public void run() {
-                    ExecutorService executor = Executors.newSingleThreadExecutor();
-                    Future<String> future = executor.submit(new Callable<String>() {
+                    Future<String> future = submitSpiderCall(sourceKey, new Callable<String>() {
                         @Override
                         public String call() throws Exception {
                             Spider sp = ApiConfig.get().getCSP(sourceBean);
@@ -995,7 +1066,6 @@ public class SourceViewModel {
                     } catch (Throwable ignored) {
                         future.cancel(true);
                     } finally {
-                        executor.shutdown();
                         if (json != null) {
                             trace("list", sourceBean, "原始返回 categoryContent", json);
                             json(request, RESULT_LIST, json, sourceBean.getKey());
@@ -1005,7 +1075,7 @@ public class SourceViewModel {
                         }
                     }
                 }
-            });
+            }, () -> request.complete(null));
             request.onCancel(() -> task.cancel(true));
         } else if (type == 0 || type == 1) {
             OkGoHelper.GetRequest httpRequest = OkGoHelper.get(sourceBean.getApi())
@@ -1081,8 +1151,7 @@ public class SourceViewModel {
             Runnable waitResponse = new Runnable() {
                 @Override
                 public void run() {
-                    ExecutorService executor = Executors.newSingleThreadExecutor();
-                    Future<String> future = executor.submit(new Callable<String>() {
+                    Future<String> future = submitSpiderCall(sourceBean.getKey(), new Callable<String>() {
                         @Override
                         public String call() throws Exception {
                             Spider sp = ApiConfig.get().getCSP(sourceBean);
@@ -1110,11 +1179,6 @@ public class SourceViewModel {
                             }
                         } else {
                             callback.done(null);
-                        }
-                        try {
-                            executor.shutdown();
-                        } catch (Throwable th) {
-                            LOG.e("SourceViewModel", th);
                         }
                     }
                 }
@@ -1211,8 +1275,7 @@ public class SourceViewModel {
             Future<?> task = SOURCE_SCHEDULER.submit(sourceBean.getKey(), PRIORITY_HIGH, new Runnable() {
                 @Override
                 public void run() {
-                    ExecutorService executor = Executors.newSingleThreadExecutor();
-                    Future<String> future = executor.submit(new Callable<String>() {
+                    Future<String> future = submitSpiderCall(sourceBean.getKey(), new Callable<String>() {
                         @Override
                         public String call() {
                             Spider sp = ApiConfig.get().getCSP(sourceBean);
@@ -1241,7 +1304,6 @@ public class SourceViewModel {
                         LOG.i("echo--getDetail--error: " + e.getMessage());
                     } finally {
                         postDetailResponse(request, json, sourceBean, id, false);
-                        executor.shutdown();
                     }
                 }
             });
@@ -1375,18 +1437,33 @@ public class SourceViewModel {
             Future<?> task = SOURCE_SCHEDULER.submit(sourceKey, PRIORITY_HIGH, new Runnable() {
                 @Override
                 public void run() {
-                    try {
+                    // 直跑改内层 executor+租约+超时：action 挂住不再堵死
+                    // 调度工人，超时放弃后僵尸真停前同源不放行下一个。
+                    Future<String> call = submitSpiderCall(sourceKey, () -> {
                         Spider sp = ApiConfig.get().getCSP(sourceBean);
-                        String json = sp.action(action);
+                        return sp.action(action);
+                    });
+                    try {
+                        String json = call.get(30, TimeUnit.SECONDS);
                         trace("action", sourceBean, "原始返回 action", json);
                         request.complete(TextUtils.isEmpty(json) ? null : new JSONObject(json));
+                    } catch (TimeoutException e) {
+                        call.cancel(true);
+                        trace("action", sourceBean, "异常", "timeout");
+                        request.complete(null);
+                    } catch (InterruptedException e) {
+                        call.cancel(true);
+                        Thread.currentThread().interrupt();
+                        request.complete(null);
                     } catch (Throwable th) {
-                        trace("action", sourceBean, "异常", th.getClass().getSimpleName() + ":" + safe(th.getMessage()));
-                        LOG.e("SourceViewModel", th);
+                        Throwable cause = th instanceof ExecutionException && th.getCause() != null
+                                ? th.getCause() : th;
+                        trace("action", sourceBean, "异常", cause.getClass().getSimpleName() + ":" + safe(cause.getMessage()));
+                        LOG.e("SourceViewModel", cause);
                         request.complete(null);
                     }
                 }
-            });
+            }, () -> request.complete(null));
             request.onCancel(() -> task.cancel(true));
         } else {
             request.complete(null);
@@ -1420,25 +1497,39 @@ public class SourceViewModel {
         trace("search", sourceBean, "开始", "method=searchContent wd=" + safe(wd) + " quick=false requestTag=" + requestTag);
         if (usesSpider(sourceBean)) {
             // 同步调用进同一调度（同源串行/跨源并行/低优先级），调用方等结果；
-            // 搜索作用域标记必须在真正跑 spider 的工人线程上打，登记才对得上
+            // 内层 executor+租约+25s 超时（与网关 SearchTimeoutMs 对齐）：
+            // 搜索挂住不再堵死调度工人和调用方线程，超时放弃后僵尸真停
+            // 前同源不放行下一个。搜索作用域标记在真正跑 spider 的内层
+            // 线程上打，登记才对得上。
             runSearchSync(sourceKey, priority, () -> {
-                String previousScope = Spider.beginSearchScope(sourceKey);
-                try {
-                    Spider sp = ApiConfig.get().getCSP(sourceBean);
-                    String search = sp.searchContent(wd, false);
-                    trace("search", sourceBean, "原始返回 searchContent", search);
-                    if (!TextUtils.isEmpty(search)) {
-                        json(request, RESULT_SEARCH, search, sourceBean.getKey(), searchToken);
-                    } else {
-                        json(request, RESULT_SEARCH, "", sourceBean.getKey(), searchToken);
+                Future<String> call = submitSpiderCall(sourceKey, () -> {
+                    String previousScope = Spider.beginSearchScope(sourceKey);
+                    try {
+                        Spider sp = ApiConfig.get().getCSP(sourceBean);
+                        return sp.searchContent(wd, false);
+                    } finally {
+                        Spider.endSearchScope(previousScope);
                     }
+                });
+                try {
+                    String search = call.get(25, TimeUnit.SECONDS);
+                    trace("search", sourceBean, "原始返回 searchContent", search);
+                    json(request, RESULT_SEARCH,
+                            TextUtils.isEmpty(search) ? "" : search,
+                            sourceBean.getKey(), searchToken);
+                } catch (TimeoutException e) {
+                    call.cancel(true);
+                    LOG.i("echo--getSearch-timeout--" + sourceKey);
+                    json(request, RESULT_SEARCH, "", sourceBean.getKey(), searchToken);
+                } catch (InterruptedException e) {
+                    call.cancel(true);
+                    Thread.currentThread().interrupt();
+                    json(request, RESULT_SEARCH, "", sourceBean.getKey(), searchToken);
                 } catch (Throwable th) {
                     LOG.e("SourceViewModel", th);
                     json(request, RESULT_SEARCH, "", sourceBean.getKey(), searchToken);
-                } finally {
-                    Spider.endSearchScope(previousScope);
                 }
-            });
+            }, () -> postEmptySearchResult(request, sourceKey, searchToken));
         } else if (type == 0 || type == 1) {
             OkGoHelper.get(sourceBean.getApi())
                     .params("wd", wd)
@@ -1549,8 +1640,7 @@ public class SourceViewModel {
             Future<?> task = SOURCE_SCHEDULER.submit(sourceBean.getKey(), PRIORITY_HIGH, new Runnable() {
                 @Override
                 public void run() {
-                    ExecutorService executor = Executors.newSingleThreadExecutor();
-                    Future<String> future = executor.submit(new Callable<String>() {
+                    Future<String> future = submitSpiderCall(sourceBean.getKey(), new Callable<String>() {
                         @Override
                         public String call() throws Exception {
                             Spider sp = ApiConfig.get().getCSP(sourceBean);
@@ -1597,7 +1687,6 @@ public class SourceViewModel {
                             trace("play", sourceBean, "异常", e.getClass().getSimpleName() + ":" + safe(e.getMessage()) + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                         postPlayResult(request, pushFallbackResult);
                     } finally {
-                        executor.shutdown();
                     }
                 }
             });
@@ -2129,7 +2218,22 @@ public class SourceViewModel {
         if (usesSpider(source)) {
             List<String> ids = new ArrayList<>();
             ids.add(url);
-            data = json(null, RESULT_DETAIL, ApiConfig.get().getCSP(source).detailContent(ids), source.getKey());
+            // 直跑也要进租约+内层超时：外层 checkPush 15s 放弃后僵尸
+            // 不能和同源下一个请求并发跑同一 spider。直跑不经调度器
+            // 排队，租约被僵尸占着时直接放弃这次推送解析。
+            if (SPIDER_LEASE.isHeld(source.getKey())) {
+                throw new IllegalStateException("push source busy: " + source.getKey());
+            }
+            Future<String> call = submitSpiderCall(source.getKey(),
+                    () -> ApiConfig.get().getCSP(source).detailContent(ids));
+            String detailJson;
+            try {
+                detailJson = call.get(15, TimeUnit.SECONDS);
+            } catch (TimeoutException e) {
+                call.cancel(true);
+                throw e;
+            }
+            data = json(null, RESULT_DETAIL, detailJson, source.getKey());
         } else if (source.getType() == 0 || source.getType() == 1 || source.getType() == 4) {
             OkGoHelper.GetRequest request = OkGoHelper.get(source.getApi())
                     .params("ac", source.getType() == 0 ? "videolist" : "detail")

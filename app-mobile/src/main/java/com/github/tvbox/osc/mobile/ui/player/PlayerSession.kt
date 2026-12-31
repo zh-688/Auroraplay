@@ -75,6 +75,74 @@ enum class RepeatMode(val label: String) {
  */
 private const val PLAYBACK_ERROR_HINT = "播放出错，换条线路试试"
 
+/** 自动匹配搜索看门狗：接口永不回调时释放占用键的上限 */
+private const val AUTO_MATCH_TIMEOUT_MS = 45_000L
+
+/**
+ * 换剧/释放代次：异步回调（换解析、弹幕自动匹配）启动时捕获，回来先验代次。
+ * stopForSwitch/release/play 新请求都递增，旧回调一律作废，不再靠
+ * request 对象同一性单点守卫（stopForSwitch 以前不清 request，旧解析回来
+ * 守卫照样通过、把旧剧播回来）。
+ */
+internal class SwitchGeneration {
+    var value: Long = 0L
+        private set
+
+    fun bump(): Long = ++value
+    fun isCurrent(captured: Long): Boolean = captured == value
+}
+
+/**
+ * 弹幕自动匹配失败退避：同一集失败后不是永久占用，也不是每次开关都打接口。
+ * 失败次数上限 [MAX_ATTEMPTS]，间隔指数退避（30s→60s→120s 封顶）；
+ * 成功清账。只记当前一集（与 autoMatchKey 同为单槽），换集自动换账。
+ */
+internal class AutoMatchRetryPolicy(
+    private val maxAttempts: Int = MAX_ATTEMPTS,
+    private val baseBackoffMs: Long = BASE_BACKOFF_MS,
+) {
+    private var key: String? = null
+    private var failures = 0
+    private var nextAllowedAtMs = 0L
+
+    fun canAttempt(matchKey: String, nowMs: Long): Boolean {
+        if (key != matchKey) return true
+        return failures < maxAttempts && nowMs >= nextAllowedAtMs
+    }
+
+    /** 记一次失败，返回下次允许重试的时刻；已达上限返回 Long.MAX_VALUE。 */
+    fun recordFailure(matchKey: String, nowMs: Long): Long {
+        if (key != matchKey) {
+            key = matchKey
+            failures = 0
+        }
+        failures++
+        if (failures >= maxAttempts) {
+            nextAllowedAtMs = Long.MAX_VALUE
+        } else {
+            val shift = (failures - 1).coerceAtMost(4)
+            nextAllowedAtMs = nowMs + (baseBackoffMs shl shift).coerceAtMost(MAX_BACKOFF_MS)
+        }
+        return nextAllowedAtMs
+    }
+
+    fun recordSuccess(matchKey: String) {
+        if (key == matchKey) reset()
+    }
+
+    fun reset() {
+        key = null
+        failures = 0
+        nextAllowedAtMs = 0L
+    }
+
+    companion object {
+        const val MAX_ATTEMPTS = 3
+        const val BASE_BACKOFF_MS = 30_000L
+        const val MAX_BACKOFF_MS = 120_000L
+    }
+}
+
 /** 播放参数 OSD 里需要视频轨格式的行（可见才取格式快照） */
 private val VIDEO_FORMAT_KEYS = setOf("resolution", "frame_rate", "bitrate", "video_codec")
 private val AUDIO_FORMAT_KEYS = setOf("audio_codec", "audio_spec")
@@ -133,6 +201,11 @@ class PlayerSession(context: Context) {
 
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var autoMatchKey: String? = null
+    private val autoMatchRetry = AutoMatchRetryPolicy()
+    /** 自动匹配尝试序号：看门狗只认自己那一轮，不误杀退避后的重试 */
+    private var autoMatchAttempt = 0L
+    /** 换剧/释放代次，见 [SwitchGeneration] */
+    private val switchGeneration = SwitchGeneration()
     /** 预置画面：prepared 后立刻暂停，停在首帧 */
     private var pauseOnPrepared = false
 
@@ -568,6 +641,9 @@ class PlayerSession(context: Context) {
 
     /** 起播：同一个 videoView 反复换地址，不新建实例 */
     fun play(request: PlayRequest) {
+        // 新请求起播即作废上一集所有在途异步回调（换解析/自动匹配）
+        val generation = switchGeneration.bump()
+        reparseBusy = false
         updateWatchTime(playing = false, flush = true)
         clearSubtitleOutput()
         val previous = this.request
@@ -682,16 +758,24 @@ class PlayerSession(context: Context) {
         if (pauseOnPrepared) primePause(0)
         // spider 的 wexautodanmu 匹配依赖 title/episode 上下文，分别使用片名和集名，
         // 必须分开传，episode 传空会导致接口匹配拿不到剧名集数而返回空
+        val interfaceDanmaku = request.danmaku
         loadDanmaku(
-            danmu = request.danmaku,
+            danmu = interfaceDanmaku,
             title = request.title.substringBefore(" · ").trim(),
             episode = request.title.substringAfter(" · ", "").trim(),
             onFailed = {
-                // 接口推送的弹幕加载失败（空结果/0 条）→ 回退自动匹配
-                if (this@PlayerSession.request === captured) autoMatchDanmaku(captured, fromFallback = true)
+                // 接口推送的弹幕加载失败（空结果/0 条）→ 回退自动匹配；
+                // 坏地址先从 request 回滚掉，否则它一直占着 danmaku，
+                // 之后手动开弹幕补匹配会被「已有弹幕」挡住
+                if (switchGeneration.isCurrent(generation) && this@PlayerSession.request === captured) {
+                    if (captured.danmaku == interfaceDanmaku) captured.danmaku = ""
+                    autoMatchDanmaku(captured, fromFallback = true)
+                }
             },
             onLoaded = { count ->
-                if (request.danmaku.isNotBlank() && this@PlayerSession.request === captured) {
+                if (interfaceDanmaku.isNotBlank() && switchGeneration.isCurrent(generation) &&
+                    this@PlayerSession.request === captured
+                ) {
                     showLoadedToast(count, autoLoad = true)
                 }
             },
@@ -1108,6 +1192,36 @@ class PlayerSession(context: Context) {
         val on = danmuController?.toggle() ?: !DanmuHelper.isOpen()
         danmakuOn = on
         DanmuHelper.setOpen(on)
+        if (!on) {
+            // 手动关掉视为取消在途自动匹配：释放占用键，下次打开可重新匹配
+            // （在途回调回来时键已不在，不会误清新一轮）
+            autoMatchKey = null
+        } else {
+            // 打开时补匹配：起播时弹幕关着 canSearch 为假没匹配过，或上次失败
+            // 已过退避，都在这里补上；已有地址但没装载（关着时 check 不解析）
+            // 则按地址重载，失败回滚后再走自动匹配
+            val req = request
+            if (req != null && !hasDanmaku) {
+                if (req.danmaku.isBlank()) {
+                    autoMatchDanmaku(req)
+                } else {
+                    val generation = switchGeneration.value
+                    val address = req.danmaku
+                    loadDanmaku(
+                        danmu = address,
+                        title = req.title.substringBefore(" · ").trim(),
+                        episode = req.title.substringAfter(" · ", "").trim(),
+                        onFailed = {
+                            if (switchGeneration.isCurrent(generation) && request === req) {
+                                if (req.danmaku == address) req.danmaku = ""
+                                autoMatchDanmaku(req, fromFallback = true)
+                            }
+                        },
+                        onLoaded = { count -> showLoadedToast(count, autoLoad = true) },
+                    )
+                }
+            }
+        }
         return on
     }
 
@@ -1136,7 +1250,10 @@ class PlayerSession(context: Context) {
             return
         }
         val danmakuWasOn = DanmuHelper.isOpen()
+        val previousDanmaku = request?.danmaku.orEmpty()
         request?.danmaku = xml
+        // 手动选中取代在途自动匹配，释放占用键免得它回来覆盖/永久占位
+        autoMatchKey = null
         danmakuOn = true
         DanmuHelper.setOpen(true)
         if (!danmakuWasOn) DanmakuToast.show(appContext, "已自动开启弹幕")
@@ -1144,6 +1261,11 @@ class PlayerSession(context: Context) {
             danmu = xml,
             title = title,
             episode = "",
+            onFailed = {
+                // 装载失败不留坏内容在 request 里，回滚到手动选择之前
+                if (request?.danmaku == xml) request?.danmaku = previousDanmaku
+                message = "未找到有效弹幕"
+            },
             onLoaded = { count -> showLoadedToast(count) },
         )
     }
@@ -1179,43 +1301,93 @@ class PlayerSession(context: Context) {
     private fun autoMatchDanmaku(request: PlayRequest, fromFallback: Boolean = false) {
         if (!fromFallback && request.danmaku.isNotBlank()) return
         val showName = request.title.substringBefore(" · ").trim()
-        val episodeName = request.title.substringAfter(" · ", "").trim()
         if (showName.isBlank()) return
+        // canSearch（含弹幕开关）检查必须在消费占用键之前：起播时弹幕关着
+        // 或接口没配时不占键，之后打开弹幕/配好接口还能补匹配
+        if (!DanmakuApi.canSearch()) return
         // 集名可能都叫“正片”，用播放地址区分每一集，切集才会重新匹配
         val matchKey = request.url.ifBlank { request.title }
         if (autoMatchKey == matchKey) return
+        // 失败退避/次数上限：没到时间或已达上限不再打接口
+        if (!autoMatchRetry.canAttempt(matchKey, SystemClock.elapsedRealtime())) return
         autoMatchKey = matchKey
+        val attempt = ++autoMatchAttempt
         android.util.Log.i("DanmakuAuto", "start title=${request.title} url=${request.url}")
-        val captured = request
-        autoMatchShellDanmaku(captured, matchKey)
+        autoMatchShellDanmaku(request, matchKey, switchGeneration.value, attempt)
     }
 
-    private fun autoMatchShellDanmaku(captured: PlayRequest, matchKey: String) {
-        if (!DanmakuApi.canSearch()) return
+    private fun autoMatchShellDanmaku(captured: PlayRequest, matchKey: String, generation: Long, attempt: Long) {
         val showName = captured.title.substringBefore(" · ").trim()
+        // 看门狗：搜索被别处取消（DanmakuApi 同 TAG 互斥）或接口永不回调时，
+        // 占用键不能永久卡死；超时释放并记一次失败走退避
+        main.postDelayed({
+            if (switchGeneration.isCurrent(generation) && autoMatchKey == matchKey &&
+                autoMatchAttempt == attempt && this@PlayerSession.request === captured
+            ) {
+                onAutoMatchFailed(matchKey, "未找到匹配的弹幕")
+            }
+        }, AUTO_MATCH_TIMEOUT_MS)
         DanmakuApi.search(showName, episodeQuery(captured.title.substringAfter(" · ", "")), object : DanmakuApi.SearchCallback {
             override fun onFound(url: String) {
-                // 还在播这一集才挂，防止快速切集后旧匹配回来
-                if (this@PlayerSession.request !== captured) return
-                useAutoMatchedDanmaku(url)
+                // 还在播这一集、且没换剧/释放才挂，防止旧匹配回来复活
+                if (!switchGeneration.isCurrent(generation) || this@PlayerSession.request !== captured) return
+                useAutoMatchedDanmaku(url, matchKey, generation)
             }
 
-            override fun onNotFound() = showAutoMatchToastOnce(matchKey, "未找到匹配的弹幕")
+            override fun onNotFound() {
+                if (!switchGeneration.isCurrent(generation) || this@PlayerSession.request !== captured) return
+                onAutoMatchFailed(matchKey, "未找到匹配的弹幕")
+            }
         })
     }
 
+    /** 自动匹配失败统一收尾：清占用键与 toast 去重键、记退避，之后可重试 */
+    private fun onAutoMatchFailed(matchKey: String?, toast: String) {
+        if (matchKey != null) {
+            if (autoMatchKey == matchKey) autoMatchKey = null
+            autoMatchRetry.recordFailure(matchKey, SystemClock.elapsedRealtime())
+        }
+        showAutoMatchToastOnce(matchKey, toast)
+        // 去重键随失败一并清掉：退避后重试再失败时提示还能再弹，
+        // 防反复打接口靠退避/次数上限，不靠永久去重
+        if (matchKey != null) lastAutoMatchToastKey = null
+    }
+
     /** 自动匹配到的弹幕（http 地址、xml 或 ws:// 均可，loadDanmaku 统一分流） */
-    fun useAutoMatchedDanmaku(danmu: String) {
-        if (danmu.isBlank()) return
-        request?.danmaku = danmu
+    fun useAutoMatchedDanmaku(danmu: String) =
+        useAutoMatchedDanmaku(danmu, autoMatchKey, switchGeneration.value)
+
+    private fun useAutoMatchedDanmaku(danmu: String, matchKey: String?, generation: Long) {
+        if (danmu.isBlank()) {
+            onAutoMatchFailed(matchKey, "未找到有效弹幕")
+            return
+        }
+        val req = request ?: return
+        val previousDanmaku = req.danmaku
+        req.danmaku = danmu
         // 自动匹配不硬开弹幕：用户关掉过就保持关（弹幕已备好，打开开关即可显示）
         danmakuOn = DanmuHelper.isOpen()
+        if (FrameDanmuController.isWsDanmakuUrl(danmu)) {
+            // WS 没有装载成败回调，连接成败由 WsDanmakuService 自己退避重连，
+            // 这里视为匹配成功清退避账
+            if (matchKey != null) autoMatchRetry.recordSuccess(matchKey)
+            loadDanmaku(danmu = danmu, title = title, episode = "")
+            return
+        }
         loadDanmaku(
             danmu = danmu,
             title = title,
             episode = "",
-            onFailed = { showAutoMatchToastOnce(autoMatchKey, "未找到有效弹幕") },
-            onLoaded = { count -> showLoadedToast(count) },
+            onFailed = {
+                if (!switchGeneration.isCurrent(generation) || request !== req) return@loadDanmaku
+                // 坏地址不留在 request 里：回滚到匹配之前，再清键走退避重试
+                if (req.danmaku == danmu) req.danmaku = previousDanmaku
+                onAutoMatchFailed(matchKey, "未找到有效弹幕")
+            },
+            onLoaded = { count ->
+                if (matchKey != null) autoMatchRetry.recordSuccess(matchKey)
+                showLoadedToast(count)
+            },
         )
     }
 
@@ -1259,6 +1431,11 @@ class PlayerSession(context: Context) {
 
 
     fun stopForSwitch() {
+        // 先作废在途异步回调：旧换解析/自动匹配回来时代次已变，直接丢弃，
+        // 不会把旧剧播回来；reparseBusy 一并复位，新剧能立刻换解析
+        switchGeneration.bump()
+        reparseBusy = false
+        autoMatchKey = null
         main.removeCallbacks(errorWatchdog)
         liveRecoveryAttempted = false
         pendingLiveRefresh = null
@@ -1274,9 +1451,18 @@ class PlayerSession(context: Context) {
         trafficEpisodeKey = null
         sessionTrafficBytes = 0L
         sessionPlayedMs = 0L
+        // 旧请求一并清掉：残留的弹幕刷新事件/错误看门狗拿不到旧剧再起播
+        request = null
+        mediaRequest = null
     }
 
     fun release() {
+        // 作废在途回调：release 后 main.post 到的旧换解析结果不再 play
+        switchGeneration.bump()
+        reparseBusy = false
+        autoMatchKey = null
+        request = null
+        mediaRequest = null
         onRefreshLive = null
         clearSubtitleOutput()
         backgroundPlayback = false
@@ -1805,6 +1991,7 @@ class PlayerSession(context: Context) {
         if (reparseBusy) return
         reparseBusy = true
         toast("正在解析…")
+        val generation = switchGeneration.value
         val position = videoView.currentPosition
         ioScope.launch {
             val outcome = runCatching {
@@ -1818,6 +2005,8 @@ class PlayerSession(context: Context) {
                 )
             }
             main.post {
+                // 换剧/释放后回来的旧结果直接丢弃，也不清新一轮的 busy
+                if (!switchGeneration.isCurrent(generation)) return@post
                 reparseBusy = false
                 if (request !== current) return@post
                 outcome.fold(

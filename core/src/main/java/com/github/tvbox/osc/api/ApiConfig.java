@@ -118,6 +118,12 @@ public class ApiConfig {
      */
     private final AtomicInteger jarGeneration = new AtomicInteger();
     private volatile CompletableFuture<Boolean> pendingJarLoad;
+    /**
+     * pendingJarLoad 是否只是 parseJson 预置的占位（配置已解析、loadJar
+     * 还没被调用）：闸门先等它，loadJar 真正开始时把完成结果链给它，
+     * 不让 parse 完成到 loadJar 之间出现“没人等、jar 没装就放行”的空窗。
+     */
+    private volatile boolean pendingJarIsPreset;
     /** Python 运行时预热只做一次（进程内），失败放行下次再试。 */
     private final AtomicBoolean pythonWarmStarted = new AtomicBoolean();
     private final ExecutorService pythonWarmExecutor = Executors.newSingleThreadExecutor(runnable -> {
@@ -223,20 +229,39 @@ public class ApiConfig {
                 && !LocalConfigSources.isManaged(App.getInstance(), apiUrl);
         File cache = new File(App.getInstance().getFilesDir().getAbsolutePath() + "/" + MD5.encode(apiUrl));
         if (useCache && allowCachedConfig && cache.exists()) {
-            try {
-                String json = readConfigFile(cache);
-                if (switchApiCollectionIfNeeded(apiUrl, json)) {
-                    loadConfig(false, callback, activity);
+            // 缓存读+解析挪到后台线程：大接口几百毫秒，调用方可能是主线程
+            // （切接口），同步解析会把界面卡住。回调统一回主线程，与联网
+            // 路径一致。缓存坏了/空站源就落到下面真联网，不报假成功。
+            configLoadExecutor.execute(() -> {
+                try {
+                    String json = readConfigFile(cache);
+                    if (!apiUrl.equals(Prefs.get(PrefsConfig.API_URL, ""))) {
+                        mainHandler.post(() -> callback.error("接口已切换"));
+                        return;
+                    }
+                    if (switchApiCollectionIfNeeded(apiUrl, json)) {
+                        loadConfig(false, callback, activity);
+                        return;
+                    }
+                    clearApiLinesIfUnmatched(apiUrl);
+                    parseJson(apiUrl, json);
+                    mainHandler.post(() -> {
+                        callback.notice("已使用本地缓存配置");
+                        callback.success();
+                    });
                     return;
+                } catch (Throwable th) {
+                    LOG.e("ApiConfig", th);
                 }
-                clearApiLinesIfUnmatched(apiUrl);
-                parseJson(apiUrl, json);
-                callback.success();
-                return;
-            } catch (Throwable th) {
-                LOG.e("ApiConfig", th);
-            }
+                fetchConfig(apiUrl, cache, allowCachedConfig, callback, activity);
+            });
+            return;
         }
+        fetchConfig(apiUrl, cache, allowCachedConfig, callback, activity);
+    }
+
+    private void fetchConfig(String apiUrl, File cache, boolean allowCachedConfig,
+                             LoadConfigCallback callback, Activity activity) {
         String configUrl=configUrl(apiUrl);
 
         final String configKey = TempKey;
@@ -244,49 +269,60 @@ public class ApiConfig {
         fetchConfigAsync(apiUrl, configUrl, configKey, new ConfigFetchCallback() {
             @Override
             public void success(String json) {
-                if (!apiUrl.equals(Prefs.get(PrefsConfig.API_URL, ""))) {
-                    callback.error("接口已切换");
-                    return;
-                }
-                try {
-//                            LOG.longI("echo-ConfigJson", json);
-                    if (switchApiCollectionIfNeeded(apiUrl, json)) {
-                        FileUtils.saveCache(cache,json);
-                        loadConfig(false, callback, activity);
+                // 解析整份配置挪后台线程（回调原本在主线程），结果回主线程报。
+                configLoadExecutor.execute(() -> {
+                    if (!apiUrl.equals(Prefs.get(PrefsConfig.API_URL, ""))) {
+                        mainHandler.post(() -> callback.error("接口已切换"));
                         return;
                     }
-                    clearApiLinesIfUnmatched(apiUrl);
-                    parseJson(apiUrl, json);
-                    FileUtils.saveCache(cache,json);
-                    callback.success();
-                } catch (Throwable th) {
-                    LOG.e("ApiConfig", th);
-                    callback.error("配置解析失败");
-                }
-            }
-
-            @Override
-            public void error(String error) {
-                if (!apiUrl.equals(Prefs.get(PrefsConfig.API_URL, ""))) {
-                    callback.error("接口已切换");
-                    return;
-                }
-                if (allowCachedConfig && cache.exists()) {
                     try {
-                        String json = readConfigFile(cache);
                         if (switchApiCollectionIfNeeded(apiUrl, json)) {
+                            FileUtils.saveCache(cache, json);
                             loadConfig(false, callback, activity);
                             return;
                         }
                         clearApiLinesIfUnmatched(apiUrl);
                         parseJson(apiUrl, json);
-                        callback.success();
-                        return;
+                        FileUtils.saveCache(cache, json);
+                        mainHandler.post(callback::success);
                     } catch (Throwable th) {
                         LOG.e("ApiConfig", th);
+                        String msg = th.getMessage() != null && th.getMessage().contains("没有可用站源")
+                                ? th.getMessage() : "配置解析失败";
+                        mainHandler.post(() -> callback.error(msg));
                     }
-                }
-                callback.error("拉取配置失败\n" + error);
+                });
+            }
+
+            @Override
+            public void error(String error) {
+                configLoadExecutor.execute(() -> {
+                    if (!apiUrl.equals(Prefs.get(PrefsConfig.API_URL, ""))) {
+                        mainHandler.post(() -> callback.error("接口已切换"));
+                        return;
+                    }
+                    if (allowCachedConfig && cache.exists()) {
+                        try {
+                            String json = readConfigFile(cache);
+                            if (switchApiCollectionIfNeeded(apiUrl, json)) {
+                                loadConfig(false, callback, activity);
+                                return;
+                            }
+                            clearApiLinesIfUnmatched(apiUrl);
+                            parseJson(apiUrl, json);
+                            // 联网失败兜底缓存也算成功，但必须和真联网区分告知，
+                            // 免得强制刷新其实没刷到新配置还报无声成功。
+                            mainHandler.post(() -> {
+                                callback.notice("网络拉取失败，已使用本地缓存配置");
+                                callback.success();
+                            });
+                            return;
+                        } catch (Throwable th) {
+                            LOG.e("ApiConfig", th);
+                        }
+                    }
+                    mainHandler.post(() -> callback.error("拉取配置失败\n" + error));
+                });
             }
         });
     }
@@ -298,7 +334,22 @@ public class ApiConfig {
         // 它的回调也不再打扰界面；等闸门的请求认最新这一份。
         final int generation = jarGeneration.incrementAndGet();
         final CompletableFuture<Boolean> pending = new CompletableFuture<>();
+        CompletableFuture<Boolean> previousPending = pendingJarLoad;
+        boolean previousWasPreset = pendingJarIsPreset;
         pendingJarLoad = pending;
+        pendingJarIsPreset = false;
+        if (previousPending != null && !previousPending.isDone()) {
+            // parse 预置的占位、或被顶掉的旧加载：等闸门的人可能正等着
+            // 那一份，把这次的结果链给它，别让它白等到 60s 超时。
+            pending.whenComplete((result, error) ->
+                    previousPending.complete(result != null && result));
+            if (!previousWasPreset && jarLoader != null) {
+                // 真加载被顶掉：清掉已装/在装的旧 main 并作废其代次，
+                // 免得旧 jar 还留在 main 里被新配置误用（JarLoader 的
+                // epoch 守卫保证在途旧加载清完之后装不回来）。
+                jarLoader.clear();
+            }
+        }
         loadJar(useCache, spider, new LoadConfigCallback() {
             @Override
             public void success() {
@@ -330,15 +381,30 @@ public class ApiConfig {
     }
 
     private void awaitPendingJar() {
-        CompletableFuture<Boolean> pending = pendingJarLoad;
-        if (pending == null || pending.isDone()) return;
         if (Looper.myLooper() == Looper.getMainLooper()) return;
-        try {
-            pending.get(60, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (Throwable th) {
-            LOG.i("echo---await jar timeout: " + th.getMessage());
+        // 循环重读最新一份：等的那份被 clearLoader 作废（切接口）后，
+        // 新配置的预置/加载可能已经顶上，继续等新的一份，别 jar 还没
+        // 装就放行。总等待封顶 60s，预置没人接也不会无限白等。
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        while (true) {
+            CompletableFuture<Boolean> pending = pendingJarLoad;
+            if (pending == null || pending.isDone()) return;
+            long remainingMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+            if (remainingMs <= 0) {
+                LOG.i("echo---await jar timeout");
+                return;
+            }
+            try {
+                pending.get(remainingMs, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (Throwable th) {
+                LOG.i("echo---await jar timeout: " + th.getMessage());
+                return;
+            }
+            // 等的那份完成了；若期间已被新一份顶替，循环回去等新的。
+            if (pendingJarLoad == pending) return;
         }
     }
 
@@ -735,11 +801,42 @@ public class ApiConfig {
 
     private void resetConfigData() {
         clearSpiderCache();
+        // 分类缓存只按 sourceKey 存、无配置指纹：配置重解析（切接口/
+        // 刷新）必须清掉，否则同 key 新配置会命中旧接口的分类。
+        com.github.tvbox.osc.viewmodel.SourceViewModel.clearRuntimeCache();
         currentPlaySourceKey = "";
         logo = "";
+        wallpaper = "";
+        danmaku = "";
+        spider = "";
+        // 首页源/默认解析一并清：新配置没站源/没解析时不许残留旧的，
+        // 否则界面还拿旧源当当前源用。
+        mHomeSource = null;
+        mDefaultParse = null;
+        vipParseFlags = new ArrayList<>();
+        myHosts = new HashMap<>();
         sourceBeanList.clear();
         parseBeanList.clear();
         searchSourceBeanList = new ArrayList<>();
+    }
+
+    /** 站点条目是否可用：字段齐全且不是已不支持的相对 /spider/ 接口。 */
+    static boolean isUsableSite(JsonObject obj) {
+        if (obj == null || !obj.has("key") || !obj.has("type") || !obj.has("api")) return false;
+        String api = obj.get("api").isJsonPrimitive() ? obj.get("api").getAsString().trim() : "";
+        return !(api.startsWith("/spider/") && !api.contains("://"));
+    }
+
+    /** 配置里可用站源数；0 表示这份配置不能当成功加载。 */
+    static int usableSiteCount(JsonObject infoJson) {
+        if (infoJson == null || !infoJson.has("sites") || !infoJson.get("sites").isJsonArray()) {
+            return 0;
+        }
+        int count = 0;
+        for (JsonElement opt : infoJson.get("sites").getAsJsonArray()) {
+            if (opt.isJsonObject() && isUsableSite(opt.getAsJsonObject())) count++;
+        }
+        return count;
     }
 
     private void clearApiLinesIfUnmatched(String apiUrl) {
@@ -757,8 +854,13 @@ public class ApiConfig {
 
     private static  String jarCache ="true";
     private void parseJson(String apiUrl, String jsonStr) {
-        resetConfigData();
         JsonObject infoJson = gson.fromJson(jsonStr, JsonObject.class);
+        // 有效站源为 0 直接抛错走失败/回滚，不报假成功。先校验再 reset，
+        // 坏配置不会先把旧配置的站源清掉才发现自己是空的。
+        if (usableSiteCount(infoJson) == 0) {
+            throw new IllegalStateException("配置里没有可用站源");
+        }
+        resetConfigData();
         WebSniffRules.load(infoJson.has("rules") && infoJson.get("rules").isJsonArray()
                 ? infoJson.getAsJsonArray("rules") : null,
                 infoJson.has("ads") && infoJson.get("ads").isJsonArray() ? infoJson.getAsJsonArray("ads") : null);
@@ -774,8 +876,8 @@ public class ApiConfig {
         SourceBean firstSite = null;
         for (JsonElement opt : infoJson.get("sites").getAsJsonArray()) {
             JsonObject obj = (JsonObject) opt;
-            if (!obj.has("key") || !obj.has("type") || !obj.has("api")) {
-                LOG.i("echo-skip incomplete site config: " + obj);
+            if (!isUsableSite(obj)) {
+                LOG.i("echo-skip incomplete/unsupported site config: " + obj);
                 continue;
             }
             SourceBean sb = new SourceBean();
@@ -784,10 +886,6 @@ public class ApiConfig {
             sb.setName(obj.has("name")?obj.get("name").getAsString().trim():siteKey);
             sb.setType(obj.get("type").getAsInt());
             sb.setApi(obj.get("api").getAsString().trim());
-            if (sb.getApi().startsWith("/spider/") && !sb.getApi().contains("://")) {
-                LOG.i("echo-skip unsupported relative spider site: " + siteKey);
-                continue;
-            }
             sb.setSearchable(DefaultConfig.safeJsonInt(obj, "searchable", 1));
             sb.setQuickSearch(DefaultConfig.safeJsonInt(obj, "quickSearch", 1));
             sb.setPush(DefaultConfig.safeJsonInt(obj, "push", 0));
@@ -952,6 +1050,13 @@ public class ApiConfig {
             Settings.DOH_JSON.put("");
         }
         OkGoHelper.setDnsList();
+        // jar 闸门预置：配置解析完到调用方 loadJar 之间若有人要用 jar，
+        // 先等这份占位；loadJar 开始时把结果链给它（见 loadJar），
+        // 没人接时 clearLoader/下一次解析会作废它，不会泄漏白等。
+        if (!TextUtils.isEmpty(spider)) {
+            pendingJarLoad = new CompletableFuture<>();
+            pendingJarIsPreset = true;
+        }
         LOG.i("echo-api-config-----------load");
         //追加的广告拦截
         if(infoJson.has("ads") && infoJson.get("ads").isJsonArray()){
@@ -1053,6 +1158,8 @@ public class ApiConfig {
                 return false;
             }
             searchSourceBeanList = new ArrayList<>();
+            // 该源的分类缓存一并清：同 key 以后换了定义不能命中旧分类。
+            com.github.tvbox.osc.viewmodel.SourceViewModel.clearSortCache(key);
             if (mHomeSource != null && key.equals(mHomeSource.getKey())) {
                 mHomeSource = null;
             }
@@ -1063,10 +1170,9 @@ public class ApiConfig {
     /** 清空全部站点与当前首页站源（例如删除最后一个自定义站源且无其他接口时）。 */
     public void clearAllSources() {
         synchronized (this) {
-            com.github.tvbox.osc.viewmodel.SourceViewModel.clearRuntimeCache();
-            sourceBeanList.clear();
-            searchSourceBeanList = new ArrayList<>();
-            mHomeSource = null;
+            // 复用 reset：连 jar/py/js loader、首页源、默认解析、分类
+            // 缓存一起清，不留“站源没了但旧 jar 还装着”的半状态。
+            resetConfigData();
         }
     }
 
@@ -1407,6 +1513,7 @@ public class ApiConfig {
         jarGeneration.incrementAndGet();
         CompletableFuture<Boolean> pending = pendingJarLoad;
         pendingJarLoad = null;
+        pendingJarIsPreset = false;
         if (pending != null) pending.complete(false);
         if (jarLoader != null) jarLoader.clear();
         if (pyLoader != null) pyLoader.clear();

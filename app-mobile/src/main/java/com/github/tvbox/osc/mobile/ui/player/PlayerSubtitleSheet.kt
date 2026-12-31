@@ -70,8 +70,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
 import com.github.tvbox.osc.mobile.data.Episode
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import com.github.tvbox.osc.mobile.data.PlaySource
 import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuEffectsSettings
 import com.github.tvbox.osc.player.TrackInfoBean
@@ -86,6 +89,7 @@ internal fun SubtitleSheetContent(
     session: PlayerSession,
     onDismiss: () -> Unit,
     onlineState: OnlineSubtitleState,
+    onlineScope: CoroutineScope,
     tab: Int = 0,
     onTabChange: (Int) -> Unit = {},
     onViewContent: (com.github.tvbox.osc.mobile.data.ExternalSubtitle, Boolean) -> Unit,
@@ -108,7 +112,7 @@ internal fun SubtitleSheetContent(
     when (tab) {
         // 字幕：在线搜索在顶部（常用），下面是主字幕选择（关闭/外挂/内挂+内容）
         0 -> {
-            OnlineSubtitleSection(session, onlineState)
+            OnlineSubtitleSection(session, onlineState, onlineScope)
             PanelSection("主字幕", compact = true)
         PanelRow(title = "关闭字幕", selected = !session.subtitleOn, compact = true) {
             session.showSubtitle(false)
@@ -283,6 +287,25 @@ private fun delaySliderMs(valueSeconds: Float): Long {
     return (kotlin.math.round(valueSeconds * 10f).toLong() * 100L).coerceIn(-10_000L, 10_000L)
 }
 
+/**
+ * 在线字幕异步操作代次守卫（纯逻辑，可单测）：每次操作 begin 拿令牌，
+ * finally 里只有令牌仍是当前一轮才复位 busy 标记，旧一轮被取消/超时
+ * 回来不会把新一轮的 searching/adding 误清。
+ */
+internal class SubtitleOpGuard {
+    private var current = 0L
+
+    fun begin(): Long = ++current
+    fun isCurrent(token: Long): Boolean = token == current
+
+    /** 结束一轮：仍是当前轮才返回 true（调用方据此复位标记） */
+    fun finish(token: Long): Boolean = isCurrent(token)
+}
+
+/** 在线字幕总超时：Python 调用不可中断，超时只是不再等它，结果丢弃 */
+internal const val ONLINE_SUBTITLE_SEARCH_TIMEOUT_MS = 90_000L
+internal const val ONLINE_SUBTITLE_ADD_TIMEOUT_MS = 120_000L
+
 /** 在线字幕搜索状态：上提到面板层，搜索区与固定底栏「添加所选」共用 */
 internal class OnlineSubtitleState {
     var keyword by mutableStateOf("")
@@ -291,6 +314,8 @@ internal class OnlineSubtitleState {
     var results by mutableStateOf<List<com.github.tvbox.osc.mobile.data.OnlineSubtitles.Candidate>>(emptyList())
     var picked by mutableStateOf<Set<String>>(emptySet())
     var adding by mutableStateOf(false)
+    val searchGuard = SubtitleOpGuard()
+    val addGuard = SubtitleOpGuard()
 }
 
 /**
@@ -298,9 +323,13 @@ internal class OnlineSubtitleState {
  * 只在有搜索结果时由面板层挂上；没选时禁用、数量实时更新，语义与以前一致。
  */
 @Composable
-internal fun OnlineSubtitleAddBar(session: PlayerSession, state: OnlineSubtitleState, onDismiss: () -> Unit) {
+internal fun OnlineSubtitleAddBar(
+    session: PlayerSession,
+    state: OnlineSubtitleState,
+    scope: CoroutineScope,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     Box(
         Modifier
             .fillMaxWidth()
@@ -308,31 +337,59 @@ internal fun OnlineSubtitleAddBar(session: PlayerSession, state: OnlineSubtitleS
             .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.Divider)),
     )
     Button(
-        enabled = state.picked.isNotEmpty() && !state.adding,
+        // 搜索与添加互斥：添加中不许再搜（结果被清空会让底栏卸载丢已下载），
+        // 搜索中不许添加（结果马上要换）
+        enabled = state.picked.isNotEmpty() && !state.adding && !state.searching,
         modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 12.dp),
-        onClick = {
+        onClick = click@{
+            if (state.adding || state.searching) return@click
             state.adding = true
+            val token = state.addGuard.begin()
+            // 点击瞬间快照所选与片名：之后切页签/关面板/结果变化都不影响这一轮，
+            // scope 在面板层不随底栏卸载取消，已下载的不会丢
             val chosen = state.results.filter { (it.source.key + "|" + it.id) in state.picked }
+            val titleAtStart = session.title
             scope.launch {
-                val added = mutableListOf<com.github.tvbox.osc.mobile.data.ExternalSubtitle>()
-                var failed = 0
-                for (candidate in chosen) {
-                    val path = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        com.github.tvbox.osc.mobile.data.OnlineSubtitles.resolve(context, candidate)
+                try {
+                    val outcome = withTimeoutOrNull(ONLINE_SUBTITLE_ADD_TIMEOUT_MS) {
+                        val added = mutableListOf<com.github.tvbox.osc.mobile.data.ExternalSubtitle>()
+                        var failed = 0
+                        for (candidate in chosen) {
+                            val path = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                com.github.tvbox.osc.mobile.data.OnlineSubtitles.resolve(context, candidate)
+                            }
+                            if (path.isNotBlank()) {
+                                added += com.github.tvbox.osc.mobile.data.ExternalSubtitle(
+                                    path, candidate.name.ifBlank { candidate.id } + "（" + candidate.source.name + "）",
+                                )
+                            } else failed++
+                        }
+                        added to failed
                     }
-                    if (path.isNotBlank()) {
-                        added += com.github.tvbox.osc.mobile.data.ExternalSubtitle(
-                            path, candidate.name.ifBlank { candidate.id } + "（" + candidate.source.name + "）",
-                        )
-                    } else failed++
-                }
-                state.adding = false
-                if (added.isNotEmpty()) {
-                    session.addExternalSubtitles(added)
-                    AppToast.show(context, "已添加 ${added.size} 条" + if (failed > 0) "，$failed 条失败" else "")
-                    onDismiss()
-                } else {
+                    when {
+                        outcome == null ->
+                            AppToast.show(context, "字幕添加超时，已下载部分未套用，换一条试试")
+                        session.title != titleAtStart ->
+                            // 已换集：旧集字幕不套到新集上
+                            AppToast.show(context, "已换集，字幕未添加")
+                        outcome.first.isNotEmpty() -> {
+                            session.addExternalSubtitles(outcome.first)
+                            AppToast.show(
+                                context,
+                                "已添加 ${outcome.first.size} 条" +
+                                    if (outcome.second > 0) "，${outcome.second} 条失败" else "",
+                            )
+                            onDismiss()
+                        }
+                        else -> AppToast.show(context, "字幕下载失败，换一条试试")
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
                     AppToast.show(context, "字幕下载失败，换一条试试")
+                } finally {
+                    // 无论成功/失败/超时/取消都复位；代次守卫防旧轮误清新轮
+                    if (state.addGuard.finish(token)) state.adding = false
                 }
             }
         },
@@ -365,9 +422,8 @@ internal fun subtitleSearchKeyword(title: String): String {
 /** 在线字幕：四源搜索（高清字幕/迅雷/开放字幕/字幕猫），多选添加。 */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun OnlineSubtitleSection(session: PlayerSession, state: OnlineSubtitleState) {
+private fun OnlineSubtitleSection(session: PlayerSession, state: OnlineSubtitleState, scope: CoroutineScope) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     PanelSection("在线字幕", compact = true)
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         // 点搜索框键盘弹起后，把整行（输入框+搜索按钮）自动滚到键盘上方，
@@ -425,21 +481,46 @@ private fun OnlineSubtitleSection(session: PlayerSession, state: OnlineSubtitleS
             )
             Spacer(Modifier.width(8.dp))
             Button(
-                enabled = !state.searching && state.keyword.isNotBlank(),
-                onClick = {
+                // 与添加互斥，理由见底栏
+                enabled = !state.searching && !state.adding && state.keyword.isNotBlank(),
+                onClick = click@{
+                    if (state.searching || state.adding) return@click
                     // 收键盘让结果列表露出来，不用手动关
                     keyboard?.hide()
                     state.searching = true
                     state.searched = false
+                    val token = state.searchGuard.begin()
+                    val keyword = state.keyword.trim()
+                    val episode = session.episodeTitle
+                    // scope 在面板层：切页签卸载搜索区不取消搜索，回来结果还在
                     scope.launch {
-                        state.results = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            com.github.tvbox.osc.mobile.data.OnlineSubtitles.search(
-                                context, state.keyword.trim(), session.episodeTitle,
-                            )
+                        try {
+                            val found = withTimeoutOrNull(ONLINE_SUBTITLE_SEARCH_TIMEOUT_MS) {
+                                withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    com.github.tvbox.osc.mobile.data.OnlineSubtitles.search(
+                                        context, keyword, episode,
+                                    )
+                                }
+                            }
+                            if (state.searchGuard.isCurrent(token)) {
+                                if (found == null) {
+                                    AppToast.show(context, "字幕搜索超时，换个片名再试")
+                                } else {
+                                    state.results = found
+                                    state.picked = emptySet()
+                                }
+                                state.searched = true
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            if (state.searchGuard.isCurrent(token)) {
+                                state.searched = true
+                                AppToast.show(context, "字幕搜索失败，换个片名再试")
+                            }
+                        } finally {
+                            if (state.searchGuard.finish(token)) state.searching = false
                         }
-                        state.picked = emptySet()
-                        state.searching = false
-                        state.searched = true
                     }
                 },
             ) { Text(if (state.searching) "搜索中" else "搜索") }
@@ -481,7 +562,7 @@ private fun OnlineSubtitleSection(session: PlayerSession, state: OnlineSubtitleS
                 selected = key in state.picked,
                 compact = true,
             ) {
-                if (!state.adding) state.picked = if (key in state.picked) state.picked - key else state.picked + key
+                if (!state.adding && !state.searching) state.picked = if (key in state.picked) state.picked - key else state.picked + key
             }
         }
     }

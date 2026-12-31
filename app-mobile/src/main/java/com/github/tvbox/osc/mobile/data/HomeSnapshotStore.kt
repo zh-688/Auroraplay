@@ -43,6 +43,12 @@ internal object HomeSnapshotStore {
          * 老快照为 0，读时按 savedAt 兜底（且无指纹本来就不播种）。
          */
         val sortsAt: Long = 0L,
+        /**
+         * 推荐上次真正联网确认的时间（JSON `rat`）。推荐请求失败时保留旧推荐
+         * 但不续这个时间；超过自动换新时长就不靠快照播种、强制联网重拉推荐，
+         * 防止失败的推荐被分类确认时间带着一直续命。老快照没有，读出为 0。
+         */
+        val recommendAt: Long = 0L,
     )
 
     private const val VERSION = 1
@@ -139,7 +145,12 @@ internal object HomeSnapshotStore {
         val sortIds = snapshot.sorts.map { it.id }.toSet()
         val feeds = LinkedHashMap<String, Feed>()
         old.feeds.forEach { (typeId, feed) -> if (typeId in sortIds) feeds[typeId] = feed }
-        feeds.putAll(snapshot.feeds)
+        // 新加载的分类先删再放、移到末尾：encode 超上限时淘汰最久没刷新的，
+        // 不然旧分类永远排在前面、新分类永远被截掉（17 个分类时第 17 个锁死）。
+        snapshot.feeds.forEach { (typeId, feed) ->
+            feeds.remove(typeId)
+            feeds[typeId] = feed
+        }
         return Snapshot(
             apiUrl = snapshot.apiUrl,
             sourceKey = snapshot.sourceKey,
@@ -148,10 +159,13 @@ internal object HomeSnapshotStore {
             apiLogo = snapshot.apiLogo,
             savedAt = snapshot.savedAt,
             sorts = snapshot.sorts,
-            recommend = snapshot.recommend.ifEmpty { old.recommend },
+            // 已确认的空推荐就是空：不许 ifEmpty 把旧推荐复活。推荐失败时
+            // 调用方保留旧推荐并原样带上旧 recommendAt，合并只认新快照这一份。
+            recommend = snapshot.recommend,
             feeds = feeds,
             sourceFingerprint = snapshot.sourceFingerprint.ifEmpty { old.sourceFingerprint },
             sortsAt = if (snapshot.sortsAt > 0) snapshot.sortsAt else old.sortsAt,
+            recommendAt = snapshot.recommendAt,
         )
     }
 
@@ -208,9 +222,22 @@ internal object HomeSnapshotStore {
 
     // ---------------------------------------------------------------- 编码
 
+    /**
+     * 写盘时保留的分类第一页：超上限淘汰最久没刷新的（合并时新刷新的移到
+     * 末尾，所以取尾部），但首个分类钉住不淘汰——冷启动默认落首分类，
+     * 它被淘汰秒开就没内容。首分类不在 feeds 里时直接取尾部上限个。
+     */
+    internal fun cappedFeeds(s: Snapshot): List<Map.Entry<String, Feed>> {
+        val entries = s.feeds.entries.toList()
+        if (entries.size <= MAX_FEEDS) return entries
+        val pinned = entries.firstOrNull { it.key == s.sorts.firstOrNull()?.id }
+            ?: return entries.takeLast(MAX_FEEDS)
+        return listOf(pinned) + entries.filter { it.key != pinned.key }.takeLast(MAX_FEEDS - 1)
+    }
+
     internal fun encode(s: Snapshot): JSONObject {
         val feeds = JSONObject()
-        s.feeds.entries.take(MAX_FEEDS).forEach { (typeId, feed) ->
+        cappedFeeds(s).forEach { (typeId, feed) ->
             feeds.put(typeId, JSONObject()
                 .put("pc", feed.pageCount)
                 .put("limit", feed.limit)
@@ -229,6 +256,7 @@ internal object HomeSnapshotStore {
             .put("feeds", feeds)
             .put("fp", s.sourceFingerprint)
             .put("sat", s.sortsAt)
+            .put("rat", s.recommendAt)
     }
 
     internal fun decode(root: JSONObject): Snapshot {
@@ -253,6 +281,7 @@ internal object HomeSnapshotStore {
             feeds = feeds,
             sourceFingerprint = root.optString("fp"),
             sortsAt = root.optLong("sat"),
+            recommendAt = root.optLong("rat"),
         )
     }
 

@@ -117,16 +117,16 @@ class HomeOfflineSnapshotTest {
     }
 
     @After fun tearDown() = runBlocking {
-        val saveJob = if (::vm.isInitialized) withContext(Dispatchers.Main) { job("snapshotSaveJob") } else null
+        val saveJobs = if (::vm.isInitialized) withContext(Dispatchers.Main) { snapshotSaveJobs() } else emptyList()
         main {
-            saveJob?.cancel()
+            saveJobs.forEach { it.cancel() }
             store.clear()
             if (::sourceKey.isInitialized) {
                 SourceViewModel().cancelHomeRequests(sourceKey)
                 SourceViewModel.clearSortCache(sourceKey)
             }
         }
-        saveJob?.join()
+        saveJobs.forEach { it.join() }
         if (::server.isInitialized) server.stop()
         if (::sources.isInitialized) main {
             sources.clear()
@@ -197,7 +197,7 @@ class HomeOfflineSnapshotTest {
         }
 
         loadHome()
-        withTimeout(8_000) { withContext(Dispatchers.Main) { job("snapshotSaveJob") }?.join() }
+        withTimeout(8_000) { withContext(Dispatchers.Main) { snapshotSaveJobs() }.forEach { it.join() } }
 
         assertTrue("The category request must succeed before detail loading", server.requests.any { it.params["ac"] == null })
         assertTrue("Exercise the separate home recommendation detail failure", server.requests.any { it.params["ac"] == "detail" })
@@ -353,7 +353,7 @@ class HomeOfflineSnapshotTest {
 
         main { vm.refresh() }
         awaitRefresh()
-        withTimeout(8_000) { withContext(Dispatchers.Main) { job("snapshotSaveJob") }?.join() }
+        withTimeout(8_000) { withContext(Dispatchers.Main) { snapshotSaveJobs() }.forEach { it.join() } }
 
         assertEquals(LoadPhase.Ready, vm.state.value.phase)
         assertEquals(LoadPhase.Empty, vm.state.value.listPhase)
@@ -388,6 +388,14 @@ class HomeOfflineSnapshotTest {
         isAccessible = true
         get(vm) as? Job
     }
+
+    /** 快照保存已按接口|站源拆成 snapshotSaveJobs 映射，取当前全部在飞的保存任务 */
+    private fun snapshotSaveJobs(): List<Job> =
+        HomeViewModel::class.java.getDeclaredField("snapshotSaveJobs").run {
+            isAccessible = true
+            @Suppress("UNCHECKED_CAST")
+            (get(vm) as Map<String, Job>).values.toList()
+        }
 
     private fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
 

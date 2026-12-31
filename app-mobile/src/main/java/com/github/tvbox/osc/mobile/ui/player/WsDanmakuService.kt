@@ -16,17 +16,86 @@ import java.util.concurrent.TimeUnit
  * WS 实时弹幕服务：
  * 弹幕地址是 ws:// 或 wss://（允许 danmaku: 前缀）时，不走"拉取+解析"，
  * 而是连上 WebSocket 持续收弹幕，每条解码后立即推入弹幕层（addLiveDanmaku）。
- * 同地址已连接不重连；换集/换线路/释放播放器时 close。
+ * 同地址已连接（握手完成）不重连；换集/换线路/释放播放器时 close。
+ * 握手未完成不算连接（[isConnected] 只认 onOpen），失败有限退避重连。
  */
+
+/**
+ * WS 连接状态机（纯逻辑，可单测）：Connecting 不算已连接，只有 onOpen
+ * 之后的 Open 才算；手动 close 后不再重连；服务端异常断开按退避表
+ * 有限重连，正常关闭（1000）不重连。
+ */
+internal class WsConnectionState {
+    enum class Phase { Idle, Connecting, Open, Closing }
+
+    var phase: Phase = Phase.Idle
+        private set
+    var url: String? = null
+        private set
+    private var reconnects = 0
+    private var manualClose = false
+
+    val isConnected: Boolean get() = phase == Phase.Open
+
+    /** 同地址已 Open（或正在握手）时复用现有连接，不重复起连。 */
+    fun shouldReuse(target: String): Boolean =
+        url == target && (phase == Phase.Open || phase == Phase.Connecting)
+
+    fun beginConnect(target: String, isReconnect: Boolean = false) {
+        url = target
+        phase = Phase.Connecting
+        manualClose = false
+        if (!isReconnect) reconnects = 0
+    }
+
+    fun onOpen() {
+        phase = Phase.Open
+        reconnects = 0
+    }
+
+    fun onClosing() {
+        if (phase == Phase.Open || phase == Phase.Connecting) phase = Phase.Closing
+    }
+
+    /**
+     * 连接结束（onClosed/onFailure）后决定是否重连：返回退避毫秒，
+     * null = 不重连（手动关闭、正常关闭码、或已达次数上限）。
+     */
+    fun onEnded(closeCode: Int?): Long? {
+        val wasManual = manualClose
+        phase = Phase.Idle
+        if (wasManual || url == null) return null
+        if (closeCode == NORMAL_CLOSE_CODE) return null
+        if (reconnects >= MAX_RECONNECTS) return null
+        val delay = RECONNECT_DELAYS_MS[reconnects.coerceAtMost(RECONNECT_DELAYS_MS.lastIndex)]
+        reconnects++
+        return delay
+    }
+
+    fun manualClose() {
+        manualClose = true
+        phase = Phase.Idle
+        url = null
+        reconnects = 0
+    }
+
+    companion object {
+        const val NORMAL_CLOSE_CODE = 1000
+        const val MAX_RECONNECTS = 3
+        val RECONNECT_DELAYS_MS = longArrayOf(2_000L, 5_000L, 10_000L)
+    }
+}
 class WsDanmakuService(
     private val context: Context,
     private val onDanmaku: (content: String, mode: Int, color: Int, fontSize: Float) -> Unit,
     private val isActive: () -> Boolean = { true },
-    // 从默认客户端派生（代理/共享 DNS/hosts 全继承），只放开读超时保长连接
+    // 从默认客户端派生（代理/共享 DNS/hosts 全继承），放开读超时保长连接，
+    // pingInterval 让 OkHttp 定期发 ping 探活，半死连接能被发现而不是假连接
     private val socketFactory: WebSocket.Factory =
         com.github.tvbox.osc.util.OkGoHelper.getDefaultClient().newBuilder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.MILLISECONDS)
+            .pingInterval(25, TimeUnit.SECONDS)
             .build(),
 ) {
     /** 一条解码后的实时弹幕，包含四个字段 */
@@ -35,10 +104,14 @@ class WsDanmakuService(
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @Volatile private var webSocket: WebSocket? = null
-    private var currentUrl: String? = null
+    private val state = WsConnectionState()
     @Volatile private var generation = 0L
+    private var heartbeatMessage: String? = null
+    private var showToast = true
+    private var reconnectTask: Runnable? = null
 
-    val isConnected: Boolean get() = webSocket != null
+    /** 真连接：握手完成（onOpen）才算，Connecting 阶段为 false */
+    val isConnected: Boolean get() = synchronized(state) { state.isConnected } && webSocket != null
 
     companion object {
         /** 剥掉 danmaku: 前缀 */
@@ -55,9 +128,9 @@ class WsDanmakuService(
     }
 
     /**
-     * 连接：同地址已连接直接复用；
-     * 换地址先关旧连接。
-     * 默认 heartbeatMessage=null，不发心跳。
+     * 连接：同地址已连接（Open）直接复用，握手中也不重复起连但不算已连接；
+     * 换地址先关旧连接。畸形地址只提示不抛错穿透到播放流程。
+     * 默认 heartbeatMessage=null，不发业务心跳（协议层 ping 由 pingInterval 负责）。
      */
     fun connect(
         rawUrl: String,
@@ -65,64 +138,110 @@ class WsDanmakuService(
         showToast: Boolean = true,
     ) {
         val wsUrl = normalizeWsDanmakuUrl(rawUrl)
-        if (wsUrl.isNullOrEmpty()) {
+        if (wsUrl.isNullOrEmpty() || !(wsUrl.startsWith("ws://") || wsUrl.startsWith("wss://"))) {
             if (showToast) toast("无效的 WS 弹幕地址")
             return
         }
-        if (currentUrl == wsUrl && webSocket != null) return
-
+        synchronized(state) {
+            if (state.shouldReuse(wsUrl) && webSocket != null) return
+        }
         close()
+        this.heartbeatMessage = heartbeatMessage
+        this.showToast = showToast
+        startConnection(wsUrl, isReconnect = false)
+    }
+
+    private fun startConnection(wsUrl: String, isReconnect: Boolean) {
         val connectionGeneration = generation
-        currentUrl = wsUrl
+        synchronized(state) { state.beginConnect(wsUrl, isReconnect) }
+        val socket = runCatching {
+            val request = Request.Builder().url(wsUrl).build()
+            socketFactory.newWebSocket(request, listener(connectionGeneration, wsUrl))
+        }.getOrElse { error ->
+            // 畸形地址/建连同步抛错：清状态、只提示，不穿透
+            synchronized(state) { state.manualClose() }
+            webSocket = null
+            if (showToast) toast("无效的 WS 弹幕地址: ${error.message ?: error.javaClass.simpleName}", connectionGeneration)
+            return
+        }
+        webSocket = socket
+    }
 
-        val request = Request.Builder().url(wsUrl).build()
-        webSocket = socketFactory.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                if (generation != connectionGeneration || !isActive()) {
-                    webSocket.close(1000, null)
-                    return
-                }
-                if (heartbeatMessage != null) {
-                    runCatching { webSocket.send(heartbeatMessage) }
-                }
-                if (showToast) toast("WS弹幕已连接", connectionGeneration)
+    private fun listener(connectionGeneration: Long, wsUrl: String) = object : WebSocketListener() {
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+            if (generation != connectionGeneration || !isActive()) {
+                webSocket.close(1000, null)
+                return
             }
+            synchronized(state) { state.onOpen() }
+            heartbeatMessage?.let { runCatching { webSocket.send(it) } }
+            if (showToast) toast("WS弹幕已连接", connectionGeneration)
+        }
 
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                if (generation != connectionGeneration || !isActive()) return
-                val items = collectDanmakuItems(text)
-                // Batch delivery and validate again after switching sources.
-                mainHandler.post {
-                    for (item in items) {
-                        if (generation != connectionGeneration || !isActive()) break
-                        onDanmaku(item.content, item.mode, item.color, item.fontSize)
-                    }
-                }
-            }
-
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                mainHandler.post {
-                    if (generation != connectionGeneration || this@WsDanmakuService.webSocket !== webSocket) return@post
-                    this@WsDanmakuService.webSocket = null
-                    if (showToast) toast("WS弹幕连接异常: ${t.message ?: t.javaClass.simpleName}", connectionGeneration)
-                }
-            }
-
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                mainHandler.post {
-                    if (generation != connectionGeneration || this@WsDanmakuService.webSocket !== webSocket) return@post
-                    this@WsDanmakuService.webSocket = null
-                    if (showToast) toast("WS弹幕连接已关闭", connectionGeneration)
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            if (generation != connectionGeneration || !isActive()) return
+            val items = collectDanmakuItems(text)
+            // Batch delivery and validate again after switching sources.
+            mainHandler.post {
+                for (item in items) {
+                    if (generation != connectionGeneration || !isActive()) break
+                    onDanmaku(item.content, item.mode, item.color, item.fontSize)
                 }
             }
-        })
+        }
+
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            // 服务端发起关闭：主动回 close 完成握手并清状态，
+            // 是否重连交给随后的 onClosed 按关闭码决定
+            synchronized(state) { state.onClosing() }
+            runCatching { webSocket.close(1000, null) }
+        }
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            mainHandler.post {
+                if (generation != connectionGeneration || this@WsDanmakuService.webSocket !== webSocket) return@post
+                this@WsDanmakuService.webSocket = null
+                val delay = synchronized(state) { state.onEnded(closeCode = null) }
+                if (delay != null) {
+                    scheduleReconnect(wsUrl, delay, connectionGeneration)
+                } else if (showToast) {
+                    toast("WS弹幕连接异常: ${t.message ?: t.javaClass.simpleName}", connectionGeneration)
+                }
+            }
+        }
+
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            mainHandler.post {
+                if (generation != connectionGeneration || this@WsDanmakuService.webSocket !== webSocket) return@post
+                this@WsDanmakuService.webSocket = null
+                val delay = synchronized(state) { state.onEnded(closeCode = code) }
+                if (delay != null) {
+                    scheduleReconnect(wsUrl, delay, connectionGeneration)
+                } else if (showToast && code != WsConnectionState.NORMAL_CLOSE_CODE) {
+                    toast("WS弹幕连接已关闭", connectionGeneration)
+                }
+            }
+        }
+    }
+
+    /** 有限退避重连：手动 close/换地址（generation 变）后排队任务自动失效 */
+    private fun scheduleReconnect(wsUrl: String, delayMs: Long, connectionGeneration: Long) {
+        reconnectTask?.let { mainHandler.removeCallbacks(it) }
+        val task = Runnable {
+            if (generation != connectionGeneration || !isActive()) return@Runnable
+            startConnection(wsUrl, isReconnect = true)
+        }
+        reconnectTask = task
+        mainHandler.postDelayed(task, delayMs)
     }
 
     fun close() {
         generation++
+        reconnectTask?.let { mainHandler.removeCallbacks(it) }
+        reconnectTask = null
+        synchronized(state) { state.manualClose() }
         runCatching { webSocket?.close(1000, null) }
         webSocket = null
-        currentUrl = null
     }
 
     private fun toast(text: String, connectionGeneration: Long = generation) {

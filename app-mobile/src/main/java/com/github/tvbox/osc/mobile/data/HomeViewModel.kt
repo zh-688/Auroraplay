@@ -83,6 +83,8 @@ class HomeViewModel : ViewModel() {
         val page: Int,
         val pageCount: Int,
         val sourceStyle: VodStyle?,
+        /** 压栈时条目与分类是否一致（不在切分类/刷新在飞中）；不一致的还原要重拉 */
+        val consistent: Boolean = true,
     )
     
     /**
@@ -173,6 +175,8 @@ class HomeViewModel : ViewModel() {
     private var shownSnapshotFingerprint = ""
     /** 当前分类/推荐上次真正联网确认的时间；播种来的不续期，存快照时原样带上 */
     private var sortsValidatedAt = 0L
+    /** 当前推荐上次真正联网确认的时间；推荐失败保留旧值时不续，存快照带 recommendAt */
+    private var recommendValidatedAt = 0L
 
     init {
         // Application 阶段已在后台预读快照：读好了就在 ViewModel 创建时直接铺上，首帧就是上次的首页
@@ -283,6 +287,10 @@ class HomeViewModel : ViewModel() {
         val id = item.id
         if (id.isEmpty() || id == folderId) return
         val snapshot = _state.value
+        // 切分类/筛选/刷新在飞时屏幕上还是旧分类的条目、selectedTypeId 已经
+        // 是新分类：这时压栈会存下「新分类 id + 旧条目」的不一致层，返回还原
+        // 就串页。直接拒绝，等落定后再点（条目还在）。
+        if (!homeFolderOpenAllowed(snapshot.listSwitching, snapshot.refreshing)) return
         levelStack.addLast(
             LevelSnapshot(
                 typeId = snapshot.selectedTypeId,
@@ -292,18 +300,28 @@ class HomeViewModel : ViewModel() {
                 page = snapshot.page,
                 pageCount = snapshot.pageCount,
                 sourceStyle = snapshot.sourceStyle,
+                consistent = snapshot.listPhase != LoadPhase.Loading,
             )
         )
         invalidateListRequests()
         folderId = id
         folderSourceKey = item.sourceKey.ifEmpty { snapshot.sourceKey }
         // 文件夹这一层的样式按它自己返回的条目算，不吃被点条目的样式
+        // 文件夹层先清条目进加载态：不留上一层的条目冒充这一层，
+        // 也不给在飞期间的二次点选留旧条目可点。
         _state.update {
             it.copy(
                 selectedTypeId = id,
                 canGoBack = true,
                 filters = emptyList(),
                 selectedFilters = emptyMap(),
+                items = emptyList(),
+                page = 1,
+                pageCount = 1,
+                listPhase = LoadPhase.Loading,
+                listMessage = "",
+                loadingMore = false,
+                listSwitching = false,
             )
         }
         viewModelScope.launch { loadList(refresh = true) }
@@ -329,6 +347,14 @@ class HomeViewModel : ViewModel() {
             )
         }
         applyFilters(snapshot.typeId)
+        // 还原的条目与分类不一致（压栈时在飞，守卫上线前的旧层/异常路径）：
+        // 不拿串页条目当这一层，停在原分类重拉第一页。
+        if (!snapshot.consistent) {
+            _state.update {
+                it.copy(items = emptyList(), page = 1, pageCount = 1, listPhase = LoadPhase.Loading, listMessage = "")
+            }
+            viewModelScope.launch { loadList(refresh = true) }
+        }
     }
 
     /** value 为空表示取消这个筛选组 */
@@ -706,9 +732,21 @@ class HomeViewModel : ViewModel() {
         sortDataList = nextSorts
         declaredStyle = parseSourceStyle(bean.style)
         recommend = nextRecommend
-        // 没播种说明这次 homeContent 真发了（或命中进程内真缓存），分类确认时间续到现在；
-        // 播种来的保持原时间，到期后下次冷启动自然重新联网确认。
-        if (!seeded) sortsValidatedAt = System.currentTimeMillis()
+        // 确认时间只认真联网：播种来的不续；命中进程内排序缓存的记缓存当初
+        // 联网的时刻（xml.cachedAtMs，旧缓存不许当真联网续期）；真联网记现在。
+        // seeded 只认 xml.seeded：播种入口返回 true 也可能是缓存里早有真数据，
+        // 那份按 cachedAt 记，不误判成播种。
+        // 推荐失败保留旧推荐时推荐确认时间不续，分类确认照常推进。
+        val homeNow = System.currentTimeMillis()
+        val homeSeeded = xml.seeded
+        sortsValidatedAt = HomeSnapshotPolicy.validatedAtAfterHome(
+            homeSeeded, xml.cachedAtMs, homeNow, sortsValidatedAt,
+        )
+        if (!xml.recommendFailed) {
+            recommendValidatedAt = HomeSnapshotPolicy.validatedAtAfterHome(
+                homeSeeded, xml.cachedAtMs, homeNow, recommendValidatedAt,
+            )
+        }
         categoryCache.clear()
         val recommendItems = recommend.map { it.toVodItem(_state.value.sourceKey) }
         val snapshotTypeId = _state.value.selectedTypeId
@@ -773,6 +811,12 @@ class HomeViewModel : ViewModel() {
         if (!HomeSnapshotPolicy.canSeedByAge(
                 shownSnapshotSavedAt, sortsValidatedAt, System.currentTimeMillis(),
                 CachePrefs.snapshotQuietMs, CachePrefs.snapshotKeepMs,
+            )
+        ) return false
+        // 推荐确认时间超自动换新时长（或老快照没记）不播种：强制联网重拉推荐，
+        // 不让失败保留的旧推荐靠分类播种一直续命。
+        if (!HomeSnapshotPolicy.canSeedRecommend(
+                recommendValidatedAt, System.currentTimeMillis(), CachePrefs.snapshotKeepMs,
             )
         ) return false
         if (shownSnapshotFingerprint.isEmpty() || shownSnapshotFingerprint != fingerprintOf(bean)) return false
@@ -872,6 +916,7 @@ class HomeViewModel : ViewModel() {
         shownSnapshot = null
         shownSnapshotFingerprint = ""
         sortsValidatedAt = 0L
+        recommendValidatedAt = 0L
         _state.update {
             it.copy(
                 phase = LoadPhase.Loading,
@@ -980,6 +1025,7 @@ class HomeViewModel : ViewModel() {
         shownSnapshotSavedAt = snapshot.savedAt
         shownSnapshotFingerprint = snapshot.sourceFingerprint
         sortsValidatedAt = if (snapshot.sortsAt > 0) snapshot.sortsAt else snapshot.savedAt
+        recommendValidatedAt = snapshot.recommendAt
         markInstant()
         return true
     }
@@ -1023,6 +1069,7 @@ class HomeViewModel : ViewModel() {
             feeds = feeds,
             sourceFingerprint = gateway.source(st.sourceKey)?.let { fingerprintOf(it) }.orEmpty(),
             sortsAt = sortsValidatedAt,
+            recommendAt = recommendValidatedAt,
         )
         val saveKey = snapshotIdOf(snapshot.apiUrl, snapshot.sourceKey)
         snapshotSaveJobs.remove(saveKey)?.cancel()
@@ -1315,6 +1362,11 @@ class HomeViewModel : ViewModel() {
                 return
             }
             recommend = homeVideosOf(xml)
+            // 下拉重拉已清排序缓存、是真联网：推荐确认时间续到现在，空推荐也算确认；
+            // 万一仍命中播种/旧缓存，按同一口径不误续。
+            recommendValidatedAt = HomeSnapshotPolicy.validatedAtAfterHome(
+                xml.seeded, xml.cachedAtMs, System.currentTimeMillis(), recommendValidatedAt,
+            )
             val mapped = recommend.map { it.toVodItem(_state.value.sourceKey) }
             scheduleSnapshotSave()
             _state.update {
@@ -1606,6 +1658,14 @@ class HomeViewModel : ViewModel() {
         @Volatile var instantAtMs = -1L
     }
 }
+
+/**
+ * 首页文件夹能不能打开：切分类/筛选在飞（[listSwitching]，旧条目留屏）或
+ * 下拉刷新在飞（[refreshing]）时条目与 selectedTypeId 不一致，压栈会串页，
+ * 拒绝打开、等落定。纯逻辑，单测钉住。
+ */
+internal fun homeFolderOpenAllowed(listSwitching: Boolean, refreshing: Boolean): Boolean =
+    !listSwitching && !refreshing
 
 /**
  * 补页互斥被占时的待补标记：只记最近一次请求的列表代次。

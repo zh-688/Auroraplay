@@ -45,6 +45,29 @@ class HomeSnapshotPolicyTest {
         assertFalse(seed(now, now + minute))
     }
 
+    @Test fun recommendSeedingUsesRecommendTimeAndKeepWindow() {
+        fun seed(rat: Long) = HomeSnapshotPolicy.canSeedRecommend(rat, now, keep)
+        assertTrue(seed(now - minute))
+        assertTrue(seed(now - keep + 1))
+        // 超过自动换新时长（正好等于也算超）不播种，强制联网重拉推荐
+        assertFalse(seed(now - keep))
+        assertFalse(seed(now - keep - 1))
+        // 老快照没记 recommendAt、未来时间戳：不播种
+        assertFalse(seed(0))
+        assertFalse(seed(now + minute))
+    }
+
+    @Test fun validatedAtOnlyAdvancesOnRealNetwork() {
+        val previous = now - 2 * quiet
+        // 播种来的不续，保持原确认时间
+        assertEquals(previous, HomeSnapshotPolicy.validatedAtAfterHome(true, now, now, previous))
+        // 命中进程内排序缓存记缓存当初联网时刻：旧缓存不续、窗口内反复命中也不往后推
+        assertEquals(previous, HomeSnapshotPolicy.validatedAtAfterHome(false, previous, now, previous))
+        assertEquals(now - minute, HomeSnapshotPolicy.validatedAtAfterHome(false, now - minute, now, previous))
+        // 真联网（无缓存时刻）记现在
+        assertEquals(now, HomeSnapshotPolicy.validatedAtAfterHome(false, 0, now, previous))
+    }
+
     @Test fun entryModeKeepsRevalidatesOrLoadsFresh() {
         fun mode(
             fromSnapshot: Boolean = true, hasContent: Boolean = true, folderOpen: Boolean = false,

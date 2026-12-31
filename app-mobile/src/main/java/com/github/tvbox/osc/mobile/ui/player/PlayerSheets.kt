@@ -168,6 +168,13 @@ internal fun PlayerSheets(
     visible: Boolean = true,
     sheetAnchorTop: Dp? = null,
 ) {
+    // 在线字幕状态与 scope 提在面板互换层之上：切页签/关字幕面板/底栏卸载
+    // 都不取消在途搜索与添加，searching/adding 不会永久卡 true，已下载不丢；
+    // 换集（title 变）才换一份新状态
+    val onlineScope = rememberCoroutineScope()
+    val onlineState = remember(session.title) {
+        OnlineSubtitleState().apply { keyword = subtitleSearchKeyword(session.title) }
+    }
     // 面板之间互换（设置→弹幕样式等）淡入淡出，不再硬切；进出场仍由各面板自己的
     // sheetEnter/panelEnter 负责，AnimatedContent 首帧不播、只管互换。退出中的旧面板
     // 在新面板下层，其遮罩点不到（新面板遮罩整幅盖在上面），状态随淡出结束卸载。
@@ -229,9 +236,6 @@ internal fun PlayerSheets(
             // 在线字幕搜索状态上提到面板层：「添加所选」要固定在面板底部栏，
             // 不随几十条结果列表滚动，选好直接点，不用滑到底
             var subtitleTab by remember(session.title) { mutableStateOf(0) }
-            val onlineState = remember(session.title) {
-                OnlineSubtitleState().apply { keyword = subtitleSearchKeyword(session.title) }
-            }
             // 查看字幕全文：面板内切换到列表页，返回键回字幕面板
             var viewing by remember(session.title) {
                 mutableStateOf<Pair<com.github.tvbox.osc.mobile.data.ExternalSubtitle, Boolean>?>(null)
@@ -262,12 +266,12 @@ internal fun PlayerSheets(
                 // 无搜索结果时不显示底栏（与以前按钮只在有结果时出现一致）；
                 // 有结果但没选时按钮禁用显示「添加所选（0）」，语义不变
                 footer = if (subtitleTab == 0 && onlineState.results.isNotEmpty()) {
-                    { OnlineSubtitleAddBar(session = session, state = onlineState, onDismiss = onDismiss) }
+                    { OnlineSubtitleAddBar(session = session, state = onlineState, scope = onlineScope, onDismiss = onDismiss) }
                 } else {
                     null
                 },
             ) {
-                SubtitleSheetContent(session = session, onDismiss = onDismiss, onlineState = onlineState, tab = subtitleTab, onTabChange = { subtitleTab = it }, onViewContent = { track, secondary -> viewing = track to secondary })
+                SubtitleSheetContent(session = session, onDismiss = onDismiss, onlineState = onlineState, onlineScope = onlineScope, tab = subtitleTab, onTabChange = { subtitleTab = it }, onViewContent = { track, secondary -> viewing = track to secondary })
             }
         }
 

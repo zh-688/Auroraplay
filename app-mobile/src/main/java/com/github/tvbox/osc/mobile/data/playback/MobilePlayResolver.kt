@@ -13,7 +13,11 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.Request
 import org.json.JSONObject
 
@@ -199,6 +203,86 @@ object MobilePlayResolver {
         return result.copy(from = result.from.ifBlank { parser.name })
     }
 
+    /**
+     * 聚合解析并发闸门：网页嗅探（每个都开 WebView）最多 2 个、JSON
+     * 请求最多 4 个同时跑，其余排队等位。闸门卡在操作层而不是候选层，
+     * JSON 解析返回 parse=1 再转嗅探时同样受网页上限约束。
+     * maxActive 供测试断言上限，生产只读不影响逻辑。
+     */
+    internal class ParseGate(webPermits: Int = 2, jsonPermits: Int = 4) {
+        private val web = Semaphore(webPermits)
+        private val json = Semaphore(jsonPermits)
+        private val activeWeb = AtomicInteger()
+        private val activeJson = AtomicInteger()
+        val maxActiveWeb = AtomicInteger()
+        val maxActiveJson = AtomicInteger()
+
+        suspend fun <T> web(block: suspend () -> T): T = web.withPermit {
+            track(activeWeb, maxActiveWeb)
+            try {
+                block()
+            } finally {
+                activeWeb.decrementAndGet()
+            }
+        }
+
+        suspend fun <T> json(block: suspend () -> T): T = json.withPermit {
+            track(activeJson, maxActiveJson)
+            try {
+                block()
+            } finally {
+                activeJson.decrementAndGet()
+            }
+        }
+
+        private fun track(active: AtomicInteger, max: AtomicInteger) {
+            val now = active.incrementAndGet()
+            max.accumulateAndGet(now) { a, b -> maxOf(a, b) }
+        }
+    }
+
+    /** 给聚合解析的每个候选套闸门；验证弹窗全场只许第一个嗅探弹。 */
+    private class GatedBackend(
+        private val delegate: Backend,
+        private val gate: ParseGate,
+        private val challengeClaimed: AtomicBoolean,
+    ) : Backend {
+        override fun configuration(): Configuration = delegate.configuration()
+        override fun proxyUrl(url: String): String = delegate.proxyUrl(url)
+
+        override suspend fun sniff(
+            url: String,
+            headers: Map<String, String>,
+            timeoutMs: Long,
+            sourceKey: String,
+            click: String,
+        ): Result = sniff(url, headers, timeoutMs, sourceKey, click, allowInteractiveChallenge = true)
+
+        override suspend fun sniff(
+            url: String,
+            headers: Map<String, String>,
+            timeoutMs: Long,
+            sourceKey: String,
+            click: String,
+            allowInteractiveChallenge: Boolean,
+        ): Result = gate.web {
+            // 第一个真正开始嗅探的候选拿到验证弹窗资格，其余遇到验证
+            // 静默失败，不会几个 WebView 同时弹验证框抢用户。
+            val allow = allowInteractiveChallenge && challengeClaimed.compareAndSet(false, true)
+            delegate.sniff(url, headers, timeoutMs, sourceKey, click, allow)
+        }
+
+        override suspend fun json(url: String, headers: Map<String, String>): JSONObject =
+            gate.json { delegate.json(url, headers) }
+
+        override suspend fun extension(
+            parser: Parser,
+            parsers: List<Parser>,
+            flag: String,
+            url: String,
+        ): JSONObject? = gate.json { delegate.extension(parser, parsers, flag, url) }
+    }
+
     private data class ResponseValue<T>(val value: T)
 
     /** HTTP/JAR 阶段限时；WebView 自己计时，网页验证期间不被外层定时器关闭。 */
@@ -216,15 +300,26 @@ object MobilePlayResolver {
         backend: Backend,
         allowInteractiveChallenge: Boolean = true,
     ): Result = coroutineScope {
-        val candidates = listOf(0, 1).flatMap { type ->
+        val byType = listOf(0, 1).map { type ->
             val all = configuration.parsers.filter { it.type == type }
             all.filter { it.matchesFlag(flag) }.ifEmpty { all }
         }
+        // 网页/JSON 交错启动：闸门排队时两类都有靠前的位置，
+        // 不让一类候选把另一类饿死在队尾。
+        val candidates = buildList {
+            val max = byType.maxOf { it.size }
+            for (index in 0 until max) {
+                byType.forEach { group -> group.getOrNull(index)?.let(::add) }
+            }
+        }
         if (candidates.isEmpty()) throw IOException("没有可用的网页或 JSON 解析器")
+        val gate = ParseGate()
+        val challengeClaimed = AtomicBoolean()
+        val gated = GatedBackend(backend, gate, challengeClaimed)
         val results = Channel<kotlin.Result<Result>>(Channel.UNLIMITED)
         val jobs = candidates.map { parser -> launch {
             try {
-                results.send(kotlin.Result.success(resolveParser(parser, input, emptyMap(), "", flag, parser.click, timeoutMs, configuration, backend, allowInteractiveChallenge)))
+                results.send(kotlin.Result.success(resolveParser(parser, input, emptyMap(), "", flag, parser.click, timeoutMs, configuration, gated, allowInteractiveChallenge)))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {

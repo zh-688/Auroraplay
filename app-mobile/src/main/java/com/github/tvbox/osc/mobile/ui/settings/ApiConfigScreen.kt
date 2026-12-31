@@ -675,7 +675,15 @@ fun ApiConfigScreen(
     }
 
     val loadingStep = rememberRetained((status as? ApiStatus.Loading)?.step)
-    InterfaceLoadingDialog(visible = status is ApiStatus.Loading, step = loadingStep.orEmpty())
+    InterfaceLoadingDialog(
+        visible = status is ApiStatus.Loading,
+        step = loadingStep.orEmpty(),
+        onCancel = {
+            // 弹窗先关，底层加载在后台作废并恢复原接口，不留半状态。
+            vm.cancelActivation()
+            AppToast.show(context, "已取消切换，正在恢复原接口")
+        },
+    )
 
     val message = rememberRetained(failMessage)
     if (message != null) {
@@ -735,17 +743,18 @@ fun ApiConfigScreen(
 }
 
 @Composable
-private fun InterfaceLoadingDialog(visible: Boolean, step: String) {
+private fun InterfaceLoadingDialog(visible: Boolean, step: String, onCancel: () -> Unit) {
     AppDialog(
         visible = visible,
-        onDismissRequest = {},
+        onDismissRequest = onCancel,
         properties = androidx.compose.ui.window.DialogProperties(
-            dismissOnBackPress = false, dismissOnClickOutside = false,
+            // 返回键可取消切换；点弹窗外不取消，防误触。
+            dismissOnBackPress = true, dismissOnClickOutside = false,
         ),
     ) {
         val scheme = MaterialTheme.colorScheme
         Surface(shape = RoundedCornerShape(AppRadius.Lg), color = Color.Transparent, shadowElevation = 6.dp) {
-            Row(
+            Column(
                 Modifier
                     .appDialogGlass(
                         solid = scheme.surfaceContainerHigh,
@@ -753,13 +762,30 @@ private fun InterfaceLoadingDialog(visible: Boolean, step: String) {
                         borderFallback = scheme.outlineVariant,
                     )
                     .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                androidx.compose.material3.CircularProgressIndicator(
-                    Modifier.size(18.dp), strokeWidth = 2.dp,
-                )
-                Text(step, fontSize = AppType.Body, color = scheme.onSurface)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        Modifier.size(18.dp), strokeWidth = 2.dp,
+                    )
+                    Text(step, fontSize = AppType.Body, color = scheme.onSurface)
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        "取消后将恢复原接口",
+                        fontSize = AppType.BodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = onCancel) {
+                        Text("取消", color = scheme.primary)
+                    }
+                }
             }
         }
     }

@@ -50,11 +50,18 @@ class FolderBrowseViewModel : ViewModel() {
 
     /** 从第一层打开 */
     fun open(level: FolderLevel) {
-        if (level.sourceKey.isEmpty() || level.categoryId.isEmpty()) return
+        // 同步作废旧请求并捕获参数：launch 排队期间再 open 别的层，旧协程
+        // 启动时先校验代次、直接跳过，不拿可变 levels 读到新层参数重复发。
+        val currentRequestId = ++requestId
+        if (level.sourceKey.isEmpty() || level.categoryId.isEmpty()) {
+            levels.clear()
+            _state.value = FolderBrowseState()
+            return
+        }
         levels.clear()
         levels.addLast(Level(level, emptyList(), 1, 1))
         _state.value = FolderBrowseState(title = level.title, loading = true)
-        viewModelScope.launch { loadPage(1, refresh = true) }
+        viewModelScope.launch { loadPage(1, refresh = true, currentRequestId, level) }
     }
 
     /** 点文件夹条目：整层压栈后往下钻一层 */
@@ -67,7 +74,7 @@ class FolderBrowseViewModel : ViewModel() {
             title = item.name,
         )
         levels.addLast(Level(level, emptyList(), 1, 1))
-        ++requestId
+        val currentRequestId = ++requestId
         _state.update {
             it.copy(
                 title = level.title,
@@ -79,7 +86,7 @@ class FolderBrowseViewModel : ViewModel() {
                 message = "",
             )
         }
-        viewModelScope.launch { loadPage(1, refresh = true) }
+        viewModelScope.launch { loadPage(1, refresh = true, currentRequestId, level) }
     }
 
     /** 返回上一层；没有上一层时关掉页面，由调用方处理 */
@@ -112,23 +119,34 @@ class FolderBrowseViewModel : ViewModel() {
     }
 
     fun retry() {
-        val level = levels.lastOrNull() ?: return
-        if (level.items.isNotEmpty() || _state.value.loading) return
-        _state.update { it.copy(loading = true, message = "") }
-        viewModelScope.launch { loadPage(1, refresh = true) }
+        val level = levels.lastOrNull()?.level ?: return
+        val snapshot = _state.value
+        if (!folderRetryAllowed(snapshot.loading, snapshot.message, snapshot.items.size)) return
+        val currentRequestId = ++requestId
+        _state.update { it.copy(loading = true, loadingMore = false, message = "", items = emptyList()) }
+        viewModelScope.launch { loadPage(1, refresh = true, currentRequestId, level) }
     }
 
     fun loadMore() {
         val snapshot = _state.value
         if (snapshot.loading || snapshot.loadingMore) return
         if (snapshot.page >= snapshot.pageCount) return
+        val level = levels.lastOrNull()?.level ?: return
+        val currentRequestId = ++requestId
         _state.update { it.copy(loadingMore = true) }
-        viewModelScope.launch { loadPage(snapshot.page + 1, refresh = false) }
+        viewModelScope.launch { loadPage(snapshot.page + 1, refresh = false, currentRequestId, level) }
     }
 
-    private suspend fun loadPage(page: Int, refresh: Boolean) {
-        val level = levels.lastOrNull()?.level ?: return
-        val current = ++requestId
+    /** 刷新失败时把当前层缓存的条目一并清掉，返回上一层/retry 不再看到旧条目 */
+    private fun clearCurrentLevelItems(level: FolderLevel) {
+        val slot = levels.lastOrNull()?.takeIf { it.level == level } ?: return
+        levels.removeLast()
+        levels.addLast(slot.copy(items = emptyList(), page = 1, pageCount = 1))
+    }
+
+    private suspend fun loadPage(page: Int, refresh: Boolean, currentRequestId: Int, level: FolderLevel) {
+        // 发请求前校验：排队期间已被 open/back/close 作废的旧请求不真发
+        if (currentRequestId != requestId) return
         // 每次请求一份 future，回包不会被别的层抢走；网关/映射抛异常
         // 转失败态（与回 null 同口径），不闪退、不吞取消。
         val xml = try {
@@ -139,12 +157,14 @@ class FolderBrowseViewModel : ViewModel() {
             android.util.Log.w("FolderVM", "folder list failed", e)
             null
         }
-        if (current != requestId) return
+        if (currentRequestId != requestId) return
 
         val movie: Movie? = xml?.movie
         if (movie == null) {
+            if (refresh) clearCurrentLevelItems(level)
             _state.update {
-                if (refresh) it.copy(loading = false, loadingMore = false, message = "分类内容加载失败")
+                // 刷新失败清条目：旧条目留着会冒充这一层，且 retry 守卫看条目时失效
+                if (refresh) it.copy(loading = false, loadingMore = false, items = emptyList(), page = 1, pageCount = 1, message = "分类内容加载失败")
                 // 补页失败按到底处理，已经出来的条目留着
                 else it.copy(loadingMore = false, pageCount = it.page)
             }
@@ -155,14 +175,15 @@ class FolderBrowseViewModel : ViewModel() {
             movie.videoList.orEmpty().map { it.toVodItem(level.sourceKey) }
         } catch (e: Exception) {
             android.util.Log.w("FolderVM", "folder mapping failed", e)
+            if (refresh) clearCurrentLevelItems(level)
             _state.update {
-                if (refresh) it.copy(loading = false, loadingMore = false, message = "分类内容加载失败")
+                if (refresh) it.copy(loading = false, loadingMore = false, items = emptyList(), page = 1, pageCount = 1, message = "分类内容加载失败")
                 else it.copy(loadingMore = false, pageCount = it.page)
             }
             return
         }
         val loadedPage = loadedPageOf(if (movie.page > 0) movie.page else 0, page)
-        val slot = levels.lastOrNull() ?: return
+        val slot = levels.lastOrNull()?.takeIf { it.level == level } ?: return
         val merged = if (refresh) items else mergeVodItems(slot.items, items)
         val pageCount = when {
             items.isEmpty() -> loadedPage
@@ -190,3 +211,10 @@ class FolderBrowseViewModel : ViewModel() {
         }
     }
 }
+
+/**
+ * 文件夹 retry 守卫（纯逻辑）：不在加载中、且（有失败/空提示或本就没条目）
+ * 才许重试。失败保留旧条目时只看条目会把 retry 挡死，所以认 message。
+ */
+internal fun folderRetryAllowed(loading: Boolean, message: String, itemCount: Int): Boolean =
+    !loading && (message.isNotEmpty() || itemCount == 0)

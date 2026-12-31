@@ -53,6 +53,31 @@ internal object HomeSnapshotPolicy {
         else -> HomeEntryMode.RevalidateSnapshot
     }
 
+    /**
+     * 推荐能不能靠快照播种：认推荐自己上次联网确认的时间 [recommendAt]，
+     * 超过自动换新时长（正好等于也算超）或没记过（老快照为 0）都不播种、
+     * 强制联网重拉。推荐失败保留旧值时这个时间不续，失败久了自然触发重拉，
+     * 不被分类确认时间带着续命。
+     */
+    fun canSeedRecommend(recommendAt: Long, nowMs: Long, keepMs: Long): Boolean =
+        recommendAt > 0 && withinWindow(nowMs - recommendAt, keepMs)
+
+    /**
+     * 一次 homeContent 回来后，分类/推荐的联网确认时间记多少：
+     * - 播种来的（[seeded]）不是联网确认，保持原时间 [previousAt] 不续；
+     * - 命中进程内排序缓存的（[cachedAt] > 0）记缓存当初真正联网的时刻，
+     *   不记现在——旧缓存（超过不联网窗口）更不能当真联网续期，窗口内
+     *   反复命中也不能一格一格往后推；
+     * - 其余是真联网，记现在。
+     * [cachedAt]/[seeded] 来自 AbsSortXml 的 transient 字段（Lane A 契约：
+     * cacheSort 写 cachedAt、seedSortCache 写 seeded）。
+     */
+    fun validatedAtAfterHome(seeded: Boolean, cachedAt: Long, nowMs: Long, previousAt: Long): Long = when {
+        seeded -> previousAt
+        cachedAt > 0 -> cachedAt
+        else -> nowMs
+    }
+
     /** 留着快照时要不要后台静默换新第一页：够旧（过不联网时长）才拉，零流量窗口内不跑。 */
     fun shouldRefreshQuietly(snapshotAgeMs: Long, quietMs: Long): Boolean =
         snapshotAgeMs >= quietMs

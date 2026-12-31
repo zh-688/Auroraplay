@@ -69,7 +69,12 @@ class MobileApp : App() {
             runCatching { WebView.setWebContentsDebuggingEnabled(true) }
         }
         // 封面走 Coil 官方 OkHttp 网络包，但每次请求现取自有媒体客户端（代理/DNS/宽松证书与播放一致）
+        // ImageRetry 短路前查磁盘缓存要拿到 DiskCache 实例：拦截器链拿不到 loader，
+        // 这里把惰性引用注入——loader 建好时先注入 provider，磁盘缓存第一次被
+        // 真正用到时才建实例并回填，顺序上不会让短路查不到（见 ImageRetry 注）。
+        var imageDiskCache: coil3.disk.DiskCache? = null
         SingletonImageLoader.setSafe { context ->
+            ImageRetry.diskCacheProvider = { imageDiskCache }
             ImageLoader.Builder(context)
                 // 内存层显式封顶：堆的 15%、32~96MB 之间（默认 20% memoryClass，
                 // 大堆机型上会涨到一百多 MB 跟播放器抢内存）。退后台只留 1/4，
@@ -82,11 +87,14 @@ class MobileApp : App() {
                 .memoryCacheMaxSizePercentWhileInBackground(0.25)
                 // 目录沿用 Coil 默认的 coil3_disk_cache，旧图不丢；上限由「存储与缓存」页设置（注册表默认 512MB，重启生效）。
                 .diskCache {
-                    val mb = runCatching { CachePrefs.imageCacheMb }.getOrNull() ?: Settings.CACHE_IMAGE_MB.defaultValue
-                    coil3.disk.DiskCache.Builder()
-                        .directory(java.io.File(context.cacheDir, "coil3_disk_cache").absolutePath.toPath())
-                        .maxSizeBytes(mb * 1024L * 1024L)
-                        .build()
+                    imageDiskCache ?: run {
+                        val mb = runCatching { CachePrefs.imageCacheMb }.getOrNull() ?: Settings.CACHE_IMAGE_MB.defaultValue
+                        coil3.disk.DiskCache.Builder()
+                            .directory(java.io.File(context.cacheDir, "coil3_disk_cache").absolutePath.toPath())
+                            .maxSizeBytes(mb * 1024L * 1024L)
+                            .build()
+                            .also { imageDiskCache = it }
+                    }
                 }
                 .components {
                     // 带时间戳/签名的海报地址按去掉这些参数后的地址做缓存键，见 StableImageKeys

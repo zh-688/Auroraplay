@@ -28,6 +28,36 @@ class StableImageKeysTest {
     }
 
     @Test
+    fun genericParamsAloneAreImageIdentity() {
+        // 只有泛化参数、没有明确签名：t/token 可能区分不同图，整条不动
+        assertNull(StableImageKeys.stableKey("https://img.example.com/a.jpg?t=1"))
+        assertNull(StableImageKeys.stableKey("https://img.example.com/a.jpg?t=2"))
+        assertNull(StableImageKeys.stableKey("https://img.example.com/a.jpg?token=abc"))
+        assertNull(StableImageKeys.stableKey("https://img.example.com/a.jpg?id=9&t=1&expires=99"))
+        // 无扩展名且只有泛化参数：同样不动
+        assertNull(StableImageKeys.stableKey("https://img.example.com/thumb/123?t=1"))
+        assertNull(StableImageKeys.stableKey("https://img.example.com/thumb?token=abc&id=9"))
+    }
+
+    @Test
+    fun genericParamsDroppedOnlyWithSignature() {
+        // 有明确签名参数时泛化参数连带去掉，身份参数保留
+        assertEquals(
+            "https://img.example.com/a.jpg?id=9",
+            StableImageKeys.stableKey("https://img.example.com/a.jpg?id=9&sign=x&t=1&token=y&expires=99"),
+        )
+        // 无扩展名 CDN 缩略图带签名：照样稳定
+        assertEquals(
+            "https://img.example.com/thumb/123",
+            StableImageKeys.stableKey("https://img.example.com/thumb/123?sign=x&t=1"),
+        )
+        assertEquals(
+            "https://img.example.com/thumb/123?w=300",
+            StableImageKeys.stableKey("https://img.example.com/thumb/123?w=300&signature=x&timestamp=1"),
+        )
+    }
+
+    @Test
     fun leavesOtherUrlsAlone() {
         // 没有查询参数
         assertNull(StableImageKeys.stableKey("https://img.example.com/posters/a.jpg"))

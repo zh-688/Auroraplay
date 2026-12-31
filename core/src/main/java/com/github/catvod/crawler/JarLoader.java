@@ -41,6 +41,14 @@ public class JarLoader {
     private final ConcurrentHashMap<String, String> aliases = new ConcurrentHashMap<>();
     private final ProtectedInitJar protectedInitJar = new ProtectedInitJar();
     private volatile String recent = MAIN_KEY;
+    /**
+     * 装载代次：clear() 时递增。load() 开始时记下代次，真正往 maps 里
+     * 装之前复查——加载途中被 clear（切接口/新配置）作废的旧 jar
+     * 不许在 clear 之后又装回 main。只锁最后装载那一小段，Dex 加载
+     * 本身不持锁，不堵 clear。
+     */
+    private final Object installLock = new Object();
+    private long epoch;
 
     public boolean load(String cache) {
         boolean success = load(MAIN_KEY, FileUtils.contentNamed(new File(cache), jarDir()));
@@ -61,21 +69,28 @@ public class JarLoader {
             } catch (Throwable ignored) {
             }
         }
-        loaders.clear();
-        proxyMethods.clear();
-        danmuClickMethods.clear();
-        danmuLongClickMethods.clear();
-        spiders.clear();
-        locks.clear();
-        siteJarKeys.clear();
-        aliases.clear();
-        recent = MAIN_KEY;
+        synchronized (installLock) {
+            epoch++;
+            loaders.clear();
+            proxyMethods.clear();
+            danmuClickMethods.clear();
+            danmuLongClickMethods.clear();
+            spiders.clear();
+            locks.clear();
+            siteJarKeys.clear();
+            aliases.clear();
+            recent = MAIN_KEY;
+        }
     }
 
     private boolean load(String key, File file) {
         if (Thread.interrupted()) return false;
         if (!exists(file)) return false;
         if (loaders.containsKey(key)) return true;
+        final long loadEpoch;
+        synchronized (installLock) {
+            loadEpoch = epoch;
+        }
         try {
             file.setReadOnly();
             String cachePath = jarDir().getAbsolutePath();
@@ -84,10 +99,22 @@ public class JarLoader {
                 Log.i(TAG, "load error key=" + key + ", protected jar loader not bound");
                 return false;
             }
-            invokeProxy(key, loader);
-            invokeDanmaku(key, loader);
+            Method proxy = proxyMethod(loader);
+            Method danmuClick = danmuMethod(loader, "onClick");
+            Method danmuLongClick = danmuMethod(loader, "onLongClick");
             injectProxyPort(loader);
-            loaders.put(key, loader);
+            synchronized (installLock) {
+                // 加载途中被 clear 作废：旧 jar 不许装回（含 proxy/弹幕
+                // 方法），返回 false 让上层按未加载处理。
+                if (epoch != loadEpoch) {
+                    Log.i(TAG, "load discarded key=" + key + ", cleared while loading");
+                    return false;
+                }
+                if (proxy != null) proxyMethods.put(key, proxy);
+                if (danmuClick != null) danmuClickMethods.put(key, danmuClick);
+                if (danmuLongClick != null) danmuLongClickMethods.put(key, danmuLongClick);
+                loaders.put(key, loader);
+            }
             Log.i(TAG, "load success key=" + key + ", file=" + file.getAbsolutePath());
             return true;
         } catch (Throwable e) {
@@ -125,28 +152,22 @@ public class JarLoader {
         }
     }
 
-    private void invokeProxy(String key, DexClassLoader loader) {
+    private Method proxyMethod(DexClassLoader loader) {
         try {
             Class<?> clz = loader.loadClass("com.github.catvod.spider.Proxy");
-            Method method = clz.getMethod("proxy", Map.class);
-            proxyMethods.put(key, method);
+            return clz.getMethod("proxy", Map.class);
         } catch (Throwable e) {
             LOG.e("JarLoader", e);
+            return null;
         }
     }
 
-    private void invokeDanmaku(String key, DexClassLoader loader) {
+    private Method danmuMethod(DexClassLoader loader, String name) {
         try {
             Class<?> clz = loader.loadClass("com.github.catvod.spider.Danmaku");
-            try {
-                danmuClickMethods.put(key, clz.getMethod("onClick", String.class, String.class));
-            } catch (Throwable ignored) {
-            }
-            try {
-                danmuLongClickMethods.put(key, clz.getMethod("onLongClick", String.class, String.class));
-            } catch (Throwable ignored) {
-            }
+            return clz.getMethod(name, String.class, String.class);
         } catch (Throwable ignored) {
+            return null;
         }
     }
 

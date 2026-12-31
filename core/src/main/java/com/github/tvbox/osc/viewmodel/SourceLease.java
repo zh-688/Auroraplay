@@ -1,0 +1,134 @@
+package com.github.tvbox.osc.viewmodel;
+
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+/**
+ * 同源 spider 调用的租约登记：取消/超时只是调用方不等了，spider 线程
+ * 可能不理中断继续跑（僵尸）。租约 future 只在内层调用真终止时完成，
+ * 调度器在租约未释放前不放行同源下一个任务，同一 spider 实例不并发。
+ * 纯 Java 无 Android 依赖，可直接单测。
+ */
+final class SourceLease {
+    private final ConcurrentHashMap<String, Set<CompletableFuture<?>>> held =
+            new ConcurrentHashMap<>();
+    private volatile Runnable onRelease;
+
+    void setOnRelease(Runnable onRelease) {
+        this.onRelease = onRelease;
+    }
+
+    /** 登记一份租约；future 完成（真终止）时自动注销并通知。 */
+    void register(String sourceKey, CompletableFuture<?> lease) {
+        if (sourceKey == null || lease == null) return;
+        held.computeIfAbsent(sourceKey, key -> ConcurrentHashMap.newKeySet()).add(lease);
+        lease.whenComplete((result, error) -> {
+            Set<CompletableFuture<?>> leases = held.get(sourceKey);
+            if (leases != null) {
+                leases.remove(lease);
+                if (leases.isEmpty()) held.remove(sourceKey, leases);
+            }
+            Runnable listener = onRelease;
+            if (listener != null) listener.run();
+        });
+        // 登记前就已完成的租约 whenComplete 也会立刻回调，上面已注销。
+    }
+
+    boolean isHeld(String sourceKey) {
+        if (sourceKey == null) return false;
+        Set<CompletableFuture<?>> leases = held.get(sourceKey);
+        if (leases == null) return false;
+        for (CompletableFuture<?> lease : leases) {
+            if (!lease.isDone()) return true;
+        }
+        return false;
+    }
+
+    /**
+     * 在独立单线程上跑一次 spider 调用并登记租约。返回的 Future：
+     * get 语义与普通 Future 一致；cancel(true) 只中断内层线程，
+     * 不完成租约——僵尸真停了租约才释放。内层还没开始就被取消时
+     * 调用不会跑，直接完成租约免得白占串行位。
+     */
+    Future<String> submit(String sourceKey, Callable<String> call) {
+        CompletableFuture<String> lease = new CompletableFuture<>();
+        register(sourceKey, lease);
+        ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "spider-call");
+            thread.setDaemon(true);
+            return thread;
+        });
+        Future<?> inner;
+        try {
+            inner = executor.submit(() -> {
+                try {
+                    lease.complete(call.call());
+                } catch (Throwable th) {
+                    lease.completeExceptionally(th);
+                } finally {
+                    executor.shutdown();
+                }
+            });
+        } catch (Throwable th) {
+            executor.shutdown();
+            lease.completeExceptionally(th);
+            return new LeaseFuture(lease, null, executor);
+        }
+        return new LeaseFuture(lease, inner, executor);
+    }
+
+    private static final class LeaseFuture implements Future<String> {
+        private final CompletableFuture<String> lease;
+        private final Future<?> inner;
+        private final ExecutorService executor;
+
+        LeaseFuture(CompletableFuture<String> lease, Future<?> inner, ExecutorService executor) {
+            this.lease = lease;
+            this.inner = inner;
+            this.executor = executor;
+        }
+
+        @Override
+        public boolean cancel(boolean mayInterruptIfRunning) {
+            if (inner == null) return false;
+            boolean cancelled = inner.cancel(mayInterruptIfRunning);
+            if (inner.isDone() && !lease.isDone()) {
+                // 还没开始就被取消：调用不会跑了，租约直接释放。
+                // 正在跑且不理中断时 inner 未完成，租约继续占着。
+                executor.shutdown();
+                lease.completeExceptionally(
+                        new java.util.concurrent.CancellationException());
+            }
+            return cancelled;
+        }
+
+        @Override
+        public boolean isCancelled() {
+            return lease.isCancelled();
+        }
+
+        @Override
+        public boolean isDone() {
+            return lease.isDone();
+        }
+
+        @Override
+        public String get() throws InterruptedException, ExecutionException {
+            return lease.get();
+        }
+
+        @Override
+        public String get(long timeout, TimeUnit unit)
+                throws InterruptedException, ExecutionException, TimeoutException {
+            return lease.get(timeout, unit);
+        }
+    }
+}

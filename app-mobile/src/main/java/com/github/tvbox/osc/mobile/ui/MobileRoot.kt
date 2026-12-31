@@ -631,7 +631,11 @@ fun MobileRoot() {
             librarySettingOrigin = librarySettingOrigin,
             homeCanGoBack = homeState.canGoBack,
         )) {
-            RootBackAction.CloseVodLink -> vodLinkCategory = null
+            RootBackAction.CloseVodLink -> {
+                vodLinkCategory = null
+                // 通知 VM 关闭：作废在飞请求，下次点同一链接重拉不复用旧结果
+                vodLinkVm.close()
+            }
             RootBackAction.CancelDetailOpening -> Unit
             RootBackAction.CancelHomeLoading -> homeVm.cancelHomeLoading()
             is RootBackAction.GoTo -> {
@@ -1532,6 +1536,7 @@ fun MobileRoot() {
                         if (vodLinkCategory != null) {
                             vodLinkCategory = null
                             vodLinkUnderDetail = false
+                            vodLinkVm.close()
                         }
                     },
                     onRetry = vodLinkVm::retry,
@@ -1549,6 +1554,7 @@ fun MobileRoot() {
                         if (vodLinkCategory != null) {
                             vodLinkCategory = null
                             vodLinkUnderDetail = false
+                            vodLinkVm.close()
                             openQuickSearch(item)
                         }
                     },

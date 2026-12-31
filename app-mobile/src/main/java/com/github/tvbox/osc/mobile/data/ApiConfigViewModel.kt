@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 
 sealed interface ApiStatus {
@@ -33,12 +34,26 @@ data class ApiLine(val name: String, val url: String, val raw: String) {
     val isUnsupported: Boolean get() = isUnsupportedApiUrl(url)
 }
 
+/**
+ * 接口切换代次：每次新切换/取消都递增。排队中的旧目标拿到锁时发现
+ * 代次过期直接跳过（最新一次胜出）；正在跑的底层加载不可真取消，
+ * 完成后发现过期就走回滚、不把目标设为当前。
+ */
+internal class ActivationGate {
+    private val generation = AtomicLong()
+
+    fun next(): Long = generation.incrementAndGet()
+    fun invalidate(): Long = generation.incrementAndGet()
+    fun isCurrent(gen: Long): Boolean = generation.get() == gen
+}
+
 /** 接口配置列表 */
 class ApiConfigViewModel : ViewModel() {
     // Shared across page/view-model recreation. A late stop/rollback must never
     // tear down a service started by a subsequent selection.
     companion object {
         private val activationMutex = Mutex()
+        private val activationGate = ActivationGate()
         const val ALL_FILES_ACCESS_MESSAGE =
             "这个本地接口需要开启「所有文件访问」权限才能读取：系统设置 → 应用 → 拾光 → 权限 → 所有文件访问，开启后重新点选"
     }
@@ -346,7 +361,7 @@ class ApiConfigViewModel : ViewModel() {
                     return@launch
                 }
                 if (result.total > 0) ensureCustomSourceLine(preservePosition = true)
-                activate(activity, line.url, onDone)
+                activate(activity, line.url, onDone, forceNetwork = force)
             }
             return
         }
@@ -354,7 +369,8 @@ class ApiConfigViewModel : ViewModel() {
             onDone()
             return
         }
-        activate(activity, line.url, onDone)
+        // force（失败重试）必须真联网，不许再走缓存优先假装刷新。
+        activate(activity, line.url, onDone, forceNetwork = force)
     }
 
     fun remove(line: ApiLine, activity: Activity, onDone: () -> Unit) {
@@ -405,55 +421,115 @@ class ApiConfigViewModel : ViewModel() {
         refresh()
     }
 
-    private fun activate(activity: Activity, target: String, onDone: () -> Unit) {
+    /**
+     * 取消正在进行的接口切换：弹窗先关（status 立即回 Idle），底层
+     * 加载不可真取消，代次作废后它完成时走回滚、不把目标设为当前，
+     * 不留半状态。界面需提示“正在恢复原接口”。
+     */
+    fun cancelActivation() {
+        activationGate.invalidate()
+        if (_status.value is ApiStatus.Loading) _status.value = ApiStatus.Idle
+    }
+
+    private fun activate(
+        activity: Activity,
+        target: String,
+        onDone: () -> Unit,
+        forceNetwork: Boolean = false,
+    ) {
         if (LocalScriptSourceStore.needsAllFilesAccess(activity, target) &&
             !LocalScriptSourceStore.hasAllFilesAccess()
         ) {
             _status.value = ApiStatus.Fail(ALL_FILES_ACCESS_MESSAGE)
             return
         }
+        // 最新一次胜出：新切换作废排队中的旧目标，旧目标拿到锁直接跳过，
+        // 不再逐个执行排队切换。正在跑的那次完成时发现过期走回滚。
+        val generation = activationGate.next()
+        _status.value = ApiStatus.Loading("正在切换接口...")
         viewModelScope.launch {
-          withContext(NonCancellable) { activationMutex.withLock {
-            val previous = Prefs.get(PrefsConfig.API_URL, "").orEmpty().trim()
-            rememberHome(previous)
-            restoreHome(target)
-            _status.value = ApiStatus.Loading("正在切换接口...")
-            if (previous != target) Prefs.put(PrefsConfig.API_URL, target)
-            HistoryHelper.setApiHistory(target)
-            refresh()
+            // 实际改配置的区段不可取消（底层解析/回滚必须走完才不留
+            // 半状态），可取消性靠代次作废 + 回滚实现，mutex 保串行。
+            withContext(NonCancellable) {
+                activationMutex.withLock {
+                    if (!activationGate.isCurrent(generation)) return@withLock
+                    val previous = Prefs.get(PrefsConfig.API_URL, "").orEmpty().trim()
+                    rememberHome(previous)
+                    restoreHome(target)
+                    _status.value = ApiStatus.Loading("正在切换接口...")
+                    if (previous != target) Prefs.put(PrefsConfig.API_URL, target)
+                    HistoryHelper.setApiHistory(target)
+                    refresh()
 
-            val result = if (isUnsupportedApiUrl(target)) {
-                false to UNSUPPORTED_API_MESSAGE
-            } else activateTraditional(activity)
-            if (result.first) {
-                _status.value = ApiStatus.Ok(result.second.trim())
-                onDone()
-            } else {
-                _status.value = ApiStatus.Loading("正在恢复上一个接口...")
-                restorePrevious(activity, previous, target)
-                _status.value = ApiStatus.Fail(result.second)
+                    val result = if (isUnsupportedApiUrl(target)) {
+                        false to UNSUPPORTED_API_MESSAGE
+                    } else activateTraditional(activity, useCache = !forceNetwork)
+                    if (!activationGate.isCurrent(generation)) {
+                        // 被取消/被新切换顶替：不把目标留作当前，走回滚。
+                        // status 已被取消方/新切换接管，这里不覆盖。
+                        restorePrevious(activity, previous, target)
+                        return@withLock
+                    }
+                    if (result.first) {
+                        // 用了缓存配置时 result.second 是缓存告知，界面 toast。
+                        _status.value = ApiStatus.Ok(result.second.trim())
+                        onDone()
+                    } else {
+                        _status.value = ApiStatus.Loading("正在恢复上一个接口...")
+                        val restored = restorePrevious(activity, previous, target)
+                        // 回滚途中被取消/顶替：status 已归别人，不再弹失败。
+                        if (!activationGate.isCurrent(generation)) return@withLock
+                        _status.value = ApiStatus.Fail(
+                            when {
+                                restored -> result.second
+                                previous == target ->
+                                    result.second + "\n当前接口加载失败，仍保留为当前接口，可重试"
+                                else ->
+                                    result.second + "\n原接口也无法恢复，已清空当前接口，请重新选择"
+                            },
+                        )
+                    }
+                }
             }
-          } }
         }
     }
 
-    private suspend fun activateTraditional(activity: Activity): Pair<Boolean, String> {
+    private suspend fun activateTraditional(
+        activity: Activity,
+        useCache: Boolean = true,
+    ): Pair<Boolean, String> {
         // Python 预热与配置加载并行（缓存配置里有 .py 才热）。
         ApiConfig.get().warmPythonForConfig(Prefs.get(PrefsConfig.API_URL, ""))
-        val ok = suspendCancellableCoroutine { cont ->
-            ApiConfig.get().loadConfig(true, object : ApiConfig.LoadConfigCallback {
-                override fun success() {
-                    if (cont.isActive) cont.resume(true)
-                }
+        var notice = ""
+        var error = ""
+        // 配置读/解析在 ApiConfig 内部已挪后台，这里再套 IO 兜底，
+        // 不让任何同步段落在主线程。
+        val ok = withContext(Dispatchers.IO) {
+            suspendCancellableCoroutine { cont ->
+                ApiConfig.get().loadConfig(useCache, object : ApiConfig.LoadConfigCallback {
+                    override fun success() {
+                        if (cont.isActive) cont.resume(true)
+                    }
 
-                override fun error(msg: String) {
-                    if (cont.isActive) cont.resume(false)
-                }
+                    override fun error(msg: String) {
+                        error = msg
+                        if (cont.isActive) cont.resume(false)
+                    }
 
-                override fun notice(msg: String) = Unit
-            }, activity)
+                    override fun notice(msg: String) {
+                        // 缓存优先/兜底缓存的告知，成功后透传给界面 toast，
+                        // 不再无声假成功。
+                        if (msg.isNotBlank()) notice = msg
+                    }
+                }, activity)
+            }
         }
-        if (!ok) return false to "加载失败，检查地址或网络"
+        if (!ok) {
+            val message = error.takeIf {
+                it.isNotBlank() && it != "-1" && it != "接口已切换"
+            } ?: "加载失败，检查地址或网络"
+            return false to message
+        }
         if (ApiConfig.get().homeSourceBean.api.orEmpty().contains(".py")) {
             ApiConfig.get().warmPythonNow()
         }
@@ -469,7 +545,7 @@ class ApiConfigViewModel : ViewModel() {
                 }
             })
         }
-        return true to ""
+        return true to notice
     }
 
     private fun rememberHome(url: String) {
@@ -480,17 +556,38 @@ class ApiConfigViewModel : ViewModel() {
         Prefs.put(PrefsConfig.HOME_API, Prefs.get(PrefsKeys.apiHome(md5Hex(url)), ""))
     }
 
-    /** 切换失败：把当前接口恢复成上一个。 */
-    private suspend fun restorePrevious(activity: Activity, previous: String, failed: String) {
-        if (previous.isEmpty() || previous == failed) return
+    /**
+     * 切换失败/被取消：把当前接口恢复成上一个，返回是否恢复成功。
+     * 回滚不可行（无上一个、旧 URL 已不在列表、旧接口不支持、恢复
+     * 加载也失败）时不把坏接口留作当前：清 API_URL 与站源，用户
+     * 重新选择。previous==failed（重试当前接口）是例外，保留当前
+     * 接口供重试，由调用方明确提示。
+     */
+    private suspend fun restorePrevious(
+        activity: Activity,
+        previous: String,
+        failed: String,
+    ): Boolean {
+        if (previous == failed) return false
         // 编辑当前接口时旧 URL 已被替换掉，回滚会指向列表里不存在的条目
-        val stillListed = readLines().any { HistoryHelper.getApiLineUrl(it) == previous }
-        if (!stillListed) return
+        val stillListed = previous.isNotEmpty() &&
+            readLines().any { HistoryHelper.getApiLineUrl(it) == previous }
+        if (!stillListed || isUnsupportedApiUrl(previous)) {
+            Prefs.put(PrefsConfig.API_URL, "")
+            ApiConfig.get().clearAllSources()
+            refresh()
+            return false
+        }
         Prefs.put(PrefsConfig.API_URL, previous)
         restoreHome(previous)
         refresh()
-        if (!isUnsupportedApiUrl(previous)) {
-            activateTraditional(activity)
+        val restored = activateTraditional(activity).first
+        if (!restored) {
+            Prefs.put(PrefsConfig.API_URL, "")
+            ApiConfig.get().clearAllSources()
+            refresh()
         }
+        return restored
     }
+
 }
