@@ -37,6 +37,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 
 public class FormatASS implements TimedTextFileFormat {
 
@@ -59,7 +60,7 @@ public class FormatASS implements TimedTextFileFormat {
 		String[] dialogueFormat;
 
 		//first lets load the file
-		InputStreamReader in= new InputStreamReader(is);
+		InputStreamReader in= new InputStreamReader(is, StandardCharsets.UTF_8);
 		BufferedReader br = new BufferedReader(in);
 
 		String line;
