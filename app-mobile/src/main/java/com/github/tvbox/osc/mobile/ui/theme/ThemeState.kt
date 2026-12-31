@@ -50,7 +50,7 @@ enum class MotionSpeed(val label: String, val factor: Float) {
 
     /** 页面/弹窗中档时长（基准 260ms × 倍率），设置里标具体时间用。「系统」样式同此档 */
     val pageMillis: Int get() = (260 * factor).toInt()
-    /** 微交互快档时长（基准 160ms × 倍率）：按压、选中色、底栏指示器滑动 */
+    /** 微交互快档时长（基准 160ms × 倍率）：按压、选中色等小动作 */
     val microMillis: Int get() = (160 * factor).toInt()
     /** 底弹层慢档时长（基准 360ms × 倍率） */
     val sheetMillis: Int get() = (360 * factor).toInt()
@@ -61,7 +61,7 @@ enum class MotionSpeed(val label: String, val factor: Float) {
 enum class SceneMotion(val label: String, val hint: String) {
     SYSTEM("系统", "仿系统转场：只轻移一小段加淡入。时长和下面三种一样，标准档 260ms，随界面切换速度缩放"),
     SLIDE("滑动", "整页左右滑动。标准档 260ms，随界面切换速度缩放"),
-    FADE("纯淡入", "只淡入淡出，不位移。标准档 260ms，随界面切换速度缩放"),
+    FADE("纯淡入", "只淡入淡出，不位移。标准档 260ms，随界面切换速度缩放；底部导航选它时先淡出再淡入，会稍长一点"),
     SCALE_FADE("缩放淡入", "轻微缩放加淡入淡出。标准档 260ms，随界面切换速度缩放"),
     OFF("关闭", "直接切换，无动画"),
 }

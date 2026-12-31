@@ -481,7 +481,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
                     "这是所有动画的总开关。现在关着：下面选的动画暂时都不播，全部直接切换。"
                 } else {
                     "选项后的时间，就是这一档下页面和弹窗实际播的时长；系统、滑动、淡入、缩放四种样式都一样，不再有谁单独更慢。" +
-                        "微交互（按压、指示器滑动）这一档 ${config.motion.microMillis}ms，底弹层 ${config.motion.sheetMillis}ms。"
+                        "按压等微交互这一档 ${config.motion.microMillis}ms，底弹层 ${config.motion.sheetMillis}ms。"
                 },
             ) {
                 SettingsChoices(
