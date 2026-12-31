@@ -37,11 +37,29 @@ import kotlin.concurrent.withLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 
+/**
+ * 备份/恢复可勾选的分类。每一项备份内容只属于一类：勾选的分类整体替换
+ * （备份里没有的也清掉），没勾选的分类恢复时保持不动。
+ */
+enum class BackupCategory(val id: String, val label: String, val description: String) {
+    SOURCES("interfaces", "接口与站源", "接口地址、本地 py/js 站源、本地配置包、站源本地数据"),
+    SETTINGS("settings", "播放与应用设置", "播放、字幕、弹幕、缓存等设置，含弹幕字体"),
+    LIBRARY("library", "历史、收藏与进度", "播放历史、收藏、播放进度、观看时长、搜索历史"),
+    APPEARANCE("appearance", "主题、壁纸与导航", "主题与导航方案、壁纸文件、导航图标"),
+    ;
+
+    companion object {
+        val ALL: Set<BackupCategory> = entries.toSet()
+    }
+}
+
 data class BackupSummary(
     val createdAt: Long, val records: Int, val collections: Int, val progressEntries: Int,
     val preferences: Int, val files: Int, val appVersion: String,
     /** 备份含 Shiguang/sources 下的 py/js 站源，恢复写入需要「所有文件访问」权限。 */
     val needsAllFilesAccess: Boolean = false,
+    /** 这份备份实际包含的分类（旧备份按内容推断）；计数只算这些分类。 */
+    val categories: List<BackupCategory> = BackupCategory.entries,
 )
 
 /**
@@ -62,6 +80,12 @@ data class BackupSummary(
  * 只动托管文件）；旧备份没覆盖的普通设置保留当前值（不被默认值冲掉，如历史与收藏开关），播种键
  * 缺席仍清掉走旧键播种，数据键缺席回默认/清空，未知键与上述保留键保持当前值；任一步失败整轮
  * 回滚，成功后由界面重启应用。
+ *
+ * 分类勾选（2026-12-31）：备份可只选部分分类，未选分类不写入文件，文件里记明实际包含的
+ * 分类（[BackupDto.categories]）；恢复只显示/只恢复勾选分类，未勾选分类的现有数据（设置键、
+ * 数据库表、配套目录）一概不动，回滚也只动勾选分类。没有分类字段的旧 v2 备份按实际内容推断
+ * 可用分类（旧备份是全量捕获，某类完全没内容就不显示那一类）。只恢复历史收藏或只恢复接口时，
+ * 两边靠接口地址对上号：对不上的记录不会被删，只是点开可能播不了，另一类恢复回来即重新对上。
  */
 object LocalBackupManager {
     private val operationLock = ReentrantLock()
@@ -80,11 +104,13 @@ object LocalBackupManager {
     private val PREF_FILES = listOf(Prefs.NAME, "watch_time", "audio_track_prefs")
 
     @WorkerThread
-    fun export(context: Context, uri: Uri): BackupSummary = guarded("备份失败") {
+    fun export(
+        context: Context, uri: Uri, categories: Set<BackupCategory> = BackupCategory.ALL,
+    ): BackupSummary = guarded("备份失败") {
         operationLock.withLock {
             withWorkspace(context) { workspace ->
                 val archive = File(workspace, "export.korebackup")
-                val summary = exportToFile(BackupStore.create(context), archive)
+                val summary = exportToFile(BackupStore.create(context), archive, categories)
                 val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("无法写入所选备份文件")
                 output.use { archive.inputStream().use { input -> copyLimited(input, it, MAX_ARCHIVE_BYTES) } }
                 summary
@@ -100,19 +126,25 @@ object LocalBackupManager {
     }
 
     @WorkerThread
-    fun restore(context: Context, uri: Uri): BackupSummary = guarded("恢复失败") {
+    fun restore(
+        context: Context, uri: Uri, categories: Set<BackupCategory> = BackupCategory.ALL,
+    ): BackupSummary = guarded("恢复失败") {
         operationLock.withLock {
-            withWorkspace(context) { restoreFile(BackupStore.create(context), copyDocument(context, uri, it)) }
+            withWorkspace(context) { restoreFile(BackupStore.create(context), copyDocument(context, uri, it), categories) }
         }
     }
 
-    internal fun exportToFile(store: BackupStore, archive: File): BackupSummary = guarded("备份失败") {
+    internal fun exportToFile(
+        store: BackupStore, archive: File, categories: Set<BackupCategory> = BackupCategory.ALL,
+    ): BackupSummary = guarded("备份失败") {
+        if (categories.isEmpty()) throw IOException("至少选择一类内容再备份")
         ProgressStore.flushWrites()
         withWorkspace(store.context) { workspace ->
             // SAF 读取可能阻塞：关联包快照在 IO_LOCK 外先完成，COPY 包用现有副本。
-            val linked = snapshotLinkedPackages(store, workspace)
+            // 没勾接口与站源就不碰本地配置包，也不要求站源目录权限。
+            val linked = if (BackupCategory.SOURCES in categories) snapshotLinkedPackages(store, workspace) else null
             val staged = synchronized(LocalConfigSources.IO_LOCK) {
-                val assets = collectAssets(store, linked)
+                val assets = collectAssets(store, linked, categories)
                 if (assets.size + 1 > MAX_ENTRIES) throw IOException("配套文件数量超过备份上限")
                 var total = 0L
                 assets.entries.mapIndexed { index, (path, source) ->
@@ -123,7 +155,7 @@ object LocalBackupManager {
                     path to file
                 }
             }
-            val dto = buildDto(store, staged.map { (path, file) -> BackupFileDto(path, file.length(), sha256(file)) })
+            val dto = buildDto(store, staged.map { (path, file) -> BackupFileDto(path, file.length(), sha256(file)) }, categories)
             val json = gson.toJson(dto).toByteArray(Charsets.UTF_8)
             if (json.size > MAX_JSON_BYTES) throw IOException("历史和设置数据超过 32 MB 备份上限")
             ZipOutputStream(archive.outputStream().buffered()).use { zip ->
@@ -143,29 +175,52 @@ object LocalBackupManager {
         withWorkspace(store.context) { validate(store, archive, it).summary }
     }
 
-    internal fun restoreFile(store: BackupStore, archive: File): BackupSummary = guarded("恢复失败") {
+    internal fun restoreFile(
+        store: BackupStore, archive: File, categories: Set<BackupCategory> = BackupCategory.ALL,
+    ): BackupSummary = guarded("恢复失败") {
         ProgressStore.flushWrites()
         withWorkspace(store.context) { workspace ->
             val backup = validate(store, archive, workspace)
-            val before = PREF_FILES.associateWith { rawPrefs(store, it) }
-            val plans = prepareFiles(store, backup)
+            // 只恢复备份里实际有、且勾选了的分类；没勾选分类的现有数据一概不动。
+            val selected = backup.categories.filterTo(linkedSetOf()) { it in categories }
+            if (selected.isEmpty()) throw IOException("至少选择一类内容再恢复")
+            if (BackupCategory.SOURCES in selected && backup.localConfigsCaptured && store.localConfigsDir == null) {
+                throw IOException("本地配置包存储不可用，请稍后重新恢复")
+            }
+            // clan 地址改写只涉及接口与历史两类；没勾这两类时定位不到当前目录也不挡恢复。
+            if (backup.relocateUnavailable &&
+                (BackupCategory.SOURCES in selected || BackupCategory.LIBRARY in selected)) {
+                throw IOException("当前设备无法定位恢复后的本地配置地址")
+            }
+            val library = BackupCategory.LIBRARY in selected
+            val restoredPrefs = backup.prefs.filterKeys { it in selected }.values
+                .fold(linkedMapOf<String, Any>()) { all, part -> all.apply { putAll(part) } }
+            // 回滚只还原真正要写的偏好文件，未选分类对应的文件连碰都不碰。
+            val writtenFiles = if (library) PREF_FILES else listOf(Prefs.NAME)
+            val before = writtenFiles.associateWith { rawPrefs(store, it) }
+            val plans = prepareFiles(store, backup, selected)
             var completed = false
             try {
                 store.database.runInTransaction {
-                    store.database.vodRecordDao.deleteAllRows()
-                    store.database.vodRecordDao.insertAll(backup.records)
-                    store.database.vodCollectDao.deleteAllRows()
-                    store.database.vodCollectDao.insertAll(backup.collections)
-                    store.database.playProgressDao.deleteAllRows()
-                    store.database.playProgressDao.insertAll(backup.progress)
+                    if (library) {
+                        store.database.vodRecordDao.deleteAllRows()
+                        store.database.vodRecordDao.insertAll(backup.records)
+                        store.database.vodCollectDao.deleteAllRows()
+                        store.database.vodCollectDao.insertAll(backup.collections)
+                        store.database.playProgressDao.deleteAllRows()
+                        store.database.playProgressDao.insertAll(backup.progress)
+                    }
                     plans.forEach { it.install() }
-                    writePrefs(store, Prefs.NAME, preservedPrefs(before.getValue(Prefs.NAME), backup.prefs.keys) + backup.prefs)
-                    writePrefs(store, "watch_time", backup.watchTime)
-                    writePrefs(store, "audio_track_prefs", backup.audioTracks)
+                    writePrefs(store, Prefs.NAME,
+                        preservedPrefs(before.getValue(Prefs.NAME), restoredPrefs.keys, selected) + restoredPrefs)
+                    if (library) {
+                        writePrefs(store, "watch_time", backup.watchTime)
+                        writePrefs(store, "audio_track_prefs", backup.audioTracks)
+                    }
                     store.rebindPreferences()
                 }
                 completed = true
-                backup.summary
+                backup.summaryFor(selected)
             } catch (failure: Throwable) {
                 before.forEach { (name, values) ->
                     try { writePrefs(store, name, values) } catch (rollback: Throwable) { failure.addSuppressed(rollback) }
@@ -183,12 +238,13 @@ object LocalBackupManager {
 
     // ---- 导出：当前状态 -> DTO ----
 
-    private fun buildDto(store: BackupStore, files: List<BackupFileDto>): BackupDto {
+    private fun buildDto(store: BackupStore, files: List<BackupFileDto>, categories: Set<BackupCategory>): BackupDto {
         val assetPaths = files.mapTo(HashSet()) { it.path }
         val raw = rawPrefs(store, Prefs.NAME)
         val settings = linkedMapOf<String, JsonElement>()
         for (setting in Settings.all()) {
             if (setting.group == Setting.Group.STATE) continue
+            if (settingCategory(setting) !in categories) continue // 未勾选分类不写入备份
             val stored = raw[setting.key]?.let { toJson(kindOf(setting), it) }
             // 没存过/坏值补注册表默认值显式写入：备份自带每个开关的完整状态（关就是 false），
             // 恢复不再靠「没写=默认」猜，旧备份没覆盖到的键也不会在恢复时被冲回默认。
@@ -202,6 +258,8 @@ object LocalBackupManager {
         }
         val data = linkedMapOf<String, JsonElement>()
         for ((key, value) in raw) {
+            val category = dataCategory(key)
+            if (category == null || category !in categories) continue
             val json = dataKind(key)?.let { toJson(it, value) } ?: continue
             data[key] = when (key) {
                 "wallpaperLocalPath", "wallpaperCachedNetworkPath" ->
@@ -215,16 +273,25 @@ object LocalBackupManager {
                 else -> json
             }
         }
-        val rows = store.database.runInTransaction(Callable {
+        val library = BackupCategory.LIBRARY in categories
+        val rows = if (!library) {
+            Triple(emptyList<VodRecord>(), emptyList<VodCollect>(), emptyList<PlayProgress>())
+        } else store.database.runInTransaction(Callable {
             Triple(store.database.vodRecordDao.allRows, store.database.vodCollectDao.allRows, store.database.playProgressDao.allRows)
         })
         if (rows.first.size + rows.second.size + rows.third.size > MAX_ROWS) throw IOException("记录数量超过备份上限")
         return BackupDto(
             createdAt = System.currentTimeMillis(), appVersion = BuildConfig.VERSION_NAME,
-            localConfigUri = store.localConfigUri(), localConfigsCaptured = store.localConfigsDir != null,
+            // clan 前缀历史记录里也有，只恢复历史时也要靠它把地址改到当前目录，所以始终记录；
+            // 本地配置包本身只在勾选接口与站源、且存储可用时才算捕获。
+            localConfigUri = store.localConfigUri(),
+            localConfigsCaptured = BackupCategory.SOURCES in categories && store.localConfigsDir != null,
+            categories = BackupCategory.entries.filter { it in categories }.map { it.id },
             settings = settings, data = data,
-            watchTime = rawPrefs(store, "watch_time").mapNotNull { (k, v) -> (v as? Long)?.let { k to it } }.toMap(),
-            audioTracks = rawPrefs(store, "audio_track_prefs").mapNotNull { (k, v) -> (v as? Int)?.let { k to it } }.toMap(),
+            watchTime = if (!library) emptyMap() else
+                rawPrefs(store, "watch_time").mapNotNull { (k, v) -> (v as? Long)?.let { k to it } }.toMap(),
+            audioTracks = if (!library) emptyMap() else
+                rawPrefs(store, "audio_track_prefs").mapNotNull { (k, v) -> (v as? Int)?.let { k to it } }.toMap(),
             records = rows.first, collections = rows.second, progress = rows.third, files = files,
         )
     }
@@ -232,10 +299,33 @@ object LocalBackupManager {
     // ---- 导入：校验并转换成可直接落盘的值（不触碰当前数据） ----
 
     private class Prepared(
-        val summary: BackupSummary, val prefs: Map<String, Any>, val watchTime: Map<String, Long>,
+        val categories: List<BackupCategory>,
+        /** 主偏好按分类分开，恢复时只取勾选分类那几份。 */
+        val prefs: Map<BackupCategory, Map<String, Any>>, val watchTime: Map<String, Long>,
         val audioTracks: Map<String, Int>, val records: List<VodRecord>, val collections: List<VodCollect>,
         val progress: List<PlayProgress>, val assets: Map<String, File>, val localConfigsCaptured: Boolean,
-    )
+        /** 备份的 clan 前缀与当前不同、但当前目录定位不到：恢复接口/历史时才拒绝。 */
+        val relocateUnavailable: Boolean,
+        private val createdAt: Long, private val appVersion: String,
+    ) {
+        /** 摘要只算给定分类：整份备份传 [categories]，部分恢复传勾选分类。 */
+        fun summaryFor(selected: Set<BackupCategory>): BackupSummary {
+            val library = BackupCategory.LIBRARY in selected
+            return BackupSummary(
+                createdAt,
+                if (library) records.size else 0,
+                if (library) collections.size else 0,
+                if (library) progress.size else 0,
+                prefs.filterKeys { it in selected }.values.sumOf { it.size },
+                assets.keys.count { assetCategory(it) in selected },
+                appVersion,
+                BackupCategory.SOURCES in selected && assets.keys.any { it.startsWith("sources/") },
+                categories.filter { it in selected },
+            )
+        }
+
+        val summary: BackupSummary get() = summaryFor(categories.toSet())
+    }
 
     private fun validate(store: BackupStore, archive: File, workspace: File): Prepared {
         if (!archive.isFile || archive.length() == 0L || archive.length() > MAX_ARCHIVE_BYTES) {
@@ -284,42 +374,66 @@ object LocalBackupManager {
             assets[file.path] = asset
         }
         if (assets.size != extracted.size - 1) throw IOException("备份文件清单不完整")
-        val localConfigsCaptured = dto.localConfigsCaptured || assets.keys.any { it.startsWith("$LOCAL_CONFIGS/") }
-        if (localConfigsCaptured && store.localConfigsDir == null) throw IOException("本地配置包存储不可用，请稍后重新恢复")
+        // 分类：新备份以文件里声明的为准（勾选了但当时没内容也算包含，恢复时整类替换）；
+        // 没声明的旧 v2 备份按实际内容推断，某类完全没内容就不显示那一类。
+        // 未声明分类里就算塞了内容也不进恢复，只认声明。
+        val categories = dto.categories?.let { declared ->
+            val known = BackupCategory.entries.filter { category -> declared.any { it == category.id } }
+            if (known.isEmpty()) throw IOException("备份分类无效，文件可能已损坏")
+            known
+        } ?: inferCategories(settings, data, watchTime, audioTracks, records, collections, progress, assets.keys,
+            dto.localConfigsCaptured)
+        val categorySet = categories.toSet()
+        val localConfigsCaptured = BackupCategory.SOURCES in categorySet &&
+            (dto.localConfigsCaptured || assets.keys.any { it.startsWith("$LOCAL_CONFIGS/") })
         // 本地配置 clan 前缀变化时（换包名/目录），已知引用字段统一改到当前前缀。
-        val relocate = if (dto.localConfigUri != null && dto.localConfigUri != store.localConfigUri()) {
-            dto.localConfigUri!! to (store.localConfigUri() ?: throw IOException("当前设备无法定位恢复后的本地配置地址"))
-        } else null
-        val prefs = linkedMapOf<String, Any>()
+        // 当前目录定位不到时先记下，恢复时勾了接口/历史才拒绝，不挡只恢复设置/外观。
+        val currentLocalUri = store.localConfigUri()
+        val relocate = if (dto.localConfigUri != null && currentLocalUri != null &&
+            dto.localConfigUri != currentLocalUri) dto.localConfigUri!! to currentLocalUri else null
+        val relocateUnavailable = dto.localConfigUri != null && currentLocalUri == null
+        val prefs = linkedMapOf<BackupCategory, LinkedHashMap<String, Any>>()
+        fun putPref(category: BackupCategory, key: String, value: Any) {
+            prefs.getOrPut(category) { linkedMapOf() }[key] = value
+        }
         val registry = Settings.all().associateBy { it.key }
         for ((key, json) in settings) {
             val setting = registry[key] ?: continue // 未知设置键（未来版本）跳过，不拒绝整份备份
             if (setting.group == Setting.Group.STATE) continue
+            val category = settingCategory(setting)
+            if (category !in categorySet) continue
             val value = fromJson(kindOf(setting), json, key)
             @Suppress("UNCHECKED_CAST")
-            prefs[key] = when {
+            putPref(category, key, when {
                 key == "danmu_font" -> expandFontRef(store, value as String)
                 value is Number -> (setting as Setting<Number>).clamp(value)
                 else -> value
-            }
+            })
         }
         for ((key, json) in data) {
             val kind = dataKind(key) ?: continue
-            prefs[key] = adjustDataValue(store, key, fromJson(kind, json, key), relocate)
+            val category = dataCategory(key) ?: continue
+            if (category !in categorySet) continue
+            putPref(category, key, adjustDataValue(store, key, fromJson(kind, json, key), relocate))
         }
-        checkRows(records, relocate) { listOf(it.apiUrl, it.sourceKey, it.vodId) }
-        checkRows(collections, relocate) { listOf(it.apiUrl, it.sourceKey, it.vodId) }
+        val library = BackupCategory.LIBRARY in categorySet
+        val keptRecords = if (library) records else emptyList()
+        val keptCollections = if (library) collections else emptyList()
+        val keptProgress = if (library) progress else emptyList()
+        checkRows(keptRecords, relocate) { listOf(it.apiUrl, it.sourceKey, it.vodId) }
+        checkRows(keptCollections, relocate) { listOf(it.apiUrl, it.sourceKey, it.vodId) }
         val progressKeys = HashSet<String>()
-        for (row in progress) {
+        for (row in keptProgress) {
             if (row == null || row.key.isNullOrBlank() || row.positionMs < 0 || !progressKeys.add(row.key)) {
                 throw IOException("备份中的播放进度记录无效")
             }
         }
-        val checkedWatch = watchTime.mapKeys { (key, _) -> relocateWatchKey(key, relocate) }
-        if (checkedWatch.values.any { it == null || it < 0 } || audioTracks.values.any { it == null || it < 0 }) throw IOException("备份中的统计记录无效")
-        val summary = BackupSummary(dto.createdAt, records.size, collections.size, progress.size, prefs.size,
-            files.size, dto.appVersion.orEmpty(), assets.keys.any { it.startsWith("sources/") })
-        return Prepared(summary, prefs, checkedWatch, audioTracks, records, collections, progress, assets, localConfigsCaptured)
+        val checkedWatch = if (library) watchTime.mapKeys { (key, _) -> relocateWatchKey(key, relocate) } else emptyMap()
+        val keptAudio = if (library) audioTracks else emptyMap()
+        if (checkedWatch.values.any { it == null || it < 0 } || keptAudio.values.any { it == null || it < 0 }) throw IOException("备份中的统计记录无效")
+        val keptAssets = assets.filterKeys { assetCategory(it) in categorySet }
+        return Prepared(categories, prefs, checkedWatch, keptAudio, keptRecords, keptCollections, keptProgress,
+            keptAssets, localConfigsCaptured, relocateUnavailable, dto.createdAt, dto.appVersion.orEmpty())
     }
 
     private fun <T> req(value: T?): T = value ?: throw IOException("备份内容不完整，文件可能已损坏")
@@ -463,21 +577,28 @@ object LocalBackupManager {
         store.preferences(name).all.mapNotNull { (key, value) -> value?.let { key to it } }.toMap()
 
     /**
-     * 恢复时保留当前值的键：STATE/迁移标记/壁纸库设备 ID、本版本不认识的未知键
-     * （未来版本新增的键不该被旧备份抹掉），以及旧备份没覆盖到的普通设置——新备份逐键
-     * 显式写全，缺席只可能是旧备份没写，保留当前值而不是冲回默认（历史与收藏开关全开
-     * 就是这么来的）。默认 null 的播种键与字幕上移缺席是故意语义，照常清掉走旧键播种。
-     * 已知缓存键（cache_ 与 kp_cache_ 前缀）随恢复清掉。
+     * 恢复时保留当前值的键：没勾选分类的全部键（整类不动，含播种键）、STATE/迁移标记/
+     * 壁纸库设备 ID、本版本不认识的未知键（未来版本新增的键不该被旧备份抹掉），以及
+     * 已勾选分类里旧备份没覆盖到的普通设置——新备份逐键显式写全，缺席只可能是旧备份
+     * 没写，保留当前值而不是冲回默认（历史与收藏开关全开就是这么来的）。已勾选分类里
+     * 默认 null 的播种键与字幕上移缺席是故意语义，照常清掉走旧键播种；已勾选分类的数据键
+     * 缺席照常清掉（整类替换）。站源临时缓存键（cache_ 与 kp_cache_ 前缀）只在恢复接口与
+     * 站源时清掉，没勾那一类就不动它们。
      */
-    private fun preservedPrefs(current: Map<String, Any>, backupKeys: Set<String>): Map<String, Any> {
-        val registryKeys = Settings.all().mapTo(HashSet()) { it.key }
+    private fun preservedPrefs(
+        current: Map<String, Any>, backupKeys: Set<String>, selected: Set<BackupCategory>,
+    ): Map<String, Any> {
+        val registry = Settings.all().associateBy { it.key }
         val seedingKeys = Settings.all().filter { it.defaultValue == null }.mapTo(HashSet()) { it.key }
         seedingKeys += "mobile_sub_offset_percent"
         return current.filterKeys { key ->
+            val category = keyCategory(key, registry)
             key in PRESERVE_KEYS ||
-                (key in registryKeys && key !in backupKeys && key !in seedingKeys) ||
-                (key !in registryKeys && dataKind(key) == null &&
-                    !key.startsWith("cache_") && !key.startsWith("kp_cache_"))
+                (category != null && category !in selected) ||
+                (key in registry && key !in backupKeys && key !in seedingKeys) ||
+                (key !in registry && dataKind(key) == null &&
+                    !(BackupCategory.SOURCES in selected &&
+                        (key.startsWith("cache_") || key.startsWith("kp_cache_"))))
         }
     }
 
@@ -529,9 +650,12 @@ object LocalBackupManager {
         }
     }
 
-    private fun collectAssets(store: BackupStore, linked: LinkedSnapshots?): Map<String, File> {
+    private fun collectAssets(
+        store: BackupStore, linked: LinkedSnapshots?, categories: Set<BackupCategory>,
+    ): Map<String, File> {
         val result = sortedMapOf<String, File>()
         for ((group, directory) in store.assetRoots()) {
+            if (groupCategory(group) !in categories) continue // 未勾选分类的文件不进备份
             if (group == LOCAL_CONFIGS) {
                 // 关联包整包排除旧副本，只收快照，源端已删文件不会在备份里复活。
                 if (directory.exists()) collectLocalConfigs(directory, result, linked?.packages.orEmpty())
@@ -603,16 +727,22 @@ object LocalBackupManager {
      * 恢复文件计划：应用私有目录整目录替换、与备份一致；共享存储 sources 只替换托管文件，
      * 同目录其它文件不动。本地配置被替换时一并清空 SAF 授权元数据（恢复出的包是普通副本）。
      */
-    private fun prepareFiles(store: BackupStore, backup: Prepared): List<FileReplacement> {
-        if (backup.assets.keys.any { it.startsWith("sources/") }) requireScriptsAccess(store)
+    private fun prepareFiles(
+        store: BackupStore, backup: Prepared, selected: Set<BackupCategory>,
+    ): List<FileReplacement> {
+        val sources = BackupCategory.SOURCES in selected
+        if (sources && backup.assets.keys.any { it.startsWith("sources/") }) requireScriptsAccess(store)
         val plans = mutableListOf<FileReplacement>()
         try {
             for ((group, root) in store.assetRoots()) {
+                // 没勾选的分类目录整目录不动；sources 走下面的逐文件计划。
+                if (groupCategory(group) !in selected) continue
                 if (group == "sources" || (group == LOCAL_CONFIGS && !backup.localConfigsCaptured)) continue
                 plans += stageDirectory(root, backup.assets.filterKeys { it.startsWith("$group/") }
                     .mapKeys { it.key.removePrefix("$group/") })
             }
-            if (backup.localConfigsCaptured) plans += stageDirectory(store.localConfigMetaDir, emptyMap())
+            if (sources && backup.localConfigsCaptured) plans += stageDirectory(store.localConfigMetaDir, emptyMap())
+            if (!sources) return plans
             val existing = synchronized(LocalConfigSources.IO_LOCK) { existingSources(store) }
             val incoming = backup.assets.filterKeys { it.startsWith("sources/") }
             for (path in (existing + incoming.keys).sorted()) {
@@ -718,6 +848,80 @@ object LocalBackupManager {
     private fun dataKind(key: String): Kind? =
         DATA_KEYS[key] ?: DATA_PREFIXES.firstOrNull { key.startsWith(it.first) }?.second
 
+    // ---- 分类归属（每项内容只属于一类，引用它的键与文件同类，免得恢复一半断引用） ----
+
+    /** 注册表设置：外观/壁纸/首页入口归主题壁纸与导航，其余归播放与应用设置。 */
+    private fun settingCategory(setting: Setting<*>): BackupCategory = when (setting.group) {
+        Setting.Group.APPEARANCE, Setting.Group.WALLPAPER, Setting.Group.HOME_TOP -> BackupCategory.APPEARANCE
+        else -> BackupCategory.SETTINGS
+    }
+
+    private val SOURCE_DATA_KEYS = setOf(
+        "api_url", "api_line_source", "home_api", "parse_default", "remote_tvbox_host",
+        "koreplay_local_script_sources", "api_history", "api_line_list")
+    private val APPEARANCE_DATA_KEYS = setOf(
+        "themeConfig", "darkTheme", "themeAccentMigratedCobalt", "themeChipSpacingMigrated6",
+        "themeChipSpacingMigrated4", "themeChipSpacingMigrated6b",
+        "wallpaperLocalPath", "wallpaperNetworkUrl", "wallpaperCachedNetworkPath", "wallpaperHistory",
+        "navIconHistory")
+    private val LIBRARY_DATA_KEYS = setOf("search_history", "mobile_online_subtitle_choice")
+
+    /** 数据键归属；不在备份清单里的键返回 null。 */
+    private fun dataCategory(key: String): BackupCategory? = when {
+        key in SOURCE_DATA_KEYS || key.startsWith("api_home_") || key.startsWith("jsRuntime_") ->
+            BackupCategory.SOURCES
+        key in APPEARANCE_DATA_KEYS -> BackupCategory.APPEARANCE
+        key in LIBRARY_DATA_KEYS || key.startsWith("mobile_skip_intro_") || key.startsWith("mobile_skip_outro_") ->
+            BackupCategory.LIBRARY
+        dataKind(key) != null -> BackupCategory.SETTINGS // 集号规则、字幕源开关、弹幕源列表等
+        else -> null
+    }
+
+    /** 主偏好里任意键的分类：注册表键按组、数据键按清单，其余（未知/状态键）null。 */
+    private fun keyCategory(key: String, registry: Map<String, Setting<*>>): BackupCategory? {
+        val setting = registry[key]
+        return when {
+            setting == null -> dataCategory(key)
+            setting.group == Setting.Group.STATE -> null
+            else -> settingCategory(setting)
+        }
+    }
+
+    /** 配套文件组归属：站源文件/本地配置包/self.local 同属接口与站源，字体随设置走。 */
+    private fun groupCategory(group: String): BackupCategory = when (group) {
+        "sources", LOCAL_CONFIGS, "host_local" -> BackupCategory.SOURCES
+        "wallpapers", "nav_icons" -> BackupCategory.APPEARANCE
+        else -> BackupCategory.SETTINGS // fonts
+    }
+
+    private fun assetCategory(path: String): BackupCategory = groupCategory(path.substringBefore('/'))
+
+    /**
+     * 旧 v2 备份（无分类字段）按实际内容推断可用分类：某类只要有一样内容就算包含，
+     * 完全没内容就不显示。旧备份是全量捕获，所以推断出的分类恢复时仍整类替换。
+     */
+    private fun inferCategories(
+        settings: Map<String, JsonElement>, data: Map<String, JsonElement>,
+        watchTime: Map<String, Long>, audioTracks: Map<String, Int>,
+        records: List<VodRecord>, collections: List<VodCollect>, progress: List<PlayProgress>,
+        assetPaths: Set<String>, localConfigsCaptured: Boolean,
+    ): List<BackupCategory> {
+        val found = linkedSetOf<BackupCategory>()
+        val registry = Settings.all().associateBy { it.key }
+        for (key in settings.keys) {
+            val setting = registry[key] ?: continue
+            if (setting.group != Setting.Group.STATE) found += settingCategory(setting)
+        }
+        for (key in data.keys) dataCategory(key)?.let { found += it }
+        for (path in assetPaths) found += assetCategory(path)
+        if (localConfigsCaptured) found += BackupCategory.SOURCES
+        if (records.isNotEmpty() || collections.isNotEmpty() || progress.isNotEmpty() ||
+            watchTime.isNotEmpty() || audioTracks.isNotEmpty()) found += BackupCategory.LIBRARY
+        // 内容全空的旧备份也至少给设置类，恢复入口不至于无类可选（整类替换为备份的空设置）。
+        if (found.isEmpty()) found += BackupCategory.SETTINGS
+        return BackupCategory.entries.filter { it in found }
+    }
+
     // ---- 基础 IO ----
 
     private fun copyDocument(context: Context, uri: Uri, workspace: File): File {
@@ -780,6 +984,8 @@ internal data class BackupDto(
     val localConfigUri: String? = null,
     /** 导出时是否捕获了本地配置组；false（存储不可用）时恢复保留当前包与授权元数据。 */
     val localConfigsCaptured: Boolean = false,
+    /** 实际包含的分类 id（[BackupCategory.id]）；旧备份没有此字段为 null，恢复时按内容推断。 */
+    val categories: List<String>? = null,
     val settings: Map<String, JsonElement> = emptyMap(),
     val data: Map<String, JsonElement> = emptyMap(),
     val watchTime: Map<String, Long> = emptyMap(),

@@ -15,21 +15,21 @@ fun LocalBackupScreen(
     SettingsPage(
         title = "本地备份",
         onBack = onBack,
-        intro = "把接口配置、收藏、播放历史和设置导出成一个备份文件，保存在本机或你选择的位置；换机或重装后用同一份文件恢复。",
+        intro = "把接口与站源、设置、历史收藏、主题壁纸导出成一个备份文件，保存在本机或你选择的位置；备份和恢复时都可以勾选分类，换机或重装后用同一份文件恢复。",
     ) {
         SettingsGroup(title = "备份与恢复") {
             SettingsRow(
                 icon = Icons.Rounded.Backup,
                 iconColor = SettingsTint.Blue,
                 title = "立即备份到本机",
-                subtitle = "选择保存位置，导出备份文件",
+                subtitle = "勾选要备份的分类，再选择保存位置",
                 onClick = onLocalBackup,
             )
             SettingsRow(
                 icon = Icons.Rounded.Restore,
                 iconColor = SettingsTint.Green,
                 title = "从备份恢复",
-                subtitle = "选择备份文件，覆盖当前数据并重启",
+                subtitle = "选择备份文件，勾选要恢复的分类并重启",
                 divider = false,
                 onClick = onLocalRestore,
             )

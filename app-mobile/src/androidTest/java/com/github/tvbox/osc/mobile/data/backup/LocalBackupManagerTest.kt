@@ -292,6 +292,124 @@ class LocalBackupManagerTest {
         assertTrue(File(store.localConfigMetaDir, "pkg.json").isFile)
     }
 
+    @Test fun partialBackupOnlyWritesSelectedCategories() {
+        val archive = archive()
+        val exported = LocalBackupManager.exportToFile(
+            store, archive, setOf(BackupCategory.SETTINGS, BackupCategory.LIBRARY))
+        assertEquals(listOf(BackupCategory.SETTINGS, BackupCategory.LIBRARY), exported.categories)
+        assertEquals(1, exported.records)
+        assertEquals(1, exported.files) // 只剩弹幕字体，壁纸/导航图标/站源/本地配置都不进备份
+        assertFalse(exported.needsAllFilesAccess)
+        ZipFile(archive).use { zip ->
+            val names = zip.entries().asSequence().map { it.name }.toList()
+            assertEquals(listOf("backup.json", "assets/fonts/local.ttf"), names)
+            val json = JSONObject(String(zip.getInputStream(zip.getEntry("backup.json")).readBytes(), Charsets.UTF_8))
+            val categories = json.getJSONArray("categories")
+            assertEquals(listOf("settings", "library"),
+                (0 until categories.length()).map { categories.getString(it) })
+            assertTrue(json.getJSONObject("settings").has("mobile_auto_pip"))
+            assertFalse(json.getJSONObject("data").has("api_url")) // 接口没勾，不写入
+            assertFalse(json.getJSONObject("data").has("wallpaperLocalPath"))
+            assertEquals(1, json.getJSONArray("records").length())
+        }
+        assertEquals(exported, LocalBackupManager.inspectFile(store, archive))
+    }
+
+    @Test fun partialRestoreOnlyTouchesSelectedCategories() {
+        val archive = archive()
+        LocalBackupManager.exportToFile(store, archive)
+        seed("changed", 2)
+        File(store.filesDir, "nav_icons/a.png").delete()
+        // 只恢复历史收藏 + 主题壁纸导航：设置、接口站源保持当前状态
+        val restored = LocalBackupManager.restoreFile(
+            store, archive, setOf(BackupCategory.LIBRARY, BackupCategory.APPEARANCE))
+        assertEquals(listOf(BackupCategory.LIBRARY, BackupCategory.APPEARANCE), restored.categories)
+        assertEquals(1, restored.records)
+        assertEquals("original", database.vodRecordDao.allRows.single().vodId)
+        assertEquals("original", File(store.filesDir, "wallpaper_cache/local.jpg").readText())
+        assertTrue(File(store.filesDir, "nav_icons/a.png").isFile)
+        assertEquals(45L, preference("watch_time").getLong("vod_watched_ms:$apiUrl\u0000src\u0000original", 0))
+        assertFalse(preference("watch_time").contains("vod_watched_ms:$apiUrl\u0000src\u0000changed"))
+        // 没勾的分类一概不动
+        assertEquals(false, Prefs.get<Boolean>("mobile_auto_pip"))
+        assertEquals(2f, Prefs.get<Float>("play_speed"))
+        assertEquals("changed", File(store.filesDir, "danmaku_fonts/local.ttf").readText())
+        assertEquals("changed", File(store.scriptsDir, "local.js").readText())
+        assertEquals("changed", File(store.localConfigsDir, "pkg/source.json").readText())
+        assertTrue(File(store.localConfigMetaDir, "pkg.json").isFile) // 授权元数据也没被清
+    }
+
+    @Test fun partialBackupRestoresOnlyItsCategories() {
+        val archive = archive()
+        LocalBackupManager.exportToFile(store, archive, setOf(BackupCategory.SOURCES))
+        seed("changed", 2)
+        Prefs.put("api_url", "https://changed.test/")
+        val summary = LocalBackupManager.inspectFile(store, archive)
+        assertEquals(listOf(BackupCategory.SOURCES), summary.categories) // 恢复只显示备份里有的
+        assertEquals(0, summary.records)
+        LocalBackupManager.restoreFile(store, archive) // 默认全选 = 备份里有的那一类
+        assertEquals(apiUrl, Prefs.get<String>("api_url"))
+        assertEquals("original", File(store.scriptsDir, "local.js").readText())
+        assertEquals("original", File(store.localConfigsDir, "pkg/source.json").readText())
+        // 设置与历史保持当前状态
+        assertEquals(false, Prefs.get<Boolean>("mobile_auto_pip"))
+        assertEquals("changed", database.vodRecordDao.allRows.single().vodId)
+    }
+
+    @Test fun oldV2BackupWithoutCategoriesIsInferredFromContent() {
+        val archive = archive()
+        LocalBackupManager.exportToFile(store, archive)
+        rewriteBackupJson(archive) { it.remove("categories") }
+        // 种子数据四类都有内容，推断应四类齐全且可正常恢复
+        assertEquals(BackupCategory.entries.toList(), LocalBackupManager.inspectFile(store, archive).categories)
+        seed("changed", 2)
+        LocalBackupManager.restoreFile(store, archive, setOf(BackupCategory.SETTINGS))
+        assertEquals(true, Prefs.get<Boolean>("mobile_auto_pip"))
+        assertEquals("changed", database.vodRecordDao.allRows.single().vodId)
+
+        // 旧备份里历史类完全没内容：不显示那一类，硬要恢复那一类明确拒绝且不动数据
+        LocalBackupManager.exportToFile(store, archive)
+        rewriteBackupJson(archive) { json ->
+            json.remove("categories")
+            json.put("records", org.json.JSONArray())
+            json.put("collections", org.json.JSONArray())
+            json.put("progress", org.json.JSONArray())
+            json.put("watchTime", JSONObject())
+            json.put("audioTracks", JSONObject())
+            json.getJSONObject("data").remove("mobile_skip_intro_abc")
+        }
+        val inferred = LocalBackupManager.inspectFile(store, archive).categories
+        assertFalse(BackupCategory.LIBRARY in inferred)
+        assertTrue(BackupCategory.SOURCES in inferred)
+        val before = preferenceSnapshot()
+        expectFailure { LocalBackupManager.restoreFile(store, archive, setOf(BackupCategory.LIBRARY)) }
+        assertEquals(before, preferenceSnapshot())
+    }
+
+    @Test fun emptyCategorySelectionIsRejected() {
+        val archive = archive()
+        expectFailure { LocalBackupManager.exportToFile(store, archive, emptySet()) }
+        LocalBackupManager.exportToFile(store, archive)
+        seed("current", 9)
+        val before = preferenceSnapshot()
+        expectFailure { LocalBackupManager.restoreFile(store, archive, emptySet()) }
+        assertSeed("current", 9)
+        assertEquals(before, preferenceSnapshot())
+    }
+
+    @Test fun partialRestoreFailureRollsBackOnlySelectedCategories() {
+        val archive = archive()
+        LocalBackupManager.exportToFile(store, archive)
+        seed("changed", 2)
+        val before = preferenceSnapshot()
+        failCommitOnce = true // 历史类的观看时长写入失败，整轮回滚
+        expectFailure { LocalBackupManager.restoreFile(store, archive, setOf(BackupCategory.LIBRARY)) }
+        assertSeed("changed", 2)
+        assertEquals(before, preferenceSnapshot())
+        assertEquals("changed", File(store.scriptsDir, "local.js").readText())
+        assertEquals("changed", File(store.filesDir, "wallpaper_cache/local.jpg").readText())
+    }
+
     private fun seed(value: String, id: Int) {
         database.runInTransaction {
             database.vodRecordDao.deleteAllRows()
