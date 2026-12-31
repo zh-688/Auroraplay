@@ -130,3 +130,6 @@ app-mobile/src/main/jniLibs/*/libmobile_guard.so
 /.shiguang-version-code
 # 显示版本号 patch 计数（本机编译记录，不入库）
 /.shiguang-version-patch
+
+# APK 浅路径输出（打包自动复制，不入库）
+/Release/
