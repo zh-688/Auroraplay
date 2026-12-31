@@ -256,6 +256,7 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                     range = 12f..36f,
                     steps = 23,
                     onValueChange = { PlaybackPrefs.chromeCenterDistanceDp = it.toInt() },
+                    divider = true,
                 )
                 SettingsSlider(
                     title = "标题左边距",
@@ -264,6 +265,7 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                     range = 8f..32f,
                     steps = 23,
                     onValueChange = { PlaybackPrefs.chromeTitleMarginDp = it.toInt() },
+                    divider = true,
                 )
                 SettingsSlider(
                     title = "选项按钮边距",
@@ -272,6 +274,7 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                     range = 8f..32f,
                     steps = 23,
                     onValueChange = { PlaybackPrefs.chromeOptionMarginDp = it.toInt() },
+                    divider = true,
                 )
                 SettingsSlider(
                     title = "电池右边距",
@@ -280,6 +283,7 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                     range = 8f..32f,
                     steps = 23,
                     onValueChange = { PlaybackPrefs.chromeBatteryMarginDp = it.toInt() },
+                    divider = true,
                 )
                 SettingsSlider(
                     title = "播放参数边距",

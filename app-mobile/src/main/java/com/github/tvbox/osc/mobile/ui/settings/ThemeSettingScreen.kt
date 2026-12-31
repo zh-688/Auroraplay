@@ -350,17 +350,16 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
             // 预览分段显示：各段小预览贴在对应设置旁，不再顶部整卡常驻占屏。
         ) {
         SettingsGroup("界面") {
-            SettingsBlock(title = "字体大小", hint = "90%–110%，每步 1%，叠加在系统字体大小之上；主窗口即时生效，弹窗内字号重启后同步。播放器参数/字幕/弹幕有各自字号设置，不受此项覆盖") {
-                SettingsStepper(
-                    title = "字体大小",
-                    value = config.fontScalePercent,
-                    unit = "%",
-                    range = ThemeConfig.FONT_SCALE_PERCENT_RANGE,
-                    onValueChange = { value -> ThemeState.update { it.copy(fontScalePercent = value) } },
-                    onReset = { ThemeState.update { it.copy(fontScalePercent = 100) } },
-                    canReset = config.fontScalePercent != 100,
-                )
-            }
+            SettingsStepper(
+                title = "字体大小",
+                hint = "90%–110% · 叠加系统字号，主窗口即时生效、弹窗重启后同步；播放参数/字幕/弹幕字号独立",
+                value = config.fontScalePercent,
+                unit = "%",
+                range = ThemeConfig.FONT_SCALE_PERCENT_RANGE,
+                onValueChange = { value -> ThemeState.update { it.copy(fontScalePercent = value) } },
+                onReset = { ThemeState.update { it.copy(fontScalePercent = 100) } },
+                canReset = config.fontScalePercent != 100,
+            )
             SettingsSwitchRow(
                 title = "数字等宽",
                 subtitle = "播放参数、时间、码率、流量、集号等数字等宽显示，数值变化时不左右跳动",
@@ -393,63 +392,58 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
             EmptyStatePreview(config)
         }
 
-        SettingsGroup("字号与间距微调", footer = "点击 − / + 单步调整，也可拖动滑条；修改立即生效并自动保存。") {
-            SettingsBlock(title = "详情页标题字体大小", hint = "12–36 sp，每步 1 sp；文字片名随全局字号缩放，图片 Logo 不受影响") {
-                SettingsStepper(
-                    title = "详情页标题字体大小",
-                    value = detailTitleSize,
-                    unit = "sp",
-                    range = ThemeConfig.DETAIL_TITLE_SIZE_RANGE,
-                    onValueChange = { value -> ThemeState.update { it.copy(detailTitleSizeSp = value) } },
-                    onReset = { ThemeState.update { it.copy(detailTitleSizeSp = null) } },
-                    canReset = config.detailTitleSizeSp != null,
-                )
-            }
+        SettingsGroup("字号与间距微调", footer = "拖动滑条或点 − / + 单步调整，右上 ↺ 恢复默认；修改立即生效并自动保存。") {
+            SettingsStepper(
+                title = "详情页标题字体大小",
+                hint = "12–36 sp · 文字片名随全局字号缩放，图片 Logo 不受影响",
+                value = detailTitleSize,
+                unit = "sp",
+                range = ThemeConfig.DETAIL_TITLE_SIZE_RANGE,
+                onValueChange = { value -> ThemeState.update { it.copy(detailTitleSizeSp = value) } },
+                onReset = { ThemeState.update { it.copy(detailTitleSizeSp = null) } },
+                canReset = config.detailTitleSizeSp != null,
+            )
             DetailTitlePreview(detailTitleSize)
-            SettingsBlock(title = "芯片高度", hint = "分类/类型/年份等芯片看得见的高度；26–40 dp，每步 1 dp，默认 32 dp。展开弹窗与站源标签同步") {
-                SettingsStepper(
-                    title = "芯片高度",
-                    value = config.chipHeightDp,
-                    unit = "dp",
-                    range = ThemeConfig.CHIP_HEIGHT_RANGE,
-                    onValueChange = { value -> ThemeState.update { it.copy(chipHeightDp = value) } },
-                    onReset = { ThemeState.update { it.copy(chipHeightDp = 32) } },
-                    canReset = config.chipHeightDp != 32,
-                )
-            }
-            SettingsBlock(title = "芯片行间距", hint = "芯片行与行之间看得见的空隙，行高 = 芯片高 + 行间距；0–16 dp，每步 1 dp，默认 6 dp") {
-                SettingsStepper(
-                    title = "芯片行间距",
-                    value = config.chipRowGapDp,
-                    unit = "dp",
-                    range = ThemeConfig.CHIP_ROW_GAP_RANGE,
-                    onValueChange = { value -> ThemeState.update { it.copy(chipRowGapDp = value) } },
-                    onReset = { ThemeState.update { it.copy(chipRowGapDp = 6) } },
-                    canReset = config.chipRowGapDp != 6,
-                )
-            }
-            SettingsBlock(title = "首页分类项间距", hint = "分类栏选项之间的横向间距；0–32 dp，每步 1 dp，默认 6 dp") {
-                SettingsStepper(
-                    title = "首页分类项间距",
-                    value = config.homeCategorySpacingDp,
-                    unit = "dp",
-                    range = ThemeConfig.ITEM_SPACING_RANGE,
-                    onValueChange = { value -> ThemeState.update { it.copy(homeCategorySpacingDp = value) } },
-                    onReset = { ThemeState.update { it.copy(homeCategorySpacingDp = 6) } },
-                    canReset = config.homeCategorySpacingDp != 6,
-                )
-            }
-            SettingsBlock(title = "筛选项间距", hint = "筛选栏每行选项之间的横向间距；0–32 dp，每步 1 dp，默认 6 dp") {
-                SettingsStepper(
-                    title = "筛选项间距",
-                    value = config.filterItemSpacingDp,
-                    unit = "dp",
-                    range = ThemeConfig.ITEM_SPACING_RANGE,
-                    onValueChange = { value -> ThemeState.update { it.copy(filterItemSpacingDp = value) } },
-                    onReset = { ThemeState.update { it.copy(filterItemSpacingDp = 6) } },
-                    canReset = config.filterItemSpacingDp != 6,
-                )
-            }
+            SettingsStepper(
+                title = "芯片高度",
+                hint = "26–40 dp · 默认 32 dp · 分类/类型/年份芯片，展开弹窗与站源标签同步",
+                value = config.chipHeightDp,
+                unit = "dp",
+                range = ThemeConfig.CHIP_HEIGHT_RANGE,
+                onValueChange = { value -> ThemeState.update { it.copy(chipHeightDp = value) } },
+                onReset = { ThemeState.update { it.copy(chipHeightDp = 32) } },
+                canReset = config.chipHeightDp != 32,
+            )
+            SettingsStepper(
+                title = "芯片行间距",
+                hint = "0–16 dp · 默认 6 dp · 行高 = 芯片高 + 行间距",
+                value = config.chipRowGapDp,
+                unit = "dp",
+                range = ThemeConfig.CHIP_ROW_GAP_RANGE,
+                onValueChange = { value -> ThemeState.update { it.copy(chipRowGapDp = value) } },
+                onReset = { ThemeState.update { it.copy(chipRowGapDp = 6) } },
+                canReset = config.chipRowGapDp != 6,
+            )
+            SettingsStepper(
+                title = "首页分类项间距",
+                hint = "0–32 dp · 默认 6 dp · 分类栏选项的横向间距",
+                value = config.homeCategorySpacingDp,
+                unit = "dp",
+                range = ThemeConfig.ITEM_SPACING_RANGE,
+                onValueChange = { value -> ThemeState.update { it.copy(homeCategorySpacingDp = value) } },
+                onReset = { ThemeState.update { it.copy(homeCategorySpacingDp = 6) } },
+                canReset = config.homeCategorySpacingDp != 6,
+            )
+            SettingsStepper(
+                title = "筛选项间距",
+                hint = "0–32 dp · 默认 6 dp · 筛选栏每行选项的横向间距",
+                value = config.filterItemSpacingDp,
+                unit = "dp",
+                range = ThemeConfig.ITEM_SPACING_RANGE,
+                onValueChange = { value -> ThemeState.update { it.copy(filterItemSpacingDp = value) } },
+                onReset = { ThemeState.update { it.copy(filterItemSpacingDp = 6) } },
+                canReset = config.filterItemSpacingDp != 6,
+            )
             CategorySpacingPreview(config)
         }
 
@@ -598,17 +592,17 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
                 "明暗度只在壁纸开启时生效，调低更透壁纸、调高更实。" +
                 "无壁纸时弹窗是主题实底，不受此值影响。",
         ) {
-            SettingsBlock(title = "背景明暗度", hint = "0–100%，每步 1%，默认 82%", divider = false) {
-                SettingsStepper(
-                    title = "背景明暗度",
-                    value = (dialogAlpha * 100).toInt(),
-                    unit = "%",
-                    range = 0..100,
-                    onValueChange = { DialogGlassPrefs.set(it / 100f) },
-                    onReset = { DialogGlassPrefs.reset() },
-                    canReset = dialogAlpha != DialogGlassPrefs.DEFAULT_ALPHA,
-                )
-            }
+            SettingsStepper(
+                title = "背景明暗度",
+                hint = "0–100% · 默认 82%",
+                value = (dialogAlpha * 100).toInt(),
+                unit = "%",
+                range = 0..100,
+                onValueChange = { DialogGlassPrefs.set(it / 100f) },
+                onReset = { DialogGlassPrefs.reset() },
+                canReset = dialogAlpha != DialogGlassPrefs.DEFAULT_ALPHA,
+                divider = false,
+            )
         }
         SettingsGroup(
             "玻璃卡片 / 底部导航 / 历史收藏按钮",
@@ -618,39 +612,37 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
                 "历史/收藏按钮是单独一条（管理、清空全部、完成、筛选、搜索、全选、删除与底部操作条），" +
                 "不跟弹窗明暗和玻璃卡片走，有无壁纸都生效。",
         ) {
-            SettingsBlock(title = "玻璃卡片透明度", hint = "0–200%，默认 100%") {
-                SettingsStepper(
-                    title = "玻璃卡片透明度",
-                    value = (cardScale * 100).toInt(),
-                    unit = "%",
-                    range = 0..200,
-                    onValueChange = { UiAlphaPrefs.setCardScale(it / 100f) },
-                    onReset = { UiAlphaPrefs.setCardScale(UiAlphaPrefs.DEFAULT_SCALE) },
-                    canReset = cardScale != UiAlphaPrefs.DEFAULT_SCALE,
-                )
-            }
-            SettingsBlock(title = "底部导航透明度", hint = "0–200%，默认 100%") {
-                SettingsStepper(
-                    title = "底部导航透明度",
-                    value = (navScale * 100).toInt(),
-                    unit = "%",
-                    range = 0..200,
-                    onValueChange = { UiAlphaPrefs.setNavScale(it / 100f) },
-                    onReset = { UiAlphaPrefs.setNavScale(UiAlphaPrefs.DEFAULT_SCALE) },
-                    canReset = navScale != UiAlphaPrefs.DEFAULT_SCALE,
-                )
-            }
-            SettingsBlock(title = "历史/收藏按钮透明度", hint = "0–200%，默认 100%，单独一条", divider = false) {
-                SettingsStepper(
-                    title = "历史/收藏按钮透明度",
-                    value = (buttonScale * 100).toInt(),
-                    unit = "%",
-                    range = 0..200,
-                    onValueChange = { UiAlphaPrefs.setButtonScale(it / 100f) },
-                    onReset = { UiAlphaPrefs.setButtonScale(UiAlphaPrefs.DEFAULT_SCALE) },
-                    canReset = buttonScale != UiAlphaPrefs.DEFAULT_SCALE,
-                )
-            }
+            SettingsStepper(
+                title = "玻璃卡片透明度",
+                hint = "0–200% · 默认 100%",
+                value = (cardScale * 100).toInt(),
+                unit = "%",
+                range = 0..200,
+                onValueChange = { UiAlphaPrefs.setCardScale(it / 100f) },
+                onReset = { UiAlphaPrefs.setCardScale(UiAlphaPrefs.DEFAULT_SCALE) },
+                canReset = cardScale != UiAlphaPrefs.DEFAULT_SCALE,
+            )
+            SettingsStepper(
+                title = "底部导航透明度",
+                hint = "0–200% · 默认 100%",
+                value = (navScale * 100).toInt(),
+                unit = "%",
+                range = 0..200,
+                onValueChange = { UiAlphaPrefs.setNavScale(it / 100f) },
+                onReset = { UiAlphaPrefs.setNavScale(UiAlphaPrefs.DEFAULT_SCALE) },
+                canReset = navScale != UiAlphaPrefs.DEFAULT_SCALE,
+            )
+            SettingsStepper(
+                title = "历史/收藏按钮透明度",
+                hint = "0–200% · 默认 100% · 单独一条",
+                value = (buttonScale * 100).toInt(),
+                unit = "%",
+                range = 0..200,
+                onValueChange = { UiAlphaPrefs.setButtonScale(it / 100f) },
+                onReset = { UiAlphaPrefs.setButtonScale(UiAlphaPrefs.DEFAULT_SCALE) },
+                canReset = buttonScale != UiAlphaPrefs.DEFAULT_SCALE,
+                divider = false,
+            )
         }
         }
 
@@ -1067,15 +1059,15 @@ private fun FontPreviewBlock(
     val scheme = MaterialTheme.colorScheme
     val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
     // 标识框：主色描边+浅底+「预览」小标签，与上方设置选项一眼区分；深浅色都走主题主色
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(AppRadius.Md))
                 .background(scheme.primary.copy(alpha = 0.06f))
                 .border(1.dp, scheme.primary.copy(alpha = 0.35f), RoundedCornerShape(AppRadius.Md))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -1175,7 +1167,7 @@ private fun CornerBadgePreview(config: ThemeConfig) {
 @Composable
 private fun EmptyStatePreview(config: ThemeConfig) {
     FontPreviewBlock("空状态", if (config.emptyStateTemplate) "模板开" else "模板关") {
-        Box(Modifier.fillMaxWidth().heightIn(min = 124.dp).padding(vertical = 4.dp)) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(vertical = 2.dp)) {
             EmptyState(
                 icon = Icons.Rounded.Search,
                 title = "暂无数据",
@@ -1209,7 +1201,7 @@ private fun CategorySpacingPreview(config: ThemeConfig) {
     val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
     FontPreviewBlock(
         "芯片",
-        "高 ${config.chipHeightDp} dp · 行间距 ${config.chipRowGapDp} dp · 列间距 首页 ${config.homeCategorySpacingDp} / 筛选 ${config.filterItemSpacingDp} dp",
+        "高 ${config.chipHeightDp} · 行 ${config.chipRowGapDp} · 列 首页 ${config.homeCategorySpacingDp} / 筛选 ${config.filterItemSpacingDp} dp",
     ) {
         // 真组件预览：两行行高直接相接，行间可见空隙就是行间距设置值
         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {

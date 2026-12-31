@@ -406,6 +406,7 @@ fun WallpaperSettingScreen(
                     range = 0.1f..1.0f,
                     steps = 8,
                     onValueChange = { WallpaperStore.setOpacity(it) },
+                    divider = true,
                 )
                 SettingsSlider(
                     title = "模糊程度",
@@ -414,6 +415,7 @@ fun WallpaperSettingScreen(
                     range = 0f..30f,
                     steps = 29,
                     onValueChange = { WallpaperStore.setBlur(it) },
+                    divider = true,
                 )
                 SettingsSlider(
                     title = "深色遮罩",

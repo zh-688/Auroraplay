@@ -112,6 +112,7 @@ fun SubtitleSettingScreen(onBack: () -> Unit) {
                     steps = 59,
                     onValueChange = { SubtitlePrefs.setSize(it.roundToInt(), persist = false) },
                     onValueChangeFinished = { SubtitlePrefs.setSize(SubtitlePrefs.size) },
+                    divider = true,
                 )
                 SettingsSlider(
                     title = "字幕上移",

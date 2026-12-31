@@ -356,7 +356,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                 checked = diskCache.value,
                 onCheckedChange = diskCache::set,
             )
-            SettingsBlock(title = "缓冲", hint = "起播、重缓冲、向前缓冲、已播保留、内存上限自己调，下次起播生效", divider = false) {
+            SettingsBlock(divider = false) {
                 SettingsSlider(
                     title = "起播缓冲",
                     valueLabel = formatBufferSeconds(bufferStart.value),
@@ -364,6 +364,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                     onValueChange = { bufferStart.set((it / 500).toInt() * 500) },
                     range = 500f..5_000f,
                     steps = 8,
+                    divider = true,
                 )
                 SettingsSlider(
                     title = "重缓冲",
@@ -372,6 +373,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                     onValueChange = { bufferRebuffer.set((it / 500).toInt() * 500) },
                     range = 500f..10_000f,
                     steps = 18,
+                    divider = true,
                 )
                 SettingsBlock(
                     title = "向前缓冲",
@@ -474,6 +476,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                     },
                     range = 0f..BufferMemoryTiers.lastIndex.toFloat(),
                     steps = BufferMemoryTiers.size - 2,
+                    divider = true,
                 )
                 if (bufferMemory.value > 0) {
                     SettingsBlock(

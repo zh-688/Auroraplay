@@ -12,7 +12,6 @@ import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 
-import com.github.tvbox.osc.mobile.ui.theme.AppDividerAlpha
 
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.layout.layoutId
@@ -43,6 +42,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -90,6 +91,7 @@ import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import com.github.tvbox.osc.mobile.ui.adaptive.readableWidth
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
+import com.github.tvbox.osc.mobile.ui.theme.withTabularNumbers
 import com.github.tvbox.osc.mobile.ui.wallpaper.LocalWallpaperBaseScheme
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperCardBorder
 import kotlin.math.roundToInt
@@ -415,9 +417,9 @@ fun SettingsGroupTitle(
         modifier
             .layoutId(KeepWithNext)
             .fillMaxWidth()
-            // 间距节奏：组间/标题到组名 14dp（10 + 行内居中约 4），组名到卡片 8dp（4 + 约 4）
-            .padding(start = 4.dp, end = 2.dp, top = 10.dp, bottom = 4.dp)
-            .heightIn(min = 24.dp),
+            // 间距节奏：组名上方留白分开上一组，组名贴紧自己的卡片（标题与内容同组一眼可辨）
+            .padding(start = 4.dp, end = 2.dp, top = 14.dp, bottom = 5.dp)
+            .heightIn(min = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -483,7 +485,13 @@ fun SettingsSurface(
             .background(scheme.surfaceContainer)
             .border(
                 com.github.tvbox.osc.mobile.ui.theme.AppStroke,
-                if (selected) accent else settingsBorder(),
+                // 实底上也给一圈淡描边：卡片与页面底色接近时（浅色白卡/深色灰卡）边界仍清楚，
+                // 不靠加深分隔线硬分；壁纸上用壁纸描边，选中用强调色
+                when {
+                    selected -> accent
+                    settingsOnWallpaper() -> settingsBorder()
+                    else -> scheme.outlineVariant.copy(alpha = 0.45f)
+                },
                 shape,
             )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
@@ -508,7 +516,8 @@ fun SettingsFootnote(text: String) {
 fun SettingsDivider(inset: Boolean = true, start: androidx.compose.ui.unit.Dp = 16.dp) {
     HorizontalDivider(
         thickness = AppStroke,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppDividerAlpha),
+        // onSurface 叠色：浅色/深色/壁纸上对比一致；旧 outlineVariant*0.38 在白卡上几乎看不见，项与项糊在一起
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f),
         modifier = Modifier.padding(start = if (inset) start else 0.dp),
     )
 }
@@ -567,14 +576,14 @@ fun SettingsRow(
         Box(
             Modifier
                 .weight(1f)
-                .heightIn(min = if (subtitle.isNullOrBlank()) 50.dp else 58.dp),
+                .heightIn(min = if (subtitle.isNullOrBlank()) 48.dp else 54.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             Row(
                 Modifier
                     .fillMaxWidth()
                     .alpha(if (enabled) 1f else 0.45f)
-                    .padding(end = 12.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(end = 12.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f).padding(end = 8.dp)) {
@@ -623,7 +632,7 @@ fun SettingsRow(
             if (divider) {
                 HorizontalDivider(
                     thickness = AppStroke,
-                    color = scheme.outlineVariant.copy(alpha = AppDividerAlpha),
+                    color = scheme.onSurface.copy(alpha = 0.09f),
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
@@ -693,17 +702,18 @@ fun SettingsBlock(
         Column(
             Modifier.fillMaxWidth().padding(
                 horizontal = if (horizontalInset) 16.dp else 0.dp,
-                vertical = 12.dp,
+                vertical = 10.dp,
             ),
         ) {
             if (title != null) {
-                Text(title, fontSize = AppType.Title, fontWeight = FontWeight.Medium, color = scheme.onSurface)
+                // 块标题比行标题小一档加粗：同卡内多个块靠标题分段，不与页面/行标题抢层级
+                Text(title, fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
             }
             if (hint != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(hint, fontSize = AppType.BodySmall, lineHeight = 16.sp, color = scheme.onSurfaceVariant)
             }
-            if (title != null || hint != null) Spacer(Modifier.height(8.dp))
+            if (title != null || hint != null) Spacer(Modifier.height(6.dp))
             content()
         }
         if (divider) SettingsDivider()
@@ -712,7 +722,114 @@ fun SettingsBlock(
 
 // ---------------------------------------------------------------- 控件
 
-/** 整数微调：滑条快速定位，加减按钮每次只改变一个单位。 */
+/** 数值胶囊：滑杆类统一的当前值样式（强调色浅底 + 等宽数字，拖动时数字不跳宽） */
+@Composable
+internal fun SettingsValuePill(label: String) {
+    val accent = settingsAccent()
+    Text(
+        label,
+        style = androidx.compose.ui.text.TextStyle(
+            fontSize = AppType.BodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = accent,
+        ).withTabularNumbers(),
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(AppRadius.Pill))
+            .background(accent.copy(alpha = 0.12f))
+            .padding(horizontal = 9.dp, vertical = 3.dp),
+    )
+}
+
+/** 恢复默认小圆钮：与导航设置 NavRange 同一样式，不再每项占一行「恢复默认」文字 */
+@Composable
+internal fun SettingsResetButton(title: String, enabled: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(36.dp),
+        colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(
+            contentColor = scheme.onSurfaceVariant.copy(alpha = 0.75f),
+            disabledContentColor = scheme.onSurfaceVariant.copy(alpha = 0.22f),
+        ),
+    ) {
+        Icon(
+            Icons.Rounded.RestartAlt,
+            contentDescription = "恢复默认：$title",
+            modifier = Modifier.size(AppIcon.Sm),
+        )
+    }
+}
+
+/**
+ * 设置滑杆统一轨道：所有滑杆页共用这一处（步进滑杆 / 普通滑杆 / 导航 NavRange）。
+ * 不画刻度点——步数多时一排点把轨道糊成麻点，数值看右侧胶囊、单步靠 − / +；
+ * 轨道/拇指走强调色，未走部分用 onSurface 淡叠色，深浅/壁纸上都看得见。
+ * 高度 38dp：比默认 48 紧凑，拇指竖条不被裁，拖动热区仍够手指。
+ */
+@Composable
+internal fun SettingsSliderTrack(
+    title: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    range: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
+    onValueChangeFinished: (() -> Unit)? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val accent = settingsAccent()
+    Slider(
+        value = value.coerceIn(range.start, range.endInclusive),
+        onValueChange = onValueChange,
+        valueRange = range,
+        steps = steps,
+        onValueChangeFinished = onValueChangeFinished,
+        colors = SliderDefaults.colors(
+            thumbColor = accent,
+            activeTrackColor = accent,
+            inactiveTrackColor = scheme.onSurface.copy(alpha = 0.12f),
+            activeTickColor = Color.Transparent,
+            inactiveTickColor = Color.Transparent,
+        ),
+        modifier = modifier.height(38.dp).semantics { contentDescription = title },
+    )
+}
+
+/** − / + 单步圆钮：淡底围圈，与选项胶囊同一视觉语言 */
+@Composable
+private fun SettingsStepButton(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(36.dp)) {
+        Box(
+            Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(settingsIdleFill())
+                .border(
+                    AppStroke,
+                    if (settingsOnWallpaper()) settingsBorder() else scheme.outlineVariant.copy(alpha = 0.45f),
+                    CircleShape,
+                )
+                .alpha(if (enabled) 1f else 0.35f),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = description, tint = scheme.onSurface, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/**
+ * 整数微调块：标题 + 数值胶囊 + 恢复钮一行，说明紧贴标题下，滑杆一行。
+ * 一项约 104–120dp（旧版标题/说明/数值/滑杆四层约 170dp），一屏能看全一组。
+ * [divider] 画块下分隔线，组内最后一项传 false。
+ */
 @Composable
 fun SettingsStepper(
     title: String,
@@ -722,49 +839,71 @@ fun SettingsStepper(
     onValueChange: (Int) -> Unit,
     onReset: () -> Unit,
     canReset: Boolean,
+    hint: String? = null,
+    divider: Boolean = true,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
     Column(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "$value $unit",
-                fontSize = AppType.Title,
-                fontWeight = FontWeight.SemiBold,
-                color = settingsAccent(),
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onReset, enabled = canReset) { Text("恢复默认") }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
-                enabled = value > range.first,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onValueChange((value - 1).coerceIn(range))
-                },
-            ) {
-                Icon(Icons.Rounded.Remove, contentDescription = "$title 减少 1 $unit")
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title,
+                    fontSize = AppType.Body,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                SettingsValuePill("$value $unit")
+                SettingsResetButton(title = title, enabled = canReset, onClick = onReset)
             }
-            Slider(
-                value = value.toFloat(),
-                onValueChange = { next ->
-                    val rounded = next.roundToInt().coerceIn(range)
-                    if (rounded != value) onValueChange(rounded)
-                },
-                valueRange = range.first.toFloat()..range.last.toFloat(),
-                steps = (range.last - range.first - 1).coerceAtLeast(0),
-                modifier = Modifier.weight(1f).semantics { contentDescription = title },
-            )
-            IconButton(
-                enabled = value < range.last,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onValueChange((value + 1).coerceIn(range))
-                },
+            if (hint != null) {
+                Text(
+                    hint,
+                    fontSize = AppType.BodySmall,
+                    lineHeight = 16.sp,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 1.dp, end = 36.dp),
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 2.dp),
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = "$title 增加 1 $unit")
+                SettingsStepButton(
+                    icon = Icons.Rounded.Remove,
+                    description = "$title 减少 1 $unit",
+                    enabled = value > range.first,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onValueChange((value - 1).coerceIn(range))
+                    },
+                )
+                SettingsSliderTrack(
+                    title = title,
+                    value = value.toFloat(),
+                    onValueChange = { next ->
+                        val rounded = next.roundToInt().coerceIn(range)
+                        if (rounded != value) onValueChange(rounded)
+                    },
+                    range = range.first.toFloat()..range.last.toFloat(),
+                    steps = (range.last - range.first - 1).coerceAtLeast(0),
+                    modifier = Modifier.weight(1f),
+                )
+                SettingsStepButton(
+                    icon = Icons.Rounded.Add,
+                    description = "$title 增加 1 $unit",
+                    enabled = value < range.last,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onValueChange((value + 1).coerceIn(range))
+                    },
+                )
             }
         }
+        if (divider) SettingsDivider()
     }
 }
 
@@ -816,16 +955,21 @@ fun SettingsChip(
     val shape = RoundedCornerShape(AppRadius.Pill)
     Row(
         modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = 40.dp)
             .clip(shape)
             .background(if (selected) accent.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else settingsIdleFill())
             .border(
-                com.github.tvbox.osc.mobile.ui.theme.AppStroke,
-                if (selected) accent else settingsBorder(),
+                // 每个选项都围一圈：选中粗亮强调色，未选中淡描边（实底上也不能只剩一块灰底）
+                if (selected) 1.5.dp else com.github.tvbox.osc.mobile.ui.theme.AppStroke,
+                when {
+                    selected -> accent
+                    settingsOnWallpaper() -> settingsBorder()
+                    else -> scheme.outlineVariant.copy(alpha = 0.55f)
+                },
                 shape,
             )
             .pressClickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -848,7 +992,10 @@ fun SettingsChip(
     }
 }
 
-/** 滑条：标题 + 右侧数值 */
+/**
+ * 滑条：标题 + 数值胶囊一行，说明（可选）紧贴其下，轨道与步进滑杆同一套。
+ * [divider] 用于同块内多条滑杆之间分隔，最后一项不传。
+ */
 @Composable
 fun SettingsSlider(
     title: String,
@@ -859,33 +1006,44 @@ fun SettingsSlider(
     range: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
     onValueChangeFinished: (() -> Unit)? = null,
+    hint: String? = null,
+    divider: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontSize = AppType.Body, fontWeight = FontWeight.Medium, color = scheme.onSurface, modifier = Modifier.weight(1f))
-            Text(
-                valueLabel,
-                fontSize = AppType.BodySmall,
-                fontWeight = FontWeight.SemiBold,
-                color = settingsAccent(),
+    Column(modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title,
+                    fontSize = AppType.Body,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                SettingsValuePill(valueLabel)
+            }
+            if (hint != null) {
+                Text(
+                    hint,
+                    fontSize = AppType.BodySmall,
+                    lineHeight = 16.sp,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 1.dp),
+                )
+            }
+            SettingsSliderTrack(
+                title = title,
+                value = value,
+                onValueChange = onValueChange,
+                range = range,
+                steps = steps,
+                onValueChangeFinished = onValueChangeFinished,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onValueChange,
-            valueRange = range,
-            steps = steps,
-            onValueChangeFinished = onValueChangeFinished,
-            colors = SliderDefaults.colors(
-                thumbColor = settingsAccent(),
-                activeTrackColor = settingsAccent(),
-                inactiveTrackColor = scheme.onSurface.copy(alpha = 0.10f),
-                activeTickColor = Color.Transparent,
-                inactiveTickColor = settingsAccent().copy(alpha = 0.35f),
-            ),
-            modifier = Modifier.height(44.dp),
-        )
+        if (divider) SettingsDivider(inset = false)
     }
 }
 

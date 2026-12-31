@@ -89,9 +89,11 @@ internal fun NavRange(
     }
     SettingsBlock(divider = divider) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, fontSize = AppType.Title, color = scheme.onSurface, modifier = Modifier.weight(1f))
-            TextButton(onClick = { editing = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                modifier = Modifier.semantics { contentDescription = "精确输入" + title }) {
+            Text(title, fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = scheme.onSurface, modifier = Modifier.weight(1f))
+            TextButton(onClick = { editing = true }, contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp),
+                modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(AppRadius.Pill))
+                    .background(settingsAccent().copy(alpha = 0.12f))
+                    .semantics { contentDescription = "精确输入" + title }) {
                 Text(formatted, color = settingsAccent(), fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold)
             }
             IconButton(onClick = { onChange(default); ThemeState.persistNavigation() },
@@ -99,20 +101,21 @@ internal fun NavRange(
                 colors = IconButtonDefaults.iconButtonColors(
                     contentColor = scheme.onSurfaceVariant.copy(alpha = .65f),
                     disabledContentColor = scheme.onSurfaceVariant.copy(alpha = .22f),
-                ), modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Rounded.RestartAlt, contentDescription = "恢复" + title, modifier = Modifier.size(AppIcon.Sm))
+                ), modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Rounded.RestartAlt, contentDescription = "恢复默认：" + title, modifier = Modifier.size(AppIcon.Sm))
             }
         }
         if (hint != null) {
             Text(hint, fontSize = AppType.BodySmall, lineHeight = 16.sp, color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 2.dp))
+                modifier = Modifier.padding(top = 1.dp, end = 36.dp))
         }
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
+        SettingsSliderTrack(
+            title = title,
+            value = value,
             onValueChange = { onChange(if (integer) it.roundToInt().toFloat() else it) },
             onValueChangeFinished = { ThemeState.persistNavigation() },
-            valueRange = range,
-            modifier = Modifier.semantics { contentDescription = title }
+            range = range,
+            modifier = Modifier.fillMaxWidth()
                 .testTag(when (title) {
                     "折射强度" -> "navGlass-refraction"
                     "通透度" -> "navGlass-transmission"
