@@ -110,6 +110,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.LocalWallpaperBaseScheme
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBorder
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassFg
@@ -657,7 +658,7 @@ private fun ResultGridCard(
                 .fillMaxWidth()
                 .aspectRatio(0.75f)
                 .clip(themedShape(AppRadius.Sm))
-                .background(scheme.surfaceVariant),
+                .background(LocalWallpaperBaseScheme.current?.surfaceVariant ?: scheme.surfaceVariant),
         ) {
             if (item.pic.isNotEmpty()) {
                 AsyncImage(
@@ -766,7 +767,7 @@ private fun ResultListCard(
                 Modifier
                     .size(width = 76.dp, height = 102.dp)
                     .clip(RoundedCornerShape(AppRadius.Sm))
-                    .background(scheme.surfaceVariant),
+                    .background(LocalWallpaperBaseScheme.current?.surfaceVariant ?: scheme.surfaceVariant),
             ) {
                 if (item.pic.isNotEmpty()) {
                     AsyncImage(

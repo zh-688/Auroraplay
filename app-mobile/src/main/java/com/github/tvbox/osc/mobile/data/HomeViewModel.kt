@@ -176,7 +176,7 @@ class HomeViewModel : ViewModel() {
     private var sortsValidatedAt = 0L
 
     init {
-        // 界面挂载时已经在后台预读了快照：读好了就在 ViewModel 创建时直接铺上，首帧就是上次的首页
+        // Application 阶段已在后台预读快照：读好了就在 ViewModel 创建时直接铺上，首帧就是上次的首页
         if (CachePrefs.homeInstant) {
             val apiUrl = Prefs.get(PrefsConfig.API_URL, "")
             HomeSnapshotStore.prefetchedNow(apiUrl)?.let { snapshot ->
@@ -915,7 +915,7 @@ class HomeViewModel : ViewModel() {
         if (apiUrl.isBlank()) return
         // ViewModel 创建时已经铺上预读的快照了，不用再读
         if (shownSnapshot == snapshotIdOf(apiUrl, _state.value.sourceKey) && _state.value.phase == LoadPhase.Ready) return
-        // 界面挂载时已经开始预读，这里只是等它读完（没有预读才现读）
+        // Application 阶段已经开始预读，这里只是等它读完（没有预读才现读）
         val snapshot = withContext(Dispatchers.IO) { runCatching { HomeSnapshotStore.takePrefetched(apiUrl) }.getOrNull() } ?: return
         if (apiUrl != Prefs.get(PrefsConfig.API_URL, "")) return
         applySnapshot(snapshot, emptyList())
@@ -942,11 +942,14 @@ class HomeViewModel : ViewModel() {
         val classes = classesOf()
         if (classes.isEmpty()) return false
         val first = classes.first().id
-        // toVodItem 用 state 里的站源给条目兜底，先把站源换过来
-        _state.update { it.copy(sourceKey = snapshot.sourceKey, selectedTypeId = first) }
         val firstFeed = staleFeeds[cacheKeyOf(first, emptyMap())]
-        val items = (if (first == RECOMMEND_TYPE_ID) recommend else firstFeed?.videos.orEmpty()).map { it.toVodItem(_state.value.sourceKey) }
-        val recommendItems = recommend.map { it.toVodItem(_state.value.sourceKey) }
+        // 条目兜底站源直接传快照的，不先写一版 state 再改：快照落屏只发
+        // 一次状态（分类/列表/比例/筛选同帧到位），网格不会先按旧比例
+        // 排一帧、再因 sourceStyle 变化整格重挂、封面重请求。
+        val items = (if (first == RECOMMEND_TYPE_ID) recommend else firstFeed?.videos.orEmpty())
+            .map { it.toVodItem(snapshot.sourceKey) }
+        val recommendItems = recommend.map { it.toVodItem(snapshot.sourceKey) }
+        val firstSort = sortDataList.firstOrNull { it.id == first }
         _state.update {
             it.copy(
                 phase = LoadPhase.Ready,
@@ -961,8 +964,9 @@ class HomeViewModel : ViewModel() {
                 classes = classes,
                 selectedTypeId = first,
                 canGoBack = false,
-                filters = emptyList(),
-                selectedFilters = emptyMap(),
+                sourceStyle = listStyle(items, first),
+                filters = filterGroupsOf(firstSort),
+                selectedFilters = selectedFiltersOf(firstSort),
                 showFilters = showFiltersOf(snapshot.sourceKey),
                 items = items,
                 recommend = recommendItems,
@@ -975,8 +979,6 @@ class HomeViewModel : ViewModel() {
                 fromSnapshot = true,
             )
         }
-        _state.update { it.copy(sourceStyle = listStyle(items)) }
-        applyFilters(first)
         shownSnapshot = snapshotIdOf(snapshot.apiUrl, snapshot.sourceKey)
         shownSnapshotSavedAt = snapshot.savedAt
         shownSnapshotFingerprint = snapshot.sourceFingerprint
@@ -1469,11 +1471,12 @@ class HomeViewModel : ViewModel() {
         return parseSourceStyle(raw) ?: items.firstOrNull { it.style != null }?.style
     }
 
-    /** 当前层的样式按三级取：首条目 style → 站源 style → 分类 style；不吃上一层文件夹的样式 */
-    private fun listStyle(items: List<VodItem>): VodStyle? =
+    /** 当前层的样式按三级取：首条目 style → 站源 style → 分类 style；不吃上一层文件夹的样式。
+     *  [typeId] 缺省读当前选中分类；快照落屏时新分类还没写进 state，显式传。 */
+    private fun listStyle(items: List<VodItem>, typeId: String = _state.value.selectedTypeId): VodStyle? =
         items.firstOrNull()?.style
             ?: declaredStyle
-            ?: categoryStyle(_state.value.selectedTypeId, items)
+            ?: categoryStyle(typeId, items)
 
     private fun showFiltersKey(sourceKey: String) = PrefsKeys.showFilters(sourceKey)
 

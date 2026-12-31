@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import com.github.tvbox.osc.mobile.ui.wallpaper.LocalWallpaperBaseScheme
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBrush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -60,7 +61,7 @@ private val LIST_IMAGE_WIDTH = 88.dp
 private val LIST_IMAGE_HEIGHT = 110.dp
 
 /**
- * 图片：静态占位图标垫底，封面好了直接盖上（自带 180ms 淡入）。
+ * 图片：实底静态占位图标垫底，封面好了直接盖上（淡入随动效总闸，关=直接出现）。
  * 不用 SubcomposeAsyncImage + 每卡转圈：快速滚动时每张新卡都要多一层子组合，
  * 转圈还是每卡一个无限动画；静态占位零动画、零子组合，滚动只剩解码本身。
  * 加载失败/为空同样停在占位图标上，不再单独区分破图图标。
@@ -72,8 +73,17 @@ fun VodImage(
     contentScale: ContentScale = ContentScale.Crop,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // 占位底取原主题实色：壁纸激活时 colorScheme 的 surface 系被改成
+    // 全透明（卡片浮在壁纸上），占位若跟着透明，海报解码完之前整张卡
+    // 透出的是模糊壁纸，看着就是「模糊卡一下才出海报」。实底占位与
+    // 无壁纸时一致，海报好了直接盖上。
+    val placeholderBg = LocalWallpaperBaseScheme.current?.surfaceVariant
+        ?: scheme.surfaceVariant
     val placeholder: @Composable () -> Unit = {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxSize().background(placeholderBg),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
                 Icons.Rounded.Movie,
                 contentDescription = null,

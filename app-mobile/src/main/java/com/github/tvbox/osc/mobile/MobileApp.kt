@@ -9,9 +9,12 @@ import coil3.memoryCacheMaxSizePercentWhileInBackground
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.mobile.bootstrap.RestoreRestartActivity
+import com.github.tvbox.osc.mobile.cache.CachePrefs
+import com.github.tvbox.osc.mobile.data.HomeSnapshotStore
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
 import com.github.tvbox.osc.mobile.ui.theme.applyAppNightMode
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.Settings
 import okio.Path.Companion.toPath
 
@@ -32,6 +35,17 @@ class MobileApp : App() {
         // 应用内深浅选择同步系统 per-app night mode：开屏/Toast/原生弹窗
         // 不再跟手机系统深浅走，选浅色全浅色、选深色全深色、跟随系统才跟系统。
         applyAppNightMode(this, ThemeState.config.value.mode)
+        // 首页快照预读放在 Prefs 就绪的第一刻：后面还有 OkHttp/本地服务/
+        // 数据库/界面挂载一串初始化，开屏这段时间正好让后台线程把快照
+        // 文件读完解好，HomeViewModel 创建时直接铺上、首帧就是上次的
+        // 首页。此前在 mountUi 里 setContent 前一刻才启动预读，线程刚起
+        // 首帧就到了，prefetchedNow 多半还没读完，首帧先出加载态、快照
+        // 随后整屏换上网格，开屏到主页多一次跳变。
+        runCatching {
+            if (CachePrefs.homeInstant) {
+                HomeSnapshotStore.prefetchLatest(Prefs.get(PrefsConfig.API_URL, ""))
+            }
+        }
     }
 
     override fun onClientCreate() {

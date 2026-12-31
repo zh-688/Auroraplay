@@ -30,6 +30,9 @@ import com.github.tvbox.osc.base.MediaInfoProvider
 import com.github.tvbox.osc.mobile.security.ReleaseIntegrity
 import com.github.tvbox.osc.mobile.ui.KoreplayApp
 import com.github.tvbox.osc.mobile.ui.player.PipController
+import androidx.compose.ui.graphics.toArgb
+import com.github.tvbox.osc.mobile.ui.theme.Canvas
+import com.github.tvbox.osc.mobile.ui.theme.NightCanvas
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
 import com.github.tvbox.osc.mobile.ui.theme.fontFactor
 import com.github.tvbox.osc.mobile.ui.theme.ThemeMode
@@ -176,7 +179,23 @@ open class MainActivity : ComponentActivity(), MediaInfoProvider {
             isAppearanceLightStatusBars = !darkBars
             isAppearanceLightNavigationBars = !darkBars
         }
+        // 窗口底色换成主页画布色：开屏的象牙/暖棕只留在开屏本身，退出后
+        // 首帧边缘、状态栏/导航栏区域和壁纸未到时露出的都是主页底色，
+        // 不再有一帧暖色边框跟冷调主页打架。
+        window.setBackgroundDrawable(
+            android.graphics.drawable.ColorDrawable(
+                (if (darkBars) NightCanvas else Canvas).toArgb(),
+            ),
+        )
         super.onCreate(savedInstanceState)
+        // 开屏退出接管：静态开屏本就无动画、动效默认也关，但系统/厂商的
+        // 默认退出动画（图标缩放/淡出）不受应用动效开关控制，开屏到主页
+        // 会多一段跟主页首帧叠着播的动画，看着不顺。接管后第一帧就绪
+        // 立刻移除开屏，直接落到主页。minSdk 35 平台 API 恒有；卓易通等
+        // 容器不支持时 runCatching 退回系统默认退出。
+        runCatching {
+            splashScreen.setOnExitAnimationListener { provider -> provider.remove() }
+        }
         ReleaseIntegrity.startupFailure?.let {
             showStartupFailure(it)
             return
@@ -220,14 +239,8 @@ open class MainActivity : ComponentActivity(), MediaInfoProvider {
 
     private fun mountUi() {
         PipController.attach(this)
-        // 冷启动：首页快照趁 Compose 首帧之前在后台读好
-        runCatching {
-            if (com.github.tvbox.osc.mobile.cache.CachePrefs.homeInstant) {
-                com.github.tvbox.osc.mobile.data.HomeSnapshotStore.prefetchLatest(
-                    com.github.tvbox.osc.util.Prefs.get(com.github.tvbox.osc.util.PrefsConfig.API_URL, ""),
-                )
-            }
-        }
+        // 首页快照预读已提前到 MobileApp.onPreferencesReady（Prefs 就绪
+        // 第一刻），开屏期间读完，这里不再重复启动。
         setContent { KoreplayApp(onDecline = { finishFromUserBack() }) }
     }
 

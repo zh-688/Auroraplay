@@ -52,7 +52,7 @@ internal object HomeSnapshotStore {
 
     fun dir(): File = KpCacheDirs.home(App.getInstance())
 
-    /** 冷启动预读：界面挂载时就在后台读好，首页第一帧直接用上，不再先出骨架屏 */
+    /** 冷启动预读：Application 阶段就在后台读好，首页第一帧直接用上，不再先出骨架屏 */
     private class Prefetch(val apiUrl: String, val result: java.util.concurrent.FutureTask<Snapshot?>)
     @Volatile private var prefetch: Prefetch? = null
 

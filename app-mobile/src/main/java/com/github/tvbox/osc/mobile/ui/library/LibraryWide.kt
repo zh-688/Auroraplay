@@ -141,6 +141,7 @@ import com.github.tvbox.osc.mobile.ui.settings.SettingsFormDialog
 import com.github.tvbox.osc.mobile.ui.settings.SettingsTint
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
+import com.github.tvbox.osc.mobile.ui.wallpaper.LocalWallpaperBaseScheme
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
 import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperGlassBorder
@@ -2370,7 +2371,7 @@ private fun ProgressBar(ratio: Float, color: Color, height: Dp, track: Color = M
 @Composable
 private fun PosterImage(pic: String?, name: String?, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Box(modifier.background(scheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+    Box(modifier.background(LocalWallpaperBaseScheme.current?.surfaceContainerHigh ?: scheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
         if (!pic.isNullOrBlank()) {
             AsyncImage(
                 model = rememberPicModel(pic),
