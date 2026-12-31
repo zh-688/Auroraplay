@@ -60,7 +60,7 @@ import java.util.concurrent.TimeUnit
 /** 弹幕的二级页：枢纽页只放分组入口，细项都在各自页面里（同播放设置） */
 private enum class DanmakuSection { Hub, Style, Effects, Display, Service }
 
-/** 设置 → 弹幕：枢纽（外观 / 播放与提示 / 服务）+ 二级页；原播放设置里的弹幕提示、逐帧引擎、集号匹配一并收进来，不再两处重复 */
+/** 设置 → 弹幕：枢纽（外观 / 播放与提示 / 服务）+ 二级页；原播放设置里的弹幕提示、集号匹配一并收进来，不再两处重复 */
 @Composable
 fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit = {}) {
     val state = rememberDanmakuStyleState()
@@ -69,7 +69,6 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
     // 枢纽页滚动位置上提到这一层：进二级页再返回不回顶部（同播放设置）
     val hubScrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     var danmakuToast by remember { mutableStateOf(com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.danmakuToast) }
-    var frameDanmaku by remember { mutableStateOf(DanmuHelper.useFrameEngine()) }
     var danmakuOn by remember { mutableStateOf(DanmuHelper.isOpen()) }
     var showResetHub by remember { mutableStateOf(false) }
     var showResetStyle by remember { mutableStateOf(false) }
@@ -141,15 +140,6 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
                     onCheckedChange = {
                         danmakuToast = it
                         com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.danmakuToast = it
-                    },
-                )
-                SettingsSwitchRow(
-                    title = "逐帧弹幕引擎",
-                    subtitle = "跟随屏幕刷新逐帧绘制，高刷屏更顺滑；关闭改用旧引擎，下次打开播放器生效",
-                    checked = frameDanmaku,
-                    onCheckedChange = {
-                        frameDanmaku = it
-                        DanmuHelper.setFrameEngine(it)
                     },
                 )
                 SettingsRow(

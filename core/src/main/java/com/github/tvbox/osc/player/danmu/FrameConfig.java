@@ -9,7 +9,7 @@ import com.github.tvbox.osc.util.DanmuHelper;
  */
 final class FrameConfig {
     final int maxLines;
-    /** 滚动时长系数，越大越慢（与旧引擎的 scrollSpeedFactor 同义） */
+    /** 滚动时长系数，越大越慢 */
     final float speedFactor;
     final int alpha;
     final float sizeScale;
@@ -41,7 +41,7 @@ final class FrameConfig {
         return new FrameConfig(maxLines, speed, alpha, scale, stroke, margin, DanmuStyle.current());
     }
 
-    /** 描边或阴影在文字右侧多占的宽度，和旧引擎的 getStrokeWidth 一致 */
+    /** 描边或阴影在文字右侧多占的宽度 */
     float strokeExtra() {
         if (strokeWidth <= 0) return 0f;
         return strokeStyle == DanmuStyle.STROKE_SHADOW ? strokeWidth + 1.5f : strokeWidth;

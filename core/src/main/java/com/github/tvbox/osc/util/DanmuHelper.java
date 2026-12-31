@@ -17,15 +17,6 @@ public class DanmuHelper {
         Prefs.put(Settings.DANMU_OPEN, open);
     }
 
-    /** 逐帧渲染引擎（跟随屏幕刷新）；关掉则用旧的 DFM 引擎。下次打开播放器生效 */
-    public static boolean useFrameEngine() {
-        return Prefs.get(Settings.DANMU_ENGINE) == 0;
-    }
-
-    public static void setFrameEngine(boolean frame) {
-        Prefs.put(Settings.DANMU_ENGINE, frame ? 0 : 1);
-    }
-
     public static int getMaxLine() {
         return Prefs.get(Settings.DANMU_MAX_LINE);
     }

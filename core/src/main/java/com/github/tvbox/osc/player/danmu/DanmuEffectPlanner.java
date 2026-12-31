@@ -1,7 +1,5 @@
 package com.github.tvbox.osc.player.danmu;
 
-import master.flame.danmaku.danmaku.model.BaseDanmaku;
-
 /**
  * 按条数决定哪一条弹幕带皮肤：每 step 条普通滚动弹幕挑出一条，比例和弹幕密度同步，
  * 不按时间计时，弹幕稀的时候不会凭空多出特效。种子只取 index + 文本，重载/拖动进度后结果不变。
@@ -16,13 +14,7 @@ public final class DanmuEffectPlanner {
         return DanmuStyle.current().effectEnabled;
     }
 
-    static DanmuEffect decide(BaseDanmaku danmaku) {
-        if (danmaku == null) return null;
-        return decide(danmaku.getType() == BaseDanmaku.TYPE_SCROLL_RL, danmaku.lines != null,
-                danmaku.index, danmaku.text);
-    }
-
-    /** 不依赖弹幕引擎的入口：只有单行、从右往左滚的弹幕才带皮肤 */
+    /** 只有单行、从右往左滚的弹幕才带皮肤 */
     static DanmuEffect decide(boolean scrollRightToLeft, boolean multiLine, int index, CharSequence text) {
         return decide(scrollRightToLeft, multiLine, index, text, DanmuStyle.current());
     }

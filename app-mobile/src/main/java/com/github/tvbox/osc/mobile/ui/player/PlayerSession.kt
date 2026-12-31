@@ -37,8 +37,6 @@ import com.github.tvbox.osc.mobile.data.playback.MobilePlayResolver
 import com.github.tvbox.osc.player.ExoPlayer
 import com.github.tvbox.osc.player.MyVideoView
 import com.github.tvbox.osc.player.TrackInfoBean
-import com.github.tvbox.osc.player.danmu.DanmuController
-import com.github.tvbox.osc.player.danmu.DanmuLoadController
 import com.github.tvbox.osc.player.danmu.FrameDanmakuView
 import com.github.tvbox.osc.player.danmu.FrameDanmuController
 import com.github.tvbox.osc.player.danmu.DanmuStateListener
@@ -95,10 +93,8 @@ class PlayerSession(context: Context) {
 
     val videoView = MyVideoView(context)
 
-    /** 弹幕渲染引擎按设置挑：逐帧引擎跟随屏幕刷新，旧引擎保留作对照和回退 */
-    private val frameDanmaku = DanmuHelper.useFrameEngine()
-    private val danmakuView: android.view.View =
-        if (frameDanmaku) FrameDanmakuView(context) else MobileDanmakuView(context)
+    /** 弹幕层：逐帧引擎跟随屏幕刷新绘制 */
+    private val danmakuView = FrameDanmakuView(context)
     private val subtitleView = SimpleSubtitleView(context)
     /** 副字幕：第二层外挂文本渲染，与主字幕同屏；内挂轨只有一条解码通道，不能作副字幕 */
     private val secondarySubtitleView = SimpleSubtitleView(context)
@@ -135,7 +131,7 @@ class PlayerSession(context: Context) {
         xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.ManualVideoTrackDescriptor? = null
     private var subtitleColorValue = android.graphics.Color.WHITE
     private var boundSubtitlePlayer: Any? = null
-    private var danmuController: DanmuController? = null
+    private var danmuController: FrameDanmuController? = null
 
     /** WS 实时弹幕：弹幕地址为 ws:// 时起连接，逐条推入弹幕层 */
     private var wsDanmaku: WsDanmakuService? = null
@@ -475,14 +471,10 @@ class PlayerSession(context: Context) {
         applySubtitleColor(subtitleColor)
         applySubtitleStroke()
         val danmuListener = DanmuStateListener { has -> hasDanmaku = has }
-        danmuController = if (danmakuView is FrameDanmakuView) {
-            danmakuView.setStatsEnabled(
-                (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-            )
-            FrameDanmuController(videoView, danmuListener, danmakuView)
-        } else {
-            DanmuLoadController(videoView, danmuListener, danmakuView as MobileDanmakuView)
-        }
+        danmakuView.setStatsEnabled(
+            (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        )
+        danmuController = FrameDanmuController(videoView, danmuListener, danmakuView)
         danmuController?.setTimeOffset(danmakuOffsetMs)
         videoView.setProgressManager(progress)
         videoView.setScreenScaleType(scale)
@@ -687,7 +679,7 @@ class PlayerSession(context: Context) {
             }
         }
         // start() 已创建视频层，按实际渲染方式选择弹幕绘制线程。
-        (danmakuView as? FrameDanmakuView)?.setSurfaceMode(videoView.surfaceView != null)
+        danmakuView.setSurfaceMode(videoView.surfaceView != null)
         // release 之后画面层是新建的，纯音频状态要再套一次
         applyAudioOnlyView()
         // 只预置画面：静音起播再暂停，避免抓首帧时出声
@@ -749,7 +741,7 @@ class PlayerSession(context: Context) {
             onFailed?.invoke()
             return
         }
-        if (DanmuLoadController.isWsDanmakuUrl(shifted)) {
+        if (FrameDanmuController.isWsDanmakuUrl(shifted)) {
             // 先 check（进 live 模式：挂上 hasDanmaku、清掉旧弹幕层、不触发解析）
             controller.check(shifted, title, episode, null)
             connectWsDanmaku(shifted)
@@ -757,7 +749,7 @@ class PlayerSession(context: Context) {
         }
         wsDanmaku?.close()
         val callback = if (onFailed != null || onLoaded != null) {
-            object : DanmuLoadController.LoadCallback {
+            object : FrameDanmuController.LoadCallback {
                 override fun onFailed() {
                     onFailed?.invoke()
                 }
@@ -784,9 +776,8 @@ class PlayerSession(context: Context) {
     /** 小窗里弹幕挤成一团，按设置收起；字幕保留。显隐归弹幕开关管，这里只动透明度 */
     fun onPipModeChanged(inPip: Boolean) {
         val hide = inPip && PlaybackPrefs.pipHideDanmaku
-        // 逐帧引擎收起绘制层，同时保留弹幕内容和时钟。
-        val frame = danmakuView as? FrameDanmakuView
-        if (frame != null) frame.setSuppressed(hide) else danmakuView.alpha = if (hide) 0f else 1f
+        // 收起绘制层，同时保留弹幕内容和时钟。
+        danmakuView.setSuppressed(hide)
     }
 
     /** 预置画面：播起来再压住，停在首帧；seek 一拍确保解码器出过一帧 */

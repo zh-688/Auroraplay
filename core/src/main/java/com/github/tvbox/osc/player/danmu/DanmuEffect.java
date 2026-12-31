@@ -12,19 +12,12 @@ import android.text.TextPaint;
 
 import com.github.tvbox.osc.util.DanmuAvatarPool;
 
-import master.flame.danmaku.danmaku.model.BaseDanmaku;
-
 /**
  * 特效弹幕的皮肤：底板、行首标记、文字配色和逐帧小动效。
- * 弹幕本体仍是 DFM 的普通滚动弹幕，这里只画在它已经排好的矩形里。
+ * 弹幕本体仍是普通滚动弹幕，这里只画在它已经排好的矩形里。
  */
 public enum DanmuEffect {
     HEART, BLOSSOM, BADGE, AURORA, CANDY, SWORD;
-
-    static final int TAG_EFFECT = 0x7F0A0001;
-    /** measure 时的最终字号；逐帧阶段拿不到这个弹幕的 paint，只能存下来 */
-    static final int TAG_FONT_SIZE = 0x7F0A0002;
-    static final int TAG_OVERLAY_STATE = 0x7F0A0003;
 
     // 缓存构建线程和逐帧线程会同时画特效；临时几何和 Shader 不能跨线程共享。
     private static final ThreadLocal<DrawingState> DRAWING =
@@ -66,7 +59,7 @@ public enum DanmuEffect {
 
     /**
      * 逐帧动效里用到的渐变按弹幕缓存：形状不变，每帧只平移本地矩阵，播放中不再分配 Shader。
-     * 逐帧引擎每条特效弹幕持有一份；旧引擎不传，照旧现建。
+     * 每条特效弹幕持有一份；预览等不传状态的调用按线程和皮肤复用。
      */
     static final class OverlayState {
         final Matrix matrix = new Matrix();
@@ -77,45 +70,6 @@ public enum DanmuEffect {
         Shader ring;
         Shader avatarFill;
         float avatarRadius = -1f;
-    }
-
-    static DanmuEffect of(BaseDanmaku danmaku) {
-        if (danmaku == null) return null;
-        Object value = danmaku.getTag(TAG_EFFECT);
-        return value instanceof DanmuEffect ? (DanmuEffect) value : null;
-    }
-
-    static void attach(BaseDanmaku danmaku, DanmuEffect effect) {
-        danmaku.setTag(TAG_EFFECT, effect);
-        // 演员名字烘焙进了位图，缓存身份得按演员区分
-        danmaku.tag = effect == BADGE
-                ? DanmuAvatarPool.identityFor(danmaku.index)
-                : effect;
-    }
-
-    static void detach(BaseDanmaku danmaku) {
-        danmaku.setTag(TAG_EFFECT, null);
-        danmaku.setTag(TAG_OVERLAY_STATE, null);
-        if (danmaku.tag instanceof DanmuEffect || danmaku.tag instanceof DanmuAvatarPool.Actor) {
-            danmaku.tag = null;
-        }
-    }
-
-    static void rememberFontSize(BaseDanmaku danmaku, float fontSize) {
-        danmaku.setTag(TAG_FONT_SIZE, fontSize);
-    }
-
-    static float fontSizeOf(BaseDanmaku danmaku) {
-        Object value = danmaku.getTag(TAG_FONT_SIZE);
-        return value instanceof Float ? (Float) value : 0f;
-    }
-
-    static OverlayState overlayStateOf(BaseDanmaku danmaku) {
-        Object value = danmaku.getTag(TAG_OVERLAY_STATE);
-        if (value instanceof OverlayState) return (OverlayState) value;
-        OverlayState state = new OverlayState();
-        danmaku.setTag(TAG_OVERLAY_STATE, state);
-        return state;
     }
 
     Layout layout(Paint paint, float fontSize, int index) {
@@ -255,7 +209,7 @@ public enum DanmuEffect {
     void drawOverlay(Canvas canvas, TextPaint paint, Layout l, float left, float top,
                      float width, float height, long tick, int index, int alpha, OverlayState state) {
         if (state == null) {
-            // 旧引擎没有逐条状态，至少按线程和皮肤复用动画 Shader。
+            // 没传逐条状态时，至少按线程和皮肤复用动画 Shader。
             OverlayState[] states = DRAWING.get().overlays;
             state = states[ordinal()];
             if (state == null) states[ordinal()] = state = new OverlayState();

@@ -338,9 +338,6 @@ public final class Settings {
     /** 弹幕开关 */
     public static final Setting<Boolean> DANMU_OPEN =
             Setting.bool("danmu_open", true, Setting.Group.DANMAKU_DISPLAY);
-    /** 0 逐帧引擎 1 旧引擎 */
-    public static final Setting<Integer> DANMU_ENGINE =
-            Setting.integer("danmu_engine", 0, 0, 1, Setting.Group.DANMAKU_DISPLAY);
     /** 最大行数 */
     public static final Setting<Integer> DANMU_MAX_LINE =
             Setting.integer("danmu_max_line", 3, 1, 15, Setting.Group.DANMAKU_DISPLAY);
@@ -603,7 +600,7 @@ public final class Settings {
             DANMU_RANDOM_COLOR, DANMU_GRADIENT_COLOR, DANMU_KEEP_CUSTOM_COLOR, DANMU_COLOR_POOL,
             DANMU_GRADIENT_POOL, DANMU_GRADIENT_DIRECTION, DANMU_FONT, DANMU_BOLD, DANMU_STROKE_STYLE,
             DANMU_SHOW_BOTTOM, DANMU_SHOW_TOP, DANMU_SHOW_SCROLL, DANMU_SHOW_REVERSE, DANMU_OPEN,
-            DANMU_ENGINE, DANMU_MAX_LINE, DANMU_SPEED, DANMU_ALPHA, DANMU_SIZE_SCALE, DANMU_STROKE,
+            DANMU_MAX_LINE, DANMU_SPEED, DANMU_ALPHA, DANMU_SIZE_SCALE, DANMU_STROKE,
             DANMU_MARGIN, DANMAKU_TOAST, DANMAKU_OFFSET, DANMU_EFFECT_ENABLED, DANMU_EFFECT_STEP,
             DANMU_EFFECT_HEART, DANMU_EFFECT_BLOSSOM, DANMU_EFFECT_BADGE, DANMU_EFFECT_AURORA,
             DANMU_EFFECT_CANDY, DANMU_EFFECT_SWORD, DANMU_API, DANMAKU_SHELL_BASE, DANMAKU_URL,

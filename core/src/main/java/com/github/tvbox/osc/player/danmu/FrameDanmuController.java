@@ -18,10 +18,28 @@ import java.util.concurrent.atomic.AtomicInteger;
 import xyz.doikki.videoplayer.player.VideoView;
 
 /**
- * 逐帧引擎的弹幕控制：加载、解析在后台一次做完（整集，不再分批），交给 {@link FrameDanmakuView}；
- * 时钟由弹幕层自己跟着播放器走，这里不需要等起播再 prepare。
+ * 弹幕控制入口（逐帧引擎）：加载、解析在后台一次做完（整集，不再分批），交给
+ * {@link FrameDanmakuView}；时钟由弹幕层自己跟着播放器走，这里不需要等起播再 prepare。
  */
-public class FrameDanmuController implements DanmuController {
+public class FrameDanmuController {
+
+    public interface LoadCallback {
+        void onFailed();
+
+        /** 解析完成后的实际条数，壳层用它弹“已加载 N 条弹幕”。 */
+        default void onLoaded(int count) {
+        }
+    }
+
+    /** danmaku 地址是否为 WS 实时弹幕：ws:// 或 wss://，允许 danmaku: 前缀 */
+    public static boolean isWsDanmakuUrl(String url) {
+        if (TextUtils.isEmpty(url)) return false;
+        String trimmed = url.trim();
+        if (trimmed.startsWith("danmaku:")) {
+            trimmed = trimmed.substring("danmaku:".length()).trim();
+        }
+        return trimmed.startsWith("ws://") || trimmed.startsWith("wss://");
+    }
 
     private final MyVideoView videoView;
     private final DanmuStateListener listener;
@@ -36,7 +54,7 @@ public class FrameDanmuController implements DanmuController {
     private volatile long timeOffsetMs;
     /** 弹幕开着但还没加载（关掉再打开、加载被关闭打断）：下一次 startIfReady 补上 */
     private boolean pendingLoad;
-    private DanmuLoadController.LoadCallback loadCallback;
+    private LoadCallback loadCallback;
     public volatile int lastDanmakuCount;
     public volatile int liveDanmakuCount;
 
@@ -91,20 +109,18 @@ public class FrameDanmuController implements DanmuController {
 
     // ------------------------------------------------------------------ 加载
 
-    @Override
     public void check(String danmu, String title, String episode) {
         check(danmu, title, episode, null);
     }
 
-    @Override
-    public void check(String danmu, String title, String episode, DanmuLoadController.LoadCallback callback) {
+    public void check(String danmu, String title, String episode, LoadCallback callback) {
         DanmakuApi.cancel();
         loadSeq.incrementAndGet();
         loadCallback = callback;
         danmuText = TextUtils.isEmpty(danmu) ? "" : danmu.trim();
         danmuTitle = TextUtils.isEmpty(title) ? "" : title;
         danmuEpisode = TextUtils.isEmpty(episode) ? "" : episode;
-        liveMode = DanmuLoadController.isWsDanmakuUrl(danmuText);
+        liveMode = isWsDanmakuUrl(danmuText);
         liveDanmakuCount = 0;
         pendingLoad = false;
         view.clearContent();
@@ -156,7 +172,7 @@ public class FrameDanmuController implements DanmuController {
         if (seq != loadSeq.get()) return;
         lastDanmakuCount = data.size;
         LOG.i("echo-danmu(frame) parsed count: " + data.size);
-        DanmuLoadController.LoadCallback callback = loadCallback;
+        LoadCallback callback = loadCallback;
         loadCallback = null;
         if (data.size <= 0) {
             view.setVisibility(View.GONE);
@@ -176,7 +192,6 @@ public class FrameDanmuController implements DanmuController {
         if (callback != null) callback.onLoaded(data.size);
     }
 
-    @Override
     public void startIfReady() {
         if (pendingLoad && !liveMode && !TextUtils.isEmpty(danmuText) && DanmuHelper.isOpen()) {
             load(danmuText);
@@ -186,7 +201,6 @@ public class FrameDanmuController implements DanmuController {
 
     // ------------------------------------------------------------------ 实时弹幕
 
-    @Override
     public void addLiveDanmaku(String content, int mode, int color, float fontSize) {
         if (!liveMode || !DanmuHelper.isOpen()) return;
         String text = content == null ? "" : content.trim();
@@ -209,7 +223,7 @@ public class FrameDanmuController implements DanmuController {
         if (view.getVisibility() != View.VISIBLE) view.setVisibility(View.VISIBLE);
     }
 
-    @Override public void setTimeOffset(long offsetMs) {
+    public void setTimeOffset(long offsetMs) {
         timeOffsetMs = offsetMs;
         long positionMs = videoView == null ? 0L
                 : Math.max(0L, videoView.getCurrentPosition() + (liveMode ? 0L : offsetMs));
@@ -218,7 +232,6 @@ public class FrameDanmuController implements DanmuController {
 
     // ------------------------------------------------------------------ 设置
 
-    @Override
     public void applySettings(boolean reload) {
         if (!DanmuHelper.isOpen()) {
             close();
@@ -229,19 +242,16 @@ public class FrameDanmuController implements DanmuController {
         if (reload && !liveMode && !TextUtils.isEmpty(danmuText)) load(danmuText);
     }
 
-    @Override
     public void applyStyleSettings() {
         view.setConfig(FrameConfig.fromSettings());
     }
 
-    @Override
     public void applyLiveSettings(int maxLine, float speed, float alpha, float scale, int stroke, int margin) {
         view.setConfig(FrameConfig.of(maxLine, speed, alpha, scale, stroke, margin));
     }
 
     // ------------------------------------------------------------------ 开关与释放
 
-    @Override
     public boolean toggle() {
         boolean next = !DanmuHelper.isOpen();
         DanmuHelper.setOpen(next);
@@ -268,7 +278,6 @@ public class FrameDanmuController implements DanmuController {
         view.setVisibility(View.GONE);
     }
 
-    @Override
     public void reset() {
         DanmakuApi.cancel();
         loadSeq.incrementAndGet();
@@ -284,7 +293,6 @@ public class FrameDanmuController implements DanmuController {
         view.setVisibility(View.GONE);
     }
 
-    @Override
     public void destroy() {
         reset();
         if (videoView != null) {

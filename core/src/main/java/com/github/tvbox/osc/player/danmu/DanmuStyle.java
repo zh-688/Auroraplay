@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * 弹幕外观快照：配色模式、随机色池、渐变色池、字体、描边样式。
- * 颜色在绘制时才决定（{@link StyledCacheStuffer}），所以切换开关后已经在屏幕上的弹幕也会即时换色，
+ * 颜色在绘制时才决定，所以切换开关后已经在屏幕上的弹幕也会即时换色，
  * 不需要重新解析弹幕。每条弹幕按 index + 文本取稳定的种子，重绘时颜色不跳变。
  */
 public final class DanmuStyle {
@@ -125,10 +125,7 @@ public final class DanmuStyle {
         return !keepCustomColor || (originalColor & 0x00FFFFFF) == 0x00FFFFFF;
     }
 
-    /**
-     * 色池颜色预先装箱：StyledCacheStuffer 把它存进 danmaku.tag，引擎复用缓存时用 == 比较 tag，
-     * 同一个颜色必须是同一个对象。
-     */
+    /** 色池颜色预先装箱：同一个颜色始终是同一个对象，绘制侧可按引用比较。 */
     public Integer boxedColor(int seed) {
         return boxedColors[seed % boxedColors.length];
     }

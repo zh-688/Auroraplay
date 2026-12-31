@@ -115,7 +115,6 @@ dependencies {
     // 本仓 Java 11/minSdk 35。2.14 删了 com.google.gson.graph 包，
     // 本仓零引用；外部 jar 若借该包会失效（本地包冒烟时留意）。
     api 'com.google.code.gson:gson:2.15.0'
-    api 'com.github.ctiao:DanmakuFlameMaster:0.9.25'
     // jsoup 1.24.1（2026-11-03 官方稳定，Java 8+）：JS 宿主 HtmlParser
     // 的 pdfh/pdfa 选择器默认仍是 legacy 查询模式（Web 模式 opt-in，
     // 1.25.1 才默认），选择器语义不变；本地包零借用，proguard 放开收缩混淆（体积批）。

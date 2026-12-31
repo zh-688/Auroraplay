@@ -9,14 +9,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.github.tvbox.osc.util.DanmuAvatarPool
 import java.io.File
 import java.io.FileOutputStream
-import master.flame.danmaku.danmaku.model.BaseDanmaku
-import master.flame.danmaku.danmaku.model.android.AndroidDisplayer
-import master.flame.danmaku.danmaku.model.android.DanmakuContext
-import master.flame.danmaku.danmaku.util.DanmakuUtils
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 离屏把每种特效皮肤画成图，检查底板、行首标记、演员名字和文字有没有错位 */
+/** 离屏把每种特效皮肤画成图，检查底板、行首标记、演员名字和文字有没有错位（与逐帧引擎同一套画法） */
 class DanmuEffectRenderTest {
 
     private val width = 1080
@@ -28,15 +24,7 @@ class DanmuEffectRenderTest {
     }
 
     private fun render(fontSize: Float, fileName: String) {
-        val context = DanmakuContext.create()
-        val stuffer = EffectCacheStuffer()
-        context.setCacheStuffer(stuffer, null)
         val rowHeight = (fontSize * 3.4f).toInt()
-        val displayer = AndroidDisplayer()
-        displayer.setCacheStuffer(stuffer)
-        displayer.setSize(width, rowHeight * 10)
-        displayer.setDensities(2f, 480, 2f)
-        displayer.setTransparency(255)
 
         val avatar = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
         Canvas(avatar).drawColor(Color.rgb(96, 148, 208))
@@ -52,7 +40,6 @@ class DanmuEffectRenderTest {
         val bitmap = Bitmap.createBitmap(width, rowHeight * 10, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.rgb(44, 48, 56))
-        displayer.canvas = canvas
 
         // 每行一套：皮肤 + 用哪个演员当徽章
         val rows = mutableListOf<Pair<DanmuEffect, Int>>()
@@ -62,34 +49,33 @@ class DanmuEffectRenderTest {
         rows += DanmuEffect.HEART to 0
         rows += DanmuEffect.SWORD to 0
 
+        val text = "这段剧情太上头了哈哈"
         rows.forEachIndexed { index, (effect, actorIndex) ->
-            val danmaku = context.mDanmakuFactory.createDanmaku(BaseDanmaku.TYPE_SCROLL_RL, context)
-            danmaku.textSize = fontSize
-            danmaku.textColor = Color.WHITE
-            danmaku.textShadowColor = Color.BLACK
-            danmaku.flags = context.mGlobalFlagValues
-            danmaku.index = actorIndex
-            DanmakuUtils.fillText(danmaku, "这段剧情太上头了哈哈")
-            DanmuEffect.attach(danmaku, effect)
-            danmaku.measure(displayer, false)
-
-            val top = rowHeight * index + fontSize
-            canvas.save()
-            canvas.translate(fontSize, top)
-            danmaku.draw(displayer)
-            canvas.restore()
-
             val paint = TextPaint(Paint.ANTI_ALIAS_FLAG)
             paint.textSize = fontSize
-            val layout = effect.layout(paint, fontSize, danmaku.index)
+            val layout = effect.layout(paint, fontSize, actorIndex)
+            val itemWidth = paint.measureText(text) + layout.horizontal()
+            val itemHeight = fontSize + layout.vertical()
+            val left = fontSize
+            val top = rowHeight * index + fontSize
+
+            effect.drawFrame(canvas, paint, layout, left, top, itemWidth, itemHeight, 255)
+            paint.style = Paint.Style.FILL
             paint.alpha = 255
-            canvas.save()
-            canvas.translate(fontSize, 0f)
+            if (effect.wantsGradient()) {
+                paint.color = Color.WHITE
+                paint.shader = effect.textShader(
+                    left + layout.textLeft, top + layout.padTop, itemWidth - layout.horizontal(),
+                )
+            } else {
+                paint.shader = null
+                paint.color = effect.textColor()
+            }
+            canvas.drawText(text, left + layout.textLeft, top + layout.padTop - paint.ascent(), paint)
+            paint.shader = null
             effect.drawOverlay(
-                canvas, paint, layout, 0f, top, danmaku.paintWidth,
-                danmaku.paintHeight, 700L, danmaku.index, 255,
+                canvas, paint, layout, left, top, itemWidth, itemHeight, 700L, actorIndex, 255,
             )
-            canvas.restore()
         }
 
         val dir = InstrumentationRegistry.getInstrumentation()

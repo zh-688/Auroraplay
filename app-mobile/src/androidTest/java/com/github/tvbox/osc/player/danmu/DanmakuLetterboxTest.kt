@@ -36,7 +36,6 @@ class DanmakuLetterboxTest {
         val prefs = mapOf(
             Settings.PLAY_TYPE.key to 2,
             Settings.PLAY_RENDER.key to render,
-            Settings.DANMU_ENGINE.key to 0,
             Settings.DANMU_OPEN.key to true,
             Settings.PLAY_SCALE.key to VideoView.SCREEN_SCALE_16_9,
         )

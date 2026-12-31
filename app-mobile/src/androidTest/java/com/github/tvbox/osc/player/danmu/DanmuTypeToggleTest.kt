@@ -3,7 +3,6 @@ package com.github.tvbox.osc.player.danmu
 import com.github.tvbox.osc.bean.Danmu
 import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuStyleState
 import com.github.tvbox.osc.util.DanmuHelper
-import master.flame.danmaku.danmaku.model.android.DanmakuContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -73,36 +72,6 @@ class DanmuTypeToggleTest {
 
         setAll(false, false, false, false)
         assertEquals(0, FrameComments.build(data, null).size)
-    }
-
-    @Test
-    fun dfmParserFiltersByType() {
-        setAll(true, true, true, true)
-        val all = Parser(xml).also { it.setConfig(DanmakuContext.create()) }.danmakus
-        assertEquals(6, all.size())
-        assertEquals(
-            setOf("scroll1", "scroll2", "scroll3", "bottom", "top", "reverse"),
-            all.collection.map { it.text.toString() }.toSet(),
-        )
-
-        DanmuHelper.setShowScroll(false)
-        assertEquals(3, Parser(xml).also { it.setConfig(DanmakuContext.create()) }.danmakus.size())
-        DanmuHelper.setShowScroll(true)
-
-        DanmuHelper.setShowTop(false)
-        assertEquals(5, Parser(xml).also { it.setConfig(DanmakuContext.create()) }.danmakus.size())
-        DanmuHelper.setShowTop(true)
-
-        DanmuHelper.setShowBottom(false)
-        assertEquals(5, Parser(xml).also { it.setConfig(DanmakuContext.create()) }.danmakus.size())
-        DanmuHelper.setShowBottom(true)
-
-        DanmuHelper.setShowReverse(false)
-        assertEquals(5, Parser(xml).also { it.setConfig(DanmakuContext.create()) }.danmakus.size())
-        DanmuHelper.setShowReverse(true)
-
-        setAll(false, false, false, false)
-        assertEquals(0, Parser(xml).also { it.setConfig(DanmakuContext.create()) }.danmakus.size())
     }
 
     @Test

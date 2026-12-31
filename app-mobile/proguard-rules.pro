@@ -179,13 +179,6 @@
     <init>(...);
 }
 # androidx.media/support.v4 已删（第4批迁框架 MediaSession），无 keep。
-# DanmakuFlameMaster 老 AAR：保类名、允许收缩优化，防其内部反射/资源
-# 约定被改名打断；成员收窄到 public/protected+构造器，private 可收缩
-# （老 AAR 若按名反射 private 字段将失效，弹幕播放为验证项）。
--keep,allowshrinking,allowoptimization class master.flame.danmaku.** {
-    public protected *;
-    <init>(...);
-}
 
 # ---------------------------------------------------------------------------
 # 五、告警静音（可选依赖缺失类；删掉可能让 R8 因缺类报错，保守保留）

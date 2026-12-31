@@ -11,14 +11,10 @@ import androidx.annotation.Nullable;
 
 import com.github.tvbox.osc.util.ImgUtil;
 
-import master.flame.danmaku.controller.DrawHandler;
-import master.flame.danmaku.danmaku.model.BaseDanmaku;
-import master.flame.danmaku.danmaku.model.DanmakuTimer;
-import master.flame.danmaku.ui.widget.DanmakuView;
 import xyz.doikki.videoplayer.player.AbstractPlayer;
 import xyz.doikki.videoplayer.player.VideoView;
 
-public class MyVideoView extends VideoView implements DrawHandler.Callback {
+public class MyVideoView extends VideoView {
     public interface DanmuSeekListener {
         void onDanmuSeek(long position);
     }
@@ -34,11 +30,9 @@ public class MyVideoView extends VideoView implements DrawHandler.Callback {
         void onDanmuRelease();
     }
 
-    private DanmakuView danmuView;
     private ImageView artworkView;
     private DanmuSeekListener danmuSeekListener;
     private DanmuPlaybackListener danmuPlaybackListener;
-    private volatile long danmuClockPosition;
 
 
     public MyVideoView(@NonNull Context context) {
@@ -94,38 +88,21 @@ public class MyVideoView extends VideoView implements DrawHandler.Callback {
         }
     }
 
-    public long getPlaybackPosition() {
-        return mCurrentPosition;
-    }
-
-    @Override
-    public long getCurrentPosition() {
-        long position = super.getCurrentPosition();
-        if (position > 0) danmuClockPosition = position;
-        return position;
-    }
-
     @Override
     public void seekTo(long pos) {
         super.seekTo(pos);
-        if (danmuSeekListener != null) {
-            danmuSeekListener.onDanmuSeek(pos);
-        } else if (haveDanmu()) {
-            danmuView.seekTo(pos);
-        }
+        if (danmuSeekListener != null) danmuSeekListener.onDanmuSeek(pos);
     }
 
     @Override
     public void resume() {
         super.resume();
-        syncDanmu();
         if (danmuPlaybackListener != null) danmuPlaybackListener.onDanmuPlay();
     }
 
     @Override
     public void start() {
         super.start();
-        syncDanmu();
         if (danmuPlaybackListener != null) danmuPlaybackListener.onDanmuPlay();
     }
 
@@ -135,23 +112,15 @@ public class MyVideoView extends VideoView implements DrawHandler.Callback {
         if (danmuPlaybackListener != null) danmuPlaybackListener.onDanmuSpeed(getSpeed());
     }
 
-    /** 弹幕时钟对齐交给 DanmakuSync，这里只恢复；seekTo 会清屏 */
-    private void syncDanmu() {
-        if (danmuView == null || !danmuView.isPrepared()) return;
-        danmuView.resume();
-    }
-
     @Override
     public void pause() {
         super.pause();
-        if (haveDanmu()) danmuView.pause();
         if (danmuPlaybackListener != null) danmuPlaybackListener.onDanmuPause();
     }
 
     @Override
     public void release() {
         super.release();
-        if (haveDanmu()) danmuView.release();
         if (danmuPlaybackListener != null) danmuPlaybackListener.onDanmuRelease();
     }
 
@@ -159,17 +128,7 @@ public class MyVideoView extends VideoView implements DrawHandler.Callback {
     @Override
     public void releaseForReuse() {
         super.releaseForReuse();
-        if (haveDanmu()) danmuView.release();
         if (danmuPlaybackListener != null) danmuPlaybackListener.onDanmuRelease();
-    }
-
-    private boolean haveDanmu() {
-        return danmuView != null && danmuView.isPrepared();
-    }
-
-    public void setDanmuView(DanmakuView view) {
-        danmuView = view;
-        if (danmuView != null) danmuView.setCallback(this);
     }
 
     public void setDanmuSeekListener(DanmuSeekListener listener) {
@@ -178,25 +137,5 @@ public class MyVideoView extends VideoView implements DrawHandler.Callback {
 
     public void setDanmuPlaybackListener(DanmuPlaybackListener listener) {
         danmuPlaybackListener = listener;
-    }
-
-    @Override
-    public void prepared() {
-        post(() -> {
-            if (!isPlaying()) return;
-            syncDanmu();
-        });
-    }
-
-    @Override
-    public void updateTimer(DanmakuTimer timer) {
-    }
-
-    @Override
-    public void danmakuShown(BaseDanmaku danmaku) {
-    }
-
-    @Override
-    public void drawingFinished() {
     }
 }
