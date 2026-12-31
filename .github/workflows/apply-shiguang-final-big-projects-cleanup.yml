@@ -1,0 +1,112 @@
+name: Apply Shiguang final big projects cleanup
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete doikki player module and old player files
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 大工程1+2 合并清理：删 player 模块整包（34 文件）、core 旧
+          # ExoPlayer/两工厂（3 文件）、旧包名 androidTest（5 文件），
+          # 并清 baseline profile 里 NanoHTTPD/doikki 残留行。
+          # 前置：main 已含大工程1（4898e2e）与大工程2（275c733）两提交；
+          # 跑完本 apply 再编译（跑之前主程序可编、androidTest 旧文件会报错）。
+          expected=42
+          deleted=0
+          missing=0
+          while IFS= read -r path; do
+            path="$(printf '%s' "$path" | sed 's/^ *//;s/ *$//')"
+            [ -z "$path" ] && continue
+            case "$path" in
+              /*|*..*)
+                echo "refusing unsafe path: $path"
+                exit 1
+                ;;
+            esac
+            if [ -e "$path" ]; then
+              rm -rf -- "$path"
+              deleted=$((deleted+1))
+              echo "deleted: $path"
+            else
+              missing=$((missing+1))
+              echo "missing (already gone): $path"
+            fi
+          done <<'PATHS'
+          player/.gitignore
+          player/MEDIA3_MIGRATION.txt
+          player/build.gradle
+          player/src/main/AndroidManifest.xml
+          player/src/main/java/xyz/doikki/videoplayer/exo/ExoMediaPlayerFactory.java
+          player/src/main/java/xyz/doikki/videoplayer/player/AbstractPlayer.java
+          player/src/main/java/xyz/doikki/videoplayer/player/AudioFocusHelper.java
+          player/src/main/java/xyz/doikki/videoplayer/player/PlaybackEventLog.java
+          player/src/main/java/xyz/doikki/videoplayer/player/PlayerFactory.java
+          player/src/main/java/xyz/doikki/videoplayer/player/ProgressManager.java
+          player/src/main/java/xyz/doikki/videoplayer/player/StartupTiming.java
+          player/src/main/java/xyz/doikki/videoplayer/player/VideoView.java
+          player/src/main/java/xyz/doikki/videoplayer/player/VideoViewConfig.java
+          player/src/main/java/xyz/doikki/videoplayer/player/VideoViewManager.java
+          player/src/main/java/xyz/doikki/videoplayer/render/IRenderView.java
+          player/src/main/java/xyz/doikki/videoplayer/render/MeasureHelper.java
+          player/src/main/java/xyz/doikki/videoplayer/render/RenderViewFactory.java
+          player/src/main/java/xyz/doikki/videoplayer/render/TextureRenderView.java
+          player/src/main/java/xyz/doikki/videoplayer/render/TextureRenderViewFactory.java
+          player/src/main/java/xyz/doikki/videoplayer/util/L.java
+          player/src/main/java/xyz/doikki/videoplayer/util/PlayerUtils.java
+          player/src/main/res/values/attrs.xml
+          player/src/media3/java/xyz/doikki/videoplayer/exo/ExoMediaPlayer.java
+          player/src/media3/java/xyz/doikki/videoplayer/exo/ExoMediaSourceHelper.java
+          player/src/media3/java/xyz/doikki/videoplayer/exo/HlsChunklessCodecs.java
+          player/src/media3/java/xyz/doikki/videoplayer/exo/HlsErrorHandlingPolicy.java
+          player/src/media3/java/xyz/doikki/videoplayer/exo/HlsGatingExtractorFactory.java
+          player/src/media3/java/xyz/doikki/videoplayer/exo/HlsTimingDataSource.java
+          player/src/media3/java/xyz/doikki/videoplayer/exo/MobileDecodeTrackSelector.java
+          player/src/media3/java/xyz/doikki/videoplayer/exo/MobileMediaCodecSelector.java
+          player/src/media3/java/xyz/doikki/videoplayer/exo/MobilePlaybackDiagnostics.java
+          player/src/media3/java/xyz/doikki/videoplayer/exo/MobileRenderersFactory.java
+          player/src/media3/java/xyz/doikki/videoplayer/exo/PlaybackDownloadSpeed.java
+          player/src/media3/java/xyz/doikki/videoplayer/exo/TrackBitrateMeter.java
+          core/src/media3/java/com/github/tvbox/osc/player/ExoPlayer.java
+          core/src/main/java/com/github/tvbox/osc/player/ExoMediaPlayerFactory.java
+          core/src/main/java/com/github/tvbox/osc/player/render/SurfaceRenderViewFactory.java
+          app-mobile/src/androidTest/java/xyz/doikki/videoplayer/exo/ExoPreloadTest.kt
+          app-mobile/src/androidTest/java/xyz/doikki/videoplayer/exo/ExoSourceRecoveryTest.kt
+          app-mobile/src/androidTest/java/xyz/doikki/videoplayer/exo/Media3MigrationTest.kt
+          app-mobile/src/androidTest/java/xyz/doikki/videoplayer/exo/MobilePlaybackPortTest.kt
+          app-mobile/src/androidTest/java/xyz/doikki/videoplayer/player/AudioFocusHelperTest.kt
+          PATHS
+          echo "expected=$expected deleted=$deleted missing=$missing"
+          if [ $((deleted+missing)) -ne "$expected" ]; then
+            echo "count mismatch: expected $expected accounted, got $((deleted+missing))"
+            exit 1
+          fi
+          # 空目录一并清掉（player/ 与旧测试包目录）
+          rm -rf player app-mobile/src/androidTest/java/xyz
+          baseline="app-mobile/src/universalRelease/generated/baselineProfiles/baseline-prof.txt"
+          before=$(grep -c -e "fi/iki/elonen" -e "xyz/doikki" "$baseline" || true)
+          sed -i -e '/fi\/iki\/elonen/d' -e '/xyz\/doikki/d' "$baseline"
+          after=$(grep -c -e "fi/iki/elonen" -e "xyz/doikki" "$baseline" || true)
+          echo "baseline stale lines before=$before after=$after"
+          if [ "$after" -ne 0 ]; then
+            echo "baseline prune failed"
+            exit 1
+          fi
+      - name: Commit deletion
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit (already applied)"
+          else
+            git commit -m "拾光大工程1+2：删除doikki player模块与旧播放器文件，清baseline残留"
+            git push
+          fi
