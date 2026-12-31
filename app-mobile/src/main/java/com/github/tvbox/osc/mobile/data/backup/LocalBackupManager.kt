@@ -491,9 +491,11 @@ object LocalBackupManager {
 
     private enum class Kind { BOOL, INT, LONG, FLOAT, STRING, LIST }
 
+    // 注册表里存的是 Java 装箱类型（Boolean.class 等）；Kotlin 的 Boolean::class.java
+    // 是基本类型 boolean.class，拿来比永远对不上，开关/小数/长整数会被误判成字符串丢掉。
     private fun kindOf(setting: Setting<*>): Kind = when (setting.type) {
-        Boolean::class.java -> Kind.BOOL; Integer::class.java -> Kind.INT
-        Long::class.java -> Kind.LONG; Float::class.java -> Kind.FLOAT
+        java.lang.Boolean::class.java -> Kind.BOOL; Integer::class.java -> Kind.INT
+        java.lang.Long::class.java -> Kind.LONG; java.lang.Float::class.java -> Kind.FLOAT
         List::class.java -> Kind.LIST; else -> Kind.STRING
     }
 
