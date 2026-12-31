@@ -34,7 +34,8 @@ def productPackageVersionCode = { String productVersion ->
 }
 def debugPackageVersionCode = providers.gradleProperty('mobileVersionCode').map { it.toInteger() }.orElse(19)
 
-// 显示版本号 patch 自动递增（2026-12-27）：每次 assemble/bundle/install 编译 +1，
+// 显示版本号 patch 自动递增（2026-12-27，2026-12-31 改成功才递增）：
+// assemble/bundle/install 成功后才 +1 落盘，编译失败不消耗版本号，下次重试沿用同一号；
 // 显示为 1.0.1、1.0.2…，满百进位：计数 100 显示 1.1.0、200 显示 1.2.0。计数存项目根 .shiguang-version-patch（已进 .gitignore），
 // 只记录本机上次用过的 patch；Android Studio 同步等非打包任务不递增，避免跳号。
 // 换电脑或删掉守卫文件后从 1.0.1 重新开始（versionCode 仍按时间单调递增，
@@ -58,15 +59,8 @@ def buildPatchVersion = {
         def name = task.toLowerCase()
         name.contains('assemble') || name.contains('bundle') || name.contains('install')
     }
-    def patch = packaging ? last + 1 : Math.max(1, last)
-    if (packaging) {
-        try {
-            patchFile.text = Integer.toString(patch)
-        } catch (Exception ignored) {
-            // 守卫文件写失败（如只读目录）时本次仍用算出的 patch，不挡编译
-        }
-    }
-    patch
+    // 只算不用写：成功后由 commitVersionGuards 落盘（见文件下方 assemble 钩子）
+    packaging ? last + 1 : Math.max(1, last)
 }
 def patchVersion = buildPatchVersion()
 
@@ -77,6 +71,7 @@ def patchVersion = buildPatchVersion()
 // .shiguang-version-code 守卫文件取 max(时间码, 上次+1)，保证这台机器上出的包只增不减；
 // 该文件已进 .gitignore，不入库。代价：装上新码后回滚旧包（码更小）会被系统按降级拦截，
 // 要回滚只能卸载重装（丢数据）或把旧代码重新编译出新码。
+def pendingVersionCode = null
 def buildVersionCode = { String productVersion ->
     def base = productPackageVersionCode(productVersion)
     def minutes = Math.max(1L, System.currentTimeMillis().intdiv(60000L) - 29453760L)
@@ -89,14 +84,31 @@ def buildVersionCode = { String productVersion ->
                 code = Math.max(code, last.toLong() + 1L)
             }
         }
-        lastFile.text = Long.toString(code)
     } catch (Exception ignored) {
-        // 守卫文件读写失败（如只读目录）时退回纯时间码，不挡编译
+        // 守卫文件读失败（如只读目录）时退回纯时间码，不挡编译
     }
     if (code > 2100000000L) {
         throw new GradleException('versionCode 超出 Android 上限')
     }
+    // 只记候选不落盘：失败重试同分钟沿用同一码，成功后才写守卫文件
+    pendingVersionCode = code
     code.intValue()
+}
+
+// 打包成功后才把显示 patch 与 versionCode 守卫落盘（2026-12-31）：
+// 配置阶段只计算不写，编译失败不消耗版本号。写失败不挡打包
+// （下次可能重号，versionCode 时间码仍单调）。
+def commitVersionGuards = {
+    try {
+        rootProject.file('.shiguang-version-patch').text = Integer.toString(patchVersion)
+    } catch (Exception ignored) {
+    }
+    if (pendingVersionCode != null) {
+        try {
+            rootProject.file('.shiguang-version-code').text = Long.toString(pendingVersionCode)
+        } catch (Exception ignored) {
+        }
+    }
 }
 
 android {
@@ -272,10 +284,20 @@ def copyApkToRoot = { String buildType, boolean debugBuild ->
 // assemble 任务由 AGP 在脚本求值后才建，named() 立即查找会报 not found；
 // matching+configureEach 是懒注册，任务真正创建时才挂钩子。
 tasks.matching { it.name == 'assembleRelease' }.configureEach {
-    doLast { copyApkToRoot('release', false) }
+    doLast {
+        copyApkToRoot('release', false)
+        commitVersionGuards()
+    }
 }
 tasks.matching { it.name == 'assembleDebug' }.configureEach {
-    doLast { copyApkToRoot('debug', true) }
+    doLast {
+        copyApkToRoot('debug', true)
+        commitVersionGuards()
+    }
+}
+// bundle/install 成功同样算数：版本号落盘，避免下次重号
+tasks.matching { it.name ==~ /(bundle|install)(Release|Debug)/ }.configureEach {
+    doLast { commitVersionGuards() }
 }
 
 dependencies {
