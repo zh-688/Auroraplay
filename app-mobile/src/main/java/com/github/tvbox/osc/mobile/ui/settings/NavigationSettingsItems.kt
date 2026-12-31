@@ -589,7 +589,7 @@ private fun IconGrid(pool: List<NavigationItem>, selected: String, onSelect: (St
     }
 }
 
-/** 设置 → 外观与布局 → 启动页面（原埋在导航项目里，现提一级；选项与原处一致） */
+/** 设置 → 外观与布局 → 主题 → 启动页面（选项与原导航处一致，改动即时落盘） */
 @Composable
 internal fun StartupPagePanel(c: NavigationConfig, items: List<NavigationItem>) {
     val order = (c.order + items.map { it.key }).distinct()

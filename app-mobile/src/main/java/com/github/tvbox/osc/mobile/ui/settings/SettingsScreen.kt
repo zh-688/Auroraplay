@@ -44,12 +44,8 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SmartDisplay
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.ViewWeek
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
@@ -259,13 +255,13 @@ fun SettingsScreen(
             val entries = listOf(
                 SearchEntry("接口配置", "接口 站源 自定义站源", "内容与播放", onEditApi),
                 SearchEntry("播放设置", "播放 内核 缓冲 手势 画中画 倍速 参数 按钮 渲染 解码 自动播放 历史自动播放", "内容与播放", onPlaybackSetting),
-                SearchEntry("字幕", "字幕 在线字幕 描边 字号 延时 来源 副字幕", "内容与播放", onSubtitleSetting),
-                SearchEntry("弹幕", "弹幕 弹幕样式 弹幕服务 logvar 集号 特效 显示 时延", "内容与播放", onDanmakuStyleSetting),
+                SearchEntry("字幕", "字幕 在线字幕 描边 字号 延时 来源 副字幕", "内容与播放 · 播放设置", onSubtitleSetting),
+                SearchEntry("弹幕", "弹幕 弹幕样式 弹幕服务 logvar 集号 特效 显示 时延", "内容与播放 · 播放设置", onDanmakuStyleSetting),
                 SearchEntry("主题", "主题 配色 深色 外观模式 字号 间距 芯片 分类 筛选 动效 透明度 圆角 徽标 分享主题 字体", "外观与布局", onThemeSetting),
                 SearchEntry("壁纸", "壁纸 背景 模糊 遮罩 不透明度", "外观与布局", onWallpaperSetting),
                 SearchEntry("底部导航栏", "导航 底栏 胶囊 小白条 手势条 玻璃", "外观与布局", onNavigationSetting),
-                SearchEntry("首页快捷入口", "首页 快捷入口 搜索按钮 历史 收藏 自定义站源", "外观与布局", onHomeTopSetting),
-                SearchEntry("启动页面", "启动 打开应用 上次页面 首页", "外观与布局", onStartupSetting),
+                SearchEntry("首页快捷入口", "首页 快捷入口 搜索按钮 历史 收藏 自定义站源", "外观与布局 · 主题", onHomeTopSetting),
+                SearchEntry("启动页面", "启动 打开应用 上次页面 首页", "外观与布局 · 主题", onStartupSetting),
                 SearchEntry("历史与收藏", "历史 收藏 海报比例", "外观与布局", onLibrarySetting),
                 SearchEntry("本地备份", "备份 导出 导入", "数据与维护", onLocalBackup),
                 SearchEntry("存储与缓存", "存储 缓存 首页秒开 快照 详情缓存 清理", "数据与维护", onCacheManage),
@@ -285,18 +281,13 @@ fun SettingsScreen(
             }
         }
 
-        // 新分类逻辑（按使用频率 + 功能归属）：
-        // 内容与播放=天天用的（换源、播放、字幕、弹幕）直达；外观与布局=调一次看很久的；
-        // 数据与维护=低频维护；其他=恢复/关于/免责。全部一级直达，不再展开合并项。
+        // 分类逻辑（按功能归属）：字幕/弹幕收进播放设置页内，首页快捷入口/启动页面收进主题页内，
+        // 主页不再平铺重复入口；搜索仍可直达，返回逐级回播放设置/主题再回主页。
         val contentGroups: @Composable () -> Unit = {
             SettingsGroup("内容与播放") {
                 SettingsRow(icon = Icons.Rounded.Link, iconColor = SettingsTint.Blue, title = "接口配置", value = "接口 · 自定义站源", onClick = onEditApi)
                 SettingsRow(icon = Icons.Rounded.SmartDisplay, iconColor = SettingsTint.Green, title = "播放设置",
-                    value = playbackSubtitle(), onClick = onPlaybackSetting)
-                SettingsRow(icon = Icons.Rounded.Subtitles, iconColor = SettingsTint.Pink, title = "字幕",
-                    value = "样式 · 在线字幕 · 来源", onClick = onSubtitleSetting)
-                SettingsRow(icon = Icons.Rounded.TextFields, iconColor = SettingsTint.Teal, title = "弹幕",
-                    value = "样式 · 显示 · 服务", onClick = onDanmakuStyleSetting, divider = false)
+                    value = "字幕 · 弹幕 · " + playbackSubtitle(), onClick = onPlaybackSetting, divider = false)
             }
         }
         val otherGroups: @Composable () -> Unit = {
@@ -312,14 +303,6 @@ fun SettingsScreen(
                         "跟随主题"
                     },
                     onClick = onNavigationSetting)
-                SettingsRow(icon = Icons.Rounded.Home, iconColor = SettingsTint.Cyan, title = "首页快捷入口",
-                    value = com.github.tvbox.osc.mobile.data.HomeTopBarPrefs.summary(), onClick = onHomeTopSetting)
-                SettingsRow(icon = Icons.Rounded.PlayArrow, iconColor = SettingsTint.Orange, title = "启动页面",
-                    value = when (themeConfig.navigation.startupKey) {
-                        "" -> "跟随原设置"
-                        "last" -> "上次主页面"
-                        else -> "指定页面"
-                    }, onClick = onStartupSetting)
                 SettingsRow(icon = Icons.Rounded.History, iconColor = SettingsTint.Cyan, title = "历史与收藏",
                     value = LibraryDisplayPrefs.summary(), onClick = onLibrarySetting,
                     divider = false,

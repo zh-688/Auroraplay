@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -136,15 +137,16 @@ fun themeSubtitle(config: ThemeConfig): String {
 }
 
 /** 主题设置的二级页：枢纽页只放分组入口，细项都在各自页面里（同播放设置） */
-private enum class ThemeSection { Hub, Color, Layout, Motion, HomeTop, Dialog }
+private enum class ThemeSection { Hub, Color, Layout, Motion, HomeTop, Startup, Dialog }
 
 /**
- * 主题与外观：枢纽（界面与外观 / 配色 / 字号与间距 / 动效与反馈 / 分享主题）+ 二级页。
+ * 主题与外观：枢纽（外观 / 布局与动效 / 首页与启动 / 分享主题）+ 二级页。
+ * 首页快捷入口、启动页面归本页；搜索直达二级页时返回先回枢纽，再回设置主页。
  * 所有改动即时生效；字号与间距、界面透明度二级页有各自的专用实时预览。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
+fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, startAtStartup: Boolean = false, navigationItems: List<NavigationItem> = emptyList()) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -167,11 +169,11 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
     val buttonScale by UiAlphaPrefs.buttonScale.collectAsStateWithLifecycle()
     var showReset by remember { mutableStateOf(false) }
 
-    var section by remember { mutableStateOf(if (startAtHomeTop) ThemeSection.HomeTop else ThemeSection.Hub) }
+    var section by remember { mutableStateOf(when { startAtHomeTop -> ThemeSection.HomeTop; startAtStartup -> ThemeSection.Startup; else -> ThemeSection.Hub }) }
     // 枢纽页滚动位置上提到这一层：进二级页再返回不回顶部（同播放设置）
     val hubScrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     androidx.activity.compose.BackHandler(enabled = section != ThemeSection.Hub) {
-        if (startAtHomeTop && section == ThemeSection.HomeTop) onBack() else section = ThemeSection.Hub
+        section = ThemeSection.Hub
     }
     val accentLabel = if (dynamicOn) "壁纸取色" else AccentPresets.nameOf(config.accent) ?: config.accent.toHexColor()
     when (section) {
@@ -228,6 +230,27 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
                     iconColor = SettingsTint.Orange,
                     subtitle = "速度" + config.motion.labelWithTime + " · 触感" + (if (config.haptics) "开" else "关"),
                     onClick = { section = ThemeSection.Motion },
+                    divider = false,
+                )
+            }
+            SettingsGroup("首页与启动") {
+                SettingsRow(
+                    title = "首页快捷入口",
+                    icon = Icons.Rounded.Home,
+                    iconColor = SettingsTint.Cyan,
+                    subtitle = HomeTopBarPrefs.summary(),
+                    onClick = { section = ThemeSection.HomeTop },
+                )
+                SettingsRow(
+                    title = "启动页面",
+                    icon = Icons.Rounded.PlayArrow,
+                    iconColor = SettingsTint.Orange,
+                    subtitle = when (config.navigation.startupKey) {
+                        "" -> "跟随原设置"
+                        "last" -> "上次主页面"
+                        else -> navigationItems.firstOrNull { it.key == config.navigation.startupKey }?.label ?: "指定页面"
+                    },
+                    onClick = { section = ThemeSection.Startup },
                     divider = false,
                 )
             }
@@ -510,7 +533,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
 
         ThemeSection.HomeTop -> SettingsPage(
             title = "首页快捷入口",
-            onBack = { if (startAtHomeTop) onBack() else section = ThemeSection.Hub },
+            onBack = { section = ThemeSection.Hub },
         ) {
         SettingsGroup(
             "按钮",
@@ -569,6 +592,13 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
                 divider = false,
             )
         }
+        }
+
+        ThemeSection.Startup -> SettingsPage(
+            title = "启动页面",
+            onBack = { section = ThemeSection.Hub },
+        ) {
+            StartupPagePanel(config.navigation, navigationItems)
         }
 
         ThemeSection.Dialog -> SettingsPage(
@@ -741,7 +771,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
                 visible = showReset,
                 onDismissRequest = { showReset = false },
                 title = { Text("恢复默认外观") },
-                text = { Text("只恢复本页的强调色、深浅模式和界面选项；壁纸、底部导航栏、首页快捷入口不受影响，最近自定义的颜色会保留。") },
+                text = { Text("只恢复本页的强调色、深浅模式和界面选项；壁纸、底部导航栏、首页快捷入口、启动页面不受影响，最近自定义的颜色会保留。") },
                 confirmButton = {
                     TextButton(onClick = {
                         showReset = false
@@ -1134,15 +1164,14 @@ private fun CornerBadgePreview(config: ThemeConfig) {
 @Composable
 private fun EmptyStatePreview(config: ThemeConfig) {
     FontPreviewBlock("空状态", if (config.emptyStateTemplate) "模板开" else "模板关") {
-        Box(Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(vertical = 2.dp)) {
-            EmptyState(
-                icon = Icons.Rounded.Search,
-                title = "暂无数据",
-                message = "这个分类下暂时没有内容",
-                compact = true,
-                modifier = Modifier.align(Alignment.Center),
-            )
-        }
+        // 预览小档真组件：圆底 36dp + 标题/说明各小一号，与字号/圆角/芯片等兄弟预览同密度，
+        // 不再用 compact 52dp 圆底撑到 112dp 内容高占屏；真实空状态页尺寸不变。
+        EmptyState(
+            icon = Icons.Rounded.Search,
+            title = "暂无数据",
+            message = "这个分类下暂时没有内容",
+            preview = true,
+        )
     }
 }
 

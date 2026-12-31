@@ -956,12 +956,13 @@ fun MobileRoot() {
                                     page = Page.NavigationSetting
                                 },
                                 onDanmakuStyleSetting = {
-                                    playbackSubOrigin = Page.Tabs
+                                    // 搜索直达弹幕，返回逐级回播放设置再回设置主页
+                                    playbackSubOrigin = Page.PlaybackSetting
                                     navForward = true
                                     page = Page.DanmakuSetting
                                 },
                                 onSubtitleSetting = {
-                                    playbackSubOrigin = Page.Tabs
+                                    playbackSubOrigin = Page.PlaybackSetting
                                     navForward = true
                                     page = Page.SubtitleSetting
                                 },
@@ -1063,10 +1064,13 @@ fun MobileRoot() {
 
             // 主题页与其它二级页一致透根层壁纸；预览卡内部自带原主题配色
             Page.ThemeSetting -> Box(Modifier.fillMaxSize()) {
-                com.github.tvbox.osc.mobile.ui.settings.ThemeSettingScreen(onBack = {
-                    navForward = false
-                    page = Page.Tabs
-                })
+                com.github.tvbox.osc.mobile.ui.settings.ThemeSettingScreen(
+                    onBack = {
+                        navForward = false
+                        page = Page.Tabs
+                    },
+                    navigationItems = navigationItems,
+                )
             }
 
             Page.NavigationSetting -> Box(Modifier.fillMaxSize()) {
@@ -1080,14 +1084,16 @@ fun MobileRoot() {
                 com.github.tvbox.osc.mobile.ui.settings.ThemeSettingScreen(
                     onBack = { navForward = false; page = Page.Tabs },
                     startAtHomeTop = true,
+                    navigationItems = navigationItems,
                 )
             }
 
+            // 启动页面归主题页内：搜索直达其二级页，返回先回主题枢纽再回设置主页
             Page.StartupSetting -> Box(Modifier.fillMaxSize()) {
-                com.github.tvbox.osc.mobile.ui.settings.NavigationSettingScreen(
-                    items = navigationItems,
+                com.github.tvbox.osc.mobile.ui.settings.ThemeSettingScreen(
                     onBack = { navForward = false; page = Page.Tabs },
                     startAtStartup = true,
+                    navigationItems = navigationItems,
                 )
             }
 
