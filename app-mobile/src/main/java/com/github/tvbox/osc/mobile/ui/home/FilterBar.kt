@@ -159,7 +159,7 @@ fun FilterBar(
                             }
                         }
                         if (canExpand) {
-                            // 整块 40dp 宽 × 行高（触摸高 44dp）都可点，28dp 圆钮在行内垂直居中
+                            // 整块 40dp 宽 × 行高（触摸高 32dp）都可点，28dp 圆钮在行内垂直居中
                             Box(
                                 Modifier
                                     .align(Alignment.CenterEnd)
@@ -254,9 +254,9 @@ internal fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
         selected -> scheme.onPrimaryContainer
         else -> scheme.onSurface
     }
-    // 外层 44dp 只承接触摸，内层 34dp 是看得见的 chip（与分类 chip 共用 AppChip）。
+    // 外层 32dp 即行高承接触摸，内层 28dp 是看得见的 chip（与分类 chip 共用 AppChip）。
     // 内层必须 contentAlignment=Center：原来整块 Box 没设居中（默认左上），
-    // 高度被抬到 44dp 后文字就贴顶、下面空一大块。
+    // 文字就贴顶、下面空一大块。
     Box(
         Modifier
             .height(AppChip.TouchHeight)
@@ -338,8 +338,8 @@ fun FilterGroupSheet(
                     .verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             ) {
-                // 横向间距 8dp；纵向不另加：格子外层 44dp 触摸高已含上下留白
-                val spacing = 8.dp
+                // 横向间距 6dp；纵向不另加：格子外层 32dp 触摸高含上下各 2dp，行间可见空隙 4dp
+                val spacing = 6.dp
                 val columns = ((maxWidth + spacing) / 108.dp).toInt().coerceIn(2, 5)
                 val density = LocalDensity.current
                 val cellWidth = with(density) {
@@ -373,7 +373,7 @@ private fun FilterOptionCell(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    // 与首页筛选 chip 同一套：外层 44dp 触摸、内层 34dp 视觉框
+    // 与首页筛选 chip 同一套：外层 32dp 触摸、内层 28dp 视觉框
     Box(
         Modifier
             .width(width)
@@ -399,6 +399,10 @@ private fun FilterOptionCell(
             Text(
                 text = option.name,
                 fontSize = AppType.BodySmall,
+                // 与首页 chip 一致裁掉字体上下边距，文字上下留白不比首页多一截
+                style = androidx.compose.ui.text.TextStyle(
+                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                ),
                 color = if (selected) scheme.primary else scheme.onSurface,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 textAlign = TextAlign.Center,

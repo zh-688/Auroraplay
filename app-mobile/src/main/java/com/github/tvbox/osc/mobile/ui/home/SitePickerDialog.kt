@@ -265,7 +265,7 @@ fun SitePickerDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(AppChip.TouchHeight),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             item {
                                 TagChip(
@@ -832,7 +832,7 @@ private fun ActiveSiteBadge() {
 @Composable
 private fun TagChip(text: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    // 与首页分类/筛选 chip 同一套：外层 44dp 触摸、内层 34dp 视觉框
+    // 与首页分类/筛选 chip 同一套：外层 32dp 触摸、内层 28dp 视觉框
     Box(
         Modifier
             .height(AppChip.TouchHeight)
@@ -857,6 +857,10 @@ private fun TagChip(text: String, selected: Boolean, onClick: () -> Unit) {
             Text(
                 text = text,
                 fontSize = AppType.BodySmall,
+                // 与首页 chip 一致裁掉字体上下边距，文字上下留白不比首页多一截
+                style = androidx.compose.ui.text.TextStyle(
+                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                ),
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected) scheme.primary else scheme.onSurfaceVariant,
                 maxLines = 1,

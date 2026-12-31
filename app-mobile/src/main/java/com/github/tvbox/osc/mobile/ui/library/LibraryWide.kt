@@ -263,11 +263,18 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
         onOpenSetting = onOpenSetting,
         empty = {
             Column(
-                modifier = Modifier.horizontalSafePadding().padding(horizontal = 24.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.horizontalSafePadding().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (LibraryDisplayPrefs.stats) StatStrip(listOf("累计观看" to formatWatched(state.totalWatchedMs)), expand = true, onClick = { showWatchedStats = true })
-                Spacer(Modifier.height(24.dp))
+                if (LibraryDisplayPrefs.stats) {
+                    // 预留有记录时工具条的高度（top 2 + 筛选段约 40 + 间隔 12），
+                    // 统计卡落在与有记录时相同的位置，不因列表为空被顶到屏幕中间
+                    Spacer(Modifier.height(54.dp))
+                    StatStrip(listOf("累计观看" to formatWatched(state.totalWatchedMs)), expand = true, onClick = { showWatchedStats = true })
+                    Spacer(Modifier.height(32.dp))
+                } else {
+                    Spacer(Modifier.height(EmptyTopReserve))
+                }
                 CinemaEmpty(Icons.Rounded.History, "还没有播放记录", "播放过的影片会出现在这里，\n下次一点就能从上次停下的地方接着看")
             }
         },
@@ -508,7 +515,16 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
             }
         },
         onDeleteSelected = { pendingDelete = all.filter { it.key in selected } },
-        empty = { CinemaEmpty(Icons.Rounded.FavoriteBorder, "还没有收藏", "在详情页点按爱心，\n喜欢的影片会收进这面海报墙") },
+        empty = {
+            // 与历史空状态同一逻辑：靠上并预留同高顶距，不整屏居中
+            Column(
+                modifier = Modifier.horizontalSafePadding().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.height(EmptyTopReserve))
+                CinemaEmpty(Icons.Rounded.FavoriteBorder, "还没有收藏", "在详情页点按爱心，\n喜欢的影片会收进这面海报墙")
+            }
+        },
     ) { m ->
         LazyVerticalGrid(
             state = gridState,
@@ -644,6 +660,8 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
 private const val HeroMax = 6
 private const val HeroIntervalMs = 8000
 private val TopBarHeight = 64.dp
+/** 历史（无统计卡时）/收藏空状态文案的共用顶距：靠上但不贴标题栏 */
+private val EmptyTopReserve = 56.dp
 private val FullSpan: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
 /** 版式尺寸：按窗口高度定主视觉高度，矮屏（手机横放）走紧凑档 */
@@ -790,7 +808,10 @@ private fun CinemaScaffoldBody(
 
             if (!onWallpaper) AmbientBackdrop(ambient, collapse, m.portrait)
             if (isEmpty) {
-                Box(Modifier.fillMaxSize().padding(top = topInset), contentAlignment = Alignment.Center) { empty() }
+                // 空状态与有内容时同一顶距靠上（网格 contentPadding top = topInset + 4），
+                // 不再整屏居中：历史统计卡无记录时也停在顶部筛选下同一位置，
+                // 收藏空文案同理靠上，不一个靠上一个居中
+                Box(Modifier.fillMaxSize().padding(top = topInset + 4.dp), contentAlignment = Alignment.TopCenter) { empty() }
             } else {
                 content(m)
             }

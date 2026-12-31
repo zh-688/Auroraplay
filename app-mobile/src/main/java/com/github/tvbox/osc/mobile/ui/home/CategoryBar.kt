@@ -227,7 +227,7 @@ internal fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) 
     )
     // 壁纸白字加轻阴影：浅色区域也清晰；仅白字时加
     val whiteTextShadow = hasWallpaper && (useLightText != selected)
-    // 外层 44dp 只承接触摸，内层 34dp 是看得见的 chip（与筛选 chip 共用 AppChip）
+    // 外层 32dp 即行高承接触摸，内层 28dp 是看得见的 chip（与筛选 chip 共用 AppChip）
     Box(
         Modifier
             .height(AppChip.TouchHeight)

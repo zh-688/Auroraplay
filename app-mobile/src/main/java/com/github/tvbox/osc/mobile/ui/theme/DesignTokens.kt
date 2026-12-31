@@ -77,16 +77,18 @@ object AppBadge {
 
 /**
  * 首页分类/筛选 chip 共用一套几何，避免两处各写一份漂移：
- * 视觉高 34dp、触摸高 44dp（透明外层承接点击）、圆角 16dp（接近半圆
- * 但不满 17dp 半高，长 chip 仍是圆角矩形）、横向内边距 10dp。
+ * 视觉高 28dp、触摸高即行高 32dp（透明外层承接点击，行间可见空隙
+ * 只有 32-28=4dp）、圆角 13dp（接近半圆但不满 14dp 半高，长 chip
+ * 仍是圆角矩形）、横向内边距 8dp。观感优先，不再为保 44dp 触摸区
+ * 把行距撑大；代价是上下相邻行更容易点错。
  * 分类栏/筛选行/展开弹窗/全部分类弹窗/站源标签/设置预览共用这一套。
  * 超长分类/筛选项按 MaxWidth 截断，不占满整行。
  */
 object AppChip {
-    val Height = 34.dp
-    val TouchHeight = 44.dp
-    val Radius = 16.dp
-    val HorizontalPadding = 10.dp
+    val Height = 28.dp
+    val TouchHeight = 32.dp
+    val Radius = 13.dp
+    val HorizontalPadding = 8.dp
     val MaxWidth = 180.dp
     val LongMaxWidth = 220.dp
 }

@@ -53,8 +53,8 @@ fun CategorySheet(
                     .verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             ) {
-                // 横向间距 8dp；纵向不另加：格子外层 44dp 触摸高已含上下留白
-                val spacing = 8.dp
+                // 横向间距 6dp；纵向不另加：格子外层 32dp 触摸高含上下各 2dp，行间可见空隙 4dp
+                val spacing = 6.dp
                 val columns = ((maxWidth + spacing) / 108.dp).toInt().coerceIn(2, 5)
                 val density = LocalDensity.current
                 val cellWidth = with(density) {
@@ -90,7 +90,7 @@ private fun CategoryCell(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    // 与首页分类 chip 同一套：外层至少 44dp 触摸、内层至少 34dp 视觉框；
+    // 与首页分类 chip 同一套：外层至少 32dp 触摸、内层至少 28dp 视觉框；
     // 长分类名两行时内层随文字长高，不截断成一行
     Box(
         modifier
@@ -117,6 +117,10 @@ private fun CategoryCell(
             Text(
                 text = item.name,
                 fontSize = AppType.Body,
+                // 与首页 chip 一致裁掉字体上下边距，文字上下留白不比首页多一截
+                style = androidx.compose.ui.text.TextStyle(
+                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                ),
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected) scheme.primary else scheme.onSurface,
                 textAlign = TextAlign.Center,

@@ -127,8 +127,8 @@ data class ThemeConfig(
     val tabularNumbers: Boolean = true,
     /** null 保留各布局原有字号；手动设置后所有详情文字片名使用同一字号。 */
     val detailTitleSizeSp: Int? = null,
-    val homeCategorySpacingDp: Int = 6,
-    val filterItemSpacingDp: Int = 6,
+    val homeCategorySpacingDp: Int = 4,
+    val filterItemSpacingDp: Int = 4,
     val corner: CornerStyle = CornerStyle.STANDARD,
     val motion: MotionSpeed = MotionSpeed.NORMAL,
     val sceneMotion: SceneMotionConfig = SceneMotionConfig(),
@@ -169,6 +169,7 @@ object ThemeState {
     /** 默认强调色从琥珀换成钴蓝后的一次性迁移标记 */
     private const val ACCENT_MIGRATION_KEY = "themeAccentMigratedCobalt"
     private const val CHIP_SPACING_MIGRATION_KEY = "themeChipSpacingMigrated6"
+    private const val CHIP_SPACING_4_MIGRATION_KEY = "themeChipSpacingMigrated4"
     const val MAX_CUSTOM_COLORS = 8
 
     private val _config = MutableStateFlow(load())
@@ -249,24 +250,38 @@ object ThemeState {
 
     private fun load(): ThemeConfig {
         Prefs.get<String>(KEY, null)?.let { saved ->
-            ThemeCodec.decode(saved)?.let { return migrateChipSpacingOnce(migrateAccentOnce(it)) }
+            ThemeCodec.decode(saved)?.let { return migrateChipSpacing4Once(migrateChipSpacingOnce(migrateAccentOnce(it))) }
         }
         // 新装用户直接用新默认值，标记为已迁移，以后手动改回旧值不会被改掉
         Prefs.put(ACCENT_MIGRATION_KEY, true)
         Prefs.put(CHIP_SPACING_MIGRATION_KEY, true)
+        Prefs.put(CHIP_SPACING_4_MIGRATION_KEY, true)
         val legacyDark = Prefs.get<Boolean>(LEGACY_DARK_KEY, false) ?: false
         return ThemeConfig(mode = if (legacyDark) ThemeMode.DARK else ThemeMode.LIGHT)
     }
 
     /**
-     * 老用户升级：分类/筛选项间距旧默认 8dp 只自动收紧到新默认 6dp 一次；
-     * 自己改过的值（不等于 8）不动，之后再手动设回 8 也照常保留。
+     * 老用户升级：分类/筛选项间距旧默认 8dp 只自动收紧到 6dp 一次（再由
+     * [migrateChipSpacing4Once] 接力到现行默认 4dp）；自己改过的值
+     * （不等于 8）不动，之后再手动设回 8 也照常保留。
      */
     private fun migrateChipSpacingOnce(config: ThemeConfig): ThemeConfig {
         if (Prefs.get<Boolean>(CHIP_SPACING_MIGRATION_KEY, false) == true) return config
         val migrated = migrateLegacyDefaultChipSpacing(config)
         if (migrated != config) Prefs.put(KEY, ThemeCodec.encode(migrated))
         Prefs.put(CHIP_SPACING_MIGRATION_KEY, true)
+        return migrated
+    }
+
+    /**
+     * 老用户升级：间距上一版默认 6dp 只自动收紧到现行默认 4dp 一次；
+     * 自己改过的值（不等于 6）不动，之后再手动设回 6 也照常保留。
+     */
+    private fun migrateChipSpacing4Once(config: ThemeConfig): ThemeConfig {
+        if (Prefs.get<Boolean>(CHIP_SPACING_4_MIGRATION_KEY, false) == true) return config
+        val migrated = migrateChipSpacingDefault6To4(config)
+        if (migrated != config) Prefs.put(KEY, ThemeCodec.encode(migrated))
+        Prefs.put(CHIP_SPACING_4_MIGRATION_KEY, true)
         return migrated
     }
 
@@ -286,10 +301,16 @@ internal val LEGACY_DEFAULT_ACCENTS = setOf(AccentPresets.Amber.argb, 0xFF4B4ACF
 internal fun migrateLegacyDefaultAccent(config: ThemeConfig): ThemeConfig =
     if (config.accent in LEGACY_DEFAULT_ACCENTS) config.copy(accent = AccentPresets.Default.argb) else config
 
-/** 间距旧默认 8dp → 新默认 6dp；非 8 的值视为用户自己设的，原样保留 */
+/** 间距旧默认 8dp → 6dp；非 8 的值视为用户自己设的，原样保留 */
 internal fun migrateLegacyDefaultChipSpacing(config: ThemeConfig): ThemeConfig = config.copy(
     homeCategorySpacingDp = if (config.homeCategorySpacingDp == 8) 6 else config.homeCategorySpacingDp,
     filterItemSpacingDp = if (config.filterItemSpacingDp == 8) 6 else config.filterItemSpacingDp,
+)
+
+/** 间距上一版默认 6dp → 现行默认 4dp；非 6 的值视为用户自己设的，原样保留 */
+internal fun migrateChipSpacingDefault6To4(config: ThemeConfig): ThemeConfig = config.copy(
+    homeCategorySpacingDp = if (config.homeCategorySpacingDp == 6) 4 else config.homeCategorySpacingDp,
+    filterItemSpacingDp = if (config.filterItemSpacingDp == 6) 4 else config.filterItemSpacingDp,
 )
 
 /** Existing presets win ID/name conflicts; incoming presets fill remaining slots in their saved order. */

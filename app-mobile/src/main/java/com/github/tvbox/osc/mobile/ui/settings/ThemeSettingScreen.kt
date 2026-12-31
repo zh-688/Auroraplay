@@ -406,26 +406,26 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
                 )
             }
             DetailTitlePreview(detailTitleSize)
-            SettingsBlock(title = "首页分类项间距", hint = "分类栏选项之间的横向间距；0–32 dp，每步 1 dp，默认 6 dp") {
+            SettingsBlock(title = "首页分类项间距", hint = "分类栏选项之间的横向间距；0–32 dp，每步 1 dp，默认 4 dp") {
                 SettingsStepper(
                     title = "首页分类项间距",
                     value = config.homeCategorySpacingDp,
                     unit = "dp",
                     range = ThemeConfig.ITEM_SPACING_RANGE,
                     onValueChange = { value -> ThemeState.update { it.copy(homeCategorySpacingDp = value) } },
-                    onReset = { ThemeState.update { it.copy(homeCategorySpacingDp = 6) } },
-                    canReset = config.homeCategorySpacingDp != 6,
+                    onReset = { ThemeState.update { it.copy(homeCategorySpacingDp = 4) } },
+                    canReset = config.homeCategorySpacingDp != 4,
                 )
             }
-            SettingsBlock(title = "筛选项间距", hint = "筛选栏每行选项之间的横向间距；0–32 dp，每步 1 dp，默认 6 dp") {
+            SettingsBlock(title = "筛选项间距", hint = "筛选栏每行选项之间的横向间距；0–32 dp，每步 1 dp，默认 4 dp") {
                 SettingsStepper(
                     title = "筛选项间距",
                     value = config.filterItemSpacingDp,
                     unit = "dp",
                     range = ThemeConfig.ITEM_SPACING_RANGE,
                     onValueChange = { value -> ThemeState.update { it.copy(filterItemSpacingDp = value) } },
-                    onReset = { ThemeState.update { it.copy(filterItemSpacingDp = 6) } },
-                    canReset = config.filterItemSpacingDp != 6,
+                    onReset = { ThemeState.update { it.copy(filterItemSpacingDp = 4) } },
+                    canReset = config.filterItemSpacingDp != 4,
                 )
             }
             CategorySpacingPreview(config)
@@ -1186,7 +1186,7 @@ private fun CategorySpacingPreview(config: ThemeConfig) {
     val scheme = MaterialTheme.colorScheme
     val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
     FontPreviewBlock("分类间距", "首页 ${config.homeCategorySpacingDp} dp · 筛选 ${config.filterItemSpacingDp} dp") {
-        // 行距与首页一致：两行各 44dp 触摸高直接相接，中间不另加间距
+        // 行距与首页一致：两行各 32dp 行高直接相接，中间不另加间距
         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(config.homeCategorySpacingDp.dp)) {
                 listOf("最新发布", "有码", "无码").forEachIndexed { index, chip ->
