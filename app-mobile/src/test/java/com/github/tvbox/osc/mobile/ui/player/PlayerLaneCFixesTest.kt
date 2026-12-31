@@ -159,6 +159,40 @@ class PlayerLaneCFixesTest {
         )
     }
 
+    @Test fun wsDisconnectNoticeReconnectingOnceThenFailure() {
+        assertEquals(
+            "弹幕连接断开，正在重连…",
+            wsDisconnectNotice(wasConnected = true, alreadyNotified = false, willReconnect = true, normalClose = false),
+        )
+        assertEquals(
+            "弹幕连接失败，正在重连…",
+            wsDisconnectNotice(wasConnected = false, alreadyNotified = false, willReconnect = true, normalClose = false),
+        )
+        assertNull(
+            "同一轮后续重连失败不刷屏",
+            wsDisconnectNotice(wasConnected = false, alreadyNotified = true, willReconnect = true, normalClose = false),
+        )
+        assertEquals(
+            "弹幕重连失败，已停止接收",
+            wsDisconnectNotice(wasConnected = false, alreadyNotified = true, willReconnect = false, normalClose = false),
+        )
+    }
+
+    @Test fun wsDisconnectNoticeNormalCloseAndNoReconnect() {
+        assertEquals(
+            "弹幕连接已关闭",
+            wsDisconnectNotice(wasConnected = true, alreadyNotified = false, willReconnect = false, normalClose = true),
+        )
+        assertEquals(
+            "弹幕连接已断开",
+            wsDisconnectNotice(wasConnected = true, alreadyNotified = false, willReconnect = false, normalClose = false),
+        )
+        assertEquals(
+            "弹幕连接失败",
+            wsDisconnectNotice(wasConnected = false, alreadyNotified = false, willReconnect = false, normalClose = false),
+        )
+    }
+
     // ---- C4 在线字幕操作代次 ----
 
     @Test fun subtitleOldRoundFinishDoesNotClearNewRound() {

@@ -85,6 +85,30 @@ internal class WsConnectionState {
         val RECONNECT_DELAYS_MS = longArrayOf(2_000L, 5_000L, 10_000L)
     }
 }
+
+/**
+ * 断线提示文案（纯逻辑，可单测）：一轮断线只在首次失败时提示正在重连，
+ * 后续重连失败不刷屏；重连次数用完明确提示已停止接收，不再无声消失。
+ * 服务端正常关闭（1000）也提示，让用户分清是弹幕断了还是本来就没有。
+ * 手动关闭/换集由 generation 守卫拦截，不会走到这里。
+ */
+internal fun wsDisconnectNotice(
+    wasConnected: Boolean,
+    alreadyNotified: Boolean,
+    willReconnect: Boolean,
+    normalClose: Boolean,
+): String? = when {
+    willReconnect -> when {
+        alreadyNotified -> null
+        wasConnected -> "弹幕连接断开，正在重连…"
+        else -> "弹幕连接失败，正在重连…"
+    }
+    alreadyNotified -> "弹幕重连失败，已停止接收"
+    normalClose -> "弹幕连接已关闭"
+    wasConnected -> "弹幕连接已断开"
+    else -> "弹幕连接失败"
+}
+
 class WsDanmakuService(
     private val context: Context,
     private val onDanmaku: (content: String, mode: Int, color: Int, fontSize: Float) -> Unit,
@@ -109,6 +133,8 @@ class WsDanmakuService(
     private var heartbeatMessage: String? = null
     private var showToast = true
     private var reconnectTask: Runnable? = null
+    /** 本轮断线是否已提示过正在重连，避免每次重连失败都刷一条 */
+    @Volatile private var disconnectNotified = false
 
     /** 真连接：握手完成（onOpen）才算，Connecting 阶段为 false */
     val isConnected: Boolean get() = synchronized(state) { state.isConnected } && webSocket != null
@@ -148,6 +174,7 @@ class WsDanmakuService(
         close()
         this.heartbeatMessage = heartbeatMessage
         this.showToast = showToast
+        disconnectNotified = false
         startConnection(wsUrl, isReconnect = false)
     }
 
@@ -174,8 +201,9 @@ class WsDanmakuService(
                 return
             }
             synchronized(state) { state.onOpen() }
+            disconnectNotified = false
             heartbeatMessage?.let { runCatching { webSocket.send(it) } }
-            if (showToast) toast("WS弹幕已连接", connectionGeneration)
+            if (showToast) toast("弹幕已连接", connectionGeneration)
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
@@ -198,28 +226,31 @@ class WsDanmakuService(
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-            mainHandler.post {
-                if (generation != connectionGeneration || this@WsDanmakuService.webSocket !== webSocket) return@post
-                this@WsDanmakuService.webSocket = null
-                val delay = synchronized(state) { state.onEnded(closeCode = null) }
-                if (delay != null) {
-                    scheduleReconnect(wsUrl, delay, connectionGeneration)
-                } else if (showToast) {
-                    toast("WS弹幕连接异常: ${t.message ?: t.javaClass.simpleName}", connectionGeneration)
-                }
-            }
+            onEnded(webSocket, closeCode = null)
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            onEnded(webSocket, closeCode = code)
+        }
+
+        private fun onEnded(webSocket: WebSocket, closeCode: Int?) {
             mainHandler.post {
                 if (generation != connectionGeneration || this@WsDanmakuService.webSocket !== webSocket) return@post
                 this@WsDanmakuService.webSocket = null
-                val delay = synchronized(state) { state.onEnded(closeCode = code) }
-                if (delay != null) {
-                    scheduleReconnect(wsUrl, delay, connectionGeneration)
-                } else if (showToast && code != WsConnectionState.NORMAL_CLOSE_CODE) {
-                    toast("WS弹幕连接已关闭", connectionGeneration)
+                val (wasConnected, delay) = synchronized(state) {
+                    val connected = state.phase == WsConnectionState.Phase.Open ||
+                        state.phase == WsConnectionState.Phase.Closing
+                    connected to state.onEnded(closeCode)
                 }
+                val notice = wsDisconnectNotice(
+                    wasConnected = wasConnected,
+                    alreadyNotified = disconnectNotified,
+                    willReconnect = delay != null,
+                    normalClose = closeCode == WsConnectionState.NORMAL_CLOSE_CODE,
+                )
+                if (delay != null) disconnectNotified = true
+                if (showToast && notice != null) toast(notice, connectionGeneration)
+                if (delay != null) scheduleReconnect(wsUrl, delay, connectionGeneration)
             }
         }
     }
