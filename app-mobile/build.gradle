@@ -12,8 +12,8 @@ if (hasReleaseSigning) {
 }
 
 // fastRelease 日常测试包（-PfastRelease=true，照紫映）：只跳过 R8 剪裁/优化/混淆、
-// 资源收缩与 Baseline Profile 编译，省打包耗时；dex/原生库压缩打包与正式包同口径保留，
-// 避免测试包体积虚涨。包名、正式签名、versionCode/显示版本自增与正式包一致，
+// 资源收缩与 Baseline Profile 编译，省打包耗时；dex 压缩、原生库不压缩的打包口径
+// 与正式包一致（见下方 packaging 对照说明）。包名、正式签名、versionCode/显示版本自增与正式包一致，
 // 可直接覆盖安装、数据不丢。代价是包仍比正式包大、性能略差、混淆相关问题测不出来；
 // 不带开关即正式版全套不变。
 def fastRelease = (project.findProperty('fastRelease') ?: 'false').toString().toBoolean()
@@ -172,15 +172,20 @@ android {
         buildConfig true
     }
 
-    // 原生库与 dex 打进入包时压缩。
-    // dex：minSdk>=28 时 AGP 默认不压缩 dex（安装占用更小、下载大小相近），
-    // 但本地侧载的 APK 文件会虚涨约 11MB（2026-12-26 minSdk 26→29 后实测 23.6→34.6MB，
-    // Analyze 的 Download Size 仍 23.1MB）；强制旧式压缩让文件回到 23MB 量级，
-    // 代价是安装时多一步解压、安装占用略增，运行速度无影响。
+    // 原生库不压缩、dex 压缩（2026-12-31 荣耀报病毒对照：紫映日常包原生库不压缩
+    // 不报毒、拾光原先强制压缩报毒，只改原生库这一个变量，dex 口径不动）。
+    // 原生库：useLegacyPackaging false = .so 在 APK 里原样存放并页对齐，安装时不
+    // 解压抽取、运行时直接从 APK 映射加载；代价是 APK 文件变大（.so 原先压缩省下
+    // 的量），但安装后少一份解压副本，总占用不增、通常略降，起播不慢于原先。
+    // dex 保持旧式压缩：minSdk>=28 时 AGP 默认不压缩 dex（安装占用更小、下载大小
+    // 相近），但本地侧载的 APK 文件会虚涨约 11MB（2026-12-26 minSdk 26→29 后实测
+    // 23.6→34.6MB，Analyze 的 Download Size 仍 23.1MB）；强制旧式压缩让文件回到
+    // 23MB 量级，代价是安装时多一步解压、安装占用略增，运行速度无影响。
     packaging {
         jniLibs {
-            // fastRelease 也压缩存储，与正式包同口径，只多几秒打包压缩耗时
-            useLegacyPackaging true
+            // 本块在 buildTypes 外：fastRelease 日常包与正式包同口径，一处改两边都生效，
+            // 对照结论可直接沿用到正式包，不留日常/正式两套打包方式
+            useLegacyPackaging false
         }
         dex {
             useLegacyPackaging true
