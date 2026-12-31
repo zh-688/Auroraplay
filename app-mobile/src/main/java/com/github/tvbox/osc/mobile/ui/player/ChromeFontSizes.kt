@@ -17,6 +17,21 @@ internal object ChromeFontSizes {
 
     fun clamp(sizeSp: Int): Int = sizeSp.coerceIn(MIN_SP, MAX_SP)
 
+    // 标题字号单独一档，不跟按钮统一字号走：全屏标题默认 16sp，
+    // 详情小窗标题按 14.5/16 等比（改前两处固定值之比），升级外观不变。
+    // 范围 12~24：再大标题行会顶满顶栏、挤压右侧选项。
+    const val TITLE_MIN_SP = 12
+    const val TITLE_MAX_SP = 24
+    const val TITLE_DEFAULT_SP = 16
+
+    fun clampTitle(sizeSp: Int): Int = sizeSp.coerceIn(TITLE_MIN_SP, TITLE_MAX_SP)
+
+    /** 详情小窗标题字号：全屏标题字号按改前 14.5/16 等比 */
+    fun detailTitleSp(titleSp: Int): Float = clampTitle(titleSp) * 14.5f / TITLE_DEFAULT_SP
+
+    /** 标题行高：字号的 1.25 倍（改前 16sp/20sp、14.5sp/18sp 同比） */
+    fun titleLineHeightSp(fontSp: Float): Float = fontSp * 1.25f
+
     /** 某按钮实际字号：有单独覆盖用覆盖，没有跟随统一字号 */
     fun effective(unifiedSp: Int, overrideSp: Int?): Int =
         clamp(overrideSp ?: unifiedSp)

@@ -154,6 +154,9 @@ public final class Settings {
     /** 播放界面按钮统一字号 sp（文字按钮；时钟/电量、源站卡按比例缩放） */
     public static final Setting<Integer> CHROME_FONT_SIZE =
             Setting.integer("mobile_chrome_font_size", 13, 9, 20, Setting.Group.PLAYBACK);
+    /** 播放界面标题字号 sp（全屏标题；详情小窗标题等比缩放） */
+    public static final Setting<Integer> CHROME_TITLE_FONT_SIZE =
+            Setting.integer("mobile_chrome_title_font_size", 16, 12, 24, Setting.Group.PLAYBACK);
     /** 每按钮单独字号覆盖（key=sp 逗号分隔；没列出的跟随统一字号） */
     public static final Setting<String> CHROME_FONT_SIZES =
             Setting.string("mobile_chrome_font_sizes", "", Setting.Group.PLAYBACK);
@@ -600,7 +603,7 @@ public final class Settings {
             PLAYER_BG, AUTO_NEXT, RESUME_PROGRESS, REMEMBER_SPEED, AUTO_FULLSCREEN, FULLSCREEN_ORIENTATION,
             CELLULAR_HINT, DOUBLE_TAP, SEEK_STEP, LONG_PRESS_SPEED, GESTURE_SEEK, GESTURE_LEVEL,
             EPISODE_MATCH, PLAY_REPEAT, EPISODE_PANEL_DISPLAY_MODE, CHROME_HIDDEN, CHROME_ORDER,
-            CHROME_ZONES, CHROME_TEXT_LABELS, CHROME_FONT_SIZE, CHROME_FONT_SIZES,
+            CHROME_ZONES, CHROME_TEXT_LABELS, CHROME_FONT_SIZE, CHROME_TITLE_FONT_SIZE, CHROME_FONT_SIZES,
             CHROME_CENTER_DP, CHROME_TOP_CENTER_DP,
             CHROME_BOTTOM_CENTER_DP, CHROME_TITLE_MARGIN_DP,
             CHROME_OPTION_MARGIN_DP, CHROME_BATTERY_MARGIN_DP, CHROME_PARAMS_MARGIN_DP,

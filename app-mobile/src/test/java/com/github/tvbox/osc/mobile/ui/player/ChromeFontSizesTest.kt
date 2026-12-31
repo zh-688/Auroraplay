@@ -45,6 +45,21 @@ class ChromeFontSizesTest {
     }
 
     @Test
+    fun titleDefaultMatchesLegacyFixedSizes() {
+        assertEquals(16, ChromeFontSizes.TITLE_DEFAULT_SP)
+        assertEquals(14.5f, ChromeFontSizes.detailTitleSp(16), 0.001f)
+        assertEquals(20f, ChromeFontSizes.titleLineHeightSp(16f), 0.001f)
+    }
+
+    @Test
+    fun titleClampAndDetailScale() {
+        assertEquals(12, ChromeFontSizes.clampTitle(1))
+        assertEquals(24, ChromeFontSizes.clampTitle(99))
+        assertEquals(21.75f, ChromeFontSizes.detailTitleSp(24), 0.001f)
+        assertEquals(14.5f, ChromeFontSizes.detailTitleSp(99) * 16f / 24f, 0.001f)
+    }
+
+    @Test
     fun serializeKeepsOverrideEqualToUnified() {
         // 单独设过就一直算数：与统一相同也保留，之后改统一它不跟
         assertEquals("url=13", ChromeFontSizes.serialize(mapOf("url" to 13)))

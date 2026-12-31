@@ -199,8 +199,10 @@ internal fun InlineChrome(
                 Text(
                     text = title,
                     color = Color.White,
-                    fontSize = 14.5.sp,
-                    lineHeight = 18.sp,
+                    fontSize = ChromeFontSizes.detailTitleSp(PlaybackPrefs.chromeTitleFontSize).sp,
+                    lineHeight = ChromeFontSizes.titleLineHeightSp(
+                        ChromeFontSizes.detailTitleSp(PlaybackPrefs.chromeTitleFontSize)
+                    ).sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.15).sp,
                     maxLines = 1,
@@ -549,8 +551,10 @@ internal fun FullscreenChrome(
                         Text(
                             text = title,
                             color = Color.White,
-                            fontSize = 16.sp,
-                            lineHeight = 20.sp,
+                            fontSize = PlaybackPrefs.chromeTitleFontSize.sp,
+                            lineHeight = ChromeFontSizes.titleLineHeightSp(
+                                PlaybackPrefs.chromeTitleFontSize.toFloat()
+                            ).sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.5).sp,
                             maxLines = 1,

@@ -254,6 +254,18 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                         PlaybackPrefs.chromeFontSizeUnified = it.toInt()
                         fontTick++
                     },
+                    divider = true,
+                )
+                SettingsSlider(
+                    title = "标题字号",
+                    valueLabel = "${PlaybackPrefs.chromeTitleFontSize}sp",
+                    value = PlaybackPrefs.chromeTitleFontSize.toFloat(),
+                    range = 12f..24f,
+                    steps = 11,
+                    onValueChange = {
+                        PlaybackPrefs.chromeTitleFontSize = it.toInt()
+                        fontTick++
+                    },
                 )
             }
         }

@@ -83,6 +83,19 @@ object PlaybackPrefs {
             Settings.CHROME_FONT_SIZE.put(v)
         }
 
+    private val chromeTitleFontSizeState = mutableStateOf(
+        ChromeFontSizes.clampTitle(Settings.CHROME_TITLE_FONT_SIZE.get())
+    )
+
+    /** 播放界面标题字号 sp，单独一档不跟按钮字号；详情小窗标题等比缩放 */
+    var chromeTitleFontSize: Int
+        get() = chromeTitleFontSizeState.value
+        set(value) {
+            val v = ChromeFontSizes.clampTitle(value)
+            chromeTitleFontSizeState.value = v
+            Settings.CHROME_TITLE_FONT_SIZE.put(v)
+        }
+
     private val chromeFontOverridesState = mutableStateOf(
         ChromeFontSizes.parse(Settings.CHROME_FONT_SIZES.get())
             .filterKeys { key -> ChromeButton.entries.any { it.key == key } }
@@ -838,6 +851,7 @@ object PlaybackPrefs {
         chromeHiddenState.value = emptySet()
         chromeTextLabelsState.value = Settings.CHROME_TEXT_LABELS.defaultValue
         chromeFontSizeState.value = Settings.CHROME_FONT_SIZE.defaultValue
+        chromeTitleFontSizeState.value = Settings.CHROME_TITLE_FONT_SIZE.defaultValue
         chromeFontOverridesState.value = emptyMap()
         chromeTopCenterDpState.value = Settings.CHROME_TOP_CENTER_DP.defaultValue
         chromeBottomCenterDpState.value = Settings.CHROME_BOTTOM_CENTER_DP.defaultValue

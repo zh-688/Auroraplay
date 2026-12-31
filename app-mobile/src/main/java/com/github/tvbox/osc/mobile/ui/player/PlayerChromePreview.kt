@@ -314,8 +314,10 @@ internal fun ChromeMarginPreview() {
                 Text(
                     text = "标题示例",
                     color = Color.White,
-                    fontSize = 16.sp,
-                    lineHeight = 20.sp,
+                    fontSize = PlaybackPrefs.chromeTitleFontSize.sp,
+                    lineHeight = ChromeFontSizes.titleLineHeightSp(
+                        PlaybackPrefs.chromeTitleFontSize.toFloat()
+                    ).sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.5).sp,
                     maxLines = 1,
