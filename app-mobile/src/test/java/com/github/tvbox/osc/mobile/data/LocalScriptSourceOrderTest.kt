@@ -27,7 +27,4 @@ class LocalScriptSourceOrderTest {
         assertEquals(listOf("py_c", "py_a", "py_b", "py_d"), result.map { it.key })
     }
 
-    @Test
-    @Test
-    @Test
 }
