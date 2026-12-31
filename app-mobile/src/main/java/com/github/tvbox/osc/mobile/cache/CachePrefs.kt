@@ -105,6 +105,11 @@ object CachePrefs {
         get() = read(Settings.CACHE_IMAGE_MB)
         set(value) { write(Settings.CACHE_IMAGE_MB, value) }
 
+    /** 图片缓存键算法：0=老算法全去参数（默认），1=新算法只去认准签名 */
+    var imageKeyMode: Int
+        get() = read(Settings.CACHE_IMAGE_KEY_MODE)
+        set(value) { write(Settings.CACHE_IMAGE_KEY_MODE, value) }
+
     var videoCacheMb: Int
         get() = read(Settings.CACHE_VIDEO_MB)
         set(value) { write(Settings.CACHE_VIDEO_MB, value) }

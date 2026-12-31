@@ -2,6 +2,7 @@ package com.github.tvbox.osc.mobile
 
 import coil3.intercept.Interceptor
 import coil3.request.ImageResult
+import com.github.tvbox.osc.mobile.cache.CachePrefs
 
 /**
  * 图片缓存键去掉「每次都变」的查询参数。
@@ -11,10 +12,11 @@ import coil3.request.ImageResult
  * Coil 默认按完整地址做内存/磁盘缓存的键，结果冷启动快照里的图刚从磁盘读出来，
  * 接口一返回地址一变又全部重新下载，看起来就是「明明加载过还是很慢、页面又闪一遍」。
  *
- * 这里只改缓存的键，请求照样用原地址（签名照样带上）。为了不误伤用查询参数区分图片的接口，
- * 只去掉明确的签名参数；t/token/time 这类泛化参数可能就是图片身份（同路径靠它区分
- * 不同图），只有同时出现明确签名参数、确认这是签名地址时才连带去掉——单独出现一律
- * 不动，免得不同图串成同一缓存键。其余参数保留。
+ * 这里只改缓存的键，请求照样用原地址（签名照样带上）。算法由用户在存储与缓存里选：
+ * 老算法（默认）参数全去掉，签名怎么变都不重复下载，代价是靠参数区分图片的接口
+ * 可能串图；新算法只去掉明确的签名参数，t/token/time 这类泛化参数可能就是图片
+ * 身份（同路径靠它区分不同图），只有同时出现明确签名参数、确认这是签名地址时才
+ * 连带去掉——单独出现一律不动，免得串图，代价是没认准的签名变化会多下载一次。
  */
 internal object StableImageKeys : Interceptor {
 
@@ -52,11 +54,15 @@ internal object StableImageKeys : Interceptor {
         ).proceed()
     }
 
-    /** 能稳定下来时返回新键；地址里没有可去掉的参数返回 null（照默认的来） */
-    fun stableKey(url: String): String? {
+    /**
+     * 能稳定下来时返回新键；地址里没有可去掉的参数返回 null（照默认的来）。
+     * legacy=true 老算法参数全去；false 新算法只去认准签名。默认读用户设置。
+     */
+    fun stableKey(url: String, legacy: Boolean = CachePrefs.imageKeyMode == 0): String? {
         if (!url.startsWith("http://") && !url.startsWith("https://")) return null
         val q = url.indexOf('?')
         if (q < 0) return null
+        if (legacy) return url.substring(0, q)
         val hash = url.indexOf('#', q).let { if (it < 0) url.length else it }
         val path = url.substring(0, q)
         // 脚本接口（pic.php?t=…）的查询参数可能就是图片身份，整条不动；

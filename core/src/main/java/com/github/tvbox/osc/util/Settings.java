@@ -508,6 +508,9 @@ public final class Settings {
     /** 图片缓存上限 MB */
     public static final Setting<Integer> CACHE_IMAGE_MB =
             Setting.integer("kp_cache_image_mb", 512, 64, 4096, Setting.Group.CACHE);
+    /** 图片缓存键算法：0=老算法全去参数（默认，省流量可能串图），1=新算法只去认准签名（不串图可能多下载） */
+    public static final Setting<Integer> CACHE_IMAGE_KEY_MODE =
+            Setting.integer("kp_cache_image_key_mode", 0, 0, 1, Setting.Group.CACHE);
     /** 视频缓存上限 MB */
     public static final Setting<Integer> CACHE_VIDEO_MB =
             Setting.integer("kp_cache_video_mb", 512, 64, 4096, Setting.Group.CACHE);
@@ -631,7 +634,7 @@ public final class Settings {
             LIBRARY_STATS, LIBRARY_AMBIENT, LIBRARY_LANDSCAPE_POSTER, LIBRARY_POSTER_RATIO, HISTORY_MERGE,
             HISTORY_NUM, HOME_REC, SEARCH_VIEW_MODE, SEARCH_SIDE_BY_SIDE, SEARCH_ONLY_DEFAULT,
             SEARCH_BLOCKED_SOURCES, DETAIL_EPISODE_GRID, DETAIL_EPISODE_DISPLAY_MODE,
-            SOURCE_DIALOG_GRID_MODE, SOURCE_DIALOG_SELECTED_TAG, CACHE_IMAGE_MB, CACHE_VIDEO_MB,
+            SOURCE_DIALOG_GRID_MODE, SOURCE_DIALOG_SELECTED_TAG, CACHE_IMAGE_MB, CACHE_IMAGE_KEY_MODE, CACHE_VIDEO_MB,
             CACHE_VIDEO_DISK, CACHE_HOME_INSTANT, CACHE_SNAPSHOT_QUIET_MIN, CACHE_SNAPSHOT_KEEP_HOURS,
             CACHE_SNAPSHOT_MAX_FILES, CACHE_SNAPSHOT_EXPIRE_DAYS, CACHE_DETAIL_MEMORY,
             CACHE_DETAIL_MEMORY_MIN, CACHE_DETAIL_DISK, CACHE_DETAIL_DISK_HOURS, CACHE_AUTO_MAINTAIN,

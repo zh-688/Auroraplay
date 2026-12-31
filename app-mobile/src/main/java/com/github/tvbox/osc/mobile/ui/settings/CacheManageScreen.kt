@@ -1475,6 +1475,7 @@ private fun FreshnessChip(title: String, caption: String, modifier: Modifier) {
 @Composable
 private fun CacheLimitsPanel(report: CacheReport?) {
     var imageMb by remember { mutableStateOf(CachePrefs.imageCacheMb) }
+    var imageKeyMode by remember { mutableStateOf(CachePrefs.imageKeyMode) }
     var videoMb by remember { mutableStateOf(CachePrefs.videoCacheMb) }
     val activeImageMb = report?.imageMaxBytes?.takeIf { it > 0 }?.let { (it / (1024 * 1024)).toInt() }
     val scheme = MaterialTheme.colorScheme
@@ -1489,6 +1490,18 @@ private fun CacheLimitsPanel(report: CacheReport?) {
             options = CachePrefs.imageMbOptions,
             onSelect = { imageMb = it; CachePrefs.imageCacheMb = it },
         )
+        SettingsBlock(
+            title = "图片缓存编号算法",
+            hint = "老算法参数全去掉，签名变了也不重复下载，可能串图；新算法只去认准的签名，不串图，没认准的签名变了会多下载。切换后新图按新编号存，旧缓存自然淘汰。",
+            divider = true,
+        ) {
+            SettingsChoices(
+                options = listOf(0 to "老算法（默认）", 1 to "新算法"),
+                selected = imageKeyMode,
+                onSelect = { imageKeyMode = it; CachePrefs.imageKeyMode = it },
+                columns = 2,
+            )
+        }
         CacheLimitRow(
             title = "视频缓存上限",
             hint = "播放分片落盘，超出先淘汰最久没播的，重启后生效；开关在播放设置 → 缓冲策略",
