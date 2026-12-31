@@ -81,6 +81,7 @@ fun stableStatusTop(): Dp =
     WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
 
 /** [stableStatusTop] 的 Modifier 版，替代 statusBarsPadding() */
+@Composable
 fun Modifier.stableStatusBarsPadding(): Modifier =
     windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
 
