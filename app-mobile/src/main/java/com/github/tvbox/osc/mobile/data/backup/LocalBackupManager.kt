@@ -452,7 +452,7 @@ object LocalBackupManager {
 
     /**
      * 恢复时保留当前值的键：STATE/迁移标记/壁纸库设备 ID，以及本版本不认识的未知键
-     * （未来版本新增的键不该被旧备份抹掉）。已知缓存键（cache_*/kp_cache_*）随恢复清掉。
+     * （未来版本新增的键不该被旧备份抹掉）。已知缓存键（cache_ 与 kp_cache_ 前缀）随恢复清掉。
      */
     private fun preservedPrefs(current: Map<String, Any>): Map<String, Any> {
         val registryKeys = Settings.all().mapTo(HashSet()) { it.key }
