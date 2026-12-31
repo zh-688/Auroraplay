@@ -31,6 +31,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -69,6 +70,8 @@ public class JsSpider extends Spider {
     private boolean cat;
     private volatile boolean loaded;
     private byte[] emptyModuleBytecode;
+    /** 内置大库字节码进程内缓存，键为缓存名+源码哈希，第二个起 js 源免现编译。 */
+    private static final ConcurrentHashMap<String, byte[]> LIB_BYTECODE_CACHE = new ConcurrentHashMap<>();
     private final AtomicBoolean destroyed = new AtomicBoolean(false);
 
     public JsSpider(String key, String api, Class<?> cls) throws Exception {
@@ -494,20 +497,33 @@ public class JsSpider extends Spider {
 
     private byte[] compileModule(String moduleName, String content) {
         try {
-            if (moduleName != null && moduleName.contains("cheerio.min.js")) {
-                byte[] bytecode = ctx.compileModule(content, "cheerio.min.js");
-                FileUtils.setCacheByte("cheerio.min", bytecode);
-                return bytecode;
-            } else if (moduleName != null && moduleName.contains("crypto-js.js")) {
-                byte[] bytecode = ctx.compileModule(content, "crypto-js.js");
-                FileUtils.setCacheByte("crypto-js", bytecode);
-                return bytecode;
+            String cacheName = libCacheName(moduleName);
+            if (cacheName == null) return ctx.compileModule(content, moduleName);
+            String contentHash = MD5.encode(content);
+            String key = cacheName + "|" + contentHash;
+            byte[] cached = LIB_BYTECODE_CACHE.get(key);
+            if (cached != null) return cached;
+            byte[] disk = bytecode(FileUtils.getCacheByte(cacheName, contentHash));
+            if (disk != null) {
+                LIB_BYTECODE_CACHE.put(key, disk);
+                return disk;
             }
-            return ctx.compileModule(content, moduleName);
+            byte[] compiled = ctx.compileModule(content, cacheName + ".js");
+            LIB_BYTECODE_CACHE.put(key, compiled);
+            FileUtils.setCacheByte(cacheName, compiled, contentHash);
+            return compiled;
         } catch (Throwable th) {
             JsSpiderDiag.report(api, "compile " + moduleName, th);
             return compileEmptyModule(moduleName);
         }
+    }
+
+    private static String libCacheName(String moduleName) {
+        if (moduleName == null) return null;
+        if (moduleName.contains("cheerio.min.js")) return "cheerio.min";
+        if (moduleName.contains("crypto-js.js")) return "crypto-js";
+        if (moduleName.contains("cat.js")) return "cat";
+        return null;
     }
 
     private boolean isInvalidModuleContent(String content) {

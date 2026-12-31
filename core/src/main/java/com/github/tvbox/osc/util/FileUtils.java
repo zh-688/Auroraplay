@@ -499,11 +499,25 @@ public class FileUtils {
         }
     }
 
-    public static void setCacheByte(String name, byte[] data) {
+    public static void setCacheByte(String name, byte[] data, String contentHash) {
         try {
-            writeSimple(byteMerger("//DRPY".getBytes(), Base64.encode(data, Base64.URL_SAFE)), open("B_" + name));
+            writeSimple(byteMerger(("//DRPY" + contentHash + "\n").getBytes(), Base64.encode(data, Base64.URL_SAFE)), open("B_" + name));
         } catch (Exception e) {
             LOG.e("FileUtils", e);
+        }
+    }
+
+    /** 读回字节码缓存；源码哈希对不上（内置库随版本更新）返回 null，调用方现编译并覆盖。 */
+    public static byte[] getCacheByte(String name, String contentHash) {
+        try {
+            File file = open("B_" + name);
+            if (!file.exists()) return null;
+            String text = new String(readSimple(file));
+            String prefix = "//DRPY" + contentHash + "\n";
+            if (!text.startsWith(prefix)) return null;
+            return Base64.decode(text.substring(prefix.length()), Base64.URL_SAFE);
+        } catch (Exception e) {
+            return null;
         }
     }
 
