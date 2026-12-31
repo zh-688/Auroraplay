@@ -70,8 +70,12 @@ internal object StableImageKeys : Interceptor {
             val name = nameOf(part)
             return name in signatureNames || signaturePrefixes.any { name.startsWith(it) }
         }
+        // token_v2+ip 成对出现是 AV01 类图床的签名形态（token 绑 IP、会过期），
+        // 单独 token_v2 仍按泛化参数不动，成对才确认是签名地址。
+        val names = parts.filter { it.contains('=') }.map { nameOf(it) }.toSet()
+        val pairedSignature = "token_v2" in names && "ip" in names
         // 没有明确签名参数：泛化参数可能是图片身份，整条不动（无扩展名路径尤其）
-        if (parts.none { isSignature(it) }) return null
+        if (!pairedSignature && parts.none { isSignature(it) }) return null
         val kept = parts.filterNot { part ->
             // 七牛的处理指令（imageView2/…）没有等号，属于图片本身，保留
             isSignature(part) || (part.contains('=') && nameOf(part) in genericNames)

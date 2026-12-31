@@ -40,6 +40,17 @@ class StableImageKeysTest {
     }
 
     @Test
+    fun tokenV2WithIpIsPairedSignature() {
+        // AV01 类图床 token_v2+ip 成对签名会过期：键去掉两者，历史封面靠磁盘缓存活
+        assertEquals(
+            "https://img.example.com/a.jpg",
+            StableImageKeys.stableKey("https://img.example.com/a.jpg?token_v2=abc&ip=1.2.3.4"),
+        )
+        // 单独 token_v2 不动，可能是图片身份
+        assertNull(StableImageKeys.stableKey("https://img.example.com/a.jpg?token_v2=abc"))
+    }
+
+    @Test
     fun genericParamsDroppedOnlyWithSignature() {
         // 有明确签名参数时泛化参数连带去掉，身份参数保留
         assertEquals(

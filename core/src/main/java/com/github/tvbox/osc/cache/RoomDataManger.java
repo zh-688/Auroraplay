@@ -236,6 +236,14 @@ public class RoomDataManger {
         return new String[]{newPic, newName};
     }
 
+    /** 历史条目再访详情时刷新封面地址（签名过期旧图拉不到），不改排序时间；无历史行则无事发生。 */
+    @WorkerThread
+    public static void refreshVodRecordPic(String sourceKey, String vodId, String pic) {
+        if (pic == null || pic.isBlank()) return;
+        AppDataManager.get().getVodRecordDao()
+                .updatePic(currentHistoryApi(), nz(sourceKey), nz(vodId), pic);
+    }
+
     /** 已收藏条目再访详情时同时刷新封面与名字，不改排序时间。 */
     @WorkerThread
     public static void refreshVodCollectPicAndName(String sourceKey, String vodId, String pic, String name) {
