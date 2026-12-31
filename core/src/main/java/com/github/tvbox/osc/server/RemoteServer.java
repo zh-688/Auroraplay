@@ -42,14 +42,13 @@ import java.util.regex.Pattern;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 
-import fi.iki.elonen.NanoHTTPD;
 
 /**
  * @author pj567
  * @date :2021/1/5
  * @description:
  */
-public class RemoteServer extends NanoHTTPD {
+public class RemoteServer extends MiniHttpServer {
     private Context mContext;
     public static int serverPort = 9978;
     private boolean isStarted = false;
@@ -73,7 +72,7 @@ public class RemoteServer extends NanoHTTPD {
         return TOKEN;
     }
 
-    private boolean hasToken(IHTTPSession session) {
+    private boolean hasToken(Session session) {
         String given = session.getParms().get("token");
         if (given == null) given = session.getHeaders().get("x-local-token");
         return given != null && MessageDigest.isEqual(
@@ -93,8 +92,8 @@ public class RemoteServer extends NanoHTTPD {
 
     @Override
     public void start(int timeout, boolean daemon) throws IOException {
-        isStarted = true;
         super.start(timeout, daemon);
+        isStarted = true;
         // 原 EventBus ServerEvent 通知全仓无订阅者，第4批随 EventBus 一并删。
     }
 
@@ -108,17 +107,27 @@ public class RemoteServer extends NanoHTTPD {
         try {
             if (rs == null || rs.length < 3) {
                 LOG.e("echo-proxy error: empty proxy result");
-                return NanoHTTPD.newFixedLengthResponse(Response.Status.INTERNAL_ERROR, NanoHTTPD.MIME_PLAINTEXT, "500");
+                return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, MIME_PLAINTEXT, "500");
             }
-            if (rs[0] instanceof NanoHTTPD.Response) return (NanoHTTPD.Response) rs[0];
-            int code = (int) rs[0];
-            String mime = (String) rs[1];
-            InputStream stream = rs[2] != null ? (InputStream) rs[2] : null;
-            Response response = NanoHTTPD.newChunkedResponse(
-                    Response.Status.lookup(code),
-                    mime,
-                    stream
-            );
+            if (rs[0] instanceof Response) return (Response) rs[0];
+            // py 回 int、js 回 JSON 数字或字符串、jar 形状不一：统一收口，
+            // 不再强转 (int)/(String)/(InputStream) 一言不合 500。
+            int code = rs[0] instanceof Number ? ((Number) rs[0]).intValue()
+                    : Integer.parseInt(String.valueOf(rs[0]).trim());
+            String mime = rs[1] == null ? "application/octet-stream" : String.valueOf(rs[1]);
+            InputStream stream;
+            if (rs[2] instanceof InputStream) stream = (InputStream) rs[2];
+            else if (rs[2] instanceof byte[]) stream = new ByteArrayInputStream((byte[]) rs[2]);
+            else if (rs[2] != null) stream = new ByteArrayInputStream(
+                    String.valueOf(rs[2]).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            else stream = null;
+            // 内存流已知长度就定长回：带 Content-Length 且支持 Range/HEAD；
+            // 网络流长度未知走 chunked，Range 靠 spider 看 params 里的
+            // range 头自己回 206（头在下面透传）。
+            Response response = stream instanceof ByteArrayInputStream
+                    ? newFixedLengthResponse(Response.Status.lookup(code), mime, stream,
+                            ((ByteArrayInputStream) stream).available())
+                    : newChunkedResponse(Response.Status.lookup(code), mime, stream);
             // 添加头部信息
             if (rs.length >= 4 && rs[3] instanceof Map) {
                 @SuppressWarnings("unchecked")
@@ -132,16 +141,17 @@ public class RemoteServer extends NanoHTTPD {
             return response;
         } catch (Throwable th) {
             LOG.e("echo-proxy error: " + th.getMessage());
-            return NanoHTTPD.newFixedLengthResponse(Response.Status.INTERNAL_ERROR, NanoHTTPD.MIME_PLAINTEXT, "500");
+            return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, MIME_PLAINTEXT, "500");
         }
     }
 
     @Override
-    public Response serve(IHTTPSession session) {
+    public Response serve(Session session) {
         if (!session.getUri().isEmpty()) {
             String fileName = session.getUri();
-            // NanoHTTPD already split the query before decoding the path. A decoded '?' can be a filename.
-            if (session.getMethod() == Method.GET) {
+            // 本地服务已先切 query 再解码路径，解码出的 '?' 可以是文件名的一部分。
+            // HEAD 与 GET 同路，服务层只回头不回体。
+            if (session.getMethod() == Method.GET || session.getMethod() == Method.HEAD) {
                 if (isProxyRequest(fileName, session.getParms())) {
                     return handleProxy(session);
                 }
@@ -163,23 +173,25 @@ public class RemoteServer extends NanoHTTPD {
                         }
                         InputStream linked = LocalConfigSources.open(mContext, localFile);
                         if (linked != null) {
-                            Response response = NanoHTTPD.newChunkedResponse(Response.Status.OK, "application/octet-stream", linked);
+                            Response response = newChunkedResponse(Response.Status.OK, "application/octet-stream", linked);
                             response.addHeader("Cache-Control", "no-store");
                             return response;
                         }
                         synchronized (LocalConfigSources.IO_LOCK) {
                             if (localFile.exists()) {
                                 if (localFile.isFile()) {
-                                    return NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "application/octet-stream", new FileInputStream(localFile));
+                                    // 定长回本地文件：播放器拖动发 Range 能 206 定位，
+                                    // 不再整文件 chunked 从头喂。
+                                    return newFixedLengthResponse(Response.Status.OK, "application/octet-stream", new FileInputStream(localFile), localFile.length());
                                 } else {
-                                    return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, NanoHTTPD.MIME_PLAINTEXT, fileList(root, f));
+                                    return newFixedLengthResponse(Response.Status.OK, MIME_PLAINTEXT, fileList(root, f));
                                 }
                             } else {
-                                return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.INTERNAL_ERROR, NanoHTTPD.MIME_PLAINTEXT, "File " + file + " not found!");
+                                return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, MIME_PLAINTEXT, "File " + file + " not found!");
                             }
                         }
                     } catch (Throwable th) {
-                        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.INTERNAL_ERROR, NanoHTTPD.MIME_PLAINTEXT, th.getMessage());
+                        return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, MIME_PLAINTEXT, th.getMessage());
                     }
                 } else if (fileName.equals("/dns-query")) {
                     if (!hasToken(session)) return forbidden();
@@ -191,26 +203,26 @@ public class RemoteServer extends NanoHTTPD {
                     } catch (Throwable th) {
                         rs = new byte[0];
                     }
-                    return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "application/dns-message", new ByteArrayInputStream(rs), rs.length);
+                    return newFixedLengthResponse(Response.Status.OK, "application/dns-message", new ByteArrayInputStream(rs), rs.length);
                 } else if (fileName.equals("/action")) {
                     return handleAction(session.getParms());
                 } else if (fileName.equals("/media")) {
                     return handleMedia();
                 }  else if (fileName.startsWith("/proxyM3u8")) {
 //                    com.github.tvbox.osc.util.LOG.i("echo-proxyM3u8 length:" + (m3u8Content == null ? 0 : m3u8Content.length()));
-                    return NanoHTTPD.newFixedLengthResponse(Response.Status.OK, "application/vnd.apple.mpegurl", m3u8Content == null ? "" : m3u8Content);
+                    return newFixedLengthResponse(Response.Status.OK, "application/vnd.apple.mpegurl", m3u8Content == null ? "" : m3u8Content);
                 }
                  else if (fileName.startsWith("/dash/")) {
                     String dashData = App.getInstance().getDashData();
                     try {
                         String data = new String(Base64.decode(dashData, Base64.DEFAULT | Base64.NO_WRAP), "UTF-8");
-                        return NanoHTTPD.newFixedLengthResponse(
+                        return newFixedLengthResponse(
                                 Response.Status.OK,
                                 "application/dash+xml",
                                 data
                         );
                     } catch (Throwable th) {
-                        return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.INTERNAL_ERROR, NanoHTTPD.MIME_PLAINTEXT, dashData);
+                        return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, MIME_PLAINTEXT, dashData);
                     }
                 }
             } else if (session.getMethod() == Method.POST) {
@@ -231,8 +243,8 @@ public class RemoteServer extends NanoHTTPD {
                     }
                     session.parseBody(files);
                 } catch (IOException IOExc) {
-                    return createPlainTextResponse(NanoHTTPD.Response.Status.INTERNAL_ERROR, "SERVER INTERNAL ERROR: IOException: " + IOExc.getMessage());
-                } catch (NanoHTTPD.ResponseException rex) {
+                    return createPlainTextResponse(Response.Status.INTERNAL_ERROR, "SERVER INTERNAL ERROR: IOException: " + IOExc.getMessage());
+                } catch (ResponseException rex) {
                     return createPlainTextResponse(rex.getStatus(), rex.getMessage());
                 }
                 if (cacheRequestProcess.isRequest(session, fileName)) {
@@ -241,7 +253,7 @@ public class RemoteServer extends NanoHTTPD {
                 }
             }
         }
-        return createPlainTextResponse(NanoHTTPD.Response.Status.NOT_FOUND, "Error 404, file not found.");
+        return createPlainTextResponse(Response.Status.NOT_FOUND, "Error 404, file not found.");
     }
 
     private boolean isProxyRequest(String fileName, Map<String, String> params) {
@@ -250,7 +262,7 @@ public class RemoteServer extends NanoHTTPD {
         return fileName.equals("/proxy") || fileName.equals("/");
     }
 
-    private Response handleProxy(IHTTPSession session) {
+    private Response handleProxy(Session session) {
         Map<String, String> params = session.getParms();
         params.putAll(session.getHeaders());
         if (params.containsKey("do")) {
@@ -365,11 +377,11 @@ public class RemoteServer extends NanoHTTPD {
         return "http://127.0.0.1:" + RemoteServer.serverPort + "/";
     }
 
-    public static Response createPlainTextResponse(Response.IStatus status, String text) {
-        return newFixedLengthResponse(status, NanoHTTPD.MIME_PLAINTEXT, text);
+    public static Response createPlainTextResponse(Response.Status status, String text) {
+        return newFixedLengthResponse(status, MIME_PLAINTEXT, text);
     }
 
-    public static Response createJSONResponse(Response.IStatus status, String text) {
+    public static Response createJSONResponse(Response.Status status, String text) {
         return newFixedLengthResponse(status, "application/json", text);
     }
 

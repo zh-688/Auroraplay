@@ -14,7 +14,7 @@ import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.tvbox.osc.player.ExoPlayer
-import fi.iki.elonen.NanoHTTPD
+import com.github.tvbox.osc.server.MiniHttpServer
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -175,9 +175,9 @@ class Media3MigrationTest {
         return file
     }
 
-    private fun fixtureServer(requests: MutableList<Map<String, String>>): NanoHTTPD {
-        return object : NanoHTTPD("127.0.0.1", 0) {
-            override fun serve(session: IHTTPSession): Response {
+    private fun fixtureServer(requests: MutableList<Map<String, String>>): MiniHttpServer {
+        return object : MiniHttpServer("127.0.0.1", 0) {
+            override fun serve(session: Session): Response {
                 requests.add(session.headers.toMap())
                 val path = session.uri.removePrefix("/")
                 val mime = when (path.substringAfterLast('.')) {

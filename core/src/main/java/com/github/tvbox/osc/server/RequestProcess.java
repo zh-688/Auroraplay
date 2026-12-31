@@ -2,8 +2,6 @@ package com.github.tvbox.osc.server;
 
 import java.util.Map;
 
-import fi.iki.elonen.NanoHTTPD;
-
 /**
  * @author pj567
  * @date :2021/1/5
@@ -21,7 +19,7 @@ public interface RequestProcess {
      * @param fileName
      * @return
      */
-    boolean isRequest(NanoHTTPD.IHTTPSession session, String fileName);
+    boolean isRequest(MiniHttpServer.Session session, String fileName);
 
     /**
      * doResponse
@@ -32,5 +30,5 @@ public interface RequestProcess {
      * @param files
      * @return
      */
-    NanoHTTPD.Response doResponse(NanoHTTPD.IHTTPSession session, String fileName, Map<String, String> params, Map<String, String> files);
+    MiniHttpServer.Response doResponse(MiniHttpServer.Session session, String fileName, Map<String, String> params, Map<String, String> files);
 }

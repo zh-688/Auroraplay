@@ -109,11 +109,9 @@
     public protected *;
     public protected <init>(...);
 }
-# NanoHTTPD 是 jar/本地服务常见宿主面，类名与 public 接口锁定
--keep class fi.iki.elonen.** {
-    public protected *;
-    public protected <init>(...);
-}
+# NanoHTTPD 已删（大工程 1）：本地服务自研 MiniHttpServer 在
+# com.github.tvbox.osc.server 内部包（本就混淆改名），无单独 keep；
+# 外部 jar 若构造 fi.iki.elonen 类将找不到类（本地包实查零借用）。
 # jsoup：本地包实查零引用，只剩 app 内自用（js 宿主 HtmlParser 的
 # pdfh/pdfa 选择器），降为内部库放开收缩/优化/混淆，未用类直接删。
 # 其他 jar 若借该库，字节码引用将找不到类（与 EventBus 删库同一口径）。
@@ -164,7 +162,7 @@
 # 允许 R8 内部优化，private 成员可收缩改名。media3 上游 consumer rules
 # 已覆盖其反射构造（扩展渲染器/数据源工厂/提取器），正常应用本就对它
 # 开优化；旧整包 keep 把未用模块（ui 控件、dash 等）全留下了。
-# NanoHTTPD/ZXing 已移入第一组锁定（jar 借用面），不在此组。
+# ZXing 已移入第一组锁定（jar 借用面），不在此组；NanoHTTPD 已删库。
 # ---------------------------------------------------------------------------
 -keep,allowshrinking,allowoptimization class androidx.media3.** {
     public protected *;

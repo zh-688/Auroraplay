@@ -77,7 +77,9 @@ dependencies {
     // 借用的 Gson/OkHttp 等类名）靠这里的 api 传递，勿改 implementation，
     // 改了 app 与外部源会成片未解析。androidx.media 已删（第4批：
     // BackgroundPlaybackService 迁框架 android.media.session，见 app）。
-    api 'org.nanohttpd:nanohttpd:2.3.1'
+    // NanoHTTPD 已删（大工程 1）：本地服务改自研 MiniHttpServer
+    // （core server 包，纯 Java），接口/端口/路径不变；本地包字节码
+    // 实查零借用该库，其他 jar 若借 fi.iki.elonen 将失效（同 EventBus 口径）。
 
     // core 公开签名/直接引用原靠传递带入，现显式声明，版本对齐现有解析值：
     // annotation 1.10.0（OkHttp 5.5.1 带入，core/app 图一致）；

@@ -6,7 +6,7 @@ import androidx.test.core.app.ActivityScenario
 import com.github.tvbox.osc.mobile.MainActivity
 import com.github.tvbox.osc.util.WebSniffRules
 import com.google.gson.JsonParser
-import fi.iki.elonen.NanoHTTPD
+import com.github.tvbox.osc.server.MiniHttpServer
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -26,7 +26,7 @@ import org.junit.Test
 
 /** 本地 HTTP 服务配合真实 WebView 验证规则、用户手势、Cookie 和切集清理。 */
 class MobileWebSnifferTest {
-    private lateinit var server: NanoHTTPD
+    private lateinit var server: MiniHttpServer
     private lateinit var baseUrl: String
     private val requests = ConcurrentLinkedQueue<String>()
     private val redirectHeaders = ConcurrentHashMap<String, Map<String, String>>()
@@ -34,8 +34,8 @@ class MobileWebSnifferTest {
 
     @Before fun setUp() {
         WebSniffRules.load(null)
-        server = object : NanoHTTPD("127.0.0.1", 0) {
-            override fun serve(session: IHTTPSession): Response {
+        server = object : MiniHttpServer("127.0.0.1", 0) {
+            override fun serve(session: Session): Response {
                 requests.add(session.uri)
                 return when (session.uri) {
                     "/watch.php" -> html("setTimeout(function() { fetch('/actual.mp4'); }, 100);")
@@ -171,7 +171,7 @@ class MobileWebSnifferTest {
                         if (session.uri.endsWith(".mp4")) "video/mp4" else "text/plain", "")
                 }
             }
-        }.apply { start(NanoHTTPD.SOCKET_READ_TIMEOUT, false) }
+        }.apply { start(MiniHttpServer.SOCKET_READ_TIMEOUT, false) }
         baseUrl = "http://127.0.0.1:${server.listeningPort}"
     }
 
@@ -345,8 +345,8 @@ class MobileWebSnifferTest {
         }
     }
 
-    private fun html(script: String): NanoHTTPD.Response = NanoHTTPD.newFixedLengthResponse(
-        NanoHTTPD.Response.Status.OK, "text/html; charset=utf-8",
+    private fun html(script: String): MiniHttpServer.Response = MiniHttpServer.newFixedLengthResponse(
+        MiniHttpServer.Response.Status.OK, "text/html; charset=utf-8",
         """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
             <body><script>$script</script></body></html>""".trimIndent(),
     )

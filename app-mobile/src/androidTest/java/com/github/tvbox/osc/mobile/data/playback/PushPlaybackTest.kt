@@ -12,7 +12,7 @@ import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.data.awaitResult
 import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
 import com.github.tvbox.osc.viewmodel.SourceViewModel
-import fi.iki.elonen.NanoHTTPD
+import com.github.tvbox.osc.server.MiniHttpServer
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -41,7 +41,7 @@ class PushPlaybackTest {
     private val homeField = ApiConfig::class.java.getDeclaredField("mHomeSource").apply { isAccessible = true }
 
     @Before fun setUp() {
-        server = FixtureServer().apply { start(NanoHTTPD.SOCKET_READ_TIMEOUT, false) }
+        server = FixtureServer().apply { start(MiniHttpServer.SOCKET_READ_TIMEOUT, false) }
         main {
             val field = ApiConfig::class.java.getDeclaredField("sourceBeanList").apply { isAccessible = true }
             @Suppress("UNCHECKED_CAST")
@@ -343,11 +343,11 @@ class PushPlaybackTest {
 
     private data class Request(val path: String, val params: Map<String, String>)
 
-    private class FixtureServer : NanoHTTPD("127.0.0.1", 0) {
+    private class FixtureServer : MiniHttpServer("127.0.0.1", 0) {
         val requests = CopyOnWriteArrayList<Request>()
         @Volatile var reply: (Request) -> String = { "{\"list\":[]}" }
         @Volatile var contentType = "application/json; charset=utf-8"
-        override fun serve(session: IHTTPSession): Response {
+        override fun serve(session: Session): Response {
             val request = Request(session.uri, session.parms.toMap())
             requests += request
             return newFixedLengthResponse(Response.Status.OK, contentType, reply(request))

@@ -13,7 +13,7 @@ import com.github.tvbox.osc.viewmodel.SourceViewModel
 import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Settings
 import com.github.tvbox.osc.util.PrefsConfig
-import fi.iki.elonen.NanoHTTPD
+import com.github.tvbox.osc.server.MiniHttpServer
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
@@ -61,7 +61,7 @@ class HomeOfflineSnapshotTest {
     private var savedSnapshotFiles = emptyMap<String, SavedFile>()
 
     @Before fun setUp() {
-        server = FixtureServer().apply { start(NanoHTTPD.SOCKET_READ_TIMEOUT, false) }
+        server = FixtureServer().apply { start(MiniHttpServer.SOCKET_READ_TIMEOUT, false) }
         val token = UUID.randomUUID().toString()
         sourceKey = "home-offline-test-$token"
         apiUrl = "http://127.0.0.1:${server.listeningPort}/config/$token"
@@ -162,7 +162,7 @@ class HomeOfflineSnapshotTest {
 
     @Test fun successfulHttpWithEmptyObjectKeepsExistingSnapshot() = runBlocking {
         val before = snapshotFile.readBytes()
-        server.status = NanoHTTPD.Response.Status.OK
+        server.status = MiniHttpServer.Response.Status.OK
         server.body = "{}"
 
         loadHome()
@@ -189,9 +189,9 @@ class HomeOfflineSnapshotTest {
         main { sources.getValue(sourceKey).type = 1 }
         server.reply = { request ->
             if (request.params["ac"] == "detail") {
-                NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE to "recommendation details unavailable"
+                MiniHttpServer.Response.Status.SERVICE_UNAVAILABLE to "recommendation details unavailable"
             } else {
-                NanoHTTPD.Response.Status.OK to
+                MiniHttpServer.Response.Status.OK to
                     """{"class":[{"type_id":"drama","type_name":"电视剧"}],"list":[{"vod_id":"incomplete-recommend","vod_name":"尚未加载详情的推荐"}],"page":1,"pagecount":1}"""
             }
         }
@@ -225,11 +225,11 @@ class HomeOfflineSnapshotTest {
         val releaseHome = CountDownLatch(1)
         server.reply = { request ->
             if (request.params["t"] == "drama") {
-                NanoHTTPD.Response.Status.OK to """{"list":[{"vod_id":"fresh-episode","vod_name":"新剧集"}],"page":1,"pagecount":1}"""
+                MiniHttpServer.Response.Status.OK to """{"list":[{"vod_id":"fresh-episode","vod_name":"新剧集"}],"page":1,"pagecount":1}"""
             } else {
                 homeStarted.countDown()
                 check(releaseHome.await(10, TimeUnit.SECONDS))
-                NanoHTTPD.Response.Status.OK to """{"class":[{"type_id":"drama","type_name":"电视剧"},{"type_id":"new","type_name":"新分类"}],"list":[]}"""
+                MiniHttpServer.Response.Status.OK to """{"class":[{"type_id":"drama","type_name":"电视剧"},{"type_id":"new","type_name":"新分类"}],"list":[]}"""
             }
         }
         try {
@@ -252,7 +252,7 @@ class HomeOfflineSnapshotTest {
             return """{"list":[$entries],"parse":0,"jx":0}"""
         }
         server.reply = { request ->
-            NanoHTTPD.Response.Status.OK to when (request.params["t"]) {
+            MiniHttpServer.Response.Status.OK to when (request.params["t"]) {
                 "2" -> if (request.params["pg"] == "1") response(1..70) else response(70..72)
                 "other" -> response(IntRange.EMPTY)
                 else -> """{"class":[{"type_id":"2","type_name":"电视剧"},{"type_id":"other","type_name":"其他"}],"list":[]}"""
@@ -281,7 +281,7 @@ class HomeOfflineSnapshotTest {
 
     @Test fun usableCategoriesWithoutRecommendationsLoadNormallyWithInstantStart() = runBlocking {
         server.reply = { request ->
-            NanoHTTPD.Response.Status.OK to if (request.params["t"] == "drama") {
+            MiniHttpServer.Response.Status.OK to if (request.params["t"] == "drama") {
                 """{"list":[{"vod_id":"fresh","vod_name":"剧集"}],"page":1,"pagecount":1}"""
             } else {
                 """{"class":[{"type_id":"drama","type_name":"电视剧"}],"list":[]}"""
@@ -301,8 +301,8 @@ class HomeOfflineSnapshotTest {
             System.currentTimeMillis() - TimeUnit.DAYS.toMillis(2), saved.sorts, emptyList(), saved.feeds,
         ))
         server.reply = { request ->
-            if (request.params["t"] == "drama") NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE to "category unavailable"
-            else NanoHTTPD.Response.Status.OK to """{"class":[{"type_id":"drama","type_name":"电视剧"}],"list":[]}"""
+            if (request.params["t"] == "drama") MiniHttpServer.Response.Status.SERVICE_UNAVAILABLE to "category unavailable"
+            else MiniHttpServer.Response.Status.OK to """{"class":[{"type_id":"drama","type_name":"电视剧"}],"list":[]}"""
         }
         loadHome()
         assertTrue(server.requests.any { it.params["t"] == "drama" })
@@ -348,7 +348,7 @@ class HomeOfflineSnapshotTest {
         // The JSON API publishes an explicit empty list without invoking a separate spider's
         // homeVideoContent callback, so this is an unambiguous successful empty response.
         main { sources.getValue(sourceKey).type = 1 }
-        server.status = NanoHTTPD.Response.Status.OK
+        server.status = MiniHttpServer.Response.Status.OK
         server.body = """{"class":[{"type_id":"drama","type_name":"电视剧"}],"list":[],"page":1,"pagecount":1}"""
 
         main { vm.refresh() }
@@ -404,13 +404,13 @@ class HomeOfflineSnapshotTest {
     private data class SavedFile(val bytes: ByteArray, val modifiedAt: Long)
     private data class Request(val path: String, val params: Map<String, String>)
 
-    private class FixtureServer : NanoHTTPD("127.0.0.1", 0) {
+    private class FixtureServer : MiniHttpServer("127.0.0.1", 0) {
         val requests = CopyOnWriteArrayList<Request>()
         @Volatile var status = Response.Status.SERVICE_UNAVAILABLE
         @Volatile var body = "offline fixture"
         @Volatile var reply: ((Request) -> Pair<Response.Status, String>)? = null
 
-        override fun serve(session: IHTTPSession): Response {
+        override fun serve(session: Session): Response {
             val request = Request(session.uri, session.parms.toMap())
             requests += request
             val response = reply?.invoke(request) ?: (status to body)
