@@ -69,7 +69,7 @@ public class FormatASS implements TimedTextFileFormat {
 			//we scour the file
 			line=br.readLine();
 			lineCounter++;
-			while (line!=null){
+			sections: while (line!=null){
 				line = line.trim();
 				//we skip any line until we find a section [section name]
 				if(line.startsWith("[")){
@@ -101,6 +101,7 @@ public class FormatASS implements TimedTextFileFormat {
 							lineCounter++;
 							line=br.readLine().trim();
 						}
+						continue sections;
 
 					} else if (line.equalsIgnoreCase("[v4 Styles]")
 							|| line.equalsIgnoreCase("[v4 Styles+]")
@@ -126,17 +127,18 @@ public class FormatASS implements TimedTextFileFormat {
 						styleFormat = line.split(":")[1].trim().split(",");
 						lineCounter++;
 						line=br.readLine();
-						// we parse each style until we reach a new section
-						while (!line.startsWith("Style:")){
-							tto.warnings+="Style: (format definition) expected at line "+line+" for the styles section\n\n";
-							//next line
+						// we parse each style until blank line or a new section
+						while (line != null && !line.trim().isEmpty() && !line.startsWith("[")){
+							if (line.startsWith("Style:")){
+								style = parseStyleForASS(line.split(":",2)[1].trim().split(",",-1),styleFormat,lineCounter,isASS,tto.warnings);
+								tto.styling.put(style.iD, style);
+							} else {
+								tto.warnings+="Style: (format definition) expected at line "+line+" for the styles section\n\n";
+							}
 							lineCounter++;
 							line=br.readLine();
 						}
-						//we parse the style
-						style = parseStyleForASS(line.split(":")[1].trim().split(","),styleFormat,lineCounter,isASS,tto.warnings);
-						//and save the style
-						tto.styling.put(style.iD, style);
+						if (line != null && line.startsWith("[")) continue sections;
 
 					} else if (line.trim().equalsIgnoreCase("[Events]")){
 						//its the events specification section
@@ -158,7 +160,7 @@ public class FormatASS implements TimedTextFileFormat {
 						lineCounter++;
 						line=br.readLine();
 						// we parse each style until we reach a new section
-						while (!line.startsWith("[")){
+						while (line != null && !line.startsWith("[")){
 							//we check it is a dialogue
 							//WARNING: all other events are ignored.
 							if (line.startsWith("Dialogue:")){
@@ -174,6 +176,7 @@ public class FormatASS implements TimedTextFileFormat {
 							lineCounter++;
 							line=br.readLine();
 						}
+						continue sections;
 
 					} else if (line.trim().equalsIgnoreCase("[Fonts]") || line.trim().equalsIgnoreCase("[Graphics]")){
 						//its the custom fonts or embedded graphics section

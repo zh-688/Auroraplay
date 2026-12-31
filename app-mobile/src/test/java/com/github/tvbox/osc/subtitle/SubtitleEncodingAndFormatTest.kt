@@ -67,11 +67,12 @@ class SubtitleEncodingAndFormatTest {
             [V4+ Styles]
             Format: Name, Fontname, Fontsize, PrimaryColour, BackColour, Bold, Italic, Underline, Alignment
             Style: Default, Arial, 20, &H00FFFFFF, &H00000000, 0, 0, 0, 2
+            Style: Alt, Arial, 18, &H00FFFFFF, &H00000000, 0, 0, 0, 8
 
             [Events]
             Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             Dialogue: 0,0:00:01.25,0:00:03.50,Default,,0,0,0,,{\an8}你好, 世界\N第二行
-            Dialogue: 0,0:00:01.25,0:00:04.00,Default,,0,0,0,,同开始
+            Dialogue: 0,0:00:01.25,0:00:04.00,Alt,,0,0,0,,同开始
 
             [Fonts]
         """.trimIndent()
@@ -83,5 +84,6 @@ class SubtitleEncodingAndFormatTest {
         assertEquals("你好, 世界<br />第二行", parsed.captions[1_250]?.content)
         assertEquals("同开始", parsed.captions[1_251]?.content)
         assertEquals("Default", parsed.captions[1_250]?.style?.iD)
+        assertEquals("Alt", parsed.captions[1_251]?.style?.iD)
     }
 }
