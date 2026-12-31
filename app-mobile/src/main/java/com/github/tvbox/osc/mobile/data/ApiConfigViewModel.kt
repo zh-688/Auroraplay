@@ -324,7 +324,7 @@ class ApiConfigViewModel : ViewModel() {
                 if (index >= 0) list[index] = line else list.add(0, line)
             }
         }
-        if (original == null || wasActive) activate(activity, url, onDone) else onDone()
+        if (original == null || wasActive) activate(activity, url, onDone = onDone) else onDone()
     }
 
     /** 切换到某条已保存的接口；force 用于失败后原地重试 */
@@ -353,7 +353,7 @@ class ApiConfigViewModel : ViewModel() {
                             refresh()
                             onDone()
                         } else {
-                            activate(activity, next, onDone)
+                            activate(activity, next, onDone = onDone)
                         }
                     } else {
                         onDone()
@@ -361,7 +361,7 @@ class ApiConfigViewModel : ViewModel() {
                     return@launch
                 }
                 if (result.total > 0) ensureCustomSourceLine(preservePosition = true)
-                activate(activity, line.url, onDone, forceNetwork = force)
+                activate(activity, line.url, forceNetwork = force, onDone = onDone)
             }
             return
         }
@@ -370,7 +370,7 @@ class ApiConfigViewModel : ViewModel() {
             return
         }
         // force（失败重试）必须真联网，不许再走缓存优先假装刷新。
-        activate(activity, line.url, onDone, forceNetwork = force)
+        activate(activity, line.url, forceNetwork = force, onDone = onDone)
     }
 
     fun remove(line: ApiLine, activity: Activity, onDone: () -> Unit) {
@@ -388,7 +388,7 @@ class ApiConfigViewModel : ViewModel() {
                 onDone()
                 return
             }
-            activate(activity, HistoryHelper.getApiLineUrl(next), onDone)
+            activate(activity, HistoryHelper.getApiLineUrl(next), onDone = onDone)
             return
         }
     }
@@ -434,8 +434,8 @@ class ApiConfigViewModel : ViewModel() {
     private fun activate(
         activity: Activity,
         target: String,
-        onDone: () -> Unit,
         forceNetwork: Boolean = false,
+        onDone: () -> Unit,
     ) {
         if (LocalScriptSourceStore.needsAllFilesAccess(activity, target) &&
             !LocalScriptSourceStore.hasAllFilesAccess()
