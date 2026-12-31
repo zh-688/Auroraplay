@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -35,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
+import com.github.tvbox.osc.mobile.ui.adaptive.stableStatusBarsPadding
 import com.github.tvbox.osc.mobile.ui.adaptive.readableWidth
 import com.github.tvbox.osc.mobile.ui.adaptive.windowLayout
 
@@ -55,7 +55,7 @@ fun DisclaimerGate(onAccept: () -> Unit, onDecline: () -> Unit) {
             .background(scheme.background)
             // 顶部一层淡淡的强调色光晕，和设置里的弹窗同一套气质
             .background(Brush.verticalGradient(listOf(scheme.primary.copy(alpha = 0.08f), Color.Transparent), endY = 900f))
-            .statusBarsPadding()
+            .stableStatusBarsPadding()
             .navigationBarsPadding()
             .horizontalSafePadding(),
     ) {

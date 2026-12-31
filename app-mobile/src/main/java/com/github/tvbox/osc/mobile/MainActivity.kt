@@ -58,6 +58,9 @@ open class MainActivity : ComponentActivity(), MediaInfoProvider {
     /** Compose 首帧是否已经真正画过一遍（开屏保持条件用，主线程读写） */
     private var firstFrameDrawn = false
 
+    /** 首帧等系统栏 inset 派发的已等帧数（兜底上限见 onPreDraw） */
+    private var insetWaitFrames = 0
+
     /** 冷启动时当前接口地址（开屏保持条件每帧查，缓存住不反复读存储） */
     private var splashApiUrl = ""
     private var splashHomeInstant = false
@@ -228,7 +231,18 @@ open class MainActivity : ComponentActivity(), MediaInfoProvider {
                                     "${HomeSnapshotStore.prefetchResolved(splashApiUrl)}"
                             }
                         }
-                        if (splashReadyToExit()) {
+                        // 首帧还要等系统栏 inset 派发到齐：inset 未到时各页顶部
+                        // 距离按 0 排版，先画出来就是顶部距离小、inset 到齐再
+                        // 整体下移。等齐才放行，第一帧即最终距离。
+                        // 兜底：容器/分屏等状态栏 inset 本来就是 0 的环境，
+                        // 最多等 90 帧（约 1.5 秒）就放行，不卡开屏。
+                        val insetsReady = decor.rootWindowInsets?.let {
+                            it.getInsets(android.view.WindowInsets.Type.statusBars()).top > 0
+                        } ?: false
+                        if (splashReadyToExit() && (insetsReady || ++insetWaitFrames > 90)) {
+                            if (!insetsReady) {
+                                UiTimingLog.log { "firstFrame insetsWaitCap frames=$insetWaitFrames" }
+                            }
                             if (decor.viewTreeObserver.isAlive) {
                                 decor.viewTreeObserver.removeOnPreDrawListener(this)
                             }

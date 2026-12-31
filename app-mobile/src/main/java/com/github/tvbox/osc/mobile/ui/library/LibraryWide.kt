@@ -132,6 +132,7 @@ import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
 import com.github.tvbox.osc.mobile.ui.adaptive.safeEndInset
 import com.github.tvbox.osc.mobile.ui.adaptive.safeStartInset
+import com.github.tvbox.osc.mobile.ui.adaptive.stableStatusTop
 import com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
@@ -751,7 +752,7 @@ private fun CinemaScaffoldBody(
     run {
         val scheme = MaterialTheme.colorScheme
         val density = LocalDensity.current
-        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val statusTop = stableStatusTop()
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         BoxWithConstraints(Modifier.fillMaxSize().background(if (onWallpaper) Color.Transparent else scheme.background)) {
             val topInset = statusTop + TopBarHeight

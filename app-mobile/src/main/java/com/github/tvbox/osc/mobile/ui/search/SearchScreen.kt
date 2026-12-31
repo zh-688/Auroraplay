@@ -15,6 +15,7 @@ import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 
 import com.github.tvbox.osc.mobile.ui.adaptive.horizontalSafePadding
+import com.github.tvbox.osc.mobile.ui.adaptive.stableStatusBarsPadding
 import androidx.compose.animation.animateColorAsState
 import com.github.tvbox.osc.mobile.ui.EmptyState
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
@@ -41,7 +42,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
@@ -272,7 +272,7 @@ private fun SearchTopBar(
         Modifier
             .fillMaxWidth()
             .background(scheme.background)
-            .statusBarsPadding()
+            .stableStatusBarsPadding()
             .height(56.dp)
             .padding(start = 4.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

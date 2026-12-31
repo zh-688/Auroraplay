@@ -16,6 +16,7 @@ import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.layout.layoutId
 import com.github.tvbox.osc.mobile.ui.adaptive.windowLayout
+import com.github.tvbox.osc.mobile.ui.adaptive.stableStatusBarsPadding
 import com.github.tvbox.osc.mobile.ui.adaptive.ReadableWidth
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -37,7 +38,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.ScrollState
@@ -195,7 +195,7 @@ fun SettingsTopBar(
     Row(
         Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
+            .stableStatusBarsPadding()
             .height(56.dp)
             .padding(start = 4.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

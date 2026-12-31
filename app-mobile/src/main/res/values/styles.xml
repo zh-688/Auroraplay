@@ -16,6 +16,12 @@
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:enforceStatusBarContrast">false</item>
         <item name="android:enforceNavigationBarContrast">false</item>
+        <!-- 起始窗口就按最终形态建：挖孔短边与图标明暗在主题里声明，
+             不等 onCreate 运行时改，免得开屏退出后 inset/图标再变一档。
+             上面五项系统栏透明/对比度声明不许删（卓易通手势条靠它们）。 -->
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 
     <!-- 显式浅色开屏：只在 values 定义、不写 values-night 版本，系统深色时
@@ -33,6 +39,12 @@
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:enforceStatusBarContrast">false</item>
         <item name="android:enforceNavigationBarContrast">false</item>
+        <!-- 起始窗口就按最终形态建：挖孔短边与图标明暗在主题里声明，
+             不等 onCreate 运行时改，免得开屏退出后 inset/图标再变一档。
+             上面五项系统栏透明/对比度声明不许删（卓易通手势条靠它们）。 -->
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 
     <!-- 显式深色开屏：同理只在 values 定义，系统浅色时仍是深色。
@@ -49,5 +61,11 @@
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:enforceStatusBarContrast">false</item>
         <item name="android:enforceNavigationBarContrast">false</item>
+        <!-- 起始窗口就按最终形态建：挖孔短边与图标明暗在主题里声明，
+             不等 onCreate 运行时改，免得开屏退出后 inset/图标再变一档。
+             上面五项系统栏透明/对比度声明不许删（卓易通手势条靠它们）。 -->
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

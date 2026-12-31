@@ -12,9 +12,6 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.Icons
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +63,7 @@ import com.github.tvbox.osc.mobile.data.ListDisplayStyle
 import com.github.tvbox.osc.mobile.data.LoadPhase
 import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.ui.adaptive.bottomNavClearance
+import com.github.tvbox.osc.mobile.ui.adaptive.stableStatusTop
 import com.github.tvbox.osc.mobile.ui.adaptive.tabContentPadding
 import com.github.tvbox.osc.mobile.ui.component.StateHint
 import kotlin.math.abs
@@ -113,13 +111,17 @@ fun HomeScreen(
     var showSites by remember { mutableStateOf(false) }
     var showCategories by remember { mutableStateOf(false) }
     var showTopBar by remember { mutableStateOf(true) }
-    val statusTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
-    // 顶栏整块高度：展开是状态栏 + 56dp，收起只剩状态栏高度，和页签栏之间不留缝
-    val topAreaHeight by animateDpAsState(
-        targetValue = if (showTopBar) statusTop + TopBarHeight else statusTop,
+    val statusTop = stableStatusTop()
+    // 顶栏整块高度：展开是状态栏 + 56dp，收起只剩状态栏高度，和页签栏之间不留缝。
+    // 只动画顶栏本身的 56dp，状态栏这截在动画外相加：首帧 inset 未到时
+    // statusTop 是 0，若把整块塞进动画，inset 到齐后差值会被 260ms 滑出来，
+    // 首页刚进来顶部距离小、随后整体下移（2026-12-31 实证）。
+    val topBarAnimated by animateDpAsState(
+        targetValue = if (showTopBar) TopBarHeight else 0.dp,
         animationSpec = AppMotion.spec(),
         label = "topArea",
     )
+    val topAreaHeight = statusTop + topBarAnimated
 
     Column(
         Modifier

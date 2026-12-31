@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
@@ -65,6 +67,23 @@ fun windowLayout(): WindowLayout {
 private fun horizontalSafeInsets(ignoreVisibility: Boolean = false): WindowInsets =
     WindowInsets.displayCutout.union(if (ignoreVisibility) WindowInsets.navigationBarsIgnoringVisibility else WindowInsets.navigationBars)
         .only(WindowInsetsSides.Horizontal)
+
+/**
+ * 状态栏顶部距离，统一走 IgnoringVisibility：系统栏显隐动画（全屏返回等）
+ * 不带动页面顶部跟着滑。冷启动首帧 inset 还没派发时这里是 0，
+ * MainActivity 的首帧绘制拦截会等 inset 到齐才放行开屏，
+ * 所以第一帧画出来的就是最终距离，不先小后移。
+ * 注意：这个值不许进 animateDpAsState——动画初始值取首帧的 0，
+ * inset 到齐后会把差值用 260ms 滑出来，整页慢慢下移（2026-12-31 首页实证）。
+ * 要动画顶栏显隐，只动画栏本身高度，状态栏这截在动画外相加。
+ */
+@Composable
+fun stableStatusTop(): Dp =
+    WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
+
+/** [stableStatusTop] 的 Modifier 版，替代 statusBarsPadding() */
+fun Modifier.stableStatusBarsPadding(): Modifier =
+    windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
 
 /** 让开左右两侧的挖孔和导航栏（竖屏时这两边为 0，不影响原布局） */
 @Composable

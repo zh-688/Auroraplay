@@ -757,16 +757,31 @@ fun MobileRoot() {
             fixedGestureBar -> NAV_FIXED_BOTTOM_GAP_DP.dp
             else -> navigationConfig.bottomGapDp.dp
         }
+        // 系统栏 inset 不进动画（与首页顶栏同一原则，见 stableStatusTop）：
+        // 首帧 inset 未到时 systemBottom/安全区是 0，塞进 animateDpAsState
+        // 会在 inset 到齐后把差值滑出来，内容刚进来先小后移。
+        // 动画目标先扣掉系统那截、动画外再加回，总量与原来逐项相等，
+        // 导航显隐的平滑过渡不变（系统那截显隐期间本来就不变）。
         val bottomInsetTarget = if (!customNav) null else if (!showNav || shellLandscape) {
-            systemBottom + 16.dp
-        } else actualBarHeight + navigationBottomGap + (if (fixedGestureBar) 0.dp else systemBottom) + 16.dp
+            16.dp
+        } else actualBarHeight + navigationBottomGap + (if (fixedGestureBar) -systemBottom else 0.dp) + 16.dp
         // 导航显隐/键盘弹出时内容让位平滑过渡，不瞬跳（与导航栏滑入滑出同时长同曲线）
         val bottomInsetAnimated by animateDpAsState(
             bottomInsetTarget ?: 0.dp, AppMotion.spec(), label = "bottomInset",
         )
-        val bottomInset = if (bottomInsetTarget == null) null else bottomInsetAnimated
-        val railInsetAnimated by animateDpAsState(railInset, AppMotion.spec(), label = "railInset")
-        val railEndInsetAnimated by animateDpAsState(railEndInset, AppMotion.spec(), label = "railEndInset")
+        val bottomInset = if (bottomInsetTarget == null) null else bottomInsetAnimated + systemBottom
+        val railBarAnimated by animateDpAsState(
+            if (shellLandscape && showNav && !endRail) railSize else 0.dp,
+            AppMotion.spec(), label = "railInset",
+        )
+        val railEndBarAnimated by animateDpAsState(
+            if (shellLandscape && showNav && endRail) railSize else 0.dp,
+            AppMotion.spec(), label = "railEndInset",
+        )
+        val railInsetAnimated = railBarAnimated +
+            if (shellLandscape && showNav && !endRail) safeStartInset(ignoreVisibility = true) else 0.dp
+        val railEndInsetAnimated = railEndBarAnimated +
+            if (shellLandscape && showNav && endRail) safeEndInset(ignoreVisibility = true) else 0.dp
         var navScrolledAway by remember(tab.key, showNav, shellLandscape, navigationConfig.hideOnScroll) { mutableStateOf(false) }
         val touchExploration = (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)
             ?.isTouchExplorationEnabled == true

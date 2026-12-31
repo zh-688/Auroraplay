@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.tvbox.osc.mobile.data.HomeTopAction
 import com.github.tvbox.osc.mobile.data.HomeTopBarPrefs
+import com.github.tvbox.osc.mobile.ui.adaptive.stableStatusBarsPadding
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 import com.github.tvbox.osc.mobile.ui.theme.AppType
@@ -73,7 +71,7 @@ fun HomeTopBar(
         Modifier
             .fillMaxWidth()
             .background(wallpaperSurface(scheme.background))
-            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+            .stableStatusBarsPadding()
             .height(TopBarHeight)
             .padding(start = 16.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
