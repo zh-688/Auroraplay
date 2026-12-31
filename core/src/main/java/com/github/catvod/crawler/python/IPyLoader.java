@@ -11,4 +11,7 @@ public interface IPyLoader {
     Spider getSpider(String key, String cls, String ext);
     Object[] proxyInvoke(Map<String, String> params);
     Object[] proxyInvoke(Map<String, String> params, String key);
+    /** 后台预热 Python 运行时（不创建任何 spider）；默认无操作。 */
+    default void warmUp() {
+    }
 }

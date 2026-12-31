@@ -36,6 +36,16 @@ public class pyLoader implements IPyLoader {
         }
     }
 
+    /**
+     * 只把 Chaquopy 运行时和 app 模块拉起来，不碰任何 spider。
+     * 与 getSpider 同一把锁：预热和首个 spider 创建不会并发进 PythonLoader，
+     * 谁先到谁启动，后到的直接复用。clear() 只清 spider，运行时保留。
+     */
+    @Override
+    public synchronized void warmUp() {
+        getPythonLoader();
+    }
+
     private String recentPyKey;
     @Override
     public void setRecentPyKey(String key) {

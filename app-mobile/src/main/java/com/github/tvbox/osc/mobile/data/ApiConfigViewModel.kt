@@ -438,6 +438,8 @@ class ApiConfigViewModel : ViewModel() {
     }
 
     private suspend fun activateTraditional(activity: Activity): Pair<Boolean, String> {
+        // Python 预热与配置加载并行（缓存配置里有 .py 才热）。
+        ApiConfig.get().warmPythonForConfig(Prefs.get(PrefsConfig.API_URL, ""))
         val ok = suspendCancellableCoroutine { cont ->
             ApiConfig.get().loadConfig(true, object : ApiConfig.LoadConfigCallback {
                 override fun success() {
@@ -452,19 +454,22 @@ class ApiConfigViewModel : ViewModel() {
             }, activity)
         }
         if (!ok) return false to "加载失败，检查地址或网络"
-        val spider = ApiConfig.get().spider.orEmpty()
-        var jarWarning = ""
-        if (spider.isNotEmpty()) {
-            val jarReady = suspendCancellableCoroutine { cont ->
-                ApiConfig.get().loadJar(true, spider, object : ApiConfig.LoadConfigCallback {
-                    override fun success() { if (cont.isActive) cont.resume(true) }
-                    override fun error(msg: String) { if (cont.isActive) cont.resume(false) }
-                    override fun notice(msg: String) { jarWarning = msg }
-                })
-            }
-            if (!jarReady) return false to "站源 Jar 加载失败"
+        if (ApiConfig.get().homeSourceBean.api.orEmpty().contains(".py")) {
+            ApiConfig.get().warmPythonNow()
         }
-        return true to jarWarning
+        val spider = ApiConfig.get().spider.orEmpty()
+        if (spider.isNotEmpty()) {
+            // jar 后台加载与首页并行，不再挡切接口；真正用 jar 时闸门等它装好。
+            // 加载失败只提示不回滚接口（与冷启动一致，jar 本就是可选扩展）。
+            ApiConfig.get().loadJar(true, spider, object : ApiConfig.LoadConfigCallback {
+                override fun success() = Unit
+                override fun error(msg: String) { _status.value = ApiStatus.Fail(msg) }
+                override fun notice(msg: String) {
+                    if (msg.isNotBlank()) _status.value = ApiStatus.Ok(msg)
+                }
+            })
+        }
+        return true to ""
     }
 
     private fun rememberHome(url: String) {

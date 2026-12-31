@@ -398,16 +398,81 @@ public class SourceViewModel extends ViewModel {
         attachSortSource(sourceKey, sortXml);
         SourceBean sourceBean = ApiConfig.get().getSource(sourceKey);
         if (!shouldBypassSortCache(sourceKey, sourceBean) && !hasActionSort(sortXml)) {
-            sortCache.put(sourceKey, sortXml);
+            synchronized (sortCache) {
+                sortCache.put(sourceKey, sortXml);
+            }
         }
     }
 
+    /**
+     * 冷启动快照播种：不联网窗口内把上次的分类/推荐放进 homeContent 缓存，
+     * 随后的 getSort 直接命中缓存，不再发 homeContent（spider 也不用为首页
+     * 先初始化；分类/详情请求时照常初始化，副作用只是推迟到真正用时）。
+     * 调用方（HomeViewModel）负责判定快照新鲜、分类齐全、站源指纹未变；
+     * 这里再守一遍缓存本身的规矩：已有真缓存不覆盖、带 action 的推荐和
+     * 豆瓣首源不进缓存（与 cacheSort 一致），不合规矩就返回 false 走原路。
+     * 分类深拷贝一份，界面改 filterSelect 不会污染缓存里的那份。
+     */
+    public static boolean seedSortCache(String sourceKey, List<MovieSort.SortData> sorts,
+                                        List<Movie.Video> recommend) {
+        if (TextUtils.isEmpty(sourceKey) || sorts == null || sorts.isEmpty()) return false;
+        synchronized (sortCache) {
+            if (sortCache.containsKey(sourceKey)) return true;
+        }
+        AbsSortXml sortXml = new AbsSortXml();
+        sortXml.classes = new MovieSort();
+        sortXml.classes.sortList = new ArrayList<>(sorts.size());
+        for (MovieSort.SortData sort : sorts) {
+            if (sort == null || TextUtils.isEmpty(sort.id) || TextUtils.isEmpty(sort.name)) return false;
+            sortXml.classes.sortList.add(copySort(sort));
+        }
+        sortXml.videoList = recommend == null ? new ArrayList<>() : new ArrayList<>(recommend);
+        if (hasActionSort(sortXml)) return false;
+        SourceBean sourceBean = ApiConfig.get().getSource(sourceKey);
+        if (sourceBean == null || shouldBypassSortCache(sourceKey, sourceBean)) return false;
+        // getSort 对这类源在查缓存前就返回空，播种了也命中不了，别白播。
+        String name = sourceBean.getName();
+        if (name != null && name.length() <= 3 && name.endsWith("搜")) return false;
+        attachSortSource(sourceKey, sortXml);
+        synchronized (sortCache) {
+            // 播种期间真请求可能已经把结果放进来了，以真结果为准。
+            if (!sortCache.containsKey(sourceKey)) sortCache.put(sourceKey, sortXml);
+        }
+        LOG.trace("sort", sourceKey, sourceName(sourceBean), "快照播种",
+                "classes=" + sortXml.classes.sortList.size() + " recommend=" + sortXml.videoList.size());
+        return true;
+    }
+
+    private static MovieSort.SortData copySort(MovieSort.SortData sort) {
+        MovieSort.SortData copy = new MovieSort.SortData(sort.id, sort.name);
+        copy.sort = sort.sort;
+        copy.flag = sort.flag;
+        copy.style = sort.style;
+        copy.filters = new ArrayList<>();
+        if (sort.filters != null) {
+            for (MovieSort.SortFilter filter : sort.filters) {
+                if (filter == null) continue;
+                MovieSort.SortFilter filterCopy = new MovieSort.SortFilter();
+                filterCopy.key = filter.key;
+                filterCopy.name = filter.name;
+                filterCopy.values = filter.values == null
+                        ? new LinkedHashMap<>() : new LinkedHashMap<>(filter.values);
+                copy.filters.add(filterCopy);
+            }
+        }
+        return copy;
+    }
+
     public static void clearSortCache(String sourceKey) {
-        sortCache.remove(sourceKey);
+        synchronized (sortCache) {
+            sortCache.remove(sourceKey);
+        }
     }
 
     public static void clearRuntimeCache() {
-        sortCache.clear();
+        synchronized (sortCache) {
+            sortCache.clear();
+        }
         extendCache.clear();
     }
 
@@ -497,7 +562,10 @@ public class SourceViewModel extends ViewModel {
         }
 
         if (!shouldBypassSortCache(sourceKey, sourceBean)) {
-            AbsSortXml cached = sortCache.get(sourceKey);
+            AbsSortXml cached;
+            synchronized (sortCache) {
+                cached = sortCache.get(sourceKey);
+            }
             if (cached != null) {
                 attachSortSource(sourceKey, cached);
                 postSortResult(sourceKey, cached);

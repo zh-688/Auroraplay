@@ -174,6 +174,10 @@ class HomeViewModel : ViewModel() {
 
     /** 屏幕上那份快照是什么时候存的；太旧的快照接口就绪后照常换成最新 */
     private var shownSnapshotSavedAt = 0L
+    /** 屏幕上那份快照存时站源的指纹；与当前站源对不上就不跳过 homeContent */
+    private var shownSnapshotFingerprint = ""
+    /** 当前分类/推荐上次真正联网确认的时间；播种来的不续期，存快照时原样带上 */
+    private var sortsValidatedAt = 0L
 
     init {
         // 界面挂载时已经在后台预读了快照：读好了就在 ViewModel 创建时直接铺上，首帧就是上次的首页
@@ -219,7 +223,9 @@ class HomeViewModel : ViewModel() {
                     return@load
                 }
             }
-            loadHome()
+            // force 是用户手动刷新接口/重试/清缓存后重拉：homeContent 必须真发，
+            // 不吃快照播种，也不吃进程内的排序缓存。
+            loadHome(manualRefresh = force)
             localConfigRefreshMessage?.let { _actionMessage.value = it }
         }
     }
@@ -602,7 +608,7 @@ class HomeViewModel : ViewModel() {
         viewModelScope.launch { loadMoreInternal() }
     }
 
-    private suspend fun loadHome() {
+    private suspend fun loadHome(manualRefresh: Boolean = false) {
         _configurationReady.value = true
         val requestId = ++homeRequestId
         invalidateListRequests()
@@ -650,6 +656,20 @@ class HomeViewModel : ViewModel() {
             if (!fromSnapshot) resetForSource(bean.key, bean.name, bean.style, sites)
         }
 
+        var seeded = false
+        if (manualRefresh) {
+            // 手动刷新走原路：清掉排序缓存，homeContent 真发一次重新确认分类/推荐。
+            SourceViewModel.clearSortCache(bean.key)
+        } else if (fromSnapshot && canSeedFromSnapshot(bean)) {
+            // 不联网窗口内：用快照分类/推荐播种排序缓存，下面的 getSort 直接命中，
+            // 不发 homeContent、不为首页初始化 spider。播种被拒（带 action 的推荐、
+            // 豆瓣首源）就照常联网，seedSortCache 内部守这条。
+            seeded = SourceViewModel.seedSortCache(bean.key, sortDataList, recommend)
+        }
+        // 没播种成的 jar 首页照旧等 jar 装好再发 homeContent（等待不吃请求超时）；
+        // 播种成了或首页源不用 jar，jar 在后台慢慢装，不挡首页。
+        if (!seeded) awaitJarIfNeeded(bean.key)
+
         val xml = requestSource.sortResult.request { requestSource.getSort(bean.key) }
         if (requestId != homeRequestId || requestApiUrl != Prefs.get(PrefsConfig.API_URL, "")) return
 
@@ -687,6 +707,9 @@ class HomeViewModel : ViewModel() {
         sortDataList = nextSorts
         declaredStyle = parseSourceStyle(bean.style)
         recommend = nextRecommend
+        // 没播种说明这次 homeContent 真发了（或命中进程内真缓存），分类确认时间续到现在；
+        // 播种来的保持原时间，到期后下次冷启动自然重新联网确认。
+        if (!seeded) sortsValidatedAt = System.currentTimeMillis()
         categoryCache.clear()
         val recommendItems = recommend.map { it.toVodItem(_state.value.sourceKey) }
         val snapshotTypeId = _state.value.selectedTypeId
@@ -737,6 +760,50 @@ class HomeViewModel : ViewModel() {
         // 没拉新数据就别把快照时间续成现在，不然每次切接口都续期、永远不够旧去换新
         scheduleSnapshotSave(preserveSavedAt)
     }
+
+    /**
+     * 能不能跳过 homeContent：快照还在不联网窗口内（同时没超过自动换新时长，
+     * 两个时长用户都能调，取更严的那个）、分类齐全、站源指纹没变。
+     * 任一不满足就走原路联网——spider 的 homeContent 可能带初始化副作用
+     * （登录态、动态分类、筛选），只在确认站源没变且快照够新时才省这一次；
+     * 省掉的只是首页这一次，点分类/详情时 spider 照常初始化。
+     * 手动刷新（下拉、刷新接口）不在这里判定，调用方直接走原路。
+     */
+    private fun canSeedFromSnapshot(bean: com.github.tvbox.osc.bean.SourceBean): Boolean {
+        if (shownSnapshotSavedAt <= 0 || sortsValidatedAt <= 0) return false
+        // 认分类上次联网确认的时间，不认快照 savedAt：分类页换新会续 savedAt，
+        // 认它的话播种能一直续命，分类永远不重新确认。
+        val ageMs = System.currentTimeMillis() - sortsValidatedAt
+        val quietMs = minOf(CachePrefs.snapshotQuietMs, CachePrefs.snapshotKeepMs)
+        if (ageMs !in 0 until quietMs) return false
+        if (shownSnapshotFingerprint.isEmpty() || shownSnapshotFingerprint != fingerprintOf(bean)) return false
+        if (sortDataList.isEmpty()) return false
+        val ids = HashSet<String>(sortDataList.size)
+        return sortDataList.all { it.id.isNotBlank() && it.name.isNotBlank() && ids.add(it.id) }
+    }
+
+    /**
+     * 这个站源要用主 jar 时，在 IO 线程等后台 jar 装好再发请求；
+     * py/js/type4 和自带 jar 的站源直接放行。等待上限在 ApiConfig 闸门里。
+     */
+    private suspend fun awaitJarIfNeeded(sourceKey: String) {
+        val bean = ApiConfig.get().getSource(sourceKey) ?: return
+        val api = bean.api.orEmpty()
+        val needsMainJar = bean.type == 3 && bean.jar.isNullOrEmpty() &&
+            !api.contains(".py") && !api.endsWith(".js") && !api.contains(".js?")
+        if (needsMainJar) withContext(Dispatchers.IO) { ApiConfig.get().awaitJarLoad() }
+    }
+
+    /** 站源指纹：改了 api/ext/jar/categories 或类型，快照分类就不能再当现成的用。 */
+    private fun fingerprintOf(bean: com.github.tvbox.osc.bean.SourceBean): String = md5Hex(
+        listOf(
+            bean.type.toString(),
+            bean.api.orEmpty(),
+            bean.ext.orEmpty(),
+            bean.jar.orEmpty(),
+            bean.categories.orEmpty().joinToString(","),
+        ).joinToString("|")
+    )
 
     /** 首页入口的三种走法，判定只看快照在不在、分类还在不在、快照多旧。 */
     private enum class HomeEntryMode { KeepSnapshot, RevalidateSnapshot, Fresh }
@@ -813,6 +880,8 @@ class HomeViewModel : ViewModel() {
         categoryCache.clear()
         staleFeeds.clear()
         shownSnapshot = null
+        shownSnapshotFingerprint = ""
+        sortsValidatedAt = 0L
         _state.update {
             it.copy(
                 phase = LoadPhase.Loading,
@@ -914,6 +983,8 @@ class HomeViewModel : ViewModel() {
         applyFilters(first)
         shownSnapshot = snapshotIdOf(snapshot.apiUrl, snapshot.sourceKey)
         shownSnapshotSavedAt = snapshot.savedAt
+        shownSnapshotFingerprint = snapshot.sourceFingerprint
+        sortsValidatedAt = if (snapshot.sortsAt > 0) snapshot.sortsAt else snapshot.savedAt
         markInstant()
         return true
     }
@@ -955,6 +1026,8 @@ class HomeViewModel : ViewModel() {
             sorts = sortDataList.toList(),
             recommend = recommend.toList(),
             feeds = feeds,
+            sourceFingerprint = ApiConfig.get().getSource(st.sourceKey)?.let { fingerprintOf(it) }.orEmpty(),
+            sortsAt = sortsValidatedAt,
         )
         val saveKey = snapshotIdOf(snapshot.apiUrl, snapshot.sourceKey)
         snapshotSaveJobs.remove(saveKey)?.cancel()
@@ -1290,6 +1363,9 @@ class HomeViewModel : ViewModel() {
     ): Movie? = listMutex.withLock {
         // 排队期间用户已切分类/刷新：旧请求直接跳过，不真发网络请求占通道
         if (!stillValid()) return@withLock null
+        // 快照秒开后立刻点分类时 jar 可能还在后台装：先等闸门，别让等待吃掉分类超时
+        awaitJarIfNeeded(_state.value.sourceKey)
+        if (!stillValid()) return@withLock null
         val requestSource = SourceViewModel()
         activeListSources[requestSource] = _state.value.sourceKey
         try {
@@ -1308,6 +1384,8 @@ class HomeViewModel : ViewModel() {
         page: Int,
         stillValid: () -> Boolean = { true },
     ): Movie? = listMutex.withLock {
+        if (!stillValid()) return@withLock null
+        awaitJarIfNeeded(sourceKey)
         if (!stillValid()) return@withLock null
         val requestSource = SourceViewModel()
         activeListSources[requestSource] = sourceKey
@@ -1422,10 +1500,15 @@ class HomeViewModel : ViewModel() {
     private fun showFiltersOf(sourceKey: String): Boolean =
         Prefs.get<Boolean>(showFiltersKey(sourceKey), true) ?: true
 
-    /** 先 loadConfig，再 loadJar，都完成才能拉首页 */
+    /**
+     * 配置加载是首页的唯一前置：Python 预热与它并行（缓存配置里有 .py 才热），
+     * jar 改后台加载与首页并行——首页源是 py/js/type4 时根本不用等 jar，
+     * 是 jar 源时 getCSP 里的闸门会等它装好再取 spider，不会拿到空 Spider。
+     */
     private suspend fun initConfig(activity: Activity, useCache: Boolean): Boolean {
         initError = null
         val apiUrl = Prefs.get(PrefsConfig.API_URL, "")
+        ApiConfig.get().warmPythonForConfig(apiUrl)
         if (!useCache) {
             try {
                 withContext(Dispatchers.IO) {
@@ -1459,6 +1542,10 @@ class HomeViewModel : ViewModel() {
                 initError = "自定义站源目录中暂无可用的 .py/.js 站源"
                 return false
             }
+            // 自定义站源里有 .py：趁同步/读配置的空档把 Python 拉起来。
+            if (LocalScriptSourceStore.records().any { it.type == "py" }) {
+                ApiConfig.get().warmPythonNow()
+            }
         } else if (LocalScriptSourceStore.needsAllFilesAccess(activity, apiUrl) &&
             !LocalScriptSourceStore.hasAllFilesAccess()
         ) {
@@ -1467,8 +1554,16 @@ class HomeViewModel : ViewModel() {
             return false
         }
         if (!loadConfig(activity, useCache)) return false
+        // 配置里确认首页源是 .py（首次接入没缓存可嗅时）：现在预热，
+        // 与下面的 jar 后台加载和首页铺快照并行。
+        if (ApiConfig.get().homeSourceBean.api.orEmpty().contains(".py")) {
+            ApiConfig.get().warmPythonNow()
+        }
         val spider = ApiConfig.get().spider.orEmpty()
-        if (spider.isNotEmpty()) loadJar(useCache, spider)
+        if (spider.isNotEmpty()) {
+            // jar 后台加载，不挡首页；失败提示照常弹，真正用 jar 时闸门等它。
+            viewModelScope.launch { loadJar(useCache, spider) }
+        }
         return true
     }
 

@@ -31,6 +31,18 @@ internal object HomeSnapshotStore {
         val sorts: List<MovieSort.SortData>,
         val recommend: List<Movie.Video>,
         val feeds: Map<String, Feed>,
+        /**
+         * 存快照时站源的指纹（type/api/ext/jar/categories 的摘要）。
+         * 不联网窗口内靠它确认站源没被改过，才敢跳过 homeContent；
+         * 老快照没有这个字段，读出来为空串，照常显示但不跳过请求。
+         */
+        val sourceFingerprint: String = "",
+        /**
+         * 分类/推荐上次真正联网确认的时间。快照 savedAt 会因分类第一页
+         * 换新而续期，播种判定认这个时间，防止分类一直被播种续命。
+         * 老快照为 0，读时按 savedAt 兜底（且无指纹本来就不播种）。
+         */
+        val sortsAt: Long = 0L,
     )
 
     private const val VERSION = 1
@@ -94,6 +106,8 @@ internal object HomeSnapshotStore {
                 sorts = snapshot.sorts,
                 recommend = snapshot.recommend.ifEmpty { old.recommend },
                 feeds = feeds,
+                sourceFingerprint = snapshot.sourceFingerprint.ifEmpty { old.sourceFingerprint },
+                sortsAt = if (snapshot.sortsAt > 0) snapshot.sortsAt else old.sortsAt,
             )
         } ?: snapshot
         val dir = dir()
@@ -171,6 +185,8 @@ internal object HomeSnapshotStore {
             .put("sorts", JSONArray().apply { s.sorts.forEach { put(sort(it)) } })
             .put("recommend", videos(s.recommend))
             .put("feeds", feeds)
+            .put("fp", s.sourceFingerprint)
+            .put("sat", s.sortsAt)
     }
 
     private fun decode(root: JSONObject): Snapshot {
@@ -193,6 +209,8 @@ internal object HomeSnapshotStore {
             sorts = sorts,
             recommend = videosOf(root.optJSONArray("recommend")),
             feeds = feeds,
+            sourceFingerprint = root.optString("fp"),
+            sortsAt = root.optLong("sat"),
         )
     }
 

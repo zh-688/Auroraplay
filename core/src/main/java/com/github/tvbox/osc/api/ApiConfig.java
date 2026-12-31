@@ -57,8 +57,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -108,6 +112,22 @@ public class ApiConfig {
     private final ExecutorService jarLoadExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService danmuSearchExecutor = Executors.newSingleThreadExecutor();
     private final Set<String> warmedSearchSpiderKeys = new HashSet<>();
+
+    /**
+     * Jar 改为后台加载、不再挡首页：这里记着正在加载的那一份，
+     * 真正要用 jar spider 的请求（getCSP/jsonExt/proxy）在闸门前等它完成，
+     * 没等到就按以前未加载时的行为走（SpiderNull/空结果）。
+     * 代次用来作废被新接口/新配置顶掉的旧加载，防止旧 jar 抢先装进 main。
+     */
+    private final AtomicInteger jarGeneration = new AtomicInteger();
+    private volatile CompletableFuture<Boolean> pendingJarLoad;
+    /** Python 运行时预热只做一次（进程内），失败放行下次再试。 */
+    private final AtomicBoolean pythonWarmStarted = new AtomicBoolean();
+    private final ExecutorService pythonWarmExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "python-warm");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     private final String userAgent = "okhttp/3.15";
 
@@ -277,7 +297,85 @@ public class ApiConfig {
     private static final int LOAD_JAR_MAX_RETRY = 1;
 
     public void loadJar(boolean useCache, String spider, LoadConfigCallback callback) {
-        loadJar(useCache, spider, callback, 0);
+        // 新一次加载顶掉旧的：旧加载即使后完成也不许把旧 jar 装进 main，
+        // 它的回调也不再打扰界面；等闸门的请求认最新这一份。
+        final int generation = jarGeneration.incrementAndGet();
+        final CompletableFuture<Boolean> pending = new CompletableFuture<>();
+        pendingJarLoad = pending;
+        loadJar(useCache, spider, new LoadConfigCallback() {
+            @Override
+            public void success() {
+                pending.complete(true);
+                if (generation == jarGeneration.get()) callback.success();
+            }
+
+            @Override
+            public void error(String msg) {
+                pending.complete(false);
+                if (generation == jarGeneration.get()) callback.error(msg);
+            }
+
+            @Override
+            public void notice(String msg) {
+                if (generation == jarGeneration.get()) callback.notice(msg);
+            }
+        }, 0, generation);
+    }
+
+    /**
+     * 等后台 jar 加载完成。只在真正要用 jar 的后台线程上调用；
+     * 主线程不堵（完成通知要走主线程回调，堵住会自己等自己），
+     * 超时/被中断就放行，调用方按未加载处理。
+     */
+    /** 首页/分类请求发之前在后台线程等 jar 装好，避免等待吃掉请求本身的超时。 */
+    public void awaitJarLoad() {
+        awaitPendingJar();
+    }
+
+    private void awaitPendingJar() {
+        CompletableFuture<Boolean> pending = pendingJarLoad;
+        if (pending == null || pending.isDone()) return;
+        if (Looper.myLooper() == Looper.getMainLooper()) return;
+        try {
+            pending.get(60, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Throwable th) {
+            LOG.i("echo---await jar timeout: " + th.getMessage());
+        }
+    }
+
+    /**
+     * Python 预热与配置加载并行：先看上次缓存的配置里有没有 .py 站源，
+     * 有才在后台把 Chaquopy 运行时拉起来，首页第一个 py 请求不用再
+     * 串行等 Python.start + 加载 app 模块。没缓存/没 py 就什么都不做，
+     * jar/type4 接口不白付 Python 启动的内存和 CPU。
+     */
+    public void warmPythonForConfig(String apiUrl) {
+        if (TextUtils.isEmpty(apiUrl) || pythonWarmStarted.get()) return;
+        pythonWarmExecutor.execute(() -> {
+            try {
+                File cache = new File(App.getInstance().getFilesDir().getAbsolutePath()
+                        + "/" + MD5.encode(apiUrl));
+                if (cache.isFile() && readConfigFile(cache).contains(".py")) warmPythonNow();
+            } catch (Throwable th) {
+                LOG.i("echo---python warm sniff failed: " + th.getMessage());
+            }
+        });
+    }
+
+    /** 已知要用 py（自定义站源里有 .py、或首页源就是 .py）时直接预热。 */
+    public void warmPythonNow() {
+        if (!pythonWarmStarted.compareAndSet(false, true)) return;
+        pythonWarmExecutor.execute(() -> {
+            try {
+                pyLoader().warmUp();
+                LOG.i("echo---python warm done");
+            } catch (Throwable th) {
+                pythonWarmStarted.set(false);
+                LOG.e("ApiConfig python warm", th);
+            }
+        });
     }
 
     private interface JarLoadCallback {
@@ -344,13 +442,15 @@ public class ApiConfig {
         });
     }
 
-    private void loadJarAsync(File file, JarLoadCallback callback) {
+    private void loadJarAsync(File file, int generation, JarLoadCallback callback) {
         jarLoadExecutor.execute(new Runnable() {
             @Override
             public void run() {
                 boolean success = false;
                 try {
-                    success = file != null && file.exists() && jarLoader().load(file.getAbsolutePath());
+                    // 已被新接口顶掉的旧加载不许再装 jar，免得 main 里是旧包。
+                    success = generation == jarGeneration.get()
+                            && file != null && file.exists() && jarLoader().load(file.getAbsolutePath());
                 } catch (Throwable th) {
                     LOG.e("echo---jar Loader threw exception: " + th.getMessage());
                 }
@@ -455,7 +555,7 @@ public class ApiConfig {
         }
     }
 
-    private void loadJar(boolean useCache, String spider, LoadConfigCallback callback, int retryCount) {
+    private void loadJar(boolean useCache, String spider, LoadConfigCallback callback, int retryCount, int generation) {
         String[] urls = spider.split(";md5;");
         String jarUrl = urls[0];
         final boolean managedLocal = com.github.tvbox.osc.util.LocalConfigSources.isManaged(App.getInstance(), jarUrl);
@@ -465,7 +565,7 @@ public class ApiConfig {
         if (!managedLocal && (!md5.isEmpty() || useCache)) {
             if (cache.exists() && (useCache || MD5.getFileMd5(cache).equalsIgnoreCase(md5))) {
                 if (cache.exists()) {
-                    loadJarAsync(cache, new JarLoadCallback() {
+                    loadJarAsync(cache, generation, new JarLoadCallback() {
                         @Override
                         public void complete(boolean success) {
                             if (success) {
@@ -495,19 +595,24 @@ public class ApiConfig {
         final String requestUrl = jarUrl;
         downloadJarAsync(requestUrl, isJarInImg, cache, new JarDownloadCallback() {
             private boolean retryLoad(String reason) {
+                // 已被新接口顶掉：不再重试旧包，直接收尾放行闸门。
+                if (generation != jarGeneration.get()) {
+                    callback.success();
+                    return true;
+                }
                 if (retryCount >= LOAD_JAR_MAX_RETRY) return false;
                 if (cache.exists() && !cache.delete()) {
                     LOG.i("echo---delete bad jar cache failed:" + cache.getAbsolutePath());
                 }
                 LOG.i("echo---retry load jar reason:" + reason + " url:" + requestUrl + " retry:" + (retryCount + 1));
-                loadJar(false, spider, callback, retryCount+1);
+                loadJar(false, spider, callback, retryCount+1, generation);
                 return true;
             }
 
             @Override
             public void complete(File file, String error) {
                 if (file != null && file.exists()) {
-                    loadJarAsync(file, new JarLoadCallback() {
+                    loadJarAsync(file, generation, new JarLoadCallback() {
                         @Override
                         public void complete(boolean success) {
                             if (success) {
@@ -526,7 +631,7 @@ public class ApiConfig {
                     LOG.i("echo---jar Request failed: " + error);
                 }
                 if (!managedLocal && cache.exists()) {
-                    loadJarAsync(cache, new JarLoadCallback() {
+                    loadJarAsync(cache, generation, new JarLoadCallback() {
                         @Override
                         public void complete(boolean success) {
                             if (success) {
@@ -900,6 +1005,9 @@ public class ApiConfig {
         }
         else {
             currentPyKey = "";
+            // 主 jar 后台加载中就等它：不等的话 getSpider 直接返回空 Spider，
+            // 首页/分类会误判源挂了。站源自带 jar 的在 getSpider 里同步加载，不用等。
+            if (TextUtils.isEmpty(sourceBean.getJar())) awaitPendingJar();
             return jarLoader().getSpider(sourceBean.getKey(), sourceBean.getApi(), sourceBean.getExt(), sourceBean.getJar());
         }
     }
@@ -1006,6 +1114,7 @@ public class ApiConfig {
     public void searchDanmuUi(String name, String episode, boolean longClick) {
         danmuSearchExecutor.execute(() -> {
             try {
+                awaitPendingJar();
                 jarLoader().searchDanmuUi(name, episode, longClick);
             } catch (Throwable th) {
                 LOG.e("ApiConfig searchDanmuUi error: " + th.getMessage());
@@ -1077,6 +1186,7 @@ public class ApiConfig {
             return pyLoader().proxyInvoke(param, getCurrentPyKey());
         }
 
+        awaitPendingJar();
         return jarLoader().proxyInvoke(param);
     }
 
@@ -1148,10 +1258,12 @@ public class ApiConfig {
     }
 
     public JSONObject jsonExt(String key, LinkedHashMap<String, String> jxs, String url) {
+        awaitPendingJar();
         return jarLoader().jsonExt(key, jxs, url);
     }
 
     public JSONObject jsonExtMix(String flag, String key, String name, LinkedHashMap<String, HashMap<String, String>> jxs, String url) {
+        awaitPendingJar();
         return jarLoader().jsonExtMix(flag, key, name, jxs, url);
     }
 
@@ -1329,6 +1441,13 @@ public class ApiConfig {
     }
 
     public void clearLoader(){
+        // 配置重解析会清掉已装的 jar：在途的旧加载一并作废并放行闸门，
+        // 新配置的 jar 由随后 loadJar 重新装。Python 运行时本身不清，
+        // 预热成果保留，只清 spider 实例。
+        jarGeneration.incrementAndGet();
+        CompletableFuture<Boolean> pending = pendingJarLoad;
+        pendingJarLoad = null;
+        if (pending != null) pending.complete(false);
         if (jarLoader != null) jarLoader.clear();
         if (pyLoader != null) pyLoader.clear();
         if (jsLoader != null) jsLoader.clear();
