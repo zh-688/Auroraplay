@@ -198,9 +198,9 @@ class PlayerSession(context: Context) {
         private set
     var playState by mutableIntStateOf(MyVideoView.STATE_IDLE)
         private set
-    var speed by mutableFloatStateOf(if (PlaybackPrefs.rememberSpeed) Prefs.get(Settings.PLAY_SPEED) else 1f)
+    var speed by mutableFloatStateOf(if (PlaybackPrefs.rememberSpeed) Settings.PLAY_SPEED.get() else 1f)
         private set
-    var scale by mutableIntStateOf(Prefs.get(Settings.PLAY_SCALE))
+    var scale by mutableIntStateOf(Settings.PLAY_SCALE.get())
         private set
     val engine: Int = 2
     /** 当前地址的解析器名，空 = 直连 */
@@ -307,7 +307,7 @@ class PlayerSession(context: Context) {
         private set
     var nextLyric by mutableStateOf("")
         private set
-    var backgroundPlayback by mutableStateOf(Prefs.get(Settings.BG_PLAY))
+    var backgroundPlayback by mutableStateOf(Settings.BG_PLAY.get())
         private set
     var sleepMinutes by mutableIntStateOf(0)
         private set
@@ -321,18 +321,18 @@ class PlayerSession(context: Context) {
         private set
     var boostActive by mutableStateOf(false)
         private set
-    var osdTime by mutableStateOf(Prefs.get(Settings.OSD_TIME))
+    var osdTime by mutableStateOf(Settings.OSD_TIME.get())
         private set
-    var osdSpeed by mutableStateOf(Prefs.get(Settings.OSD_SPEED))
+    var osdSpeed by mutableStateOf(Settings.OSD_SPEED.get())
         private set
-    var osdProgress by mutableStateOf(Prefs.get(Settings.OSD_PROGRESS))
+    var osdProgress by mutableStateOf(Settings.OSD_PROGRESS.get())
         private set
-    var osdTitle by mutableStateOf(Prefs.get(Settings.OSD_TITLE))
+    var osdTitle by mutableStateOf(Settings.OSD_TITLE.get())
         private set
-    var osdFontSize by mutableIntStateOf(Prefs.get(Settings.OSD_FONT))
+    var osdFontSize by mutableIntStateOf(Settings.OSD_FONT.get())
         private set
     /** 0 总是显示，1 仅非全屏，2 总是隐藏 */
-    var bottomProgress by mutableIntStateOf(Prefs.get(Settings.BOTTOM_PROGRESS))
+    var bottomProgress by mutableIntStateOf(Settings.BOTTOM_PROGRESS.get())
         private set
     private var sleepTask: Runnable = Runnable { }
     private var introApplied = false
@@ -423,7 +423,7 @@ class PlayerSession(context: Context) {
     private var meteredHinted = false
 
     /** 弹幕时延，毫秒；正值提前，负值延后 */
-    var danmakuOffsetMs by mutableLongStateOf(Prefs.get(Settings.DANMAKU_OFFSET))
+    var danmakuOffsetMs by mutableLongStateOf(Settings.DANMAKU_OFFSET.get())
         private set
 
     init {
@@ -701,7 +701,7 @@ class PlayerSession(context: Context) {
             skipOutro = Prefs.get<Int>(PrefsKeys.skipOutro(episodeKey), 0)
         }
         repeat = runCatching {
-            RepeatMode.valueOf(Prefs.get(Settings.PLAY_REPEAT))
+            RepeatMode.valueOf(Settings.PLAY_REPEAT.get())
         }.getOrDefault(RepeatMode.Order)
         kickTicker()
         // 切集/换片标题变了，后台通知立刻跟上（服务没在跑时是空操作）
@@ -877,7 +877,7 @@ class PlayerSession(context: Context) {
 
     fun updateSpeed(value: Float) {
         speed = value
-        Prefs.put(Settings.PLAY_SPEED, value)
+        Settings.PLAY_SPEED.put(value)
         applyPlaybackSpeed()
         BackgroundPlaybackService.refreshIfActive(this)
     }
@@ -889,7 +889,7 @@ class PlayerSession(context: Context) {
     /** 画面比例走 MyVideoView 的 scale 类型 */
     fun updateScale(type: Int) {
         scale = type
-        Prefs.put(Settings.PLAY_SCALE, type)
+        Settings.PLAY_SCALE.put(type)
         videoView.setScreenScaleType(type)
         syncVideoSize()
     }
@@ -1141,7 +1141,7 @@ class PlayerSession(context: Context) {
 
     fun setDanmakuOffset(ms: Long) {
         danmakuOffsetMs = ms.coerceIn(-7_200_000L, 7_200_000L)
-        Prefs.put(Settings.DANMAKU_OFFSET, danmakuOffsetMs)
+        Settings.DANMAKU_OFFSET.put(danmakuOffsetMs)
         danmuController?.setTimeOffset(danmakuOffsetMs)
         message = if (danmakuOffsetMs == 0L) "弹幕时延已重置" else "弹幕时延：${formatDanmakuOffset(danmakuOffsetMs)}"
     }
@@ -1804,7 +1804,7 @@ class PlayerSession(context: Context) {
 
     fun updateRepeat(mode: RepeatMode) {
         repeat = mode
-        Prefs.put(Settings.PLAY_REPEAT, mode.name)
+        Settings.PLAY_REPEAT.put(mode.name)
     }
 
     fun updateLongPressSpeed(value: Float) {
@@ -1822,20 +1822,20 @@ class PlayerSession(context: Context) {
     }
 
     fun setOsd(time: Boolean? = null, speed: Boolean? = null, progress: Boolean? = null, title: Boolean? = null) {
-        time?.let { osdTime = it; Prefs.put(Settings.OSD_TIME, it) }
-        speed?.let { osdSpeed = it; Prefs.put(Settings.OSD_SPEED, it) }
-        progress?.let { osdProgress = it; Prefs.put(Settings.OSD_PROGRESS, it) }
-        title?.let { osdTitle = it; Prefs.put(Settings.OSD_TITLE, it) }
+        time?.let { osdTime = it; Settings.OSD_TIME.put(it) }
+        speed?.let { osdSpeed = it; Settings.OSD_SPEED.put(it) }
+        progress?.let { osdProgress = it; Settings.OSD_PROGRESS.put(it) }
+        title?.let { osdTitle = it; Settings.OSD_TITLE.put(it) }
     }
 
     fun updateOsdFontSize(size: Int) {
         osdFontSize = size.coerceIn(8, 24)
-        Prefs.put(Settings.OSD_FONT, osdFontSize)
+        Settings.OSD_FONT.put(osdFontSize)
     }
 
     fun updateBottomProgress(mode: Int) {
         bottomProgress = mode.coerceIn(0, 2)
-        Prefs.put(Settings.BOTTOM_PROGRESS, bottomProgress)
+        Settings.BOTTOM_PROGRESS.put(bottomProgress)
     }
 
     /**
@@ -2004,7 +2004,7 @@ class PlayerSession(context: Context) {
             builder
                 .append("，音频解码 ").append(player.describeAudioDecodeMode())
                 .append("，视频解码 ")
-                .append(Prefs.get(Settings.VIDEO_DECODE).let {
+                .append(Settings.VIDEO_DECODE.get().let {
                     when (it) {
                         com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.HARDWARE -> "硬解"
                         com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.SOFTWARE -> "软解"

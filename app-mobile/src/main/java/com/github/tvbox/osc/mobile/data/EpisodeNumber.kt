@@ -1,6 +1,5 @@
 package com.github.tvbox.osc.mobile.data
 
-import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Settings
 
 /**
@@ -16,10 +15,10 @@ object EpisodeNumber {
 
     /** 集号匹配总开关，默认开；关时 [parse] 一律返回 null，调用方退回原始集名。设置页改开关走这里，立即生效 */
     var matchEnabled: Boolean
-        get() = matchEnabledCache ?: Prefs.get(Settings.EPISODE_MATCH).also { matchEnabledCache = it }
+        get() = matchEnabledCache ?: Settings.EPISODE_MATCH.get().also { matchEnabledCache = it }
         set(value) {
             matchEnabledCache = value
-            Prefs.put(Settings.EPISODE_MATCH, value)
+            Settings.EPISODE_MATCH.put(value)
         }
 
     /** 恢复默认删键后清内存缓存，下次读回注册表默认值。 */

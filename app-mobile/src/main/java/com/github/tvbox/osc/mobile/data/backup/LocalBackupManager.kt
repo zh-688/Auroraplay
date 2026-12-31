@@ -401,7 +401,7 @@ object LocalBackupManager {
         fun putPref(category: BackupCategory, key: String, value: Any) {
             prefs.getOrPut(category) { linkedMapOf() }[key] = value
         }
-        val registry = Settings.all().associateBy { it.key }
+        val registry = Settings.byKey()
         for ((key, json) in settings) {
             val setting = registry[key] ?: continue // 未知设置键（未来版本）跳过，不拒绝整份备份
             if (setting.group == Setting.Group.STATE) continue

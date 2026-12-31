@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Settings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -43,9 +42,9 @@ class DetailViewModel : ViewModel() {
     private val pushRedirects = LinkedHashSet<String>()
 
     private fun savedEpisodeMode(): EpisodeDisplayMode {
-        val saved = Prefs.get(Settings.DETAIL_EPISODE_DISPLAY_MODE)
+        val saved = Settings.DETAIL_EPISODE_DISPLAY_MODE.get()
         return EpisodeDisplayMode.entries.firstOrNull { it.name == saved }
-            ?: if (Prefs.get(Settings.DETAIL_EPISODE_GRID)) EpisodeDisplayMode.SHORT else EpisodeDisplayMode.SOURCE
+            ?: if (Settings.DETAIL_EPISODE_GRID.get()) EpisodeDisplayMode.SHORT else EpisodeDisplayMode.SOURCE
     }
 
     private val _state = MutableStateFlow(DetailUiState(episodeDisplayMode = savedEpisodeMode()))
@@ -563,7 +562,7 @@ class DetailViewModel : ViewModel() {
     fun toggleEpisodeLayout() {
         val state = _state.value
         val next = state.episodeDisplayMode.next()
-        Prefs.put(Settings.DETAIL_EPISODE_DISPLAY_MODE, next.name)
+        Settings.DETAIL_EPISODE_DISPLAY_MODE.put(next.name)
         _state.update { it.copy(episodeDisplayMode = next) }
     }
 

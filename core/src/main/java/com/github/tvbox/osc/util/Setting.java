@@ -5,8 +5,9 @@ import java.util.List;
 
 /**
  * 一个设置项的注册表描述：键名 + 类型 + 默认值 + 数值范围 + 重置组。
- * 全部设置项在 {@link Settings} 一处登记；读写走 {@link Prefs} 的
- * {@code get(Setting)} / {@code put(Setting, Object)}，调用点不再写默认值，
+ * 全部设置项在 {@link Settings} 一处登记；读写走本类的带类型入口
+ * {@code Settings.X.get()} / {@code Settings.X.put(value)}（内部仍落
+ * {@link Prefs}），调用点不再写默认值、也不再直碰 Prefs 裸键，
  * 恢复默认按组删键（删后读到的就是这里的默认值）。
  *
  * 默认值允许为 null（stringOrNull / integerOrNull）：表示「没存过」与
@@ -113,6 +114,26 @@ public final class Setting<T> {
     public static Setting<List<String>> stringList(String key, Group group) {
         return new Setting<>(key, (Class<List<String>>) (Class<?>) List.class,
                 new ArrayList<>(), group, null, null);
+    }
+
+    /** 带类型读：键名、默认值、范围只认注册表登记，与旧 Prefs.get(Setting) 完全一致。 */
+    public T get() {
+        return Prefs.get(this);
+    }
+
+    /** 带类型写：写入前按注册范围夹值，与旧 Prefs.put(Setting, value) 完全一致。 */
+    public boolean put(T value) {
+        return Prefs.put(this, value);
+    }
+
+    /** 删键回到未设状态（默认 null 的播种键靠它区分「没存过」）。 */
+    public boolean delete() {
+        return Prefs.delete(this);
+    }
+
+    /** 是否存过值（与读到默认值区分，播种判断用）。 */
+    public boolean isSet() {
+        return Prefs.contains(this);
     }
 
     /** 把数值夹进注册范围；非数值或无范围原样返回。 */

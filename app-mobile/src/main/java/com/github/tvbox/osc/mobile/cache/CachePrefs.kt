@@ -142,7 +142,7 @@ object CachePrefs {
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> read(setting: Setting<T>): T =
-        (memory[setting.key] as? T) ?: (runCatching { Prefs.get(setting) }.getOrNull() ?: setting.defaultValue)
+        (memory[setting.key] as? T) ?: (runCatching { setting.get() }.getOrNull() ?: setting.defaultValue)
             .also { if (it != null) memory[setting.key] = it as Any }
 
     /** 维护/清理时间戳是状态不是设置，不进注册表，裸键读写（同样走内存缓存）。 */
@@ -158,7 +158,7 @@ object CachePrefs {
     private fun <T> write(setting: Setting<T>, value: T) {
         val clamped = setting.clamp(value)
         memory[setting.key] = clamped as Any
-        Prefs.put(setting, clamped)
+        setting.put(clamped)
     }
 
     /**

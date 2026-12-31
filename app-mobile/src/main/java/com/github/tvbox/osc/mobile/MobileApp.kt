@@ -52,10 +52,10 @@ class MobileApp : App() {
         // 视频磁盘缓存上限与开关和设置页共用同一个键，播放前注入；
         // 上限重启生效，开关在设置页切换时即时注入、重新进入播放生效。
         runCatching {
-            val mb = Prefs.get(Settings.CACHE_VIDEO_MB)
+            val mb = CachePrefs.videoCacheMb
             com.github.tvbox.osc.player.exo.ExoMediaSourceHelper.setDiskCacheMaxBytes(mb * 1024L * 1024L)
             com.github.tvbox.osc.player.exo.ExoMediaSourceHelper.setDiskCacheEnabled(
-                Prefs.get(Settings.CACHE_VIDEO_DISK)
+                CachePrefs.videoDiskCache
             )
         }
         // 调试包打开 WebView DevTools（chrome://inspect / adb forward）
@@ -76,7 +76,7 @@ class MobileApp : App() {
                 .memoryCacheMaxSizePercentWhileInBackground(0.25)
                 // 目录沿用 Coil 默认的 coil3_disk_cache，旧图不丢；上限由「存储与缓存」页设置（注册表默认 512MB，重启生效）。
                 .diskCache {
-                    val mb = runCatching { Prefs.get(Settings.CACHE_IMAGE_MB) }.getOrNull() ?: Settings.CACHE_IMAGE_MB.defaultValue
+                    val mb = runCatching { CachePrefs.imageCacheMb }.getOrNull() ?: Settings.CACHE_IMAGE_MB.defaultValue
                     coil3.disk.DiskCache.Builder()
                         .directory(java.io.File(context.cacheDir, "coil3_disk_cache").absolutePath.toPath())
                         .maxSizeBytes(mb * 1024L * 1024L)

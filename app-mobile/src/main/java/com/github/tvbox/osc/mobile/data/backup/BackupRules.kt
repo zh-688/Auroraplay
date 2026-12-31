@@ -66,7 +66,7 @@ internal object BackupRules {
     fun preservedPrefs(
         current: Map<String, Any>, backupKeys: Set<String>, selected: Set<BackupCategory>,
     ): Map<String, Any> {
-        val registry = Settings.all().associateBy { it.key }
+        val registry = Settings.byKey()
         val seedingKeys = Settings.all().filter { it.defaultValue == null }.mapTo(HashSet()) { it.key }
         seedingKeys += "mobile_sub_offset_percent"
         return current.filterKeys { key ->
@@ -163,7 +163,7 @@ internal object BackupRules {
         assetPaths: Set<String>, localConfigsCaptured: Boolean,
     ): List<BackupCategory> {
         val found = linkedSetOf<BackupCategory>()
-        val registry = Settings.all().associateBy { it.key }
+        val registry = Settings.byKey()
         for (key in settingKeys) {
             val setting = registry[key] ?: continue
             if (setting.group != Setting.Group.STATE) found += settingCategory(setting)

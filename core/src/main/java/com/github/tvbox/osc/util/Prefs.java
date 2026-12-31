@@ -17,8 +17,9 @@ import java.util.Map;
  * 底层一个 SharedPreferences 文件：基础类型原生存，集合与复杂值转 JSON 字符串存。
  * 同步读、apply 写；init 必须在任何 get/put 之前调用（App 启动、备份恢复后）。
  *
- * 设置项读写走注册表门面 {@code get(Setting)} / {@code put(Setting, value)}
- * （键名、类型、默认值、范围在 {@link Settings} 一处登记）；
+ * 设置项读写走注册表带类型入口 {@code Settings.X.get()} / {@code Settings.X.put(value)}
+ * （键名、类型、默认值、范围在 {@link Settings} 一处登记，本类的
+ * {@code get(Setting)} / {@code put(Setting, value)} 是其内部实现）；
  * 裸键 get/put 只留给数据键（接口/历史/动态拼键等，见 PrefsConfig、PrefsKeys）。
  */
 public final class Prefs {
@@ -191,13 +192,8 @@ public final class Prefs {
      */
     public static void resetGroups(Setting.Group... groups) {
         SharedPreferences.Editor editor = prefs().edit();
-        for (Setting<?> setting : Settings.all()) {
-            for (Setting.Group group : groups) {
-                if (setting.group == group) {
-                    editor.remove(setting.key);
-                    break;
-                }
-            }
+        for (Setting<?> setting : Settings.byGroup(groups)) {
+            editor.remove(setting.key);
         }
         editor.apply();
     }
@@ -205,8 +201,8 @@ public final class Prefs {
     /** 恢复全部设置默认：注册表中 inResetAll 的组全删（壁纸/服务地址/网络/状态除外）。 */
     public static void resetAllSettings() {
         SharedPreferences.Editor editor = prefs().edit();
-        for (Setting<?> setting : Settings.all()) {
-            if (setting.group.inResetAll) editor.remove(setting.key);
+        for (Setting<?> setting : Settings.resettable()) {
+            editor.remove(setting.key);
         }
         editor.apply();
     }

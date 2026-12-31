@@ -2,7 +2,6 @@ package com.github.tvbox.osc.mobile.ui.player
 
 import androidx.compose.runtime.mutableStateOf
 import com.github.tvbox.osc.mobile.data.EpisodeNumber
-import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Setting
 import com.github.tvbox.osc.util.Settings
 
@@ -53,19 +52,19 @@ object PlaybackPrefs {
     }
 
     private val chromeHiddenState = mutableStateOf(
-        Prefs.get(Settings.CHROME_HIDDEN).split(",").filter { it.isNotBlank() }.toSet()
+        Settings.CHROME_HIDDEN.get().split(",").filter { it.isNotBlank() }.toSet()
     )
 
     fun chromeVisible(button: ChromeButton): Boolean = button.key !in chromeHiddenState.value
 
-    private val chromeTextLabelsState = mutableStateOf(Prefs.get(Settings.CHROME_TEXT_LABELS))
+    private val chromeTextLabelsState = mutableStateOf(Settings.CHROME_TEXT_LABELS.get())
 
     /** 播放界面选项按钮显示文字不显示图标；播放/暂停、上下集等走带键仍是图标 */
     var chromeTextLabels: Boolean
         get() = chromeTextLabelsState.value
         set(value) {
             chromeTextLabelsState.value = value
-            Prefs.put(Settings.CHROME_TEXT_LABELS, value)
+            Settings.CHROME_TEXT_LABELS.put(value)
         }
 
     /** 文字按钮短名：播放界面只显示短名，设置页/无障碍仍用全名 */
@@ -100,64 +99,64 @@ object PlaybackPrefs {
     // 默认 20（旧固定排版约 23）；其余是可见边缘到屏幕边的距离，默认 16。
     // 状态-backed，设置页滑杆拖动时预览与全屏界面读同一份值、同步移动。
     private val chromeCenterDpState = mutableStateOf(
-        Prefs.get(Settings.CHROME_CENTER_DP)
+        Settings.CHROME_CENTER_DP.get()
     )
     var chromeCenterDistanceDp: Int
         get() = chromeCenterDpState.value
         set(value) {
             val v = Settings.CHROME_CENTER_DP.clamp(value)
             chromeCenterDpState.value = v
-            Prefs.put(Settings.CHROME_CENTER_DP, v)
+            Settings.CHROME_CENTER_DP.put(v)
         }
 
     private val chromeTitleMarginDpState = mutableStateOf(
-        Prefs.get(Settings.CHROME_TITLE_MARGIN_DP)
+        Settings.CHROME_TITLE_MARGIN_DP.get()
     )
     var chromeTitleMarginDp: Int
         get() = chromeTitleMarginDpState.value
         set(value) {
             val v = Settings.CHROME_TITLE_MARGIN_DP.clamp(value)
             chromeTitleMarginDpState.value = v
-            Prefs.put(Settings.CHROME_TITLE_MARGIN_DP, v)
+            Settings.CHROME_TITLE_MARGIN_DP.put(v)
         }
 
     private val chromeOptionMarginDpState = mutableStateOf(
-        Prefs.get(Settings.CHROME_OPTION_MARGIN_DP)
+        Settings.CHROME_OPTION_MARGIN_DP.get()
     )
     var chromeOptionMarginDp: Int
         get() = chromeOptionMarginDpState.value
         set(value) {
             val v = Settings.CHROME_OPTION_MARGIN_DP.clamp(value)
             chromeOptionMarginDpState.value = v
-            Prefs.put(Settings.CHROME_OPTION_MARGIN_DP, v)
+            Settings.CHROME_OPTION_MARGIN_DP.put(v)
         }
 
     private val chromeBatteryMarginDpState = mutableStateOf(
-        Prefs.get(Settings.CHROME_BATTERY_MARGIN_DP)
+        Settings.CHROME_BATTERY_MARGIN_DP.get()
     )
     var chromeBatteryMarginDp: Int
         get() = chromeBatteryMarginDpState.value
         set(value) {
             val v = Settings.CHROME_BATTERY_MARGIN_DP.clamp(value)
             chromeBatteryMarginDpState.value = v
-            Prefs.put(Settings.CHROME_BATTERY_MARGIN_DP, v)
+            Settings.CHROME_BATTERY_MARGIN_DP.put(v)
         }
 
     private val chromeParamsMarginDpState = mutableStateOf(
-        Prefs.get(Settings.CHROME_PARAMS_MARGIN_DP)
+        Settings.CHROME_PARAMS_MARGIN_DP.get()
     )
     var chromeParamsMarginDp: Int
         get() = chromeParamsMarginDpState.value
         set(value) {
             val v = Settings.CHROME_PARAMS_MARGIN_DP.clamp(value)
             chromeParamsMarginDpState.value = v
-            Prefs.put(Settings.CHROME_PARAMS_MARGIN_DP, v)
+            Settings.CHROME_PARAMS_MARGIN_DP.put(v)
         }
 
     fun setChromeVisible(button: ChromeButton, visible: Boolean) {
         val next = if (visible) chromeHiddenState.value - button.key else chromeHiddenState.value + button.key
         chromeHiddenState.value = next
-        Prefs.put(Settings.CHROME_HIDDEN, next.joinToString(","))
+        Settings.CHROME_HIDDEN.put(next.joinToString(","))
     }
 
     /** 默认顺序与现有界面排布一致，拖动排序后按存的顺序 */
@@ -174,7 +173,7 @@ object PlaybackPrefs {
     )
 
     private val chromeOrderState = mutableStateOf(
-        Prefs.get(Settings.CHROME_ORDER).split(",").mapNotNull { key ->
+        Settings.CHROME_ORDER.get().split(",").mapNotNull { key ->
             ChromeButton.entries.firstOrNull { it.key == key }
         }.let { saved -> saved + chromeDefaultOrder.filter { it !in saved } }
     )
@@ -185,7 +184,7 @@ object PlaybackPrefs {
     fun setChromeOrder(order: List<ChromeButton>) {
         val full = order + chromeDefaultOrder.filter { it !in order }
         chromeOrderState.value = full
-        Prefs.put(Settings.CHROME_ORDER, full.joinToString(",") { it.key })
+        Settings.CHROME_ORDER.put(full.joinToString(",") { it.key })
     }
 
     /**
@@ -204,7 +203,7 @@ object PlaybackPrefs {
     // 首次升级还没有详情专属键时，从现有全局显隐/顺序播种，详情页保持升级前样子；
     // 之后详情与全屏各存各的，互不影响。播种只在内存里，改动时才写新键。
     private val detailChromeHiddenState = mutableStateOf(
-        Prefs.get(Settings.DETAIL_CHROME_HIDDEN)
+        Settings.DETAIL_CHROME_HIDDEN.get()
             ?.split(",")?.filter { it.isNotBlank() }?.toSet()
             ?: chromeHiddenState.value.intersect(detailChromeButtons.map { it.key }.toSet())
     )
@@ -219,11 +218,11 @@ object PlaybackPrefs {
             detailChromeHiddenState.value + button.key
         }
         detailChromeHiddenState.value = next
-        Prefs.put(Settings.DETAIL_CHROME_HIDDEN, next.joinToString(","))
+        Settings.DETAIL_CHROME_HIDDEN.put(next.joinToString(","))
     }
 
     private val detailChromeOrderState = mutableStateOf(
-        Prefs.get(Settings.DETAIL_CHROME_ORDER)
+        Settings.DETAIL_CHROME_ORDER.get()
             ?.split(",")?.mapNotNull { key ->
                 detailChromeButtons.firstOrNull { it.key == key }
             }?.let { saved -> saved + detailChromeButtons.filter { it !in saved } }
@@ -237,7 +236,7 @@ object PlaybackPrefs {
         val full = order.filter { it in detailChromeButtons } +
             detailChromeButtons.filter { it !in order }
         detailChromeOrderState.value = full
-        Prefs.put(Settings.DETAIL_CHROME_ORDER, full.joinToString(",") { it.key })
+        Settings.DETAIL_CHROME_ORDER.put(full.joinToString(",") { it.key })
     }
 
     /** 详情页同一行/同一菜单里的按钮按详情顺序排 */
@@ -257,7 +256,7 @@ object PlaybackPrefs {
     }
 
     private val detailPageHiddenState = mutableStateOf(
-        Prefs.get(Settings.DETAIL_PAGE_HIDDEN).split(",").filter { it.isNotBlank() }.toSet()
+        Settings.DETAIL_PAGE_HIDDEN.get().split(",").filter { it.isNotBlank() }.toSet()
     )
 
     fun detailPageVisible(button: DetailPageButton): Boolean =
@@ -270,11 +269,11 @@ object PlaybackPrefs {
             detailPageHiddenState.value + button.key
         }
         detailPageHiddenState.value = next
-        Prefs.put(Settings.DETAIL_PAGE_HIDDEN, next.joinToString(","))
+        Settings.DETAIL_PAGE_HIDDEN.put(next.joinToString(","))
     }
 
     private val detailPageOrderState = mutableStateOf(
-        Prefs.get(Settings.DETAIL_PAGE_ORDER).split(",").mapNotNull { key ->
+        Settings.DETAIL_PAGE_ORDER.get().split(",").mapNotNull { key ->
             DetailPageButton.entries.firstOrNull { it.key == key }
         }.let { saved -> saved + DetailPageButton.entries.filter { it !in saved } }
     )
@@ -285,7 +284,7 @@ object PlaybackPrefs {
     fun setDetailPageOrder(order: List<DetailPageButton>) {
         val full = order + DetailPageButton.entries.filter { it !in order }
         detailPageOrderState.value = full
-        Prefs.put(Settings.DETAIL_PAGE_ORDER, full.joinToString(",") { it.key })
+        Settings.DETAIL_PAGE_ORDER.put(full.joinToString(",") { it.key })
     }
 
     /** 详情页页签行按用户顺序排、只留显示的 */
@@ -294,7 +293,7 @@ object PlaybackPrefs {
 
     // 旧存档里左上区（tl）已删除：解析不到就丢弃，该按钮回自己的默认区
     private val chromeZonesState = mutableStateOf(
-        Prefs.get(Settings.CHROME_ZONES).split(",").mapNotNull { entry ->
+        Settings.CHROME_ZONES.get().split(",").mapNotNull { entry ->
             val parts = entry.split("=")
             if (parts.size != 2) return@mapNotNull null
             val button = ChromeButton.entries.firstOrNull { it.key == parts[0] } ?: return@mapNotNull null
@@ -314,7 +313,7 @@ object PlaybackPrefs {
     fun setChromeZone(button: ChromeButton, zone: ChromeZone) {
         val next = chromeZonesState.value + (button to zone)
         chromeZonesState.value = next
-        Prefs.put(Settings.CHROME_ZONES, next.entries.joinToString(",") { "${it.key.key}=${it.value.key}" })
+        Settings.CHROME_ZONES.put(next.entries.joinToString(",") { "${it.key.key}=${it.value.key}" })
     }
 
     /** 播放参数 OSD 的每一行，逐项独立开关（像紫映）；defaultOn 是首次打开时默认显示的行 */
@@ -348,14 +347,14 @@ object PlaybackPrefs {
         STARTUP("startup", "起播", false),
     }
 
-    private val paramsOnState = mutableStateOf(Prefs.get(Settings.PARAMS_OSD_ON))
+    private val paramsOnState = mutableStateOf(Settings.PARAMS_OSD_ON.get())
 
     /** 播放参数总开关；关掉整块不显示，逐行选择保留 */
     var paramsOsdOn: Boolean
         get() = paramsOnState.value
         set(value) {
             paramsOnState.value = value
-            Prefs.put(Settings.PARAMS_OSD_ON, value)
+            Settings.PARAMS_OSD_ON.put(value)
         }
 
     /** 播放参数分两套设置：详情小窗与全屏各一份字号/行开关/排序/位置；总开关共用 */
@@ -389,25 +388,25 @@ object PlaybackPrefs {
     // 都一样），两套初始与升级前完全一致；改动时才写新键，旧键从此不再读。
     // 字号旧值是与「屏显」共用的 OSD_FONT，播种后参数字号与屏显字号分开。
     private fun loadLegacyParamsShown(): Set<String> {
-        val stored = Prefs.get(Settings.PARAMS_OSD_SHOWN_LEGACY)
+        val stored = Settings.PARAMS_OSD_SHOWN_LEGACY.get()
             ?.split(",")?.filter { it.isNotBlank() }?.toSet()
             ?: return ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
         // 老用户已保存过显示行时，新行（解码方式、本次流量）首次升级补入默认显示；
         // 用户之后在设置里关掉会写迁移标记，不会每次启动又被加回来。
         var shown = stored
-        if (!Prefs.get(Settings.PARAMS_DECODE_MODE_MIGRATED)) shown += ParamRow.DECODE_MODE.key
-        if (!Prefs.get(Settings.PARAMS_TRAFFIC_MIGRATED)) shown += ParamRow.TRAFFIC.key
-        if (!Prefs.get(Settings.PARAMS_PLAYED_TIME_MIGRATED)) shown += ParamRow.PLAYED_TIME.key
-        if (!Prefs.get(Settings.PARAMS_REFRESH_RATE_MIGRATED)) shown += ParamRow.REFRESH_RATE.key
+        if (!Settings.PARAMS_DECODE_MODE_MIGRATED.get()) shown += ParamRow.DECODE_MODE.key
+        if (!Settings.PARAMS_TRAFFIC_MIGRATED.get()) shown += ParamRow.TRAFFIC.key
+        if (!Settings.PARAMS_PLAYED_TIME_MIGRATED.get()) shown += ParamRow.PLAYED_TIME.key
+        if (!Settings.PARAMS_REFRESH_RATE_MIGRATED.get()) shown += ParamRow.REFRESH_RATE.key
         return shown
     }
 
     private fun loadParamsShown(surface: ParamsSurface): Set<String> {
-        val stored = Prefs.get(paramsShownSetting(surface))
+        val stored = paramsShownSetting(surface).get()
             ?: return loadLegacyParamsShown()
         var shown = stored.split(",").filter { it.isNotBlank() }.toSet()
-        if (!Prefs.get(Settings.PARAMS_PLAYED_TIME_MIGRATED)) shown += ParamRow.PLAYED_TIME.key
-        if (!Prefs.get(Settings.PARAMS_REFRESH_RATE_MIGRATED)) shown += ParamRow.REFRESH_RATE.key
+        if (!Settings.PARAMS_PLAYED_TIME_MIGRATED.get()) shown += ParamRow.PLAYED_TIME.key
+        if (!Settings.PARAMS_REFRESH_RATE_MIGRATED.get()) shown += ParamRow.REFRESH_RATE.key
         return shown
     }
 
@@ -422,17 +421,17 @@ object PlaybackPrefs {
         val state = paramsShownStates.getValue(surface)
         val next = if (visible) state.value + row.key else state.value - row.key
         state.value = next
-        Prefs.put(paramsShownSetting(surface), next.joinToString(","))
-        Prefs.put(Settings.PARAMS_DECODE_MODE_MIGRATED, true)
-        Prefs.put(Settings.PARAMS_TRAFFIC_MIGRATED, true)
-        Prefs.put(Settings.PARAMS_PLAYED_TIME_MIGRATED, true)
-        Prefs.put(Settings.PARAMS_REFRESH_RATE_MIGRATED, true)
+        paramsShownSetting(surface).put(next.joinToString(","))
+        Settings.PARAMS_DECODE_MODE_MIGRATED.put(true)
+        Settings.PARAMS_TRAFFIC_MIGRATED.put(true)
+        Settings.PARAMS_PLAYED_TIME_MIGRATED.put(true)
+        Settings.PARAMS_REFRESH_RATE_MIGRATED.put(true)
     }
 
     /** 播放参数各行顺序，与逐行开关独立保存；没存过用旧单套顺序播种，新行自动补入（本次流量补在网速后、视频/音频码率补在码率后，其余末尾） */
     private fun loadParamsOrder(surface: ParamsSurface): List<ParamRow> {
-        val raw = Prefs.get(paramsOrderSetting(surface))
-            ?: Prefs.get(Settings.PARAMS_OSD_ORDER_LEGACY)
+        val raw = paramsOrderSetting(surface).get()
+            ?: Settings.PARAMS_OSD_ORDER_LEGACY.get()
         return raw.split(",").mapNotNull { key ->
             ParamRow.entries.firstOrNull { it.key == key }
         }.distinct().let { saved ->
@@ -469,7 +468,7 @@ object PlaybackPrefs {
     fun setParamRowOrder(surface: ParamsSurface, order: List<ParamRow>) {
         val full = order + ParamRow.entries.filter { it !in order }
         paramsOrderStates.getValue(surface).value = full
-        Prefs.put(paramsOrderSetting(surface), full.joinToString(",") { it.key })
+        paramsOrderSetting(surface).put(full.joinToString(",") { it.key })
     }
 
     /** 播放参数屏显锚定的角落；默认左上（原固定位置） */
@@ -481,8 +480,8 @@ object PlaybackPrefs {
     }
 
     private fun loadParamsPosition(surface: ParamsSurface): ParamsOsdPosition {
-        val raw = Prefs.get(paramsPositionSetting(surface))
-            ?: Prefs.get(Settings.PARAMS_OSD_POSITION_LEGACY)
+        val raw = paramsPositionSetting(surface).get()
+            ?: Settings.PARAMS_OSD_POSITION_LEGACY.get()
         return ParamsOsdPosition.entries.firstOrNull { it.key == raw }
             ?: ParamsOsdPosition.TOP_LEFT
     }
@@ -496,12 +495,12 @@ object PlaybackPrefs {
 
     fun setParamsOsdPosition(surface: ParamsSurface, value: ParamsOsdPosition) {
         paramsPositionStates.getValue(surface).value = value
-        Prefs.put(paramsPositionSetting(surface), value.key)
+        paramsPositionSetting(surface).put(value.key)
     }
 
     /** 参数字号（8~24，渲染时实际字号减 1，与分开前一致）；没存过用旧共用字号播种 */
     private fun loadParamsFont(surface: ParamsSurface): Int =
-        Prefs.get(paramsFontSetting(surface)) ?: Prefs.get(Settings.OSD_FONT)
+        paramsFontSetting(surface).get() ?: Settings.OSD_FONT.get()
 
     private val paramsFontStates = ParamsSurface.entries.associateWith {
         mutableStateOf(loadParamsFont(it))
@@ -513,7 +512,7 @@ object PlaybackPrefs {
     fun setParamsFontSize(surface: ParamsSurface, size: Int) {
         val value = paramsFontSetting(surface).clamp(size)
         paramsFontStates.getValue(surface).value = value
-        Prefs.put(paramsFontSetting(surface), value)
+        paramsFontSetting(surface).put(value)
     }
 
     /** 更多设置「屏显」四项各自锚定的角落；同角多项按标题/时间/进度/网速固定顺序堆叠。与播放参数位置独立。 */
@@ -537,7 +536,7 @@ object PlaybackPrefs {
     private val osdItemPositionsState = mutableStateOf(loadOsdItemPositions())
 
     private fun loadOsdItemPositions(): Map<OsdItem, OsdCorner> {
-        val stored = Prefs.get(Settings.OSD_ITEM_POSITIONS)
+        val stored = Settings.OSD_ITEM_POSITIONS.get()
         if (stored != null) {
             return stored.split(",").mapNotNull { entry ->
                 val parts = entry.split("=")
@@ -547,7 +546,7 @@ object PlaybackPrefs {
                 item to corner
             }.toMap()
         }
-        val legacy = OsdCorner.entries.firstOrNull { it.key == Prefs.get(Settings.OSD_POSITION_LEGACY) }
+        val legacy = OsdCorner.entries.firstOrNull { it.key == Settings.OSD_POSITION_LEGACY.get() }
             ?: return emptyMap()
         return OsdItem.entries.associateWith { legacy }
     }
@@ -560,171 +559,171 @@ object PlaybackPrefs {
         // 写全四项，把迁移播种的结果一并落盘，之后不再看旧全局键
         val next = OsdItem.entries.associateWith { if (it == item) corner else osdItemCorner(it) }
         osdItemPositionsState.value = next
-        Prefs.put(Settings.OSD_ITEM_POSITIONS, next.entries.joinToString(",") { "${it.key.key}=${it.value.key}" })
+        Settings.OSD_ITEM_POSITIONS.put(next.entries.joinToString(",") { "${it.key.key}=${it.value.key}" })
     }
 
     /** 0 TextureView，1 SurfaceView（默认） */
     var render: Int
-        get() = Prefs.get(Settings.PLAY_RENDER)
-        set(value) { Prefs.put(Settings.PLAY_RENDER, value) }
+        get() = Settings.PLAY_RENDER.get()
+        set(value) { Settings.PLAY_RENDER.put(value) }
 
     /** MyVideoView.SCREEN_SCALE_* */
     var scale: Int
-        get() = Prefs.get(Settings.PLAY_SCALE)
-        set(value) { Prefs.put(Settings.PLAY_SCALE, value) }
+        get() = Settings.PLAY_SCALE.get()
+        set(value) { Settings.PLAY_SCALE.put(value) }
 
     /** 0 自动，1 硬解（旧存档「系统解码」落到这里），2 软解（系统软件解码器） */
     var videoDecode: Int
-        get() = Prefs.get(Settings.VIDEO_DECODE)
-        set(value) { Prefs.put(Settings.VIDEO_DECODE, value) }
+        get() = Settings.VIDEO_DECODE.get()
+        set(value) { Settings.VIDEO_DECODE.put(value) }
 
     var audioDecode: Int
-        get() = Prefs.get(Settings.AUDIO_DECODE)
-        set(value) { Prefs.put(Settings.AUDIO_DECODE, value) }
+        get() = Settings.AUDIO_DECODE.get()
+        set(value) { Settings.AUDIO_DECODE.put(value) }
 
     /** 缓冲：起播攒够多少毫秒开播 */
     var bufferStartMs: Int
-        get() = Prefs.get(Settings.BUFFER_START_MS)
-        set(value) { Prefs.put(Settings.BUFFER_START_MS, value) }
+        get() = Settings.BUFFER_START_MS.get()
+        set(value) { Settings.BUFFER_START_MS.put(value) }
 
     /** 缓冲：卡顿后攒够多少毫秒恢复 */
     var bufferRebufferMs: Int
-        get() = Prefs.get(Settings.BUFFER_REBUFFER_MS)
-        set(value) { Prefs.put(Settings.BUFFER_REBUFFER_MS, value) }
+        get() = Settings.BUFFER_REBUFFER_MS.get()
+        set(value) { Settings.BUFFER_REBUFFER_MS.put(value) }
 
     /** 缓冲：向前缓冲上限毫秒（下限取一半） */
     var bufferForwardMs: Int
-        get() = Prefs.get(Settings.BUFFER_FORWARD_MS)
-        set(value) { Prefs.put(Settings.BUFFER_FORWARD_MS, value) }
+        get() = Settings.BUFFER_FORWARD_MS.get()
+        set(value) { Settings.BUFFER_FORWARD_MS.put(value) }
 
     /** 缓冲：已播数据保留毫秒 */
     var bufferBackMs: Int
-        get() = Prefs.get(Settings.BUFFER_BACK_MS)
-        set(value) { Prefs.put(Settings.BUFFER_BACK_MS, value) }
+        get() = Settings.BUFFER_BACK_MS.get()
+        set(value) { Settings.BUFFER_BACK_MS.put(value) }
 
     /** 向前缓冲是否手填上下限（关=滑杆档位，下限取上限一半） */
     var bufferForwardCustom: Boolean
-        get() = Prefs.get(Settings.BUFFER_FORWARD_CUSTOM)
-        set(value) { Prefs.put(Settings.BUFFER_FORWARD_CUSTOM, value) }
+        get() = Settings.BUFFER_FORWARD_CUSTOM.get()
+        set(value) { Settings.BUFFER_FORWARD_CUSTOM.put(value) }
 
     /** 向前缓冲下限毫秒（1~300 秒） */
     var bufferForwardMinMs: Int
-        get() = Prefs.get(Settings.BUFFER_FORWARD_MIN_MS)
-        set(value) { Prefs.put(Settings.BUFFER_FORWARD_MIN_MS, value) }
+        get() = Settings.BUFFER_FORWARD_MIN_MS.get()
+        set(value) { Settings.BUFFER_FORWARD_MIN_MS.put(value) }
 
     /** 向前缓冲上限毫秒（2~600 秒） */
     var bufferForwardMaxMs: Int
-        get() = Prefs.get(Settings.BUFFER_FORWARD_MAX_MS)
-        set(value) { Prefs.put(Settings.BUFFER_FORWARD_MAX_MS, value) }
+        get() = Settings.BUFFER_FORWARD_MAX_MS.get()
+        set(value) { Settings.BUFFER_FORWARD_MAX_MS.put(value) }
 
     /** 缓冲：内存占用上限 MB，0 不限（默认，保持原行为）；档位 32/64/128/256/512 */
     var bufferMemoryMb: Int
-        get() = Prefs.get(Settings.BUFFER_MEMORY_MB)
+        get() = Settings.BUFFER_MEMORY_MB.get()
             .let { if (it in listOf(0, 32, 64, 128, 256, 512)) it else 0 }
-        set(value) { Prefs.put(Settings.BUFFER_MEMORY_MB, value) }
+        set(value) { Settings.BUFFER_MEMORY_MB.put(value) }
 
     /** 自定义缓冲优先级：0 时间优先（默认），1 内存优先 */
     var bufferPriority: Int
-        get() = Prefs.get(Settings.BUFFER_PRIORITY)
-        set(value) { Prefs.put(Settings.BUFFER_PRIORITY, value) }
+        get() = Settings.BUFFER_PRIORITY.get()
+        set(value) { Settings.BUFFER_PRIORITY.put(value) }
 
     var autoPip: Boolean
-        get() = Prefs.get(Settings.AUTO_PIP)
-        set(value) { Prefs.put(Settings.AUTO_PIP, value) }
+        get() = Settings.AUTO_PIP.get()
+        set(value) { Settings.AUTO_PIP.put(value) }
 
     var pipActions: Boolean
-        get() = Prefs.get(Settings.PIP_ACTIONS)
-        set(value) { Prefs.put(Settings.PIP_ACTIONS, value) }
+        get() = Settings.PIP_ACTIONS.get()
+        set(value) { Settings.PIP_ACTIONS.put(value) }
 
     var pipHideDanmaku: Boolean
-        get() = Prefs.get(Settings.PIP_HIDE_DANMAKU)
-        set(value) { Prefs.put(Settings.PIP_HIDE_DANMAKU, value) }
+        get() = Settings.PIP_HIDE_DANMAKU.get()
+        set(value) { Settings.PIP_HIDE_DANMAKU.put(value) }
 
     /** 与播放器「更多设置 → 后台播放」是同一个开关 */
-    private val backgroundPlayState = mutableStateOf(Prefs.get(Settings.BG_PLAY))
+    private val backgroundPlayState = mutableStateOf(Settings.BG_PLAY.get())
     var backgroundPlay: Boolean
         get() = backgroundPlayState.value
         set(value) {
             backgroundPlayState.value = value
-            Prefs.put(Settings.BG_PLAY, value)
+            Settings.BG_PLAY.put(value)
         }
 
     var audioFocus: Boolean
-        get() = Prefs.get(Settings.AUDIO_FOCUS)
-        set(value) { Prefs.put(Settings.AUDIO_FOCUS, value) }
+        get() = Settings.AUDIO_FOCUS.get()
+        set(value) { Settings.AUDIO_FOCUS.put(value) }
 
     var noisyPause: Boolean
-        get() = Prefs.get(Settings.NOISY_PAUSE)
-        set(value) { Prefs.put(Settings.NOISY_PAUSE, value) }
+        get() = Settings.NOISY_PAUSE.get()
+        set(value) { Settings.NOISY_PAUSE.put(value) }
 
     /** 首页/搜索/收藏进详情页自动起播；关掉只铺封面，点播放键才播。不管历史入口 */
     var autoPlay: Boolean
-        get() = Prefs.get(Settings.AUTO_PLAY)
-        set(value) { Prefs.put(Settings.AUTO_PLAY, value) }
+        get() = Settings.AUTO_PLAY.get()
+        set(value) { Settings.AUTO_PLAY.put(value) }
 
     /** 从播放历史点进自动续播；与 autoPlay 互不干扰，默认开保持原行为 */
     var historyAutoPlay: Boolean
-        get() = Prefs.get(Settings.HISTORY_AUTO_PLAY)
-        set(value) { Prefs.put(Settings.HISTORY_AUTO_PLAY, value) }
+        get() = Settings.HISTORY_AUTO_PLAY.get()
+        set(value) { Settings.HISTORY_AUTO_PLAY.put(value) }
 
     /** 起播准备期间用封面垫底；关掉是黑底加加载圈 */
     var playerBackground: Boolean
-        get() = Prefs.get(Settings.PLAYER_BG)
-        set(value) { Prefs.put(Settings.PLAYER_BG, value) }
+        get() = Settings.PLAYER_BG.get()
+        set(value) { Settings.PLAYER_BG.put(value) }
 
     var autoNext: Boolean
-        get() = Prefs.get(Settings.AUTO_NEXT)
-        set(value) { Prefs.put(Settings.AUTO_NEXT, value) }
+        get() = Settings.AUTO_NEXT.get()
+        set(value) { Settings.AUTO_NEXT.put(value) }
 
     var resumeProgress: Boolean
-        get() = Prefs.get(Settings.RESUME_PROGRESS)
-        set(value) { Prefs.put(Settings.RESUME_PROGRESS, value) }
+        get() = Settings.RESUME_PROGRESS.get()
+        set(value) { Settings.RESUME_PROGRESS.put(value) }
 
     var rememberSpeed: Boolean
-        get() = Prefs.get(Settings.REMEMBER_SPEED)
-        set(value) { Prefs.put(Settings.REMEMBER_SPEED, value) }
+        get() = Settings.REMEMBER_SPEED.get()
+        set(value) { Settings.REMEMBER_SPEED.put(value) }
 
     var autoFullscreen: Boolean
-        get() = Prefs.get(Settings.AUTO_FULLSCREEN)
-        set(value) { Prefs.put(Settings.AUTO_FULLSCREEN, value) }
+        get() = Settings.AUTO_FULLSCREEN.get()
+        set(value) { Settings.AUTO_FULLSCREEN.put(value) }
 
     internal var fullscreenOrientation: FullscreenOrientation
         get() {
-            val saved = Prefs.get(Settings.FULLSCREEN_ORIENTATION)
+            val saved = Settings.FULLSCREEN_ORIENTATION.get()
             return FullscreenOrientation.entries.firstOrNull { it.name == saved } ?: FullscreenOrientation.AUTO
         }
-        set(value) { Prefs.put(Settings.FULLSCREEN_ORIENTATION, value.name) }
+        set(value) { Settings.FULLSCREEN_ORIENTATION.put(value.name) }
 
     var cellularHint: Boolean
-        get() = Prefs.get(Settings.CELLULAR_HINT)
-        set(value) { Prefs.put(Settings.CELLULAR_HINT, value) }
+        get() = Settings.CELLULAR_HINT.get()
+        set(value) { Settings.CELLULAR_HINT.put(value) }
 
     /** 弹幕加载、搜索、连接等提示是否弹 toast */
     var danmakuToast: Boolean
-        get() = Prefs.get(Settings.DANMAKU_TOAST)
-        set(value) { Prefs.put(Settings.DANMAKU_TOAST, value) }
+        get() = Settings.DANMAKU_TOAST.get()
+        set(value) { Settings.DANMAKU_TOAST.put(value) }
 
     /** 0 播放/暂停，1 左右两侧快退快进、中间播放/暂停 */
     var doubleTap: Int
-        get() = Prefs.get(Settings.DOUBLE_TAP)
-        set(value) { Prefs.put(Settings.DOUBLE_TAP, value) }
+        get() = Settings.DOUBLE_TAP.get()
+        set(value) { Settings.DOUBLE_TAP.put(value) }
 
     /** 快进快退步长，秒 */
     var seekStep: Int
-        get() = Prefs.get(Settings.SEEK_STEP)
-        set(value) { Prefs.put(Settings.SEEK_STEP, value) }
+        get() = Settings.SEEK_STEP.get()
+        set(value) { Settings.SEEK_STEP.put(value) }
 
     var longPressSpeed: Float
-        get() = Prefs.get(Settings.LONG_PRESS_SPEED)
-        set(value) { Prefs.put(Settings.LONG_PRESS_SPEED, value) }
+        get() = Settings.LONG_PRESS_SPEED.get()
+        set(value) { Settings.LONG_PRESS_SPEED.put(value) }
 
     var gestureSeek: Boolean
-        get() = Prefs.get(Settings.GESTURE_SEEK)
-        set(value) { Prefs.put(Settings.GESTURE_SEEK, value) }
+        get() = Settings.GESTURE_SEEK.get()
+        set(value) { Settings.GESTURE_SEEK.put(value) }
 
     var gestureLevel: Boolean
-        get() = Prefs.get(Settings.GESTURE_LEVEL)
-        set(value) { Prefs.put(Settings.GESTURE_LEVEL, value) }
+        get() = Settings.GESTURE_LEVEL.get()
+        set(value) { Settings.GESTURE_LEVEL.put(value) }
 
     /**
      * 恢复默认播放设置：注册表 PLAYBACK 组整组删键（不再手写清单，
@@ -733,7 +732,7 @@ object PlaybackPrefs {
      * 弹幕提示在 DANMAKU_DISPLAY 组，不受本页恢复影响（旧行为）。
      */
     fun reset() {
-        Prefs.resetGroups(Setting.Group.PLAYBACK)
+        Settings.resetGroups(Setting.Group.PLAYBACK)
         refreshAfterReset()
     }
 
@@ -761,7 +760,7 @@ object PlaybackPrefs {
                 ParamRow.entries.filter { it.defaultOn }.map { it.key }.toSet()
             paramsOrderStates.getValue(surface).value = ParamRow.entries
             paramsPositionStates.getValue(surface).value = ParamsOsdPosition.TOP_LEFT
-            paramsFontStates.getValue(surface).value = Prefs.get(Settings.OSD_FONT)
+            paramsFontStates.getValue(surface).value = Settings.OSD_FONT.get()
         }
         osdItemPositionsState.value = emptyMap()
         EpisodeNumber.refreshAfterReset()

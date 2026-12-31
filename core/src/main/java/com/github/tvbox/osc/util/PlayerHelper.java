@@ -22,8 +22,8 @@ public class PlayerHelper {
         updateCfg(videoView,playerCfg,-1);
     }
     public static void updateCfg(MyVideoView videoView, JSONObject playerCfg,int forcePlayerType) {
-        int renderType = Prefs.get(Settings.PLAY_RENDER);
-        int scale = Prefs.get(Settings.PLAY_SCALE);
+        int renderType = Settings.PLAY_RENDER.get();
+        int scale = Settings.PLAY_SCALE.get();
         try {
             renderType = playerCfg.getInt("pr");
             scale = playerCfg.getInt("sc");
@@ -39,7 +39,7 @@ public class PlayerHelper {
     }
 
     public static void updateCfg(MyVideoView videoView) {
-        videoView.setRenderType(Prefs.get(Settings.PLAY_RENDER));
+        videoView.setRenderType(Settings.PLAY_RENDER.get());
     }
 
 

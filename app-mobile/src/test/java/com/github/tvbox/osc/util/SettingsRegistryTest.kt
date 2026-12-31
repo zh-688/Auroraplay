@@ -37,6 +37,27 @@ class SettingsRegistryTest {
     }
 
     @Test
+    fun byKeyByGroupAndResettableShareTheSameRegistry() {
+        // 备份（byKey 查类型/分类）、各页恢复默认（byGroup）、恢复全部（resettable）
+        // 与带类型入口读写共用 all() 这一份定义，不再各自拼清单。
+        assertEquals(Settings.all().size, Settings.byKey().size)
+        for (setting in Settings.all()) {
+            assertEquals(setting, Settings.byKey()[setting.key])
+            assertTrue(setting in Settings.byGroup(setting.group))
+        }
+        val grouped = Setting.Group.entries.flatMap { Settings.byGroup(it) }
+        assertEquals(Settings.all().size, grouped.size)
+        assertEquals(Settings.all().toSet(), grouped.toSet())
+        assertEquals(
+            Settings.all().filter { it.group.inResetAll }.toSet(),
+            Settings.resettable().toSet(),
+        )
+        // 多组并查不重复（字幕样式+延时恢复默认走这条）
+        val two = Settings.byGroup(Setting.Group.SUBTITLE_STYLE, Setting.Group.SUBTITLE_DELAY)
+        assertEquals(two.size, two.toSet().size)
+    }
+
+    @Test
     fun resetAllCoversSettingGroupsButNotDataGroups() {
         val inResetAll = Settings.all().filter { it.group.inResetAll }
         // 播放/字幕/弹幕/外观/缓存/日志等设置组都在恢复全部内

@@ -211,14 +211,14 @@ fun MobileRoot() {
     val tabStateHolder = rememberSaveableStateHolder()
     val startupNavigationKey = remember {
         val requested = if (navigationConfig.enabled) navigationConfig.startupKey else ""
-        if (requested == "last") Prefs.get(AppSettings.NAVIGATION_LAST_TAB) else requested
+        if (requested == "last") AppSettings.NAVIGATION_LAST_TAB.get() else requested
     }
     var startupNavigationResolved by remember { mutableStateOf(startupNavigationKey.isEmpty()) }
     var tab by remember {
         val preferred = Tab.all.firstOrNull { it.key == startupNavigationKey && it.key !in navigationConfig.hidden }
         mutableStateOf(preferred ?: Tab.Home)
     }
-    LaunchedEffect(tab.key) { Prefs.put(AppSettings.NAVIGATION_LAST_TAB, tab.key) }
+    LaunchedEffect(tab.key) { AppSettings.NAVIGATION_LAST_TAB.put(tab.key) }
     /** 首页主题打开了二级分类页：这时不显示底部导航 */
     var homeSubPage by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }

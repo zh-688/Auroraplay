@@ -93,7 +93,6 @@ import com.github.tvbox.osc.mobile.data.SiteItem
 import com.github.tvbox.osc.mobile.ui.component.rememberReorderableLazyListState
 import com.github.tvbox.osc.mobile.ui.component.reorderDragHandle
 import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
-import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Settings
 
 
@@ -112,7 +111,7 @@ fun SitePickerDialog(
 ) {
     val epoch = rememberOpenEpoch(visible)
     var keyword by remember(epoch) { mutableStateOf("") }
-    var gridMode by remember { mutableStateOf(Prefs.get(Settings.SOURCE_DIALOG_GRID_MODE)) }
+    var gridMode by remember { mutableStateOf(Settings.SOURCE_DIALOG_GRID_MODE.get()) }
     var manageMode by remember(epoch, canManage) { mutableStateOf(false) }
     var actionSite by remember(epoch) { mutableStateOf<SiteItem?>(null) }
     var deletingSite by remember(epoch) { mutableStateOf<SiteItem?>(null) }
@@ -121,7 +120,7 @@ fun SitePickerDialog(
     // 标签记忆只在它存在于当前接口时才沿用；换接口后旧标签不在新接口里会过滤出
     // 0 个站源导致弹窗空白，此时回退"全部"
     var tag by remember(tags) {
-        val saved = Prefs.get(Settings.SOURCE_DIALOG_SELECTED_TAG).orEmpty()
+        val saved = Settings.SOURCE_DIALOG_SELECTED_TAG.get().orEmpty()
         mutableStateOf(if (saved.isEmpty() || saved in tags) saved else "")
     }
     val shown = remember(sites, tag, keyword) { SiteFilter.apply(sites, tag, keyword) }
@@ -202,7 +201,7 @@ fun SitePickerDialog(
                             IconButton(
                                 onClick = {
                                     gridMode = !gridMode
-                                    Prefs.put(Settings.SOURCE_DIALOG_GRID_MODE, gridMode)
+                                    Settings.SOURCE_DIALOG_GRID_MODE.put(gridMode)
                                 },
                                 modifier = Modifier.size(44.dp),
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
@@ -276,7 +275,7 @@ fun SitePickerDialog(
                                     selected = tag.isEmpty(),
                                     onClick = {
                                         tag = ""
-                                        Prefs.put(Settings.SOURCE_DIALOG_SELECTED_TAG, "")
+                                        Settings.SOURCE_DIALOG_SELECTED_TAG.put("")
                                     },
                                 )
                             }
@@ -286,7 +285,7 @@ fun SitePickerDialog(
                                     selected = tag == item,
                                     onClick = {
                                         tag = item
-                                        Prefs.put(Settings.SOURCE_DIALOG_SELECTED_TAG, item)
+                                        Settings.SOURCE_DIALOG_SELECTED_TAG.put(item)
                                     },
                                 )
                             }
@@ -323,7 +322,7 @@ fun SitePickerDialog(
                                     modifier = Modifier.clickable {
                                         keyword = ""
                                         tag = ""
-                                        Prefs.put(Settings.SOURCE_DIALOG_SELECTED_TAG, "")
+                                        Settings.SOURCE_DIALOG_SELECTED_TAG.put("")
                                     },
                                 )
                             }
@@ -427,7 +426,7 @@ fun SitePickerDialog(
                                 actionSite = null
                                 keyword = ""
                                 tag = ""
-                                Prefs.put(Settings.SOURCE_DIALOG_SELECTED_TAG, "")
+                                Settings.SOURCE_DIALOG_SELECTED_TAG.put("")
                                 manageMode = true
                             },
                         )

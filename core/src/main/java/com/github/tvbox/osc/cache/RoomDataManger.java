@@ -126,7 +126,7 @@ public class RoomDataManger {
         database.runInTransaction(() -> {
             VodRecordDao dao = database.getVodRecordDao();
             VodRecord record = toRecord(apiUrl, sourceKey, vodInfo);
-            if (mergeSameName && Prefs.get(Settings.HISTORY_MERGE)) {
+            if (mergeSameName && Settings.HISTORY_MERGE.get()) {
                 dao.deleteSameName(record.apiUrl, record.name, record.sourceKey, record.vodId);
             }
             dao.insert(record);
@@ -156,8 +156,8 @@ public class RoomDataManger {
     public static List<VodInfo> getAllVodRecord(int limit) {
         VodRecordDao dao = AppDataManager.get().getVodRecordDao();
         String apiUrl = currentHistoryApi();
-        int hisNum = HistoryHelper.getHisNum(Prefs.get(Settings.HISTORY_NUM));
-        boolean historyMerge = Prefs.get(Settings.HISTORY_MERGE);
+        int hisNum = HistoryHelper.getHisNum(Settings.HISTORY_NUM.get());
+        boolean historyMerge = Settings.HISTORY_MERGE.get();
         // 合并开时同名去重可能吃掉名额，需要全量再截；关时 SQL 直接限量。
         int fetch = historyMerge ? Integer.MAX_VALUE : Math.min(limit, hisNum);
         List<VodRecord> recordList = dao.getAll(apiUrl, fetch);

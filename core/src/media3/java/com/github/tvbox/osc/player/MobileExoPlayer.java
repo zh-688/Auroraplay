@@ -51,7 +51,6 @@ import com.github.tvbox.osc.player.exo.MobileRenderersFactory;
 import com.github.tvbox.osc.player.exo.PlaybackDownloadSpeed;
 import com.github.tvbox.osc.util.AudioTrackMemory;
 import com.github.tvbox.osc.util.LOG;
-import com.github.tvbox.osc.util.Prefs;
 import com.github.tvbox.osc.util.Settings;
 
 import java.util.ArrayList;
@@ -973,20 +972,20 @@ public class MobileExoPlayer implements Player.Listener {
 
     /** buildLoadControl 读到的全部 Prefs 输入，任一变化都要重建。 */
     private static String settingsFingerprint() {
-        return Prefs.get(Settings.BUFFER_START_MS) + "/"
-                + Prefs.get(Settings.BUFFER_REBUFFER_MS) + "/"
-                + Prefs.get(Settings.BUFFER_FORWARD_MS) + "/"
-                + Prefs.get(Settings.BUFFER_BACK_MS) + "/"
-                + Prefs.get(Settings.BUFFER_MEMORY_MB) + "/"
-                + Prefs.get(Settings.BUFFER_PRIORITY) + "/"
-                + Prefs.get(Settings.BUFFER_FORWARD_CUSTOM) + "/"
-                + Prefs.get(Settings.BUFFER_FORWARD_MIN_MS) + "/"
-                + Prefs.get(Settings.BUFFER_FORWARD_MAX_MS);
+        return Settings.BUFFER_START_MS.get() + "/"
+                + Settings.BUFFER_REBUFFER_MS.get() + "/"
+                + Settings.BUFFER_FORWARD_MS.get() + "/"
+                + Settings.BUFFER_BACK_MS.get() + "/"
+                + Settings.BUFFER_MEMORY_MB.get() + "/"
+                + Settings.BUFFER_PRIORITY.get() + "/"
+                + Settings.BUFFER_FORWARD_CUSTOM.get() + "/"
+                + Settings.BUFFER_FORWARD_MIN_MS.get() + "/"
+                + Settings.BUFFER_FORWARD_MAX_MS.get();
     }
 
     public void initPlayer() {
-        setDecodeModes(Prefs.get(Settings.AUDIO_DECODE),
-                Prefs.get(Settings.VIDEO_DECODE));
+        setDecodeModes(Settings.AUDIO_DECODE.get(),
+                Settings.VIDEO_DECODE.get());
         String fingerprint = settingsFingerprint();
         if (!fingerprint.equals(builtSettingsFingerprint)) {
             builtSettingsFingerprint = fingerprint;
@@ -1030,18 +1029,18 @@ public class MobileExoPlayer implements Player.Listener {
     /** 缓冲参数全部由用户在设置里调（起播/重缓冲/向前/已播保留/内存上限）。 */
     private static DefaultLoadControl buildLoadControl() {
         DefaultLoadControl.Builder builder = new DefaultLoadControl.Builder();
-        int start = Prefs.get(Settings.BUFFER_START_MS);
-        int rebuffer = Prefs.get(Settings.BUFFER_REBUFFER_MS);
-        int forward = Prefs.get(Settings.BUFFER_FORWARD_MS);
-        int back = Prefs.get(Settings.BUFFER_BACK_MS);
+        int start = Settings.BUFFER_START_MS.get();
+        int rebuffer = Settings.BUFFER_REBUFFER_MS.get();
+        int forward = Settings.BUFFER_FORWARD_MS.get();
+        int back = Settings.BUFFER_BACK_MS.get();
         int min;
         int max;
-        if (Prefs.get(Settings.BUFFER_FORWARD_CUSTOM)) {
+        if (Settings.BUFFER_FORWARD_CUSTOM.get()) {
             // 手填上下限：下限 1~300 秒、上限 2~600 秒且大于下限；
             // 下限还须不小于起播/重缓冲（Media3 断言），不够自动抬到两者较大值。
-            min = Prefs.get(Settings.BUFFER_FORWARD_MIN_MS);
+            min = Settings.BUFFER_FORWARD_MIN_MS.get();
             min = Math.max(min, Math.max(start, rebuffer));
-            max = Prefs.get(Settings.BUFFER_FORWARD_MAX_MS);
+            max = Settings.BUFFER_FORWARD_MAX_MS.get();
             max = Math.max(max, min + 1_000);
         } else {
             min = Math.max(forward / 2, Math.max(start, rebuffer));
@@ -1052,18 +1051,18 @@ public class MobileExoPlayer implements Player.Listener {
         // 内存占用上限（0 不限）；与时间上限同时生效。
         // 优先级：0 时间优先——未攒够最低缓冲时长（向前缓冲下限）前不因内存停，
         // 攒够后时间/内存谁先到停谁；1 内存优先——内存到顶立即停，哪怕时长没攒够。
-        int memoryMb = Prefs.get(Settings.BUFFER_MEMORY_MB);
+        int memoryMb = Settings.BUFFER_MEMORY_MB.get();
         if (memoryMb > 0) {
             builder.setTargetBufferBytes(memoryMb * 1024 * 1024);
             builder.setPrioritizeTimeOverSizeThresholds(
-                    Prefs.get(Settings.BUFFER_PRIORITY) == 0);
+                    Settings.BUFFER_PRIORITY.get() == 0);
         }
         return builder.build();
     }
 
     /** 内存上限字节（0 不限），取用户设置。 */
     private static int effectiveMemoryCapBytes() {
-        return Prefs.get(Settings.BUFFER_MEMORY_MB) * 1024 * 1024;
+        return Settings.BUFFER_MEMORY_MB.get() * 1024 * 1024;
     }
 
 

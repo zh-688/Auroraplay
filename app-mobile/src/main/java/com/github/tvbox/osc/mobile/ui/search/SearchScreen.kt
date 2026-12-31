@@ -122,7 +122,6 @@ import com.github.tvbox.osc.mobile.data.VodItem
 import com.github.tvbox.osc.mobile.data.visibleSources
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
-import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Settings
 
 /** 搜索页尺寸与首页海报网格同一档：边距 16 / 间距 12；列表卡圆角基准 12（随圆角风格缩放） */
@@ -167,7 +166,7 @@ fun SearchScreen(
         }
     }
     // 横屏左右/上下布局状态提升到页面层，顶栏切换后结果区立刻生效（不再各读各的 Prefs）
-    var sideBySide by remember { mutableStateOf(Prefs.get(Settings.SEARCH_SIDE_BY_SIDE)) }
+    var sideBySide by remember { mutableStateOf(Settings.SEARCH_SIDE_BY_SIDE.get()) }
     var confirmClearHistory by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -206,7 +205,7 @@ fun SearchScreen(
                 sideBySide = sideBySide,
                 onToggleSideBySide = {
                     sideBySide = !sideBySide
-                    Prefs.put(Settings.SEARCH_SIDE_BY_SIDE, sideBySide)
+                    Settings.SEARCH_SIDE_BY_SIDE.put(sideBySide)
                 },
             )
             Box(Modifier.fillMaxSize()) {

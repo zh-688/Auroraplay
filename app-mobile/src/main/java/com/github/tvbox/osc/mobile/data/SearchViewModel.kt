@@ -55,7 +55,7 @@ data class SearchUiState(
     /** 搜索历史，使用 Prefs SEARCH_HISTORY，由 HistoryHelper 维护 */
     val history: List<String> = emptyList(),
     /** 0 网格 / 1 列表 */
-    val resultViewMode: Int = Prefs.get(Settings.SEARCH_VIEW_MODE),
+    val resultViewMode: Int = Settings.SEARCH_VIEW_MODE.get(),
     /** 指定搜索源：被屏蔽的源 key（Prefs），以及只搜默认源开关 */
     val blockedSources: Set<String> = emptySet(),
     val onlyDefaultSource: Boolean = false,
@@ -104,7 +104,7 @@ class SearchViewModel : ViewModel() {
             it.copy(
                 history = searchHistory(),
                 blockedSources = blockedSources(),
-                onlyDefaultSource = Prefs.get(Settings.SEARCH_ONLY_DEFAULT),
+                onlyDefaultSource = Settings.SEARCH_ONLY_DEFAULT.get(),
             )
         }
     }
@@ -500,7 +500,7 @@ class SearchViewModel : ViewModel() {
 
     fun toggleResultViewMode() {
         val mode = if (_state.value.resultViewMode == 0) 1 else 0
-        Prefs.put(Settings.SEARCH_VIEW_MODE, mode)
+        Settings.SEARCH_VIEW_MODE.put(mode)
         _state.update { it.copy(resultViewMode = mode) }
     }
 
@@ -526,7 +526,7 @@ class SearchViewModel : ViewModel() {
     fun toggleSourceBlocked(key: String) {
         val blocked = blockedSources().toMutableSet()
         if (!blocked.add(key)) blocked.remove(key)
-        Prefs.put(Settings.SEARCH_BLOCKED_SOURCES, ArrayList(blocked))
+        Settings.SEARCH_BLOCKED_SOURCES.put(ArrayList(blocked))
         _state.update { it.copy(blockedSources = blocked) }
     }
 
@@ -534,12 +534,12 @@ class SearchViewModel : ViewModel() {
         val keys = runCatching { ApiConfig.get().sourceBeanList.visibleSources().map { it.key } }
             .getOrDefault(emptyList())
         val value = if (blocked) keys else emptyList()
-        Prefs.put(Settings.SEARCH_BLOCKED_SOURCES, ArrayList(value))
+        Settings.SEARCH_BLOCKED_SOURCES.put(ArrayList(value))
         _state.update { it.copy(blockedSources = value.toSet()) }
     }
 
     fun setOnlyDefaultSource(enabled: Boolean) {
-        Prefs.put(Settings.SEARCH_ONLY_DEFAULT, enabled)
+        Settings.SEARCH_ONLY_DEFAULT.put(enabled)
         _state.update { it.copy(onlyDefaultSource = enabled) }
     }
 
@@ -566,7 +566,7 @@ class SearchViewModel : ViewModel() {
     // ---- 工具 ----
 
     private fun blockedSources(): Set<String> =
-        Prefs.get(Settings.SEARCH_BLOCKED_SOURCES).toSet()
+        Settings.SEARCH_BLOCKED_SOURCES.get().toSet()
 
     companion object {
         const val ALL_SOURCE = "__all__"

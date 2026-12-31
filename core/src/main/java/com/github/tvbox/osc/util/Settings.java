@@ -1,16 +1,19 @@
 package com.github.tvbox.osc.util;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 设置注册表：全部设置项的键名、类型、默认值、数值范围、重置组只在这里登记一份。
  *
  * 键名字符串与历史版本逐字一致，绝不能改名——改名等于用户设置丢失
  * （备份 v2 按注册表逐键导出，恢复后也按旧键名读）。
- * 新增设置项先来这里登记，再用 {@code Prefs.get(Settings.X)} /
- * {@code Prefs.put(Settings.X, value)} 读写；不要在调用点再写默认值，
+ * 新增设置项先来这里登记，再用带类型入口 {@code Settings.X.get()} /
+ * {@code Settings.X.put(value)} 读写；不要在调用点再写默认值，
  * 也不要另建键名常量。恢复默认按 {@link Setting.Group} 删键生成，
  * 不再手写键清单。
  *
@@ -613,8 +616,54 @@ public final class Settings {
             DOH_JSON, NAVIGATION_LAST_TAB
     ));
 
-    /** 全部注册设置项（恢复默认、完整性校验用）。 */
+    /** 全部注册设置项（备份导出、恢复默认、完整性校验共用这一份定义）。 */
     public static List<Setting<?>> all() {
         return ALL;
+    }
+
+    private static final Map<String, Setting<?>> BY_KEY = buildByKey();
+
+    private static Map<String, Setting<?>> buildByKey() {
+        Map<String, Setting<?>> map = new LinkedHashMap<>();
+        for (Setting<?> setting : ALL) map.put(setting.key, setting);
+        return Collections.unmodifiableMap(map);
+    }
+
+    /** 键名 → 注册项（备份恢复按旧键名查类型/分类用，与 all() 同一份定义）。 */
+    public static Map<String, Setting<?>> byKey() {
+        return BY_KEY;
+    }
+
+    /** 指定重置组的全部注册项（各设置页「恢复默认」与备份分类共用）。 */
+    public static List<Setting<?>> byGroup(Setting.Group... groups) {
+        List<Setting<?>> result = new ArrayList<>();
+        for (Setting<?> setting : ALL) {
+            for (Setting.Group group : groups) {
+                if (setting.group == group) {
+                    result.add(setting);
+                    break;
+                }
+            }
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    /** 「恢复全部设置默认」覆盖的注册项（inResetAll 的组；壁纸/服务/网络/状态除外）。 */
+    public static List<Setting<?>> resettable() {
+        List<Setting<?>> result = new ArrayList<>();
+        for (Setting<?> setting : ALL) {
+            if (setting.group.inResetAll) result.add(setting);
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    /** 按组恢复默认：删掉组内全部键，删后 get() 读到的就是注册表默认值。 */
+    public static void resetGroups(Setting.Group... groups) {
+        Prefs.resetGroups(groups);
+    }
+
+    /** 恢复全部设置默认：resettable() 的键全删，数据键与壁纸/服务/网络不动。 */
+    public static void resetAllSettings() {
+        Prefs.resetAllSettings();
     }
 }
