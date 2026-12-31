@@ -2224,8 +2224,9 @@ public class SourceViewModel {
             if (SPIDER_LEASE.isHeld(source.getKey())) {
                 throw new IllegalStateException("push source busy: " + source.getKey());
             }
-            Future<String> call = submitSpiderCall(source.getKey(),
-                    () -> ApiConfig.get().getCSP(source).detailContent(ids));
+            final SourceBean pushSource = source;
+            Future<String> call = submitSpiderCall(pushSource.getKey(),
+                    () -> ApiConfig.get().getCSP(pushSource).detailContent(ids));
             String detailJson;
             try {
                 detailJson = call.get(15, TimeUnit.SECONDS);
