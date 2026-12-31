@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.home
 
+import com.github.tvbox.osc.mobile.ui.component.PosterNoteOverlay
+
 import com.github.tvbox.osc.mobile.ui.anim.pressCombinedClickable
 
 import com.github.tvbox.osc.mobile.ui.theme.AppType
@@ -135,7 +137,7 @@ fun PosterCard(
                 )
             }
             if (item.note.isNotBlank()) {
-                com.github.tvbox.osc.mobile.ui.component.PosterNoteOverlay(item.note)
+                PosterNoteOverlay(item.note)
             }
         }
         com.github.tvbox.osc.mobile.ui.component.PosterTitle(item.name)

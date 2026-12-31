@@ -1,5 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.search
 
+import com.github.tvbox.osc.mobile.ui.component.PosterNoteOverlay
+
 import com.github.tvbox.osc.mobile.ui.anim.pressClickable
 
 import com.github.tvbox.osc.mobile.ui.anim.verticalEdgeFade
@@ -671,7 +673,7 @@ private fun ResultGridCard(
                 )
             }
             if (item.note.isNotEmpty()) {
-                com.github.tvbox.osc.mobile.ui.component.PosterNoteOverlay(stripHtml(item.note))
+                PosterNoteOverlay(stripHtml(item.note))
             }
             if (item.isFolder) {
                 Box(
