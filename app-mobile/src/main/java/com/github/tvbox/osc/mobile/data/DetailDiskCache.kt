@@ -104,7 +104,7 @@ internal object DetailDiskCache {
 
     // ---------------------------------------------------------------- 编码
 
-    private fun encodeVideo(v: Movie.Video): JSONObject {
+    internal fun encodeVideo(v: Movie.Video): JSONObject {
         val sources = JSONArray()
         v.urlBean?.infoList.orEmpty().forEach { info ->
             val episodes = JSONArray()
@@ -153,7 +153,7 @@ internal object DetailDiskCache {
             .put("sources", sources)
     }
 
-    private fun videoOf(o: JSONObject): Movie.Video {
+    internal fun videoOf(o: JSONObject): Movie.Video {
         val video = Movie.Video()
         video.last = o.optString("last")
         video.id = o.optString("id")

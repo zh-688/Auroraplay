@@ -272,10 +272,10 @@ public class SubtitleLoader {
      * 字幕编码探测（体积批删 juniversalchardet；系统 ICU 的 CharsetDetector
      * 不是 Android 公开 API，编译不过，改自写候选试解）。
      * 顺序：BOM 先判；严格 UTF-8 通过直接 UTF-8；其余依次严格试解
-     * GB18030/Big5/Shift_JIS/EUC-KR/windows-1252，按解出的假名/谚文/汉字
+     * GB18030/Big5/Shift_JIS/EUC-KR/windows-1252，按候选编码的主文字
      * 记分选最高，同分靠前优先（中文网字幕以 GBK 为主），全失败兜底 UTF-8。
      */
-    private static String detectEncoding(byte[] bytes) {
+    static String detectEncoding(byte[] bytes) {
         if (bytes.length >= 3
                 && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF) {
             return "UTF-8";
@@ -297,7 +297,7 @@ public class SubtitleLoader {
                         .onMalformedInput(CodingErrorAction.REPORT)
                         .onUnmappableCharacter(CodingErrorAction.REPORT)
                         .decode(ByteBuffer.wrap(bytes)).toString();
-                int score = scoreDecoded(text);
+                int score = scoreDecoded(name, text);
                 if (score > bestScore) {
                     bestScore = score;
                     best = name;
@@ -308,17 +308,30 @@ public class SubtitleLoader {
         return best != null ? best : "UTF-8";
     }
 
-    private static int scoreDecoded(String text) {
-        int score = 0;
+    /**
+     * 按候选编码的主文字记分。旧口径假名/谚文 3 分、汉字 1 分，
+     * GBK 中文被 EUC-KR 误解出的谚文会反超正确汉字；现在中文候选认汉字、
+     * 日文候选认假名、韩文候选认谚文，串到别家文字重罚。
+     */
+    private static int scoreDecoded(String candidate, String text) {
+        int hanzi = 0;
+        int kana = 0;
+        int hangul = 0;
+        int bad = 0;
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
-            if (c >= 0x3040 && c <= 0x30FF) score += 3;        // 假名
-            else if (c >= 0xAC00 && c <= 0xD7A3) score += 3;   // 谚文
-            else if (c >= 0x4E00 && c <= 0x9FFF) score += 1;   // 汉字
-            else if (c < 0x20 && c != '\n' && c != '\r' && c != '\t') score -= 5;
-            else if (c >= 0xE000 && c <= 0xF8FF) score -= 5;   // 私用区多为误解
+            if (c >= 0x3040 && c <= 0x30FF) kana++;
+            else if (c >= 0xAC00 && c <= 0xD7A3) hangul++;
+            else if (c >= 0x4E00 && c <= 0x9FFF) hanzi++;
+            else if ((c < 0x20 && c != '\n' && c != '\r' && c != '\t')
+                    || (c >= 0xE000 && c <= 0xF8FF)) bad++;
         }
-        return score;
+        int score;
+        if ("Shift_JIS".equals(candidate)) score = kana * 6 + hanzi - hangul * 6;
+        else if ("EUC-KR".equals(candidate)) score = hangul * 4 - kana * 6;
+        else if ("windows-1252".equals(candidate)) score = 0;
+        else score = hanzi * 3 - kana * 6 - hangul * 6; // GB18030 / Big5
+        return score - bad * 5;
     }
 
     private static boolean isValidUtf8(byte[] bytes) {

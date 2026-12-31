@@ -112,25 +112,7 @@ internal object HomeSnapshotStore {
         // 合并旧快照：这次没加载的分类保留旧的第一页，新加载的覆盖同分类。
         // 一站源只存一份，若整份覆盖，在第 2 分类保存会把第一分类冲掉，
         // 冷启动默认落第一分类时秒开就没内容。
-        val merged = read(snapshot.apiUrl, snapshot.sourceKey)?.let { old ->
-            val sortIds = snapshot.sorts.map { it.id }.toSet()
-            val feeds = LinkedHashMap<String, Feed>()
-            old.feeds.forEach { (typeId, feed) -> if (typeId in sortIds) feeds[typeId] = feed }
-            feeds.putAll(snapshot.feeds)
-            Snapshot(
-                apiUrl = snapshot.apiUrl,
-                sourceKey = snapshot.sourceKey,
-                sourceName = snapshot.sourceName,
-                sourceStyle = snapshot.sourceStyle,
-                apiLogo = snapshot.apiLogo,
-                savedAt = snapshot.savedAt,
-                sorts = snapshot.sorts,
-                recommend = snapshot.recommend.ifEmpty { old.recommend },
-                feeds = feeds,
-                sourceFingerprint = snapshot.sourceFingerprint.ifEmpty { old.sourceFingerprint },
-                sortsAt = if (snapshot.sortsAt > 0) snapshot.sortsAt else old.sortsAt,
-            )
-        } ?: snapshot
+        val merged = read(snapshot.apiUrl, snapshot.sourceKey)?.let { old -> merge(old, snapshot) } ?: snapshot
         val dir = dir()
         if (!dir.isDirectory && !dir.mkdirs()) return
         val target = File(dir, nameOf(snapshot.apiUrl, snapshot.sourceKey))
@@ -143,6 +125,27 @@ internal object HomeSnapshotStore {
             }
         }.onFailure { temp.delete() }
         trim()
+    }
+
+    /** 合并保存口径：未加载分类保留旧第一页，已消失分类丢弃，新数据覆盖同分类。 */
+    internal fun merge(old: Snapshot, snapshot: Snapshot): Snapshot {
+        val sortIds = snapshot.sorts.map { it.id }.toSet()
+        val feeds = LinkedHashMap<String, Feed>()
+        old.feeds.forEach { (typeId, feed) -> if (typeId in sortIds) feeds[typeId] = feed }
+        feeds.putAll(snapshot.feeds)
+        return Snapshot(
+            apiUrl = snapshot.apiUrl,
+            sourceKey = snapshot.sourceKey,
+            sourceName = snapshot.sourceName,
+            sourceStyle = snapshot.sourceStyle,
+            apiLogo = snapshot.apiLogo,
+            savedAt = snapshot.savedAt,
+            sorts = snapshot.sorts,
+            recommend = snapshot.recommend.ifEmpty { old.recommend },
+            feeds = feeds,
+            sourceFingerprint = snapshot.sourceFingerprint.ifEmpty { old.sourceFingerprint },
+            sortsAt = if (snapshot.sortsAt > 0) snapshot.sortsAt else old.sortsAt,
+        )
     }
 
     fun clear() {
@@ -187,7 +190,7 @@ internal object HomeSnapshotStore {
 
     // ---------------------------------------------------------------- 编码
 
-    private fun encode(s: Snapshot): JSONObject {
+    internal fun encode(s: Snapshot): JSONObject {
         val feeds = JSONObject()
         s.feeds.entries.take(MAX_FEEDS).forEach { (typeId, feed) ->
             feeds.put(typeId, JSONObject()
@@ -210,7 +213,7 @@ internal object HomeSnapshotStore {
             .put("sat", s.sortsAt)
     }
 
-    private fun decode(root: JSONObject): Snapshot {
+    internal fun decode(root: JSONObject): Snapshot {
         val feeds = LinkedHashMap<String, Feed>()
         root.optJSONObject("feeds")?.let { obj ->
             obj.keys().forEach { typeId ->

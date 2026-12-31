@@ -498,7 +498,7 @@ public abstract class MiniHttpServer {
      * 解析单段 Range。返回 [start,end]（含端点）；不可满足返回 [-1,-1]；
      * 语法不认识/多段返回 null（忽略 Range 回整段，RFC 允许）。
      */
-    private static long[] parseRange(String header, long length) {
+    static long[] parseRange(String header, long length) {
         String value = header.trim().toLowerCase(Locale.ROOT);
         if (!value.startsWith("bytes=")) return null;
         String spec = value.substring(6).trim();
