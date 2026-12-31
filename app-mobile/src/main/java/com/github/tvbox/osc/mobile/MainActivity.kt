@@ -205,14 +205,41 @@ open class MainActivity : ComponentActivity(), MediaInfoProvider {
         // 网格，封面再逐张淡入，叠起来就是「进主页先模糊一下再清晰」；
         // 现在那段时间停在开屏 logo 上，退出直接落到定型的主页。
         // 退出仍接管硬切，不播系统/厂商的图标缩放淡出。
-        // minSdk 35 平台 API 恒有；卓易通等容器不支持时 runCatching
-        // 退回系统默认退出（保持条件装不上也只是回到旧行为，不会卡开屏）。
+        // 注意：setKeepOnScreenCondition 是 AndroidX 开屏库的方法，项目没引
+        // 那个库；系统原生开屏（minSdk 35）只有退出监听。保持效果改用
+        // 首帧绘制前拦截：快照预读没定型就拦下这一帧的绘制，开屏自然留着，
+        // 内容在底下照常排版更新；定型后放行首帧，开屏退出硬切主页。
+        // 卓易通等容器不支持时 runCatching 退回系统默认退出，不会卡开屏。
         splashApiUrl = runCatching {
             com.github.tvbox.osc.util.Prefs.get<String>(com.github.tvbox.osc.util.PrefsConfig.API_URL, "")
         }.getOrDefault("")
         splashHomeInstant = runCatching { CachePrefs.homeInstant }.getOrDefault(false)
         runCatching {
-            splashScreen.setKeepOnScreenCondition { !splashReadyToExit() }
+            val decor = window.decorView
+            decor.viewTreeObserver.addOnPreDrawListener(
+                object : android.view.ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        // 走到绘制前说明首帧已经排版完，只差画出来；
+                        // 在这里置位，免得拦绘制时等不到 OnDraw 死等。
+                        if (!firstFrameDrawn) {
+                            firstFrameDrawn = true
+                            UiTimingLog.log {
+                                "firstFrame prefetchResolved=" +
+                                    "${HomeSnapshotStore.prefetchResolved(splashApiUrl)}"
+                            }
+                        }
+                        if (splashReadyToExit()) {
+                            if (decor.viewTreeObserver.isAlive) {
+                                decor.viewTreeObserver.removeOnPreDrawListener(this)
+                            }
+                            return true
+                        }
+                        // 还没定型：拦下本帧并约下一帧再查，开屏继续留着
+                        decor.postInvalidateOnAnimation()
+                        return false
+                    }
+                },
+            )
             splashScreen.setOnExitAnimationListener { provider ->
                 UiTimingLog.log {
                     "splashExit firstFrame=$firstFrameDrawn " +
