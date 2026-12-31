@@ -953,6 +953,10 @@ class DetailViewModel : ViewModel() {
         val info = _state.value.info ?: return
         favoriteObserver = viewModelScope.launch {
             AppDataManager.get().vodCollectDao.observeSaved(RoomDataManger.currentHistoryApi(), info.sourceKey, info.id).asFlow().collect { saved ->
+                // 已收藏再访：把收藏里可能已过期的签名封面换成本次详情的新地址
+                if (saved) withContext(Dispatchers.IO) {
+                    RoomDataManger.refreshVodCollectPic(info.sourceKey, info.id, info.pic)
+                }
                 _state.update { current ->
                     if (current.info?.id == info.id && current.info.sourceKey == info.sourceKey) current.copy(isFavorite = saved) else current
                 }

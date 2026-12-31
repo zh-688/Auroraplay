@@ -26,6 +26,10 @@ public interface VodCollectDao {
     @Query("SELECT * FROM vodCollect WHERE apiUrl=:apiUrl AND sourceKey=:sourceKey AND vodId=:vodId")
     VodCollect getVodCollect(String apiUrl, String sourceKey, String vodId);
 
+    /** 详情再访时刷新封面：签名封面地址会过期，收藏里存的旧地址拉不到图。 */
+    @Query("UPDATE vodCollect SET pic=:pic WHERE apiUrl=:apiUrl AND sourceKey=:sourceKey AND vodId=:vodId")
+    void updatePic(String apiUrl, String sourceKey, String vodId, String pic);
+
     @Query("DELETE FROM vodCollect WHERE apiUrl=:apiUrl AND sourceKey=:sourceKey AND vodId=:vodId")
     void delete(String apiUrl, String sourceKey, String vodId);
 

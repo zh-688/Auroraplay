@@ -211,6 +211,14 @@ public class RoomDataManger {
         AppDataManager.get().getVodCollectDao().insert(record);
     }
 
+    /** 已收藏条目再访详情时刷新封面地址（签名地址过期后旧图拉不到），不改排序时间。 */
+    @WorkerThread
+    public static void refreshVodCollectPic(String sourceKey, String vodId, String pic) {
+        if (pic == null || pic.isBlank()) return;
+        AppDataManager.get().getVodCollectDao()
+                .updatePic(currentHistoryApi(), nz(sourceKey), nz(vodId), pic);
+    }
+
     @WorkerThread
     public static void deleteVodCollect(String apiUrl, String sourceKey, String vodId) {
         AppDataManager.get().getVodCollectDao().delete(nz(apiUrl), nz(sourceKey), nz(vodId));

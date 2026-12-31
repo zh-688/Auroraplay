@@ -1266,6 +1266,11 @@ fun MobileRoot() {
                     com.github.tvbox.osc.mobile.ui.library.FavoriteScreen(
                         vm = libraryVm,
                         onOpenItem = { openLibraryItem(it) },
+                        onOpenSetting = {
+                            librarySettingOrigin = Page.Favorite
+                            navForward = true
+                            page = Page.LibrarySetting
+                        },
                     )
                 }
             }

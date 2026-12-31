@@ -18,8 +18,9 @@ import com.github.tvbox.osc.mobile.data.VodItem
 fun FavoriteScreen(
     vm: LibraryViewModel,
     onOpenItem: (VodItem) -> Unit,
+    onOpenSetting: () -> Unit = {},
 ) {
-    CinemaFavoriteScreen(vm, onOpenItem)
+    CinemaFavoriteScreen(vm, onOpenItem, onOpenSetting)
 }
 
 /**

@@ -18,7 +18,7 @@ internal object StableImageKeys : Interceptor {
 
     private val volatileNames = setOf(
         "t", "ts", "_t", "_", "time", "timestamp", "stamp",
-        "sign", "signature", "sig", "token", "auth", "auth_key", "authkey", "access_token",
+        "sign", "signature", "sig", "token", "token_v2", "auth", "auth_key", "authkey", "access_token", "ip",
         "e", "expires", "expire", "expiry", "deadline", "keyname", "policy", "key-pair-id",
         "ossaccesskeyid", "q-sign-algorithm", "q-ak", "q-sign-time", "q-key-time", "q-header-list",
         "q-url-param-list", "q-signature", "hdnts", "wstime", "wssecret", "txtime", "txsecret", "rand", "random", "nonce",

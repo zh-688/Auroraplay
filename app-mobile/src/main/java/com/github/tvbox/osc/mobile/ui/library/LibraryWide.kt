@@ -429,7 +429,7 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
 }
 
 @Composable
-internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) -> Unit) {
+internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) -> Unit, onOpenSetting: () -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.loadFavorites() }
     val haptic = LocalHapticFeedback.current
@@ -517,6 +517,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
             }
         },
         onDeleteSelected = { pendingDelete = all.filter { it.key in selected } },
+        onOpenSetting = onOpenSetting,
         empty = {
             // 与历史空状态同一逻辑：靠上并预留同高顶距，不整屏居中
             Column(
