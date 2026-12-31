@@ -1,13 +1,12 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
-import com.github.tvbox.osc.mobile.data.PrefsKeys
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings
 
 /**
  * 播放历史 / 我的收藏「影院」版式的显示开关，默认全开（和原来一样）。
@@ -15,37 +14,37 @@ import com.github.tvbox.osc.util.Prefs
  */
 object LibraryDisplayPrefs {
     var hero: Boolean
-        get() = Prefs.get(PrefsKeys.LIBRARY_HERO, true)
-        set(value) { Prefs.put(PrefsKeys.LIBRARY_HERO, value) }
+        get() = Prefs.get(Settings.LIBRARY_HERO)
+        set(value) { Prefs.put(Settings.LIBRARY_HERO, value) }
     var heroAuto: Boolean
-        get() = Prefs.get(PrefsKeys.LIBRARY_HERO_AUTO, true)
-        set(value) { Prefs.put(PrefsKeys.LIBRARY_HERO_AUTO, value) }
+        get() = Prefs.get(Settings.LIBRARY_HERO_AUTO)
+        set(value) { Prefs.put(Settings.LIBRARY_HERO_AUTO, value) }
     var shelf: Boolean
-        get() = Prefs.get(PrefsKeys.LIBRARY_SHELF, true)
-        set(value) { Prefs.put(PrefsKeys.LIBRARY_SHELF, value) }
+        get() = Prefs.get(Settings.LIBRARY_SHELF)
+        set(value) { Prefs.put(Settings.LIBRARY_SHELF, value) }
     var stats: Boolean
-        get() = Prefs.get(PrefsKeys.LIBRARY_STATS, true)
-        set(value) { Prefs.put(PrefsKeys.LIBRARY_STATS, value) }
+        get() = Prefs.get(Settings.LIBRARY_STATS)
+        set(value) { Prefs.put(Settings.LIBRARY_STATS, value) }
     var ambient: Boolean
-        get() = Prefs.get(PrefsKeys.LIBRARY_AMBIENT, true)
-        set(value) { Prefs.put(PrefsKeys.LIBRARY_AMBIENT, value) }
+        get() = Prefs.get(Settings.LIBRARY_AMBIENT)
+        set(value) { Prefs.put(Settings.LIBRARY_AMBIENT, value) }
     /**
      * 海报墙比例三档，默认竖版。新键存档位序号；旧横版开关只作迁移来源
      * （新键没写过时，旧开关开 = 横版），写入时两键同步，旧备份恢复也不丢。
      */
     var posterRatio: LibraryPosterRatio
         get() {
-            val stored = Prefs.get(PrefsKeys.LIBRARY_POSTER_RATIO, -1)
+            val stored = Prefs.get(Settings.LIBRARY_POSTER_RATIO)
             if (stored in LibraryPosterRatio.entries.indices) return LibraryPosterRatio.entries[stored]
-            return if (Prefs.get(PrefsKeys.LIBRARY_LANDSCAPE_POSTER, false)) {
+            return if (Prefs.get(Settings.LIBRARY_LANDSCAPE_POSTER)) {
                 LibraryPosterRatio.Landscape
             } else {
                 LibraryPosterRatio.Portrait
             }
         }
         set(value) {
-            Prefs.put(PrefsKeys.LIBRARY_POSTER_RATIO, value.ordinal)
-            Prefs.put(PrefsKeys.LIBRARY_LANDSCAPE_POSTER, value == LibraryPosterRatio.Landscape)
+            Prefs.put(Settings.LIBRARY_POSTER_RATIO, value.ordinal)
+            Prefs.put(Settings.LIBRARY_LANDSCAPE_POSTER, value == LibraryPosterRatio.Landscape)
         }
 
     fun summary(): String {

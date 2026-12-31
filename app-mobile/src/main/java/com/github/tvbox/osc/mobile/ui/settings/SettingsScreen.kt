@@ -356,7 +356,7 @@ fun SettingsScreen(
         val tailGroups: @Composable () -> Unit = {
             SettingsGroup("其他") {
                 SettingsRow(icon = Icons.Rounded.RestartAlt, iconColor = SettingsTint.Red, title = "恢复全部设置默认",
-                    value = "播放 · 字幕 · 弹幕 · 主题", onClick = { showResetAll = true })
+                    value = "播放 · 字幕 · 弹幕 · 主题 · 缓存 · 日志", onClick = { showResetAll = true })
                 SettingsRow(icon = Icons.Rounded.Info, iconColor = SettingsTint.Blue, title = "关于拾光",
                     value = "v${versionName(context)} · 免责声明",
                     onClick = { toggleHub("about") },
@@ -395,16 +395,11 @@ fun SettingsScreen(
             visible = true,
             onDismissRequest = { showResetAll = false },
             title = { Text("恢复全部设置默认") },
-            text = { Text("播放、字幕（含延时）、弹幕样式与提示、主题、首页快捷入口都会恢复默认。接口、站源、历史、收藏、壁纸和底部导航方案不受影响。") },
+            text = { Text("播放、字幕（含延时）、弹幕（样式/显示/特效/提示）、主题与透明度、首页快捷入口、历史与收藏版式、搜索与详情显示、存储与缓存、日志都会恢复默认。接口、站源、历史、收藏、壁纸、底部导航方案和弹幕服务地址不受影响。") },
             confirmButton = {
                 TextButton(onClick = {
                     showResetAll = false
-                    com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.reset()
-                    com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.danmakuToast = true
-                    com.github.tvbox.osc.mobile.data.SubtitlePrefs.resetStyleAndDelay()
-                    com.github.tvbox.osc.util.DanmuHelper.resetStyle()
-                    ThemeState.reset()
-                    com.github.tvbox.osc.mobile.data.HomeTopBarPrefs.reset()
+                    com.github.tvbox.osc.mobile.data.SettingsReset.resetAll()
                     Toast.makeText(context, "已恢复全部设置默认", Toast.LENGTH_SHORT).show()
                 }) { Text("恢复") }
             },

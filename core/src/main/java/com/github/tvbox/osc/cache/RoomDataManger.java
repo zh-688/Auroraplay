@@ -9,7 +9,6 @@ import com.github.tvbox.osc.data.AppDataBase;
 import com.github.tvbox.osc.data.AppDataManager;
 import com.github.tvbox.osc.util.LOG;
 import com.google.gson.ExclusionStrategy;
-import com.github.tvbox.osc.util.PrefsConfig;
 import com.github.tvbox.osc.util.HistoryHelper;
 import com.google.gson.FieldAttributes;
 import com.google.gson.Gson;
@@ -17,6 +16,8 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 
 import com.github.tvbox.osc.util.Prefs;
+import com.github.tvbox.osc.util.Settings;
+import com.github.tvbox.osc.util.PrefsConfig;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -82,7 +83,7 @@ public class RoomDataManger {
     }
 
     private static void saveHistory(VodRecordDao dao, String apiUrl, String sourceKey, VodInfo vodInfo, boolean mergeSameName) {
-        if (mergeSameName && Prefs.get(PrefsConfig.HISTORY_MERGE, false)) {
+        if (mergeSameName && Prefs.get(Settings.HISTORY_MERGE)) {
             removeSameNameVodRecords(dao, apiUrl, sourceKey, vodInfo);
         }
         VodRecord record = dao.getVodRecord(apiUrl, sourceKey, vodInfo.id);
@@ -127,11 +128,11 @@ public class RoomDataManger {
     public static List<VodInfo> getAllVodRecord(int limit) {
         VodRecordDao dao = AppDataManager.get().getVodRecordDao();
         String apiUrl = currentHistoryApi();
-        Integer index = Prefs.get(PrefsConfig.HISTORY_NUM, 0);
+        Integer index = Prefs.get(Settings.HISTORY_NUM);
         Integer hisNum = HistoryHelper.getHisNum(index);
         List<VodRecord> recordList = dao.getAll(apiUrl, Integer.MAX_VALUE);
         List<VodInfo> vodInfoList = new ArrayList<>();
-        boolean historyMerge = Prefs.get(PrefsConfig.HISTORY_MERGE, false);
+        boolean historyMerge = Prefs.get(Settings.HISTORY_MERGE);
         Set<String> historyNames = historyMerge ? new HashSet<String>() : null;
         if (recordList != null) {
             for (VodRecord record : recordList) {

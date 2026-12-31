@@ -9,6 +9,8 @@ import androidx.compose.ui.geometry.Size
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Setting
+import com.github.tvbox.osc.util.Settings
 import com.github.tvbox.osc.mobile.data.executeCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -83,17 +85,11 @@ data class WallpaperState(
  * 状态走 StateFlow，Prefs 持久化。
  */
 object WallpaperStore {
-    private const val KEY_ENABLED = "wallpaperEnabled"
-    private const val KEY_TYPE = "wallpaperType"
+    // 效果类设置（开关/类型/渐变/不透明度等）在注册表 WALLPAPER 组登记；
+    // 下面四个是数据键（路径与历史），不进注册表、恢复默认不动历史。
     private const val KEY_LOCAL_PATH = "wallpaperLocalPath"
     private const val KEY_NETWORK_URL = "wallpaperNetworkUrl"
     private const val KEY_CACHED_PATH = "wallpaperCachedNetworkPath"
-    private const val KEY_GRADIENT_COLORS = "wallpaperGradientColors"
-    private const val KEY_GRADIENT_DIRECTION = "wallpaperGradientDirection"
-    private const val KEY_OPACITY = "wallpaperOpacity"
-    private const val KEY_BLUR = "wallpaperBlur"
-    private const val KEY_DARK_OVERLAY = "wallpaperDarkOverlay"
-    private const val KEY_TEXT_MODE = "wallpaperTextMode"
     private const val KEY_HISTORY = "wallpaperHistory"
     private const val MAX_HISTORY = 20
     private const val MAX_WALLPAPER_BYTES = 30L * 1024 * 1024
@@ -117,7 +113,7 @@ object WallpaperStore {
     val state: StateFlow<WallpaperState> = _state.asStateFlow()
 
     private fun load(): WallpaperState {
-        val colorsJson = Prefs.get<String>(KEY_GRADIENT_COLORS, "") ?: ""
+        val colorsJson = Prefs.get(Settings.WALLPAPER_GRADIENT_COLORS)
         val colors = runCatching {
             val list = gson.fromJson<List<Long>>(
                 colorsJson,
@@ -149,8 +145,8 @@ object WallpaperStore {
             }
         }
         return WallpaperState(
-            enabled = Prefs.get<Boolean>(KEY_ENABLED, false) ?: false,
-            type = WallpaperType.fromValue(Prefs.get<Int>(KEY_TYPE, 0) ?: 0),
+            enabled = Prefs.get(Settings.WALLPAPER_ENABLED),
+            type = WallpaperType.fromValue(Prefs.get(Settings.WALLPAPER_TYPE)),
             localPath = Prefs.get<String>(KEY_LOCAL_PATH, "") ?: "",
             networkUrl = Prefs.get<String>(KEY_NETWORK_URL, "") ?: "",
             cachedNetworkPath = Prefs.get<String>(KEY_CACHED_PATH, "") ?: "",
@@ -158,12 +154,12 @@ object WallpaperStore {
                 Color(0xFF6366F1), Color(0xFF8B5CF6), Color(0xFFEC4899),
             ),
             gradientDirection = GradientDirection.fromValue(
-                Prefs.get<Int>(KEY_GRADIENT_DIRECTION, 0) ?: 0,
+                Prefs.get(Settings.WALLPAPER_GRADIENT_DIRECTION),
             ),
-            opacity = Prefs.get<Float>(KEY_OPACITY, 1.0f) ?: 1.0f,
-            blur = Prefs.get<Float>(KEY_BLUR, 0.0f) ?: 0.0f,
-            darkOverlay = Prefs.get<Float>(KEY_DARK_OVERLAY, 0.0f) ?: 0.0f,
-            textMode = Prefs.get<Int>(KEY_TEXT_MODE, 0) ?: 0,
+            opacity = Prefs.get(Settings.WALLPAPER_OPACITY),
+            blur = Prefs.get(Settings.WALLPAPER_BLUR),
+            darkOverlay = Prefs.get(Settings.WALLPAPER_DARK_OVERLAY),
+            textMode = Prefs.get(Settings.WALLPAPER_TEXT_MODE),
             history = history,
         )
     }
@@ -176,42 +172,42 @@ object WallpaperStore {
 
     fun setEnabled(value: Boolean) {
         update { it.copy(enabled = value) }
-        Prefs.put(KEY_ENABLED, value)
+        Prefs.put(Settings.WALLPAPER_ENABLED, value)
     }
 
     fun setType(value: WallpaperType) {
         update { it.copy(type = value) }
-        Prefs.put(KEY_TYPE, value.value)
+        Prefs.put(Settings.WALLPAPER_TYPE, value.value)
     }
 
     fun setTextMode(value: Int) {
         update { it.copy(textMode = value) }
-        Prefs.put(KEY_TEXT_MODE, value)
+        Prefs.put(Settings.WALLPAPER_TEXT_MODE, value)
     }
 
     fun setOpacity(value: Float) {
         update { it.copy(opacity = value) }
-        Prefs.put(KEY_OPACITY, value)
+        Prefs.put(Settings.WALLPAPER_OPACITY, value)
     }
 
     fun setBlur(value: Float) {
         update { it.copy(blur = value) }
-        Prefs.put(KEY_BLUR, value)
+        Prefs.put(Settings.WALLPAPER_BLUR, value)
     }
 
     fun setDarkOverlay(value: Float) {
         update { it.copy(darkOverlay = value) }
-        Prefs.put(KEY_DARK_OVERLAY, value)
+        Prefs.put(Settings.WALLPAPER_DARK_OVERLAY, value)
     }
 
     fun setGradientColors(colors: List<Color>) {
         update { it.copy(gradientColors = colors) }
-        Prefs.put(KEY_GRADIENT_COLORS, gson.toJson(colors.map { it.toArgbLong() }))
+        Prefs.put(Settings.WALLPAPER_GRADIENT_COLORS, gson.toJson(colors.map { it.toArgbLong() }))
     }
 
     fun setGradientDirection(direction: GradientDirection) {
         update { it.copy(gradientDirection = direction) }
-        Prefs.put(KEY_GRADIENT_DIRECTION, direction.value)
+        Prefs.put(Settings.WALLPAPER_GRADIENT_DIRECTION, direction.value)
     }
 
     /**
@@ -479,34 +475,16 @@ object WallpaperStore {
         Prefs.put(KEY_HISTORY, gson.toJson(history))
     }
 
-    /** 重置为默认 */
+    /**
+     * 重置为默认：注册表 WALLPAPER 组整组删键（效果回默认值），
+     * 路径数据键清掉，历史保留；状态从删后的存储重读。
+     */
     fun resetToDefault() {
-        setEnabled(false)
-        setType(WallpaperType.LOCAL)
-        update {
-            it.copy(
-                localPath = "",
-                networkUrl = "",
-                cachedNetworkPath = "",
-                gradientColors = listOf(
-                    Color(0xFF6366F1), Color(0xFF8B5CF6), Color(0xFFEC4899),
-                ),
-                gradientDirection = GradientDirection.TOP_TO_BOTTOM,
-                opacity = 1.0f,
-                blur = 0.0f,
-                darkOverlay = 0.0f,
-                textMode = 0,
-            )
-        }
+        Prefs.resetGroups(Setting.Group.WALLPAPER)
         Prefs.put(KEY_LOCAL_PATH, "")
         Prefs.put(KEY_NETWORK_URL, "")
         Prefs.put(KEY_CACHED_PATH, "")
-        setGradientColors(listOf(Color(0xFF6366F1), Color(0xFF8B5CF6), Color(0xFFEC4899)))
-        setGradientDirection(GradientDirection.TOP_TO_BOTTOM)
-        setOpacity(1.0f)
-        setBlur(0.0f)
-        setDarkOverlay(0.0f)
-        setTextMode(0)
+        _state.value = load()
     }
 
     // ──────── 工具 ────────

@@ -9,7 +9,6 @@ import com.github.tvbox.osc.player.thirdparty.MXPlayer;
 import com.github.tvbox.osc.player.thirdparty.ReexPlayer;
 import com.github.tvbox.osc.player.thirdparty.RemoteTVBox;
 import com.github.tvbox.osc.player.thirdparty.VlcPlayer;
-import com.github.tvbox.osc.util.Prefs;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -28,8 +27,8 @@ public class PlayerHelper {
         updateCfg(videoView,playerCfg,-1);
     }
     public static void updateCfg(VideoView videoView, JSONObject playerCfg,int forcePlayerType) {
-        int renderType = Prefs.get(PrefsConfig.PLAY_RENDER, 0);
-        int scale = Prefs.get(PrefsConfig.PLAY_SCALE, 0);
+        int renderType = Prefs.get(Settings.PLAY_RENDER);
+        int scale = Prefs.get(Settings.PLAY_SCALE);
         try {
             renderType = playerCfg.getInt("pr");
             scale = playerCfg.getInt("sc");
@@ -58,7 +57,7 @@ public class PlayerHelper {
     public static void updateCfg(VideoView videoView) {
         com.github.tvbox.osc.security.ExecutionGuard.require("media3");
         PlayerFactory playerFactory = ExoMediaPlayerFactory.create();
-        int renderType = Prefs.get(PrefsConfig.PLAY_RENDER, 0);
+        int renderType = Prefs.get(Settings.PLAY_RENDER);
         RenderViewFactory renderViewFactory = null;
         switch (renderType) {
             case 0:

@@ -1,9 +1,9 @@
 package com.github.catvod.crawler.js;
 
 import androidx.annotation.Keep;
-import com.github.tvbox.osc.util.PrefsConfig;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.Prefs;
+import com.github.tvbox.osc.util.PrefsConfig;
 import com.whl.quickjs.wrapper.Function;
 
 public class local {@Keep@Function

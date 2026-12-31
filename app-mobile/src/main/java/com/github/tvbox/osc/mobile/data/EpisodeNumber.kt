@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.data
 
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings
 
 /**
  * 集号归一化。弹幕匹配、格子标签统一从这里取，不再各写一套正则。
@@ -15,11 +16,16 @@ object EpisodeNumber {
 
     /** 集号匹配总开关，默认开；关时 [parse] 一律返回 null，调用方退回原始集名。设置页改开关走这里，立即生效 */
     var matchEnabled: Boolean
-        get() = matchEnabledCache ?: Prefs.get(PrefsKeys.EPISODE_MATCH, true).also { matchEnabledCache = it }
+        get() = matchEnabledCache ?: Prefs.get(Settings.EPISODE_MATCH).also { matchEnabledCache = it }
         set(value) {
             matchEnabledCache = value
-            Prefs.put(PrefsKeys.EPISODE_MATCH, value)
+            Prefs.put(Settings.EPISODE_MATCH, value)
         }
+
+    /** 恢复默认删键后清内存缓存，下次读回注册表默认值。 */
+    fun refreshAfterReset() {
+        matchEnabledCache = null
+    }
 
     /** 预处理：先摘掉分辨率/体积/编码/年份这些数字，再找集号 */
     private val noise = listOf(

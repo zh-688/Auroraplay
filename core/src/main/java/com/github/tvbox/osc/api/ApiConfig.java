@@ -24,7 +24,6 @@ import com.github.tvbox.osc.util.AES;
 import com.github.tvbox.osc.util.AdBlocker;
 import com.github.tvbox.osc.util.DefaultConfig;
 import com.github.tvbox.osc.util.FileUtils;
-import com.github.tvbox.osc.util.PrefsConfig;
 import com.github.tvbox.osc.util.HistoryHelper;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.LocalConfigSources;
@@ -39,6 +38,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.github.tvbox.osc.util.Prefs;
+import com.github.tvbox.osc.util.Settings;
+import com.github.tvbox.osc.util.PrefsConfig;
 
 import org.json.JSONObject;
 
@@ -947,12 +948,12 @@ public class ApiConfig {
 
         if (infoJson.has("doh")) {
             String doh_json = infoJson.getAsJsonArray("doh").toString();
-            if(!Prefs.get(PrefsConfig.DOH_JSON, "").equals(doh_json)){
-                Prefs.put(PrefsConfig.DOH_URL, 0);
-                Prefs.put(PrefsConfig.DOH_JSON,doh_json);
+            if(!Prefs.get(Settings.DOH_JSON).equals(doh_json)){
+                Prefs.put(Settings.DOH_URL, 0);
+                Prefs.put(Settings.DOH_JSON, doh_json);
             }
         }else {
-            Prefs.put(PrefsConfig.DOH_JSON,"");
+            Prefs.put(Settings.DOH_JSON, "");
         }
         OkGoHelper.setDnsList();
         LOG.i("echo-api-config-----------load");

@@ -1,6 +1,8 @@
 package com.github.tvbox.osc.mobile.data
 
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Setting
+import com.github.tvbox.osc.util.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -37,7 +39,7 @@ object HomeTopBarPrefs {
         val next = if (visible) _hidden.value - action else _hidden.value + action
         if (next == _hidden.value) return
         _hidden.value = next
-        Prefs.put(PrefsKeys.HOME_TOP_BAR_HIDDEN, next.joinToString(",") { it.key })
+        Prefs.put(Settings.HOME_TOP_BAR_HIDDEN, next.joinToString(",") { it.key })
     }
 
     /** 与相邻项交换位置；[delta] -1 上移、+1 下移，越界不动。 */
@@ -48,14 +50,18 @@ object HomeTopBarPrefs {
         if (index < 0 || target !in current.indices) return
         current[index] = current[target].also { current[target] = current[index] }
         _order.value = current
-        Prefs.put(PrefsKeys.HOME_TOP_BAR_ORDER, current.joinToString(",") { it.key })
+        Prefs.put(Settings.HOME_TOP_BAR_ORDER, current.joinToString(",") { it.key })
     }
 
     fun reset() {
+        Prefs.resetGroups(Setting.Group.HOME_TOP)
+        refreshAfterReset()
+    }
+
+    /** 组键已被删（本页恢复或恢复全部）后，把内存状态刷回默认顺序/全显示。 */
+    fun refreshAfterReset() {
         _order.value = HomeTopAction.entries.toList()
         _hidden.value = emptySet()
-        Prefs.put(PrefsKeys.HOME_TOP_BAR_ORDER, _order.value.joinToString(",") { it.key })
-        Prefs.put(PrefsKeys.HOME_TOP_BAR_HIDDEN, "")
     }
 
     fun summary(): String {
@@ -64,7 +70,7 @@ object HomeTopBarPrefs {
     }
 
     private fun loadOrder(): List<HomeTopAction> {
-        val saved = Prefs.get<String>(PrefsKeys.HOME_TOP_BAR_ORDER, "")
+        val saved = Prefs.get(Settings.HOME_TOP_BAR_ORDER)
             .orEmpty()
             .split(",")
             .mapNotNull { HomeTopAction.fromKey(it.trim()) }
@@ -74,7 +80,7 @@ object HomeTopBarPrefs {
     }
 
     private fun loadHidden(): Set<HomeTopAction> =
-        Prefs.get<String>(PrefsKeys.HOME_TOP_BAR_HIDDEN, "")
+        Prefs.get(Settings.HOME_TOP_BAR_HIDDEN)
             .orEmpty()
             .split(",")
             .mapNotNull { HomeTopAction.fromKey(it.trim()) }
@@ -87,22 +93,27 @@ object HomeTopBarPrefs {
  * 共用 appDialogGlass 一处生效。无壁纸时弹窗是主题实底，不受此值影响。
  */
 object DialogGlassPrefs {
-    const val DEFAULT_ALPHA = 0.82f
+    /** 注册表默认值（0.82）的转发，设置页判「是否已改」用。 */
+    val DEFAULT_ALPHA: Float get() = Settings.DIALOG_GLASS_ALPHA.defaultValue
 
-    private val _alpha = MutableStateFlow(
-        (Prefs.get<Float>(PrefsKeys.DIALOG_GLASS_ALPHA, DEFAULT_ALPHA) ?: DEFAULT_ALPHA)
-            .coerceIn(0f, 1f),
-    )
+    private val _alpha = MutableStateFlow(Prefs.get(Settings.DIALOG_GLASS_ALPHA))
     val alpha: StateFlow<Float> = _alpha
 
     fun set(value: Float) {
-        val next = value.coerceIn(0f, 1f)
+        val next = Settings.DIALOG_GLASS_ALPHA.clamp(value)
         if (next == _alpha.value) return
         _alpha.value = next
-        Prefs.put(PrefsKeys.DIALOG_GLASS_ALPHA, next)
+        Prefs.put(Settings.DIALOG_GLASS_ALPHA, next)
     }
 
-    fun reset() = set(DEFAULT_ALPHA)
+    fun reset() {
+        Prefs.delete(Settings.DIALOG_GLASS_ALPHA)
+        refreshAfterReset()
+    }
+
+    fun refreshAfterReset() {
+        _alpha.value = DEFAULT_ALPHA
+    }
 }
 
 /**
@@ -116,44 +127,49 @@ object DialogGlassPrefs {
  * 弹窗/底部弹层/菜单的明暗度是 [DialogGlassPrefs]，四项同页。
  */
 object UiAlphaPrefs {
-    const val DEFAULT_SCALE = 1f
+    /** 注册表默认值（1 = 原数值）的转发，设置页判「是否已改」用。 */
+    val DEFAULT_SCALE: Float get() = Settings.UI_CARD_ALPHA.defaultValue
 
-    private val _cardScale = MutableStateFlow(load(PrefsKeys.UI_CARD_ALPHA))
+    private val _cardScale = MutableStateFlow(Prefs.get(Settings.UI_CARD_ALPHA))
     val cardScale: StateFlow<Float> = _cardScale
 
-    private val _navScale = MutableStateFlow(load(PrefsKeys.UI_NAV_ALPHA))
+    private val _navScale = MutableStateFlow(Prefs.get(Settings.UI_NAV_ALPHA))
     val navScale: StateFlow<Float> = _navScale
 
-    private val _buttonScale = MutableStateFlow(load(PrefsKeys.UI_BUTTON_ALPHA))
+    private val _buttonScale = MutableStateFlow(Prefs.get(Settings.UI_BUTTON_ALPHA))
     val buttonScale: StateFlow<Float> = _buttonScale
 
     fun setCardScale(value: Float) {
-        val next = value.coerceIn(0f, 2f)
+        val next = Settings.UI_CARD_ALPHA.clamp(value)
         if (next == _cardScale.value) return
         _cardScale.value = next
-        Prefs.put(PrefsKeys.UI_CARD_ALPHA, next)
+        Prefs.put(Settings.UI_CARD_ALPHA, next)
     }
 
     fun setNavScale(value: Float) {
-        val next = value.coerceIn(0f, 2f)
+        val next = Settings.UI_NAV_ALPHA.clamp(value)
         if (next == _navScale.value) return
         _navScale.value = next
-        Prefs.put(PrefsKeys.UI_NAV_ALPHA, next)
+        Prefs.put(Settings.UI_NAV_ALPHA, next)
     }
 
     fun setButtonScale(value: Float) {
-        val next = value.coerceIn(0f, 2f)
+        val next = Settings.UI_BUTTON_ALPHA.clamp(value)
         if (next == _buttonScale.value) return
         _buttonScale.value = next
-        Prefs.put(PrefsKeys.UI_BUTTON_ALPHA, next)
+        Prefs.put(Settings.UI_BUTTON_ALPHA, next)
     }
 
     fun reset() {
-        setCardScale(DEFAULT_SCALE)
-        setNavScale(DEFAULT_SCALE)
-        setButtonScale(DEFAULT_SCALE)
+        Prefs.delete(Settings.UI_CARD_ALPHA)
+        Prefs.delete(Settings.UI_NAV_ALPHA)
+        Prefs.delete(Settings.UI_BUTTON_ALPHA)
+        refreshAfterReset()
     }
 
-    private fun load(key: String): Float =
-        (Prefs.get<Float>(key, DEFAULT_SCALE) ?: DEFAULT_SCALE).coerceIn(0f, 2f)
+    fun refreshAfterReset() {
+        _cardScale.value = DEFAULT_SCALE
+        _navScale.value = DEFAULT_SCALE
+        _buttonScale.value = DEFAULT_SCALE
+    }
 }

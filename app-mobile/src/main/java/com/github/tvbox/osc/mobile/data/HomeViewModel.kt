@@ -1488,7 +1488,7 @@ class HomeViewModel : ViewModel() {
             ?: declaredStyle
             ?: categoryStyle(_state.value.selectedTypeId, items)
 
-    private fun showFiltersKey(sourceKey: String) = "t4ProShowFilters_$sourceKey"
+    private fun showFiltersKey(sourceKey: String) = PrefsKeys.showFilters(sourceKey)
 
     private fun displayStyleKey(sourceKey: String) = PrefsKeys.displayStyle(sourceKey)
     private fun styleOf(sourceKey: String): ListDisplayStyle =

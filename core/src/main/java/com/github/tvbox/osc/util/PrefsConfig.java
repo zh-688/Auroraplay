@@ -1,82 +1,27 @@
 package com.github.tvbox.osc.util;
 
 /**
- * @author pj567
- * @date :2020/12/23
- * @description:
+ * Prefs 里的数据键（非设置）：接口/站源/历史等用户数据，不进设置注册表，
+ * 恢复默认永不删。设置项在 {@link Settings} 登记，不要往这里加设置键。
+ * 键名字符串与历史版本逐字一致，改名等于数据丢失（备份按旧键名恢复）。
  */
 public class PrefsConfig {
+    /** 当前接口地址 */
     public static final String API_URL = "api_url";
-    public static final String SHOW_PREVIEW = "show_preview";
+    /** 接口地址历史 */
     public static final String API_HISTORY = "api_history";
+    /** 接口线路列表 */
     public static final String API_LINE_LIST = "api_line_list";
+    /** 接口线路来源 */
     public static final String API_LINE_SOURCE = "api_line_source";
+    /** 当前首页站源 key */
     public static final String HOME_API = "home_api";
+    /** 默认解析名 */
     public static final String DEFAULT_PARSE = "parse_default";
-    public static final String DEBUG_OPEN = "debug_open";
-    public static final String PLAY_TYPE = "play_type";//2 exo 10 MXPlayer
-    public static final String PLAY_RENDER = "play_render"; //0 texture 2
-    public static final String PLAY_SCALE = "play_scale"; //0 texture 2
-    public static final String PLAY_SPEED = "play_speed";
-    public static final String PLAY_TIME_STEP = "play_time_step"; //0 texture 2
-    public static final String EXO_BUFFER_MODE = "exo_buffer_mode"; // 0 标准 1 快速起播 2 流畅优先
-    public static final String DOH_URL = "doh_url";
-    public static final int DEFAULT_HOME_REC = 1;
-    public static final String HOME_REC = "home_rec"; // 0 豆瓣热播 1 数据源推荐 2 历史
-    public static final String HISTORY_NUM = "history_num";
-    public static final String HISTORY_MERGE = "history_merge";
-    public static final String SEARCH_VIEW = "search_view"; // 0 列表 1 缩略图
-    public static final String FAST_SEARCH_MODE = "fast_search_mode";
-    public static final String SUBTITLE_TEXT_SIZE = "subtitle_text_size";
-    public static final String SUBTITLE_TIME_DELAY = "subtitle_time_delay";
-    public static final String SUBTITLE_EXO_SCALE = "subtitle_exo_scale";
-    public static final String SUBTITLE_EXO_POSITION = "subtitle_exo_position";
-    public static final String SOURCES_FOR_SEARCH = "checked_sources_for_search";
-    public static final String HOME_REC_STYLE = "home_rec_style";
-    public static final String NOW_DATE = "now_date"; //当前日期
-    public static final String REMOTE_TVBOX = "remote_tvbox_host";
-    public static final String DOH_JSON = "doh_json";
-    public static final String M3U8_PURIFY = "m3u8_purify";
-    public static final String AUTO_SWITCH_LINE = "auto_switch_line";
-    public static final String SCREEN_DISPLAY = "screen_display";
+    /** 搜索历史 */
     public static final String SEARCH_HISTORY = "search_history";
-    public static final String DANMU_OPEN = "danmu_open";
-    public static final String DANMU_MAX_LINE = "danmu_max_line";
-    public static final String DANMU_SPEED = "danmu_speed";
-    public static final String DANMU_ALPHA = "danmu_alpha";
-    public static final String DANMU_SIZE_SCALE = "danmu_size_scale";
-    public static final String DANMU_RANDOM_COLOR = "danmu_random_color";
-    public static final String DANMU_STROKE = "danmu_stroke";
-    public static final String DANMU_MARGIN = "danmu_margin";
-    public static final String DANMU_GRADIENT_COLOR = "danmu_gradient_color";
-    public static final String DANMU_KEEP_CUSTOM_COLOR = "danmu_keep_custom_color";
-    public static final String DANMU_COLOR_POOL = "danmu_color_pool";
-    public static final String DANMU_GRADIENT_POOL = "danmu_gradient_pool";
-    public static final String DANMU_GRADIENT_DIRECTION = "danmu_gradient_direction";
-    public static final String DANMU_FONT = "danmu_font";
-    public static final String DANMU_BOLD = "danmu_bold";
-    public static final String DANMU_SHOW_BOTTOM = "danmu_show_bottom";
-    public static final String DANMU_SHOW_TOP = "danmu_show_top";
-    public static final String DANMU_SHOW_SCROLL = "danmu_show_scroll";
-    public static final String DANMU_SHOW_REVERSE = "danmu_show_reverse";
-    public static final String DANMU_STROKE_STYLE = "danmu_stroke_style";
-    public static final String DANMU_EFFECT_ENABLED = "danmu_effect_enabled";
-    public static final String DANMU_EFFECT_STEP = "danmu_effect_step";
-    public static final String DANMU_EFFECT_HEART = "danmu_effect_heart";
-    public static final String DANMU_EFFECT_BLOSSOM = "danmu_effect_blossom";
-    public static final String DANMU_EFFECT_BADGE = "danmu_effect_badge";
-    public static final String DANMU_EFFECT_AURORA = "danmu_effect_aurora";
-    public static final String DANMU_EFFECT_CANDY = "danmu_effect_candy";
-    public static final String DANMU_EFFECT_SWORD = "danmu_effect_sword";
-    public static final String DANMU_API = "danmu_api";
-    /** 弹幕渲染引擎：0 = 逐帧引擎（默认），1 = 旧引擎 DFM */
-    public static final String DANMU_ENGINE = "danmu_engine";
-    /** 问题排查：是否把调试链路（接口/爬虫源解析过程）同时写入本机日志文件；崩溃日志始终记录，不受此项控制 */
-    public static final String DIAGNOSTIC_LOG_VERBOSE = "diagnostic_log_verbose";
-    public static final String DIAGNOSTIC_LOG_CATEGORIES = "diagnostic_log_categories";
-    /** 悬浮实时日志球：开启后常驻在 App 最上层，可拖动，点开看滚动日志，不用跳回设置页 */
-    public static final String DIAGNOSTIC_LOG_FLOATING_OVERLAY = "diagnostic_log_floating_overlay";
-    public static boolean hotVodDelete;
+    /** 远程 TVBox 主机（第三方播放器推送目标） */
+    public static final String REMOTE_TVBOX = "remote_tvbox_host";
 
     /** 每个接口地址记住的首页站源：api_home_ + 接口地址 MD5。键名逐字不变，改名等于设置丢失。 */
     public static String apiHome(String md5) {

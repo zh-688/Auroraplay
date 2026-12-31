@@ -17,13 +17,13 @@ import com.github.tvbox.osc.mobile.MainActivity
 import com.github.tvbox.osc.mobile.data.DetailInfo
 import com.github.tvbox.osc.mobile.data.DetailUiState
 import com.github.tvbox.osc.mobile.data.Episode
-import com.github.tvbox.osc.mobile.data.PrefsKeys
 import com.github.tvbox.osc.mobile.data.LoadPhase
 import com.github.tvbox.osc.mobile.data.PlayRequest
 import com.github.tvbox.osc.mobile.data.PlaySource
 import com.github.tvbox.osc.mobile.ui.detail.DetailScreen
 import com.github.tvbox.osc.mobile.ui.theme.KoreplayTheme
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings as AppSettings
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -55,7 +55,7 @@ class PlayerBrightnessTest {
         val activity = compose.activity
         val window = activity.window
         val previous = window.attributes.screenBrightness
-        val saved = listOf(PrefsKeys.GESTURE_LEVEL, PrefsKeys.AUTO_FULLSCREEN).associateWith { Prefs.get<Boolean?>(it, null) }
+        val saved = listOf(AppSettings.GESTURE_LEVEL.key, AppSettings.AUTO_FULLSCREEN.key).associateWith { Prefs.get<Boolean?>(it, null) }
         val clip = File.createTempFile("brightness", ".mp4", activity.cacheDir)
         try {
             InstrumentationRegistry.getInstrumentation().context.assets.open("drama-preload-test.mp4").use { input -> clip.outputStream().use(input::copyTo) }
@@ -65,8 +65,8 @@ class PlayerBrightnessTest {
                 sources = listOf(PlaySource("本地", listOf(Episode("第1集", request.url)))), episodeIndex = 0, inlinePlay = request)
             val playing = mutableStateOf(true)
             compose.runOnUiThread {
-                Prefs.put(PrefsKeys.GESTURE_LEVEL, true)
-                Prefs.put(PrefsKeys.AUTO_FULLSCREEN, false)
+                Prefs.put(AppSettings.GESTURE_LEVEL, true)
+                Prefs.put(AppSettings.AUTO_FULLSCREEN, false)
                 window.attributes = window.attributes.apply { screenBrightness = BRIGHTNESS_OVERRIDE_NONE }
                 activity.setContent { KoreplayTheme {
                     if (playing.value) DetailScreen(state, "brightness", onBack = { playing.value = false }, onRetry = {},

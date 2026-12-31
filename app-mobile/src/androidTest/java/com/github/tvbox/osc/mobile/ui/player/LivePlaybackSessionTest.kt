@@ -3,10 +3,9 @@ package com.github.tvbox.osc.mobile.ui.player
 import android.os.Handler
 import android.os.Looper
 import androidx.test.platform.app.InstrumentationRegistry
-import com.github.tvbox.osc.mobile.data.PrefsKeys
 import com.github.tvbox.osc.mobile.data.PlayRequest
-import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.After
@@ -33,10 +32,10 @@ class LivePlaybackSessionTest {
     private val refreshes = mutableListOf<PlayRequest>()
 
     @Before fun setUp() = main {
-        previousEngine = Prefs.get<Int?>(PrefsConfig.PLAY_TYPE, null)
-        previousAutoNext = Prefs.get<Boolean?>(PrefsKeys.AUTO_NEXT, null)
-        Prefs.put(PrefsConfig.PLAY_TYPE, 2)
-        Prefs.put(PrefsKeys.AUTO_NEXT, true)
+        previousEngine = Prefs.get<Int?>(Settings.PLAY_TYPE.key, null)
+        previousAutoNext = Prefs.get<Boolean?>(Settings.AUTO_NEXT.key, null)
+        Prefs.put(Settings.PLAY_TYPE, 2)
+        Prefs.put(Settings.AUTO_NEXT, true)
         session = PlayerSession(instrumentation.targetContext)
         live = PlayRequest(
             title = "直播生命周期测试 · 原画",
@@ -60,10 +59,10 @@ class LivePlaybackSessionTest {
         try {
             if (::session.isInitialized) session.release()
         } finally {
-            previousEngine?.let { Prefs.put(PrefsConfig.PLAY_TYPE, it) }
-                ?: Prefs.delete(PrefsConfig.PLAY_TYPE)
-            previousAutoNext?.let { Prefs.put(PrefsKeys.AUTO_NEXT, it) }
-                ?: Prefs.delete(PrefsKeys.AUTO_NEXT)
+            previousEngine?.let { Prefs.put(Settings.PLAY_TYPE, it) }
+                ?: Prefs.delete(Settings.PLAY_TYPE)
+            previousAutoNext?.let { Prefs.put(Settings.AUTO_NEXT, it) }
+                ?: Prefs.delete(Settings.AUTO_NEXT)
         }
     }
 

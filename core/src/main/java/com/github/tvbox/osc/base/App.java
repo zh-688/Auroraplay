@@ -9,9 +9,9 @@ import com.github.tvbox.osc.data.AppDataManager;
 import com.github.tvbox.osc.server.ControlManager;
 import com.github.tvbox.osc.util.AppManager;
 import com.github.tvbox.osc.util.DiagnosticLogger;
-import com.github.tvbox.osc.util.PrefsConfig;
 import com.github.tvbox.osc.util.OkGoHelper;
 import com.github.tvbox.osc.util.Prefs;
+import com.github.tvbox.osc.util.Settings;
 import com.github.catvod.crawler.JsLoader;
 
 /**
@@ -57,14 +57,9 @@ public class App extends Application {
     private void initParams() {
         // 自有设置存储，须在任何 Prefs 读之前初始化
         Prefs.init(this);
-        Prefs.put(PrefsConfig.DEBUG_OPEN, false);
-        if (!Prefs.contains(PrefsConfig.PLAY_TYPE)) {
-            Prefs.put(PrefsConfig.PLAY_TYPE, 2);
-        } else if (Prefs.get(PrefsConfig.PLAY_TYPE, 2) == 0) {
-            Prefs.put(PrefsConfig.PLAY_TYPE, 2);
-        }
-        // 详细运行日志默认关闭：排查爬虫源 / 接口问题时用户自己去「设置 → 日志与诊断」打开
-        if (!Prefs.contains(PrefsConfig.DIAGNOSTIC_LOG_VERBOSE)) Prefs.put(PrefsConfig.DIAGNOSTIC_LOG_VERBOSE, false);
+        // 调试开关每次启动强制关；其余设置默认值（含内核 PLAY_TYPE=2、
+        // 详细运行日志默认关）由注册表 Settings 给出，不再启动播种。
+        Prefs.put(Settings.DEBUG_OPEN, false);
     }
 
     public static App getInstance() {

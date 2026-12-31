@@ -10,10 +10,10 @@ import androidx.collection.ArrayMap;
 import com.github.catvod.net.OkHttp;
 import com.github.tvbox.osc.bean.DanmuSearchResult;
 import com.github.tvbox.osc.util.DanmuHelper;
-import com.github.tvbox.osc.util.PrefsConfig;
 import com.github.tvbox.osc.util.LOG;
 import com.github.catvod.crawler.js.Trans;
 import com.github.tvbox.osc.util.Prefs;
+import com.github.tvbox.osc.util.Settings;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -67,19 +67,19 @@ public class DanmakuApi {
     }
 
     public static boolean hasCustomApi() {
-        String custom = Prefs.get(PrefsConfig.DANMU_API, "");
+        String custom = Prefs.get(Settings.DANMU_API);
         return !TextUtils.isEmpty(custom) && !TextUtils.isEmpty(custom.trim());
     }
 
     public static String getDisplayApiUrl() {
-        String custom = Prefs.get(PrefsConfig.DANMU_API, "");
+        String custom = Prefs.get(Settings.DANMU_API);
         if (!TextUtils.isEmpty(custom)) return custom.trim();
         String config = ApiConfig.get().getDanmaku().trim();
         return TextUtils.isEmpty(config) ? "" : config;
     }
 
     public static void setCustomApi(String api) {
-        Prefs.put(PrefsConfig.DANMU_API, api);
+        Prefs.put(Settings.DANMU_API, api);
     }
 
     public static void search(String name, String episode, SearchCallback callback) {
@@ -212,7 +212,7 @@ public class DanmakuApi {
 
     /** 用户自定义的 LogVar 型弹幕服务根地址；占位符/搜索型接口返回空 */
     public static String getCustomDanmakuBaseUrl() {
-        String custom = Prefs.get(PrefsConfig.DANMU_API, "");
+        String custom = Prefs.get(Settings.DANMU_API);
         String url = TextUtils.isEmpty(custom) ? ApiConfig.get().getDanmaku().trim() : custom.trim();
         if (TextUtils.isEmpty(url) || hasPlaceholder(url) || isDanmakuSearchApi(url)) return "";
         return normalizeBaseUrl(url);
@@ -460,7 +460,7 @@ public class DanmakuApi {
     }
 
     private static String getApiUrl() {
-        String custom = Prefs.get(PrefsConfig.DANMU_API, "");
+        String custom = Prefs.get(Settings.DANMU_API);
         if (!TextUtils.isEmpty(custom)) return custom.trim();
         return ApiConfig.get().getDanmaku().trim();
     }

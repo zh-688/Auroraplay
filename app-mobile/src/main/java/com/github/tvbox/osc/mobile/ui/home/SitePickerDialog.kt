@@ -16,7 +16,6 @@ import com.github.tvbox.osc.mobile.ui.anim.AppDialogOptionShape
 import com.github.tvbox.osc.mobile.ui.anim.appDialogWidth
 import com.github.tvbox.osc.mobile.ui.anim.rememberOpenEpoch
 import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
-import com.github.tvbox.osc.mobile.data.PrefsKeys
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -92,6 +91,7 @@ import com.github.tvbox.osc.mobile.ui.component.rememberReorderableLazyListState
 import com.github.tvbox.osc.mobile.ui.component.reorderDragHandle
 import com.github.tvbox.osc.mobile.ui.glass.appDialogGlass
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings
 
 
 /** 站源弹窗：搜索 + TAG 归类 + 单列/双列切换；自定义本地站源额外支持管理排序、置顶与删除。 */
@@ -109,7 +109,7 @@ fun SitePickerDialog(
 ) {
     val epoch = rememberOpenEpoch(visible)
     var keyword by remember(epoch) { mutableStateOf("") }
-    var gridMode by remember { mutableStateOf(Prefs.get<Boolean>(PrefsKeys.SOURCE_DIALOG_GRID_MODE, false)) }
+    var gridMode by remember { mutableStateOf(Prefs.get(Settings.SOURCE_DIALOG_GRID_MODE)) }
     var manageMode by remember(epoch, canManage) { mutableStateOf(false) }
     var actionSite by remember(epoch) { mutableStateOf<SiteItem?>(null) }
     var deletingSite by remember(epoch) { mutableStateOf<SiteItem?>(null) }
@@ -118,7 +118,7 @@ fun SitePickerDialog(
     // 标签记忆只在它存在于当前接口时才沿用；换接口后旧标签不在新接口里会过滤出
     // 0 个站源导致弹窗空白，此时回退"全部"
     var tag by remember(tags) {
-        val saved = Prefs.get<String>(PrefsKeys.SOURCE_DIALOG_SELECTED_TAG, "").orEmpty()
+        val saved = Prefs.get(Settings.SOURCE_DIALOG_SELECTED_TAG).orEmpty()
         mutableStateOf(if (saved.isEmpty() || saved in tags) saved else "")
     }
     val shown = remember(sites, tag, keyword) { SiteFilter.apply(sites, tag, keyword) }
@@ -198,7 +198,7 @@ fun SitePickerDialog(
                             IconButton(
                                 onClick = {
                                     gridMode = !gridMode
-                                    Prefs.put(PrefsKeys.SOURCE_DIALOG_GRID_MODE, gridMode)
+                                    Prefs.put(Settings.SOURCE_DIALOG_GRID_MODE, gridMode)
                                 },
                                 modifier = Modifier.size(44.dp),
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
@@ -272,7 +272,7 @@ fun SitePickerDialog(
                                     selected = tag.isEmpty(),
                                     onClick = {
                                         tag = ""
-                                        Prefs.put(PrefsKeys.SOURCE_DIALOG_SELECTED_TAG, "")
+                                        Prefs.put(Settings.SOURCE_DIALOG_SELECTED_TAG, "")
                                     },
                                 )
                             }
@@ -282,7 +282,7 @@ fun SitePickerDialog(
                                     selected = tag == item,
                                     onClick = {
                                         tag = item
-                                        Prefs.put(PrefsKeys.SOURCE_DIALOG_SELECTED_TAG, item)
+                                        Prefs.put(Settings.SOURCE_DIALOG_SELECTED_TAG, item)
                                     },
                                 )
                             }
@@ -319,7 +319,7 @@ fun SitePickerDialog(
                                     modifier = Modifier.clickable {
                                         keyword = ""
                                         tag = ""
-                                        Prefs.put(PrefsKeys.SOURCE_DIALOG_SELECTED_TAG, "")
+                                        Prefs.put(Settings.SOURCE_DIALOG_SELECTED_TAG, "")
                                     },
                                 )
                             }
@@ -423,7 +423,7 @@ fun SitePickerDialog(
                                 actionSite = null
                                 keyword = ""
                                 tag = ""
-                                Prefs.put(PrefsKeys.SOURCE_DIALOG_SELECTED_TAG, "")
+                                Prefs.put(Settings.SOURCE_DIALOG_SELECTED_TAG, "")
                                 manageMode = true
                             },
                         )

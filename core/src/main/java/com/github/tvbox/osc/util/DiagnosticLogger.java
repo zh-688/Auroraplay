@@ -158,14 +158,14 @@ public final class DiagnosticLogger {
     public static boolean isVerboseEnabled() {
         int cached = verboseCache;
         if (cached >= 0) return cached == 1;
-        boolean enabled = Prefs.get(PrefsConfig.DIAGNOSTIC_LOG_VERBOSE, false);
+        boolean enabled = Prefs.get(Settings.DIAGNOSTIC_LOG_VERBOSE);
         verboseCache = enabled ? 1 : 0;
         return enabled;
     }
 
     public static void setVerboseEnabled(boolean enabled) {
         verboseCache = enabled ? 1 : 0;
-        Prefs.put(PrefsConfig.DIAGNOSTIC_LOG_VERBOSE, enabled);
+        Prefs.put(Settings.DIAGNOSTIC_LOG_VERBOSE, enabled);
     }
 
     // 日志分类：总开关打开后按类过滤，默认只开常用三类（播放/网络/站源），界面/其他需要时再开。
@@ -177,8 +177,7 @@ public final class DiagnosticLogger {
     public static final int CAT_OTHER = 4;
     public static final int CATEGORY_COUNT = 5;
     private static final String[] CATEGORY_NAMES = {"播放", "网络", "站源", "界面", "其他"};
-    private static final int DEFAULT_CATEGORY_MASK =
-            (1 << CAT_PLAYBACK) | (1 << CAT_NETWORK) | (1 << CAT_SOURCE);
+    // 默认掩码（播放/网络/站源）在注册表 Settings.DIAGNOSTIC_LOG_CATEGORIES 登记。
     private static volatile int categoryMaskCache = -1;
 
     public static String categoryName(int category) {
@@ -188,7 +187,7 @@ public final class DiagnosticLogger {
     public static int categoryMask() {
         int cached = categoryMaskCache;
         if (cached >= 0) return cached;
-        int mask = Prefs.get(PrefsConfig.DIAGNOSTIC_LOG_CATEGORIES, DEFAULT_CATEGORY_MASK);
+        int mask = Prefs.get(Settings.DIAGNOSTIC_LOG_CATEGORIES);
         categoryMaskCache = mask;
         return mask;
     }
@@ -201,7 +200,7 @@ public final class DiagnosticLogger {
         int mask = categoryMask();
         mask = enabled ? mask | (1 << category) : mask & ~(1 << category);
         categoryMaskCache = mask;
-        Prefs.put(PrefsConfig.DIAGNOSTIC_LOG_CATEGORIES, mask);
+        Prefs.put(Settings.DIAGNOSTIC_LOG_CATEGORIES, mask);
     }
 
     /** 按标签和内容归类：站源流程标签最明确，其次看关键词，认不出的进其他 */
@@ -232,11 +231,17 @@ public final class DiagnosticLogger {
     }
 
     public static boolean isFloatingOverlayEnabled() {
-        return Prefs.get(PrefsConfig.DIAGNOSTIC_LOG_FLOATING_OVERLAY, false);
+        return Prefs.get(Settings.DIAGNOSTIC_LOG_FLOATING_OVERLAY);
     }
 
     public static void setFloatingOverlayEnabled(boolean enabled) {
-        Prefs.put(PrefsConfig.DIAGNOSTIC_LOG_FLOATING_OVERLAY, enabled);
+        Prefs.put(Settings.DIAGNOSTIC_LOG_FLOATING_OVERLAY, enabled);
+    }
+
+    /** 恢复全部删掉 LOG 组键后清内存缓存，下次读回注册表默认值。 */
+    public static void refreshAfterReset() {
+        verboseCache = -1;
+        categoryMaskCache = -1;
     }
 
     /** 注册后立即收到一次当前快照，不用等下一条新日志才看到内容 */

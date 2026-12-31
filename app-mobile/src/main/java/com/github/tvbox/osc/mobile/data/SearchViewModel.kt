@@ -7,11 +7,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.catvod.crawler.JsLoader
 import com.github.tvbox.osc.api.ApiConfig
-import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.HistoryHelper
 import com.github.tvbox.osc.viewmodel.SourceViewModel
 import com.github.tvbox.osc.util.OkGoHelper
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings
+import com.github.tvbox.osc.util.PrefsConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +58,7 @@ data class SearchUiState(
     /** 搜索历史，使用 Prefs SEARCH_HISTORY，由 HistoryHelper 维护 */
     val history: List<String> = emptyList(),
     /** 0 网格 / 1 列表 */
-    val resultViewMode: Int = Prefs.get(PrefsKeys.SEARCH_VIEW_MODE, 0),
+    val resultViewMode: Int = Prefs.get(Settings.SEARCH_VIEW_MODE),
     /** 指定搜索源：被屏蔽的源 key（Prefs），以及只搜默认源开关 */
     val blockedSources: Set<String> = emptySet(),
     val onlyDefaultSource: Boolean = false,
@@ -106,7 +107,7 @@ class SearchViewModel : ViewModel() {
             it.copy(
                 history = searchHistory(),
                 blockedSources = blockedSources(),
-                onlyDefaultSource = Prefs.get(ONLY_DEFAULT_KEY, false),
+                onlyDefaultSource = Prefs.get(Settings.SEARCH_ONLY_DEFAULT),
             )
         }
     }
@@ -499,7 +500,7 @@ class SearchViewModel : ViewModel() {
 
     fun toggleResultViewMode() {
         val mode = if (_state.value.resultViewMode == 0) 1 else 0
-        Prefs.put(PrefsKeys.SEARCH_VIEW_MODE, mode)
+        Prefs.put(Settings.SEARCH_VIEW_MODE, mode)
         _state.update { it.copy(resultViewMode = mode) }
     }
 
@@ -525,7 +526,7 @@ class SearchViewModel : ViewModel() {
     fun toggleSourceBlocked(key: String) {
         val blocked = blockedSources().toMutableSet()
         if (!blocked.add(key)) blocked.remove(key)
-        Prefs.put(BLOCKED_SOURCES_KEY, ArrayList(blocked))
+        Prefs.put(Settings.SEARCH_BLOCKED_SOURCES, ArrayList(blocked))
         _state.update { it.copy(blockedSources = blocked) }
     }
 
@@ -533,12 +534,12 @@ class SearchViewModel : ViewModel() {
         val keys = runCatching { ApiConfig.get().sourceBeanList.visibleSources().map { it.key } }
             .getOrDefault(emptyList())
         val value = if (blocked) keys else emptyList()
-        Prefs.put(BLOCKED_SOURCES_KEY, ArrayList(value))
+        Prefs.put(Settings.SEARCH_BLOCKED_SOURCES, ArrayList(value))
         _state.update { it.copy(blockedSources = value.toSet()) }
     }
 
     fun setOnlyDefaultSource(enabled: Boolean) {
-        Prefs.put(ONLY_DEFAULT_KEY, enabled)
+        Prefs.put(Settings.SEARCH_ONLY_DEFAULT, enabled)
         _state.update { it.copy(onlyDefaultSource = enabled) }
     }
 
@@ -565,7 +566,7 @@ class SearchViewModel : ViewModel() {
     // ---- 工具 ----
 
     private fun blockedSources(): Set<String> =
-        Prefs.get<ArrayList<String>>(BLOCKED_SOURCES_KEY, ArrayList())?.toSet() ?: emptySet()
+        Prefs.get(Settings.SEARCH_BLOCKED_SOURCES).toSet()
 
     /** 先注册观察者再发请求（core 的 LiveData 同步回包模式，DetailViewModel 同款） */
     private suspend fun <T> LiveData<T>.request(start: suspend () -> Unit): T? =
@@ -579,8 +580,6 @@ class SearchViewModel : ViewModel() {
 
     companion object {
         const val ALL_SOURCE = "__all__"
-        private const val BLOCKED_SOURCES_KEY = "mobile_search_blocked_sources"
-        private const val ONLY_DEFAULT_KEY = "mobile_search_only_default"
         /** core 搜索请求的 tag，暂停/换词时按它掐断 */
         private const val SEARCH_REQUEST_TAG = "detail_fallback_search"
 

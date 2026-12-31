@@ -9,9 +9,10 @@ import com.github.tvbox.osc.bean.Movie
 import com.github.tvbox.osc.bean.MovieSort
 import com.github.tvbox.osc.bean.SourceBean
 import com.github.tvbox.osc.mobile.cache.CachePrefs
-import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.viewmodel.SourceViewModel
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings
+import com.github.tvbox.osc.util.PrefsConfig
 import fi.iki.elonen.NanoHTTPD
 import java.io.File
 import java.security.MessageDigest
@@ -71,7 +72,7 @@ class HomeOfflineSnapshotTest {
             it.name to SavedFile(it.readBytes(), it.lastModified())
         }
         main {
-            listOf(PrefsConfig.API_URL, PrefsConfig.HOME_API, PrefsConfig.HOME_REC, "kp_cache_home_instant").forEach {
+            listOf(PrefsConfig.API_URL, PrefsConfig.HOME_API, Settings.HOME_REC.key, Settings.CACHE_HOME_INSTANT.key).forEach {
                 preferences[it] = Prefs.get<Any?>(it, null)
             }
             savedHomeInstant = CachePrefs.homeInstant
@@ -94,7 +95,7 @@ class HomeOfflineSnapshotTest {
             homeField.set(ApiConfig.get(), source)
             Prefs.put(PrefsConfig.API_URL, apiUrl)
             Prefs.put(PrefsConfig.HOME_API, sourceKey)
-            Prefs.put(PrefsConfig.HOME_REC, 1)
+            Prefs.put(Settings.HOME_REC, 1)
             CachePrefs.homeInstant = true
         }
         HomeSnapshotStore.write(

@@ -39,6 +39,14 @@ internal object DiagnosticLogSettings {
         DiagnosticLogger.setFloatingOverlayEnabled(enabled)
     }
 
+    /** 恢复全部删掉 LOG 组键后，把三处状态刷回注册表默认值。 */
+    fun refreshAfterReset() {
+        DiagnosticLogger.refreshAfterReset()
+        _verbose.value = DiagnosticLogger.isVerboseEnabled()
+        _categoryMask.value = DiagnosticLogger.categoryMask()
+        _overlayEnabled.value = DiagnosticLogger.isFloatingOverlayEnabled()
+    }
+
     private val _liveLines = MutableStateFlow<List<String>>(emptyList())
     val liveLines: StateFlow<List<String>> = _liveLines.asStateFlow()
 

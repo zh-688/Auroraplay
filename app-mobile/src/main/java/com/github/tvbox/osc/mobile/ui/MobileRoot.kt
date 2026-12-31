@@ -4,7 +4,6 @@ package com.github.tvbox.osc.mobile.ui
 
 import com.github.tvbox.osc.mobile.ui.anim.AppAlertDialog
 import com.github.tvbox.osc.mobile.ui.anim.rememberRetained
-import com.github.tvbox.osc.mobile.data.PrefsKeys
 
 import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
 import com.github.tvbox.osc.mobile.ui.adaptive.*
@@ -136,8 +135,9 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.rounded.Search
-import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings as AppSettings
+import com.github.tvbox.osc.util.PrefsConfig
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -211,14 +211,14 @@ fun MobileRoot() {
     val tabStateHolder = rememberSaveableStateHolder()
     val startupNavigationKey = remember {
         val requested = if (navigationConfig.enabled) navigationConfig.startupKey else ""
-        if (requested == "last") Prefs.get<String>(PrefsKeys.NAVIGATION_LAST_TAB, "home") else requested
+        if (requested == "last") Prefs.get(AppSettings.NAVIGATION_LAST_TAB) else requested
     }
     var startupNavigationResolved by remember { mutableStateOf(startupNavigationKey.isEmpty()) }
     var tab by remember {
         val preferred = Tab.all.firstOrNull { it.key == startupNavigationKey && it.key !in navigationConfig.hidden }
         mutableStateOf(preferred ?: Tab.Home)
     }
-    LaunchedEffect(tab.key) { Prefs.put(PrefsKeys.NAVIGATION_LAST_TAB, tab.key) }
+    LaunchedEffect(tab.key) { Prefs.put(AppSettings.NAVIGATION_LAST_TAB, tab.key) }
     /** 首页主题打开了二级分类页：这时不显示底部导航 */
     var homeSubPage by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }

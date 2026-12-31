@@ -2,7 +2,6 @@ package com.github.tvbox.osc.mobile.ui.player
 
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
-import com.github.tvbox.osc.mobile.data.PrefsKeys
 
 import com.github.tvbox.osc.mobile.ui.EmptyState
 
@@ -73,6 +72,7 @@ import coil3.compose.AsyncImage
 import com.github.tvbox.osc.api.DanmakuApi
 import com.github.tvbox.osc.mobile.data.executeCancellable
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 import com.github.tvbox.osc.mobile.ui.settings.LogvarSources
 import com.github.tvbox.osc.mobile.ui.settings.LogvarSourceManageDialog
@@ -603,11 +603,8 @@ internal fun DanmakuSearchSheet(
                 DanmakuToast.show(context, "正在加载弹幕...")
                 val xml = ShellDanmakuApi.danmakuXml(episode.url)
                 // 把弹幕地址存进设置（t4DanmakuUrl）
-                Prefs.put(
-                    PrefsKeys.DANMAKU_URL,
-                    "${com.github.tvbox.osc.mobile.ui.settings.DanmakuServiceConfig.danmakuShellBase}/dm?url=" +
-                        java.net.URLEncoder.encode(episode.url, "UTF-8") + "&format=xml",
-                )
+                Prefs.put(Settings.DANMAKU_URL, "${com.github.tvbox.osc.mobile.ui.settings.DanmakuServiceConfig.danmakuShellBase}/dm?url=" +
+                        java.net.URLEncoder.encode(episode.url, "UTF-8") + "&format=xml", )
                 session.loadDanmakuXml(xml)
                 delay(300)
                 onDismiss()

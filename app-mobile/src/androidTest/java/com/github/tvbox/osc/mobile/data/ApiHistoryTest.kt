@@ -5,8 +5,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
 import com.github.tvbox.osc.data.AppDataManager
-import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings
+import com.github.tvbox.osc.util.PrefsConfig
 import java.util.UUID
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -23,7 +24,7 @@ class ApiHistoryTest {
         val b = "https://example.test/$id/b"
         val dao = AppDataManager.get().vodRecordDao
         val oldApi = Prefs.get<String?>(PrefsConfig.API_URL, null)
-        val oldMerge = Prefs.get<Boolean?>(PrefsConfig.HISTORY_MERGE, null)
+        val oldMerge = Prefs.get<Boolean?>(Settings.HISTORY_MERGE.key, null)
         lateinit var vm: LibraryViewModel
         val main = InstrumentationRegistry.getInstrumentation()
         fun save(name: String, position: Long, source: String = "shared-site") {
@@ -41,7 +42,7 @@ class ApiHistoryTest {
             withTimeout(5_000) { vm.state.first { !it.historyLoading && it.history.size == count }.history }
         }
         try {
-            Prefs.put(PrefsConfig.HISTORY_MERGE, true)
+            Prefs.put(Settings.HISTORY_MERGE, true)
             Prefs.put(PrefsConfig.API_URL, a)
             save("同名影片", 10_000)
             Prefs.put(PrefsConfig.API_URL, b)
@@ -71,7 +72,7 @@ class ApiHistoryTest {
             dao.deleteAll(a)
             dao.deleteAll(b)
             if (oldApi == null) Prefs.delete(PrefsConfig.API_URL) else Prefs.put(PrefsConfig.API_URL, oldApi)
-            if (oldMerge == null) Prefs.delete(PrefsConfig.HISTORY_MERGE) else Prefs.put(PrefsConfig.HISTORY_MERGE, oldMerge)
+            if (oldMerge == null) Prefs.delete(Settings.HISTORY_MERGE) else Prefs.put(Settings.HISTORY_MERGE, oldMerge)
         }
     }
 }

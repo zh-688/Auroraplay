@@ -1,7 +1,5 @@
 package com.github.tvbox.osc.mobile
 
-import com.github.tvbox.osc.mobile.data.PrefsKeys
-
 import android.util.Log
 import android.webkit.WebView
 import coil3.ImageLoader
@@ -11,8 +9,8 @@ import coil3.memoryCacheMaxSizePercentWhileInBackground
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.mobile.bootstrap.RestoreRestartActivity
-import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings
 import okio.Path.Companion.toPath
 
 class MobileApp : App() {
@@ -32,10 +30,10 @@ class MobileApp : App() {
         // 视频磁盘缓存上限与开关和设置页共用同一个键，播放前注入；
         // 上限重启生效，开关在设置页切换时即时注入、重新进入播放生效。
         runCatching {
-            val mb = Prefs.get(PrefsKeys.CACHE_VIDEO_MB, 512).coerceIn(64, 4096)
+            val mb = Prefs.get(Settings.CACHE_VIDEO_MB)
             xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.setDiskCacheMaxBytes(mb * 1024L * 1024L)
             xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.setDiskCacheEnabled(
-                Prefs.get(PrefsKeys.CACHE_VIDEO_DISK, true)
+                Prefs.get(Settings.CACHE_VIDEO_DISK)
             )
         }
         // 调试包打开 WebView DevTools（chrome://inspect / adb forward）
@@ -54,13 +52,12 @@ class MobileApp : App() {
                     MemoryCache.Builder().maxSizeBytes(cap).build()
                 }
                 .memoryCacheMaxSizePercentWhileInBackground(0.25)
-                // 目录沿用 Coil 默认的 coil3_disk_cache，旧图不丢；上限由「存储与缓存」页设置（默认 512MB，重启生效）。
-                // 键名与设置页共用 PrefsKeys 单一定义。
+                // 目录沿用 Coil 默认的 coil3_disk_cache，旧图不丢；上限由「存储与缓存」页设置（注册表默认 512MB，重启生效）。
                 .diskCache {
-                    val mb = runCatching { Prefs.get(PrefsKeys.CACHE_IMAGE_MB, 512) }.getOrNull() ?: 512
+                    val mb = runCatching { Prefs.get(Settings.CACHE_IMAGE_MB) }.getOrNull() ?: Settings.CACHE_IMAGE_MB.defaultValue
                     coil3.disk.DiskCache.Builder()
                         .directory(java.io.File(context.cacheDir, "coil3_disk_cache").absolutePath.toPath())
-                        .maxSizeBytes(mb.coerceIn(64, 4096) * 1024L * 1024L)
+                        .maxSizeBytes(mb * 1024L * 1024L)
                         .build()
                 }
                 .components {
@@ -89,9 +86,7 @@ class MobileApp : App() {
         }
     }
 
-    override fun onPreferencesReady() {
-        // 点播默认 SurfaceView 渲染，可在「设置 → 播放设置」改成 TextureView
-        if (!Prefs.contains(PrefsConfig.PLAY_RENDER)) Prefs.put(PrefsConfig.PLAY_RENDER, 1)
-    }
+    // 点播渲染默认 SurfaceView 由注册表 PLAY_RENDER 默认值 1 给出，
+    // 不再启动播种（此前 core 侧默认 0 靠播种盖住，现已统一）。
 
 }

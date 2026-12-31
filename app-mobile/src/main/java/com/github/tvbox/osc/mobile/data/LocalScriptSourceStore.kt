@@ -10,10 +10,10 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.github.tvbox.osc.mobile.ui.local.LocalConfig
-import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.LocalConfigSources
 import com.github.tvbox.osc.util.MD5
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.PrefsConfig
 import java.io.File
 import java.io.InputStream
 import java.nio.file.Files

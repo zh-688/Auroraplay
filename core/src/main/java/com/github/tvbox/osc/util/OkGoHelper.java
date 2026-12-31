@@ -157,7 +157,7 @@ public class OkGoHelper {
     public static Map<String, String> myHosts = null;
 
     public static String getDohUrl(int type) {
-        String json=Prefs.get(PrefsConfig.DOH_JSON,"");
+        String json=Prefs.get(Settings.DOH_JSON);
         if(json.isEmpty())json=dnsConfigJson;
         JsonArray jsonArray = JsonParser.parseString(json).getAsJsonArray();
         if (type >= 1 && type < dnsHttpsList.size()) {
@@ -169,7 +169,7 @@ public class OkGoHelper {
 
     public static void setDnsList() {
         dnsHttpsList.clear();
-        String json=Prefs.get(PrefsConfig.DOH_JSON,"");
+        String json=Prefs.get(Settings.DOH_JSON);
         if(json.isEmpty())json=dnsConfigJson;
         JsonArray jsonArray = JsonParser.parseString(json).getAsJsonArray();
         dnsHttpsList.add("关闭");
@@ -178,7 +178,7 @@ public class OkGoHelper {
             String name = dnsConfig.has("name") ? dnsConfig.get("name").getAsString() : "Unknown Name";
             dnsHttpsList.add(name);
         }
-        if(Prefs.get(PrefsConfig.DOH_URL, 0)+1>dnsHttpsList.size())Prefs.put(PrefsConfig.DOH_URL, 0);
+        if(Prefs.get(Settings.DOH_URL)+1>dnsHttpsList.size())Prefs.put(Settings.DOH_URL, 0);
         myHosts = ApiConfig.get().getMyHost();
     }
 
@@ -198,16 +198,16 @@ public class OkGoHelper {
     }
 
     static void initDnsOverHttps() {
-        Integer dohSelector=Prefs.get(PrefsConfig.DOH_URL, 0);
+        Integer dohSelector=Prefs.get(Settings.DOH_URL);
         JsonArray ips=null;
         try {
             dnsHttpsList.clear();
             dnsHttpsList.add("关闭");
-            String json=Prefs.get(PrefsConfig.DOH_JSON,"");
+            String json=Prefs.get(Settings.DOH_JSON);
             if(json.isEmpty())json=dnsConfigJson;
             JsonArray jsonArray = JsonParser.parseString(json).getAsJsonArray();
             if(dohSelector>jsonArray.size()) {
-                Prefs.put(PrefsConfig.DOH_URL, 0);
+                Prefs.put(Settings.DOH_URL, 0);
                 dohSelector = 0;
             }
             for (int i = 0; i < jsonArray.size(); i++) {
@@ -237,7 +237,7 @@ public class OkGoHelper {
             builder.cache(new Cache(new File(App.getInstance().getCacheDir().getAbsolutePath(), "dohcache"), 100 * 1024 * 1024));
         }
         OkHttpClient dohClient = builder.build();
-        String dohUrl = getDohUrl(Prefs.get(PrefsConfig.DOH_URL, 0));
+        String dohUrl = getDohUrl(Prefs.get(Settings.DOH_URL));
 //        if (!dohUrl.isEmpty()) is_doh = true;
 //        LOG.i("echo-initDnsOverHttps dohUrl:"+dohUrl);
 //        LOG.i("echo-initDnsOverHttps ips:"+ips);
@@ -501,7 +501,7 @@ public class OkGoHelper {
 
     /** 调试日志开关打开时记录方法/地址/状态码/耗时;关闭时直通,不再依赖 OkGo 的日志拦截器。 */
     private static Interceptor debugLoggingInterceptor(String tag) {
-        boolean debug = Prefs.get(PrefsConfig.DEBUG_OPEN, false);
+        boolean debug = Prefs.get(Settings.DEBUG_OPEN);
         return chain -> {
             if (!debug) return chain.proceed(chain.request());
             long startedAt = System.currentTimeMillis();

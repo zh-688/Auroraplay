@@ -3,10 +3,10 @@ package com.github.tvbox.osc.player.thirdparty;
 import android.app.Activity;
 import android.text.TextUtils;
 
-import com.github.tvbox.osc.util.PrefsConfig;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.OkGoHelper;
 import com.github.tvbox.osc.util.Prefs;
+import com.github.tvbox.osc.util.PrefsConfig;
 
 import java.io.IOException;
 import java.net.URLEncoder;

@@ -18,7 +18,6 @@ import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.bean.SourceBean
 import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
-import com.github.tvbox.osc.mobile.data.PrefsKeys
 import com.github.tvbox.osc.mobile.data.PlaybackHistory
 import com.github.tvbox.osc.mobile.data.DetailViewModel
 import com.github.tvbox.osc.mobile.data.VodItem
@@ -27,6 +26,7 @@ import com.github.tvbox.osc.mobile.ui.player.PlayerSession
 import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.viewmodel.SourceViewModel
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -64,17 +64,17 @@ class BackgroundEpisodePlaybackTest {
         sourceKey = "background-episode-test-${server.port}"
         instrumentation.runOnMainSync {
             mapOf(
-                PrefsKeys.BG_PLAY to true,
+                Settings.BG_PLAY.key to true,
                 "mobile_auto_play" to false,
-                PrefsKeys.AUTO_NEXT to true,
+                Settings.AUTO_NEXT.key to true,
                 "mobile_auto_pip" to false,
-                PrefsKeys.AUTO_FULLSCREEN to false,
-                PrefsKeys.RESUME_PROGRESS to false,
+                Settings.AUTO_FULLSCREEN.key to false,
+                Settings.RESUME_PROGRESS.key to false,
                 "mobile_remember_speed" to false,
                 "mobile_play_repeat" to "Order",
-                PrefsConfig.PLAY_SPEED to 1f,
-                PrefsConfig.PLAY_TYPE to 2,
-                PrefsConfig.HISTORY_MERGE to false,
+                Settings.PLAY_SPEED.key to 1f,
+                Settings.PLAY_TYPE.key to 2,
+                Settings.HISTORY_MERGE.key to false,
             ).forEach { (key, value) ->
                 previousPreferences[key] = Prefs.get<Any?>(key, null)
                 Prefs.put(key, value)
@@ -177,7 +177,7 @@ class BackgroundEpisodePlaybackTest {
         }
         try {
             instrumentation.runOnMainSync {
-                Prefs.put(PrefsKeys.RESUME_PROGRESS, true)
+                Prefs.put(Settings.RESUME_PROGRESS, true)
                 checkNotNull(activePlayer()).seekTo(15_000L)
             }
             await("First interface did not seek") { activePlayer()!!.videoView.currentPosition >= 15_000L }
@@ -320,7 +320,7 @@ class BackgroundEpisodePlaybackTest {
 
     @Test fun reopeningAfterReorderUsesEpisodeNameAndRoomPosition() {
         instrumentation.runOnMainSync {
-            Prefs.put(PrefsKeys.RESUME_PROGRESS, true)
+            Prefs.put(Settings.RESUME_PROGRESS, true)
             checkNotNull(activePlayer()).seekTo(13_000L)
         }
         await("Seek failed") { activePlayer()!!.videoView.currentPosition >= 13_000L }

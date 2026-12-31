@@ -16,8 +16,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.tvbox.osc.mobile.data.PlayRequest
 import com.github.tvbox.osc.mobile.ui.player.PlayerSession
-import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,11 +34,11 @@ class DanmakuLetterboxTest {
     private fun checkPlayback(render: Int) {
         val clip = File.createTempFile("letterbox", ".mp4", instrumentation.targetContext.cacheDir)
         val prefs = mapOf(
-            PrefsConfig.PLAY_TYPE to 2,
-            PrefsConfig.PLAY_RENDER to render,
-            PrefsConfig.DANMU_ENGINE to 0,
-            PrefsConfig.DANMU_OPEN to true,
-            PrefsConfig.PLAY_SCALE to VideoView.SCREEN_SCALE_16_9,
+            Settings.PLAY_TYPE.key to 2,
+            Settings.PLAY_RENDER.key to render,
+            Settings.DANMU_ENGINE.key to 0,
+            Settings.DANMU_OPEN.key to true,
+            Settings.PLAY_SCALE.key to VideoView.SCREEN_SCALE_16_9,
         )
         val original = prefs.mapValues { Prefs.get<Any?>(it.key, null) }
         try {

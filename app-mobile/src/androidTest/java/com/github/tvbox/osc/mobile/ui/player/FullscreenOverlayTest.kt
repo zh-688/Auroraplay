@@ -24,7 +24,6 @@ import com.github.tvbox.osc.mobile.MainActivity
 import com.github.tvbox.osc.mobile.data.DetailInfo
 import com.github.tvbox.osc.mobile.data.DetailUiState
 import com.github.tvbox.osc.mobile.data.Episode
-import com.github.tvbox.osc.mobile.data.PrefsKeys
 import com.github.tvbox.osc.mobile.data.LoadPhase
 import com.github.tvbox.osc.mobile.data.PlayRequest
 import com.github.tvbox.osc.mobile.data.PlaySource
@@ -33,8 +32,8 @@ import com.github.tvbox.osc.mobile.ui.theme.AccentPresets
 import com.github.tvbox.osc.mobile.ui.theme.KoreplayTheme
 import com.github.tvbox.osc.mobile.ui.theme.ThemeConfig
 import com.github.tvbox.osc.mobile.ui.theme.accentTones
-import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings
 import java.io.File
 import kotlin.math.abs
 import org.junit.Assert.assertTrue
@@ -90,8 +89,8 @@ class FullscreenOverlayTest {
         val activity = compose.activity
         val clip = File.createTempFile("fullscreen-overlay", ".mp4", activity.cacheDir)
         val prefs = mapOf(
-            PrefsConfig.PLAY_TYPE to 2, PrefsConfig.PLAY_RENDER to 1, "mobile_btm_progress" to mode,
-            PrefsKeys.AUTO_FULLSCREEN to false, PrefsKeys.BG_PLAY to false,
+            Settings.PLAY_TYPE.key to 2, Settings.PLAY_RENDER.key to 1, Settings.BOTTOM_PROGRESS.key to mode,
+            Settings.AUTO_FULLSCREEN.key to false, Settings.BG_PLAY.key to false,
             "mobile_fullscreen_orientation" to "LANDSCAPE",
         )
         val originals = prefs.mapValues { Prefs.get<Any?>(it.key, null) }

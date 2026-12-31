@@ -29,6 +29,7 @@ import androidx.media3.exoplayer.trackselection.TrackSelection;
 import androidx.media3.exoplayer.trackselection.TrackSelectionArray;
 import androidx.media3.common.MimeTypes;
 import com.github.tvbox.osc.util.Prefs;
+import com.github.tvbox.osc.util.Settings;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,17 +44,8 @@ import xyz.doikki.videoplayer.exo.MobileRenderersFactory;
 
 public class ExoPlayer extends ExoMediaPlayer {
 
-    public static final String VIDEO_DECODE_KEY = "mobile_exo_video_decode";
-    public static final String AUDIO_DECODE_KEY = "mobile_exo_audio_decode";
-    public static final String BUFFER_START_KEY = "mobile_exo_buffer_start_ms";
-    public static final String BUFFER_REBUFFER_KEY = "mobile_exo_buffer_rebuffer_ms";
-    public static final String BUFFER_FORWARD_KEY = "mobile_exo_buffer_forward_ms";
-    public static final String BUFFER_BACK_KEY = "mobile_exo_buffer_back_ms";
-    public static final String BUFFER_MEMORY_KEY = "mobile_exo_buffer_memory_mb";
-    public static final String BUFFER_PRIORITY_KEY = "mobile_exo_buffer_priority";
-    public static final String BUFFER_FORWARD_CUSTOM_KEY = "mobile_exo_buffer_forward_custom";
-    public static final String BUFFER_FORWARD_MIN_KEY = "mobile_exo_buffer_forward_min_ms";
-    public static final String BUFFER_FORWARD_MAX_KEY = "mobile_exo_buffer_forward_max_ms";
+    // 解码/缓冲设置键名、默认值、范围在注册表 Settings 登记（PLAYBACK 组）。
+
 
     private static AudioTrackMemory memory;
     private volatile long internalSubtitleDelayUs;
@@ -85,22 +77,22 @@ public class ExoPlayer extends ExoMediaPlayer {
 
     /** buildLoadControl 读到的全部 Prefs 输入，任一变化都要重建。 */
     private static String settingsFingerprint() {
-        return Prefs.get(BUFFER_START_KEY, 1_000) + "/"
-                + Prefs.get(BUFFER_REBUFFER_KEY, 2_000) + "/"
-                + Prefs.get(BUFFER_FORWARD_KEY, 50_000) + "/"
-                + Prefs.get(BUFFER_BACK_KEY, 30_000) + "/"
-                + Prefs.get(BUFFER_MEMORY_KEY, 0) + "/"
-                + Prefs.get(BUFFER_PRIORITY_KEY, 0) + "/"
-                + Prefs.get(BUFFER_FORWARD_CUSTOM_KEY, false) + "/"
-                + Prefs.get(BUFFER_FORWARD_MIN_KEY, 25_000) + "/"
-                + Prefs.get(BUFFER_FORWARD_MAX_KEY, 50_000);
+        return Prefs.get(Settings.BUFFER_START_MS) + "/"
+                + Prefs.get(Settings.BUFFER_REBUFFER_MS) + "/"
+                + Prefs.get(Settings.BUFFER_FORWARD_MS) + "/"
+                + Prefs.get(Settings.BUFFER_BACK_MS) + "/"
+                + Prefs.get(Settings.BUFFER_MEMORY_MB) + "/"
+                + Prefs.get(Settings.BUFFER_PRIORITY) + "/"
+                + Prefs.get(Settings.BUFFER_FORWARD_CUSTOM) + "/"
+                + Prefs.get(Settings.BUFFER_FORWARD_MIN_MS) + "/"
+                + Prefs.get(Settings.BUFFER_FORWARD_MAX_MS);
     }
 
     @Override
     public void initPlayer() {
         com.github.tvbox.osc.security.ExecutionGuard.require("media3");
-        setDecodeModes(Prefs.get(AUDIO_DECODE_KEY, MobileDecodeTrackSelector.AUTO),
-                Prefs.get(VIDEO_DECODE_KEY, MobileDecodeTrackSelector.AUTO));
+        setDecodeModes(Prefs.get(Settings.AUDIO_DECODE),
+                Prefs.get(Settings.VIDEO_DECODE));
         String fingerprint = settingsFingerprint();
         if (!fingerprint.equals(builtSettingsFingerprint)) {
             builtSettingsFingerprint = fingerprint;
@@ -145,18 +137,18 @@ public class ExoPlayer extends ExoMediaPlayer {
     /** 缓冲参数全部由用户在设置里调（起播/重缓冲/向前/已播保留/内存上限）。 */
     private static DefaultLoadControl buildLoadControl() {
         DefaultLoadControl.Builder builder = new DefaultLoadControl.Builder();
-        int start = clamp(Prefs.get(BUFFER_START_KEY, 1_000), 500, 5_000);
-        int rebuffer = clamp(Prefs.get(BUFFER_REBUFFER_KEY, 2_000), 500, 10_000);
-        int forward = clamp(Prefs.get(BUFFER_FORWARD_KEY, 50_000), 10_000, 180_000);
-        int back = clamp(Prefs.get(BUFFER_BACK_KEY, 30_000), 0, 60_000);
+        int start = Prefs.get(Settings.BUFFER_START_MS);
+        int rebuffer = Prefs.get(Settings.BUFFER_REBUFFER_MS);
+        int forward = Prefs.get(Settings.BUFFER_FORWARD_MS);
+        int back = Prefs.get(Settings.BUFFER_BACK_MS);
         int min;
         int max;
-        if (Prefs.get(BUFFER_FORWARD_CUSTOM_KEY, false)) {
+        if (Prefs.get(Settings.BUFFER_FORWARD_CUSTOM)) {
             // 手填上下限：下限 1~300 秒、上限 2~600 秒且大于下限；
             // 下限还须不小于起播/重缓冲（Media3 断言），不够自动抬到两者较大值。
-            min = clamp(Prefs.get(BUFFER_FORWARD_MIN_KEY, 25_000), 1_000, 300_000);
+            min = Prefs.get(Settings.BUFFER_FORWARD_MIN_MS);
             min = Math.max(min, Math.max(start, rebuffer));
-            max = clamp(Prefs.get(BUFFER_FORWARD_MAX_KEY, 50_000), 2_000, 600_000);
+            max = Prefs.get(Settings.BUFFER_FORWARD_MAX_MS);
             max = Math.max(max, min + 1_000);
         } else {
             min = Math.max(forward / 2, Math.max(start, rebuffer));
@@ -167,23 +159,20 @@ public class ExoPlayer extends ExoMediaPlayer {
         // 内存占用上限（0 不限）；与时间上限同时生效。
         // 优先级：0 时间优先——未攒够最低缓冲时长（向前缓冲下限）前不因内存停，
         // 攒够后时间/内存谁先到停谁；1 内存优先——内存到顶立即停，哪怕时长没攒够。
-        int memoryMb = Prefs.get(BUFFER_MEMORY_KEY, 0);
+        int memoryMb = Prefs.get(Settings.BUFFER_MEMORY_MB);
         if (memoryMb > 0) {
             builder.setTargetBufferBytes(memoryMb * 1024 * 1024);
             builder.setPrioritizeTimeOverSizeThresholds(
-                    Prefs.get(BUFFER_PRIORITY_KEY, 0) == 0);
+                    Prefs.get(Settings.BUFFER_PRIORITY) == 0);
         }
         return builder.build();
     }
 
     /** 内存上限字节（0 不限），取用户设置。 */
     private static int effectiveMemoryCapBytes() {
-        return Prefs.get(BUFFER_MEMORY_KEY, 0) * 1024 * 1024;
+        return Prefs.get(Settings.BUFFER_MEMORY_MB) * 1024 * 1024;
     }
 
-    private static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
-    }
 
     /**
      * 手动切轨待生效期间临时放宽向前缓冲上限。

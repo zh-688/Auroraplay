@@ -16,6 +16,10 @@ import java.util.Map;
  * 自有设置存储，替代停更的 Hawk+Conceal。
  * 底层一个 SharedPreferences 文件：基础类型原生存，集合与复杂值转 JSON 字符串存。
  * 同步读、apply 写；init 必须在任何 get/put 之前调用（App 启动、备份恢复后）。
+ *
+ * 设置项读写走注册表门面 {@code get(Setting)} / {@code put(Setting, value)}
+ * （键名、类型、默认值、范围在 {@link Settings} 一处登记）；
+ * 裸键 get/put 只留给数据键（接口/历史/动态拼键等，见 PrefsConfig、PrefsKeys）。
  */
 public final class Prefs {
 
@@ -120,6 +124,59 @@ public final class Prefs {
             if (item.isJsonPrimitive()) result.add(item.getAsString());
         }
         return result;
+    }
+
+    // ---- 注册表门面：默认值与范围只认 Settings 登记，调用点不再写 ----
+
+    public static <T> T get(Setting<T> setting) {
+        T fallback = setting.defaultValue;
+        if (fallback instanceof Collection) {
+            // 集合默认值每次给副本，调用方改返回值不污染注册表
+            @SuppressWarnings("unchecked")
+            T copy = (T) new ArrayList<>((Collection<?>) fallback);
+            fallback = copy;
+        }
+        T value = get(setting.key, fallback);
+        return setting.clamp(value == null ? fallback : value);
+    }
+
+    public static <T> boolean put(Setting<T> setting, T value) {
+        return put(setting.key, setting.clamp(value));
+    }
+
+    public static boolean delete(Setting<?> setting) {
+        return delete(setting.key);
+    }
+
+    public static boolean contains(Setting<?> setting) {
+        return contains(setting.key);
+    }
+
+    /**
+     * 按重置组恢复默认：删掉组内全部键，一次 apply。
+     * 删后 {@code get(Setting)} 读到的就是注册表默认值；
+     * 有内存状态缓存的包装层（PlaybackPrefs 等）删完还要刷新自己的状态。
+     */
+    public static void resetGroups(Setting.Group... groups) {
+        SharedPreferences.Editor editor = prefs().edit();
+        for (Setting<?> setting : Settings.all()) {
+            for (Setting.Group group : groups) {
+                if (setting.group == group) {
+                    editor.remove(setting.key);
+                    break;
+                }
+            }
+        }
+        editor.apply();
+    }
+
+    /** 恢复全部设置默认：注册表中 inResetAll 的组全删（壁纸/服务地址/网络/状态除外）。 */
+    public static void resetAllSettings() {
+        SharedPreferences.Editor editor = prefs().edit();
+        for (Setting<?> setting : Settings.all()) {
+            if (setting.group.inResetAll) editor.remove(setting.key);
+        }
+        editor.apply();
     }
 
     /** 备份恢复等场景需要直接访问底层文件时使用。 */
