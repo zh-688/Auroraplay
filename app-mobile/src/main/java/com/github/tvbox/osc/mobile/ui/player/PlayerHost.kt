@@ -156,7 +156,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
-import xyz.doikki.videoplayer.player.VideoView
+import com.github.tvbox.osc.player.MyVideoView
 
 /** 播放器控件自动隐藏延迟：3 秒 */
 private const val HIDE_DELAY = 3000L
@@ -214,7 +214,7 @@ fun PlayerHost(
     chromeSuppressed: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val started = session.playState != VideoView.STATE_IDLE
+    val started = session.playState != MyVideoView.STATE_IDLE
     var controls by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
     var pip by remember { mutableStateOf(false) }
@@ -324,7 +324,7 @@ fun PlayerHost(
     val currentFullscreen by rememberUpdatedState(fullscreen)
     var autoFullscreenToken by remember { mutableIntStateOf(-1) }
     LaunchedEffect(session.playToken, session.playState) {
-        if (session.playState != VideoView.STATE_PLAYING || autoFullscreenToken == session.playToken) return@LaunchedEffect
+        if (session.playState != MyVideoView.STATE_PLAYING || autoFullscreenToken == session.playToken) return@LaunchedEffect
         autoFullscreenToken = session.playToken
         if (PlaybackPrefs.autoFullscreen && !currentFullscreen && !pip) onToggleFullscreen()
     }
@@ -456,7 +456,7 @@ fun PlayerHost(
 
         // 起播准备期间用封面盖住渲染层：换剧/切集时旧帧不会露出来。
         // 排在手势层之后：手势层即使停用也占着命中的最上层，封面的播放键会点不到
-        val preparing = session.playState == VideoView.STATE_PREPARING
+        val preparing = session.playState == MyVideoView.STATE_PREPARING
         if (!started || preparing) {
             PosterLayer(
                 poster = session.mediaPoster.ifBlank { poster },
@@ -957,7 +957,7 @@ private fun InlineChrome(
                         size = 36.dp,
                         iconSize = 18.dp,
                         tint = if (session.videoDecode ==
-                            xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE
+                            com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.SOFTWARE
                         ) Color(0xFF9CCFFF) else Color.White,
                     ) { session.toggleVideoDecode() }
                     PlaybackPrefs.ChromeButton.PARAMS -> ShadowIcon(
@@ -1047,7 +1047,7 @@ private fun InlineTransport(
 
 /** 播放中的二次缓冲（初始缓冲不转圈，交给封面层） */
 internal fun isBuffering(session: PlayerSession): Boolean =
-    (session.playState == VideoView.STATE_BUFFERING || session.playState == VideoView.STATE_PREPARING) &&
+    (session.playState == MyVideoView.STATE_BUFFERING || session.playState == MyVideoView.STATE_PREPARING) &&
         (session.position > 0L || session.duration > 0L)
 
 // ---------------------------------------------------------------- 全屏
@@ -1447,7 +1447,7 @@ private fun ClassicZoneButton(
             label = "解码 ${session.videoDecodeLabel()}",
             compact = compact,
             active = session.videoDecode ==
-                xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE,
+                com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.SOFTWARE,
         ) { session.toggleVideoDecode() }
         PlaybackPrefs.ChromeButton.PARAMS -> DockIcon(
             icon = Icons.Rounded.Info,

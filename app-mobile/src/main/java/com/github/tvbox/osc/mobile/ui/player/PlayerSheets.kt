@@ -76,7 +76,7 @@ import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuEffectsSettings
 import com.github.tvbox.osc.player.TrackInfoBean
 import com.github.tvbox.osc.util.DanmuHelper
 import com.github.tvbox.osc.util.PlayerHelper
-import xyz.doikki.videoplayer.player.VideoView
+import com.github.tvbox.osc.player.MyVideoView
 
 enum class PlayerSheet {
     None,
@@ -112,12 +112,12 @@ internal fun PlayerSheet.isPagePanel(): Boolean = when (this) {
 private val SpeedOptions = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 3f)
 
 private val ScaleOptions = listOf(
-    VideoView.SCREEN_SCALE_DEFAULT,
-    VideoView.SCREEN_SCALE_16_9,
-    VideoView.SCREEN_SCALE_4_3,
-    VideoView.SCREEN_SCALE_MATCH_PARENT,
-    VideoView.SCREEN_SCALE_ORIGINAL,
-    VideoView.SCREEN_SCALE_CENTER_CROP,
+    MyVideoView.SCREEN_SCALE_DEFAULT,
+    MyVideoView.SCREEN_SCALE_16_9,
+    MyVideoView.SCREEN_SCALE_4_3,
+    MyVideoView.SCREEN_SCALE_MATCH_PARENT,
+    MyVideoView.SCREEN_SCALE_ORIGINAL,
+    MyVideoView.SCREEN_SCALE_CENTER_CROP,
 )
 
 /**

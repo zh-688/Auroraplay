@@ -1,9 +1,9 @@
 rootProject.name = "Shiguang"
 include ':core'
 include ':app-mobile'
-include ':player'
 include ':quickjs'
 include ':pyramid'
 include ':baselineprofile'
 
-// Media3 用官方打包库（player/build.gradle 声明 1.11.2），不再内嵌源码模块。
+// Media3 用官方打包库 1.11.2（core/build.gradle 声明）；doikki player 模块已删（大工程 2），
+// 播放器合并为 core 的 MobileExoPlayer + MyVideoView 直用 Media3。

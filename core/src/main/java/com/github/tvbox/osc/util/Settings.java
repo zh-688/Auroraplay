@@ -31,7 +31,7 @@ public final class Settings {
     /** 0 TextureView，1 SurfaceView（默认，MobileApp 播种与播放设置一致） */
     public static final Setting<Integer> PLAY_RENDER =
             Setting.integer("play_render", 1, 0, 1, Setting.Group.PLAYBACK);
-    /** VideoView.SCREEN_SCALE_* */
+    /** MyVideoView.SCREEN_SCALE_* */
     public static final Setting<Integer> PLAY_SCALE =
             Setting.integer("play_scale", 0, 0, 5, Setting.Group.PLAYBACK);
     /** 记住的倍速 */

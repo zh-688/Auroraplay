@@ -149,7 +149,7 @@ data class PlayRequest(
     val autoplay: Boolean = true,
     /**
      * 起播定位（毫秒）：从历史/收藏续播时用 Room 记录里的 playPosition。
-     * 与 doikki 的 URL 进度缓存互为兜底，缓存丢了也能真正续播。
+     * 与播放器的 URL 进度缓存互为兜底，缓存丢了也能真正续播。
      */
     val startPositionMs: Long = 0,
     /** 每次主动播放都更新；切线路得到相同 URL 时也需要重新起播。 */

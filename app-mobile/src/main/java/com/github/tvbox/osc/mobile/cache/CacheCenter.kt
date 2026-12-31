@@ -129,7 +129,7 @@ object CacheCenter {
                 freed += when (kind) {
                     CacheKind.Image -> clearImages(context)
                     CacheKind.Video -> runCatching {
-                        xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.getInstance(context).clearDiskCache()
+                        com.github.tvbox.osc.player.exo.ExoMediaSourceHelper.getInstance(context).clearDiskCache()
                     }.getOrDefault(0L)
                     CacheKind.Home -> {
                         val before = HomeSnapshotStore.usage(0L).first

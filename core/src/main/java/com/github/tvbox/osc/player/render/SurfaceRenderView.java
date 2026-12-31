@@ -10,14 +10,12 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
-import xyz.doikki.videoplayer.player.AbstractPlayer;
-import xyz.doikki.videoplayer.render.IRenderView;
-import xyz.doikki.videoplayer.render.MeasureHelper;
+import com.github.tvbox.osc.player.MobileExoPlayer;
 
-public class SurfaceRenderView extends SurfaceView implements IRenderView, SurfaceHolder.Callback {
+public class SurfaceRenderView extends SurfaceView implements VideoRenderView, SurfaceHolder.Callback {
     private MeasureHelper mMeasureHelper;
 
-    private AbstractPlayer mMediaPlayer;
+    private MobileExoPlayer mMediaPlayer;
 
     public SurfaceRenderView(Context context) {
         super(context);
@@ -39,7 +37,7 @@ public class SurfaceRenderView extends SurfaceView implements IRenderView, Surfa
     }
 
     @Override
-    public void attachToPlayer(@NonNull AbstractPlayer player) {
+    public void attachToPlayer(@NonNull MobileExoPlayer player) {
         this.mMediaPlayer = player;
         SurfaceHolder holder = getHolder();
         if (holder.getSurface() != null && holder.getSurface().isValid()) {

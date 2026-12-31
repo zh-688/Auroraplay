@@ -34,7 +34,7 @@ import com.github.tvbox.osc.mobile.data.PlayRequest
 import com.github.tvbox.osc.mobile.data.PlaybackHistory
 import com.github.tvbox.osc.mobile.data.WatchTimeStore
 import com.github.tvbox.osc.mobile.data.playback.MobilePlayResolver
-import com.github.tvbox.osc.player.ExoPlayer
+import com.github.tvbox.osc.player.MobileExoPlayer
 import com.github.tvbox.osc.player.MyVideoView
 import com.github.tvbox.osc.player.TrackInfoBean
 import com.github.tvbox.osc.player.danmu.FrameDanmakuView
@@ -55,9 +55,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import okio.ByteString.Companion.encodeUtf8
 import kotlin.math.abs
-import xyz.doikki.videoplayer.player.PlaybackEventLog
-import xyz.doikki.videoplayer.player.ProgressManager
-import xyz.doikki.videoplayer.player.VideoView
+import com.github.tvbox.osc.player.PlaybackEventLog
+import com.github.tvbox.osc.player.ProgressManager
+import com.github.tvbox.osc.player.MyVideoView
 
 
 /** 音轨 / 视轨 / 内挂字幕 */
@@ -83,8 +83,8 @@ private val TRACK_ROW_KEYS = setOf("video_track", "audio_track", "subtitle")
 
 class PlayerSession(context: Context) {
 
-    private fun xyz.doikki.videoplayer.player.AbstractPlayer?.installedExo(): ExoPlayer? =
-        this as? ExoPlayer
+    // 大工程 2：videoView.mediaPlayer 本身就是 MobileExoPlayer（内含 Media3），
+    // 不再经抽象层转手强转。
 
     private val appContext = context.applicationContext
 
@@ -128,7 +128,7 @@ class PlayerSession(context: Context) {
     private var manualVideoTrackEpisodeKey: String? = null
     /** 同集重载恢复精确手动目标轨；只存会话内存，不落 Prefs。 */
     private var manualVideoTrackDescriptor:
-        xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.ManualVideoTrackDescriptor? = null
+        com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.ManualVideoTrackDescriptor? = null
     private var subtitleColorValue = android.graphics.Color.WHITE
     private var boundSubtitlePlayer: Any? = null
     private var danmuController: FrameDanmuController? = null
@@ -166,13 +166,13 @@ class PlayerSession(context: Context) {
     private fun scheduleTicker() {
         main.removeCallbacks(ticker)
         val state = videoView.currentPlayState
-        val alive = state != VideoView.STATE_IDLE &&
-            state != VideoView.STATE_ERROR &&
-            state != VideoView.STATE_PLAYBACK_COMPLETED
+        val alive = state != MyVideoView.STATE_IDLE &&
+            state != MyVideoView.STATE_ERROR &&
+            state != MyVideoView.STATE_PLAYBACK_COMPLETED
         if (!alive) return
         val advancing = videoView.isPlaying ||
-            state == VideoView.STATE_PREPARING ||
-            state == VideoView.STATE_BUFFERING
+            state == MyVideoView.STATE_PREPARING ||
+            state == MyVideoView.STATE_BUFFERING
         if (advancing || (foreground && uiRefreshVisible)) {
             main.postDelayed(ticker, 1_000L)
         }
@@ -204,7 +204,7 @@ class PlayerSession(context: Context) {
     /** 1s 轮询计数：暂停时 position/buffered 不变，靠它让播放参数 OSD 每秒重取实际码率 */
     var osdTick by mutableIntStateOf(0)
         private set
-    var playState by mutableIntStateOf(VideoView.STATE_IDLE)
+    var playState by mutableIntStateOf(MyVideoView.STATE_IDLE)
         private set
     var speed by mutableFloatStateOf(if (PlaybackPrefs.rememberSpeed) Prefs.get(Settings.PLAY_SPEED) else 1f)
         private set
@@ -225,7 +225,7 @@ class PlayerSession(context: Context) {
 
     /** 出错后过一会儿还在错才提示：本地代理冷启动那次失败通常会被播放器自己重试掉 */
     private val errorWatchdog = Runnable {
-        if (videoView.currentPlayState == VideoView.STATE_ERROR) {
+        if (videoView.currentPlayState == MyVideoView.STATE_ERROR) {
             // A failed signed live URL must be resolved again, not opened in a loop.
             if (request?.isLive == true && !liveRecoveryAttempted) {
                 liveRecoveryAttempted = true
@@ -478,7 +478,7 @@ class PlayerSession(context: Context) {
         danmuController?.setTimeOffset(danmakuOffsetMs)
         videoView.setProgressManager(progress)
         videoView.setScreenScaleType(scale)
-        videoView.addOnStateChangeListener(object : VideoView.OnStateChangeListener {
+        videoView.addOnStateChangeListener(object : MyVideoView.OnStateChangeListener {
             override fun onPlayerStateChanged(playerState: Int) = Unit
 
             override fun onPlayStateChanged(state: Int) {
@@ -486,14 +486,14 @@ class PlayerSession(context: Context) {
                 updateWatchTime(playing = shouldCountWatchTime(state))
                 playState = state
                 // 本地代理冷启动时首包可能失败一次，播放器随后自己就播起来了；别把错误留在画面上
-                if (state != VideoView.STATE_ERROR && message == PLAYBACK_ERROR_HINT) message = ""
-                // doikki 的 Exo 封装在 seek 完成后只发 BUFFERED 不再发 PLAYING，
+                if (state != MyVideoView.STATE_ERROR && message == PLAYBACK_ERROR_HINT) message = ""
+                // 播放器封装在 seek 完成后只发 BUFFERED 不再发 PLAYING，
                 // 这里用底层真实状态兜底，否则拖动快进后播放按钮会永远停在暂停
-                playing = state == VideoView.STATE_PLAYING ||
-                    (state == VideoView.STATE_BUFFERED && videoView.isPlaying)
+                playing = state == MyVideoView.STATE_PLAYING ||
+                    (state == MyVideoView.STATE_BUFFERED && videoView.isPlaying)
                 if (playing) history?.start()
                 when (state) {
-                    VideoView.STATE_PREPARED -> {
+                    MyVideoView.STATE_PREPARED -> {
                         applyPlaybackSpeed()
                         duration = videoView.duration.coerceAtLeast(0L)
                         syncVideoSize()
@@ -504,14 +504,14 @@ class PlayerSession(context: Context) {
                         }
                         resumePosition = 0
                     }
-                    VideoView.STATE_ERROR -> {
+                    MyVideoView.STATE_ERROR -> {
                         // 本地代理/分片首包偶尔失败一次，播放器自己会重试成功；
                         // 先不弹提示，等一会儿确认还是播不起来再报
                         message = ""
                         main.removeCallbacks(errorWatchdog)
                         main.postDelayed(errorWatchdog, 1500L)
                     }
-                    VideoView.STATE_PLAYBACK_COMPLETED -> when {
+                    MyVideoView.STATE_PLAYBACK_COMPLETED -> when {
                         request?.isLive == true -> {
                             // A live connection ending is not the end of an episode/quality.
                             if (!liveRecoveryAttempted) {
@@ -524,7 +524,7 @@ class PlayerSession(context: Context) {
                         else -> message = "播放完毕"
                     }
                 }
-                // 预置画面：doikki 的 pause 只有真在播时才吃，没吃住就等下一次
+                // 预置画面：播放器 pause 只有真在播时才吃，没吃住就等下一次
                 if (pauseOnPrepared && videoView.isPlaying) finishPrime()
                 // 每次状态变化都推进一次弹幕加载。check() 若发生在起播前
                 // （切集/搜索/自动匹配都是），pendingPrepare 要等到真正播放才开始，
@@ -552,8 +552,8 @@ class PlayerSession(context: Context) {
     internal val liveDurationMs: Long get() = videoView.duration.coerceAtLeast(0L)
     internal val livePlaying: Boolean get() = videoView.isPlaying
     internal val liveBuffering: Boolean
-        get() = videoView.currentPlayState == VideoView.STATE_BUFFERING ||
-            videoView.currentPlayState == VideoView.STATE_PREPARING
+        get() = videoView.currentPlayState == MyVideoView.STATE_BUFFERING ||
+            videoView.currentPlayState == MyVideoView.STATE_PREPARING
     /** 当前实际倍速（含长按临时倍速），系统按它推算通知进度 */
     internal val effectiveSpeed: Float get() = if (boostActive) longPressSpeed else speed
 
@@ -600,7 +600,7 @@ class PlayerSession(context: Context) {
         if (parseFrom.isNotBlank()) toast("解析来自：$parseFrom")
         main.removeCallbacks(errorWatchdog)
         // 续播定位（历史/收藏点进来）：Room 记录的 playPosition 作为起播位置。
-        // 尊重「记忆播放进度」开关；与 doikki 的 URL 缓存 getSavedProgress 互相兜底，
+        // 尊重「记忆播放进度」开关；与播放器的 URL 缓存 getSavedProgress 互相兜底，
         // PREPARED 时统一 seek（缓存丢了这个仍生效）。切画质分支会再覆盖成当前进度。
         resumePosition = if (!request.isLive && PlaybackPrefs.resumeProgress) {
             request.startPositionMs.coerceAtLeast(0L)
@@ -612,7 +612,7 @@ class PlayerSession(context: Context) {
         // 带续播定位（startPositionMs）时以续播为准，不被"当前进度"覆盖。
         if (!request.isLive && request.startPositionMs <= 0 && previous != null && previous.historyApi == request.historyApi &&
             previous.title == request.title && (request.historyEntry == null || progressKey(previous) == progressKey(request)) &&
-            previous.url != request.url && videoView.currentPlayState != VideoView.STATE_IDLE
+            previous.url != request.url && videoView.currentPlayState != MyVideoView.STATE_IDLE
         ) {
             resumePosition = videoView.currentPosition
         }
@@ -643,10 +643,10 @@ class PlayerSession(context: Context) {
             com.github.tvbox.osc.base.App.getInstance().setVodInfo(info)
         }
         val captured = request
-        // doikki 的 start() 在已播放状态只会继续旧流，setUrl 不会触发重新 prepare；
+        // 播放器 start() 在已播放状态只会继续旧流，setUrl 不会触发重新 prepare；
         // 切集/换线路必须先软释放回 IDLE（保留播放器实例复用），
         // start() 才会走 startPlay() 用新地址起播
-        if (videoView.currentPlayState != VideoView.STATE_IDLE) {
+        if (videoView.currentPlayState != MyVideoView.STATE_IDLE) {
             releasePlayer()
         }
         videoView.setLive(request.isLive)
@@ -660,7 +660,7 @@ class PlayerSession(context: Context) {
         // 切解码继续累加（流量确实花了）。基线在旧流已释放、新流未起播时记，不串集。
         if (trafficEpisodeKey != episodeKey) {
             trafficEpisodeKey = episodeKey
-            trafficBaselineBytes = xyz.doikki.videoplayer.exo.ExoMediaPlayer.downloadedBytesTotal()
+            trafficBaselineBytes = com.github.tvbox.osc.player.MobileExoPlayer.downloadedBytesTotal()
             sessionTrafficBytes = 0L
             sessionPlayedMs = 0L
         }
@@ -670,7 +670,7 @@ class PlayerSession(context: Context) {
         // 新播放器默认锁定最低码率视轨；同集重载且此前已手动选轨时恢复精确目标轨，
         // 没有目标描述时才退回自适应解锁，不重新锁回最低。
         if (retainVideoTrackUnlock) {
-            val exo = videoView.mediaPlayer.installedExo()
+            val exo = videoView.mediaPlayer
             val descriptor = manualVideoTrackDescriptor
             if (descriptor != null) {
                 exo?.restoreManualVideoTrack(descriptor)
@@ -788,7 +788,7 @@ class PlayerSession(context: Context) {
         seekPlayerTo(videoView.currentPosition.coerceAtLeast(1L))
     }
 
-    /** 预置画面：反复试到真的暂停住（缓冲期 pause 会被 doikki 忽略） */
+    /** 预置画面：反复试到真的暂停住（缓冲期 pause 会被播放器忽略） */
     private fun primePause(attempt: Int) {
         if (!pauseOnPrepared) return
         if (attempt > 40) {
@@ -901,7 +901,7 @@ class PlayerSession(context: Context) {
         videoView.setSpeed(if (boostActive) longPressSpeed else speed)
     }
 
-    /** 画面比例走 doikki 的 scale 类型 */
+    /** 画面比例走 MyVideoView 的 scale 类型 */
     fun updateScale(type: Int) {
         scale = type
         Prefs.put(Settings.PLAY_SCALE, type)
@@ -911,10 +911,7 @@ class PlayerSession(context: Context) {
 
     fun tracks(kind: TrackKind): List<TrackInfoBean> {
         val player = videoView.mediaPlayer ?: return emptyList()
-        val info = when {
-            player is ExoPlayer -> player.trackInfo
-            else -> null
-        } ?: return emptyList()
+        val info = player.trackInfo
         return when (kind) {
             TrackKind.Audio -> info.audio
             TrackKind.Video -> info.video
@@ -930,7 +927,7 @@ class PlayerSession(context: Context) {
     fun selectTrack(kind: TrackKind, bean: TrackInfoBean) {
         val player = videoView.mediaPlayer ?: return
         val key = MD5.string2MD5(request?.url.orEmpty())
-        if (kind == TrackKind.Video && player is ExoPlayer) {
+        if (kind == TrackKind.Video) {
             updateWatchTime(playing = false)
             val applied = player.setTrack(bean, key, true)
             if (applied) {
@@ -946,10 +943,8 @@ class PlayerSession(context: Context) {
         val wasPlaying = videoView.isPlaying
         updateWatchTime(playing = false)
         player.pause()
-        when {
-            // 手动音轨/字幕、字幕开关自动选首条字幕都不解除视轨锁定。
-            player is ExoPlayer -> player.setTrack(bean, key, false)
-        }
+        // 手动音轨/字幕、字幕开关自动选首条字幕都不解除视轨锁定。
+        player.setTrack(bean, key, false)
         if (kind == TrackKind.Subtitle) {
             externalSubtitleUrl = ""
             subtitleView.reset()
@@ -1073,7 +1068,7 @@ class PlayerSession(context: Context) {
     fun shiftSubtitle(deltaMs: Long) {
         subtitleDelay = (subtitleDelay + deltaMs).coerceIn(-10_000L, 10_000L)
         subtitleView.setSubtitleDelay(subtitleDelay.toInt())
-        videoView.mediaPlayer.installedExo()?.setInternalSubtitleDelay(subtitleDelay.toInt())
+        videoView.mediaPlayer?.setInternalSubtitleDelay(subtitleDelay.toInt())
     }
 
     /** 副字幕时间轴偏移，正数延后；只动副字幕层 */
@@ -1312,14 +1307,15 @@ class PlayerSession(context: Context) {
         val player = videoView.mediaPlayer ?: return
         val firstBind = boundSubtitlePlayer !== player
         boundSubtitlePlayer = player
-        subtitleView.bindToMediaPlayer(player)
-        secondarySubtitleView.bindToMediaPlayer(player)
+        // 外挂字幕引擎直绑 Media3 Player 本体，只读位置/播放状态。
+        subtitleView.bindToMediaPlayer(player.exoPlayer)
+        secondarySubtitleView.bindToMediaPlayer(player.exoPlayer)
         if (firstBind) {
             externalSubtitleUrl = request?.subtitle.orEmpty()
             // 源站没给外挂字幕时，恢复这一集之前添加的在线字幕（文件已落盘，只记选择）。
             // 手动关闭/改用内挂的集只把条目带回面板，不自动套上；文件失效静默修剪。
             if (externalSubtitleUrl.isBlank()) restoreOnlineSubtitleChoice()
-            if (!audioModeOverridden && player is ExoPlayer) {
+            if (!audioModeOverridden) {
                 val info = player.trackInfo
                 audioOnly = request?.audioOnly == true || isAudioUrl(request?.url.orEmpty()) ||
                     (info.audio.isNotEmpty() && info.video.isEmpty())
@@ -1327,9 +1323,9 @@ class PlayerSession(context: Context) {
             }
         }
         val external = externalSubtitleUrl
-        val externalPgs = player is ExoPlayer && isPgsSubtitle(external)
+        val externalPgs = isPgsSubtitle(external)
         if (external.isNotBlank() && !externalPgs && firstBind) selectExternalSubtitle(external)
-        if (player is ExoPlayer) {
+        run {
             val generation = subtitleGeneration
             player.setOnCuesListener { cues ->
                 handleInternalCues(cues.orEmpty(), generation)
@@ -1481,7 +1477,7 @@ class PlayerSession(context: Context) {
         android.net.Uri.parse(uri).path?.endsWith(".sup", ignoreCase = true) == true
 
     private fun updateSubtitleVisibility() {
-        val useExo = videoView.mediaPlayer is ExoPlayer &&
+        val useExo = videoView.mediaPlayer != null &&
             (externalSubtitleUrl.isBlank() || isPgsSubtitle(externalSubtitleUrl))
         exoSubtitleView.visibility = if (subtitleOn && useExo) View.VISIBLE else View.GONE
         subtitleView.visibility = if (subtitleOn && !useExo) View.VISIBLE else View.GONE
@@ -1511,8 +1507,8 @@ class PlayerSession(context: Context) {
 
     /** 底部软硬解按钮显示的当前档位名 */
     fun videoDecodeLabel(): String = when (videoDecode) {
-        xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.HARDWARE -> "硬解"
-        xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE -> "软解"
+        com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.HARDWARE -> "硬解"
+        com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.SOFTWARE -> "软解"
         else -> "自动"
     }
 
@@ -1522,13 +1518,13 @@ class PlayerSession(context: Context) {
      * 让新解码器立刻生效，不用退出重进。
      */
     fun toggleVideoDecode() {
-        val actual = videoView.mediaPlayer.installedExo()?.getPlaybackParams(setOf("decode_mode"))?.get("decode_mode")
-        val target = if (videoDecode == xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE ||
-            (videoDecode == xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.AUTO && actual == "软解")
+        val actual = videoView.mediaPlayer?.getPlaybackParams(setOf("decode_mode"))?.get("decode_mode")
+        val target = if (videoDecode == com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.SOFTWARE ||
+            (videoDecode == com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.AUTO && actual == "软解")
         ) {
-            xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.HARDWARE
+            com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.HARDWARE
         } else {
-            xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE
+            com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.SOFTWARE
         }
         updateVideoDecode(target)
     }
@@ -1537,7 +1533,7 @@ class PlayerSession(context: Context) {
         if (mode == videoDecode) return
         PlaybackPrefs.videoDecode = mode
         videoDecode = PlaybackPrefs.videoDecode
-        videoView.mediaPlayer.installedExo()?.setDecodeModes(audioDecode, videoDecode)
+        videoView.mediaPlayer?.setDecodeModes(audioDecode, videoDecode)
         message = "已切换${videoDecodeLabel()}"
         val current = request ?: return
         play(current.copy(startPositionMs = videoView.currentPosition, autoplay = videoView.isPlaying))
@@ -1548,7 +1544,7 @@ class PlayerSession(context: Context) {
     fun updateAudioDecode(mode: Int) {
         PlaybackPrefs.audioDecode = mode
         audioDecode = PlaybackPrefs.audioDecode
-        videoView.mediaPlayer.installedExo()?.setDecodeModes(audioDecode, videoDecode)
+        videoView.mediaPlayer?.setDecodeModes(audioDecode, videoDecode)
     }
 
     private fun syncVideoSize() {
@@ -1870,7 +1866,7 @@ class PlayerSession(context: Context) {
             .filter { PlaybackPrefs.paramRowVisible(surface, it) }
         if (rows.isEmpty()) return emptyList()
         val visible = rows.mapTo(HashSet()) { it.key }
-        val exoPlayer = videoView.mediaPlayer.installedExo()
+        val exoPlayer = videoView.mediaPlayer
         // 实际轨格式一次快照：内核行计算与单轨声明判断共用，不重复扫描轨道组。
         // 单轨行任一可见就要两轨格式（判声明是否分离要看另一轨）。
         val showVideoBitrate = "video_bitrate" in visible
@@ -1887,7 +1883,7 @@ class PlayerSession(context: Context) {
             values.putIfAbsent("resolution", videoSizeText)
         }
         if ("startup" in visible) {
-            values["startup"] = xyz.doikki.videoplayer.player.StartupTiming.summary().ifBlank { "未知" }
+            values["startup"] = com.github.tvbox.osc.player.StartupTiming.summary().ifBlank { "未知" }
         }
         if ("network" in visible) values["network"] = formatOsdSpeed(tcpSpeed)
         if ("traffic" in visible) values["traffic"] = formatTrafficBytes(sessionTrafficBytes)
@@ -1919,7 +1915,7 @@ class PlayerSession(context: Context) {
         if ("speed" in visible) values["speed"] = formatSpeedLabel(speed)
         // 三轨共用一次 trackInfo 快照：原来每行各调 tracks() 全量重建三轨列表
         if (visible.any { it in TRACK_ROW_KEYS }) {
-            val info = (videoView.mediaPlayer as? ExoPlayer)?.trackInfo
+            val info = videoView.mediaPlayer?.trackInfo
             fun selectedLabel(list: List<TrackInfoBean>?): String =
                 list?.firstOrNull { it.selected }?.label().orEmpty()
             if ("video_track" in visible) {
@@ -1999,7 +1995,7 @@ class PlayerSession(context: Context) {
             "倍速" to formatSpeedLabel(speed),
             "缓冲" to "$buffered%",
             "地址" to (request?.url.orEmpty()),
-        ) + player.installedExo()?.playbackDiagnostics.orEmpty().map { it.key to it.value }
+        ) + player?.playbackDiagnostics.orEmpty().map { it.key to it.value }
     }
 
     /** 完整诊断报告：设备 + 设置 + 轨道 + 诊断快照 + 事件流水，用户复制/分享给开发者 */
@@ -2019,14 +2015,14 @@ class PlayerSession(context: Context) {
             } catch (e: Exception) { "未知" })
             .append('\n')
         builder.append("【播放内核】EXO")
-        when {
-            player is ExoPlayer -> builder
+        if (player != null) {
+            builder
                 .append("，音频解码 ").append(player.describeAudioDecodeMode())
                 .append("，视频解码 ")
                 .append(Prefs.get(Settings.VIDEO_DECODE).let {
                     when (it) {
-                        xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.HARDWARE -> "硬解"
-                        xyz.doikki.videoplayer.exo.MobileDecodeTrackSelector.SOFTWARE -> "软解"
+                        com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.HARDWARE -> "硬解"
+                        com.github.tvbox.osc.player.exo.MobileDecodeTrackSelector.SOFTWARE -> "软解"
                         else -> "自动"
                     }
                 })
@@ -2051,10 +2047,7 @@ class PlayerSession(context: Context) {
             }
             builder.append('\n')
         }
-        val diag = when {
-            player is ExoPlayer -> player.playbackDiagnostics
-            else -> emptyMap()
-        }
+        val diag = player?.playbackDiagnostics ?: emptyMap()
         for ((key, value) in diag) builder.append('【').append(key).append('】').append(value).append('\n')
         val events = PlaybackEventLog.dump("")
         if (events.isNotBlank()) builder.append("【事件流水】\n").append(events)
@@ -2063,7 +2056,7 @@ class PlayerSession(context: Context) {
 
     private fun shouldCountWatchTime(state: Int = videoView.currentPlayState): Boolean =
         request != null && !pauseOnPrepared &&
-            (state == VideoView.STATE_PLAYING || state == VideoView.STATE_BUFFERED) &&
+            (state == MyVideoView.STATE_PLAYING || state == MyVideoView.STATE_BUFFERED) &&
             videoView.isPlaying && videoView.duration > 0
 
     private fun updateWatchTime(playing: Boolean = shouldCountWatchTime(), flush: Boolean = false) {
@@ -2098,11 +2091,10 @@ class PlayerSession(context: Context) {
 
     private fun syncProgress() {
         osdTick++
-        val exo = videoView.mediaPlayer.installedExo()
         syncVideoSize()
         tcpSpeed = videoView.tcpSpeed.coerceAtLeast(0L)
         if (trafficEpisodeKey != null) {
-            sessionTrafficBytes = (xyz.doikki.videoplayer.exo.ExoMediaPlayer.downloadedBytesTotal() - trafficBaselineBytes).coerceAtLeast(0L)
+            sessionTrafficBytes = (com.github.tvbox.osc.player.MobileExoPlayer.downloadedBytesTotal() - trafficBaselineBytes).coerceAtLeast(0L)
         }
         duration = videoView.duration.coerceAtLeast(0L)
         position = videoView.currentPosition.coerceAtLeast(0L)

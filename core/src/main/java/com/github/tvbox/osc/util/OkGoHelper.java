@@ -47,7 +47,7 @@ import okhttp3.ResponseBody;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.dnsoverhttps.DnsOverHttps;
-import xyz.doikki.videoplayer.exo.ExoMediaSourceHelper;
+import com.github.tvbox.osc.player.exo.ExoMediaSourceHelper;
 
 
 public class OkGoHelper {

@@ -6,8 +6,8 @@ import android.widget.FrameLayout
 import androidx.media3.common.text.Cue
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
-import xyz.doikki.videoplayer.player.VideoView
-import xyz.doikki.videoplayer.render.MeasureHelper
+import com.github.tvbox.osc.player.MyVideoView
+import com.github.tvbox.osc.player.render.MeasureHelper
 
 /** Keeps bitmap and styled text cues within the same viewport as the video. */
 internal class MobileSubtitleView(context: Context) : FrameLayout(context) {
@@ -15,7 +15,7 @@ internal class MobileSubtitleView(context: Context) : FrameLayout(context) {
     private val measureHelper = MeasureHelper()
     private var videoWidth = 0
     private var videoHeight = 0
-    private var screenScale = VideoView.SCREEN_SCALE_DEFAULT
+    private var screenScale = MyVideoView.SCREEN_SCALE_DEFAULT
 
     init {
         isClickable = false
@@ -60,7 +60,7 @@ internal class MobileSubtitleView(context: Context) : FrameLayout(context) {
      */
     internal fun viewportHeightPx(hostWidth: Int, hostHeight: Int): Int {
         if (hostWidth <= 0 || hostHeight <= 0) return 0
-        if (screenScale == VideoView.SCREEN_SCALE_MATCH_PARENT) return hostHeight
+        if (screenScale == MyVideoView.SCREEN_SCALE_MATCH_PARENT) return hostHeight
         return measureHelper.doMeasure(
             MeasureSpec.makeMeasureSpec(hostWidth, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(hostHeight, MeasureSpec.EXACTLY),
@@ -81,7 +81,7 @@ internal class MobileSubtitleView(context: Context) : FrameLayout(context) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val height = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(width, height)
-        val size = if (screenScale == VideoView.SCREEN_SCALE_MATCH_PARENT) intArrayOf(width, height)
+        val size = if (screenScale == MyVideoView.SCREEN_SCALE_MATCH_PARENT) intArrayOf(width, height)
             else measureHelper.doMeasure(widthMeasureSpec, heightMeasureSpec)
         output.measure(MeasureSpec.makeMeasureSpec(size[0], MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(size[1], MeasureSpec.EXACTLY))

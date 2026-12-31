@@ -31,8 +31,8 @@ class MobileApp : App() {
         // 上限重启生效，开关在设置页切换时即时注入、重新进入播放生效。
         runCatching {
             val mb = Prefs.get(Settings.CACHE_VIDEO_MB)
-            xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.setDiskCacheMaxBytes(mb * 1024L * 1024L)
-            xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.setDiskCacheEnabled(
+            com.github.tvbox.osc.player.exo.ExoMediaSourceHelper.setDiskCacheMaxBytes(mb * 1024L * 1024L)
+            com.github.tvbox.osc.player.exo.ExoMediaSourceHelper.setDiskCacheEnabled(
                 Prefs.get(Settings.CACHE_VIDEO_DISK)
             )
         }

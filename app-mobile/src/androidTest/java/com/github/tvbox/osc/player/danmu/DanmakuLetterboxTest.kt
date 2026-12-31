@@ -22,8 +22,8 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import xyz.doikki.videoplayer.player.VideoView
-import xyz.doikki.videoplayer.render.IRenderView
+import com.github.tvbox.osc.player.MyVideoView
+import com.github.tvbox.osc.player.render.VideoRenderView
 
 class DanmakuLetterboxTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -37,7 +37,7 @@ class DanmakuLetterboxTest {
             Settings.PLAY_TYPE.key to 2,
             Settings.PLAY_RENDER.key to render,
             Settings.DANMU_OPEN.key to true,
-            Settings.PLAY_SCALE.key to VideoView.SCREEN_SCALE_16_9,
+            Settings.PLAY_SCALE.key to MyVideoView.SCREEN_SCALE_16_9,
         )
         val original = prefs.mapValues { Prefs.get<Any?>(it.key, null) }
         try {
@@ -90,7 +90,7 @@ class DanmakuLetterboxTest {
                     scenario.onActivity { assertTrue(!player.toggleDanmaku()) }
                     checkFrame(showComments = false)
                     scenario.onActivity {
-                        player.updateScale(VideoView.SCREEN_SCALE_DEFAULT)
+                        player.updateScale(MyVideoView.SCREEN_SCALE_DEFAULT)
                         assertTrue(player.toggleDanmaku())
                     }
                     checkFrame(showComments = true)
@@ -108,7 +108,7 @@ class DanmakuLetterboxTest {
     }
 
     private fun View.renderView(): View? = when (this) {
-        is IRenderView -> this
+        is VideoRenderView -> this
         is ViewGroup -> (0 until childCount).firstNotNullOfOrNull { getChildAt(it).renderView() }
         else -> null
     }

@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
-import xyz.doikki.videoplayer.exo.ExoMediaSourceHelper
+import com.github.tvbox.osc.player.exo.ExoMediaSourceHelper
 
 
 
@@ -236,10 +236,10 @@ class DetailViewModel : ViewModel() {
                 ),
             )
         }
-        xyz.doikki.videoplayer.player.StartupTiming.begin("detail-enter")
+        com.github.tvbox.osc.player.StartupTiming.begin("detail-enter")
         detailJob = viewModelScope.launch {
             try {
-                xyz.doikki.videoplayer.player.StartupTiming.mark(xyz.doikki.videoplayer.player.StartupTiming.Stage.DETAIL_REQ)
+                com.github.tvbox.osc.player.StartupTiming.mark(com.github.tvbox.osc.player.StartupTiming.Stage.DETAIL_REQ)
                 android.util.Log.i("MobileVodClick", "detail-request=start source=$sourceKey id=$vodId")
                 // 详情缓存两层：内存先、磁盘后，普通进详情才读；
                 // 刷新详情/失败重试（forceRefresh）绕过两层强制换新，成功后覆盖两层。
@@ -308,7 +308,7 @@ class DetailViewModel : ViewModel() {
                         }
                     }
                 }
-                xyz.doikki.videoplayer.player.StartupTiming.mark(xyz.doikki.videoplayer.player.StartupTiming.Stage.DETAIL_RESP)
+                com.github.tvbox.osc.player.StartupTiming.mark(com.github.tvbox.osc.player.StartupTiming.Stage.DETAIL_RESP)
                 if (requestId != detailRequestId) return@launch
                 android.util.Log.i("MobileVodClick", "detail-request=result source=$sourceKey id=$vodId hasVideo=${video != null}")
                 if (video == null) {
@@ -627,7 +627,7 @@ class DetailViewModel : ViewModel() {
     ): ResolveOutcome {
         val createHistory = historyFactory
         val source = SourceViewModel().apply { setResolvePushDetails(false) }
-        xyz.doikki.videoplayer.player.StartupTiming.mark(xyz.doikki.videoplayer.player.StartupTiming.Stage.PLAYER_REQ)
+        com.github.tvbox.osc.player.StartupTiming.mark(com.github.tvbox.osc.player.StartupTiming.Stage.PLAYER_REQ)
         val result = withTimeoutOrNull(30_000L) {
             withContext(Dispatchers.IO) {
                 source.getPlay(sourceInfo.sourceKey, playSource.flag, "", episode.url, "")
@@ -698,7 +698,7 @@ class DetailViewModel : ViewModel() {
                 click = result.optString("click"),
             ) else null,
         )
-        xyz.doikki.videoplayer.player.StartupTiming.mark(xyz.doikki.videoplayer.player.StartupTiming.Stage.PARSE_DONE)
+        com.github.tvbox.osc.player.StartupTiming.mark(com.github.tvbox.osc.player.StartupTiming.Stage.PARSE_DONE)
         return ResolveOutcome.Success(
             ResolvedEpisodePayload(
                 sourceIndex = sourceIndex,
@@ -748,7 +748,7 @@ class DetailViewModel : ViewModel() {
         val target = Triple(sourceInfo.sourceKey, playSource.flag, episode.url)
         if (current.resolving && resolvingTarget == target) return
         // 切集/换源重新计时；首次自动播放沿用进详情的计时
-        if (xyz.doikki.videoplayer.player.StartupTiming.hasFirstFrame()) xyz.doikki.videoplayer.player.StartupTiming.begin("play")
+        if (com.github.tvbox.osc.player.StartupTiming.hasFirstFrame()) com.github.tvbox.osc.player.StartupTiming.begin("play")
 
         val requestId = ++playRequestId
         playJob?.cancel()

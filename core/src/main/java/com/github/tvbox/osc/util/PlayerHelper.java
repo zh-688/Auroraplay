@@ -2,8 +2,7 @@ package com.github.tvbox.osc.util;
 
 import android.app.Activity;
 
-import com.github.tvbox.osc.player.ExoMediaPlayerFactory;
-import com.github.tvbox.osc.player.render.SurfaceRenderViewFactory;
+import com.github.tvbox.osc.player.MyVideoView;
 import com.github.tvbox.osc.player.thirdparty.Kodi;
 import com.github.tvbox.osc.player.thirdparty.MXPlayer;
 import com.github.tvbox.osc.player.thirdparty.ReexPlayer;
@@ -17,16 +16,12 @@ import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import xyz.doikki.videoplayer.player.PlayerFactory;
-import xyz.doikki.videoplayer.player.VideoView;
-import xyz.doikki.videoplayer.render.RenderViewFactory;
-import xyz.doikki.videoplayer.render.TextureRenderViewFactory;
 
 public class PlayerHelper {
-    public static void updateCfg(VideoView videoView, JSONObject playerCfg) {
+    public static void updateCfg(MyVideoView videoView, JSONObject playerCfg) {
         updateCfg(videoView,playerCfg,-1);
     }
-    public static void updateCfg(VideoView videoView, JSONObject playerCfg,int forcePlayerType) {
+    public static void updateCfg(MyVideoView videoView, JSONObject playerCfg,int forcePlayerType) {
         int renderType = Prefs.get(Settings.PLAY_RENDER);
         int scale = Prefs.get(Settings.PLAY_SCALE);
         try {
@@ -36,40 +31,17 @@ public class PlayerHelper {
             LOG.e("PlayerHelper", e);
         }
         com.github.tvbox.osc.security.ExecutionGuard.require("media3");
-        PlayerFactory playerFactory = ExoMediaPlayerFactory.create();
-        RenderViewFactory renderViewFactory = null;
-        switch (renderType) {
-            case 0:
-            default:
-                renderViewFactory = TextureRenderViewFactory.create();
-                break;
-            case 1:
-                renderViewFactory = SurfaceRenderViewFactory.create();
-                break;
-        }
+        // 大工程 2：内核恒 Media3、渲染面由 MyVideoView 按类型直接建，
+        // 不再下发 PlayerFactory/RenderViewFactory 两层工厂。
         if(videoView!=null){
-            videoView.setPlayerFactory(playerFactory);
-            videoView.setRenderViewFactory(renderViewFactory);
+            videoView.setRenderType(renderType);
             videoView.setScreenScaleType(scale);
         }
     }
 
-    public static void updateCfg(VideoView videoView) {
+    public static void updateCfg(MyVideoView videoView) {
         com.github.tvbox.osc.security.ExecutionGuard.require("media3");
-        PlayerFactory playerFactory = ExoMediaPlayerFactory.create();
-        int renderType = Prefs.get(Settings.PLAY_RENDER);
-        RenderViewFactory renderViewFactory = null;
-        switch (renderType) {
-            case 0:
-            default:
-                renderViewFactory = TextureRenderViewFactory.create();
-                break;
-            case 1:
-                renderViewFactory = SurfaceRenderViewFactory.create();
-                break;
-        }
-        videoView.setPlayerFactory(playerFactory);
-        videoView.setRenderViewFactory(renderViewFactory);
+        videoView.setRenderType(Prefs.get(Settings.PLAY_RENDER));
     }
 
 
@@ -175,22 +147,22 @@ public class PlayerHelper {
     public static String getScaleName(int screenScaleType) {
         String scaleText = "默认";
         switch (screenScaleType) {
-            case VideoView.SCREEN_SCALE_DEFAULT:
+            case MyVideoView.SCREEN_SCALE_DEFAULT:
                 scaleText = "默认";
                 break;
-            case VideoView.SCREEN_SCALE_16_9:
+            case MyVideoView.SCREEN_SCALE_16_9:
                 scaleText = "16:9";
                 break;
-            case VideoView.SCREEN_SCALE_4_3:
+            case MyVideoView.SCREEN_SCALE_4_3:
                 scaleText = "4:3";
                 break;
-            case VideoView.SCREEN_SCALE_MATCH_PARENT:
+            case MyVideoView.SCREEN_SCALE_MATCH_PARENT:
                 scaleText = "填充";
                 break;
-            case VideoView.SCREEN_SCALE_ORIGINAL:
+            case MyVideoView.SCREEN_SCALE_ORIGINAL:
                 scaleText = "原始";
                 break;
-            case VideoView.SCREEN_SCALE_CENTER_CROP:
+            case MyVideoView.SCREEN_SCALE_CENTER_CROP:
                 scaleText = "裁剪";
                 break;
         }

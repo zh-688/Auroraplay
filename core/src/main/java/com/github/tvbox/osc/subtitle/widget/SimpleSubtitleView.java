@@ -47,7 +47,7 @@ import com.github.tvbox.osc.subtitle.model.Subtitle;
 
 import java.util.List;
 
-import xyz.doikki.videoplayer.player.AbstractPlayer;
+import androidx.media3.common.Player;
 
 /**
  * @author AveryZhong.
@@ -195,7 +195,7 @@ public class SimpleSubtitleView extends TextView
     }
 
     @Override
-    public void bindToMediaPlayer(AbstractPlayer mediaPlayer) {
+    public void bindToMediaPlayer(Player mediaPlayer) {
         mSubtitleEngine.bindToMediaPlayer(mediaPlayer);
     }
 

@@ -16,7 +16,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import xyz.doikki.videoplayer.player.VideoView
+import com.github.tvbox.osc.player.MyVideoView
 
 /**
  * Exercises the real session listeners and Handler without starting a decoder or resolving a source.
@@ -71,7 +71,7 @@ class LivePlaybackSessionTest {
         assertEquals(1, refreshes.size)
         assertSame(live, refreshes.single())
         assertWaiting()
-        assertEquals(VideoView.STATE_IDLE, session.videoView.currentPlayState)
+        assertEquals(MyVideoView.STATE_IDLE, session.videoView.currentPlayState)
         assertNull("Recovery must wait for a fresh source, not open the expired URL", session.videoView.mediaPlayer)
 
         // A subsequent error in this live recovery must not create an unbounded resolve loop.
@@ -122,7 +122,7 @@ class LivePlaybackSessionTest {
         main {
             session.videoView.onError()
             session.stopForSwitch()
-            assertEquals(VideoView.STATE_IDLE, session.videoView.currentPlayState)
+            assertEquals(MyVideoView.STATE_IDLE, session.videoView.currentPlayState)
         }
 
         // Cross the actual 1500 ms Handler deadline; this checks asynchronous cancellation too.
@@ -149,7 +149,7 @@ class LivePlaybackSessionTest {
         assertNull(pendingField.get(session))
         assertTrue(session.message.isEmpty())
         assertEquals(1, refreshes.size)
-        assertEquals(VideoView.STATE_IDLE, session.videoView.currentPlayState)
+        assertEquals(MyVideoView.STATE_IDLE, session.videoView.currentPlayState)
     }
 
     @Test fun aLiveConnectionEndingRefreshesWithoutAdvancingTheEpisode() = main {

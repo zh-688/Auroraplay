@@ -15,7 +15,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import xyz.doikki.videoplayer.player.VideoView;
 
 /**
  * 弹幕控制入口（逐帧引擎）：加载、解析在后台一次做完（整集，不再分批），交给
@@ -71,7 +70,7 @@ public class FrameDanmuController {
             @Override
             public boolean isPlaying() {
                 return videoView != null && videoView.isPlaying()
-                        && videoView.getCurrentPlayState() != VideoView.STATE_BUFFERING;
+                        && videoView.getCurrentPlayState() != MyVideoView.STATE_BUFFERING;
             }
 
             @Override

@@ -118,7 +118,7 @@ object CachePrefs {
         get() = read(Settings.CACHE_VIDEO_DISK)
         set(value) {
             write(Settings.CACHE_VIDEO_DISK, value)
-            xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.setDiskCacheEnabled(value)
+            com.github.tvbox.osc.player.exo.ExoMediaSourceHelper.setDiskCacheEnabled(value)
         }
 
     var autoMaintain: Boolean
@@ -168,7 +168,7 @@ object CachePrefs {
      */
     fun refreshAfterReset() {
         memory.clear()
-        xyz.doikki.videoplayer.exo.ExoMediaSourceHelper.setDiskCacheEnabled(videoDiskCache)
+        com.github.tvbox.osc.player.exo.ExoMediaSourceHelper.setDiskCacheEnabled(videoDiskCache)
     }
 }
 

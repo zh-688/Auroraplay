@@ -568,7 +568,7 @@ object PlaybackPrefs {
         get() = Prefs.get(Settings.PLAY_RENDER)
         set(value) { Prefs.put(Settings.PLAY_RENDER, value) }
 
-    /** VideoView.SCREEN_SCALE_* */
+    /** MyVideoView.SCREEN_SCALE_* */
     var scale: Int
         get() = Prefs.get(Settings.PLAY_SCALE)
         set(value) { Prefs.put(Settings.PLAY_SCALE, value) }

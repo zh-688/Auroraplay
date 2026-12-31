@@ -31,7 +31,7 @@ import com.github.tvbox.osc.subtitle.model.Subtitle;
 
 import java.util.List;
 
-import xyz.doikki.videoplayer.player.AbstractPlayer;
+import androidx.media3.common.Player;
 
 /**
  * @author AveryZhong.
@@ -83,11 +83,12 @@ public interface SubtitleEngine {
     void destroy();
 
     /**
-     * 绑定AbstractPlayer
+     * 绑定 Media3 Player（大工程 2：不再经 doikki 抽象层转手，
+     * 引擎只读 isPlaying/getCurrentPosition 两个接口方法）。
      *
      * @param mediaPlayer mediaPlayer
      */
-    void bindToMediaPlayer(AbstractPlayer mediaPlayer);
+    void bindToMediaPlayer(Player mediaPlayer);
 
     /**
      * 设置字幕准备完成监接口

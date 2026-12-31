@@ -10,7 +10,7 @@ import androidx.media3.extractor.text.pgs.PgsParser
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
-import xyz.doikki.videoplayer.player.VideoView
+import com.github.tvbox.osc.player.MyVideoView
 
 class MobileSubtitlePortTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -43,7 +43,7 @@ class MobileSubtitlePortTest {
         val cues = parse()[0].cues
         instrumentation.runOnMainSync {
             val view = MobileSubtitleView(instrumentation.targetContext)
-            view.setVideoGeometry(1920, 1080, VideoView.SCREEN_SCALE_DEFAULT)
+            view.setVideoGeometry(1920, 1080, MyVideoView.SCREEN_SCALE_DEFAULT)
             view.setCues(cues)
             fun draw(): Bitmap {
                 val spec = View.MeasureSpec.makeMeasureSpec(384, View.MeasureSpec.EXACTLY)
@@ -59,7 +59,7 @@ class MobileSubtitlePortTest {
             assertEquals(Color.TRANSPARENT, frame.getPixel(112, 50))
             view.clear()
             assertEquals(Color.TRANSPARENT, draw().getPixel(112, 254))
-            view.setVideoGeometry(1920, 1080, VideoView.SCREEN_SCALE_MATCH_PARENT)
+            view.setVideoGeometry(1920, 1080, MyVideoView.SCREEN_SCALE_MATCH_PARENT)
             draw()
             assertEquals(384, view.output.height)
             assertEquals(0, view.output.top)

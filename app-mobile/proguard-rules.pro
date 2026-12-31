@@ -11,7 +11,7 @@
 #     R8 不支持 -optimizations/-optimizationpasses 细粒度开关（写了也被忽略），
 #     控制优化范围只能靠 keep 规则的 allowoptimization 修饰符，见下方分组。
 #   - 已删 -dontobfuscate：内部类（mobile UI/data、player、subtitle、server、
-#     viewmodel、doikki 非 exo 部分及三方库内部类）改短名，dex 体积与方法数受益；
+#     viewmodel、播放器内部类及三方库内部类）改短名，dex 体积与方法数受益；
 #     宿主 API 面（下方一、二、三组）类名 + public/protected 成员保留不改名，
 #     jar/py/js 源的类名/公开方法名/字段名约定不变。代价：内部类崩溃堆栈需
 #     mapping.txt 还原（R8 默认产出，在 app-mobile/build/outputs/mapping/
@@ -168,11 +168,14 @@
     public protected *;
     public protected <init>(...);
 }
--keep,allowshrinking,allowoptimization class xyz.doikki.videoplayer.exo.** {
+# 大工程 2：doikki 已删，exo 助手与 MobileExoPlayer 在自有包；
+# 窄化口径与旧 doikki exo 规则一致（类名+public/protected 保名，
+# 允许收缩优化），防诊断/轨道选择器反射面被改名。
+-keep,allowshrinking,allowoptimization class com.github.tvbox.osc.player.exo.** {
     public protected *;
     <init>(...);
 }
--keep,allowshrinking,allowoptimization class com.github.tvbox.osc.player.Exo** {
+-keep,allowshrinking,allowoptimization class com.github.tvbox.osc.player.MobileExoPlayer {
     public protected *;
     <init>(...);
 }

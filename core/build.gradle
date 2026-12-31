@@ -124,7 +124,18 @@ dependencies {
     // juniversalchardet 已删（体积批）：字幕编码探测改系统 ICU
     // （android.icu.text.CharsetDetector，见 SubtitleLoader.detectEncoding）。
 
-    api project(":player")
+    // 官方 Media3 打包库 1.11.2（大工程 2：原 player 模块声明迁入，
+    // doikki 三层包装删除，MobileExoPlayer/MyVideoView 直用 Media3）。
+    // extractor 已在上方 api 声明；database/decoder 本模块直接用
+    // （ExoMediaSourceHelper/MobileRenderersFactory），同版显式声明；
+    // media3-ui 实际使用者是 app 的 MobileSubtitleView，在 app 声明。
+    // common/container 由传递依赖带入（无直接 import 的不单列，
+    // SubtitleEngine 引用的 common.Player 经 extractor/exoplayer 到达）。
+    ['media3-exoplayer', 'media3-exoplayer-dash', 'media3-exoplayer-hls',
+     'media3-datasource', 'media3-datasource-okhttp',
+     'media3-database', 'media3-decoder'].each { module ->
+        media3Api "androidx.media3:${module}:1.11.2"
+    }
     api project(":quickjs")
     universalImplementation project(":pyramid")
 }
