@@ -4,7 +4,7 @@ import android.app.Activity;
 import android.app.Application;
 
 import com.github.tvbox.osc.bean.VodInfo;
-import com.github.tvbox.osc.cache.CacheManager;
+import com.github.tvbox.osc.cache.ProgressStore;
 import com.github.tvbox.osc.data.AppDataManager;
 import com.github.tvbox.osc.server.ControlManager;
 import com.github.tvbox.osc.util.AppManager;
@@ -41,7 +41,7 @@ public class App extends Application {
         //初始化数据库
         AppDataManager.init();
         // 后台预载播放进度缓存，起播取进度只读内存，不在主线程查库
-        CacheManager.preloadProgressCache();
+        ProgressStore.preload();
         // Runtimes initialize only when the user invokes their capability.
         onClientCreate();
     }

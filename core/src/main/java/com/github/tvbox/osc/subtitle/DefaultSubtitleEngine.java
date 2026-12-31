@@ -33,11 +33,9 @@ import android.text.TextUtils;
 import android.util.Log;
 
 import com.github.tvbox.osc.base.App;
-import com.github.tvbox.osc.cache.CacheManager;
 import com.github.tvbox.osc.subtitle.model.Subtitle;
 import com.github.tvbox.osc.subtitle.model.Time;
 import com.github.tvbox.osc.util.FileUtils;
-import com.github.tvbox.osc.util.MD5;
 import com.github.tvbox.osc.util.SubtitleHelper;
 
 import java.io.File;
@@ -113,14 +111,10 @@ public class DefaultSubtitleEngine implements SubtitleEngine {
                     if (!cacheDir.exists()) {
                         cacheDir.mkdirs();
                     }
+                    // 在线字幕落一份到 zimu 缓存目录（旧版还往 cache 表存路径，
+                    // 但从来没人读，已随 blob 表一起删）。
                     String subtitleFile = subtitleFileCacheDir + subtitleLoadSuccessResult.fileName;
-                    File cacheSubtitleFile = new File(subtitleFile);
-                    boolean writeResult = FileUtils.writeSimple(subtitleLoadSuccessResult.content.getBytes(), cacheSubtitleFile);
-                    if (writeResult && !TextUtils.isEmpty(playSubtitleCacheKey)) {
-                        CacheManager.save(MD5.string2MD5(getPlaySubtitleCacheKey()), subtitleFile);
-                    }
-                } else if (!TextUtils.isEmpty(playSubtitleCacheKey)) {
-                    CacheManager.save(MD5.string2MD5(getPlaySubtitleCacheKey()), path);
+                    FileUtils.writeSimple(subtitleLoadSuccessResult.content.getBytes(), new File(subtitleFile));
                 }
             }
 
@@ -189,15 +183,6 @@ public class DefaultSubtitleEngine implements SubtitleEngine {
             subtitle.end = end;
         }
         mSubtitles = thisSubtitles;
-    }
-
-    private String playSubtitleCacheKey;
-    public void setPlaySubtitleCacheKey(String cacheKey) {
-        playSubtitleCacheKey = cacheKey;
-    }
-
-    public String getPlaySubtitleCacheKey() {
-        return playSubtitleCacheKey;
     }
 
     @Override

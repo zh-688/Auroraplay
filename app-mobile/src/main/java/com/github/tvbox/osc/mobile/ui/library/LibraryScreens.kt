@@ -23,7 +23,7 @@ fun FavoriteScreen(
 }
 
 /**
- * 历史页，读取 Room 的 vodRecord 表（VodRecord.dataJson = VodInfo，带播放进度）。
+ * 历史页，读取 Room 的 vodRecord 表（列化字段，带播放进度）。
  * 横屏、竖屏、平板都走海报墙版式（LibraryWide.kt）。
  */
 @Composable

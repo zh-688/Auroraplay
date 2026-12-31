@@ -8,7 +8,10 @@ import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal val BACKUP_TABLES = listOf("cache", "vodRecord", "vodCollect")
+// schema v3 表清单（存储批 2 同步）：cache blob 表已删，进度改 playProgress。
+// 备份格式 v2 下一批再做；本批旧备份（v1/v2 schema）在 validateDatabase
+// 因 version/identity 不符被明确拒绝，不会半恢复。
+internal val BACKUP_TABLES = listOf("vodRecord", "vodCollect", "playProgress")
 
 internal data class BackupTable(val name: String, val sql: String, val columns: String, val indexes: List<String>)
 internal data class BackupSchema(val version: Int, val identity: String, val tables: List<BackupTable>)
@@ -77,21 +80,6 @@ internal data class ValidatedDatabase(val schema: BackupSchema, val rows: Map<St
 internal fun validateDatabase(
     json: JSONObject, expected: BackupSchema, configReplacements: List<Pair<String, String>> = emptyList(),
 ): ValidatedDatabase {
-    // Version 1 stored no interface for history. Validate its original schema before adding the nullable column.
-    if (expected.version == 2 && json.getInt("version") == 1 && json.getString("identity") == "d1c2780b5424f0e960fe2364f63c86b8") {
-        val oldTables = expected.tables.map { table ->
-            if (table.name != "vodRecord") return@map table
-            val columns = JSONArray(table.columns).apply { remove(length() - 1) }
-            table.copy(
-                sql = "CREATE TABLE `vodRecord` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `vodId` TEXT, `updateTime` INTEGER NOT NULL, `sourceKey` TEXT, `dataJson` TEXT)",
-                columns = columns.toString(),
-                indexes = emptyList(),
-            )
-        }
-        val old = validateDatabase(json, BackupSchema(1, json.getString("identity"), oldTables))
-        val history = old.rows.getValue("vodRecord").map { it.copyOf(it.size + 1) }
-        return ValidatedDatabase(expected, old.rows + ("vodRecord" to history))
-    }
     if (json.getInt("version") != expected.version || json.getString("identity") != expected.identity) {
         throw IOException("备份的数据库版本与当前应用不兼容")
     }
@@ -107,7 +95,7 @@ internal fun validateDatabase(
         ) throw IOException("备份的数据表结构与当前应用不兼容")
         val columns = JSONArray(expectedTable.columns)
         val columnCount = columns.length()
-        val apiColumn = if (expectedTable.name == "vodRecord" && configReplacements.isNotEmpty()) {
+        val apiColumn = if (expectedTable.name != "playProgress" && configReplacements.isNotEmpty()) {
             (0 until columnCount).firstOrNull { columns.getJSONObject(it).getString("name") == "apiUrl" }
         } else null
         val rows = table.getJSONArray("rows")
@@ -158,7 +146,7 @@ internal fun validateDatabase(
 internal fun restoreDatabase(database: SupportSQLiteDatabase, validated: ValidatedDatabase) {
     validated.schema.tables.forEach { table ->
         database.execSQL("DELETE FROM `${table.name}`")
-        database.execSQL("DELETE FROM sqlite_sequence WHERE name=?", arrayOf(table.name))
+        // v3 三表都是复合/文本主键、无 AUTOINCREMENT，sqlite_sequence 可能不存在，不再碰它。
         val rows = validated.rows.getValue(table.name)
         if (rows.isNotEmpty()) {
             val sql = insertSql(table.name, rows.first().size)

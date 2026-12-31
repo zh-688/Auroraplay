@@ -2,45 +2,34 @@ package com.github.tvbox.osc.cache;
 
 import androidx.lifecycle.LiveData;
 import androidx.room.Dao;
-import androidx.room.Delete;
 import androidx.room.Insert;
 import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
 
 import java.util.List;
 
-/**
- * @author pj567
- * @date :2021/1/7
- * @description:
- */
 @Dao
 public interface VodCollectDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /** IGNORE：已收藏时保留原 updateTime，不因重复收藏刷新排序。 */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     long insert(VodCollect record);
 
-    @Query("select * from vodCollect  order by updateTime desc")
-    List<VodCollect> getAll();
+    @Query("SELECT * FROM vodCollect WHERE apiUrl=:apiUrl ORDER BY updateTime DESC")
+    List<VodCollect> getAll(String apiUrl);
 
-    @Query("SELECT * FROM vodCollect ORDER BY updateTime DESC")
-    LiveData<List<VodCollect>> observeAll();
+    @Query("SELECT * FROM vodCollect WHERE apiUrl=:apiUrl ORDER BY updateTime DESC")
+    LiveData<List<VodCollect>> observeAll(String apiUrl);
 
-    @Query("SELECT EXISTS(SELECT 1 FROM vodCollect WHERE sourceKey = :sourceKey AND vodId = :vodId)")
-    LiveData<Boolean> observeSaved(String sourceKey, String vodId);
+    @Query("SELECT EXISTS(SELECT 1 FROM vodCollect WHERE apiUrl=:apiUrl AND sourceKey=:sourceKey AND vodId=:vodId)")
+    LiveData<Boolean> observeSaved(String apiUrl, String sourceKey, String vodId);
 
-    @Query("select * from vodCollect where `id`=:id")
-    VodCollect getVodCollect(int id);
+    @Query("SELECT * FROM vodCollect WHERE apiUrl=:apiUrl AND sourceKey=:sourceKey AND vodId=:vodId")
+    VodCollect getVodCollect(String apiUrl, String sourceKey, String vodId);
 
-    @Query("delete from vodCollect where `id`=:id")
-    void delete(int id);
+    @Query("DELETE FROM vodCollect WHERE apiUrl=:apiUrl AND sourceKey=:sourceKey AND vodId=:vodId")
+    void delete(String apiUrl, String sourceKey, String vodId);
 
-    @Query("select * from vodCollect where `sourceKey`=:sourceKey and `vodId`=:vodId")
-    VodCollect getVodCollect(String sourceKey, String vodId);
-
-    @Delete
-    int delete(VodCollect record);
-    
-    @Query("DELETE FROM vodCollect")
-    void deleteAll();
-
+    /** 只清当前接口的收藏，与历史清空同规则，不动其它接口。 */
+    @Query("DELETE FROM vodCollect WHERE apiUrl=:apiUrl")
+    void deleteAll(String apiUrl);
 }

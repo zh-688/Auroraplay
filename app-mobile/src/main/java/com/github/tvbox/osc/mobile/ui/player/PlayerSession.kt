@@ -28,7 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.github.tvbox.osc.api.DanmakuApi
-import com.github.tvbox.osc.cache.CacheManager
+import com.github.tvbox.osc.cache.ProgressStore
 import com.github.tvbox.osc.mobile.data.ExternalSubtitle
 import com.github.tvbox.osc.mobile.data.PlayRequest
 import com.github.tvbox.osc.mobile.data.PlaybackHistory
@@ -405,7 +405,7 @@ class PlayerSession(context: Context) {
             // save here while play() switches this.request to the next stream.
             val media = mediaRequest ?: return
             if (url != progressKey(media)) return
-            CacheManager.save(url, progress)
+            ProgressStore.save(url, progress)
             history?.save(progress, duration)
             if (duration > 0) onHistoryProgress?.invoke(media, progress.coerceAtLeast(0L), duration)
         }
@@ -414,12 +414,7 @@ class PlayerSession(context: Context) {
             // 设置里关掉「记忆播放进度」：每次从头播，进度照常保存
             if (request?.isLive == true || !PlaybackPrefs.resumeProgress) return 0L
             if (resumePosition > 0) return resumePosition
-            val cache = CacheManager.getCache(url)
-            return when (cache) {
-                is Long -> cache
-                is String -> cache.toLongOrNull() ?: 0L
-                else -> 0L
-            }
+            return ProgressStore.get(url)
         }
     }
 

@@ -158,18 +158,10 @@ public class SimpleSubtitleView extends TextView
         mSubtitleEngine.setSubtitleDelay(mseconds);
     }
 
-    public void setPlaySubtitleCacheKey(String cacheKey) {
-        mSubtitleEngine.setPlaySubtitleCacheKey(cacheKey);
-    }
-
     public void setMergeSameTime(boolean mergeSameTime) {
         if (mSubtitleEngine instanceof DefaultSubtitleEngine) {
             ((DefaultSubtitleEngine) mSubtitleEngine).setMergeSameTime(mergeSameTime);
         }
-    }
-
-    public String getPlaySubtitleCacheKey() {
-        return mSubtitleEngine.getPlaySubtitleCacheKey();
     }
 
     @Override

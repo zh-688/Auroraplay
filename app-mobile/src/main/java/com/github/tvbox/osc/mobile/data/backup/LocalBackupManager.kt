@@ -6,7 +6,7 @@ import android.net.Uri
 import android.os.Environment
 import androidx.annotation.WorkerThread
 import androidx.room.RoomDatabase
-import com.github.tvbox.osc.cache.CacheManager
+import com.github.tvbox.osc.cache.ProgressStore
 import com.github.tvbox.osc.data.AppDataManager
 import com.github.tvbox.osc.mobile.BuildConfig
 import com.github.tvbox.osc.mobile.ui.local.LocalConfigImporter
@@ -39,7 +39,7 @@ data class BackupSummary(
     val createdAt: Long,
     val records: Int,
     val collections: Int,
-    val cacheEntries: Int,
+    val progressEntries: Int,
     val preferences: Int,
     val files: Int,
     val appVersion: String,
@@ -94,7 +94,7 @@ object LocalBackupManager {
     }
 
     internal fun exportToFile(store: BackupStore, archive: File): BackupSummary = guarded("备份失败") {
-        CacheManager.flushWrites()
+        ProgressStore.flushWrites()
         withWorkspace(store.context) { workspace ->
             // SAF reads can block. Complete linked-source snapshots outside the publication lock;
             // COPY packages keep their current cached bytes until explicitly refreshed by the user.
@@ -149,7 +149,7 @@ object LocalBackupManager {
     }
 
     internal fun restoreFile(store: BackupStore, archive: File): BackupSummary = guarded("恢复失败") {
-        CacheManager.flushWrites()
+        ProgressStore.flushWrites()
         withWorkspace(store.context) { workspace ->
             val backup = validate(store, archive, workspace)
             val beforePreferences = snapshotPreferences(store)
@@ -287,7 +287,7 @@ object LocalBackupManager {
             manifestFiles.getJSONObject(it).getString("path").startsWith("sources/")
         }
         return BackupSummary(manifest.getLong("createdAt"), counts.getValue("vodRecord"), counts.getValue("vodCollect"),
-            counts.getValue("cache"), preferences.values.sumOf { it.size }, manifestFiles.length(), manifest.getString("appVersion"),
+            counts.getValue("playProgress"), preferences.values.sumOf { it.size }, manifestFiles.length(), manifest.getString("appVersion"),
             needsAllFilesAccess)
     }
 

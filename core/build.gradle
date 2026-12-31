@@ -100,7 +100,7 @@ dependencies {
     // Room 2.8.5（2026-09-09，2.x 线最新稳定、维护模式）：与现工具链
     // （AGP 9.5.3/Kotlin 2.4.21/compileSdk 37/minSdk 35）兼容，坐标与
     // androidx.room 包名不变，Java 实体/DAO 继续走 annotationProcessor，
-    // 实体与 schema version 2 不动，历史/收藏/缓存原地保留。
+    // 存储批2 已升 schema v3（历史列化/收藏补 apiUrl/进度类型化，整库重置）。
     // 不升 Room3 3.0.3：新坐标 androidx.room3、只生成 Kotlin、强制 KSP、
     // 弃 SupportSQLite，本仓 core 是 Java 实体+AP，迁移面大且无收益。
     api 'androidx.room:room-runtime:2.8.5'

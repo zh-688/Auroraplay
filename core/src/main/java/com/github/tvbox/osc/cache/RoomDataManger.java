@@ -7,59 +7,101 @@ import androidx.annotation.WorkerThread;
 import com.github.tvbox.osc.bean.VodInfo;
 import com.github.tvbox.osc.data.AppDataBase;
 import com.github.tvbox.osc.data.AppDataManager;
-import com.github.tvbox.osc.util.LOG;
-import com.google.gson.ExclusionStrategy;
 import com.github.tvbox.osc.util.HistoryHelper;
-import com.google.gson.FieldAttributes;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.reflect.TypeToken;
-
 import com.github.tvbox.osc.util.Prefs;
-import com.github.tvbox.osc.util.Settings;
 import com.github.tvbox.osc.util.PrefsConfig;
+import com.github.tvbox.osc.util.Settings;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
- * @author pj567
- * @date :2021/1/7
- * @description:
+ * 历史/收藏的存储入口（schema v3：历史列化、收藏带 apiUrl）。
+ *
+ * <p>调用方接口与旧版保持一致，内部不再整包 JSON：VodInfo 标量字段与
+ * VodRecord 列一一映射（seriesFlags/seriesMap 本就不落库）。历史与收藏
+ * 都按 (apiUrl, sourceKey, vodId) 隔离接口，同名站源跨接口不串台。
  */
 public class RoomDataManger {
-    static ExclusionStrategy vodInfoStrategy = new ExclusionStrategy() {
-        @Override
-        public boolean shouldSkipField(FieldAttributes field) {
-            if (field.getDeclaringClass() == VodInfo.class && field.getName().equals("seriesFlags")) {
-                return true;
-            }
-            if (field.getDeclaringClass() == VodInfo.class && field.getName().equals("seriesMap")) {
-                return true;
-            }
-            return false;
-        }
-
-        @Override
-        public boolean shouldSkipClass(Class<?> clazz) {
-            return false;
-        }
-    };
-
-    /** 历史 JSON 共用一份 Gson（线程安全）：checkpoint 每 10 秒写一次，不再每次新建 */
-    private static final Gson VOD_INFO_GSON =
-            new GsonBuilder().addSerializationExclusionStrategy(vodInfoStrategy).create();
-    private static final java.lang.reflect.Type VOD_INFO_TYPE = new TypeToken<VodInfo>() {
-    }.getType();
-
-    private static Gson getVodInfoGson() {
-        return VOD_INFO_GSON;
-    }
 
     public static String currentHistoryApi() {
         return Prefs.get(PrefsConfig.API_URL, "").trim();
     }
+
+    private static String nz(String value) {
+        return value == null ? "" : value;
+    }
+
+    // ---- VodInfo <-> VodRecord 列映射 ----
+
+    static VodRecord toRecord(String apiUrl, String sourceKey, VodInfo info) {
+        VodRecord record = new VodRecord();
+        record.apiUrl = nz(apiUrl);
+        record.sourceKey = nz(sourceKey);
+        record.vodId = nz(info.id);
+        record.updateTime = System.currentTimeMillis();
+        record.name = nz(info.name).trim();
+        record.pic = info.pic;
+        record.note = info.note;
+        record.type = info.type;
+        record.area = info.area;
+        record.lang = info.lang;
+        record.actor = info.actor;
+        record.director = info.director;
+        record.des = info.des;
+        record.state = info.state;
+        record.last = info.last;
+        record.dt = info.dt;
+        record.tid = info.tid;
+        record.year = info.year;
+        record.playFlag = info.playFlag;
+        record.playIndex = info.playIndex;
+        record.playNote = nz(info.playNote);
+        record.watchedEpisodeName = nz(info.watchedEpisodeName);
+        record.watchedEpisodeIndex = info.watchedEpisodeIndex;
+        record.watchedEpisodeCount = info.watchedEpisodeCount;
+        record.playPosition = info.playPosition;
+        record.totalDuration = info.totalDuration;
+        record.playerCfg = nz(info.playerCfg);
+        record.reverseSort = info.reverseSort;
+        return record;
+    }
+
+    /** 历史行还原 VodInfo（seriesFlags/seriesMap 不落库，保持 null 与旧版一致）。 */
+    public static VodInfo toVodInfo(VodRecord record) {
+        VodInfo info = new VodInfo();
+        info.id = record.vodId;
+        info.sourceKey = record.sourceKey;
+        info.name = record.name;
+        info.pic = record.pic;
+        info.note = record.note;
+        info.type = record.type;
+        info.area = record.area;
+        info.lang = record.lang;
+        info.actor = record.actor;
+        info.director = record.director;
+        info.des = record.des;
+        info.state = record.state;
+        info.last = record.last;
+        info.dt = record.dt;
+        info.tid = record.tid;
+        info.year = record.year;
+        info.playFlag = record.playFlag;
+        info.playIndex = record.playIndex;
+        info.playNote = nz(record.playNote);
+        info.watchedEpisodeName = nz(record.watchedEpisodeName);
+        info.watchedEpisodeIndex = record.watchedEpisodeIndex;
+        info.watchedEpisodeCount = record.watchedEpisodeCount;
+        info.playPosition = record.playPosition;
+        info.totalDuration = record.totalDuration;
+        info.playerCfg = nz(record.playerCfg);
+        info.reverseSort = record.reverseSort;
+        return info;
+    }
+
+    // ---- 历史 ----
 
     @WorkerThread
     public static void insertVodRecord(String sourceKey, VodInfo vodInfo) {
@@ -72,30 +114,23 @@ public class RoomDataManger {
     }
 
     /**
-     * @param mergeSameName 同名合并（history_merge 开时全表扫+逐条解析删同名）：
-     *                      只在起播/切集的首写传 true，10 秒 checkpoint 传 false，
-     *                      不再每 10 秒全表扫一遍。
+     * @param mergeSameName 同名合并只在起播/切集的首写传 true，10 秒 checkpoint
+     *                      传 false。列化后合并是一条按 name 列的 DELETE，
+     *                      不再全表逐条解析。
      */
     @WorkerThread
     public static void insertVodRecord(String apiUrl, String sourceKey, VodInfo vodInfo, boolean mergeSameName) {
+        if (vodInfo == null || TextUtils.isEmpty(nz(vodInfo.id).trim())
+                || TextUtils.isEmpty(nz(vodInfo.name).trim())) return;
         AppDataBase database = AppDataManager.get();
-        database.runInTransaction(() -> saveHistory(database.getVodRecordDao(), apiUrl, sourceKey, vodInfo, mergeSameName));
-    }
-
-    private static void saveHistory(VodRecordDao dao, String apiUrl, String sourceKey, VodInfo vodInfo, boolean mergeSameName) {
-        if (mergeSameName && Prefs.get(Settings.HISTORY_MERGE)) {
-            removeSameNameVodRecords(dao, apiUrl, sourceKey, vodInfo);
-        }
-        VodRecord record = dao.getVodRecord(apiUrl, sourceKey, vodInfo.id);
-        if (record == null) {
-            record = new VodRecord();
-            record.apiUrl = apiUrl;
-        }
-        record.sourceKey = sourceKey;
-        record.vodId = vodInfo.id;
-        record.updateTime = System.currentTimeMillis();
-        record.dataJson = getVodInfoGson().toJson(vodInfo);
-        dao.insert(record);
+        database.runInTransaction(() -> {
+            VodRecordDao dao = database.getVodRecordDao();
+            VodRecord record = toRecord(apiUrl, sourceKey, vodInfo);
+            if (mergeSameName && Prefs.get(Settings.HISTORY_MERGE)) {
+                dao.deleteSameName(record.apiUrl, record.name, record.sourceKey, record.vodId);
+            }
+            dao.insert(record);
+        });
     }
 
     @WorkerThread
@@ -105,54 +140,34 @@ public class RoomDataManger {
 
     @WorkerThread
     public static VodInfo getVodInfo(String apiUrl, String sourceKey, String vodId) {
-        VodRecord record = AppDataManager.get().getVodRecordDao().getVodRecord(apiUrl, sourceKey, vodId);
-        try {
-            if (record != null && record.dataJson != null && !TextUtils.isEmpty(record.dataJson)) {
-                VodInfo vodInfo = getVodInfoGson().fromJson(record.dataJson, VOD_INFO_TYPE);
-                if (vodInfo.name == null)
-                    return null;
-                return vodInfo;
-            }
-        } catch (Exception e) {
-            LOG.e("RoomDataManger", e);
-        }
-        return null;
+        VodRecord record = AppDataManager.get().getVodRecordDao()
+                .getVodRecord(nz(apiUrl), nz(sourceKey), nz(vodId));
+        if (record == null || TextUtils.isEmpty(record.name)) return null;
+        return toVodInfo(record);
     }
 
     @WorkerThread
     public static void deleteVodRecord(String sourceKey, VodInfo vodInfo) {
-        AppDataManager.get().getVodRecordDao().delete(currentHistoryApi(), sourceKey, vodInfo.id);
+        AppDataManager.get().getVodRecordDao()
+                .delete(currentHistoryApi(), nz(sourceKey), nz(vodInfo.id));
     }
 
     @WorkerThread
     public static List<VodInfo> getAllVodRecord(int limit) {
         VodRecordDao dao = AppDataManager.get().getVodRecordDao();
         String apiUrl = currentHistoryApi();
-        Integer index = Prefs.get(Settings.HISTORY_NUM);
-        Integer hisNum = HistoryHelper.getHisNum(index);
-        List<VodRecord> recordList = dao.getAll(apiUrl, Integer.MAX_VALUE);
-        List<VodInfo> vodInfoList = new ArrayList<>();
+        int hisNum = HistoryHelper.getHisNum(Prefs.get(Settings.HISTORY_NUM));
         boolean historyMerge = Prefs.get(Settings.HISTORY_MERGE);
-        Set<String> historyNames = historyMerge ? new HashSet<String>() : null;
+        // 合并开时同名去重可能吃掉名额，需要全量再截；关时 SQL 直接限量。
+        int fetch = historyMerge ? Integer.MAX_VALUE : Math.min(limit, hisNum);
+        List<VodRecord> recordList = dao.getAll(apiUrl, fetch);
+        List<VodInfo> vodInfoList = new ArrayList<>();
+        Set<String> historyNames = historyMerge ? new HashSet<>() : null;
         if (recordList != null) {
             for (VodRecord record : recordList) {
-                VodInfo info = null;
-                try {
-                    if (record.dataJson != null && !TextUtils.isEmpty(record.dataJson)) {
-                        info = getVodInfoGson().fromJson(record.dataJson, VOD_INFO_TYPE);
-                        info.sourceKey = record.sourceKey;
-                        if (info.name == null)
-                            info = null;
-                    }
-                } catch (Exception e) {
-                    LOG.e("RoomDataManger", e);
-                }
-                String name = getVodRecordName(info);
-                if (info != null) {
-                    if (!historyMerge || TextUtils.isEmpty(name) || historyNames.add(name)) {
-                        vodInfoList.add(info);
-                    }
-                }
+                if (TextUtils.isEmpty(record.name)) continue;
+                if (historyMerge && !historyNames.add(record.name)) continue;
+                vodInfoList.add(toVodInfo(record));
             }
         }
         if (dao.getCount(apiUrl) > hisNum) {
@@ -162,81 +177,64 @@ public class RoomDataManger {
         return new ArrayList<>(vodInfoList.subList(0, size));
     }
 
-    private static void removeSameNameVodRecords(VodRecordDao dao, String apiUrl, String sourceKey, VodInfo vodInfo) {
-        String name = getVodRecordName(vodInfo);
-        if (TextUtils.isEmpty(name)) return;
-        for (VodRecord record : dao.getAll(apiUrl, Integer.MAX_VALUE)) {
-            if (TextUtils.equals(sourceKey, record.sourceKey) && TextUtils.equals(vodInfo.id, record.vodId)) {
-                continue;
-            }
-            try {
-                VodInfo history = getVodInfoGson().fromJson(record.dataJson, VOD_INFO_TYPE);
-                if (TextUtils.equals(name, getVodRecordName(history))) {
-                    dao.delete(record);
-                }
-            } catch (Exception ignored) {
-            }
-        }
-    }
-
-    private static String getVodRecordName(VodInfo vodInfo) {
-        return vodInfo == null || vodInfo.name == null ? "" : vodInfo.name.trim();
-    }
-
-    @WorkerThread
-    public static void setVodCollect(String sourceKey, VodInfo info, boolean saved) {
-        AppDataManager.get().runInTransaction(() -> {
-            if (saved) insertVodCollect(sourceKey, info);
-            else deleteVodCollect(sourceKey, info);
-        });
-    }
-
-    @WorkerThread
-    public static void insertVodCollect(String sourceKey, VodInfo vodInfo) {
-        VodCollect record = AppDataManager.get().getVodCollectDao().getVodCollect(sourceKey, vodInfo.id);
-        if (record != null) {
-            return;
-        }
-        record = new VodCollect();
-        record.sourceKey = sourceKey;
-        record.vodId = vodInfo.id;
-        record.updateTime = System.currentTimeMillis();
-        record.name = vodInfo.name;
-        record.pic = vodInfo.pic;
-        AppDataManager.get().getVodCollectDao().insert(record);
-    }
-
-    @WorkerThread
-    public static void deleteVodCollect(int id) {
-        AppDataManager.get().getVodCollectDao().delete(id);
-    }
-
-    @WorkerThread
-    public static void deleteVodCollect(String sourceKey, VodInfo vodInfo) {
-        VodCollect record = AppDataManager.get().getVodCollectDao().getVodCollect(sourceKey, vodInfo.id);
-        if (record != null) {
-            AppDataManager.get().getVodCollectDao().delete(record);
-        }
-    }
-    
-    @WorkerThread
-    public static void deleteVodCollectAll() {
-        AppDataManager.get().getVodCollectDao().deleteAll();
-    }
-
     @WorkerThread
     public static void deleteVodRecordAll() {
         AppDataManager.get().getVodRecordDao().deleteAll(currentHistoryApi());
     }
 
+    // ---- 收藏（当前接口作用域，与历史同规则） ----
+
+    @WorkerThread
+    public static void setVodCollect(String sourceKey, VodInfo info, boolean saved) {
+        String apiUrl = currentHistoryApi();
+        AppDataManager.get().runInTransaction(() -> {
+            if (saved) insertVodCollect(apiUrl, sourceKey, info);
+            else deleteVodCollect(apiUrl, sourceKey, info.id);
+        });
+    }
+
+    @WorkerThread
+    public static void insertVodCollect(String sourceKey, VodInfo vodInfo) {
+        insertVodCollect(currentHistoryApi(), sourceKey, vodInfo);
+    }
+
+    @WorkerThread
+    public static void insertVodCollect(String apiUrl, String sourceKey, VodInfo vodInfo) {
+        VodCollect record = new VodCollect();
+        record.apiUrl = nz(apiUrl);
+        record.sourceKey = nz(sourceKey);
+        record.vodId = nz(vodInfo.id);
+        record.updateTime = System.currentTimeMillis();
+        record.name = vodInfo.name;
+        record.pic = vodInfo.pic;
+        // IGNORE：已收藏保留原行与原排序时间
+        AppDataManager.get().getVodCollectDao().insert(record);
+    }
+
+    @WorkerThread
+    public static void deleteVodCollect(String apiUrl, String sourceKey, String vodId) {
+        AppDataManager.get().getVodCollectDao().delete(nz(apiUrl), nz(sourceKey), nz(vodId));
+    }
+
+    @WorkerThread
+    public static void deleteVodCollect(String sourceKey, VodInfo vodInfo) {
+        deleteVodCollect(currentHistoryApi(), sourceKey, vodInfo.id);
+    }
+
+    /** 只清当前接口的收藏（收藏页看到的就是当前接口的）。 */
+    @WorkerThread
+    public static void deleteVodCollectAll() {
+        AppDataManager.get().getVodCollectDao().deleteAll(currentHistoryApi());
+    }
+
     @WorkerThread
     public static boolean isVodCollect(String sourceKey, String vodId) {
-        VodCollect record = AppDataManager.get().getVodCollectDao().getVodCollect(sourceKey, vodId);
-        return record != null;
+        return AppDataManager.get().getVodCollectDao()
+                .getVodCollect(currentHistoryApi(), nz(sourceKey), nz(vodId)) != null;
     }
 
     @WorkerThread
     public static List<VodCollect> getAllVodCollect() {
-        return AppDataManager.get().getVodCollectDao().getAll();
+        return AppDataManager.get().getVodCollectDao().getAll(currentHistoryApi());
     }
 }

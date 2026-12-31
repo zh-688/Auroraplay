@@ -962,7 +962,7 @@ class DetailViewModel : ViewModel() {
         favoriteObserver?.cancel()
         val info = _state.value.info ?: return
         favoriteObserver = viewModelScope.launch {
-            AppDataManager.get().vodCollectDao.observeSaved(info.sourceKey, info.id).asFlow().collect { saved ->
+            AppDataManager.get().vodCollectDao.observeSaved(RoomDataManger.currentHistoryApi(), info.sourceKey, info.id).asFlow().collect { saved ->
                 _state.update { current ->
                     if (current.info?.id == info.id && current.info.sourceKey == info.sourceKey) current.copy(isFavorite = saved) else current
                 }

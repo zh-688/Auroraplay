@@ -24,7 +24,6 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import org.json.JSONObject
 import org.junit.After
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -72,7 +71,7 @@ class LocalBackupManagerTest {
         val exported = LocalBackupManager.exportToFile(store, archive)
         assertEquals(1, exported.records)
         assertEquals(1, exported.collections)
-        assertEquals(1, exported.cacheEntries)
+        assertEquals(1, exported.progressEntries)
         assertEquals(3, exported.files)
         assertEquals(exported, LocalBackupManager.inspectFile(store, archive))
 
@@ -99,7 +98,7 @@ class LocalBackupManagerTest {
         val remote = "https://example.test/config"
         val db = database.openHelper.writableDatabase
         db.execSQL("UPDATE vodRecord SET apiUrl=?", arrayOf("$oldRoot/source.json"))
-        db.execSQL("INSERT INTO vodRecord(vodId,sourceKey,updateTime,apiUrl) VALUES ('original','source',20,?)", arrayOf(remote))
+        db.execSQL("INSERT INTO vodRecord(vodId,sourceKey,updateTime,apiUrl,name) VALUES ('original','source',20,?,'片名')", arrayOf(remote))
         val schema = readBackupSchema(db)
         val validated = validateDatabase(exportDatabase(db, schema), schema, listOf(oldRoot to newRoot))
         database.runInTransaction { restoreDatabase(db, validated) }
@@ -179,8 +178,8 @@ class LocalBackupManagerTest {
         val archive = archive()
         LocalBackupManager.exportToFile(store, archive)
         rewriteArchive(archive) { _, snapshot ->
-            val cache = snapshot.getJSONObject("database").getJSONArray("tables").getJSONObject(0)
-            cache.getJSONArray("rows").getJSONArray(0).put(0, JSONObject().put("type", "null"))
+            val table = snapshot.getJSONObject("database").getJSONArray("tables").getJSONObject(0)
+            table.getJSONArray("rows").getJSONArray(0).put(0, JSONObject().put("type", "null"))
         }
         assertRejectedWithoutChanges(archive)
     }
@@ -262,9 +261,9 @@ class LocalBackupManagerTest {
         val sql = database.openHelper.writableDatabase
         database.runInTransaction {
             BACKUP_TABLES.forEach { sql.execSQL("DELETE FROM `$it`") }
-            sql.execSQL("INSERT INTO cache (`key`,data) VALUES (?,?)", arrayOf<Any>("blob", byteArrayOf(0, id.toByte(), -1)))
-            sql.execSQL("INSERT INTO vodRecord (id,vodId,updateTime,sourceKey,dataJson) VALUES (?,?,?,?,?)", arrayOf<Any>(id, value, 1234L, "source", "{}"))
-            sql.execSQL("INSERT INTO vodCollect (id,vodId,updateTime,sourceKey,name,pic) VALUES (?,?,?,?,?,?)", arrayOf<Any>(id, value, 1234L, "source", value, ""))
+            sql.execSQL("INSERT INTO playProgress (`key`,positionMs,updateTime) VALUES (?,?,?)", arrayOf<Any>("vod-progress:seed", id.toLong(), 1234L))
+            sql.execSQL("INSERT INTO vodRecord (apiUrl,sourceKey,vodId,updateTime,name) VALUES (?,?,?,?,?)", arrayOf<Any>("", "source", value, 1234L, value))
+            sql.execSQL("INSERT INTO vodCollect (apiUrl,sourceKey,vodId,updateTime,name,pic) VALUES (?,?,?,?,?,?)", arrayOf<Any>("", "source", value, 1234L, value, ""))
         }
         preference("settings").edit().putString("name", value).commit()
         mapOf("danmaku_fonts/local.ttf" to value, "wallpaper_cache/local.jpg" to value).forEach { (path, content) ->
@@ -277,7 +276,7 @@ class LocalBackupManagerTest {
         val sql = database.openHelper.writableDatabase
         sql.query("SELECT vodId FROM vodRecord").use { assertTrue(it.moveToFirst()); assertEquals(value, it.getString(0)) }
         sql.query("SELECT name FROM vodCollect").use { assertTrue(it.moveToFirst()); assertEquals(value, it.getString(0)) }
-        sql.query("SELECT data FROM cache WHERE `key`='blob'").use { assertTrue(it.moveToFirst()); assertArrayEquals(byteArrayOf(0, id.toByte(), -1), it.getBlob(0)) }
+        sql.query("SELECT positionMs FROM playProgress WHERE `key`='vod-progress:seed'").use { assertTrue(it.moveToFirst()); assertEquals(id.toLong(), it.getLong(0)) }
         assertEquals(value, preference("settings").getString("name", null))
         assertEquals(value, File(store.filesDir, "wallpaper_cache/local.jpg").readText())
         assertEquals(value, File(store.filesDir, "danmaku_fonts/local.ttf").readText())

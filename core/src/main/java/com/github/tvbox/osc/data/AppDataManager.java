@@ -1,23 +1,27 @@
 package com.github.tvbox.osc.data;
 
-import androidx.annotation.NonNull;
+import android.content.Context;
+
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
-import androidx.room.migration.Migration;
-import androidx.sqlite.db.SupportSQLiteDatabase;
 
 import com.github.tvbox.osc.base.App;
 
-
 /**
- * 类描述:
+ * 本地库单例。文件名与 schema 版本统一：文件名固定 {@code shiguang.db}，
+ * 版本只认 {@link AppDataBase} 的 @Database version（当前 3），不再有
+ * 旧版"文件名 v3 / schema v2"两个版本号对不上的情况。
  *
- * @author pj567
- * @since 2020/5/15
+ * <p><b>重置策略（明示）</b>：不写迁移，升/降级一律 destructive fallback
+ * 整库重建——历史、收藏、播放进度会清空（Aurora 已确认老数据不保，
+ * 2026-12-31）。以后 schema 再变同样整库重置，除非届时明确要保数据
+ * 再补 Migration 并撤掉 fallback。旧文件 koreplay.v3.db 首次打开新库前
+ * 顺手删掉，不留孤儿占空间。
  */
 public class AppDataManager {
-    private static final int DB_FILE_VERSION = 3;
-    private static final String DB_NAME = "koreplay";
+    private static final String DB_NAME = "shiguang.db";
+    /** schema v3 之前的旧库文件名（整库重置后删除）。 */
+    private static final String[] LEGACY_DB_NAMES = {"koreplay.v3.db", "koreplay.db"};
     private static AppDataManager manager;
     private static volatile AppDataBase dbInstance;
 
@@ -34,16 +38,19 @@ public class AppDataManager {
         }
     }
 
-    static final Migration MIGRATION_1_2 = new Migration(1, 2) {
-        @Override
-        public void migrate(@NonNull SupportSQLiteDatabase database) {
-            database.execSQL("ALTER TABLE `vodRecord` ADD COLUMN `apiUrl` TEXT");
-            database.execSQL("CREATE UNIQUE INDEX `index_vodRecord_apiUrl_sourceKey_vodId` ON `vodRecord` (`apiUrl`, `sourceKey`, `vodId`)");
-        }
-    };
-
-    static String dbPath() {
-        return DB_NAME + ".v" + DB_FILE_VERSION + ".db";
+    /** 统一的建库配置（测试也走这里，保证测的就是线上策略）。 */
+    static RoomDatabase.Builder<AppDataBase> builder(Context context, String name) {
+        return Room.databaseBuilder(context, AppDataBase.class, name)
+                // WAL：播放 checkpoint 写历史时不阻塞历史/收藏的读，写也少 fsync。
+                // 本地备份走事务内 JSON 导出/恢复（LocalBackupManager），不复制数据库
+                // 文件，所以 WAL 里未 checkpoint 的数据不会漏备份。
+                .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+                // 明示重置：无迁移路径时整库重建（历史/收藏/进度清空），不崩、不半迁移。
+                .fallbackToDestructiveMigration()
+                .fallbackToDestructiveMigrationOnDowngrade();
+        // 不放行主线程查询：播放进度走 ProgressStore 内存+异步写，
+        // 历史/收藏/详情/备份的同步 DAO 都在 IO 线程，观察流由 Room
+        // 自己的查询线程执行。
     }
 
     public static AppDataBase get() {
@@ -54,30 +61,13 @@ public class AppDataManager {
         AppDataBase local = dbInstance;
         if (local != null) return local;
         synchronized (AppDataManager.class) {
-            if (dbInstance == null)
-                dbInstance = Room.databaseBuilder(App.getInstance(), AppDataBase.class, dbPath())
-                    // WAL：播放 checkpoint 写历史时不阻塞历史/收藏的读，写也少 fsync。
-                    // 本地备份走事务内 JSON 导出/恢复（LocalBackupManager），不复制数据库
-                    // 文件，所以 WAL 里未 checkpoint 的数据不会漏备份。
-                    .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-                    .addMigrations(MIGRATION_1_2)
-                    .addCallback(new RoomDatabase.Callback() {
-                        @Override
-                        public void onCreate(@NonNull SupportSQLiteDatabase db) {
-                            super.onCreate(db);
-//                        LOG.i("数据库第一次创建成功");
-                        }
-
-                        @Override
-                        public void onOpen(@NonNull SupportSQLiteDatabase db) {
-                            super.onOpen(db);
-//                        LOG.i("数据库打开成功");
-                        }
-                        })
-                        // 不放行主线程查询：播放进度走 CacheManager 内存+异步写，
-                        // 历史/收藏/详情/备份的同步 DAO 都在 IO 线程，观察流由 Room
-                        // 自己的查询线程执行。
-                        .build();
+            if (dbInstance == null) {
+                Context context = App.getInstance();
+                if (!context.getDatabasePath(DB_NAME).exists()) {
+                    for (String legacy : LEGACY_DB_NAMES) context.deleteDatabase(legacy);
+                }
+                dbInstance = builder(context, DB_NAME).build();
+            }
             return dbInstance;
         }
     }

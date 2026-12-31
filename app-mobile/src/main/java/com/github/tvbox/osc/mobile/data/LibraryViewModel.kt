@@ -9,8 +9,6 @@ import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
 import com.github.tvbox.osc.cache.VodCollect
 import com.github.tvbox.osc.data.AppDataManager
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,9 +21,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** 收藏条目，对应 VodCollect 表 */
+/** 收藏条目，对应 VodCollect 表（apiUrl 隔离接口，同名站源跨接口不串台） */
 data class FavoriteItem(
-    val rowId: Int,
+    val apiUrl: String,
     val vodId: String,
     val sourceKey: String,
     val name: String,
@@ -89,6 +87,7 @@ data class LibraryUiState(
     val favoritesLoading: Boolean = true,
     val historyLoading: Boolean = true,
     val historyApi: String? = null,
+    val favoritesApi: String? = null,
     val totalWatchedMs: Long = 0L,
     /** 每部剧看了多久：WatchTimeStore.vodKey -> 毫秒 */
     val watchedByVod: Map<String, Long> = emptyMap(),
@@ -105,30 +104,28 @@ class LibraryViewModel : ViewModel() {
     private var historyObserver: Job? = null
     private var historyGeneration = 0
 
-    /**
-     * 历史 JSON 的增量解析缓存。播放 checkpoint 每 10 秒只改一行，Room 却会把整表
-     * 重新发出；未变化的记录直接复用上次的 HistoryItem，只解析真正变了的那条。
-     * VodInfo 在历史页/续播里只读（续播构造时就把需要的字段拷走），复用对象安全。
-     */
-    private data class CachedHistory(val dataJson: String?, val item: HistoryItem)
-    private data class ParsedHistory(val items: List<HistoryItem>, val cache: Map<String, CachedHistory>)
-
-    @Volatile
-    private var historyCache: Map<String, CachedHistory> = emptyMap()
-
     // 不在 init 里预加载：根部一启动就建这个 ViewModel，历史/收藏要等用户真进页面
     // 才订阅 Room，避免冷启动时和首页抢数据库与 JSON 解析。入口页各自调用 load*。
 
-    fun loadFavorites() {
-        // 已有订阅就别重订：重订会让 Room 全量重发一遍。站源名可能后到，单独刷新。
-        if (favoritesObserver?.isActive == true) {
+    fun loadFavorites(apiUrl: String = RoomDataManger.currentHistoryApi()) {
+        // 同接口已有订阅就别重订：重订会让 Room 全量重发一遍。站源名可能后到，单独刷新。
+        // 切了接口必须重订，收藏按接口隔离（旧版无 apiUrl 会串台）。
+        if (_state.value.favoritesApi == apiUrl && favoritesObserver?.isActive == true) {
             refreshSourceNames()
             return
         }
+        favoritesObserver?.cancel()
+        if (_state.value.favoritesApi != apiUrl) {
+            _state.update { it.copy(favoritesApi = apiUrl, favorites = emptyList(), favoritesLoading = true) }
+        }
         favoritesObserver = viewModelScope.launch {
-            AppDataManager.get().vodCollectDao.observeAll().asFlow().map { rows -> rows.map { it.toItem() } }
+            AppDataManager.get().vodCollectDao.observeAll(apiUrl).asFlow().map { rows -> rows.map { it.toItem() } }
                 .distinctUntilChanged()
-                .flowOn(Dispatchers.IO).collect { list -> _state.update { it.copy(favorites = list, favoritesLoading = false) } }
+                .flowOn(Dispatchers.IO).collect { list ->
+                    if (_state.value.favoritesApi == apiUrl) {
+                        _state.update { it.copy(favorites = list, favoritesLoading = false) }
+                    }
+                }
         }
     }
 
@@ -140,7 +137,6 @@ class LibraryViewModel : ViewModel() {
         historyObserver?.cancel()
         val generation = ++historyGeneration
         if (_state.value.historyApi != apiUrl) {
-            historyCache = emptyMap()
             _state.update { it.copy(historyApi = apiUrl, history = emptyList(), historyLoading = true, totalWatchedMs = 0, watchedByVod = emptyMap()) }
         }
         historyObserver = viewModelScope.launch {
@@ -160,35 +156,23 @@ class LibraryViewModel : ViewModel() {
                 }
             }
             AppDataManager.get().vodRecordDao.observeHistory(apiUrl).asFlow().map { records ->
-                val previous = historyCache
-                val nextCache = HashMap<String, CachedHistory>(records.size)
-                val items = records.mapNotNull { record ->
-                    val key = "${record.sourceKey}\u0000${record.vodId}"
-                    val sourceName = ApiConfig.get().getSource(record.sourceKey)?.name
-                    val cached = previous[key]?.takeIf { it.dataJson == record.dataJson }
-                    val item = if (cached != null) {
-                        if (cached.item.updateTime == record.updateTime && cached.item.sourceName == sourceName) {
-                            cached.item
-                        } else {
-                            cached.item.copy(updateTime = record.updateTime, sourceName = sourceName)
-                        }
-                    } else {
-                        val info = parseVodInfo(record.dataJson) ?: return@mapNotNull null
-                        if (info.name.isNullOrBlank()) return@mapNotNull null
-                        info.sourceKey = record.sourceKey
-                        HistoryItem(apiUrl, info, record.updateTime, sourceName)
-                    }
-                    nextCache[key] = CachedHistory(record.dataJson, item)
-                    item
+                // 历史已列化：整表重发也只是字段拷贝，不再逐条解析 JSON，
+                // 旧的增量解析缓存随 dataJson 一起删除。
+                records.mapNotNull { record ->
+                    if (record.name.isNullOrBlank()) return@mapNotNull null
+                    HistoryItem(
+                        apiUrl,
+                        RoomDataManger.toVodInfo(record),
+                        record.updateTime,
+                        ApiConfig.get().getSource(record.sourceKey)?.name,
+                    )
                 }
-                ParsedHistory(items, nextCache)
-            }.flowOn(Dispatchers.IO).collect { parsed ->
-                // 切接口后旧订阅的迟到结果不能覆盖新接口，也不能污染增量缓存
+            }.flowOn(Dispatchers.IO).collect { items ->
+                // 切接口后旧订阅的迟到结果不能覆盖新接口
                 if (generation != historyGeneration) return@collect
-                historyCache = parsed.cache
                 _state.update { state ->
-                    if (!state.historyLoading && state.history == parsed.items) state
-                    else state.copy(history = parsed.items, historyLoading = false)
+                    if (!state.historyLoading && state.history == items) state
+                    else state.copy(history = items, historyLoading = false)
                 }
             }
         }
@@ -196,8 +180,8 @@ class LibraryViewModel : ViewModel() {
 
     /**
      * 历史页离开时停订阅：播放 checkpoint 每 10 秒写一行，不再触发整表
-     * 重发+增量解析。回页由已有 loadHistory 重新订阅（Room 立即发最新一份），
-     * 观看时长 StateFlow 重订也拿到最新值。状态与增量缓存保留，回页不闪空。
+     * 重发。回页由已有 loadHistory 重新订阅（Room 立即发最新一份），
+     * 观看时长 StateFlow 重订也拿到最新值。状态保留，回页不闪空。
      */
     fun pauseHistory() {
         historyObserver?.cancel()
@@ -230,7 +214,7 @@ class LibraryViewModel : ViewModel() {
 
     fun deleteFavorite(item: FavoriteItem) {
         viewModelScope.launch(Dispatchers.IO) {
-            RoomDataManger.deleteVodCollect(item.rowId)
+            RoomDataManger.deleteVodCollect(item.apiUrl, item.sourceKey, item.vodId)
         }
     }
 
@@ -251,18 +235,8 @@ class LibraryViewModel : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) { AppDataManager.get().vodRecordDao.deleteAll(apiUrl) }
     }
 
-    private fun parseVodInfo(json: String?): VodInfo? = runCatching {
-        json?.takeIf { it.isNotBlank() }?.let { GSON.fromJson<VodInfo>(it, VOD_INFO_TYPE) }
-    }.getOrNull()
-
-    private companion object {
-        /** 历史解析共用一份 Gson 与 Type，不随 ViewModel/条目重建 */
-        val GSON = Gson()
-        val VOD_INFO_TYPE: java.lang.reflect.Type = object : TypeToken<VodInfo>() {}.type
-    }
-
     private fun VodCollect.toItem() = FavoriteItem(
-        rowId = id,
+        apiUrl = apiUrl.orEmpty(),
         vodId = vodId.orEmpty(),
         sourceKey = sourceKey.orEmpty(),
         name = name.orEmpty(),

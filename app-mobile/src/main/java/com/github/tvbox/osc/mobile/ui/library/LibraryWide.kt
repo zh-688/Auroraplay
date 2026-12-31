@@ -2061,7 +2061,7 @@ private val HistoryItem.key: String get() = "${vodInfo.sourceKey}:${vodInfo.id}"
 
 /** 每部剧观看时长的账本钥匙，与 WatchTimeStore.vodKey 同式 */
 private val HistoryItem.watchedKey: String get() = "${vodInfo.sourceKey}\u0000${vodInfo.id}"
-private val FavoriteItem.key: String get() = "f:$rowId"
+private val FavoriteItem.key: String get() = "f:$apiUrl\u0000$sourceKey\u0000$vodId"
 private val FavoriteItem.knownSource: String? get() = sourceName?.takeIf { it.isNotBlank() }
 private val FavoriteItem.sourceLabel: String get() = knownSource ?: "未知站源"
 
