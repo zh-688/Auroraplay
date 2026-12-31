@@ -109,7 +109,7 @@ fun CategoryBar(
     Row(
         Modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(AppChip.TouchHeight)
             .background(wallpaperSurface(scheme.background)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -127,12 +127,12 @@ fun CategoryBar(
         Row(
             Modifier
                 .weight(1f)
-                .height(50.dp),
+                .height(AppChip.TouchHeight),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LazyRow(
                 state = listState,
-                modifier = Modifier.weight(1f).height(50.dp),
+                modifier = Modifier.weight(1f).height(AppChip.TouchHeight),
                 contentPadding = PaddingValues(end = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(LocalThemeConfig.current.homeCategorySpacingDp.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -148,7 +148,7 @@ fun CategoryBar(
             }
             Row(
                 Modifier
-                    .height(50.dp)
+                    .height(AppChip.TouchHeight)
                     .padding(start = 4.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -227,7 +227,7 @@ internal fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) 
     )
     // 壁纸白字加轻阴影：浅色区域也清晰；仅白字时加
     val whiteTextShadow = hasWallpaper && (useLightText != selected)
-    // 外层 44dp 只承接触摸，内层 36dp 是看得见的 chip（与筛选 chip 共用 AppChip）
+    // 外层 44dp 只承接触摸，内层 34dp 是看得见的 chip（与筛选 chip 共用 AppChip）
     Box(
         Modifier
             .height(AppChip.TouchHeight)

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -54,7 +53,8 @@ fun CategorySheet(
                     .verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             ) {
-                val spacing = 10.dp
+                // 横向间距 8dp；纵向不另加：格子外层 44dp 触摸高已含上下留白
+                val spacing = 8.dp
                 val columns = ((maxWidth + spacing) / 108.dp).toInt().coerceIn(2, 5)
                 val density = LocalDensity.current
                 val cellWidth = with(density) {
@@ -64,13 +64,14 @@ fun CategorySheet(
                 }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(spacing),
-                    verticalArrangement = Arrangement.spacedBy(spacing),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
                     classes.forEach { item ->
                         CategoryCell(
                             item = item,
                             selected = item.id == selectedTypeId,
                             width = cellWidth,
+                            modifier = Modifier.align(Alignment.CenterVertically),
                             onClick = { close { onPick(item.id) } },
                         )
                     }
@@ -85,32 +86,43 @@ private fun CategoryCell(
     item: CategoryItem,
     selected: Boolean,
     width: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // 与首页分类 chip 同一套：外层至少 44dp 触摸、内层至少 34dp 视觉框；
+    // 长分类名两行时内层随文字长高，不截断成一行
     Box(
-        Modifier
+        modifier
             .width(width)
-            .height(46.dp)
+            .heightIn(min = AppChip.TouchHeight)
             .clip(RoundedCornerShape(AppChip.Radius))
-            .background(if (selected) scheme.primaryContainer else scheme.surface)
-            .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) scheme.primary else scheme.outlineVariant,
-                shape = RoundedCornerShape(AppChip.Radius),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = item.name,
-            fontSize = AppType.Body,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) scheme.primary else scheme.onSurface,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = AppChip.Height)
+                .clip(RoundedCornerShape(AppChip.Radius))
+                .background(if (selected) scheme.primaryContainer else scheme.surface)
+                .border(
+                    width = if (selected) 1.5.dp else 1.dp,
+                    color = if (selected) scheme.primary else scheme.outlineVariant,
+                    shape = RoundedCornerShape(AppChip.Radius),
+                )
+                .padding(horizontal = AppChip.HorizontalPadding, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = item.name,
+                fontSize = AppType.Body,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) scheme.primary else scheme.onSurface,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

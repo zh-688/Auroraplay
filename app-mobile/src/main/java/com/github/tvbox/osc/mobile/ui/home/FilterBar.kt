@@ -92,7 +92,7 @@ fun FilterBar(
     val visibleRows = groups.size.coerceAtMost(maxRows)
 
     Column(modifier.fillMaxWidth().background(wallpaperSurface(scheme.background))) {
-        LazyColumn(Modifier.height((44 * visibleRows).dp)) {
+        LazyColumn(Modifier.height(AppChip.TouchHeight * visibleRows)) {
             // 源站可能返回重复的筛选 key（如 cate_id），key 必须带索引，否则 LazyColumn 直接崩
             itemsIndexed(groups, key = { index, group -> "${group.key}#$index" }) { index, group ->
                 val canExpand = group.options.size > EXPAND_OPTION_THRESHOLD
@@ -114,7 +114,7 @@ fun FilterBar(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(44.dp),
+                        .height(AppChip.TouchHeight),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (group.name.isNotEmpty()) {
@@ -159,7 +159,7 @@ fun FilterBar(
                             }
                         }
                         if (canExpand) {
-                            // 整块 40dp 宽 × 行高 44dp 都可点，28dp 圆钮在行内垂直居中
+                            // 整块 40dp 宽 × 行高（触摸高 44dp）都可点，28dp 圆钮在行内垂直居中
                             Box(
                                 Modifier
                                     .align(Alignment.CenterEnd)
@@ -221,7 +221,7 @@ fun FilterBar(
 }
 
 @Composable
-private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
+internal fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(AppChip.Radius)
     val isLight = scheme.surface.luminance() > 0.5f
@@ -254,7 +254,7 @@ private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
         selected -> scheme.onPrimaryContainer
         else -> scheme.onSurface
     }
-    // 外层 44dp 只承接触摸，内层 36dp 是看得见的 chip（与分类 chip 共用 AppChip）。
+    // 外层 44dp 只承接触摸，内层 34dp 是看得见的 chip（与分类 chip 共用 AppChip）。
     // 内层必须 contentAlignment=Center：原来整块 Box 没设居中（默认左上），
     // 高度被抬到 44dp 后文字就贴顶、下面空一大块。
     Box(
@@ -338,7 +338,8 @@ fun FilterGroupSheet(
                     .verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             ) {
-                val spacing = 10.dp
+                // 横向间距 8dp；纵向不另加：格子外层 44dp 触摸高已含上下留白
+                val spacing = 8.dp
                 val columns = ((maxWidth + spacing) / 108.dp).toInt().coerceIn(2, 5)
                 val density = LocalDensity.current
                 val cellWidth = with(density) {
@@ -348,7 +349,7 @@ fun FilterGroupSheet(
                 }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(spacing),
-                    verticalArrangement = Arrangement.spacedBy(spacing),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
                     group.options.forEach { option ->
                         FilterOptionCell(
@@ -372,29 +373,38 @@ private fun FilterOptionCell(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // 与首页筛选 chip 同一套：外层 44dp 触摸、内层 34dp 视觉框
     Box(
         Modifier
             .width(width)
-            .height(46.dp)
+            .height(AppChip.TouchHeight)
             .clip(RoundedCornerShape(AppChip.Radius))
-            .background(if (selected) scheme.primaryContainer else wallpaperSurface(scheme.surface))
-            .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) scheme.primary else scheme.outlineVariant,
-                shape = RoundedCornerShape(AppChip.Radius),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = option.name,
-            fontSize = AppType.BodySmall,
-            color = if (selected) scheme.primary else scheme.onSurface,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(AppChip.Height)
+                .clip(RoundedCornerShape(AppChip.Radius))
+                .background(if (selected) scheme.primaryContainer else wallpaperSurface(scheme.surface))
+                .border(
+                    width = if (selected) 1.5.dp else 1.dp,
+                    color = if (selected) scheme.primary else scheme.outlineVariant,
+                    shape = RoundedCornerShape(AppChip.Radius),
+                )
+                .padding(horizontal = AppChip.HorizontalPadding),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = option.name,
+                fontSize = AppType.BodySmall,
+                color = if (selected) scheme.primary else scheme.onSurface,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

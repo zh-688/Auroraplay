@@ -5,6 +5,7 @@ import androidx.compose.material.icons.rounded.Source
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+import com.github.tvbox.osc.mobile.ui.theme.AppChip
 
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 
@@ -263,8 +264,8 @@ fun SitePickerDialog(
                         LazyRow(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(36.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                .height(AppChip.TouchHeight),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             item {
                                 TagChip(
@@ -831,28 +832,36 @@ private fun ActiveSiteBadge() {
 @Composable
 private fun TagChip(text: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    // 与首页分类/筛选 chip 同一套：外层 44dp 触摸、内层 34dp 视觉框
     Box(
         Modifier
-            .heightIn(min = 44.dp)
-            .widthIn(max = com.github.tvbox.osc.mobile.ui.theme.AppChip.MaxWidth)
-            .clip(RoundedCornerShape(AppRadius.Md))
-            .background(if (selected) scheme.primaryContainer else scheme.surface)
-            .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) scheme.primary else scheme.outlineVariant,
-                shape = RoundedCornerShape(AppRadius.Md),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .height(AppChip.TouchHeight)
+            .widthIn(max = AppChip.MaxWidth)
+            .clip(RoundedCornerShape(AppChip.Radius))
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            fontSize = AppType.BodySmall,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) scheme.primary else scheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Box(
+            Modifier
+                .height(AppChip.Height)
+                .clip(RoundedCornerShape(AppChip.Radius))
+                .background(if (selected) scheme.primaryContainer else scheme.surface)
+                .border(
+                    width = if (selected) 1.5.dp else 1.dp,
+                    color = if (selected) scheme.primary else scheme.outlineVariant,
+                    shape = RoundedCornerShape(AppChip.Radius),
+                )
+                .padding(horizontal = AppChip.HorizontalPadding),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                fontSize = AppType.BodySmall,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) scheme.primary else scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

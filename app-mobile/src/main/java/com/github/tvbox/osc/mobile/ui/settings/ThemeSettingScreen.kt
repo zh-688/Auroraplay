@@ -114,6 +114,7 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 import com.github.tvbox.osc.mobile.ui.EmptyState
 import com.github.tvbox.osc.mobile.ui.component.AppBadge
 import com.github.tvbox.osc.mobile.ui.home.CategoryChip
+import com.github.tvbox.osc.mobile.ui.home.FilterChip
 import com.github.tvbox.osc.mobile.ui.library.LibraryPill
 import com.github.tvbox.osc.mobile.ui.library.LibraryPillStyle
 import com.github.tvbox.osc.mobile.ui.navigation.NavigationItem
@@ -405,26 +406,26 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false) {
                 )
             }
             DetailTitlePreview(detailTitleSize)
-            SettingsBlock(title = "首页分类项间距", hint = "分类栏选项之间的横向间距；0–32 dp，每步 1 dp，默认 8 dp") {
+            SettingsBlock(title = "首页分类项间距", hint = "分类栏选项之间的横向间距；0–32 dp，每步 1 dp，默认 6 dp") {
                 SettingsStepper(
                     title = "首页分类项间距",
                     value = config.homeCategorySpacingDp,
                     unit = "dp",
                     range = ThemeConfig.ITEM_SPACING_RANGE,
                     onValueChange = { value -> ThemeState.update { it.copy(homeCategorySpacingDp = value) } },
-                    onReset = { ThemeState.update { it.copy(homeCategorySpacingDp = 8) } },
-                    canReset = config.homeCategorySpacingDp != 8,
+                    onReset = { ThemeState.update { it.copy(homeCategorySpacingDp = 6) } },
+                    canReset = config.homeCategorySpacingDp != 6,
                 )
             }
-            SettingsBlock(title = "筛选项间距", hint = "筛选栏每行选项之间的横向间距；0–32 dp，每步 1 dp，默认 8 dp") {
+            SettingsBlock(title = "筛选项间距", hint = "筛选栏每行选项之间的横向间距；0–32 dp，每步 1 dp，默认 6 dp") {
                 SettingsStepper(
                     title = "筛选项间距",
                     value = config.filterItemSpacingDp,
                     unit = "dp",
                     range = ThemeConfig.ITEM_SPACING_RANGE,
                     onValueChange = { value -> ThemeState.update { it.copy(filterItemSpacingDp = value) } },
-                    onReset = { ThemeState.update { it.copy(filterItemSpacingDp = 8) } },
-                    canReset = config.filterItemSpacingDp != 8,
+                    onReset = { ThemeState.update { it.copy(filterItemSpacingDp = 6) } },
+                    canReset = config.filterItemSpacingDp != 6,
                 )
             }
             CategorySpacingPreview(config)
@@ -1185,7 +1186,8 @@ private fun CategorySpacingPreview(config: ThemeConfig) {
     val scheme = MaterialTheme.colorScheme
     val fgSub = wallpaperGlassFg(scheme.onSurfaceVariant)
     FontPreviewBlock("分类间距", "首页 ${config.homeCategorySpacingDp} dp · 筛选 ${config.filterItemSpacingDp} dp") {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 行距与首页一致：两行各 44dp 触摸高直接相接，中间不另加间距
+        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(config.homeCategorySpacingDp.dp)) {
                 listOf("最新发布", "有码", "无码").forEachIndexed { index, chip ->
                     CategoryChip(name = chip, selected = index == 0, onClick = {})
@@ -1196,7 +1198,8 @@ private fun CategorySpacingPreview(config: ThemeConfig) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 listOf("全部", "电影", "剧集").forEachIndexed { index, chip ->
-                    CategoryChip(name = chip, selected = index == 0, onClick = {})
+                    // 筛选行用真 FilterChip（字号比分类小一档），预览不拿分类 chip 冒充
+                    FilterChip(name = chip, selected = index == 0, onClick = {})
                 }
                 Text("筛选", fontSize = AppType.Caption, color = fgSub.copy(alpha = 0.75f), maxLines = 1)
             }
