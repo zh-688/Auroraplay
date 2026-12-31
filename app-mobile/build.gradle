@@ -255,43 +255,15 @@ androidComponents {
     }
 }
 
-// APK 浅路径输出（2026-12-31）：AGP 默认输出 app-mobile/build/outputs/apk/<type>/
-// 层级太深不好找。assemble 成功后把最新 APK 复制一份到项目根 Release/apk/
-// （与紫映同口径），同类旧包清掉只留最新一个；原输出目录不变，
-// 签名/文件名/版本号逻辑不动。复制失败不挡打包（原目录里还有包）。
-def copyApkToRoot = { String buildType, boolean debugBuild ->
-    def srcDir = layout.buildDirectory.dir("outputs/apk/${buildType}").get().asFile
-    def apks = srcDir.listFiles()?.findAll {
-        it.name.startsWith('Shiguang_') && it.name.endsWith('.apk') &&
-                (debugBuild == it.name.contains('-debug'))
-    } ?: []
-    if (apks.isEmpty()) {
-        return
-    }
-    def latest = apks.max { it.lastModified() }
-    def destDir = rootProject.file('Release/apk')
-    destDir.mkdirs()
-    destDir.listFiles()?.findAll {
-        it.name.startsWith('Shiguang_') && it.name.endsWith('.apk') &&
-                (debugBuild == it.name.contains('-debug')) && it.name != latest.name
-    }?.each { it.delete() }
-    project.copy {
-        from latest
-        into destDir
-    }
-    println "APK 已复制到 Release/apk/${latest.name}"
-}
 // assemble 任务由 AGP 在脚本求值后才建，named() 立即查找会报 not found；
 // matching+configureEach 是懒注册，任务真正创建时才挂钩子。
 tasks.matching { it.name == 'assembleRelease' }.configureEach {
     doLast {
-        copyApkToRoot('release', false)
         commitVersionGuards()
     }
 }
 tasks.matching { it.name == 'assembleDebug' }.configureEach {
     doLast {
-        copyApkToRoot('debug', true)
         commitVersionGuards()
     }
 }

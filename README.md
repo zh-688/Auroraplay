@@ -22,8 +22,6 @@
 .\gradlew.bat :app-mobile:assembleRelease
 ```
 
-打包成功后 APK 自动复制到项目根 `Release/apk/`（只留最新一个，Debug 包带 `-debug` 后缀同目录），不用进 `app-mobile/build/outputs/apk/` 深层目录找。
-
 Release 需要根目录 `keystore.properties` 指向签名 keystore（不入库）。
 Debug：`.\gradlew.bat :app-mobile:assembleDebug`（独立包名 `.debug`，可与正式包共存）。
 
