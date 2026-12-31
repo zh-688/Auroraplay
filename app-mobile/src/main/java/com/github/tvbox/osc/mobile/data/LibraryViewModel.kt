@@ -119,7 +119,21 @@ class LibraryViewModel : ViewModel() {
             _state.update { it.copy(favoritesApi = apiUrl, favorites = emptyList(), favoritesLoading = true) }
         }
         favoritesObserver = viewModelScope.launch {
-            AppDataManager.get().vodCollectDao.observeAll(apiUrl).asFlow().map { rows -> rows.map { it.toItem() } }
+            AppDataManager.get().vodCollectDao.observeAll(apiUrl).asFlow().map { rows ->
+                // 历史每次起播/checkpoint 都整行重写，封面地址比收藏的新；
+                // 收藏只在点收藏时写一次，签名地址过期后旧图拉不到。
+                // 同一条在历史里有更新的地址就借用并写回收藏，不必先进详情。
+                val historyPics = AppDataManager.get().vodRecordDao.getAll(apiUrl, Int.MAX_VALUE)
+                    .associate { (it.sourceKey to it.vodId) to it.pic }
+                rows.map { row ->
+                    val fresh = historyPics[row.sourceKey to row.vodId]
+                    if (!fresh.isNullOrBlank() && fresh != row.pic) {
+                        RoomDataManger.refreshVodCollectPic(apiUrl, row.sourceKey, row.vodId, fresh)
+                        row.pic = fresh
+                    }
+                    row.toItem()
+                }
+            }
                 .distinctUntilChanged()
                 .flowOn(Dispatchers.IO).collect { list ->
                     if (_state.value.favoritesApi == apiUrl) {
