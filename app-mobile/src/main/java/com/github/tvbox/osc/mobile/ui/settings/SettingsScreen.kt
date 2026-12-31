@@ -3,7 +3,6 @@ package com.github.tvbox.osc.mobile.ui.settings
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import android.content.Context
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -400,7 +399,7 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     showResetAll = false
                     com.github.tvbox.osc.mobile.data.SettingsReset.resetAll()
-                    Toast.makeText(context, "已恢复全部设置默认", Toast.LENGTH_SHORT).show()
+                    com.github.tvbox.osc.mobile.ui.AppToast.show(context, "已恢复全部设置默认")
                 }) { Text("恢复") }
             },
             dismissButton = { TextButton(onClick = { showResetAll = false }) { Text("取消") } },

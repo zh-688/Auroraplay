@@ -7,6 +7,8 @@
         <item name="android:windowBackground">#F3E7D0</item>
         <item name="android:windowSplashScreenBackground">#F3E7D0</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_icon</item>
+        <!-- 深浅由应用内选择决定（per-app night mode），禁止系统 Force Dark 另行染色 -->
+        <item name="android:forceDarkAllowed">false</item>
         <!-- 卓易通等容器可能按窗口创建时的主题声明决定系统栏区域是否透明；
              运行时手动边到边保持不变；这里补透明声明，并声明关闭系统栏对比度蒙层。 -->
         <item name="android:statusBarColor">#00000000</item>

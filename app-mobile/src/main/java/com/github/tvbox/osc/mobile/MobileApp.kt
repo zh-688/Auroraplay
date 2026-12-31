@@ -9,6 +9,8 @@ import coil3.memoryCacheMaxSizePercentWhileInBackground
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.mobile.bootstrap.RestoreRestartActivity
+import com.github.tvbox.osc.mobile.ui.theme.ThemeState
+import com.github.tvbox.osc.mobile.ui.theme.applyAppNightMode
 import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Settings
 import okio.Path.Companion.toPath
@@ -24,6 +26,12 @@ class MobileApp : App() {
         if (processStart > 0L) {
             Log.i("ColdStart", "app init ${android.os.SystemClock.elapsedRealtime() - processStart} ms")
         }
+    }
+
+    override fun onPreferencesReady() {
+        // 应用内深浅选择同步系统 per-app night mode：开屏/Toast/原生弹窗
+        // 不再跟手机系统深浅走，选浅色全浅色、选深色全深色、跟随系统才跟系统。
+        applyAppNightMode(this, ThemeState.config.value.mode)
     }
 
     override fun onClientCreate() {

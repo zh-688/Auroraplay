@@ -2,6 +2,7 @@ package com.github.tvbox.osc.mobile.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,6 +15,7 @@ import com.github.tvbox.osc.mobile.ui.settings.DisclaimerGate
 import com.github.tvbox.osc.mobile.ui.theme.KoreplayTheme
 import com.github.tvbox.osc.mobile.ui.theme.SystemBarIconApplier
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
+import com.github.tvbox.osc.mobile.ui.theme.applyAppNightMode
 import com.github.tvbox.osc.mobile.ui.theme.isDark
 
 /** 主题外壳：沉浸页声明栈顶优先，无声明跟随深浅模式 */
@@ -22,6 +24,9 @@ fun KoreplayApp(onDecline: () -> Unit = {}) {
     val config by ThemeState.config.collectAsStateWithLifecycle()
     val dark = config.isDark()
     val context = LocalContext.current
+    // 深浅模式一变就同步系统 per-app night mode，开屏下次冷启动即跟随，
+    // Toast/原生弹窗当场跟随；值未变时内部跳过，不触发多余配置变更。
+    LaunchedEffect(config.mode) { applyAppNightMode(context, config.mode) }
     val window = (context as? ComponentActivity)?.window
     val systemBarController = remember(window) {
         window?.let { WindowCompat.getInsetsController(it, it.decorView) }
