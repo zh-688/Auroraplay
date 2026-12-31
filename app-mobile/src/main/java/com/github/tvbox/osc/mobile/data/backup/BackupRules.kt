@@ -59,7 +59,8 @@ internal object BackupRules {
      * 壁纸库设备 ID、本版本不认识的未知键（未来版本新增的键不该被旧备份抹掉），以及
      * 已勾选分类里旧备份没覆盖到的普通设置——新备份逐键显式写全，缺席只可能是旧备份
      * 没写，保留当前值而不是冲回默认（历史与收藏开关全开就是这么来的）。已勾选分类里
-     * 默认 null 的播种键与字幕上移缺席是故意语义，照常清掉走旧键播种；已勾选分类的数据键
+     * 默认 null 的播种键与字幕上移缺席是故意语义，照常清掉走旧键播种；旧备份的边距
+     * 新键（上/下中心、参数上边距）缺席同理清掉、按旧中心距离播种；已勾选分类的数据键
      * 缺席照常清掉（整类替换）。站源临时缓存键（cache_ 与 kp_cache_ 前缀）只在恢复接口与
      * 站源时清掉，没勾那一类就不动它们。
      */
@@ -69,6 +70,15 @@ internal object BackupRules {
         val registry = Settings.byKey()
         val seedingKeys = Settings.all().filter { it.defaultValue == null }.mapTo(HashSet()) { it.key }
         seedingKeys += "mobile_sub_offset_percent"
+        // 边距拆分（第 4 批）：旧备份只有旧单值中心距离、没有上/下中心与参数上边距时，
+        // 新键不保留当前值，清掉后进程重启由 PlaybackPrefs 按旧值播种（几何与旧备份一致）；
+        // 新备份三键齐全照常写入，不受影响。
+        if ("mobile_chrome_center_dp" in backupKeys) {
+            seedingKeys += listOf(
+                "mobile_chrome_top_center_dp", "mobile_chrome_bottom_center_dp",
+                "mobile_chrome_params_top_margin_dp",
+            ).filter { it !in backupKeys }
+        }
         return current.filterKeys { key ->
             val category = keyCategory(key, registry)
             key in PRESERVE_KEYS ||

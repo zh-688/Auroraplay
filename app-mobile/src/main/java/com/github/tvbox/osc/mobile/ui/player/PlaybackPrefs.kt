@@ -95,18 +95,46 @@ object PlaybackPrefs {
         }
     }
 
-    // 全屏播放边距（dp）：上下中心距离是顶部/底部选项文字中心到屏幕上/下边的距离，
-    // 默认 20（旧固定排版约 23）；其余是可见边缘到屏幕边的距离，默认 16。
+    // 全屏播放边距（dp）：上/下中心距离分别是顶部/底部选项文字中心到屏幕上/下边的
+    // 距离，默认各 20（旧固定排版约 23）；其余是可见边缘到屏幕边的距离，默认 16；
+    // 播放参数上边距是全屏上角参数首行到屏幕上边，默认 54（旧锚点）。
     // 状态-backed，设置页滑杆拖动时预览与全屏界面读同一份值、同步移动。
-    private val chromeCenterDpState = mutableStateOf(
-        Settings.CHROME_CENTER_DP.get()
+    //
+    // 旧值迁移（第 4 批）：旧单值「上下中心距离」只作播种——新键没存过时，
+    // 上/下都播旧值、参数上边距播旧值+34（旧锚点），拆分当下几何不变；
+    // 播种后写入新键，之后只认新键。旧键保留登记：旧备份恢复时它先落盘、
+    // 进程重启后在这里重新播种（BackupRules 恢复时不保留新键的当前值）。
+    // 改上中心时顺带把旧键同步成上中心，降级/旧备份口径不至于回到默认。
+    private val legacyCenterDp: Int = Settings.CHROME_CENTER_DP.get()
+
+    private fun seedChromeMargin(setting: Setting<Int>, seeded: Int): Int {
+        if (setting.isSet()) return setting.get()
+        val v = setting.clamp(seeded)
+        setting.put(v)
+        return v
+    }
+
+    private val chromeTopCenterDpState = mutableStateOf(
+        seedChromeMargin(Settings.CHROME_TOP_CENTER_DP, ChromeMargins.seedCenterDp(legacyCenterDp))
     )
-    var chromeCenterDistanceDp: Int
-        get() = chromeCenterDpState.value
+    var chromeTopCenterDistanceDp: Int
+        get() = chromeTopCenterDpState.value
         set(value) {
-            val v = Settings.CHROME_CENTER_DP.clamp(value)
-            chromeCenterDpState.value = v
+            val v = Settings.CHROME_TOP_CENTER_DP.clamp(value)
+            chromeTopCenterDpState.value = v
+            Settings.CHROME_TOP_CENTER_DP.put(v)
             Settings.CHROME_CENTER_DP.put(v)
+        }
+
+    private val chromeBottomCenterDpState = mutableStateOf(
+        seedChromeMargin(Settings.CHROME_BOTTOM_CENTER_DP, ChromeMargins.seedCenterDp(legacyCenterDp))
+    )
+    var chromeBottomCenterDistanceDp: Int
+        get() = chromeBottomCenterDpState.value
+        set(value) {
+            val v = Settings.CHROME_BOTTOM_CENTER_DP.clamp(value)
+            chromeBottomCenterDpState.value = v
+            Settings.CHROME_BOTTOM_CENTER_DP.put(v)
         }
 
     private val chromeTitleMarginDpState = mutableStateOf(
@@ -152,6 +180,31 @@ object PlaybackPrefs {
             chromeParamsMarginDpState.value = v
             Settings.CHROME_PARAMS_MARGIN_DP.put(v)
         }
+
+    private val chromeParamsTopMarginDpState = mutableStateOf(
+        seedChromeMargin(
+            Settings.CHROME_PARAMS_TOP_MARGIN_DP,
+            ChromeMargins.seedParamsTopMarginDp(legacyCenterDp),
+        )
+    )
+    var chromeParamsTopMarginDp: Int
+        get() = chromeParamsTopMarginDpState.value
+        set(value) {
+            val v = Settings.CHROME_PARAMS_TOP_MARGIN_DP.clamp(value)
+            chromeParamsTopMarginDpState.value = v
+            Settings.CHROME_PARAMS_TOP_MARGIN_DP.put(v)
+        }
+
+    /** 边距组一键恢复默认：只回这七项（上/下中心、标题、选项、电池、参数左右、参数上），不碰按钮显隐/顺序/分区。 */
+    fun resetChromeMargins() {
+        chromeTopCenterDistanceDp = Settings.CHROME_TOP_CENTER_DP.defaultValue
+        chromeBottomCenterDistanceDp = Settings.CHROME_BOTTOM_CENTER_DP.defaultValue
+        chromeTitleMarginDp = Settings.CHROME_TITLE_MARGIN_DP.defaultValue
+        chromeOptionMarginDp = Settings.CHROME_OPTION_MARGIN_DP.defaultValue
+        chromeBatteryMarginDp = Settings.CHROME_BATTERY_MARGIN_DP.defaultValue
+        chromeParamsMarginDp = Settings.CHROME_PARAMS_MARGIN_DP.defaultValue
+        chromeParamsTopMarginDp = Settings.CHROME_PARAMS_TOP_MARGIN_DP.defaultValue
+    }
 
     fun setChromeVisible(button: ChromeButton, visible: Boolean) {
         val next = if (visible) chromeHiddenState.value - button.key else chromeHiddenState.value + button.key
@@ -741,11 +794,13 @@ object PlaybackPrefs {
         backgroundPlayState.value = Settings.BG_PLAY.defaultValue
         chromeHiddenState.value = emptySet()
         chromeTextLabelsState.value = Settings.CHROME_TEXT_LABELS.defaultValue
-        chromeCenterDpState.value = Settings.CHROME_CENTER_DP.defaultValue
+        chromeTopCenterDpState.value = Settings.CHROME_TOP_CENTER_DP.defaultValue
+        chromeBottomCenterDpState.value = Settings.CHROME_BOTTOM_CENTER_DP.defaultValue
         chromeTitleMarginDpState.value = Settings.CHROME_TITLE_MARGIN_DP.defaultValue
         chromeOptionMarginDpState.value = Settings.CHROME_OPTION_MARGIN_DP.defaultValue
         chromeBatteryMarginDpState.value = Settings.CHROME_BATTERY_MARGIN_DP.defaultValue
         chromeParamsMarginDpState.value = Settings.CHROME_PARAMS_MARGIN_DP.defaultValue
+        chromeParamsTopMarginDpState.value = Settings.CHROME_PARAMS_TOP_MARGIN_DP.defaultValue
         chromeOrderState.value = chromeDefaultOrder
         chromeZonesState.value = emptyMap()
         detailChromeHiddenState.value = emptySet()

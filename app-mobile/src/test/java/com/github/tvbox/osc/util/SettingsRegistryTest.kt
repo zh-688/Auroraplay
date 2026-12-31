@@ -77,4 +77,28 @@ class SettingsRegistryTest {
             assertTrue("$group not in resetAll", inResetAll.none { it.group == group })
         }
     }
+
+    @Test
+    fun chromeMarginSplitKeysRegisteredInPlaybackGroup() {
+        // 上/下中心 + 参数上边距进注册表：备份导出、恢复默认、完整性校验自动覆盖；
+        // 旧单值中心距离保留登记，旧备份恢复靠它播种。
+        val byKey = Settings.byKey()
+        for ((key, default) in listOf(
+            "mobile_chrome_center_dp" to 20,
+            "mobile_chrome_top_center_dp" to 20,
+            "mobile_chrome_bottom_center_dp" to 20,
+            "mobile_chrome_params_top_margin_dp" to 54,
+        )) {
+            val setting = byKey[key]
+            assertTrue("$key 已登记", setting != null)
+            assertEquals(Setting.Group.PLAYBACK, setting!!.group)
+            assertEquals(default, setting.defaultValue)
+            assertTrue(setting in Settings.byGroup(Setting.Group.PLAYBACK))
+            assertTrue(setting in Settings.resettable())
+        }
+        assertEquals(12.0, byKey.getValue("mobile_chrome_top_center_dp").min!!, 0.0)
+        assertEquals(36.0, byKey.getValue("mobile_chrome_bottom_center_dp").max!!, 0.0)
+        assertEquals(40.0, byKey.getValue("mobile_chrome_params_top_margin_dp").min!!, 0.0)
+        assertEquals(88.0, byKey.getValue("mobile_chrome_params_top_margin_dp").max!!, 0.0)
+    }
 }

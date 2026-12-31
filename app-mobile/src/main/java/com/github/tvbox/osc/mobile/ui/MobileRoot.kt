@@ -147,51 +147,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
-/** 底部/侧边导航的一项：首页 / 设置。按 [key] 比较，状态保存（rememberSaveable）也按 key。 */
-private class Tab private constructor(
-    val key: String,
-    val label: String,
-    val icon: ImageVector,
-    val activeIcon: ImageVector,
-) {
-    override fun equals(other: Any?) = other is Tab && other.key == key
-    override fun hashCode() = key.hashCode()
-
-    companion object {
-        val Home = Tab("home", "首页", Icons.Outlined.Home, Icons.Rounded.Home)
-        val Settings = Tab("settings", "设置", Icons.Outlined.Settings, Icons.Rounded.Settings)
-        val all: List<Tab> = listOf(Home, Settings)
-    }
-}
-
 private typealias Page = RootPage
-
-/** 设置子页面：进出走「设置页」场景动画（接口配置也从设置进） */
-private val settingsPages = setOf(
-    Page.ApiList, Page.CustomSources, Page.ThemeSetting, Page.NavigationSetting,
-    Page.DanmakuSetting, Page.SubtitleSetting, Page.PlaybackSetting, Page.EpisodeRuleSetting,
-    Page.ChromeButtonSetting, Page.DetailChromeButtonSetting, Page.PlaybackParamsSetting, Page.WallpaperSetting, Page.LibrarySetting,
-    Page.WallpaperLibrary, Page.CacheManage, Page.LogSettings, Page.HomeTopSetting, Page.StartupSetting,
-    Page.LocalBackup,
-)
-
-/**
- * 根部 ViewModel 懒持有（深层优化二批）：此前 MobileRoot 一组合就 viewModel()
- * 建齐详情/接口/搜索/收藏历史/分类链接/文件夹六个 VM，冷启动首帧前白付
- * 构造与 init（接口读 Prefs 线路、搜索读历史与屏蔽源、详情读集数模式等），
- * 多数用户这趟根本不进那些页。改成首次真正取用（点进详情/搜索/收藏…）
- * 才经 ViewModelProvider 建，实例仍存 Activity 的 ViewModelStore，
- * 与页面内 viewModel() 取到的是同一个；[created] 供根部效应/取消路径
- * 只看不建。首页 VM 冷启动就要用，保持直接建。
- */
-private class LazyVm<T : androidx.lifecycle.ViewModel>(
-    owner: androidx.lifecycle.ViewModelStoreOwner,
-    private val clazz: Class<T>,
-) : kotlin.properties.ReadOnlyProperty<Any?, T> {
-    private val delegate = lazy { androidx.lifecycle.ViewModelProvider(owner)[clazz] }
-    val created: Boolean get() = delegate.isInitialized()
-    override fun getValue(thisRef: Any?, property: kotlin.reflect.KProperty<*>): T = delegate.value
-}
 
 @Composable
 fun MobileRoot() {
@@ -383,21 +339,15 @@ fun MobileRoot() {
     // 统一按底栏实际显示顺序比位置：目标在右边 = 向左滑入（forward），
     // 目标在左边 = 向右滑入。顺序跟随用户在底栏设置里排的 order，
     // 没排过的按入口原顺序排在后面，与 SharedNavigationBar 的排序一致。
-    val navOrderPositions = navigationConfig.order.withIndex().associate { it.value to it.index }
-    val navDisplayKeys = navigationItems.distinctBy { it.key }
-        .sortedBy { navOrderPositions[it.key] ?: (navigationConfig.order.size + navigationItems.indexOf(it)) }
-        .map { it.key }
+    val navDisplayKeys = navDisplayKeysOf(navigationItems.map { it.key }, navigationConfig.order)
     fun currentNavKey(): String = when (page) {
         Page.History -> "history"
         Page.Favorite -> "favorites"
         else -> tab.key
     }
     /** 去底栏某个目的地该向哪边滑：true = 目标在右边、向左滑入 */
-    fun navForwardTo(targetKey: String): Boolean {
-        val from = navDisplayKeys.indexOf(currentNavKey())
-        val to = navDisplayKeys.indexOf(targetKey)
-        return if (from >= 0 && to >= 0) to >= from else true
-    }
+    fun navForwardTo(targetKey: String): Boolean =
+        navForwardBetween(navDisplayKeys, currentNavKey(), targetKey)
     LaunchedEffect(configurationReady, navigationItems.map { it.key to it.available }) {
         if (configurationReady && !startupNavigationResolved) {
             startupNavigationResolved = true
@@ -1595,295 +1545,31 @@ fun MobileRoot() {
 
     val prompt = rememberRetained(storagePrompt)
     if (prompt != null) {
-        DialogGlassOverlay {
-            val dialogScheme = MaterialTheme.colorScheme
-            AppAlertDialog(
-                visible = storagePrompt != null,
-                onDismissRequest = {
+        StoragePermissionDialog(
+            prompt = prompt,
+            visible = storagePrompt != null,
+            onDismiss = {
+                storagePrompt = null
+                prompt.onCancelled()
+            },
+            onConfirm = {
+                runCatching {
+                    storageSettingsLauncher.launch(
+                        Intent(
+                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            Uri.parse("package:${context.packageName}"),
+                        ),
+                    )
+                }.recoverCatching {
+                    storageSettingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                }.onFailure {
                     storagePrompt = null
                     prompt.onCancelled()
-                },
-                containerColor = dialogScheme.surface,
-                title = { Text("需要文件访问权限", color = dialogScheme.onSurface) },
-                text = { Text(prompt.message, color = dialogScheme.onSurfaceVariant) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        runCatching {
-                            storageSettingsLauncher.launch(
-                                Intent(
-                                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                    Uri.parse("package:${context.packageName}"),
-                                ),
-                            )
-                        }.recoverCatching {
-                            storageSettingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-                        }.onFailure {
-                            storagePrompt = null
-                            prompt.onCancelled()
-                            AppToast.show(context, "无法打开权限设置页，请在系统设置中开启文件访问权限")
-                        }
-                    }) { Text("去授权") }
-                },
-                dismissButton = {
-                    TextButton(onClick = {
-                        storagePrompt = null
-                        prompt.onCancelled()
-                    }) { Text("取消") }
-                },
-            )
-        }
+                    AppToast.show(context, "无法打开权限设置页，请在系统设置中开启文件访问权限")
+                }
+            },
+        )
     }
 
     com.github.tvbox.osc.mobile.ui.action.ActionDialogHost()
 }
-
-/** 一次「需要所有文件访问权限」的引导：说明为什么、去授权、回来自动继续原操作。 */
-private data class StoragePermissionPrompt(
-    val message: String,
-    val deniedMessage: String,
-    val onGranted: () -> Unit,
-    val onCancelled: () -> Unit = {},
-)
-
-/** 底部导航：悬浮胶囊，图标 + 文字，选中主色 */
-@Composable
-private fun BottomNavBar(
-    hazeState: HazeState,
-    current: Tab,
-    fixedGestureBar: Boolean,
-    onSelect: (Tab) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
-    val themeConfig = com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig.current
-    val shape = com.github.tvbox.osc.mobile.ui.theme.themedShape(AppRadius.Lg)
-    // 壁纸模式下玻璃胶囊配色随文字模式反切
-    val wallpaperState by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state
-        .collectAsStateWithLifecycle()
-    val wallpaperActive = wallpaperState.isActive
-    // 底部导航透明度倍率（界面透明度设置，默认 1 = 原数值）
-    val navScale by com.github.tvbox.osc.mobile.data.UiAlphaPrefs.navScale
-        .collectAsStateWithLifecycle()
-    val barTint = if (wallpaperActive) {
-        if (wallpaperState.useLightText) Color.White.copy(alpha = (0.15f * navScale).coerceIn(0f, 1f))
-        else Color.Black.copy(alpha = (0.21f * navScale).coerceIn(0f, 1f))
-    } else {
-        scheme.surface.copy(alpha = (0.70f * navScale).coerceIn(0f, 1f))
-    }
-    val inactiveTint = if (wallpaperActive) {
-        if (wallpaperState.useLightText) Color.Black.copy(alpha = 0.87f)
-        else Color.White.copy(alpha = 0.7f)
-    } else {
-        scheme.onSurfaceVariant.copy(alpha = 0.6f)
-    }
-
-    GlassSurface(
-        hazeState = hazeState,
-        shape = shape,
-        radius = 25.dp,
-        tint = barTint,
-        modifier = modifier
-            .fillMaxWidth()
-            // 固定悬空：不吃小白条高度，恒距屏幕底 14dp；让开：小白条高度 + 8dp
-            .then(if (fixedGestureBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility))
-            .padding(start = 32.dp, end = 32.dp, bottom = if (fixedGestureBar) NAV_FIXED_BOTTOM_GAP_DP.dp else 8.dp)
-            .height(52.dp)
-            .shadow(
-                elevation = 16.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.12f),
-                spotColor = Color.Black.copy(alpha = 0.2f),
-            ),
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .border(AppStroke, scheme.outlineVariant, shape),
-        ) {
-            val navEntries = visibleTabs()
-            // 选中胶囊指示器滑动（开关在动效与反馈；关=回到只有图标变色的原样）。
-            // 自定义导航有自己的指示器设置，这里只管经典底栏，不双控。
-            if (themeConfig.navIndicatorSlide && navEntries.isNotEmpty()) {
-                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val itemWidth = maxWidth / navEntries.size
-                    val selectedIndex = navEntries.indexOf(current).coerceAtLeast(0)
-                    val capsuleX by androidx.compose.animation.core.animateDpAsState(
-                        itemWidth * selectedIndex + 8.dp,
-                        AppMotion.spec(),
-                        label = "navCapsuleX",
-                    )
-                    Box(
-                        Modifier
-                            .offset(x = capsuleX)
-                            .align(Alignment.CenterStart)
-                            .width((itemWidth - 16.dp).coerceAtLeast(0.dp))
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(AppRadius.Pill))
-                            .background(scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha)),
-                    )
-                }
-            }
-            Row(
-                Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                navEntries.forEach { entry ->
-                    val selected = entry == current
-                    val tint = if (selected) scheme.primary else inactiveTint
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = null,
-                            ) { onSelect(entry) },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (selected) entry.activeIcon else entry.icon,
-                            contentDescription = entry.label,
-                            tint = tint,
-                            modifier = Modifier.size(AppIcon.Md),
-                        )
-                        if (themeConfig.navLabels) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = entry.label,
-                                fontSize = AppType.Caption,
-                                lineHeight = 12.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = tint,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun Color.isLightTone(): Boolean = (red + green + blue) / 3f >= 0.5f
-
-/** 横屏侧边导航宽度（不含左侧安全区） */
-private val NavRailWidth = 76.dp
-
-/** 底栏/侧栏共用的可见 Tab */
-private fun visibleTabs(): List<Tab> = Tab.all
-
-/**
- * 横屏导航：左侧竖向磨砂玻璃胶囊，项目和底栏一致。手机横放高度很矮，
- * 胶囊高度随内容、放不下时可滚动；配色规则沿用底栏。
- */
-@Composable
-private fun SideNavRail(
-    hazeState: HazeState,
-    current: Tab,
-    onSelect: (Tab) -> Unit,
-    modifier: Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val themeConfig = com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig.current
-    val wallpaper by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state.collectAsStateWithLifecycle()
-    val entries = visibleTabs()
-    val shape = com.github.tvbox.osc.mobile.ui.theme.themedShape(AppRadius.Lg)
-    val showLabels = themeConfig.navLabels
-
-    // 选中色/未选中色沿用底栏的壁纸反切规则；选中底色深浅随玻璃明暗
-    val glassLight = if (wallpaper.isActive) wallpaper.useLightText else scheme.background.isLightTone()
-    val accent = scheme.primary
-    val idle = when {
-        wallpaper.isActive -> if (wallpaper.useLightText) Color.Black.copy(alpha = 0.87f) else Color.White.copy(alpha = 0.7f)
-        else -> scheme.onSurfaceVariant.copy(alpha = 0.6f)
-    }
-    val railModifier = modifier
-        .windowInsetsPadding(
-            WindowInsets.displayCutout.union(WindowInsets.navigationBarsIgnoringVisibility).only(WindowInsetsSides.Start),
-        )
-        .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
-        .padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
-        .width(NavRailWidth - 18.dp)
-        .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.2f))
-
-    val items: @Composable () -> Unit = {
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 4.dp, horizontal = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            entries.forEach { entry ->
-                val selected = entry == current
-                val tint = if (selected) accent else idle
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(AppRadius.Md))
-                        .background(if (selected) accent.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) { onSelect(entry) }
-                        .padding(vertical = if (showLabels) 8.dp else 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        imageVector = if (selected) entry.activeIcon else entry.icon,
-                        contentDescription = entry.label,
-                        tint = tint,
-                        modifier = Modifier.size(AppIcon.Md),
-                    )
-                    if (showLabels) {
-                        Text(
-                            text = entry.label,
-                            fontSize = AppType.Caption,
-                            lineHeight = 12.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = tint,
-                            modifier = Modifier.padding(top = 3.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    val navScale by com.github.tvbox.osc.mobile.data.UiAlphaPrefs.navScale
-        .collectAsStateWithLifecycle()
-    val barTint = if (wallpaper.isActive) {
-        if (wallpaper.useLightText) {
-            Color.White.copy(alpha = (0.15f * navScale).coerceIn(0f, 1f))
-        } else {
-            Color.Black.copy(alpha = (0.21f * navScale).coerceIn(0f, 1f))
-        }
-    } else {
-        scheme.surface.copy(alpha = (0.70f * navScale).coerceIn(0f, 1f))
-    }
-    GlassSurface(
-        hazeState = hazeState,
-        shape = shape,
-        radius = 25.dp,
-        tint = barTint,
-        modifier = railModifier,
-    ) {
-        Box(Modifier.border(AppStroke, scheme.outlineVariant, shape)) { items() }
-    }
-}
-
-private fun Context.findActivity(): Activity? {
-    var c: Context? = this
-    while (c is ContextWrapper) {
-        if (c is Activity) return c
-        c = c.baseContext
-    }
-    return null
-}
-
-private fun versionName(context: Context): String = runCatching {
-    context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0)).versionName.orEmpty()
-}.getOrDefault("")

@@ -136,4 +136,42 @@ class BackupCategoryTest {
         assertFalse("cache_站源临时" in kept)
         assertFalse("mobile_detail_chrome_hidden" in kept)
     }
+
+    @Test fun legacyCenterOnlyBackupClearsSplitMarginKeysForSeeding() {
+        val current = mapOf<String, Any>(
+            "mobile_chrome_center_dp" to 28,
+            "mobile_chrome_top_center_dp" to 14,
+            "mobile_chrome_bottom_center_dp" to 15,
+            "mobile_chrome_params_top_margin_dp" to 60,
+            "mobile_chrome_title_margin_dp" to 18,
+        )
+        // 旧备份只有旧单值中心距离：新键清掉、重启后按旧值播种，不保留当前拆分值
+        val kept = BackupRules.preservedPrefs(
+            current, setOf("mobile_chrome_center_dp"), setOf(BackupCategory.SETTINGS),
+        )
+        assertFalse("mobile_chrome_center_dp" in kept)
+        assertFalse("mobile_chrome_top_center_dp" in kept)
+        assertFalse("mobile_chrome_bottom_center_dp" in kept)
+        assertFalse("mobile_chrome_params_top_margin_dp" in kept)
+        // 其它普通设置旧备份没覆盖仍保留现值
+        assertTrue("mobile_chrome_title_margin_dp" in kept)
+        // 新备份三键齐全：按备份值写，不清、不保留现值
+        val keptNew = BackupRules.preservedPrefs(
+            current,
+            setOf(
+                "mobile_chrome_center_dp", "mobile_chrome_top_center_dp",
+                "mobile_chrome_bottom_center_dp", "mobile_chrome_params_top_margin_dp",
+            ),
+            setOf(BackupCategory.SETTINGS),
+        )
+        assertFalse("mobile_chrome_top_center_dp" in keptNew)
+        assertFalse("mobile_chrome_bottom_center_dp" in keptNew)
+        assertFalse("mobile_chrome_params_top_margin_dp" in keptNew)
+        // 没勾设置类：整类不动，新键保留现值
+        val keptUnselected = BackupRules.preservedPrefs(
+            current, setOf("mobile_chrome_center_dp"), setOf(BackupCategory.APPEARANCE),
+        )
+        assertTrue("mobile_chrome_top_center_dp" in keptUnselected)
+        assertTrue("mobile_chrome_params_top_margin_dp" in keptUnselected)
+    }
 }

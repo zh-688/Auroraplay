@@ -151,9 +151,15 @@ public final class Settings {
     /** 选项按钮显示文字 */
     public static final Setting<Boolean> CHROME_TEXT_LABELS =
             Setting.bool("mobile_chrome_text_labels", false, Setting.Group.PLAYBACK);
-    /** 上下中心距离 dp */
+    /** 上下中心距离 dp（旧单值：只作上/下拆分与参数上边距的迁移播种，保留登记使旧备份可恢复） */
     public static final Setting<Integer> CHROME_CENTER_DP =
             Setting.integer("mobile_chrome_center_dp", 20, 12, 36, Setting.Group.PLAYBACK);
+    /** 上中心距离 dp：顶部选项文字中心到屏幕上边 */
+    public static final Setting<Integer> CHROME_TOP_CENTER_DP =
+            Setting.integer("mobile_chrome_top_center_dp", 20, 12, 36, Setting.Group.PLAYBACK);
+    /** 下中心距离 dp：底部选项文字中心到屏幕下边 */
+    public static final Setting<Integer> CHROME_BOTTOM_CENTER_DP =
+            Setting.integer("mobile_chrome_bottom_center_dp", 20, 12, 36, Setting.Group.PLAYBACK);
     /** 标题边距 dp */
     public static final Setting<Integer> CHROME_TITLE_MARGIN_DP =
             Setting.integer("mobile_chrome_title_margin_dp", 16, 8, 32, Setting.Group.PLAYBACK);
@@ -163,9 +169,12 @@ public final class Settings {
     /** 电池边距 dp */
     public static final Setting<Integer> CHROME_BATTERY_MARGIN_DP =
             Setting.integer("mobile_chrome_battery_margin_dp", 16, 8, 32, Setting.Group.PLAYBACK);
-    /** 播放参数边距 dp */
+    /** 播放参数边距 dp（左/右边距） */
     public static final Setting<Integer> CHROME_PARAMS_MARGIN_DP =
             Setting.integer("mobile_chrome_params_margin_dp", 16, 8, 32, Setting.Group.PLAYBACK);
+    /** 播放参数上边距 dp：全屏上角参数首行到屏幕上边，独立于上中心距离；默认 54 = 旧锚点（中心 20 + 34） */
+    public static final Setting<Integer> CHROME_PARAMS_TOP_MARGIN_DP =
+            Setting.integer("mobile_chrome_params_top_margin_dp", 54, 40, 88, Setting.Group.PLAYBACK);
     /** 详情按钮隐藏集；空=从全屏播种 */
     public static final Setting<String> DETAIL_CHROME_HIDDEN =
             Setting.stringOrNull("mobile_detail_chrome_hidden", Setting.Group.PLAYBACK);
@@ -582,8 +591,10 @@ public final class Settings {
             PLAYER_BG, AUTO_NEXT, RESUME_PROGRESS, REMEMBER_SPEED, AUTO_FULLSCREEN, FULLSCREEN_ORIENTATION,
             CELLULAR_HINT, DOUBLE_TAP, SEEK_STEP, LONG_PRESS_SPEED, GESTURE_SEEK, GESTURE_LEVEL,
             EPISODE_MATCH, PLAY_REPEAT, EPISODE_PANEL_DISPLAY_MODE, CHROME_HIDDEN, CHROME_ORDER,
-            CHROME_ZONES, CHROME_TEXT_LABELS, CHROME_CENTER_DP, CHROME_TITLE_MARGIN_DP,
-            CHROME_OPTION_MARGIN_DP, CHROME_BATTERY_MARGIN_DP, CHROME_PARAMS_MARGIN_DP, DETAIL_CHROME_HIDDEN,
+            CHROME_ZONES, CHROME_TEXT_LABELS, CHROME_CENTER_DP, CHROME_TOP_CENTER_DP,
+            CHROME_BOTTOM_CENTER_DP, CHROME_TITLE_MARGIN_DP,
+            CHROME_OPTION_MARGIN_DP, CHROME_BATTERY_MARGIN_DP, CHROME_PARAMS_MARGIN_DP,
+            CHROME_PARAMS_TOP_MARGIN_DP, DETAIL_CHROME_HIDDEN,
             DETAIL_CHROME_ORDER, DETAIL_PAGE_HIDDEN, DETAIL_PAGE_ORDER, PARAMS_OSD_ON,
             PARAMS_OSD_SHOWN_LEGACY, PARAMS_OSD_ORDER_LEGACY, PARAMS_OSD_POSITION_LEGACY,
             PARAMS_OSD_SHOWN_INLINE, PARAMS_OSD_ORDER_INLINE, PARAMS_OSD_POSITION_INLINE,

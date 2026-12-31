@@ -243,19 +243,29 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
         }
         SettingsGroup(
             title = "边距",
-            footer = "上下中心距离是顶部/底部选项文字中心到屏幕上/下边的距离（标题、电池、" +
-                "进度条随行走，播放参数锚点同步跟随）；其余四项是可见边缘到屏幕边的距离，" +
-                "选项按钮边距管左右两侧与左中/右中竖栏。拖动时顶部预览同步移动，" +
-                "进全屏即按新边距排版；恢复播放设置默认会一并恢复这五项。",
+            footer = "上/下中心距离分别是顶部/底部选项文字中心到屏幕上/下边的距离（标题、电池" +
+                "随顶栏走，进度条随底栏走，下角播放参数随下中心距离跟随）；播放参数上边距" +
+                "单独管上角参数到屏幕上边的距离，不随上中心距离；其余四项是可见边缘到屏幕边的" +
+                "距离，选项按钮边距管左右两侧与左中/右中竖栏。拖动时顶部预览同步移动，" +
+                "进全屏即按新边距排版；恢复播放设置默认会一并恢复这七项。",
         ) {
             SettingsBlock(divider = false) {
                 SettingsSlider(
-                    title = "上下中心距离",
-                    valueLabel = "${PlaybackPrefs.chromeCenterDistanceDp}dp",
-                    value = PlaybackPrefs.chromeCenterDistanceDp.toFloat(),
+                    title = "上中心距离",
+                    valueLabel = "${PlaybackPrefs.chromeTopCenterDistanceDp}dp",
+                    value = PlaybackPrefs.chromeTopCenterDistanceDp.toFloat(),
                     range = 12f..36f,
                     steps = 23,
-                    onValueChange = { PlaybackPrefs.chromeCenterDistanceDp = it.toInt() },
+                    onValueChange = { PlaybackPrefs.chromeTopCenterDistanceDp = it.toInt() },
+                    divider = true,
+                )
+                SettingsSlider(
+                    title = "下中心距离",
+                    valueLabel = "${PlaybackPrefs.chromeBottomCenterDistanceDp}dp",
+                    value = PlaybackPrefs.chromeBottomCenterDistanceDp.toFloat(),
+                    range = 12f..36f,
+                    steps = 23,
+                    onValueChange = { PlaybackPrefs.chromeBottomCenterDistanceDp = it.toInt() },
                     divider = true,
                 )
                 SettingsSlider(
@@ -292,7 +302,29 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                     range = 8f..32f,
                     steps = 23,
                     onValueChange = { PlaybackPrefs.chromeParamsMarginDp = it.toInt() },
+                    divider = true,
                 )
+                SettingsSlider(
+                    title = "播放参数上边距",
+                    valueLabel = "${PlaybackPrefs.chromeParamsTopMarginDp}dp",
+                    value = PlaybackPrefs.chromeParamsTopMarginDp.toFloat(),
+                    range = 40f..88f,
+                    steps = 47,
+                    onValueChange = { PlaybackPrefs.chromeParamsTopMarginDp = it.toInt() },
+                )
+                var showMarginReset by remember { mutableStateOf(false) }
+                SettingsSecondaryButton(
+                    text = "恢复边距默认",
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    onClick = { showMarginReset = true },
+                )
+                SettingsResetConfirm(
+                    visible = showMarginReset,
+                    title = "恢复边距默认",
+                    message = "只恢复上/下中心距离、标题左边距、选项按钮边距、电池右边距、" +
+                        "播放参数边距和播放参数上边距；按钮显隐、顺序和分区不受影响。",
+                    onDismiss = { showMarginReset = false },
+                ) { PlaybackPrefs.resetChromeMargins() }
             }
         }
         PlaybackPrefs.ChromeZone.entries.forEach { zone ->
