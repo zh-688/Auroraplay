@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.util.Log
+import com.github.tvbox.osc.mobile.MainActivityDark
+import com.github.tvbox.osc.mobile.MainActivityLight
+import com.github.tvbox.osc.mobile.MainActivitySystem
 
 /**
  * 把应用内深浅选择同步到系统侧三处，缺一不可：
@@ -28,7 +31,7 @@ import android.util.Log
  *    DONT_KILL_APP 不杀正在运行的进程。切模式后点新图标若叠出第二
  *    实例，MainActivity 单实例守卫拦下。
  *
- * 3. 日志一行：模式、目标值、当前配置 uiMode 深浅位、启用别名，
+ * 3. 日志一行：模式、目标值、当前配置 uiMode 深浅位、启用入口及回读清单，
  *    导出日志即可分清是系统没认 per-app 值还是同步没跑。
  *
  * 卓易通等容器若不支持入口切换或 per-app 设置，分别 runCatching，
@@ -48,7 +51,7 @@ fun applyAppNightMode(context: Context, mode: ThemeMode) {
         context.getSystemService(UiModeManager::class.java)
             ?.setApplicationNightMode(target)
     }.onFailure { Log.w("AppNightMode", "setApplicationNightMode failed", it) }
-    val alias = runCatching { syncLauncherAlias(context, mode) }
+    val entry = runCatching { syncLauncherEntry(context, mode) }
         .onFailure { Log.w("AppNightMode", "launcher entry sync failed", it) }
         .getOrNull()
     val nightBits = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
@@ -56,53 +59,65 @@ fun applyAppNightMode(context: Context, mode: ThemeMode) {
         "AppNightMode",
         "mode=$mode target=$target uiModeNight=" +
             (if (nightBits == Configuration.UI_MODE_NIGHT_YES) "YES" else "NO") +
-            " entry=$alias",
+            " entry=$entry",
     )
 }
 
-/** 三个入口与清单默认启用状态（浅色默认启用，其余默认禁用） */
-private val LAUNCHER_ALIASES = listOf(
-    ThemeMode.LIGHT to (".MainActivityLight" to true),
-    ThemeMode.DARK to (".MainActivityDark" to false),
-    ThemeMode.SYSTEM to (".MainActivitySystem" to false),
+/**
+ * 三个入口的真实类全名与清单默认启用状态（浅色默认启用，其余默认禁用）。
+ *
+ * 类名必须取类本身，不能拿应用包名拼：applicationId 是
+ * com.zh.auroraplay，而入口类在 namespace 包
+ * com.github.tvbox.osc.mobile 下，清单里 ".MainActivityLight" 展开的
+ * 是后者。上一版用 packageName + ".MainActivityLight" 拼出一个清单里
+ * 不存在的组件，setComponentEnabledSetting 每次抛错被 runCatching
+ * 吞掉，入口永远停在默认启用的浅色，开屏恒浅（真机实证）。
+ */
+private val LAUNCHER_ENTRIES = listOf(
+    Triple(ThemeMode.LIGHT, MainActivityLight::class.java.name, true),
+    Triple(ThemeMode.DARK, MainActivityDark::class.java.name, false),
+    Triple(ThemeMode.SYSTEM, MainActivitySystem::class.java.name, false),
 )
 
-/** 只启用与 [mode] 对应的桌面入口，返回启用中的入口短名 */
-private fun syncLauncherAlias(context: Context, mode: ThemeMode): String {
+/** 只启用与 [mode] 对应的桌面入口，返回启用中的入口短名与回读到的启用清单 */
+private fun syncLauncherEntry(context: Context, mode: ThemeMode): String {
     val pm = context.packageManager
     val pkg = context.packageName
-    fun component(suffix: String) = ComponentName(pkg, pkg + suffix)
-    fun isEnabled(suffix: String, manifestDefault: Boolean): Boolean =
-        when (pm.getComponentEnabledSetting(component(suffix))) {
+    fun component(className: String) = ComponentName(pkg, className)
+    fun isEnabled(className: String, manifestDefault: Boolean): Boolean =
+        when (pm.getComponentEnabledSetting(component(className))) {
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
             else -> manifestDefault
         }
-    fun setEnabled(suffix: String, enabled: Boolean) {
+    fun setEnabled(className: String, enabled: Boolean) {
         pm.setComponentEnabledSetting(
-            component(suffix),
+            component(className),
             if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
             PackageManager.DONT_KILL_APP,
         )
     }
-    val (targetSuffix, _) = LAUNCHER_ALIASES.first { it.first == mode }.second
+    val targetClass = LAUNCHER_ENTRIES.first { it.first == mode }.second
     // 先启用目标，再禁用其余：任一时刻桌面上至少有一个入口
-    for ((aliasMode, alias) in LAUNCHER_ALIASES) {
-        if (aliasMode == mode && !isEnabled(alias.first, alias.second)) {
-            setEnabled(alias.first, true)
+    for ((entryMode, className, manifestDefault) in LAUNCHER_ENTRIES) {
+        if (entryMode == mode && !isEnabled(className, manifestDefault)) {
+            setEnabled(className, true)
         }
     }
-    for ((aliasMode, alias) in LAUNCHER_ALIASES) {
-        if (aliasMode != mode && isEnabled(alias.first, alias.second)) {
-            setEnabled(alias.first, false)
+    for ((entryMode, className, manifestDefault) in LAUNCHER_ENTRIES) {
+        if (entryMode != mode && isEnabled(className, manifestDefault)) {
+            setEnabled(className, false)
         }
     }
-    return targetSuffix
+    // 回读一遍写进日志：下次开屏不对时，导出日志即可分清是同步没切过去
+    // 还是切过去了但桌面/起始窗口没认。
+    val enabledNow = LAUNCHER_ENTRIES
+        .filter { (_, className, manifestDefault) -> isEnabled(className, manifestDefault) }
+        .joinToString(",") { it.second.substringAfterLast('.') }
+    return targetClass.substringAfterLast('.') + "(enabled=" + enabledNow + ")"
 }
 
 /** 当前模式对应的桌面入口类全名：通知/回调落点指它，复用正在运行的实例 */
-fun launcherEntryClassName(context: Context): String {
-    val suffix = LAUNCHER_ALIASES.first { it.first == ThemeState.config.value.mode }.second.first
-    return context.packageName + suffix
-}
+fun launcherEntryClassName(context: Context): String =
+    LAUNCHER_ENTRIES.first { it.first == ThemeState.config.value.mode }.second
