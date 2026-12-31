@@ -111,7 +111,7 @@ fun CategoryBar(
             firstLayout = false
             listState.scrollToItem(index)
         } else {
-            centerLazyItem(listState, index, animate = true)
+            centerLazyItem(listState, index, animateRequested = true)
         }
     }
 

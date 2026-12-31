@@ -105,9 +105,9 @@ fun FilterBar(
                     snapshotFlow { rowState.layoutInfo.totalItemsCount }.first { it > 0 }
                     if (rowInit) {
                         rowInit = false
-                        centerLazyItem(rowState, index, animate = false)
+                        centerLazyItem(rowState, index, animateRequested = false)
                     } else {
-                        centerLazyItem(rowState, index, animate = true)
+                        centerLazyItem(rowState, index, animateRequested = true)
                     }
                 }
                 Row(
