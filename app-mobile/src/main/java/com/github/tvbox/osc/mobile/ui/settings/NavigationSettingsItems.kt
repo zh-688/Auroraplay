@@ -591,14 +591,9 @@ private fun IconGrid(pool: List<NavigationItem>, selected: String, onSelect: (St
 
 /** 设置 → 外观与布局 → 主题 → 启动页面（选项与原导航处一致，改动即时落盘） */
 @Composable
-internal fun StartupPagePanel(c: NavigationConfig, items: List<NavigationItem>) {
-    val order = (c.order + items.map { it.key }).distinct()
-    val ordered = items.sortedBy { order.indexOf(it.key) }
-    NavSection("启动页面", subtitle = "指定的页面不可用时回到首页；“跟随原设置”继续使用已有的启动偏好。") {
-        val choices = listOf("" to "跟随原设置", "last" to "上次主页面") +
-            ordered.filter { it.available && it.action == null && it.isVisibleIn(c) }.map {
-                it.key to (c.itemOverrides[it.key]?.label?.takeIf(String::isNotBlank) ?: it.label)
-            }
+internal fun StartupPagePanel(c: NavigationConfig) {
+    NavSection("启动页面", subtitle = "打开应用时先进入哪个主页面。") {
+        val choices = listOf("last" to "上次主页面", "home" to "首页", "settings" to "设置")
         NavChoices("打开应用时进入", choices, c.startupKey, { v -> changeNav { it.copy(startupKey = v) } })
     }
 }

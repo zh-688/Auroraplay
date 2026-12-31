@@ -93,6 +93,40 @@ data class LibraryUiState(
     val watchedByVod: Map<String, Long> = emptyMap(),
 )
 
+/**
+ * 空闲预读结果落状态：null 表示这一边没查/不该覆盖。
+ * 用户已经进过对应页面时以页面订阅为准，预读的旧快照不能盖掉新数据；
+ * 接口已切走时同样不落，避免把旧接口列表塞回当前状态。
+ */
+internal fun LibraryUiState.applyLibraryPreload(
+    apiUrl: String,
+    favorites: List<FavoriteItem>?,
+    history: List<HistoryItem>?,
+    totalWatchedMs: Long,
+    watchedByVod: Map<String, Long>,
+    favoritesLoadStarted: Boolean,
+    historyLoadStarted: Boolean,
+): LibraryUiState {
+    var next = this
+    if (favorites != null && !favoritesLoadStarted &&
+        (next.favoritesApi == null || next.favoritesApi == apiUrl)
+    ) {
+        next = next.copy(favoritesApi = apiUrl, favorites = favorites, favoritesLoading = false)
+    }
+    if (history != null && !historyLoadStarted &&
+        (next.historyApi == null || next.historyApi == apiUrl)
+    ) {
+        next = next.copy(
+            historyApi = apiUrl,
+            history = history,
+            historyLoading = false,
+            totalWatchedMs = totalWatchedMs,
+            watchedByVod = watchedByVod,
+        )
+    }
+    return next
+}
+
 /** 收藏页/历史页的 Room 存储（RoomDataManger + 两个 DAO） */
 class LibraryViewModel : ViewModel() {
 
@@ -102,12 +136,94 @@ class LibraryViewModel : ViewModel() {
 
     private var favoritesObserver: Job? = null
     private var historyObserver: Job? = null
+    private var preloadJob: Job? = null
     private var historyGeneration = 0
+    @Volatile private var favoritesLoadStarted = false
+    @Volatile private var historyLoadStarted = false
 
-    // 不在 init 里预加载：根部一启动就建这个 ViewModel，历史/收藏要等用户真进页面
-    // 才订阅 Room，避免冷启动时和首页抢数据库与 JSON 解析。入口页各自调用 load*。
+    // 不在 init 里预加载：根部首帧后空闲时才一次性预读历史/收藏（见 preloadLibrary），
+    // 不和冷启动抢数据库；进页面后仍走各自的 Room 订阅拿最新数据。
+
+    /**
+     * 首页首帧后空闲预读：一次性查当前接口的历史与收藏表并落状态，
+     * 首次点进历史/收藏时第一帧就是最终空/有状态，顶部工具不再闪。
+     * 只查一次、不常驻订阅：历史离开页面停订阅的优化不变，播放 checkpoint
+     * 不会因为预读在后台整表重发。用户已进过哪边，哪边就不覆盖。
+     */
+    fun preloadLibrary(apiUrl: String = RoomDataManger.currentHistoryApi()) {
+        if (preloadJob?.isActive == true) return
+        if (favoritesLoadStarted && historyLoadStarted) return
+        val generation = historyGeneration
+        preloadJob = viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val needFavorites = !favoritesLoadStarted
+                val needHistory = !historyLoadStarted
+                // 历史行既是历史列表，也是收藏封面借新地址的来源，只查一次。
+                val records = if (needHistory || needFavorites) {
+                    AppDataManager.get().vodRecordDao.getAll(apiUrl, Int.MAX_VALUE).orEmpty()
+                } else emptyList()
+                val favorites = if (needFavorites) {
+                    val rows = AppDataManager.get().vodCollectDao.getAll(apiUrl).orEmpty()
+                    mapFavorites(apiUrl, rows, records)
+                } else null
+                val history = if (needHistory && generation == historyGeneration) {
+                    mapHistory(apiUrl, records)
+                } else null
+                var total = 0L
+                var perVod: Map<String, Long> = emptyMap()
+                if (history != null) {
+                    WatchTimeStore.initialize(App.getInstance())
+                    total = WatchTimeStore.totalWatchedMs(apiUrl).value
+                    perVod = WatchTimeStore.vodWatchedMs(apiUrl).value
+                }
+                _state.update { state ->
+                    state.applyLibraryPreload(
+                        apiUrl = apiUrl,
+                        favorites = favorites,
+                        history = history,
+                        totalWatchedMs = total,
+                        watchedByVod = perVod,
+                        favoritesLoadStarted = favoritesLoadStarted,
+                        historyLoadStarted = historyLoadStarted || generation != historyGeneration,
+                    )
+                }
+            }
+            // 预读失败不报错：进页面时 load* 订阅照常加载，只是回到旧的首次闪。
+        }
+    }
+
+    /** 收藏行映射：历史里有更新的封面地址就借用并写回，签名过期旧图也能显示。 */
+    private fun mapFavorites(
+        apiUrl: String,
+        rows: List<VodCollect>,
+        historyRecords: List<com.github.tvbox.osc.cache.VodRecord>,
+    ): List<FavoriteItem> {
+        val historyPics = historyRecords.associate { (it.sourceKey to it.vodId) to it.pic }
+        return rows.map { row ->
+            val fresh = historyPics[row.sourceKey to row.vodId]
+            if (!fresh.isNullOrBlank() && fresh != row.pic) {
+                RoomDataManger.refreshVodCollectPic(apiUrl, row.sourceKey, row.vodId, fresh)
+                row.pic = fresh
+            }
+            row.toItem()
+        }
+    }
+
+    private fun mapHistory(
+        apiUrl: String,
+        records: List<com.github.tvbox.osc.cache.VodRecord>,
+    ): List<HistoryItem> = records.mapNotNull { record ->
+        if (record.name.isNullOrBlank()) return@mapNotNull null
+        HistoryItem(
+            apiUrl,
+            RoomDataManger.toVodInfo(record),
+            record.updateTime,
+            ApiConfig.get().getSource(record.sourceKey)?.name,
+        )
+    }
 
     fun loadFavorites(apiUrl: String = RoomDataManger.currentHistoryApi()) {
+        favoritesLoadStarted = true
         // 同接口已有订阅就别重订：重订会让 Room 全量重发一遍。站源名可能后到，单独刷新。
         // 切了接口必须重订，收藏按接口隔离（旧版无 apiUrl 会串台）。
         if (_state.value.favoritesApi == apiUrl && favoritesObserver?.isActive == true) {
@@ -120,19 +236,8 @@ class LibraryViewModel : ViewModel() {
         }
         favoritesObserver = viewModelScope.launch {
             AppDataManager.get().vodCollectDao.observeAll(apiUrl).asFlow().map { rows ->
-                // 历史每次起播/checkpoint 都整行重写，封面地址比收藏的新；
-                // 收藏只在点收藏时写一次，签名地址过期后旧图拉不到。
-                // 同一条在历史里有更新的地址就借用并写回收藏，不必先进详情。
-                val historyPics = AppDataManager.get().vodRecordDao.getAll(apiUrl, Int.MAX_VALUE)
-                    .associate { (it.sourceKey to it.vodId) to it.pic }
-                rows.map { row ->
-                    val fresh = historyPics[row.sourceKey to row.vodId]
-                    if (!fresh.isNullOrBlank() && fresh != row.pic) {
-                        RoomDataManger.refreshVodCollectPic(apiUrl, row.sourceKey, row.vodId, fresh)
-                        row.pic = fresh
-                    }
-                    row.toItem()
-                }
+                val records = AppDataManager.get().vodRecordDao.getAll(apiUrl, Int.MAX_VALUE).orEmpty()
+                mapFavorites(apiUrl, rows, records)
             }
                 .distinctUntilChanged()
                 .flowOn(Dispatchers.IO).collect { list ->
@@ -141,9 +246,12 @@ class LibraryViewModel : ViewModel() {
                     }
                 }
         }
+        // 预读落状态时站源列表可能还没到，站源名是空的；进页先补名再等订阅新数据。
+        refreshSourceNames()
     }
 
     fun loadHistory(apiUrl: String = RoomDataManger.currentHistoryApi()) {
+        historyLoadStarted = true
         if (_state.value.historyApi == apiUrl && historyObserver?.isActive == true) {
             refreshSourceNames()
             return
@@ -170,17 +278,8 @@ class LibraryViewModel : ViewModel() {
                 }
             }
             AppDataManager.get().vodRecordDao.observeHistory(apiUrl).asFlow().map { records ->
-                // 历史已列化：整表重发也只是字段拷贝，不再逐条解析 JSON，
-                // 旧的增量解析缓存随 dataJson 一起删除。
-                records.mapNotNull { record ->
-                    if (record.name.isNullOrBlank()) return@mapNotNull null
-                    HistoryItem(
-                        apiUrl,
-                        RoomDataManger.toVodInfo(record),
-                        record.updateTime,
-                        ApiConfig.get().getSource(record.sourceKey)?.name,
-                    )
-                }
+                // 历史已列化：整表重发也只是字段拷贝，不再逐条解析 JSON。
+                mapHistory(apiUrl, records)
             }.flowOn(Dispatchers.IO).collect { items ->
                 // 切接口后旧订阅的迟到结果不能覆盖新接口
                 if (generation != historyGeneration) return@collect
@@ -190,6 +289,7 @@ class LibraryViewModel : ViewModel() {
                 }
             }
         }
+        refreshSourceNames()
     }
 
     /**

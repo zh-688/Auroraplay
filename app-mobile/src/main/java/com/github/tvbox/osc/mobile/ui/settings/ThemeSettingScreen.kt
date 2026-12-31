@@ -146,7 +146,7 @@ private enum class ThemeSection { Hub, Color, Layout, Motion, HomeTop, Startup, 
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, startAtStartup: Boolean = false, navigationItems: List<NavigationItem> = emptyList()) {
+fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, startAtStartup: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -247,9 +247,9 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
                     icon = Icons.Rounded.PlayArrow,
                     iconColor = SettingsTint.Orange,
                     subtitle = when (config.navigation.startupKey) {
-                        "" -> "跟随原设置"
                         "last" -> "上次主页面"
-                        else -> navigationItems.firstOrNull { it.key == config.navigation.startupKey }?.label ?: "指定页面"
+                        "settings" -> "设置"
+                        else -> "首页"
                     },
                     onClick = { section = ThemeSection.Startup },
                     divider = false,
@@ -623,7 +623,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
             title = "启动页面",
             onBack = { section = ThemeSection.Hub },
         ) {
-            StartupPagePanel(config.navigation, navigationItems)
+            StartupPagePanel(config.navigation)
         }
 
         ThemeSection.Dialog -> SettingsPage(

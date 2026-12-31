@@ -98,6 +98,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -142,6 +143,7 @@ import com.github.tvbox.osc.util.PrefsConfig
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
@@ -284,7 +286,22 @@ fun MobileRoot() {
         LazyVm(vmOwner!!, com.github.tvbox.osc.mobile.data.LibraryViewModel::class.java)
     }
     val libraryVm: com.github.tvbox.osc.mobile.data.LibraryViewModel by libraryVmLazy
-    // 历史/收藏不在根部预加载：进对应页面时才订阅 Room，冷启动先把资源留给首页。
+    // 历史/收藏空闲预读：首帧画完后等主线程空闲再一次性查 Room，
+    // 不抢冷启动；首次点进历史/收藏时顶部不再先画工具再换空状态。
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        val queue = android.os.Looper.myQueue()
+        val idle = android.os.MessageQueue.IdleHandler {
+            libraryVm.preloadLibrary()
+            false
+        }
+        queue.addIdleHandler(idle)
+        try {
+            awaitCancellation()
+        } finally {
+            queue.removeIdleHandler(idle)
+        }
+    }
     val vodLinkVmLazy = remember(vmOwner) {
         LazyVm(vmOwner!!, com.github.tvbox.osc.mobile.data.VodLinkCategoryViewModel::class.java)
     }
@@ -1071,7 +1088,6 @@ fun MobileRoot() {
                         navForward = false
                         page = Page.Tabs
                     },
-                    navigationItems = navigationItems,
                 )
             }
 
@@ -1086,7 +1102,6 @@ fun MobileRoot() {
                 com.github.tvbox.osc.mobile.ui.settings.ThemeSettingScreen(
                     onBack = { navForward = false; page = Page.Tabs },
                     startAtHomeTop = true,
-                    navigationItems = navigationItems,
                 )
             }
 
@@ -1095,7 +1110,6 @@ fun MobileRoot() {
                 com.github.tvbox.osc.mobile.ui.settings.ThemeSettingScreen(
                     onBack = { navForward = false; page = Page.Tabs },
                     startAtStartup = true,
-                    navigationItems = navigationItems,
                 )
             }
 

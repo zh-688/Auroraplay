@@ -112,8 +112,8 @@ data class NavigationConfig(
     val hidden: Set<String> = emptySet(),
     val overflow: Set<String> = emptySet(),
     val itemOverrides: Map<String, NavItemOverride> = emptyMap(),
-    /** Empty follows the existing startup choice. "last" restores the last available tab. */
-    val startupKey: String = "",
+    /** 启动页面只剩三选一："last" 上次主页面、"home" 首页、"settings" 设置。 */
+    val startupKey: String = "home",
 )
 
 data class SavedNavigationPreset(val id: String, val name: String, val config: NavigationConfig)
@@ -214,7 +214,9 @@ fun normalizeNavigation(config: NavigationConfig): NavigationConfig {
                 (id to item).takeUnless { item.label.isEmpty() && item.icon.isEmpty() }
             }
         }.distinctBy { it.first }.take(MAX_NAVIGATION_ITEMS).toMap(),
-        startupKey = navigationKey(config.startupKey).orEmpty().let { if (it in hidden) "" else it },
+        // 旧值迁移：空串（原“跟随原设置”，实际一直进首页）和其它已删目的地一律归首页，
+        // 备份/主题导入/预设都走这里，恢复后不会再出现第四个选项。
+        startupKey = navigationKey(config.startupKey).takeIf { it == "last" || it == "home" || it == "settings" } ?: "home",
     )
 }
 

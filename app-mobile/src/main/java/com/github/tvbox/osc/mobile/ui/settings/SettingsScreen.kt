@@ -264,7 +264,7 @@ fun SettingsScreen(
                 SearchEntry("壁纸", "壁纸 背景 模糊 遮罩 不透明度", "外观与布局", onWallpaperSetting),
                 SearchEntry("底部导航栏", "导航 底栏 胶囊 小白条 手势条 玻璃", "外观与布局", onNavigationSetting),
                 SearchEntry("首页快捷入口", "首页 快捷入口 搜索按钮 历史 收藏 自定义站源", "外观与布局 · 主题", onHomeTopSetting),
-                SearchEntry("启动页面", "启动 打开应用 上次页面 首页", "外观与布局 · 主题", onStartupSetting),
+                SearchEntry("启动页面", "启动 打开应用 上次主页面 首页 设置", "外观与布局 · 主题", onStartupSetting),
                 SearchEntry("历史与收藏", "历史 收藏 海报比例", "外观与布局", onLibrarySetting),
                 SearchEntry("本地备份", "备份 导出 导入", "数据与维护", onLocalBackup),
                 SearchEntry("存储与缓存", "存储 缓存 首页秒开 快照 详情缓存 清理", "数据与维护", onCacheManage),

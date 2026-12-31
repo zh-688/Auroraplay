@@ -96,7 +96,7 @@ class NavigationConfigTest {
         assertEquals(setOf("library", "ext:later"), result.hidden)
         // 隐藏与更多互斥，隐藏优先：ext:later 已隐藏，不再同时进更多
         assertEquals(setOf("settings"), result.overflow)
-        assertEquals("", result.startupKey)
+        assertEquals("home", result.startupKey)
     }
 
     @Test fun unknownEnumsAndMalformedOptionalFieldsFallBackWithoutDiscardingValidSettings() {
@@ -246,5 +246,27 @@ class NavigationConfigTest {
         val encoded = NavigationCodec.encodeObject(NavigationConfig(maxVisibleItems = 6))
         assertFalse(encoded.has("maxVisibleItems"))
         assertEquals(6, NavigationCodec.decodeObject(encoded).maxVisibleItems)
+    }
+
+    @Test fun startupPageOnlyKeepsLastHomeSettingsAndMigratesOldValuesToHome() {
+        assertEquals("home", NavigationConfig().startupKey)
+        assertEquals("last", normalizeNavigation(NavigationConfig(startupKey = "last")).startupKey)
+        assertEquals("home", normalizeNavigation(NavigationConfig(startupKey = "home")).startupKey)
+        assertEquals("settings", normalizeNavigation(NavigationConfig(startupKey = "settings")).startupKey)
+        // 旧“跟随原设置”空串实际一直进首页，迁移到首页不改变行为；
+        // 历史/收藏等已删启动目的地同样归首页。
+        for (old in listOf("", "library", "history", "favorites", "ext:later", "invalid/path")) {
+            assertEquals("home", normalizeNavigation(NavigationConfig(startupKey = old)).startupKey)
+        }
+        // 备份/主题/预设共用编解码：旧备份里的空串恢复后也是首页，导出不再写空串。
+        val decoded = NavigationCodec.decodeObject(
+            JsonParser.parseString("""{"startupKey":""}""").asJsonObject,
+        )
+        assertEquals("home", decoded.startupKey)
+        assertEquals("home", NavigationCodec.encodeObject(decoded).get("startupKey").asString)
+        val preset = normalizeNavigationPresets(
+            listOf(SavedNavigationPreset("old", "旧方案", NavigationConfig(startupKey = ""))),
+        )
+        assertEquals("home", preset.single().config.startupKey)
     }
 }
