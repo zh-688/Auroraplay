@@ -30,6 +30,11 @@ class RefreshFeedback internal constructor() {
     internal val anim = Animatable(1f)
     var holding by mutableStateOf(false)
         internal set
+
+    /** 入场脉冲正在播：只有这时网格条目才挂 graphicsLayer 做透明度/位移，
+     *  平时（冷启动首帧、回前台）不挂，少一整屏离屏图层要重画。 */
+    var pulsing by mutableStateOf(false)
+        internal set
     internal var startedAt = 0L
     internal var wasRefreshing = false
 
@@ -54,6 +59,7 @@ fun rememberRefreshFeedback(refreshing: Boolean): RefreshFeedback {
         if (com.github.tvbox.osc.mobile.ui.anim.AppMotion.speedOff) {
             fb.wasRefreshing = false
             fb.holding = false
+            fb.pulsing = false
             fb.anim.snapTo(1f)
             return@LaunchedEffect
         }
@@ -66,8 +72,14 @@ fun rememberRefreshFeedback(refreshing: Boolean): RefreshFeedback {
             if (remain > 0) delay(remain)
             fb.wasRefreshing = false
             fb.holding = false
-            fb.anim.snapTo(0f)
-            fb.anim.animateTo(1f, tween(com.github.tvbox.osc.mobile.ui.anim.AppMotion.scaledMillis(RefreshFeedback.PULSE_MS), easing = LinearEasing))
+            // 先挂图层再把进度打回 0：条目同帧进入入场态，不先闪一帧原样
+            fb.pulsing = true
+            try {
+                fb.anim.snapTo(0f)
+                fb.anim.animateTo(1f, tween(com.github.tvbox.osc.mobile.ui.anim.AppMotion.scaledMillis(RefreshFeedback.PULSE_MS), easing = LinearEasing))
+            } finally {
+                fb.pulsing = false
+            }
         } else {
             fb.holding = false
         }
@@ -75,8 +87,9 @@ fun rememberRefreshFeedback(refreshing: Boolean): RefreshFeedback {
     return fb
 }
 
-/** 原生首页列表读它做刷新入场；没有就不做 */
-val LocalRefreshPulse = androidx.compose.runtime.compositionLocalOf<State<Float>?> { null }
+/** 原生首页列表读它做刷新入场；没有就不做。传整个反馈对象：
+ *  条目先看 pulsing 决定挂不挂图层，进度仍只在绘制阶段读。 */
+val LocalRefreshPulse = androidx.compose.runtime.compositionLocalOf<RefreshFeedback?> { null }
 
 /** 第 [rel] 个可见行的入场：每行晚 45ms，300ms 淡入并上浮 14dp（easeOutCubic）；只在绘制阶段读进度 */
 private fun Modifier.entrance(pulse: State<Float>, rel: () -> Int): Modifier = this.then(

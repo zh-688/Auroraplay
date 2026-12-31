@@ -56,11 +56,32 @@ internal object HomeSnapshotStore {
     private class Prefetch(val apiUrl: String, val result: java.util.concurrent.FutureTask<Snapshot?>)
     @Volatile private var prefetch: Prefetch? = null
 
+    /** 预读真正读完（成功或失败）的接口：takePrefetched 会清掉 prefetch 本身，
+     *  开屏保持条件靠这个标记判断「快照这一步已经定型」，不会误放行。 */
+    @Volatile private var prefetchSettledApiUrl: String? = null
+
     fun prefetchLatest(apiUrl: String) {
         if (apiUrl.isBlank() || prefetch?.apiUrl == apiUrl) return
-        val task = java.util.concurrent.FutureTask { runCatching { latest(apiUrl) }.getOrNull() }
+        val task = java.util.concurrent.FutureTask {
+            try {
+                runCatching { latest(apiUrl) }.getOrNull()
+            } finally {
+                prefetchSettledApiUrl = apiUrl
+            }
+        }
         prefetch = Prefetch(apiUrl, task)
         Thread(task, "home-snapshot-prefetch").apply { priority = Thread.NORM_PRIORITY }.start()
+    }
+
+    /**
+     * 这个接口的快照预读是否已经定型（读完/没预读/预读的是别的接口都算定型，
+     * 只有「正在读这个接口」才未定型）。开屏保持到定型为止：偶发预读慢一拍时，
+     * 用户看到的是开屏 logo 而不是先加载态、再整屏换网格的那一下。
+     */
+    fun prefetchResolved(apiUrl: String): Boolean {
+        if (apiUrl.isBlank() || prefetchSettledApiUrl == apiUrl) return true
+        val p = prefetch ?: return true
+        return p.apiUrl != apiUrl || p.result.isDone
     }
 
     /** 预读已经完成时立刻返回结果（不阻塞）；没完成返回 null，[await] 才会等 */

@@ -282,6 +282,19 @@ fun MobileRoot() {
         }
     }
     val configurationReady by homeVm.configurationReady.collectAsStateWithLifecycle()
+    // 界面时序埋点（默认关）：冷启动记一行当时的壁纸/动效/导航配置，
+    // 复现偶发模糊时能确认是哪套组合触发的
+    val sceneMotionForLog = LocalThemeConfig.current.sceneMotion
+    LaunchedEffect(Unit) {
+        UiTimingLog.log {
+            val wp = com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state.value
+            "rootMount page=$page tab=${tab.key} wallpaperActive=${wp.isActive} " +
+                "wallpaperBlur=${wp.blur} wallpaperOpacity=${wp.opacity} " +
+                "customNav=${navigationConfig.enabled} navMaterial=${navigationConfig.material} " +
+                "scene=$sceneMotionForLog homePhase=${homeState.phase} " +
+                "homeItems=${homeState.items.size} fromSnapshot=${homeState.fromSnapshot}"
+        }
+    }
     // 缓存：内存吃紧时放掉内存层、轮播素材预读；首页起来后再做每天一次的维护
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(20_000)

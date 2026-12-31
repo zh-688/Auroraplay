@@ -362,7 +362,8 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                         selected = item.key in selected,
                         onClick = { if (editing) toggle(item) else onOpenHistory(item) },
                         onLongClick = { if (editing) toggle(item) else startEdit(item) },
-                        modifier = Modifier.animateItem(fadeInSpec = AppMotion.spec(), placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = AppMotion.spec()),
+                        // 条目不淡入淡出（与首页/搜索一致）：进页/回前台重拉时直接清晰落位，只留位移
+                        modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = null),
                     ) {
                         if (finished) {
                             GlassBadge("已看完", Icons.Rounded.Check, Modifier.align(Alignment.TopStart).padding(8.dp))
@@ -620,7 +621,8 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
                         selected = item.key in selected,
                         onClick = { if (editing) toggle(item) else open(item) },
                         onLongClick = { if (editing) toggle(item) else startEdit(item) },
-                        modifier = Modifier.animateItem(fadeInSpec = AppMotion.spec(), placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = AppMotion.spec()),
+                        // 条目不淡入淡出（与首页/搜索一致）：进页/回前台重拉时直接清晰落位，只留位移
+                        modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = null),
                     ) {
                         if (fresh && !editing) AccentBadge("新", Modifier.align(Alignment.TopStart).padding(8.dp))
                     }
@@ -865,8 +867,9 @@ private fun AmbientBackdrop(pic: String?, collapse: State<Float>, portrait: Bool
     val bg = scheme.background
     val accent = scheme.primary
     val dark = bg.luminance() < 0.4f
-    // 氛围换图归速度总闸：关=直接换色
-    Crossfade(targetState = pic, animationSpec = tween(AppMotion.scaledMillis(900)), label = "ambient") { url ->
+    // 氛围换图归速度总闸：关=直接换色；时长走中档，不再 900ms 长淡入
+    // （进页时氛围底长时间半透明叠在实底上，整页像先模糊再清晰）
+    Crossfade(targetState = pic, animationSpec = tween(AppMotion.Duration), label = "ambient") { url ->
         if (!url.isNullOrBlank()) {
             AsyncImage(
                 model = rememberPicModel(url, sizePx = 120),

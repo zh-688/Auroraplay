@@ -85,10 +85,15 @@ private fun parse(rawInput: String): Pair<String, NetworkHeaders?> {
     return url to if (hasHeader) builder.build() else null
 }
 
-/** 旧签名保持不动：已发布的插件按这个 ABI 调用，签名一变它们就得重发 */
+/**
+ * 旧签名保持不动：已发布的插件按这个 ABI 调用，签名一变它们就得重发。
+ * 封面不做交叉淡入：冷启动/回前台偶发从磁盘重解码时，180ms 半透明淡入
+ * 叠在占位底（壁纸下是模糊壁纸）上，整屏看着先模糊再清晰；解码好直接
+ * 清晰出现，占位底本身是实底，不会闪。内存命中本来就不淡入，滚动不变。
+ */
 @Composable
 fun rememberPicModel(raw: String?, sizePx: Int? = null): ImageRequest? =
-    rememberPicModelFade(raw, sizePx, 180)
+    rememberPicModelFade(raw, sizePx, 0)
 
 /** 主题预览要自己定渐变时长 */
 @Composable

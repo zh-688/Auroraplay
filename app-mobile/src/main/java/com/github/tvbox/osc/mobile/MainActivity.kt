@@ -27,8 +27,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.base.MediaInfoProvider
+import com.github.tvbox.osc.mobile.cache.CachePrefs
+import com.github.tvbox.osc.mobile.data.HomeSnapshotStore
 import com.github.tvbox.osc.mobile.security.ReleaseIntegrity
 import com.github.tvbox.osc.mobile.ui.KoreplayApp
+import com.github.tvbox.osc.mobile.ui.UiTimingLog
 import com.github.tvbox.osc.mobile.ui.player.PipController
 import androidx.compose.ui.graphics.toArgb
 import com.github.tvbox.osc.mobile.ui.theme.Canvas
@@ -51,6 +54,13 @@ open class MainActivity : ComponentActivity(), MediaInfoProvider {
 
     private var uiMounted = false
     private var registeredWithAppManager = false
+
+    /** Compose 首帧是否已经真正画过一遍（开屏保持条件用，主线程读写） */
+    private var firstFrameDrawn = false
+
+    /** 冷启动时当前接口地址（开屏保持条件每帧查，缓存住不反复读存储） */
+    private var splashApiUrl = ""
+    private var splashHomeInstant = false
 
     // targetSdk 37：当前接口是局域网地址时启动后申请一次；拒绝不挡日常使用，接口页切换时还会再问
     private val localNetworkPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -90,6 +100,8 @@ open class MainActivity : ComponentActivity(), MediaInfoProvider {
     }
 
     private fun showStartupFailure(failure: StartupFailure) {
+        // 诊断页不走 mountUi：直接放行开屏保持，免得开屏盖住诊断页不退
+        firstFrameDrawn = true
         val pad = (20 * resources.displayMetrics.density).toInt()
         val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
         fun label(value: String, size: Float) = TextView(this).apply { text = value; textSize = size; setTextIsSelectable(true); column.addView(this) }
@@ -188,13 +200,31 @@ open class MainActivity : ComponentActivity(), MediaInfoProvider {
             ),
         )
         super.onCreate(savedInstanceState)
-        // 开屏退出接管：静态开屏本就无动画、动效默认也关，但系统/厂商的
-        // 默认退出动画（图标缩放/淡出）不受应用动效开关控制，开屏到主页
-        // 会多一段跟主页首帧叠着播的动画，看着不顺。接管后第一帧就绪
-        // 立刻移除开屏，直接落到主页。minSdk 35 平台 API 恒有；卓易通等
-        // 容器不支持时 runCatching 退回系统默认退出。
+        // 开屏保持 + 退出接管：开屏先留到「首帧已画完且首页快照预读已定型」
+        // 才退出。预读偶发慢一拍时，原先首帧先出加载态、快照随后整屏换上
+        // 网格，封面再逐张淡入，叠起来就是「进主页先模糊一下再清晰」；
+        // 现在那段时间停在开屏 logo 上，退出直接落到定型的主页。
+        // 退出仍接管硬切，不播系统/厂商的图标缩放淡出。
+        // minSdk 35 平台 API 恒有；卓易通等容器不支持时 runCatching
+        // 退回系统默认退出（保持条件装不上也只是回到旧行为，不会卡开屏）。
+        splashApiUrl = runCatching {
+            com.github.tvbox.osc.util.Prefs.get<String>(com.github.tvbox.osc.util.PrefsConfig.API_URL, "")
+        }.getOrDefault("")
+        splashHomeInstant = runCatching { CachePrefs.homeInstant }.getOrDefault(false)
         runCatching {
-            splashScreen.setOnExitAnimationListener { provider -> provider.remove() }
+            splashScreen.setKeepOnScreenCondition { !splashReadyToExit() }
+            splashScreen.setOnExitAnimationListener { provider ->
+                UiTimingLog.log {
+                    "splashExit firstFrame=$firstFrameDrawn " +
+                        "prefetchResolved=${HomeSnapshotStore.prefetchResolved(splashApiUrl)}"
+                }
+                provider.remove()
+            }
+        }
+        UiTimingLog.log {
+            "coldCreate homeInstant=$splashHomeInstant apiBlank=${splashApiUrl.isBlank()} " +
+                "prefetchResolved=${HomeSnapshotStore.prefetchResolved(splashApiUrl)} " +
+                "motion=${ThemeState.config.value.motion}"
         }
         ReleaseIntegrity.startupFailure?.let {
             showStartupFailure(it)
@@ -237,11 +267,42 @@ open class MainActivity : ComponentActivity(), MediaInfoProvider {
         publishExternalScriptIntent(intent)
     }
 
+    /** 开屏能不能退：首帧画完，且快照预读定型（没开秒开/没接口直接放行） */
+    private fun splashReadyToExit(): Boolean {
+        if (!firstFrameDrawn) return false
+        if (!splashHomeInstant || splashApiUrl.isBlank()) return true
+        return HomeSnapshotStore.prefetchResolved(splashApiUrl)
+    }
+
     private fun mountUi() {
         PipController.attach(this)
         // 首页快照预读已提前到 MobileApp.onPreferencesReady（Prefs 就绪
         // 第一刻），开屏期间读完，这里不再重复启动。
         setContent { KoreplayApp(onDecline = { finishFromUserBack() }) }
+        // 首帧真正画过一遍才放开屏：OnDraw 在绘制中回调，置位后下一帧
+        // 系统查保持条件时主页已经在窗口里，不会露出没画完的窗口。
+        val decor = window.decorView
+        decor.viewTreeObserver.addOnDrawListener(object : android.view.ViewTreeObserver.OnDrawListener {
+            override fun onDraw() {
+                if (firstFrameDrawn) return
+                firstFrameDrawn = true
+                UiTimingLog.log {
+                    "firstFrame prefetchResolved=${HomeSnapshotStore.prefetchResolved(splashApiUrl)}"
+                }
+                decor.post { decor.viewTreeObserver.removeOnDrawListener(this) }
+            }
+        })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 回前台时序埋点：与冷启动同一条日志线，复现时看模糊出现在哪一步之后
+        UiTimingLog.log { "resume firstFrame=$firstFrameDrawn hasFocus=${hasWindowFocus()}" }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        UiTimingLog.log { "windowFocus=$hasFocus firstFrame=$firstFrameDrawn" }
     }
 
     private fun publishExternalScriptIntent(intent: Intent): Boolean {

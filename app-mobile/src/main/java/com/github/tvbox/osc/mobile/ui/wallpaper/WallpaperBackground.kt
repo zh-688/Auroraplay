@@ -141,9 +141,11 @@ fun WallpaperBackground(
                         .alpha(state.opacity)
                         .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier),
                 ) {
-                    // 对齐形态与根层同一张图同一取景，不做交叉淡入，
-                    // 否则进面板时壁纸先变淡再恢复，看起来像换了壁纸
-                    WallpaperLayer(state, crossfadeMs = if (alignToWindow) 0 else com.github.tvbox.osc.mobile.ui.anim.AppMotion.scaledMillis(180))
+                    // 壁纸一律不做交叉淡入：冷启动/回前台偶发重解码时，
+                    // 半透明壁纸叠在画布色上整屏发虚，像先模糊再清晰；
+                    // 解码好直接落图，换壁纸也是直接换（对齐形态同理，
+                    // 否则进面板时壁纸先变淡再恢复，看起来像换了壁纸）。
+                    WallpaperLayer(state, crossfadeMs = 0)
                 }
                 if (state.darkOverlay > 0f) {
                     Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = state.darkOverlay)))

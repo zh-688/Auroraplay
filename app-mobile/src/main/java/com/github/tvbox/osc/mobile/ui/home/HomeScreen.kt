@@ -292,7 +292,7 @@ private fun HomeBody(
                     .fillMaxSize()
                     .swipeToSwitchCategory(state.classes, state.selectedTypeId, onSelectCategory),
             ) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalRefreshPulse provides refreshFeedback.pulse) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalRefreshPulse provides refreshFeedback) {
                 when {
                     state.listPhase == LoadPhase.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         com.github.tvbox.osc.mobile.ui.AppLoading()
@@ -717,13 +717,14 @@ private fun ErrorBody(
 }
 
 
-/** 刷新结束时按行淡入上浮；没有刷新反馈（LocalRefreshPulse 为空）时原样放内容 */
+/** 刷新结束时按行淡入上浮；没在播脉冲时不挂图层原样放内容
+ *  （冷启动首帧/回前台少一整屏离屏图层重画，见 RefreshFeedback.pulsing） */
 @Composable
 private fun RefreshEntrance(index: Int, columns: Int, grid: LazyGridState, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val pulse = LocalRefreshPulse.current
-    if (pulse == null) {
+    val feedback = LocalRefreshPulse.current
+    if (feedback == null || !feedback.pulsing) {
         Box(modifier, propagateMinConstraints = true) { content() }
         return
     }
-    Box(modifier.refreshEntrance(pulse, index, columns, grid), propagateMinConstraints = true) { content() }
+    Box(modifier.refreshEntrance(feedback.pulse, index, columns, grid), propagateMinConstraints = true) { content() }
 }

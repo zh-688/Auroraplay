@@ -179,8 +179,14 @@ class HomeViewModel : ViewModel() {
         // Application 阶段已在后台预读快照：读好了就在 ViewModel 创建时直接铺上，首帧就是上次的首页
         if (CachePrefs.homeInstant) {
             val apiUrl = Prefs.get(PrefsConfig.API_URL, "")
-            HomeSnapshotStore.prefetchedNow(apiUrl)?.let { snapshot ->
-                if (ApiConfig.get().sourceBeanList.isEmpty()) applySnapshot(snapshot, emptyList())
+            val snapshot = HomeSnapshotStore.prefetchedNow(apiUrl)
+            // 界面时序埋点（默认关）：快照是首帧就铺上还是晚到，复现时分得清
+            com.github.tvbox.osc.mobile.ui.UiTimingLog.log {
+                "snapshotInit ready=${snapshot != null} " +
+                    "prefetchResolved=${HomeSnapshotStore.prefetchResolved(apiUrl)}"
+            }
+            snapshot?.let {
+                if (ApiConfig.get().sourceBeanList.isEmpty()) applySnapshot(it, emptyList())
             }
         }
     }
@@ -918,6 +924,9 @@ class HomeViewModel : ViewModel() {
         // Application 阶段已经开始预读，这里只是等它读完（没有预读才现读）
         val snapshot = withContext(Dispatchers.IO) { runCatching { HomeSnapshotStore.takePrefetched(apiUrl) }.getOrNull() } ?: return
         if (apiUrl != Prefs.get(PrefsConfig.API_URL, "")) return
+        com.github.tvbox.osc.mobile.ui.UiTimingLog.log {
+            "snapshotLateApply itemsPhase=${_state.value.phase}"
+        }
         applySnapshot(snapshot, emptyList())
     }
 
