@@ -455,6 +455,10 @@ public abstract class MiniHttpServer {
             }
             writeHead(out, statusCode, reason, response.mimeType, headers,
                     chunked ? -1 : length, chunked, keepAlive);
+            // 头先真发出去再读上游：out 是 32KB 缓冲，不 flush 的话
+            // 上游首字节慢/卡住时客户端连状态行都收不到，看门狗关
+            // 连接还会把缓冲里的头一起丢掉。
+            out.flush();
             if (session.method == Method.HEAD) {
                 closeQuietly(data);
                 if (chunked) out.write(new byte[]{'0', '\r', '\n', '\r', '\n'});
@@ -486,6 +490,9 @@ public abstract class MiniHttpServer {
                 } else {
                     out.write(buffer, 0, read);
                 }
+                // 每块真发：上游小块慢吐时不攒满 32KB 才给客户端，
+                // 写阻塞也正好落在 CLIENT_WRITE 阶段被看门狗盯着。
+                out.flush();
                 remaining -= read;
             }
             if (chunked) {
