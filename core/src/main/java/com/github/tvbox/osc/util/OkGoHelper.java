@@ -13,7 +13,6 @@ import com.github.tvbox.osc.util.SSL.SSLSocketFactoryCompat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.github.tvbox.osc.util.Prefs;
 
 import java.io.File;
 import java.net.InetAddress;
@@ -152,7 +151,7 @@ public class OkGoHelper {
     public static Map<String, String> myHosts = null;
 
     public static String getDohUrl(int type) {
-        String json=Prefs.get(Settings.DOH_JSON);
+        String json=Settings.DOH_JSON.get();
         if(json.isEmpty())json=dnsConfigJson;
         JsonArray jsonArray = JsonParser.parseString(json).getAsJsonArray();
         if (type >= 1 && type < dnsHttpsList.size()) {
@@ -164,7 +163,7 @@ public class OkGoHelper {
 
     public static void setDnsList() {
         dnsHttpsList.clear();
-        String json=Prefs.get(Settings.DOH_JSON);
+        String json=Settings.DOH_JSON.get();
         if(json.isEmpty())json=dnsConfigJson;
         JsonArray jsonArray = JsonParser.parseString(json).getAsJsonArray();
         dnsHttpsList.add("关闭");
@@ -173,7 +172,7 @@ public class OkGoHelper {
             String name = dnsConfig.has("name") ? dnsConfig.get("name").getAsString() : "Unknown Name";
             dnsHttpsList.add(name);
         }
-        if(Prefs.get(Settings.DOH_URL)+1>dnsHttpsList.size())Prefs.put(Settings.DOH_URL, 0);
+        if(Settings.DOH_URL.get()+1>dnsHttpsList.size())Settings.DOH_URL.put(0);
         myHosts = ApiConfig.get().getMyHost();
     }
 
@@ -193,16 +192,16 @@ public class OkGoHelper {
     }
 
     static void initDnsOverHttps() {
-        Integer dohSelector=Prefs.get(Settings.DOH_URL);
+        Integer dohSelector=Settings.DOH_URL.get();
         JsonArray ips=null;
         try {
             dnsHttpsList.clear();
             dnsHttpsList.add("关闭");
-            String json=Prefs.get(Settings.DOH_JSON);
+            String json=Settings.DOH_JSON.get();
             if(json.isEmpty())json=dnsConfigJson;
             JsonArray jsonArray = JsonParser.parseString(json).getAsJsonArray();
             if(dohSelector>jsonArray.size()) {
-                Prefs.put(Settings.DOH_URL, 0);
+                Settings.DOH_URL.put(0);
                 dohSelector = 0;
             }
             for (int i = 0; i < jsonArray.size(); i++) {

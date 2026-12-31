@@ -95,6 +95,8 @@ internal object BackupRules {
         "themeChipSpacingMigrated6", "themeChipSpacingMigrated4", "themeChipSpacingMigrated6b",
         "wallpaper_library_device_id")
 
+    // mobile_logvar_sources 已登记进注册表（SERVICE 组），这里保留一份：
+    // 旧备份把它写在 data 里，恢复旧备份靠这份清单读回；新备份 settings/data 双写同值。
     val DATA_KEYS: Map<String, Kind> =
         listOf("api_url", "api_line_source", "home_api", "parse_default", "remote_tvbox_host", "themeConfig",
             "koreplay_local_script_sources", "mobile_online_subtitle_choice", "episode_number_rules",

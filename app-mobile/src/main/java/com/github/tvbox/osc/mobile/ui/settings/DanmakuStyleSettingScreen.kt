@@ -47,7 +47,6 @@ import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuColorSwitches
 import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuDisplaySliders
 import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuStylePreview
 import com.github.tvbox.osc.mobile.ui.danmaku.rememberDanmakuStyleState
-import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Settings
 import com.github.tvbox.osc.mobile.data.executeCancellable
 import kotlinx.coroutines.CancellationException
@@ -305,7 +304,7 @@ private fun DanmakuDisplayPage(
     var alpha by remember { mutableStateOf(DanmuHelper.getAlpha()) }
     var stroke by remember { mutableStateOf(DanmuHelper.getStroke()) }
     var offsetMinutes by remember {
-        mutableStateOf(Prefs.get(Settings.DANMAKU_OFFSET) / 60_000f)
+        mutableStateOf(Settings.DANMAKU_OFFSET.get() / 60_000f)
     }
 
     fun commit() {
@@ -367,7 +366,7 @@ private fun DanmakuDisplayPage(
                     steps = 2399,
                     onValueChange = { offsetMinutes = it },
                     onValueChangeFinished = {
-                        Prefs.put(Settings.DANMAKU_OFFSET, (offsetMinutes * 60_000f).toLong())
+                        Settings.DANMAKU_OFFSET.put((offsetMinutes * 60_000f).toLong())
                     },
                 )
             }

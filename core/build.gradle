@@ -84,14 +84,11 @@ dependencies {
     // annotation 1.10.0（OkHttp 5.5.1 带入，core/app 图一致）；
     // collection 1.5.0（lifecycle 2.11 带入，ArrayMap 在 OkHttp 公开签名；
     // app 图另由 haze 抬到 1.6.0，最终包不变）；
-    // sqlite 2.1.0 显式钉底（SupportSQLiteDatabase 在 AppDataManager 迁移
-    // 回调签名；room-runtime 2.8.5 传递带入更高版，解析取高者，最终包随
-    // Room 升级）；core 1.7.0（原经 player 的 media3-ui
+    // core 1.7.0（原经 player 的 media3-ui
     // -> recyclerview 带入，DiagnosticLogger 用 FileProvider，本批 media3-ui
     // 移 app 后在此钉住；app 图由 haze 的 core-ktx 抬到 1.19.1，最终包不变）。
     api 'androidx.annotation:annotation:1.10.0'
     api 'androidx.collection:collection:1.5.0'
-    api 'androidx.sqlite:sqlite:2.1.0'
     api 'androidx.core:core:1.7.0'
     // SubtitleLoader 直接用 extractor，原靠 player 的 media3-exoplayer 传递
     api 'androidx.media3:media3-extractor:1.11.2'

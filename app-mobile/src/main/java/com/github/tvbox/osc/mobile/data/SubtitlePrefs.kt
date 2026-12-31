@@ -19,15 +19,15 @@ import com.github.tvbox.osc.util.Settings
 object SubtitlePrefs {
 
     /** 字号 12~72，默认 24 */
-    var size by mutableIntStateOf(Prefs.get(Settings.SUB_TEXT_SIZE))
+    var size by mutableIntStateOf(Settings.SUB_TEXT_SIZE.get())
         private set
 
     /** 上移百分比 0~60；老用户没存过时按旧位置档位（低/中/高 = 0/10/20%）播种 */
     var offsetPercent by mutableIntStateOf(
-        if (Prefs.contains(Settings.SUB_OFFSET_PERCENT)) {
-            Prefs.get(Settings.SUB_OFFSET_PERCENT)
+        if (Settings.SUB_OFFSET_PERCENT.isSet()) {
+            Settings.SUB_OFFSET_PERCENT.get()
         } else {
-            when (Prefs.get(Settings.SUB_POS_LEGACY)) {
+            when (Settings.SUB_POS_LEGACY.get()) {
                 1 -> 10
                 2 -> 20
                 else -> Settings.SUB_OFFSET_PERCENT.defaultValue
@@ -37,53 +37,53 @@ object SubtitlePrefs {
         private set
 
     /** 颜色 0 白 / 1 黄 / 2 粉 */
-    var color by mutableIntStateOf(Prefs.get(Settings.SUB_COLOR))
+    var color by mutableIntStateOf(Settings.SUB_COLOR.get())
         private set
 
-    var stroke by mutableStateOf(Prefs.get(Settings.SUB_STROKE))
+    var stroke by mutableStateOf(Settings.SUB_STROKE.get())
         private set
 
     /** 主字幕延时毫秒，正数延后，±10 秒 */
-    var delayMs by mutableLongStateOf(Prefs.get(Settings.SUB_DELAY))
+    var delayMs by mutableLongStateOf(Settings.SUB_DELAY.get())
         private set
 
     /** 副字幕延时毫秒，与主字幕分别控制 */
-    var secondaryDelayMs by mutableLongStateOf(Prefs.get(Settings.SUB_SECONDARY_DELAY))
+    var secondaryDelayMs by mutableLongStateOf(Settings.SUB_SECONDARY_DELAY.get())
         private set
 
     /** 拖动预览时 persist=false 只改内存值，松手再落盘（播放器滑条沿用） */
     fun setSize(value: Int, persist: Boolean = true) {
         size = Settings.SUB_TEXT_SIZE.clamp(value)
-        if (persist) Prefs.put(Settings.SUB_TEXT_SIZE, size)
+        if (persist) Settings.SUB_TEXT_SIZE.put(size)
     }
 
     fun setOffsetPercent(value: Int, persist: Boolean = true) {
         offsetPercent = Settings.SUB_OFFSET_PERCENT.clamp(value)
-        if (persist) Prefs.put(Settings.SUB_OFFSET_PERCENT, offsetPercent)
+        if (persist) Settings.SUB_OFFSET_PERCENT.put(offsetPercent)
     }
 
     @JvmName("updateColor")
     fun setColor(value: Int) {
         color = Settings.SUB_COLOR.clamp(value)
-        Prefs.put(Settings.SUB_COLOR, color)
+        Settings.SUB_COLOR.put(color)
     }
 
     @JvmName("updateStroke")
     fun setStroke(value: Boolean) {
         stroke = value
-        Prefs.put(Settings.SUB_STROKE, stroke)
+        Settings.SUB_STROKE.put(stroke)
     }
 
     @JvmName("updateDelayMs")
     fun setDelayMs(value: Long) {
         delayMs = Settings.SUB_DELAY.clamp(value)
-        Prefs.put(Settings.SUB_DELAY, delayMs)
+        Settings.SUB_DELAY.put(delayMs)
     }
 
     @JvmName("updateSecondaryDelayMs")
     fun setSecondaryDelayMs(value: Long) {
         secondaryDelayMs = Settings.SUB_SECONDARY_DELAY.clamp(value)
-        Prefs.put(Settings.SUB_SECONDARY_DELAY, secondaryDelayMs)
+        Settings.SUB_SECONDARY_DELAY.put(secondaryDelayMs)
     }
 
     /** 只恢复字幕设置页上的样式，不动播放器里调的延时（注册表 SUBTITLE_STYLE 组） */

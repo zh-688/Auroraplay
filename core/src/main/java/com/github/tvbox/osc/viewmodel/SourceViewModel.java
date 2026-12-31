@@ -29,7 +29,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import com.github.tvbox.osc.util.OkGoHelper;
-import com.github.tvbox.osc.util.Prefs;
 import com.github.tvbox.osc.util.Settings;
 
 import org.json.JSONArray;
@@ -647,7 +646,7 @@ public class SourceViewModel {
                             final AbsSortXml sortXml = sortJson(sortJson);
                             trace("sort", sourceBean, "解析结果", summarizeSort(sortXml) + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                             attachSortSource(sourceKey, sortXml);
-                            if (sortXml != null && Prefs.get(Settings.HOME_REC) == 1) {
+                            if (sortXml != null && Settings.HOME_REC.get() == 1) {
                                 AbsXml absXml = json(null, RESULT_LIST, sortJson, sourceBean.getKey());
                                 if (absXml != null && absXml.movie != null && absXml.movie.videoList != null && absXml.movie.videoList.size() > 0) {
                                     sortXml.videoList = absXml.movie.videoList;
@@ -702,7 +701,7 @@ public class SourceViewModel {
                             }
                             trace("sort", sourceBean, "解析结果", summarizeSort(sortXml) + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                             attachSortSource(sourceKey, sortXml);
-                            if (sortXml != null && Prefs.get(Settings.HOME_REC) == 1 && sortXml.list != null && sortXml.list.videoList != null && sortXml.list.videoList.size() > 0) {
+                            if (sortXml != null && Settings.HOME_REC.get() == 1 && sortXml.list != null && sortXml.list.videoList != null && sortXml.list.videoList.size() > 0) {
                                 ArrayList<String> ids = new ArrayList<>();
                                 for (Movie.Video vod : sortXml.list.videoList) {
                                     ids.add(vod.id);
@@ -750,7 +749,7 @@ public class SourceViewModel {
                                     final AbsSortXml sortXml = sortJson(sortJson);
                                     trace("sort", sourceBean, "解析结果", summarizeSort(sortXml) + " elapsedMs=" + (System.currentTimeMillis() - startedAt));
                                     attachSortSource(sourceKey, sortXml);
-                                    if (sortXml != null && Prefs.get(Settings.HOME_REC) == 1) {
+                                    if (sortXml != null && Settings.HOME_REC.get() == 1) {
                                         AbsXml absXml = json(null, RESULT_LIST, sortJson, sourceBean.getKey());
                                         if (absXml != null && absXml.movie != null && absXml.movie.videoList != null && absXml.movie.videoList.size() > 0) {
                                             sortXml.videoList = absXml.movie.videoList;
@@ -791,7 +790,7 @@ public class SourceViewModel {
                             String sortJson = body.string();
                             final AbsSortXml sortXml = sortJson(sortJson);
                             attachSortSource(sourceKey, sortXml);
-                            if (sortXml != null && Prefs.get(Settings.HOME_REC) == 1) {
+                            if (sortXml != null && Settings.HOME_REC.get() == 1) {
                                 AbsXml absXml = json(null, RESULT_LIST, sortJson, sourceBean.getKey());
                                 if (absXml != null && absXml.movie != null && absXml.movie.videoList != null && absXml.movie.videoList.size() > 0) {
                                     sortXml.videoList = absXml.movie.videoList;

@@ -408,6 +408,9 @@ public final class Settings {
     /** 壳子弹幕地址（恢复全部不动） */
     public static final Setting<String> DANMAKU_URL =
             Setting.string("t4_danmaku_url", "", Setting.Group.SERVICE);
+    /** LogVar 弹幕源列表 JSON；空=未设过，按旧单地址播种（恢复全部不动） */
+    public static final Setting<String> DANMAKU_LOGVAR_SOURCES =
+            Setting.stringOrNull("mobile_logvar_sources", Setting.Group.SERVICE);
 
     // ---- APPEARANCE ----
     /** 弹窗玻璃明暗度 */
@@ -612,6 +615,7 @@ public final class Settings {
             DANMU_MARGIN, DANMAKU_TOAST, DANMAKU_OFFSET, DANMU_EFFECT_ENABLED, DANMU_EFFECT_STEP,
             DANMU_EFFECT_HEART, DANMU_EFFECT_BLOSSOM, DANMU_EFFECT_BADGE, DANMU_EFFECT_AURORA,
             DANMU_EFFECT_CANDY, DANMU_EFFECT_SWORD, DANMU_API, DANMAKU_SHELL_BASE, DANMAKU_URL,
+            DANMAKU_LOGVAR_SOURCES,
             DIALOG_GLASS_ALPHA, UI_CARD_ALPHA, UI_NAV_ALPHA, UI_BUTTON_ALPHA, DETAIL_IMMERSIVE,
             HOME_TOP_BAR_ORDER, HOME_TOP_BAR_HIDDEN, LIBRARY_HERO, LIBRARY_HERO_AUTO, LIBRARY_SHELF,
             LIBRARY_STATS, LIBRARY_AMBIENT, LIBRARY_LANDSCAPE_POSTER, LIBRARY_POSTER_RATIO, HISTORY_MERGE,

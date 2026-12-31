@@ -10,106 +10,106 @@ import java.util.List;
 
 public class DanmuHelper {
     public static boolean isOpen() {
-        return Prefs.get(Settings.DANMU_OPEN);
+        return Settings.DANMU_OPEN.get();
     }
 
     public static void setOpen(boolean open) {
-        Prefs.put(Settings.DANMU_OPEN, open);
+        Settings.DANMU_OPEN.put(open);
     }
 
     public static int getMaxLine() {
-        return Prefs.get(Settings.DANMU_MAX_LINE);
+        return Settings.DANMU_MAX_LINE.get();
     }
 
     public static void setMaxLine(int line) {
-        Prefs.put(Settings.DANMU_MAX_LINE, line);
+        Settings.DANMU_MAX_LINE.put(line);
     }
 
     public static float getSpeed() {
-        return Prefs.get(Settings.DANMU_SPEED);
+        return Settings.DANMU_SPEED.get();
     }
 
     public static void setSpeed(float speed) {
-        Prefs.put(Settings.DANMU_SPEED, speed);
+        Settings.DANMU_SPEED.put(speed);
     }
 
     public static float getAlpha() {
-        return Prefs.get(Settings.DANMU_ALPHA);
+        return Settings.DANMU_ALPHA.get();
     }
 
     public static void setAlpha(float alpha) {
-        Prefs.put(Settings.DANMU_ALPHA, alpha);
+        Settings.DANMU_ALPHA.put(alpha);
     }
 
     public static float getSizeScale() {
-        return Prefs.get(Settings.DANMU_SIZE_SCALE);
+        return Settings.DANMU_SIZE_SCALE.get();
     }
 
     public static void setSizeScale(float scale) {
-        Prefs.put(Settings.DANMU_SIZE_SCALE, scale);
+        Settings.DANMU_SIZE_SCALE.put(scale);
     }
 
     public static int getStroke() {
-        return Prefs.get(Settings.DANMU_STROKE);
+        return Settings.DANMU_STROKE.get();
     }
 
     public static void setStroke(int width) {
-        Prefs.put(Settings.DANMU_STROKE, width);
+        Settings.DANMU_STROKE.put(width);
     }
 
     public static int getMargin() {
-        return Prefs.get(Settings.DANMU_MARGIN);
+        return Settings.DANMU_MARGIN.get();
     }
 
     public static void setMargin(int margin) {
-        Prefs.put(Settings.DANMU_MARGIN, margin);
+        Settings.DANMU_MARGIN.put(margin);
     }
 
     public static boolean useRandomColor() {
-        return Prefs.get(Settings.DANMU_RANDOM_COLOR);
+        return Settings.DANMU_RANDOM_COLOR.get();
     }
 
     /** 随机色与渐变色互斥：打开一个就关掉另一个 */
     public static void setRandomColor(boolean randomColor) {
-        Prefs.put(Settings.DANMU_RANDOM_COLOR, randomColor);
-        if (randomColor) Prefs.put(Settings.DANMU_GRADIENT_COLOR, false);
+        Settings.DANMU_RANDOM_COLOR.put(randomColor);
+        if (randomColor) Settings.DANMU_GRADIENT_COLOR.put(false);
         DanmuStyle.invalidate();
     }
 
     public static boolean useGradientColor() {
-        return Prefs.get(Settings.DANMU_GRADIENT_COLOR);
+        return Settings.DANMU_GRADIENT_COLOR.get();
     }
 
     public static void setGradientColor(boolean gradient) {
-        Prefs.put(Settings.DANMU_GRADIENT_COLOR, gradient);
-        if (gradient) Prefs.put(Settings.DANMU_RANDOM_COLOR, false);
+        Settings.DANMU_GRADIENT_COLOR.put(gradient);
+        if (gradient) Settings.DANMU_RANDOM_COLOR.put(false);
         DanmuStyle.invalidate();
     }
 
     /** 只给默认白色弹幕换色，发送者自选的彩色弹幕保持原样 */
     public static boolean keepCustomColor() {
-        return Prefs.get(Settings.DANMU_KEEP_CUSTOM_COLOR);
+        return Settings.DANMU_KEEP_CUSTOM_COLOR.get();
     }
 
     public static void setKeepCustomColor(boolean keep) {
-        Prefs.put(Settings.DANMU_KEEP_CUSTOM_COLOR, keep);
+        Settings.DANMU_KEEP_CUSTOM_COLOR.put(keep);
         DanmuStyle.invalidate();
     }
 
     /** 随机色池，存为 "#RRGGBB,#RRGGBB"；未设置或解析为空时用默认色池 */
     public static int[] getColorPool() {
-        int[] parsed = parseColors(Prefs.get(Settings.DANMU_COLOR_POOL));
+        int[] parsed = parseColors(Settings.DANMU_COLOR_POOL.get());
         return parsed.length > 0 ? parsed : DanmuStyle.DEFAULT_COLORS.clone();
     }
 
     public static void setColorPool(int[] colors) {
-        Prefs.put(Settings.DANMU_COLOR_POOL, colors == null ? "" : joinColors(colors));
+        Settings.DANMU_COLOR_POOL.put(colors == null ? "" : joinColors(colors));
         DanmuStyle.invalidate();
     }
 
     /** 渐变色池，每组颜色用 "," 分隔、组与组用 ";" 分隔；每组至少 2 个颜色 */
     public static int[][] getGradientPool() {
-        String raw = Prefs.get(Settings.DANMU_GRADIENT_POOL);
+        String raw = Settings.DANMU_GRADIENT_POOL.get();
         List<int[]> groups = new ArrayList<>();
         if (!TextUtils.isEmpty(raw)) {
             for (String group : raw.split(";")) {
@@ -134,155 +134,155 @@ public class DanmuHelper {
                 sb.append(joinColors(group));
             }
         }
-        Prefs.put(Settings.DANMU_GRADIENT_POOL, sb.toString());
+        Settings.DANMU_GRADIENT_POOL.put(sb.toString());
         DanmuStyle.invalidate();
     }
 
     public static int getGradientDirection() {
-        return Prefs.get(Settings.DANMU_GRADIENT_DIRECTION);
+        return Settings.DANMU_GRADIENT_DIRECTION.get();
     }
 
     public static void setGradientDirection(int direction) {
-        Prefs.put(Settings.DANMU_GRADIENT_DIRECTION, direction);
+        Settings.DANMU_GRADIENT_DIRECTION.put(direction);
         DanmuStyle.invalidate();
     }
 
     /** 字体键：空=系统默认，system:serif 等=系统字体族，file:/绝对路径=导入的字体文件 */
     public static String getFont() {
-        return Prefs.get(Settings.DANMU_FONT);
+        return Settings.DANMU_FONT.get();
     }
 
     public static void setFont(String font) {
-        Prefs.put(Settings.DANMU_FONT, font == null ? DanmuStyle.FONT_DEFAULT : font);
+        Settings.DANMU_FONT.put(font == null ? DanmuStyle.FONT_DEFAULT : font);
         DanmuStyle.invalidate();
     }
 
     /** 是否显示底部固定弹幕（B 站 mode=4） */
     public static boolean isShowBottom() {
-        return Prefs.get(Settings.DANMU_SHOW_BOTTOM);
+        return Settings.DANMU_SHOW_BOTTOM.get();
     }
 
     public static void setShowBottom(boolean show) {
-        Prefs.put(Settings.DANMU_SHOW_BOTTOM, show);
+        Settings.DANMU_SHOW_BOTTOM.put(show);
     }
 
     /** 是否显示顶部固定弹幕（B 站 mode=5） */
     public static boolean isShowTop() {
-        return Prefs.get(Settings.DANMU_SHOW_TOP);
+        return Settings.DANMU_SHOW_TOP.get();
     }
 
     public static void setShowTop(boolean show) {
-        Prefs.put(Settings.DANMU_SHOW_TOP, show);
+        Settings.DANMU_SHOW_TOP.put(show);
     }
 
     /** 是否显示滚动弹幕（B 站 mode=1/2/3） */
     public static boolean isShowScroll() {
-        return Prefs.get(Settings.DANMU_SHOW_SCROLL);
+        return Settings.DANMU_SHOW_SCROLL.get();
     }
 
     public static void setShowScroll(boolean show) {
-        Prefs.put(Settings.DANMU_SHOW_SCROLL, show);
+        Settings.DANMU_SHOW_SCROLL.put(show);
     }
 
     /** 是否显示逆向弹幕（B 站 mode=6） */
     public static boolean isShowReverse() {
-        return Prefs.get(Settings.DANMU_SHOW_REVERSE);
+        return Settings.DANMU_SHOW_REVERSE.get();
     }
 
     public static void setShowReverse(boolean show) {
-        Prefs.put(Settings.DANMU_SHOW_REVERSE, show);
+        Settings.DANMU_SHOW_REVERSE.put(show);
     }
 
     public static boolean isBold() {
-        return Prefs.get(Settings.DANMU_BOLD);
+        return Settings.DANMU_BOLD.get();
     }
 
     public static void setBold(boolean bold) {
-        Prefs.put(Settings.DANMU_BOLD, bold);
+        Settings.DANMU_BOLD.put(bold);
         DanmuStyle.invalidate();
     }
 
     /** 描边样式：0 = 描边，1 = 阴影 */
     public static int getStrokeStyle() {
-        return Prefs.get(Settings.DANMU_STROKE_STYLE);
+        return Settings.DANMU_STROKE_STYLE.get();
     }
 
     public static void setStrokeStyle(int style) {
-        Prefs.put(Settings.DANMU_STROKE_STYLE, style);
+        Settings.DANMU_STROKE_STYLE.put(style);
         DanmuStyle.invalidate();
     }
 
     /** 特效弹幕总开关：关掉后所有弹幕都按普通样式画 */
     public static boolean isEffectEnabled() {
-        return Prefs.get(Settings.DANMU_EFFECT_ENABLED);
+        return Settings.DANMU_EFFECT_ENABLED.get();
     }
 
     public static void setEffectEnabled(boolean enabled) {
-        Prefs.put(Settings.DANMU_EFFECT_ENABLED, enabled);
+        Settings.DANMU_EFFECT_ENABLED.put(enabled);
         DanmuStyle.invalidate();
     }
 
     /** 每 step 条普通滚动弹幕挑一条带皮肤，按条数算，弹幕密集时特效也跟着密 */
     public static int getEffectStep() {
-        return Prefs.get(Settings.DANMU_EFFECT_STEP);
+        return Settings.DANMU_EFFECT_STEP.get();
     }
 
     public static void setEffectStep(int step) {
-        Prefs.put(Settings.DANMU_EFFECT_STEP, step);
+        Settings.DANMU_EFFECT_STEP.put(step);
         DanmuStyle.invalidate();
     }
 
     public static boolean effectHeart() {
-        return Prefs.get(Settings.DANMU_EFFECT_HEART);
+        return Settings.DANMU_EFFECT_HEART.get();
     }
 
     public static void setEffectHeart(boolean on) {
-        Prefs.put(Settings.DANMU_EFFECT_HEART, on);
+        Settings.DANMU_EFFECT_HEART.put(on);
         DanmuStyle.invalidate();
     }
 
     public static boolean effectBlossom() {
-        return Prefs.get(Settings.DANMU_EFFECT_BLOSSOM);
+        return Settings.DANMU_EFFECT_BLOSSOM.get();
     }
 
     public static void setEffectBlossom(boolean on) {
-        Prefs.put(Settings.DANMU_EFFECT_BLOSSOM, on);
+        Settings.DANMU_EFFECT_BLOSSOM.put(on);
         DanmuStyle.invalidate();
     }
 
     public static boolean effectBadge() {
-        return Prefs.get(Settings.DANMU_EFFECT_BADGE);
+        return Settings.DANMU_EFFECT_BADGE.get();
     }
 
     public static void setEffectBadge(boolean on) {
-        Prefs.put(Settings.DANMU_EFFECT_BADGE, on);
+        Settings.DANMU_EFFECT_BADGE.put(on);
         DanmuStyle.invalidate();
     }
 
     public static boolean effectAurora() {
-        return Prefs.get(Settings.DANMU_EFFECT_AURORA);
+        return Settings.DANMU_EFFECT_AURORA.get();
     }
 
     public static void setEffectAurora(boolean on) {
-        Prefs.put(Settings.DANMU_EFFECT_AURORA, on);
+        Settings.DANMU_EFFECT_AURORA.put(on);
         DanmuStyle.invalidate();
     }
 
     public static boolean effectCandy() {
-        return Prefs.get(Settings.DANMU_EFFECT_CANDY);
+        return Settings.DANMU_EFFECT_CANDY.get();
     }
 
     public static void setEffectCandy(boolean on) {
-        Prefs.put(Settings.DANMU_EFFECT_CANDY, on);
+        Settings.DANMU_EFFECT_CANDY.put(on);
         DanmuStyle.invalidate();
     }
 
     public static boolean effectSword() {
-        return Prefs.get(Settings.DANMU_EFFECT_SWORD);
+        return Settings.DANMU_EFFECT_SWORD.get();
     }
 
     public static void setEffectSword(boolean on) {
-        Prefs.put(Settings.DANMU_EFFECT_SWORD, on);
+        Settings.DANMU_EFFECT_SWORD.put(on);
         DanmuStyle.invalidate();
     }
 

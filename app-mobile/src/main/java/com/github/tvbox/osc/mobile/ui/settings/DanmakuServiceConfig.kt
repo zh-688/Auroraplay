@@ -1,6 +1,5 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
-import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Settings
 
 /**
@@ -11,10 +10,10 @@ object DanmakuServiceConfig {
 
     /** 壳子弹幕服务地址（弹幕搜索 /detail /dm） */
     var danmakuShellBase: String
-        get() = Prefs.get(Settings.DANMAKU_SHELL_BASE).trim()
+        get() = Settings.DANMAKU_SHELL_BASE.get().trim()
         set(value) {
             val normalized = value.trim().trimEnd('/')
-            if (normalized.isEmpty()) Prefs.delete(Settings.DANMAKU_SHELL_BASE) else Prefs.put(Settings.DANMAKU_SHELL_BASE, normalized)
+            if (normalized.isEmpty()) Settings.DANMAKU_SHELL_BASE.delete() else Settings.DANMAKU_SHELL_BASE.put(normalized)
         }
 
     val danmakuShellAvailable: Boolean get() = danmakuShellBase.isNotEmpty()

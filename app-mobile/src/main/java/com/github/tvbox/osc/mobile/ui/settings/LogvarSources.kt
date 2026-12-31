@@ -1,7 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
 import com.github.tvbox.osc.api.DanmakuApi
-import com.github.tvbox.osc.util.Prefs
+import com.github.tvbox.osc.util.Settings
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -11,15 +11,14 @@ internal data class LogvarSource(val id: String, val name: String, val url: Stri
 
 /** 设置页与弹幕搜索共用；旧版单地址只在尚未保存列表时迁移。 */
 internal object LogvarSources {
-    private const val KEY = "mobile_logvar_sources"
 
     fun load(): List<LogvarSource> = decode(
-        Prefs.get<String?>(KEY, null),
+        Settings.DANMAKU_LOGVAR_SOURCES.get(),
         DanmakuApi.getCustomDanmakuBaseUrl(),
     )
 
     fun save(sources: List<LogvarSource>) {
-        Prefs.put(KEY, encode(sources))
+        Settings.DANMAKU_LOGVAR_SOURCES.put(encode(sources))
         // 自动匹配仍使用第一个自定义接口，手动搜索可多选整个列表。
         DanmakuApi.setCustomApi(sources.firstOrNull()?.url.orEmpty())
     }

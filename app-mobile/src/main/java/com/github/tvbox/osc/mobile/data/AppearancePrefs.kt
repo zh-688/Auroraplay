@@ -39,7 +39,7 @@ object HomeTopBarPrefs {
         val next = if (visible) _hidden.value - action else _hidden.value + action
         if (next == _hidden.value) return
         _hidden.value = next
-        Prefs.put(Settings.HOME_TOP_BAR_HIDDEN, next.joinToString(",") { it.key })
+        Settings.HOME_TOP_BAR_HIDDEN.put(next.joinToString(",") { it.key })
     }
 
     /** 与相邻项交换位置；[delta] -1 上移、+1 下移，越界不动。 */
@@ -50,7 +50,7 @@ object HomeTopBarPrefs {
         if (index < 0 || target !in current.indices) return
         current[index] = current[target].also { current[target] = current[index] }
         _order.value = current
-        Prefs.put(Settings.HOME_TOP_BAR_ORDER, current.joinToString(",") { it.key })
+        Settings.HOME_TOP_BAR_ORDER.put(current.joinToString(",") { it.key })
     }
 
     fun reset() {
@@ -70,7 +70,7 @@ object HomeTopBarPrefs {
     }
 
     private fun loadOrder(): List<HomeTopAction> {
-        val saved = Prefs.get(Settings.HOME_TOP_BAR_ORDER)
+        val saved = Settings.HOME_TOP_BAR_ORDER.get()
             .orEmpty()
             .split(",")
             .mapNotNull { HomeTopAction.fromKey(it.trim()) }
@@ -80,7 +80,7 @@ object HomeTopBarPrefs {
     }
 
     private fun loadHidden(): Set<HomeTopAction> =
-        Prefs.get(Settings.HOME_TOP_BAR_HIDDEN)
+        Settings.HOME_TOP_BAR_HIDDEN.get()
             .orEmpty()
             .split(",")
             .mapNotNull { HomeTopAction.fromKey(it.trim()) }
@@ -96,18 +96,18 @@ object DialogGlassPrefs {
     /** 注册表默认值（0.82）的转发，设置页判「是否已改」用。 */
     val DEFAULT_ALPHA: Float get() = Settings.DIALOG_GLASS_ALPHA.defaultValue
 
-    private val _alpha = MutableStateFlow(Prefs.get(Settings.DIALOG_GLASS_ALPHA))
+    private val _alpha = MutableStateFlow(Settings.DIALOG_GLASS_ALPHA.get())
     val alpha: StateFlow<Float> = _alpha
 
     fun set(value: Float) {
         val next = Settings.DIALOG_GLASS_ALPHA.clamp(value)
         if (next == _alpha.value) return
         _alpha.value = next
-        Prefs.put(Settings.DIALOG_GLASS_ALPHA, next)
+        Settings.DIALOG_GLASS_ALPHA.put(next)
     }
 
     fun reset() {
-        Prefs.delete(Settings.DIALOG_GLASS_ALPHA)
+        Settings.DIALOG_GLASS_ALPHA.delete()
         refreshAfterReset()
     }
 
@@ -130,40 +130,40 @@ object UiAlphaPrefs {
     /** 注册表默认值（1 = 原数值）的转发，设置页判「是否已改」用。 */
     val DEFAULT_SCALE: Float get() = Settings.UI_CARD_ALPHA.defaultValue
 
-    private val _cardScale = MutableStateFlow(Prefs.get(Settings.UI_CARD_ALPHA))
+    private val _cardScale = MutableStateFlow(Settings.UI_CARD_ALPHA.get())
     val cardScale: StateFlow<Float> = _cardScale
 
-    private val _navScale = MutableStateFlow(Prefs.get(Settings.UI_NAV_ALPHA))
+    private val _navScale = MutableStateFlow(Settings.UI_NAV_ALPHA.get())
     val navScale: StateFlow<Float> = _navScale
 
-    private val _buttonScale = MutableStateFlow(Prefs.get(Settings.UI_BUTTON_ALPHA))
+    private val _buttonScale = MutableStateFlow(Settings.UI_BUTTON_ALPHA.get())
     val buttonScale: StateFlow<Float> = _buttonScale
 
     fun setCardScale(value: Float) {
         val next = Settings.UI_CARD_ALPHA.clamp(value)
         if (next == _cardScale.value) return
         _cardScale.value = next
-        Prefs.put(Settings.UI_CARD_ALPHA, next)
+        Settings.UI_CARD_ALPHA.put(next)
     }
 
     fun setNavScale(value: Float) {
         val next = Settings.UI_NAV_ALPHA.clamp(value)
         if (next == _navScale.value) return
         _navScale.value = next
-        Prefs.put(Settings.UI_NAV_ALPHA, next)
+        Settings.UI_NAV_ALPHA.put(next)
     }
 
     fun setButtonScale(value: Float) {
         val next = Settings.UI_BUTTON_ALPHA.clamp(value)
         if (next == _buttonScale.value) return
         _buttonScale.value = next
-        Prefs.put(Settings.UI_BUTTON_ALPHA, next)
+        Settings.UI_BUTTON_ALPHA.put(next)
     }
 
     fun reset() {
-        Prefs.delete(Settings.UI_CARD_ALPHA)
-        Prefs.delete(Settings.UI_NAV_ALPHA)
-        Prefs.delete(Settings.UI_BUTTON_ALPHA)
+        Settings.UI_CARD_ALPHA.delete()
+        Settings.UI_NAV_ALPHA.delete()
+        Settings.UI_BUTTON_ALPHA.delete()
         refreshAfterReset()
     }
 

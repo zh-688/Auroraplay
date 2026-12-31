@@ -1,7 +1,10 @@
 package com.github.tvbox.osc.util
 
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 /** 设置注册表完整性：键名不重复、默认值在范围内、恢复全部覆盖面不回退。 */
@@ -100,5 +103,45 @@ class SettingsRegistryTest {
         assertEquals(36.0, byKey.getValue("mobile_chrome_bottom_center_dp").max!!, 0.0)
         assertEquals(40.0, byKey.getValue("mobile_chrome_params_top_margin_dp").min!!, 0.0)
         assertEquals(88.0, byKey.getValue("mobile_chrome_params_top_margin_dp").max!!, 0.0)
+    }
+
+    @Test
+    fun logvarSourcesRegisteredAsServiceStringOrNull() {
+        // 漏登记补录：键名逐字不变，默认 null = 未设过（按旧单地址播种，与旧裸键读一致）；
+        // SERVICE 组不进恢复全部，备份分类与旧数据键同为设置类。
+        val setting = Settings.byKey()["mobile_logvar_sources"]
+        assertTrue("mobile_logvar_sources 已登记", setting != null)
+        assertEquals(Settings.DANMAKU_LOGVAR_SOURCES, setting)
+        assertEquals(Setting.Group.SERVICE, setting!!.group)
+        assertEquals(String::class.java, setting.type)
+        assertNull(setting.defaultValue)
+        assertTrue(setting in Settings.byGroup(Setting.Group.SERVICE))
+        assertTrue(setting !in Settings.resettable())
+    }
+
+    @Test
+    fun productionCodeUsesTypedSettingEntryNotPrefsFacade() {
+        // 守卫：注册表设置一律 Settings.X.get()/put(v)/delete()/isSet()，
+        // 不许再写 Prefs.get(Settings.X) 旧门面形式（裸键数据读写不受影响）。
+        val root = generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
+            .firstOrNull { File(it, "settings.gradle").isFile && File(it, "core/src/main").isDirectory }
+        if (root == null) {
+            fail("找不到仓库根目录，守卫测试无法扫描生产源码")
+            return
+        }
+        val legacy = Regex("""Prefs\.(get|put|delete|contains)\s*(<[^>]*>)?\s*\(\s*Settings\.""")
+        val offenders = mutableListOf<String>()
+        for (module in listOf("app-mobile", "core")) {
+            File(root, "$module/src/main").walkTopDown()
+                .filter { it.isFile && (it.extension == "kt" || it.extension == "java") }
+                .forEach { file ->
+                    file.readLines().forEachIndexed { index, line ->
+                        if (legacy.containsMatchIn(line)) {
+                            offenders += "${file.relativeTo(root).path}:${index + 1}: ${line.trim()}"
+                        }
+                    }
+                }
+        }
+        assertTrue("仍有旧门面调用:\n" + offenders.joinToString("\n"), offenders.isEmpty())
     }
 }

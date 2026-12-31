@@ -19,37 +19,37 @@ public class SubtitleHelper {
 
     public static int getTextSize(Activity activity) {
         // 注册表默认 null = 没设过，按屏幕尺寸自动
-        Integer subtitleConfigSize = Prefs.get(Settings.SUBTITLE_TEXT_SIZE_LEGACY);
+        Integer subtitleConfigSize = Settings.SUBTITLE_TEXT_SIZE_LEGACY.get();
         return subtitleConfigSize != null ? subtitleConfigSize : getSubtitleTextAutoSize(activity);
     }
 
     public static void setTextSize(int size) {
-        Prefs.put(Settings.SUBTITLE_TEXT_SIZE_LEGACY, size);
+        Settings.SUBTITLE_TEXT_SIZE_LEGACY.put(size);
     }
 
     public static int getTimeDelay() {
-        int subtitleConfigTimeDelay = Prefs.get(Settings.SUBTITLE_TIME_DELAY_LEGACY);
+        int subtitleConfigTimeDelay = Settings.SUBTITLE_TIME_DELAY_LEGACY.get();
         return subtitleConfigTimeDelay;
     }
 
     public static void setTimeDelay(int delay) {
-        Prefs.put(Settings.SUBTITLE_TIME_DELAY_LEGACY, delay);
+        Settings.SUBTITLE_TIME_DELAY_LEGACY.put(delay);
     }
 
     public static int getExoSubtitleScale() {
-        return Prefs.get(Settings.SUBTITLE_EXO_SCALE_LEGACY);
+        return Settings.SUBTITLE_EXO_SCALE_LEGACY.get();
     }
 
     public static void setExoSubtitleScale(int scale) {
-        Prefs.put(Settings.SUBTITLE_EXO_SCALE_LEGACY, scale);
+        Settings.SUBTITLE_EXO_SCALE_LEGACY.put(scale);
     }
 
     public static float getExoSubtitlePosition() {
-        return Prefs.get(Settings.SUBTITLE_EXO_POSITION_LEGACY);
+        return Settings.SUBTITLE_EXO_POSITION_LEGACY.get();
     }
 
     public static void setExoSubtitlePosition(float position) {
-        Prefs.put(Settings.SUBTITLE_EXO_POSITION_LEGACY, position);
+        Settings.SUBTITLE_EXO_POSITION_LEGACY.put(position);
     }
 
 }

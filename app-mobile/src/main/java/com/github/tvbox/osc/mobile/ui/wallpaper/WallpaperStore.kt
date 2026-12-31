@@ -113,7 +113,7 @@ object WallpaperStore {
     val state: StateFlow<WallpaperState> = _state.asStateFlow()
 
     private fun load(): WallpaperState {
-        val colorsJson = Prefs.get(Settings.WALLPAPER_GRADIENT_COLORS)
+        val colorsJson = Settings.WALLPAPER_GRADIENT_COLORS.get()
         val colors = runCatching {
             val list = gson.fromJson<List<Long>>(
                 colorsJson,
@@ -145,8 +145,8 @@ object WallpaperStore {
             }
         }
         return WallpaperState(
-            enabled = Prefs.get(Settings.WALLPAPER_ENABLED),
-            type = WallpaperType.fromValue(Prefs.get(Settings.WALLPAPER_TYPE)),
+            enabled = Settings.WALLPAPER_ENABLED.get(),
+            type = WallpaperType.fromValue(Settings.WALLPAPER_TYPE.get()),
             localPath = Prefs.get<String>(KEY_LOCAL_PATH, "") ?: "",
             networkUrl = Prefs.get<String>(KEY_NETWORK_URL, "") ?: "",
             cachedNetworkPath = Prefs.get<String>(KEY_CACHED_PATH, "") ?: "",
@@ -154,12 +154,12 @@ object WallpaperStore {
                 Color(0xFF6366F1), Color(0xFF8B5CF6), Color(0xFFEC4899),
             ),
             gradientDirection = GradientDirection.fromValue(
-                Prefs.get(Settings.WALLPAPER_GRADIENT_DIRECTION),
+                Settings.WALLPAPER_GRADIENT_DIRECTION.get(),
             ),
-            opacity = Prefs.get(Settings.WALLPAPER_OPACITY),
-            blur = Prefs.get(Settings.WALLPAPER_BLUR),
-            darkOverlay = Prefs.get(Settings.WALLPAPER_DARK_OVERLAY),
-            textMode = Prefs.get(Settings.WALLPAPER_TEXT_MODE),
+            opacity = Settings.WALLPAPER_OPACITY.get(),
+            blur = Settings.WALLPAPER_BLUR.get(),
+            darkOverlay = Settings.WALLPAPER_DARK_OVERLAY.get(),
+            textMode = Settings.WALLPAPER_TEXT_MODE.get(),
             history = history,
         )
     }
@@ -172,42 +172,42 @@ object WallpaperStore {
 
     fun setEnabled(value: Boolean) {
         update { it.copy(enabled = value) }
-        Prefs.put(Settings.WALLPAPER_ENABLED, value)
+        Settings.WALLPAPER_ENABLED.put(value)
     }
 
     fun setType(value: WallpaperType) {
         update { it.copy(type = value) }
-        Prefs.put(Settings.WALLPAPER_TYPE, value.value)
+        Settings.WALLPAPER_TYPE.put(value.value)
     }
 
     fun setTextMode(value: Int) {
         update { it.copy(textMode = value) }
-        Prefs.put(Settings.WALLPAPER_TEXT_MODE, value)
+        Settings.WALLPAPER_TEXT_MODE.put(value)
     }
 
     fun setOpacity(value: Float) {
         update { it.copy(opacity = value) }
-        Prefs.put(Settings.WALLPAPER_OPACITY, value)
+        Settings.WALLPAPER_OPACITY.put(value)
     }
 
     fun setBlur(value: Float) {
         update { it.copy(blur = value) }
-        Prefs.put(Settings.WALLPAPER_BLUR, value)
+        Settings.WALLPAPER_BLUR.put(value)
     }
 
     fun setDarkOverlay(value: Float) {
         update { it.copy(darkOverlay = value) }
-        Prefs.put(Settings.WALLPAPER_DARK_OVERLAY, value)
+        Settings.WALLPAPER_DARK_OVERLAY.put(value)
     }
 
     fun setGradientColors(colors: List<Color>) {
         update { it.copy(gradientColors = colors) }
-        Prefs.put(Settings.WALLPAPER_GRADIENT_COLORS, gson.toJson(colors.map { it.toArgbLong() }))
+        Settings.WALLPAPER_GRADIENT_COLORS.put(gson.toJson(colors.map { it.toArgbLong() }))
     }
 
     fun setGradientDirection(direction: GradientDirection) {
         update { it.copy(gradientDirection = direction) }
-        Prefs.put(Settings.WALLPAPER_GRADIENT_DIRECTION, direction.value)
+        Settings.WALLPAPER_GRADIENT_DIRECTION.put(direction.value)
     }
 
     /**

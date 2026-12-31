@@ -944,12 +944,12 @@ public class ApiConfig {
 
         if (infoJson.has("doh")) {
             String doh_json = infoJson.getAsJsonArray("doh").toString();
-            if(!Prefs.get(Settings.DOH_JSON).equals(doh_json)){
-                Prefs.put(Settings.DOH_URL, 0);
-                Prefs.put(Settings.DOH_JSON, doh_json);
+            if(!Settings.DOH_JSON.get().equals(doh_json)){
+                Settings.DOH_URL.put(0);
+                Settings.DOH_JSON.put(doh_json);
             }
         }else {
-            Prefs.put(Settings.DOH_JSON, "");
+            Settings.DOH_JSON.put("");
         }
         OkGoHelper.setDnsList();
         LOG.i("echo-api-config-----------load");

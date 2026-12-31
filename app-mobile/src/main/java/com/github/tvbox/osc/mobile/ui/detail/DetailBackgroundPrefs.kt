@@ -3,7 +3,6 @@ package com.github.tvbox.osc.mobile.ui.detail
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Settings
 
 /**
@@ -12,13 +11,13 @@ import com.github.tvbox.osc.util.Settings
  */
 object DetailBackgroundPrefs {
 
-    private var state by mutableStateOf(Prefs.get(Settings.DETAIL_IMMERSIVE))
+    private var state by mutableStateOf(Settings.DETAIL_IMMERSIVE.get())
 
     var immersive: Boolean
         get() = state
         set(value) {
             state = value
-            Prefs.put(Settings.DETAIL_IMMERSIVE, value)
+            Settings.DETAIL_IMMERSIVE.put(value)
         }
 
     /** 恢复全部删掉 APPEARANCE 组键后，把内存状态刷回注册表默认值。 */
