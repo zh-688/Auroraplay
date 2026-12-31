@@ -8,6 +8,8 @@ import java.io.Closeable;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.FilterInputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -29,7 +31,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -51,6 +56,18 @@ import java.util.concurrent.atomic.AtomicInteger;
  * 客户端断开回收。请求头/请求行/请求体都有上限，超限断开或 413，
  * 不让本机恶意或失控客户端把线程与内存占满。
  *
+ * <p>无进展看门狗（StallGuard）：Java Socket 没有写超时，慢客户端
+ * 不读、上游流卡住都会把工作线程永久钉在 write/read 里，64 线程池
+ * 被占满后服务假死。看门狗按阶段计「距上次有字节进展」的时间，
+ * 不是总时长——大文件/代理流只要持续有数据就不掐：上游读无数据
+ * {@link #UPSTREAM_STALL_TIMEOUT}、客户端写不出去
+ * {@link #CLIENT_WRITE_STALL_TIMEOUT}（留足暂停播放不读的余量）、
+ * 请求体无进展用读超时；请求头另有从首字节起的总时限，防逐字节
+ * 滴漏绕过 SO_TIMEOUT 的 slowloris。serve() 阶段不武装：handler
+ * 自己的网络调用有其超时，关 socket 也打不断它。到期关 socket 并
+ * 关正在读的上游流，两边阻塞的线程一起放行。accept 持续失败
+ * （如 fd 耗尽）指数退避，不忙循环烧 CPU。
+ *
  * <p>纯 Java 无 Android 依赖，可独立编译跑协议测试。
  */
 public abstract class MiniHttpServer {
@@ -60,6 +77,27 @@ public abstract class MiniHttpServer {
     public static final int SOCKET_READ_TIMEOUT = 5000;
     /** 本地服务默认读超时：长连接空闲 30 秒回收，播放分片复用连接少重连。 */
     public static final int DEFAULT_READ_TIMEOUT = 30000;
+    /** 响应流上游无数据上限：站点卡住 60 秒回收线程，播放器会重试分片。 */
+    public static final int UPSTREAM_STALL_TIMEOUT = 60000;
+    /**
+     * 客户端不读导致写阻塞的上限：暂停播放时播放器停读、服务端写
+     * 阻塞是正常状态，给 180 秒余量；超过关连接，恢复播放靠播放器
+     * 重连/Range 续传，换线程不被永久占满。
+     */
+    public static final int CLIENT_WRITE_STALL_TIMEOUT = 180000;
+
+    private static final long ACCEPT_BACKOFF_MIN_MILLIS = 50;
+    private static final long ACCEPT_BACKOFF_MAX_MILLIS = 1000;
+    /** 全进程一条守护线程扫所有连接的看门狗，不随连接数涨线程。 */
+    private static final ScheduledExecutorService WATCHDOG =
+            Executors.newSingleThreadScheduledExecutor(new ThreadFactory() {
+                @Override
+                public Thread newThread(Runnable runnable) {
+                    Thread thread = new Thread(runnable, "mini-http-watchdog");
+                    thread.setDaemon(true);
+                    return thread;
+                }
+            });
 
     private static final int MAX_REQUEST_LINE = 16 * 1024;
     private static final int MAX_HEADER_BYTES = 64 * 1024;
@@ -75,7 +113,10 @@ public abstract class MiniHttpServer {
     private volatile Thread acceptThread;
     private volatile ThreadPoolExecutor workers;
     private volatile boolean running;
-    private volatile int readTimeout = DEFAULT_READ_TIMEOUT;
+    // package-private：同包协议测试调小超时验证看门狗，生产只经 start() 写。
+    volatile int readTimeout = DEFAULT_READ_TIMEOUT;
+    volatile long upstreamStallMillis = UPSTREAM_STALL_TIMEOUT;
+    volatile long clientWriteStallMillis = CLIENT_WRITE_STALL_TIMEOUT;
     private final Set<Socket> activeSockets = ConcurrentHashMap.newKeySet();
 
     protected MiniHttpServer(String hostname, int port) {
@@ -121,6 +162,8 @@ public abstract class MiniHttpServer {
         running = false;
         closeQuietly(serverSocket);
         serverSocket = null;
+        Thread thread = acceptThread;
+        if (thread != null) thread.interrupt();
         for (Socket socket : activeSockets) closeQuietly(socket);
         activeSockets.clear();
         if (workers != null) {
@@ -140,14 +183,30 @@ public abstract class MiniHttpServer {
         return socket == null ? -1 : socket.getLocalPort();
     }
 
+    /** accept 失败退避：50ms 起翻倍封顶 1s，成功清零。纯函数供单测。 */
+    static long nextAcceptBackoffMillis(long current) {
+        if (current <= 0) return ACCEPT_BACKOFF_MIN_MILLIS;
+        return Math.min(ACCEPT_BACKOFF_MAX_MILLIS, current * 2);
+    }
+
     private void acceptLoop() {
+        long backoffMillis = 0;
         while (running) {
             final Socket client;
             try {
                 client = serverSocket.accept();
+                backoffMillis = 0;
             } catch (IOException e) {
-                if (running) continue;
-                return;
+                // fd 耗尽等持续失败时 accept 立刻抛错，裸 continue 会
+                // 忙循环烧满一核；退避后重试，stop 关 socket/中断即退出。
+                if (!running || serverSocket == null || serverSocket.isClosed()) return;
+                backoffMillis = nextAcceptBackoffMillis(backoffMillis);
+                try {
+                    Thread.sleep(backoffMillis);
+                } catch (InterruptedException interrupted) {
+                    if (!running) return;
+                }
+                continue;
             }
             activeSockets.add(client);
             ThreadPoolExecutor pool = workers;
@@ -182,23 +241,56 @@ public abstract class MiniHttpServer {
             client.setTcpNoDelay(true);
             client.setKeepAlive(true);
             client.setSoTimeout(readTimeout);
-            handleStreams(new BufferedInputStream(client.getInputStream(), COPY_BUFFER),
-                    new BufferedOutputStream(client.getOutputStream(), COPY_BUFFER),
-                    client.getInetAddress());
+            handleStreams(client.getInputStream(), client.getOutputStream(),
+                    client.getInetAddress(), new Runnable() {
+                        @Override
+                        public void run() {
+                            closeQuietly(client);
+                        }
+                    });
         } catch (IOException ignored) {
             // 客户端断开/超时：连接级回收，不打扰上层。
         }
     }
 
     /** 一条连接的请求循环；抽出 socket 是为能用管道流做协议测试。 */
-    void handleStreams(InputStream in, OutputStream out, InetAddress remoteAddress) {
+    void handleStreams(final InputStream in, final OutputStream out, InetAddress remoteAddress) {
+        handleStreams(in, out, remoteAddress, new Runnable() {
+            @Override
+            public void run() {
+                closeQuietly(in);
+                closeQuietly(out);
+            }
+        });
+    }
+
+    void handleStreams(InputStream rawIn, OutputStream rawOut, InetAddress remoteAddress,
+                       Runnable closer) {
+        final StallGuard guard = new StallGuard(closer, readTimeout, readTimeout,
+                upstreamStallMillis, clientWriteStallMillis);
+        InputStream in = new BufferedInputStream(
+                new ProgressInputStream(rawIn, guard), COPY_BUFFER);
+        OutputStream out = new BufferedOutputStream(
+                new ProgressOutputStream(rawOut, guard), COPY_BUFFER);
+        long interval = Math.max(25, Math.min(1000, guard.minTimeoutMillis() / 4));
+        ScheduledFuture<?> watchdog = null;
+        try {
+            watchdog = WATCHDOG.scheduleAtFixedRate(new Runnable() {
+                @Override
+                public void run() {
+                    guard.fireIfExpired();
+                }
+            }, interval, interval, TimeUnit.MILLISECONDS);
+        } catch (RuntimeException ignored) {
+            // 调度器不可用时退回只有 SO_TIMEOUT，不因看门狗起不来断服务。
+        }
         try {
             for (int count = 0; count < MAX_REQUESTS_PER_CONNECTION; count++) {
                 Session session;
                 try {
-                    session = readRequest(in, out, remoteAddress);
+                    session = readRequest(in, out, remoteAddress, guard);
                 } catch (ResponseException e) {
-                    writeSimple(out, e.getStatus(), e.getMessage(), false);
+                    writeSimple(out, e.getStatus(), e.getMessage(), false, guard);
                     return;
                 }
                 if (session == null) return; // 客户端正常关连接或空闲超时
@@ -213,18 +305,31 @@ public abstract class MiniHttpServer {
                 }
                 boolean bodyDrained = session.drainUnreadBody();
                 if (!bodyDrained) keepAlive = false;
-                boolean written = writeResponse(out, session, response, keepAlive);
+                boolean written = writeResponse(out, session, response, keepAlive, guard);
                 session.cleanupTempFiles();
                 if (!written || !keepAlive) return;
             }
         } catch (IOException ignored) {
             // 客户端断开/超时：连接级回收，不打扰上层。
+        } finally {
+            if (watchdog != null) watchdog.cancel(false);
         }
     }
 
     /** 读请求头并组装 Session；返回 null 表示连接应直接关闭（EOF/超时）。 */
-    private Session readRequest(InputStream in, OutputStream out, InetAddress remoteAddress)
-            throws IOException, ResponseException {
+    private Session readRequest(InputStream in, OutputStream out, InetAddress remoteAddress,
+                                StallGuard guard) throws IOException, ResponseException {
+        guard.arm(StallGuard.Phase.HEAD);
+        try {
+            return readRequestHead(in, out, remoteAddress, guard);
+        } finally {
+            // 头读完进 serve 阶段不武装；失败路径由 writeSimple 重新武装写阶段。
+            guard.disarm();
+        }
+    }
+
+    private Session readRequestHead(InputStream in, OutputStream out, InetAddress remoteAddress,
+                                    StallGuard guard) throws IOException, ResponseException {
         String requestLine;
         try {
             requestLine = readLine(in, MAX_REQUEST_LINE);
@@ -290,12 +395,14 @@ public abstract class MiniHttpServer {
         String uri = decodePercent(rawPath, false);
         if (uri.isEmpty()) uri = "/";
         return new Session(method, uri, rawQuery, parms, headers, version, in, out,
-                remoteAddress);
+                remoteAddress, guard);
     }
 
     private boolean writeResponse(OutputStream out, Session session, Response response,
-                                  boolean keepAlive) {
+                                  boolean keepAlive, StallGuard guard) {
         InputStream data = response.data;
+        guard.arm(StallGuard.Phase.CLIENT_WRITE);
+        guard.watch(data);
         try {
             int statusCode = response.status.getRequestStatus();
             String reason = response.status.getDescription();
@@ -363,9 +470,14 @@ public abstract class MiniHttpServer {
             long remaining = chunked ? Long.MAX_VALUE : length;
             while (remaining > 0) {
                 int want = (int) Math.min(buffer.length, remaining);
+                // 读前标上游阶段、写前标客户端阶段：看门狗按当前
+                // 阻塞点选时限，任一侧有字节进展都刷新计时。
+                guard.setPhase(StallGuard.Phase.UPSTREAM_READ);
                 int read = data.read(buffer, 0, want);
                 if (read < 0) break;
                 if (read == 0) continue;
+                guard.progress();
+                guard.setPhase(StallGuard.Phase.CLIENT_WRITE);
                 if (chunked) {
                     out.write((Integer.toHexString(read) + "\r\n")
                             .getBytes(StandardCharsets.US_ASCII));
@@ -389,6 +501,7 @@ public abstract class MiniHttpServer {
         } catch (IOException e) {
             return false;
         } finally {
+            guard.disarm();
             closeQuietly(data);
         }
     }
@@ -419,7 +532,9 @@ public abstract class MiniHttpServer {
         out.write(sb.toString().getBytes(StandardCharsets.ISO_8859_1));
     }
 
-    private void writeSimple(OutputStream out, Response.Status status, String text, boolean keepAlive) {
+    private void writeSimple(OutputStream out, Response.Status status, String text,
+                             boolean keepAlive, StallGuard guard) {
+        guard.arm(StallGuard.Phase.CLIENT_WRITE);
         try {
             byte[] body = (text == null ? "" : text).getBytes(StandardCharsets.UTF_8);
             writeHead(out, status.getRequestStatus(), status.getDescription(), MIME_PLAINTEXT,
@@ -427,6 +542,8 @@ public abstract class MiniHttpServer {
             out.write(body);
             out.flush();
         } catch (IOException ignored) {
+        } finally {
+            guard.disarm();
         }
     }
 
@@ -594,6 +711,178 @@ public abstract class MiniHttpServer {
         }
     }
 
+    /**
+     * 无进展看门狗：按当前阻塞阶段选时限，距上次字节进展超时就关
+     * 连接（并关正在读的上游流，打断阻塞在上游 read 的线程；只关
+     * socket 打不断它）。HEAD 特殊：首字节到达起算总时限且进展不
+     * 顺延，防逐字节滴漏；首字节未到不计（空闲由 SO_TIMEOUT 管）。
+     * 状态方法同步，*At 形式带显式时钟供纯单测。
+     */
+    static final class StallGuard {
+        enum Phase {DISARMED, HEAD, BODY, UPSTREAM_READ, CLIENT_WRITE}
+
+        private final Runnable closer;
+        private final long headTimeoutNanos;
+        private final long bodyStallNanos;
+        private final long upstreamStallNanos;
+        private final long clientWriteStallNanos;
+        private Phase phase = Phase.DISARMED;
+        private long lastProgressNanos;
+        private long headDeadlineNanos;
+        private InputStream watched;
+        private boolean fired;
+
+        StallGuard(Runnable closer, long headTimeoutMillis, long bodyStallMillis,
+                   long upstreamStallMillis, long clientWriteStallMillis) {
+            this.closer = closer;
+            this.headTimeoutNanos = millisToNanos(headTimeoutMillis);
+            this.bodyStallNanos = millisToNanos(bodyStallMillis);
+            this.upstreamStallNanos = millisToNanos(upstreamStallMillis);
+            this.clientWriteStallNanos = millisToNanos(clientWriteStallMillis);
+            this.lastProgressNanos = System.nanoTime();
+        }
+
+        private static long millisToNanos(long millis) {
+            return Math.max(1, millis) * 1000000L;
+        }
+
+        long minTimeoutMillis() {
+            long min = Math.min(Math.min(headTimeoutNanos, bodyStallNanos),
+                    Math.min(upstreamStallNanos, clientWriteStallNanos));
+            return Math.max(1, min / 1000000L);
+        }
+
+        synchronized void arm(Phase next) {
+            armAt(next, System.nanoTime());
+        }
+
+        synchronized void armAt(Phase next, long nowNanos) {
+            phase = next;
+            lastProgressNanos = nowNanos;
+            headDeadlineNanos = 0;
+        }
+
+        /** 切换阻塞点不刷新进展计时：时限从上次真进展起算。 */
+        synchronized void setPhase(Phase next) {
+            phase = next;
+            if (next != Phase.HEAD) headDeadlineNanos = 0;
+        }
+
+        synchronized void disarm() {
+            phase = Phase.DISARMED;
+            watched = null;
+            headDeadlineNanos = 0;
+        }
+
+        synchronized void watch(InputStream stream) {
+            watched = stream;
+        }
+
+        synchronized void progress() {
+            lastProgressNanos = System.nanoTime();
+        }
+
+        synchronized void progressAt(long nowNanos) {
+            lastProgressNanos = nowNanos;
+        }
+
+        /** socket 读到字节：刷新进展；HEAD 首字节定死总时限。 */
+        synchronized void onReadBytes(int count) {
+            onReadBytesAt(count, System.nanoTime());
+        }
+
+        synchronized void onReadBytesAt(int count, long nowNanos) {
+            if (count <= 0) return;
+            lastProgressNanos = nowNanos;
+            if (phase == Phase.HEAD && headDeadlineNanos == 0) {
+                headDeadlineNanos = nowNanos + headTimeoutNanos;
+            }
+        }
+
+        synchronized boolean expiredAt(long nowNanos) {
+            switch (phase) {
+                case HEAD:
+                    return headDeadlineNanos != 0 && nowNanos - headDeadlineNanos >= 0;
+                case BODY:
+                    return nowNanos - lastProgressNanos >= bodyStallNanos;
+                case UPSTREAM_READ:
+                    return nowNanos - lastProgressNanos >= upstreamStallNanos;
+                case CLIENT_WRITE:
+                    return nowNanos - lastProgressNanos >= clientWriteStallNanos;
+                default:
+                    return false;
+            }
+        }
+
+        void fireIfExpired() {
+            InputStream stream;
+            synchronized (this) {
+                if (fired || !expiredAt(System.nanoTime())) return;
+                fired = true;
+                stream = watched;
+                watched = null;
+                phase = Phase.DISARMED;
+            }
+            // 关流放锁外：close 可能等上游，期间 worker 的 progress/
+            // disarm 不该被堵；fired 已置位保证只关一次。异常吞掉，
+            // 免得看门狗调度任务被一次坏 close 永久取消。
+            try {
+                closeQuietly(stream);
+            } catch (RuntimeException ignored) {
+            }
+            try {
+                if (closer != null) closer.run();
+            } catch (RuntimeException ignored) {
+            }
+        }
+    }
+
+    /** 底层 socket 读计数：缓冲层之下的真进展才刷新看门狗。 */
+    private static final class ProgressInputStream extends FilterInputStream {
+        private final StallGuard guard;
+
+        ProgressInputStream(InputStream in, StallGuard guard) {
+            super(in);
+            this.guard = guard;
+        }
+
+        @Override
+        public int read() throws IOException {
+            int value = super.read();
+            if (value >= 0) guard.onReadBytes(1);
+            return value;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            int count = super.read(buffer, offset, length);
+            guard.onReadBytes(count);
+            return count;
+        }
+    }
+
+    /** 底层 socket 写计数：写进缓冲不算进展，真写出去才算。 */
+    private static final class ProgressOutputStream extends FilterOutputStream {
+        private final StallGuard guard;
+
+        ProgressOutputStream(OutputStream out, StallGuard guard) {
+            super(out);
+            this.guard = guard;
+        }
+
+        @Override
+        public void write(int value) throws IOException {
+            super.write(value);
+            guard.progress();
+        }
+
+        @Override
+        public void write(byte[] buffer, int offset, int length) throws IOException {
+            super.write(buffer, offset, length);
+            if (length > 0) guard.progress();
+        }
+    }
+
     private static final class LineTooLongException extends IOException {
     }
 
@@ -739,13 +1028,14 @@ public abstract class MiniHttpServer {
         private final InputStream in;
         private final OutputStream out;
         private final InetAddress remoteAddress;
+        private final StallGuard guard;
         private final List<File> tempFiles = new ArrayList<File>();
         private boolean bodyConsumed;
         private boolean continueSent;
 
         Session(Method method, String uri, String queryString, Map<String, String> parms,
                 Map<String, String> headers, String httpVersion, InputStream in,
-                OutputStream out, InetAddress remoteAddress) {
+                OutputStream out, InetAddress remoteAddress, StallGuard guard) {
             this.method = method;
             this.uri = uri;
             this.queryString = queryString;
@@ -755,6 +1045,7 @@ public abstract class MiniHttpServer {
             this.in = in;
             this.out = out;
             this.remoteAddress = remoteAddress;
+            this.guard = guard;
         }
 
         public Method getMethod() {
@@ -800,6 +1091,18 @@ public abstract class MiniHttpServer {
          */
         public void parseBody(Map<String, String> files) throws IOException, ResponseException {
             if (bodyConsumed) return;
+            // 请求体读阶段武装无进展看门狗（含 100-continue 写）；
+            // 读完回 serve 阶段解除，handler 后续耗时不归看门狗管。
+            guard.arm(StallGuard.Phase.BODY);
+            try {
+                parseBodyArmed(files);
+            } finally {
+                guard.disarm();
+            }
+        }
+
+        private void parseBodyArmed(Map<String, String> files)
+                throws IOException, ResponseException {
             byte[] body = readBodyBytes();
             bodyConsumed = true;
             if (body.length == 0) return;
@@ -818,6 +1121,15 @@ public abstract class MiniHttpServer {
 
         /** handler 没读体时排空小请求体保长连接；太大就放弃连接。 */
         boolean drainUnreadBody() {
+            guard.arm(StallGuard.Phase.BODY);
+            try {
+                return drainUnreadBodyArmed();
+            } finally {
+                guard.disarm();
+            }
+        }
+
+        private boolean drainUnreadBodyArmed() {
             if (bodyConsumed) return true;
             // 客户端在等 100 才发体、handler 又没读体：直接回最终响应并关连接，
             // 不能在这里等一个不会来的请求体。

@@ -7,7 +7,7 @@ import java.nio.file.StandardCopyOption
 import java.util.UUID
 
 /**
- * 详情/快照磁盘缓存共用的落盘方式：先写同目录唯一名 tmp，再原子替换目标。
+ * 详情/快照磁盘缓存、字体导入、壁纸落盘共用的方式：先写同目录唯一名 tmp，再原子替换目标。
  *
  * - tmp 名带 UUID：并发写同一份缓存各写各的 tmp，不会互相踩半截内容，
  *   最后谁原子替换谁生效，目标永远是某一份完整内容。
@@ -28,10 +28,23 @@ internal object CacheFileIo {
     fun isOrphanTmp(file: File, nowMs: Long): Boolean =
         isOrphanTmp(file.name, file.lastModified(), nowMs)
 
+    /**
+     * [dir] 里一份唯一名 tmp：并发写同一目标各写各的，不互踩半截内容。
+     * 写完用 [moveReplacing] 原子替换目标；失败只删自己这份 tmp，
+     * 旧目标保持原样。进程被杀留下的孤儿靠 [deleteOrphanTmps] 按年龄清。
+     */
+    fun uniqueTmp(dir: File, baseName: String): File =
+        File(dir, "$baseName." + UUID.randomUUID() + ".tmp")
+
+    /** 删 [dir] 里超过孤儿年龄的 .tmp；新鲜的不动，可能正是别的线程在途写入。 */
+    fun deleteOrphanTmps(dir: File, nowMs: Long = System.currentTimeMillis()) {
+        dir.listFiles()?.forEach { if (it.isFile && isOrphanTmp(it, nowMs)) it.delete() }
+    }
+
     /** 把 [text] 原子写到 [target]；失败抛异常且不留 tmp，旧目标保持原样。 */
     fun writeAtomically(target: File, text: String) {
         val dir = target.parentFile ?: File(".")
-        val temp = File(dir, target.name + "." + UUID.randomUUID() + ".tmp")
+        val temp = uniqueTmp(dir, target.name)
         try {
             temp.writeText(text)
             moveReplacing(temp, target)

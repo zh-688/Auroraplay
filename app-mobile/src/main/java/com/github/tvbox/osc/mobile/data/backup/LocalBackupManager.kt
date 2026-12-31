@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Environment
+import android.os.Looper
+import android.util.Log
 import androidx.annotation.WorkerThread
 import com.github.tvbox.osc.cache.PlayProgress
 import com.github.tvbox.osc.cache.ProgressStore
@@ -87,6 +89,12 @@ data class BackupSummary(
  * 数据库表、配套目录）一概不动，回滚也只动勾选分类。没有分类字段的旧 v2 备份按实际内容推断
  * 可用分类（旧备份是全量捕获，某类完全没内容就不显示那一类）。只恢复历史收藏或只恢复接口时，
  * 两边靠接口地址对上号：对不上的记录不会被删，只是点开可能播不了，另一类恢复回来即重新对上。
+ *
+ * 恢复原子性（journal）：改数据前先把备份载荷与勾选类别落盘到私有 journal
+ * （[RestoreJournal]），成功或正常回滚后删除；进程中途被杀则 journal 残留，
+ * 下次启动 [recoverPendingRestore] 整轮重跑并重启进程，不留无提示的混合态。
+ * 恢复全程关后台写入闸门（[RestoreGate]），历史 checkpoint/播放进度/观看时长
+ * 的后台写入丢弃，不把旧进度盖回恢复结果。备份格式不变，旧备份照常恢复。
  */
 object LocalBackupManager {
     private val operationLock = ReentrantLock()
@@ -176,10 +184,112 @@ object LocalBackupManager {
         withWorkspace(store.context) { validate(store, archive, it).summary }
     }
 
+    /** 启动时处置未完成恢复 journal 的结果，见 [recoverPendingRestore]。 */
+    enum class RestoreRecovery { NONE, RECOVERED, FAILED_WILL_RETRY, QUARANTINED, DISCARDED_STAGING }
+
+    /**
+     * 启动时发现未完成的恢复 journal 就整轮重跑（进程在恢复中途被杀时，
+     * 设置/历史/文件可能只恢复了一半）。须在数据库与 Prefs 就绪后、
+     * 界面与播放器起来前调用；主线程调用时内部转 worker 线程并等待
+     * （Room 不许主线程查询，且重跑完成前不能让界面读到混合态）。
+     * 重跑成功返回 [RestoreRecovery.RECOVERED]，调用方应随即重启进程
+     * （与正常恢复一致，内存里的旧设置一并清掉）；失败保留 journal
+     * 下次启动再试，达上限或载荷损坏则隔离并提示手动恢复。
+     */
+    fun recoverPendingRestore(context: Context): RestoreRecovery {
+        // 绝大多数启动没有 journal：先廉价判空，不起线程不碰数据库。
+        val dir = RestoreJournal.dir(context)
+        if (!RestoreJournal.metaFile(dir).isFile && !RestoreJournal.payloadFile(dir).isFile) {
+            return RestoreRecovery.NONE
+        }
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            return operationLock.withLock { recoverPendingRestore(BackupStore.create(context)) }
+        }
+        var outcome = RestoreRecovery.NONE
+        val worker = Thread({
+            outcome = runCatching {
+                operationLock.withLock { recoverPendingRestore(BackupStore.create(context)) }
+            }.onFailure { Log.w("LocalBackup", "恢复 journal 处置失败，下次启动重试", it) }
+                .getOrDefault(RestoreRecovery.FAILED_WILL_RETRY)
+        }, "restore-journal-recovery")
+        worker.start()
+        worker.join()
+        return outcome
+    }
+
+    internal fun recoverPendingRestore(store: BackupStore): RestoreRecovery {
+        val dir = store.journalDir
+        val metaPresent = RestoreJournal.metaFile(dir).isFile
+        val payloadPresent = RestoreJournal.payloadFile(dir).isFile
+        val meta = RestoreJournal.readMeta(dir)
+        val categories = meta?.let { RestoreJournalRules.parseCategories(it.categories) }
+        val decision = RestoreJournalRules.decide(
+            metaPresent, payloadPresent,
+            meta != null && RestoreJournal.payloadIntact(dir, meta),
+            categories != null, meta?.attempts ?: 0,
+        )
+        return when (decision) {
+            RestoreJournalDecision.NONE -> RestoreRecovery.NONE
+            RestoreJournalDecision.DISCARD_STAGING -> {
+                // meta 没落盘 = 还没开始改数据，暂存载荷直接丢弃。
+                RestoreJournal.clear(dir)
+                Log.i("LocalBackup", "丢弃未开始的恢复暂存记录")
+                RestoreRecovery.DISCARDED_STAGING
+            }
+            RestoreJournalDecision.QUARANTINE -> {
+                RestoreJournal.quarantine(dir)
+                RestoreRecovery.QUARANTINED
+            }
+            RestoreJournalDecision.RERUN -> {
+                val pending = checkNotNull(meta); val selected = checkNotNull(categories)
+                Log.w("LocalBackup", "发现未完成的恢复（第 ${pending.attempts + 1} 次尝试），自动重跑")
+                try {
+                    RestoreJournal.bumpAttempts(dir, pending)
+                    restoreFile(store, RestoreJournal.payloadFile(dir), selected, journaled = false)
+                    RestoreJournal.clear(dir)
+                    Log.i("LocalBackup", "未完成的恢复已重跑完成")
+                    RestoreRecovery.RECOVERED
+                } catch (failure: Throwable) {
+                    // journal 保留：下次启动再试（次数已计数，达上限隔离）。
+                    Log.w("LocalBackup", "未完成的恢复重跑失败，下次启动重试", failure)
+                    RestoreRecovery.FAILED_WILL_RETRY
+                }
+            }
+        }
+    }
+
     internal fun restoreFile(
         store: BackupStore, archive: File, categories: Set<BackupCategory> = BackupCategory.ALL,
+        journaled: Boolean = true,
     ): BackupSummary = guarded("恢复失败") {
-        ProgressStore.flushWrites()
+        // 关闸后再刷进度队列：关闸前排队的进度先落盘（恢复整表替换会盖掉），
+        // 关闸后的历史/进度/观看时长后台写入一律丢弃，不盖回恢复结果。
+        if (categories.isEmpty()) throw IOException("至少选择一类内容再恢复")
+        RestoreGate.acquire()
+        var journalWritten = false
+        var keepJournal = false
+        try {
+            ProgressStore.flushWrites()
+            // 先把载荷与勾选类别落盘 journal 再动任何数据：中途被杀下次
+            // 启动整轮重跑，不留无提示的混合态。重跑本身不再写 journal。
+            if (journaled) {
+                RestoreJournal.write(store.journalDir, archive, categories)
+                journalWritten = true
+            }
+            restoreValidated(store, archive, categories) { keepJournal = true }
+        } finally {
+            // 成功或正常回滚成功都删 journal；只有回滚也失败（数据可能
+            // 混合）才保留，靠下次启动重跑收尾。journal 没写完就失败时
+            // 不删：可能覆盖的是上次保留的 journal，留给启动判定处置。
+            if (journalWritten && !keepJournal) RestoreJournal.clear(store.journalDir)
+            RestoreGate.release()
+        }
+    }
+
+    private fun restoreValidated(
+        store: BackupStore, archive: File, categories: Set<BackupCategory>,
+        onRollbackIncomplete: () -> Unit,
+    ): BackupSummary =
         withWorkspace(store.context) { workspace ->
             val backup = validate(store, archive, workspace)
             // 只恢复备份里实际有、且勾选了的分类；没勾选分类的现有数据一概不动。
@@ -223,19 +333,25 @@ object LocalBackupManager {
                 completed = true
                 backup.summaryFor(selected)
             } catch (failure: Throwable) {
+                var rollbackComplete = true
                 before.forEach { (name, values) ->
-                    try { writePrefs(store, name, values) } catch (rollback: Throwable) { failure.addSuppressed(rollback) }
+                    try { writePrefs(store, name, values) } catch (rollback: Throwable) {
+                        rollbackComplete = false; failure.addSuppressed(rollback)
+                    }
                 }
                 plans.asReversed().forEach { plan ->
-                    try { plan.rollback() } catch (rollback: Throwable) { failure.addSuppressed(rollback) }
+                    try { plan.rollback() } catch (rollback: Throwable) {
+                        rollbackComplete = false; failure.addSuppressed(rollback)
+                    }
                 }
                 try { store.rebindPreferences() } catch (rollback: Throwable) { failure.addSuppressed(rollback) }
+                // 回滚没收干净：数据可能混合，保留 journal 下次启动整轮重跑。
+                if (!rollbackComplete) onRollbackIncomplete()
                 throw failure
             } finally {
                 plans.forEach { it.cleanup(completed) }
             }
         }
-    }
 
     // ---- 导出：当前状态 -> DTO ----
 
@@ -486,7 +602,7 @@ object LocalBackupManager {
 
     private fun relocateWatchKey(key: String, relocate: Pair<String, String>?): String {
         if (relocate == null) return key
-        val prefix = listOf("total_watched_ms:", "vod_watched_ms:").firstOrNull { key.startsWith(it) } ?: return key
+        val prefix = listOf("total_watched_ms:", "vod_watched_ms:", "vod_watched_at:").firstOrNull { key.startsWith(it) } ?: return key
         val rest = key.removePrefix(prefix); val split = rest.indexOf('\u0000')
         val apiUrl = if (split < 0) rest else rest.substring(0, split)
         return prefix + relocateUri(apiUrl, relocate) + if (split < 0) "" else rest.substring(split)
@@ -796,7 +912,7 @@ object LocalBackupManager {
         }
     }
 
-    private fun sha256(file: File): String {
+    internal fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
             val buffer = ByteArray(64 * 1024)
@@ -874,6 +990,8 @@ internal class BackupStore(
     val hostLocalDir: File = File(context.cacheDir, "py/host-local"),
     val externalStorageRoot: File = Environment.getExternalStorageDirectory(),
     val snapshotLinkedPackages: ((File) -> Set<String>)? = null,
+    /** 恢复 journal 目录（私有、不进云备份）；测试注入隔离目录。 */
+    val journalDir: File = RestoreJournal.dir(context),
 ) {
     fun preferences(name: String): SharedPreferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
 

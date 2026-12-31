@@ -558,8 +558,73 @@ class Net:
         self.close()
 
 
+# 纯 py 回退的同文件全局锁：多实例（每 spider 一份 Local）共用一把，
+# 与 Java PythonLocal 同理——整表缓存+整表覆盖会互相抹键。
+_LOCAL_LOCKS = {}
+_LOCAL_LOCKS_GUARD = threading.Lock()
+
+
+def _local_lock_for(path):
+    key = os.path.abspath(path)
+    with _LOCAL_LOCKS_GUARD:
+        lock = _LOCAL_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _LOCAL_LOCKS[key] = lock
+        return lock
+
+
+def _local_read(path):
+    """读整表；不存在/损坏/非 dict 按空表（与旧行为一致）。"""
+    try:
+        if path and os.path.isfile(path):
+            with open(path, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                return loaded
+    except Exception:
+        pass
+    return {}
+
+
+def _local_write(path, data):
+    """唯一 tmp + os.replace 原子替换，读者不见半截文件。"""
+    directory = os.path.dirname(path)
+    os.makedirs(directory, exist_ok=True)
+    tmp = "%s.tmp.%s.%s" % (path, os.getpid(), threading.get_ident())
+    # 同线程串行复用同名 tmp 没问题（锁内）；加随机后缀防锁外写者相撞。
+    tmp += ".%s" % os.urandom(4).hex()
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+        os.replace(tmp, path)
+    finally:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except Exception:
+            pass
+
+
+def _local_merge_set(data, key, value):
+    data[key] = value
+    return data
+
+
+def _local_merge_delete(data, key):
+    data.pop(key, None)
+    return data
+
+
 class Local:
-    """Per-siteKey persistent key/value store (JSON file)."""
+    """Per-siteKey persistent key/value store (JSON file).
+
+    Native PythonLocal preferred; pure-python fallback mirrors its
+    concurrency contract: per-file global lock, re-read before every
+    write and merge only the touched key, atomic unique-tmp replace.
+    No in-memory authoritative copy, so instances never clobber each
+    other's token/cookie keys and get() sees other instances' writes.
+    """
 
     def __init__(self, site_key="", base_dir=None):
         self._lock = threading.Lock()
@@ -572,52 +637,42 @@ class Local:
                 self._native = PythonLocal(site_key or "", base_dir)
             except Exception:
                 self._native = None
-        if base_dir:
             directory = os.path.join(base_dir, "host-local")
             self._path = os.path.join(directory, _safe_name(site_key) + ".json")
-            try:
-                if os.path.isfile(self._path):
-                    with open(self._path, "r", encoding="utf-8") as f:
-                        loaded = json.load(f)
-                    if isinstance(loaded, dict):
-                        self._data = loaded
-            except Exception:
-                self._data = {}
 
     def get(self, key, default=None):
         if self._native is not None:
             value = self._native.get(key)
             return default if value is None else json.loads(str(value))
-        with self._lock:
-            return self._data.get(key, default)
+        if not self._path:
+            with self._lock:
+                return self._data.get(key, default)
+        with _local_lock_for(self._path):
+            return _local_read(self._path).get(key, default)
 
     def set(self, key, value):
         if self._native is not None:
             self._native.set(key, json.dumps(value, ensure_ascii=False))
             return
-        with self._lock:
-            self._data[key] = value
-            self._save()
+        if not self._path:
+            with self._lock:
+                self._data[key] = value
+            return
+        with _local_lock_for(self._path):
+            _local_write(self._path,
+                         _local_merge_set(_local_read(self._path), key, value))
 
     def delete(self, key):
         if self._native is not None:
             self._native.delete(key)
             return
-        with self._lock:
-            self._data.pop(key, None)
-            self._save()
-
-    def _save(self):
         if not self._path:
+            with self._lock:
+                self._data.pop(key, None)
             return
-        try:
-            os.makedirs(os.path.dirname(self._path), exist_ok=True)
-            tmp = self._path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(self._data, f, ensure_ascii=False)
-            os.replace(tmp, self._path)
-        except Exception:
-            pass
+        with _local_lock_for(self._path):
+            _local_write(self._path,
+                         _local_merge_delete(_local_read(self._path), key))
 
 
 class Js:

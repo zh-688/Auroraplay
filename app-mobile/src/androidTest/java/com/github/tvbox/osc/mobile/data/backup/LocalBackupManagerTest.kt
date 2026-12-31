@@ -68,7 +68,7 @@ class LocalBackupManagerTest {
         isolated, database, File(base, "files"), File(base, "scripts"),
         localConfigsDir = if (withLocalConfigs) File(base, "ext/local_configs") else null,
         localConfigMetaDir = File(base, "meta"), hostLocalDir = File(base, "hostlocal"),
-        externalStorageRoot = externalRoot,
+        externalStorageRoot = externalRoot, journalDir = File(base, "journal"),
     )
 
     @Test fun typedDtoRoundTripsSettingsInterfacesRowsAndAssets() {
@@ -491,6 +491,41 @@ class LocalBackupManagerTest {
                 }
             }
         }
+    }
+
+    @Test fun restoreLeavesNoJournalAndPendingJournalRerunsOnRecovery() {
+        val archive = archive()
+        LocalBackupManager.exportToFile(store, archive)
+        // 正常恢复完成删 journal，不残留。
+        LocalBackupManager.restoreFile(store, archive)
+        assertFalse(store.journalDir.exists())
+        assertEquals(
+            LocalBackupManager.RestoreRecovery.NONE,
+            LocalBackupManager.recoverPendingRestore(store),
+        )
+        // 模拟恢复中途被杀：journal 已提交、数据改了一半（这里整份改掉），
+        // 启动重跑应整轮回到备份状态并删 journal。
+        RestoreJournal.write(store.journalDir, archive, BackupCategory.ALL)
+        seed("changed", 2)
+        assertEquals(
+            LocalBackupManager.RestoreRecovery.RECOVERED,
+            LocalBackupManager.recoverPendingRestore(store),
+        )
+        assertSeed("original", 1)
+        assertFalse(store.journalDir.exists())
+    }
+
+    @Test fun stagingResidueWithoutMetaIsDiscardedWithoutTouchingData() {
+        // meta 没落盘 = 还没开始改数据：启动只丢暂存，现有数据不动。
+        store.journalDir.mkdirs()
+        RestoreJournal.payloadFile(store.journalDir).writeBytes(byteArrayOf(1, 2, 3))
+        seed("current", 9)
+        assertEquals(
+            LocalBackupManager.RestoreRecovery.DISCARDED_STAGING,
+            LocalBackupManager.recoverPendingRestore(store),
+        )
+        assertSeed("current", 9)
+        assertFalse(store.journalDir.exists())
     }
 
     private fun preferenceSnapshot() = preferences.mapValues { it.value.all.toMap() }

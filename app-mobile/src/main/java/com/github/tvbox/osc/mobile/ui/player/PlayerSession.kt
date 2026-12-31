@@ -48,6 +48,7 @@ import com.github.tvbox.osc.util.PlayerHelper
 import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Settings
 import com.github.tvbox.osc.mobile.data.PrefsKeys
+import com.github.tvbox.osc.mobile.data.backup.RestoreGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -469,8 +470,11 @@ class PlayerSession(context: Context) {
             // save here while play() switches this.request to the next stream.
             val media = mediaRequest ?: return
             if (url != progressKey(media)) return
-            ProgressStore.save(url, progress)
-            history?.save(progress, duration)
+            // 恢复期间关闸：进度/历史后台写入丢弃，不盖回恢复结果（界面回调照常）。
+            if (RestoreGate.allowsBackgroundWrite()) {
+                ProgressStore.save(url, progress)
+                history?.save(progress, duration)
+            }
             if (duration > 0) onHistoryProgress?.invoke(media, progress.coerceAtLeast(0L), duration)
         }
 
@@ -2306,13 +2310,15 @@ class PlayerSession(context: Context) {
         val deltaMs = watchTimer.update(SystemClock.elapsedRealtime(), playing)
         if (deltaMs > 0) sessionPlayedMs += deltaMs
         val historyApi = request?.historyApi ?: return
-        if (deltaMs > 0) {
+        // 恢复期间关闸：观看时长不累计不落盘，不盖回恢复结果（本次播放计时照常）。
+        val gateOpen = RestoreGate.allowsBackgroundWrite()
+        if (deltaMs > 0 && gateOpen) {
             val entry = request?.historyEntry
             WatchTimeStore.addWatchedTime(historyApi, deltaMs, WatchTimeStore.vodKey(entry?.sourceKey, entry?.id))
         }
         val stopped = watchTimeActive && !playing
         watchTimeActive = playing
-        if (flush || stopped) WatchTimeStore.flush(historyApi)
+        if ((flush || stopped) && gateOpen) WatchTimeStore.flush(historyApi)
     }
 
     private fun seekPlayerTo(positionMs: Long) {

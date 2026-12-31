@@ -189,3 +189,57 @@ internal object BackupRules {
         return BackupCategory.entries.filter { it in found }
     }
 }
+
+/** 启动时对恢复 journal 的处置判定，见 [RestoreJournalRules.decide]。 */
+internal enum class RestoreJournalDecision { NONE, DISCARD_STAGING, RERUN, QUARANTINE }
+
+/**
+ * 恢复 journal 的纯判定：恢复开始改数据前，备份载荷与 meta（类别/校验/尝试次数）
+ * 先落盘，meta 最后写入作提交标记。进程中途被杀后下次启动按此判定：
+ * 没有 meta 说明还没开始改数据（载荷只是暂存残留），直接丢弃；
+ * meta 在但载荷缺失/校验不过/类别无效，或自动重跑已达上限，隔离 journal
+ * 不再自动重试（避免每次启动都失败或重启循环），提示用户手动重新恢复；
+ * 其余情况整轮重跑恢复（整类替换本身幂等，混合态会被完整盖回备份状态）。
+ */
+internal object RestoreJournalRules {
+    const val MAX_ATTEMPTS = 3
+
+    fun decide(
+        metaPresent: Boolean, payloadPresent: Boolean, payloadIntact: Boolean,
+        categoriesValid: Boolean, attempts: Int,
+    ): RestoreJournalDecision = when {
+        !metaPresent && !payloadPresent -> RestoreJournalDecision.NONE
+        !metaPresent -> RestoreJournalDecision.DISCARD_STAGING
+        !payloadPresent || !payloadIntact || !categoriesValid -> RestoreJournalDecision.QUARANTINE
+        attempts >= MAX_ATTEMPTS -> RestoreJournalDecision.QUARANTINE
+        else -> RestoreJournalDecision.RERUN
+    }
+
+    /** meta 里存的类别 id 列表 -> 类别集合；空或含未知 id 视为无效（null）。 */
+    fun parseCategories(ids: List<String>?): Set<BackupCategory>? {
+        if (ids.isNullOrEmpty()) return null
+        val parsed = ids.map { id -> BackupCategory.entries.firstOrNull { it.id == id } ?: return null }
+        return parsed.toSet()
+    }
+}
+
+/**
+ * 恢复期间的后台写入闸门状态（纯计数逻辑，线程同步由调用方单例负责）：
+ * 恢复/启动重跑期间关闸，历史 checkpoint、播放进度、观看时长等后台写入
+ * 一律丢弃，防止旧进度盖回刚恢复的数据；可嵌套计数（启动预关 + 恢复本体），
+ * [latchClosed] 后不再打开（恢复完成等进程重启的窗口期）。
+ */
+internal class RestoreGateState {
+    private var depth = 0
+    private var latched = false
+
+    val isClosed: Boolean get() = latched || depth > 0
+
+    fun acquire() { depth++ }
+
+    fun release() { if (depth > 0) depth-- }
+
+    fun latchClosed() { latched = true }
+
+    fun allowsBackgroundWrite(): Boolean = !isClosed
+}

@@ -51,6 +51,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URLDecoder;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -58,6 +60,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -537,11 +540,13 @@ public class ApiConfig {
                 okhttp3.Response response = null;
                 InputStream inputStream = null;
                 FileOutputStream outputStream = null;
-                File temp = new File(cache.getAbsolutePath() + ".tmp");
+                // 唯一名 tmp：并发下载同一 jar 各写各的，不互踩半截内容
+                // （core 不能依赖 app-mobile 的 CacheFileIo，就地等价实现）
+                File temp = new File(cache.getAbsolutePath() + "." + UUID.randomUUID() + ".tmp");
                 try {
                     File cacheDir = cache.getParentFile();
                     if (cacheDir != null && !cacheDir.exists()) cacheDir.mkdirs();
-                    if (temp.exists()) temp.delete();
+                    deleteStaleJarTmp(cache);
                     okhttp3.Request request = new okhttp3.Request.Builder()
                             .url(url)
                             .header("User-Agent", userAgent)
@@ -601,14 +606,32 @@ public class ApiConfig {
     }
 
     private File replaceCache(File temp, File cache) throws IOException {
-        if (cache.exists() && !cache.delete()) {
-            LOG.i("echo---delete old jar cache failed:" + cache.getAbsolutePath());
-        }
-        if (!temp.renameTo(cache)) {
-            FileUtils.copyFile(temp, cache);
-            temp.delete();
+        // 原子替换，不先删旧 cache：中途失败/被杀，旧 jar 仍是完整一份；
+        // 原先先删后 rename、再 copyFile 兜底，失败会把能用的旧 jar 弄没。
+        try {
+            Files.move(temp.toPath(), cache.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            Files.move(temp.toPath(), cache.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
         return cache;
+    }
+
+    /** 删同 jar 之前下载被杀留下的 tmp 孤儿；只删够旧的，新鲜的可能正在下载。 */
+    private void deleteStaleJarTmp(File cache) {
+        File dir = cache.getParentFile();
+        if (dir == null) return;
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        long now = System.currentTimeMillis();
+        String prefix = cache.getName() + ".";
+        for (File file : files) {
+            if (file.isFile() && file.getName().startsWith(prefix)
+                    && file.getName().endsWith(".tmp")
+                    && now - file.lastModified() > 60L * 60 * 1000) {
+                file.delete();
+            }
+        }
     }
 
     private void closeQuietly(java.io.Closeable closeable) {

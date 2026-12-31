@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Typeface
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.github.tvbox.osc.mobile.data.CacheFileIo
 import com.github.tvbox.osc.player.danmu.DanmuStyle
 import com.github.tvbox.osc.util.DanmuHelper
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +41,11 @@ object DanmakuFontStore {
     private fun dir(context: Context) = File(context.filesDir, DIR).apply { mkdirs() }
 
     fun refresh(context: Context) {
-        _imported.value = dir(context).listFiles().orEmpty()
+        val files = dir(context).listFiles().orEmpty()
+        // 导入中途被杀留下的唯一名 tmp 孤儿：只删够旧的，新鲜的可能正在导入
+        val now = System.currentTimeMillis()
+        files.forEach { if (it.isFile && CacheFileIo.isOrphanTmp(it, now)) it.delete() }
+        _imported.value = files
             .filter { it.isFile && it.extension.lowercase() in setOf("ttf", "otf", "ttc") }
             .sortedBy { it.lastModified() }
             .map { DanmakuFont(DanmuStyle.FONT_FILE_PREFIX + it.absolutePath, it.nameWithoutExtension, imported = true) }
@@ -57,8 +62,10 @@ object DanmakuFontStore {
         val ext = displayName.substringAfterLast('.', "").lowercase()
         if (ext !in setOf("ttf", "otf", "ttc")) return@withContext ImportResult.Failed("只支持 TTF / OTF / TTC 字体文件")
         val base = displayName.substringBeforeLast('.').replace(Regex("[\\\\/:*?\"<>|]"), "_").take(48).ifBlank { "font" }
-        val target = uniqueFile(dir(context), base, ext)
-        val tmp = File(target.parentFile, target.name + ".tmp")
+        val fontDir = dir(context)
+        val target = uniqueFile(fontDir, base, ext)
+        // 唯一名 tmp：并发导入同名字体各写各的，不互踩半截内容
+        val tmp = CacheFileIo.uniqueTmp(fontDir, target.name)
         try {
             val input = context.contentResolver.openInputStream(uri)
                 ?: return@withContext ImportResult.Failed("无法读取文件")
@@ -77,7 +84,10 @@ object DanmakuFontStore {
             }
             val ok = runCatching { Typeface.createFromFile(tmp) }.getOrNull()
             if (ok == null || ok == Typeface.DEFAULT) return@withContext ImportResult.Failed("字体文件损坏或格式不支持")
-            if (!tmp.renameTo(target)) return@withContext ImportResult.Failed("保存字体失败")
+            // 原子替换：失败旧文件（若有）保持原样，不先删目标
+            if (runCatching { CacheFileIo.moveReplacing(tmp, target) }.isFailure) {
+                return@withContext ImportResult.Failed("保存字体失败")
+            }
             refresh(context)
             ImportResult.Ok(DanmakuFont(DanmuStyle.FONT_FILE_PREFIX + target.absolutePath, base, imported = true))
         } catch (e: Exception) {

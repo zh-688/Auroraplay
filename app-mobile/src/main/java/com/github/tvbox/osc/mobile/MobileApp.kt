@@ -11,6 +11,10 @@ import com.github.tvbox.osc.base.App
 import com.github.tvbox.osc.mobile.bootstrap.RestoreRestartActivity
 import com.github.tvbox.osc.mobile.cache.CachePrefs
 import com.github.tvbox.osc.mobile.data.HomeSnapshotStore
+import com.github.tvbox.osc.mobile.data.backup.LocalBackupManager
+import com.github.tvbox.osc.mobile.data.backup.RestoreGate
+import com.github.tvbox.osc.mobile.data.backup.RestoreJournal
+import com.github.tvbox.osc.mobile.ui.settings.restartAfterRestore
 import com.github.tvbox.osc.mobile.ui.AppToast
 import com.github.tvbox.osc.mobile.ui.theme.ThemeState
 import com.github.tvbox.osc.mobile.ui.theme.applyAppNightMode
@@ -24,9 +28,31 @@ class MobileApp : App() {
 
     override fun onCreate() {
         if (RestoreRestartActivity.isRestartProcess(this)) return
+        // 上次恢复中途被杀会留下 journal：任何初始化前先关后台写入闸门，
+        // 数据库/Prefs 就绪后（super.onCreate）界面起来前同步整轮重跑，
+        // 不让混合态被读到、也不让旧进度盖回。无 journal 时零成本。
+        val gateHeld = RestoreJournal.acquireGateIfPending(this)
         // WebView provider 改为首次嗅探/网页源真正创建 WebView 时再初始化，
         // 不再占冷启动；本地服务同样由首次取地址（proxyUrl/clan/本地包）时按需启动。
         super.onCreate()
+        when (LocalBackupManager.recoverPendingRestore(this)) {
+            LocalBackupManager.RestoreRecovery.RECOVERED -> {
+                // 与正常恢复一致重启进程，清掉内存里的旧设置；闸门锁死
+                // 到进程被杀为止，窗口期后台写入不盖回恢复结果。
+                RestoreGate.latchClosed()
+                AppToast.show(this, "已完成上次未完成的恢复，正在重新启动", long = true)
+                restartAfterRestore(this)
+            }
+            LocalBackupManager.RestoreRecovery.FAILED_WILL_RETRY -> {
+                if (gateHeld) RestoreGate.release()
+                AppToast.show(this, "上次恢复未完成，下次打开将自动重试", long = true)
+            }
+            LocalBackupManager.RestoreRecovery.QUARANTINED -> {
+                if (gateHeld) RestoreGate.release()
+                AppToast.show(this, "上次恢复未能完成，请重新选择备份文件恢复", long = true)
+            }
+            else -> if (gateHeld) RestoreGate.release()
+        }
         val processStart = runCatching { android.os.Process.getStartElapsedRealtime() }.getOrDefault(0L)
         if (processStart > 0L) {
             Log.i("ColdStart", "app init ${android.os.SystemClock.elapsedRealtime() - processStart} ms")

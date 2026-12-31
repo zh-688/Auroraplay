@@ -3,6 +3,7 @@ package com.github.tvbox.osc.mobile.data
 import com.github.tvbox.osc.bean.Movie
 import com.github.tvbox.osc.bean.VodInfo
 import com.github.tvbox.osc.cache.RoomDataManger
+import com.github.tvbox.osc.mobile.data.backup.RestoreGate
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
@@ -72,6 +73,9 @@ internal object PlaybackHistory {
             val api = request.historyApi
             if (entry.id.isNullOrBlank() || entry.name.isNullOrBlank()) return
             queue.execute {
+                // 恢复期间关闸：排队中/新到的历史写入都丢弃，不盖回恢复结果。
+                // 在执行时查，覆盖关闸前已入队、恢复中才轮到执行的写入。
+                if (!RestoreGate.allowsBackgroundWrite()) return@execute
                 try {
                     val key = Triple(api, entry.sourceKey, entry.id)
                     if (initial) {

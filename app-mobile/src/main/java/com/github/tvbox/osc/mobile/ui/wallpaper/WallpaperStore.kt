@@ -11,6 +11,7 @@ import com.google.gson.reflect.TypeToken
 import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Setting
 import com.github.tvbox.osc.util.Settings
+import com.github.tvbox.osc.mobile.data.CacheFileIo
 import com.github.tvbox.osc.mobile.data.executeCancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -219,7 +220,8 @@ object WallpaperStore {
         val id = md5(pickedUri.toString())
         // 先写临时文件：限量流式复制（超 30MB 中止）、校验图片魔数，
         // 都过了才原子改名，失败不留半截文件、也不覆盖正在用的旧壁纸
-        val tmp = File(dir, "local_$id.tmp")
+        // 唯一名 tmp：并发选同一张图各写各的，不互踩半截内容
+        val tmp = CacheFileIo.uniqueTmp(dir, "local_$id")
         val ext = runCatching {
             context.contentResolver.openInputStream(pickedUri)?.use { input ->
                 copyBoundedWithMagic(input, tmp)
@@ -230,9 +232,10 @@ object WallpaperStore {
             return@withContext false
         }
         val dest = File(dir, "local_$id$ext")
-        if (!tmp.renameTo(dest)) {
-            runCatching { tmp.copyTo(dest, overwrite = true); tmp.delete() }
-                .getOrElse { return@withContext false }
+        // 原子替换：失败不删/不截断正在用的旧壁纸文件（原 copyTo 兜底会先截断 dest）
+        if (runCatching { CacheFileIo.moveReplacing(tmp, dest) }.isFailure) {
+            runCatching { tmp.delete() }
+            return@withContext false
         }
         applyLocalPath(dest.absolutePath)
         true
@@ -342,7 +345,8 @@ object WallpaperStore {
                     val id = md5(url)
                     // 流式落临时文件：contentLength 可能撒谎或缺失，边写边限量，
                     // 不把整张图（上限 30MB）读进内存；魔数不对（HTML 错误页）不落盘
-                    val tmp = File(cacheDir(context), "$id.tmp")
+                    // 唯一名 tmp：同 URL 并发下载各写各的，不互踩半截内容
+                    val tmp = CacheFileIo.uniqueTmp(cacheDir(context), id)
                     val ext = body.byteStream().use { copyBoundedWithMagic(it, tmp) }
                     if (ext == null) {
                         runCatching { tmp.delete() }
@@ -354,10 +358,11 @@ object WallpaperStore {
                         return@executeCancellable
                     }
                     val file = File(cacheDir(context), "$id$ext")
-                    // 临时文件写完再原子改名，写一半不被背景层读到
-                    if (!tmp.renameTo(file)) {
-                        tmp.copyTo(file, overwrite = true)
-                        tmp.delete()
+                    // 临时文件写完再原子替换，写一半不被背景层读到；
+                    // 失败不删/不截断已有缓存图（原 copyTo 兜底会先截断目标）
+                    if (runCatching { CacheFileIo.moveReplacing(tmp, file) }.isFailure) {
+                        runCatching { tmp.delete() }
+                        return@executeCancellable
                     }
                     if (seq != downloadSeq.get()) return@executeCancellable
                     update { it.copy(cachedNetworkPath = file.absolutePath) }
@@ -490,7 +495,12 @@ object WallpaperStore {
     // ──────── 工具 ────────
 
     private fun cacheDir(context: Context): File =
-        File(context.filesDir, "wallpaper_cache").apply { mkdirs() }
+        File(context.filesDir, "wallpaper_cache").apply {
+            mkdirs()
+            // 唯一名 tmp 写一半被杀会留孤儿；只删够旧的，新鲜的可能在途下载/复制。
+            // 本函数只在 IO 协程里调（选图/下载），列目录不挡主线程。
+            CacheFileIo.deleteOrphanTmps(this)
+        }
 
     internal fun md5(input: String): String =
         MessageDigest.getInstance("MD5").digest(input.toByteArray())
