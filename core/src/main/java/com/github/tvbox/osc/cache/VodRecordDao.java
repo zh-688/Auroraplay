@@ -34,6 +34,16 @@ public interface VodRecordDao {
             + "AND NOT (sourceKey=:sourceKey AND vodId=:vodId)")
     int deleteSameName(String apiUrl, String name, String sourceKey, String vodId);
 
+    /** 备份 v2 全量导出/恢复：不分接口整表读写。 */
+    @Query("SELECT * FROM vodRecord")
+    List<VodRecord> getAllRows();
+
+    @Query("DELETE FROM vodRecord")
+    void deleteAllRows();
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    void insertAll(List<VodRecord> records);
+
     @Query("SELECT COUNT(*) FROM vodRecord WHERE apiUrl=:apiUrl")
     int getCount(String apiUrl);
 

@@ -29,6 +29,16 @@ public interface VodCollectDao {
     @Query("DELETE FROM vodCollect WHERE apiUrl=:apiUrl AND sourceKey=:sourceKey AND vodId=:vodId")
     void delete(String apiUrl, String sourceKey, String vodId);
 
+    /** 备份 v2 全量导出/恢复：不分接口整表读写（恢复用 REPLACE 整表替换）。 */
+    @Query("SELECT * FROM vodCollect")
+    List<VodCollect> getAllRows();
+
+    @Query("DELETE FROM vodCollect")
+    void deleteAllRows();
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    void insertAll(List<VodCollect> records);
+
     /** 只清当前接口的收藏，与历史清空同规则，不动其它接口。 */
     @Query("DELETE FROM vodCollect WHERE apiUrl=:apiUrl")
     void deleteAll(String apiUrl);

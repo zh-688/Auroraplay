@@ -179,6 +179,27 @@ public final class Prefs {
         editor.apply();
     }
 
+    /** 集合值的落盘形态（带标记 JSON 字符串）：备份 DTO 读写列表键时用，与 put(List) 一致。 */
+    public static String encodeListValue(List<String> value) {
+        return JSON_PREFIX + GSON.toJson(value);
+    }
+
+    /** 底层值是集合形态时解出字符串列表，否则返回 null（备份校验类型用）。 */
+    public static List<String> decodeListValue(Object raw) {
+        if (raw instanceof String && ((String) raw).startsWith(JSON_PREFIX)) {
+            return parseStringList(((String) raw).substring(JSON_PREFIX.length()));
+        }
+        if (raw instanceof Collection) {
+            List<String> result = new ArrayList<>();
+            for (Object item : (Collection<?>) raw) {
+                if (!(item instanceof String)) return null;
+                result.add((String) item);
+            }
+            return result;
+        }
+        return null;
+    }
+
     /** 备份恢复等场景需要直接访问底层文件时使用。 */
     public static Map<String, ?> snapshot() {
         return prefs().getAll();
