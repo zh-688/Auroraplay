@@ -53137,9 +53137,6 @@ Lcom/github/tvbox/osc/mobile/ui/wallpaper/WallpaperType$Companion;
 SPLcom/github/tvbox/osc/mobile/ui/wallpaper/WallpaperType$Companion;-><init>()V
 SPLcom/github/tvbox/osc/mobile/ui/wallpaper/WallpaperType$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 SPLcom/github/tvbox/osc/mobile/ui/wallpaper/WallpaperType$Companion;->fromValue(I)Lcom/github/tvbox/osc/mobile/ui/wallpaper/WallpaperType;
-Lcom/github/tvbox/osc/security/ExecutionGuard;
-SPLcom/github/tvbox/osc/security/ExecutionGuard;->available(Ljava/lang/String;)Z
-SPLcom/github/tvbox/osc/security/ExecutionGuard;->require(Ljava/lang/String;)V
 Lcom/github/tvbox/osc/server/CacheRequestProcess;
 SPLcom/github/tvbox/osc/server/CacheRequestProcess;-><init>()V
 Lcom/github/tvbox/osc/server/ControlManager;
