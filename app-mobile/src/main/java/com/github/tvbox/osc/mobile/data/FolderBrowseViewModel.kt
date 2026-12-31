@@ -1,14 +1,10 @@
 package com.github.tvbox.osc.mobile.data
 
-import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.tvbox.osc.bean.Movie
 import com.github.tvbox.osc.viewmodel.SourceViewModel
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -134,10 +130,12 @@ class FolderBrowseViewModel : ViewModel() {
     private suspend fun loadPage(page: Int, refresh: Boolean) {
         val level = levels.lastOrNull()?.level ?: return
         val current = ++requestId
-        // 每次请求用自己的 SourceViewModel，回包不会被别的层抢走
+        // 每次请求一份 future，回包不会被别的层抢走
         val source = SourceViewModel()
-        val xml = source.listResult.request {
-            withContext(Dispatchers.IO) { source.getList(level.sourceKey, level.categoryId, page, emptyMap()) }
+        val xml = withTimeoutOrNull(RequestTimeoutMs) {
+            withContext(Dispatchers.IO) {
+                source.getList(level.sourceKey, level.categoryId, page, emptyMap())
+            }.awaitResult()
         }
         if (current != requestId) return
 
@@ -180,16 +178,6 @@ class FolderBrowseViewModel : ViewModel() {
             )
         }
     }
-
-    /** 先注册观察者再发请求，避免同步回包丢失 */
-    private suspend fun <T> LiveData<T>.request(start: suspend () -> Unit): T? =
-        withTimeoutOrNull(RequestTimeoutMs) {
-            coroutineScope {
-                val result = async(start = CoroutineStart.UNDISPATCHED) { awaitNext() }
-                start()
-                result.await()
-            }
-        }
 
     private companion object {
         const val RequestTimeoutMs = 30_000L

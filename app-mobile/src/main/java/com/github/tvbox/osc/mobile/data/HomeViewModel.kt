@@ -3,7 +3,6 @@ package com.github.tvbox.osc.mobile.data
 import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.LiveData
 import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.bean.AbsSortXml
 import com.github.tvbox.osc.bean.Movie
@@ -18,12 +17,9 @@ import com.github.tvbox.osc.util.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,7 +46,7 @@ class HomeViewModel : ViewModel() {
     /** 接口/爬虫初始化完成标志，不必等首页分类和推荐接口返回。 */
     val configurationReady: StateFlow<Boolean> = _configurationReady.asStateFlow()
 
-    /** spider 扩展动作 actionResult 的 msg 提示，界面负责 Toast 后清掉 */
+    /** spider 扩展动作的 msg 提示，界面负责 Toast 后清掉 */
     private val _actionMessage = MutableStateFlow<String?>(null)
     private var localConfigRefreshMessage: String? = null
     val actionMessage: StateFlow<String?> = _actionMessage.asStateFlow()
@@ -68,7 +64,7 @@ class HomeViewModel : ViewModel() {
 
     private var loadingMore = false
 
-    /** 每次列表请求使用独立的 SourceViewModel，避免共享 listResult 被下一页/后台刷新抢走。 */
+    /** 在飞列表请求的实例登记：切分类/换源时按各自源键取消（见 invalidateListRequests）。 */
     private val activeListSources = LinkedHashMap<SourceViewModel, String>()
 
     /** 最近一次接口初始化的失败原因（直接显示在首页错误态） */
@@ -157,7 +153,7 @@ class HomeViewModel : ViewModel() {
     private val snapshotSaveJobs = HashMap<String, Job>()
     private var staleNoticeShown = false
 
-    /** listResult 是共用的，同一时刻只允许一个分类请求在飞 */
+    /** 分类请求串行通道：同一时刻只允许一个分类请求在飞，防补页与切分类打架 */
     private val listMutex = Mutex()
     /** UI 末尾监听和首屏自动补页可能同时回调，补页入口必须不可重入。 */
     private val loadMoreMutex = Mutex()
@@ -615,7 +611,7 @@ class HomeViewModel : ViewModel() {
         val requestApiUrl = Prefs.get(PrefsConfig.API_URL, "")
         loadedApiUrl = requestApiUrl
         sourcesReady = true
-        // Results from the previous interface cannot enter this request's LiveData.
+        // 每次首页加载一份新实例+新 future，旧接口的迟到结果进不了这次请求。
         val requestSource = SourceViewModel()
         source = requestSource
 
@@ -670,7 +666,7 @@ class HomeViewModel : ViewModel() {
         // 播种成了或首页源不用 jar，jar 在后台慢慢装，不挡首页。
         if (!seeded) awaitJarIfNeeded(bean.key)
 
-        val xml = requestSource.sortResult.request { requestSource.getSort(bean.key) }
+        val xml = withTimeoutOrNull(RequestTimeoutMs) { requestSource.getSort(bean.key).awaitResult() }
         if (requestId != homeRequestId || requestApiUrl != Prefs.get(PrefsConfig.API_URL, "")) return
 
         if (xml == null || xml.requestFailed) {
@@ -1306,7 +1302,7 @@ class HomeViewModel : ViewModel() {
             val requestSource = SourceViewModel()
             // 首页内容按站源缓存，不清掉就一直拿到上次那份
             SourceViewModel.clearSortCache(bean.key)
-            val xml = requestSource.sortResult.request { requestSource.getSort(bean.key) }
+            val xml = withTimeoutOrNull(RequestTimeoutMs) { requestSource.getSort(bean.key).awaitResult() }
             if (requestId != listRequestId) return
             if (xml == null || xml.requestFailed || xml.recommendFailed ||
                 (xml.classes?.sortList.isNullOrEmpty() && homeVideosOf(xml).isEmpty() && recommend.isNotEmpty())) {
@@ -1369,8 +1365,8 @@ class HomeViewModel : ViewModel() {
         val requestSource = SourceViewModel()
         activeListSources[requestSource] = _state.value.sourceKey
         try {
-            requestSource.listResult.request {
-                withContext(Dispatchers.IO) { requestSource.getList(sortData, page) }
+            withTimeoutOrNull(RequestTimeoutMs) {
+                withContext(Dispatchers.IO) { requestSource.getList(sortData, page) }.awaitResult()
             }?.movie
         } finally {
             activeListSources -= requestSource
@@ -1390,23 +1386,14 @@ class HomeViewModel : ViewModel() {
         val requestSource = SourceViewModel()
         activeListSources[requestSource] = sourceKey
         try {
-            requestSource.listResult.request {
+            withTimeoutOrNull(RequestTimeoutMs) {
                 withContext(Dispatchers.IO) { requestSource.getList(sourceKey, id, page, emptyMap()) }
+                    .awaitResult()
             }?.movie
         } finally {
             activeListSources -= requestSource
         }
     }
-
-    /** 先注册观察者再发请求，避免同步回调在 awaitNext 注册前丢失。 */
-    private suspend fun <T> LiveData<T>.request(start: suspend () -> Unit): T? =
-        withTimeoutOrNull(RequestTimeoutMs) {
-            coroutineScope {
-                val result = async(start = CoroutineStart.UNDISPATCHED) { awaitNext() }
-                start()
-                result.await()
-            }
-        }
 
     private fun applyFilters(typeId: String) {
         val sortData = sortDataList.firstOrNull { it.id == typeId }

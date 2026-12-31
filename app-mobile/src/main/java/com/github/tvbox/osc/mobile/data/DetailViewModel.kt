@@ -3,7 +3,6 @@ package com.github.tvbox.osc.mobile.data
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asFlow
 import com.github.tvbox.osc.data.AppDataManager
-import androidx.lifecycle.LiveData
 import androidx.lifecycle.viewModelScope
 import com.github.tvbox.osc.api.ApiConfig
 import com.github.tvbox.osc.bean.Movie
@@ -18,13 +17,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Settings
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
@@ -284,7 +280,9 @@ class DetailViewModel : ViewModel() {
                     }
                     else -> {
                         val source = SourceViewModel().apply { setResolvePushDetails(false) }
-                        val xml = source.detailResult.request { withContext(Dispatchers.IO) { source.getDetail(sourceKey, vodId) } }
+                        val xml = withTimeoutOrNull(30_000L) {
+                            withContext(Dispatchers.IO) { source.getDetail(sourceKey, vodId) }.awaitResult()
+                        }
                         if (requestId != detailRequestId) return@launch
                         video = xml?.movie?.videoList?.firstOrNull()
                         // 壳层提示：HTTP 源在详情里用 msg 带回错误或通知（TV DetailActivity 同判据）
@@ -454,16 +452,6 @@ class DetailViewModel : ViewModel() {
         }
     }
 
-    /** 先注册观察者再发请求，避免同步结果/缓存回调丢失；每个请求实例隔离旧回包。 */
-    private suspend fun <T> LiveData<T>.request(timeoutMillis: Long = 30_000L, start: suspend () -> Unit): T? =
-        withTimeoutOrNull(timeoutMillis) {
-            coroutineScope {
-                val result = async(start = CoroutineStart.UNDISPATCHED) { awaitNext() }
-                start()
-                result.await()
-            }
-        }
-
     fun selectSource(index: Int) {
         if (index !in _state.value.sources.indices) return
         if (index == _state.value.sourceIndex) return
@@ -517,8 +505,8 @@ class DetailViewModel : ViewModel() {
         linkedDetailJob?.cancel()
         linkedDetailJob = viewModelScope.launch {
             val sourceVm = SourceViewModel().apply { setResolvePushDetails(false) }
-            val xml = sourceVm.detailResult.request {
-                withContext(Dispatchers.IO) { sourceVm.getDetail(base.sourceKey, linkedId) }
+            val xml = withTimeoutOrNull(30_000L) {
+                withContext(Dispatchers.IO) { sourceVm.getDetail(base.sourceKey, linkedId) }.awaitResult()
             }
             val video = xml?.movie?.videoList?.firstOrNull() ?: return@launch
             val linked = detailInfoFromVideo(video, base.sourceKey, base.sourceName, linkedId, base.name)
@@ -640,8 +628,10 @@ class DetailViewModel : ViewModel() {
         val createHistory = historyFactory
         val source = SourceViewModel().apply { setResolvePushDetails(false) }
         xyz.doikki.videoplayer.player.StartupTiming.mark(xyz.doikki.videoplayer.player.StartupTiming.Stage.PLAYER_REQ)
-        val result = source.playResult.request {
-            withContext(Dispatchers.IO) { source.getPlay(sourceInfo.sourceKey, playSource.flag, "", episode.url, "") }
+        val result = withTimeoutOrNull(30_000L) {
+            withContext(Dispatchers.IO) {
+                source.getPlay(sourceInfo.sourceKey, playSource.flag, "", episode.url, "")
+            }.awaitResult()
         } ?: return ResolveOutcome.Failure("解析播放地址失败")
 
         val rawUrl = result.optString("url", "")

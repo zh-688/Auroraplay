@@ -2,7 +2,6 @@ package com.github.tvbox.osc.mobile.data
 
 import android.os.Handler
 import android.os.Looper
-import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.catvod.crawler.JsLoader
@@ -14,10 +13,8 @@ import com.github.tvbox.osc.util.Prefs
 import com.github.tvbox.osc.util.Settings
 import com.github.tvbox.osc.util.PrefsConfig
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -235,8 +232,10 @@ class SearchViewModel : ViewModel() {
     private suspend fun quickSearchOnce(word: String, sourceKey: String): List<VodItem> {
         return try {
             val source = SourceViewModel()
-            val xml = source.detailFallbackSearchResult.request {
-                withContext(Dispatchers.IO) { source.getDetailFallbackSearch(sourceKey, word, "q${System.currentTimeMillis()}", true) }
+            val xml = withTimeoutOrNull(25_000L) {
+                withContext(Dispatchers.IO) {
+                    source.getDetailFallbackSearch(sourceKey, word, "q${System.currentTimeMillis()}", true)
+                }.awaitResult()
             }
             xml?.movie?.videoList.orEmpty()
                 .filter { !it.id.isNullOrBlank() }
@@ -350,9 +349,10 @@ class SearchViewModel : ViewModel() {
         val source = SourceViewModel()
         // 爬虫调用放搜索专用线程池，不占 Dispatchers.IO（详情要用那条）
         val crawler = searchDispatcher ?: Dispatchers.IO
-        // detailFallbackSearchResult 是搜索链路 postValue 的回包通道
-        val xml = source.detailFallbackSearchResult.request {
-            withContext(crawler) { source.getDetailFallbackSearch(sourceKey, word, token) }
+        // spider 搜索是同步阻塞调用，future 在 withContext 返回时多半已完成；
+        // HTTP 源则异步完成，awaitResult 等它。超时/取消丢弃迟到结果。
+        val xml = withTimeoutOrNull(25_000L) {
+            withContext(crawler) { source.getDetailFallbackSearch(sourceKey, word, token) }.awaitResult()
         }
         xml?.movie?.videoList.orEmpty()
             .filter { !it.id.isNullOrBlank() }
@@ -407,7 +407,7 @@ class SearchViewModel : ViewModel() {
         val scheduler = searchScheduler ?: return
         runCatching {
             scheduler.schedule({
-                // 定时器线程属于后台线程：runningJobs[...].cancel() 会和 LiveData 观察者/状态更新
+                // 定时器线程属于后台线程：runningJobs[...].cancel() 会和状态更新
                 // 发生线程冲突（曾导致 "Cannot invoke removeObserver on a background thread" 闪退）。
                 // 统一切回主线程执行超时收尾逻辑。
                 mainHandler.post {
@@ -567,16 +567,6 @@ class SearchViewModel : ViewModel() {
 
     private fun blockedSources(): Set<String> =
         Prefs.get(Settings.SEARCH_BLOCKED_SOURCES).toSet()
-
-    /** 先注册观察者再发请求（core 的 LiveData 同步回包模式，DetailViewModel 同款） */
-    private suspend fun <T> LiveData<T>.request(start: suspend () -> Unit): T? =
-        withTimeoutOrNull(25_000L) {
-            coroutineScope {
-                val result = async(start = CoroutineStart.UNDISPATCHED) { awaitNext() }
-                start()
-                result.await()
-            }
-        }
 
     companion object {
         const val ALL_SOURCE = "__all__"

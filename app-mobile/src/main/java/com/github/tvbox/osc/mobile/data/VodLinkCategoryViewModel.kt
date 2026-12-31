@@ -1,14 +1,10 @@
 package com.github.tvbox.osc.mobile.data
 
-import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.tvbox.osc.mobile.ui.detail.VodLinkSpan
 import com.github.tvbox.osc.viewmodel.SourceViewModel
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,8 +64,9 @@ class VodLinkCategoryViewModel : ViewModel() {
 
     private suspend fun loadPage(page: Int, refresh: Boolean) {
         val current = ++requestId
-        val xml = source.listResult.request {
+        val xml = withTimeoutOrNull(30_000L) {
             withContext(Dispatchers.IO) { source.getList(sourceKey, categoryId, page, filters) }
+                .awaitResult()
         }
         if (current != requestId) return
         val movie = xml?.movie
@@ -103,13 +100,4 @@ class VodLinkCategoryViewModel : ViewModel() {
         }
     }
 
-    /** 先注册观察者再发请求，避免同步结果/缓存回调丢失 */
-    private suspend fun <T> LiveData<T>.request(start: suspend () -> Unit): T? =
-        withTimeoutOrNull(30_000L) {
-            coroutineScope {
-                val result = async(start = CoroutineStart.UNDISPATCHED) { awaitNext() }
-                start()
-                result.await()
-            }
-        }
 }
