@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -86,8 +87,10 @@ internal fun PlayerPanel(
     visible: Boolean = true,
     onBack: (() -> Unit)? = null,
     onDismiss: () -> Unit,
-    /** 固定在面板底部的栏（不随内容滚动，如字幕「添加所选」）；null 时不占位 */
+    /** 固定在面板底部的栏（不随内容滚动）；null 时不占位 */
     footer: (@Composable ColumnScope.() -> Unit)? = null,
+    /** 悬浮在内容区右下角的小按钮（如字幕「添加」）；不占布局高度，内容底部自动留出避让 */
+    overlay: (@Composable BoxScope.() -> Unit)? = null,
     /** 标题行最右侧的控件（如字幕内容的自动定位/定位当前/搜索）；null 时标题行与原来一致 */
     headerActions: (@Composable RowScope.() -> Unit)? = null,
     /** true 时标题/副标题让位，[headerActions] 占满标题行可用宽（如展开的搜索输入框） */
@@ -130,21 +133,23 @@ internal fun PlayerPanel(
             } else if (title != null) {
                 Spacer(Modifier.height(10.dp))
             }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .then(
-                        if (scrollable) {
-                            Modifier
-                                .verticalScroll(rememberScrollState())
-                                .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 18.dp)
-                        } else {
-                            Modifier
-                        },
-                    ),
-                content = content,
-            )
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (scrollable) {
+                                Modifier
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (overlay != null) 76.dp else 18.dp)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    content = content,
+                )
+                overlay?.invoke(this)
+            }
             // 固定底栏在滚动区之外，列表再长也始终可见；imePadding 已在外层，
             // 键盘弹起时底栏随面板一起上移，不被键盘遮挡
             footer?.invoke(this)
@@ -293,9 +298,9 @@ internal fun PlayerPanel(
             } else if (title != null && !useBottom) {
                 Spacer(Modifier.height(12.dp))
             }
+            Box(Modifier.then(if (adaptiveBottom) Modifier else Modifier.weight(1f)).fillMaxWidth()) {
             Column(
                 Modifier
-                    .then(if (adaptiveBottom) Modifier else Modifier.weight(1f))
                     .fillMaxWidth()
                     .then(
                         if (scrollable) {
@@ -313,13 +318,15 @@ internal fun PlayerPanel(
                                     },
                                 )
                                 .verticalScroll(rememberScrollState())
-                                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)
+                                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (overlay != null) 76.dp else 16.dp)
                         } else {
                             Modifier
                         },
                     ),
                 content = content,
             )
+            overlay?.invoke(this)
+            }
             // 固定底栏在滚动区之外（横屏右抽屉/竖屏底部一致），列表最后一项
             // 不会被它遮挡；面板外层 imePadding 让底栏随键盘上移
             footer?.invoke(this)

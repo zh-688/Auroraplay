@@ -263,10 +263,10 @@ internal fun PlayerSheets(
                 anchorTop = sheetAnchorTop,
                 visible = visible,
                 onDismiss = onDismiss,
-                // 无搜索结果时不显示底栏（与以前按钮只在有结果时出现一致）；
-                // 有结果但没选时按钮禁用显示「添加所选（0）」，语义不变
-                footer = if (subtitleTab == 0 && onlineState.results.isNotEmpty()) {
-                    { OnlineSubtitleAddBar(session = session, state = onlineState, scope = onlineScope, onDismiss = onDismiss) }
+                // 无搜索结果时不显示悬浮钮；有结果但没选时禁用显示「添加 0」，语义不变。
+                // 悬浮小钮不占面板高度，结果列表多露一截
+                overlay = if (subtitleTab == 0 && onlineState.results.isNotEmpty()) {
+                    { OnlineSubtitleAddFab(session = session, state = onlineState, scope = onlineScope, onDismiss = onDismiss) }
                 } else {
                     null
                 },

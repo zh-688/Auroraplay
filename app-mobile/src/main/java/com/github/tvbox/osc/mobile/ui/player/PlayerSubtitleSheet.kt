@@ -1,6 +1,5 @@
 package com.github.tvbox.osc.mobile.ui.player
 
-import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import com.github.tvbox.osc.mobile.ui.AppToast
@@ -306,7 +305,7 @@ internal class SubtitleOpGuard {
 internal const val ONLINE_SUBTITLE_SEARCH_TIMEOUT_MS = 90_000L
 internal const val ONLINE_SUBTITLE_ADD_TIMEOUT_MS = 120_000L
 
-/** 在线字幕搜索状态：上提到面板层，搜索区与固定底栏「添加所选」共用 */
+/** 在线字幕搜索状态：上提到面板层，搜索区与悬浮「添加」钮共用 */
 internal class OnlineSubtitleState {
     var keyword by mutableStateOf("")
     var searching by mutableStateOf(false)
@@ -319,34 +318,35 @@ internal class OnlineSubtitleState {
 }
 
 /**
- * 面板底部固定栏的「添加所选」：结果几十条时选好直接点，不用滑到列表底。
+ * 面板右下角悬浮的「添加」小钮：不占面板高度（原底部整栏太占空间），
+ * 结果几十条时选好直接点，不用滑到列表底。
  * 只在有搜索结果时由面板层挂上；没选时禁用、数量实时更新，语义与以前一致。
  */
 @Composable
-internal fun OnlineSubtitleAddBar(
+internal fun androidx.compose.foundation.layout.BoxScope.OnlineSubtitleAddFab(
     session: PlayerSession,
     state: OnlineSubtitleState,
     scope: CoroutineScope,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.Divider)),
-    )
+    val enabled = state.picked.isNotEmpty() && !state.adding && !state.searching
     Button(
-        // 搜索与添加互斥：添加中不许再搜（结果被清空会让底栏卸载丢已下载），
+        // 搜索与添加互斥：添加中不许再搜（结果被清空会让悬浮钮卸载丢已下载），
         // 搜索中不许添加（结果马上要换）
-        enabled = state.picked.isNotEmpty() && !state.adding && !state.searching,
-        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 12.dp),
+        enabled = enabled,
+        shape = RoundedCornerShape(AppRadius.Pill),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(end = 16.dp, bottom = 16.dp)
+            .height(40.dp),
         onClick = click@{
             if (state.adding || state.searching) return@click
             state.adding = true
             val token = state.addGuard.begin()
             // 点击瞬间快照所选与片名：之后切页签/关面板/结果变化都不影响这一轮，
-            // scope 在面板层不随底栏卸载取消，已下载的不会丢
+            // scope 在面板层不随悬浮钮卸载取消，已下载的不会丢
             val chosen = state.results.filter { (it.source.key + "|" + it.id) in state.picked }
             val titleAtStart = session.title
             scope.launch {
@@ -393,7 +393,11 @@ internal fun OnlineSubtitleAddBar(
                 }
             }
         },
-    ) { Text(if (state.adding) "添加中…" else "添加所选（${state.picked.size}）") }
+    ) {
+        Icon(Icons.Rounded.AddCircleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(5.dp))
+        Text(if (state.adding) "添加中…" else "添加 ${state.picked.size}", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    }
 }
 
 /**
