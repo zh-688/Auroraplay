@@ -82,13 +82,45 @@ public final class Prefs {
     public static <T> T get(String key, T defaultValue) {
         SharedPreferences current = prefs();
         if (!current.contains(key)) return defaultValue;
-        Object raw = current.getAll().get(key);
+        Object raw = readTyped(current, key, defaultValue);
         if (raw == null) return defaultValue;
         try {
             Object value = convert(raw, defaultValue);
             return value == null ? defaultValue : (T) value;
         } catch (RuntimeException e) {
             return defaultValue;
+        }
+    }
+
+    /**
+     * 按默认值类型用类型化 getter 直读单键，不再 getAll() 拷贝全表。
+     * 类型对不上时 getter 抛 ClassCastException，捕获后按旧 convert 语义回默认值；
+     * 数字跨类型（存 int 读 long 等）依次试，集合/复杂值与字符串同走 getString。
+     * 无默认值时依次试各类型，顺序不影响结果（一个键只存一种类型）。
+     */
+    private static Object readTyped(SharedPreferences current, String key, Object defaultValue) {
+        try {
+            if (defaultValue instanceof Boolean) return current.getBoolean(key, false);
+            if (defaultValue instanceof Number) {
+                try { return current.getInt(key, 0); } catch (ClassCastException ignored) { }
+                try { return current.getLong(key, 0L); } catch (ClassCastException ignored) { }
+                return current.getFloat(key, 0f);
+            }
+            if (defaultValue != null) {
+                try { return current.getString(key, null); }
+                catch (ClassCastException e) {
+                    if (defaultValue instanceof Collection) return current.getStringSet(key, null);
+                    throw e;
+                }
+            }
+            try { return current.getString(key, null); } catch (ClassCastException ignored) { }
+            try { return current.getBoolean(key, false); } catch (ClassCastException ignored) { }
+            try { return current.getInt(key, 0); } catch (ClassCastException ignored) { }
+            try { return current.getLong(key, 0L); } catch (ClassCastException ignored) { }
+            try { return current.getFloat(key, 0f); } catch (ClassCastException ignored) { }
+            return current.getStringSet(key, null);
+        } catch (ClassCastException e) {
+            return null;
         }
     }
 
