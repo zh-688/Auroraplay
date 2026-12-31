@@ -16,9 +16,9 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <p>HLS 分片是突发下载，瞬时采样忽高忽零，按近 3 秒滑动窗口平均。
  */
-final class PlaybackDownloadSpeed implements TransferListener {
+public final class PlaybackDownloadSpeed implements TransferListener {
 
-    static final PlaybackDownloadSpeed INSTANCE = new PlaybackDownloadSpeed();
+    public static final PlaybackDownloadSpeed INSTANCE = new PlaybackDownloadSpeed();
 
     private static final long WINDOW_MS = 3000L;
 
@@ -47,12 +47,12 @@ final class PlaybackDownloadSpeed implements TransferListener {
     }
 
     /** 进程内累计下载字节（只数网络，缓存命中不计）；本次播放流量用会话基线做差。 */
-    long totalBytes() {
+    public long totalBytes() {
         return totalBytes.get();
     }
 
     /** 近 3 秒平均下载速度（字节/秒）；采样不足或已停下载返回 0。 */
-    synchronized long bytesPerSecond() {
+    public synchronized long bytesPerSecond() {
         long now = SystemClock.elapsedRealtime();
         long total = totalBytes.get();
         long[] last = samples.peekLast();
