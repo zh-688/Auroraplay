@@ -61,6 +61,9 @@ class HomeViewModel : ViewModel() {
     /** 当前列表上下文的代次；旧分类的补页收尾不能清掉新分类的状态。 */
     private var listGeneration = 0
 
+    /** 补页互斥被占时记下的待补请求（带代次），持锁补页释放后消费。 */
+    private val pendingLoadMore = PendingLoadMore()
+
     private var loadingMore = false
 
     /** 最近一次接口初始化的失败原因（直接显示在首页错误态） */
@@ -1337,25 +1340,42 @@ class HomeViewModel : ViewModel() {
     }
 
     private suspend fun loadMoreInternal() {
-        if (!loadMoreMutex.tryLock()) return
-        try {
-            if (loadingMore) return
-            val generation = listGeneration
-            val snapshot = _state.value
-            if (snapshot.loadingMore || snapshot.page >= snapshot.pageCount) return
-            val nextPage = snapshot.page + 1
-            loadingMore = true
-            _state.update { it.copy(loadingMore = true) }
-            try {
-                loadList(refresh = false, requestedPage = nextPage)
-            } finally {
-                if (generation == listGeneration) {
-                    loadingMore = false
-                    _state.update { it.copy(loadingMore = false) }
-                }
+        while (true) {
+            if (!loadMoreMutex.tryLock()) {
+                // 旧分类补页还在飞时切到新分类，新分类不满一屏的主动补页
+                // 会撞上互斥。直接丢弃的话旧补页收尾后没人再触发（列表
+                // 条数没变，末尾监听不重跑），新分类停在第一页滚不动。
+                // 记下待补代次，持锁的那次释放后在下面消费重试。
+                pendingLoadMore.mark(listGeneration)
+                return
             }
-        } finally {
-            loadMoreMutex.unlock()
+            try {
+                if (!loadingMore) {
+                    val generation = listGeneration
+                    val snapshot = _state.value
+                    if (!snapshot.loadingMore && snapshot.page < snapshot.pageCount) {
+                        val nextPage = snapshot.page + 1
+                        loadingMore = true
+                        _state.update { it.copy(loadingMore = true) }
+                        try {
+                            loadList(refresh = false, requestedPage = nextPage)
+                        } finally {
+                            if (generation == listGeneration) {
+                                loadingMore = false
+                                _state.update { it.copy(loadingMore = false) }
+                            }
+                        }
+                    }
+                }
+            } finally {
+                loadMoreMutex.unlock()
+            }
+            // 释放锁后消费待补标记：代次仍是当前列表才补（期间又切了
+            // 分类、且新分类没再记标记，旧标记直接作废）。consume 即
+            // 清除，每批标记最多多补一页，不会自循环；补页后仍不满屏的
+            // 续补仍靠末尾监听/下一次主动补页触发，这里不做无限续补。
+            // 消费与重试之间无挂起点，不会被切分类插队顶掉刷新请求。
+            if (!pendingLoadMore.consume(listGeneration)) return
         }
     }
 
@@ -1584,5 +1604,28 @@ class HomeViewModel : ViewModel() {
         /** 冷启动计时只记进程里的第一次首页 */
         @Volatile var startupRecorded = false
         @Volatile var instantAtMs = -1L
+    }
+}
+
+/**
+ * 补页互斥被占时的待补标记：只记最近一次请求的列表代次。
+ * 持锁补页释放后 [consume] 一次——代次仍是当前列表才重试补页，
+ * 代次已过期（又切了分类）则作废。消费即清除，同一批标记不会
+ * 反复触发；后续请求覆盖旧标记，只认最新代次。
+ */
+internal class PendingLoadMore {
+    private var generation: Int? = null
+
+    @Synchronized
+    fun mark(generation: Int) {
+        this.generation = generation
+    }
+
+    /** 取走标记并判断是否仍属于当前代次；无论结果如何标记都清除。 */
+    @Synchronized
+    fun consume(currentGeneration: Int): Boolean {
+        val marked = generation
+        generation = null
+        return marked != null && marked == currentGeneration
     }
 }

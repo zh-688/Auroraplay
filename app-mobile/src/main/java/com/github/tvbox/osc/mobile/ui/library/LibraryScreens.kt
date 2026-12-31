@@ -20,6 +20,9 @@ fun FavoriteScreen(
     onOpenItem: (VodItem) -> Unit,
     onOpenSetting: () -> Unit = {},
 ) {
+    // 离开收藏页停 Room 订阅（后台不再全表扫历史借封面）；回页
+    // CinemaFavoriteScreen 的 loadFavorites 重订，与历史页对称。
+    DisposableEffect(vm) { onDispose { vm.pauseFavorites() } }
     CinemaFavoriteScreen(vm, onOpenItem, onOpenSetting)
 }
 

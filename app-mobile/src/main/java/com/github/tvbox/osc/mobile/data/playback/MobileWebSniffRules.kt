@@ -11,6 +11,13 @@ internal object MobileWebSniffRules {
     private val headerName = Regex("[!#$%&'*+.^_`|~0-9A-Za-z-]+")
     private val mediaMime = Regex("(?:video|audio)/[a-z0-9.+-]+")
 
+    /**
+     * WebView 构造失败是否立刻结束整会话：初始浏览器失败时没有存活浏览器，
+     * 必须立刻失败而不是干等超时；子浏览器失败但父页等仍存活时不误杀，
+     * 继续靠存活浏览器嗅探（实在找不到仍由会话超时收尾）。
+     */
+    fun browserCreationFailureFailsSession(hasLiveBrowser: Boolean): Boolean = !hasLiveBrowser
+
     fun isMediaContentType(contentType: String?): Boolean {
         val mime = contentType.orEmpty().substringBefore(';').trim().lowercase(Locale.ROOT)
         return mediaMime.matches(mime) || mime in setOf(

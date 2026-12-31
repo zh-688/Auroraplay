@@ -25,6 +25,22 @@ internal object DetailDiskCache {
     private const val VERSION = 1
     private const val MAX_FILES = 100
 
+    /** 写入时间在未来多少内还算时钟小偏差（NTP 校时/手动微调），照常新鲜 */
+    internal const val FUTURE_TOLERANCE_MS = 5L * 60 * 1000
+
+    /**
+     * 这份详情还新不新鲜：年龄落在 [-容忍偏差, maxAgeMs) 内才新鲜，
+     * 正好等于 maxAgeMs 算过期（与改前 `now - at >= maxAgeMs` 边界一致）。
+     * at 在未来超过容忍偏差（改过系统时钟、文件来自未来）一律过期：
+     * 改前 now-at 为负永远够不到 maxAgeMs，这份缓存永不过期。
+     * 没记过时间（at<=0）或时长没设（maxAgeMs<=0）都不新鲜。
+     */
+    internal fun isFresh(at: Long, now: Long, maxAgeMs: Long): Boolean {
+        if (at <= 0L || maxAgeMs <= 0L) return false
+        val age = now - at
+        return age >= -FUTURE_TOLERANCE_MS && age < maxAgeMs
+    }
+
     private fun dir(): File = KpCacheDirs.detail(App.getInstance())
 
     private fun fileOf(key: String): File {
@@ -41,7 +57,7 @@ internal object DetailDiskCache {
             val root = JSONObject(file.readText())
             if (root.optInt("v") != VERSION || root.optString("key") != key) return null
             val at = root.optLong("at")
-            if (at <= 0L || System.currentTimeMillis() - at >= maxAgeMs) {
+            if (!isFresh(at, System.currentTimeMillis(), maxAgeMs)) {
                 file.delete()
                 return null
             }
@@ -59,9 +75,9 @@ internal object DetailDiskCache {
         val dir = dir()
         if (!dir.isDirectory && !dir.mkdirs()) return
         val target = fileOf(key)
-        val temp = File(dir, target.name + ".tmp")
         runCatching {
-            temp.writeText(
+            CacheFileIo.writeAtomically(
+                target,
                 JSONObject()
                     .put("v", VERSION)
                     .put("key", key)
@@ -71,11 +87,7 @@ internal object DetailDiskCache {
                     .put("video", encodeVideo(video))
                     .toString(),
             )
-            if (!temp.renameTo(target)) {
-                target.delete()
-                temp.renameTo(target)
-            }
-        }.onFailure { temp.delete() }
+        }
         trim()
     }
 
@@ -97,8 +109,16 @@ internal object DetailDiskCache {
     private fun trim() {
         val files = dir().listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() }
             ?: return
-        files.forEachIndexed { index, file ->
-            if (index >= MAX_FILES || file.name.endsWith(".tmp")) file.delete()
+        val now = System.currentTimeMillis()
+        var kept = 0
+        files.forEach { file ->
+            when {
+                // 只删够旧的孤儿 tmp；新鲜 tmp 可能是别的线程写一半的，不碰也不占名额
+                CacheFileIo.isOrphanTmp(file, now) -> file.delete()
+                file.name.endsWith(".tmp") -> Unit
+                kept >= MAX_FILES -> file.delete()
+                else -> kept++
+            }
         }
     }
 

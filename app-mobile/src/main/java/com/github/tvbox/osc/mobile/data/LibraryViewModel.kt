@@ -127,6 +127,17 @@ internal fun LibraryUiState.applyLibraryPreload(
     return next
 }
 
+/**
+ * 收藏订阅是否需要（重新）建立：同接口且订阅还活着就不重订（Room 会
+ * 全量重发一遍）；离开收藏页 pauseFavorites 取消订阅后 observer 已空，
+ * 回页 loadFavorites 靠这里判定重订；切接口也必须重订（按接口隔离）。
+ */
+internal fun favoritesNeedsResubscribe(
+    currentApi: String?,
+    requestedApi: String,
+    observerActive: Boolean,
+): Boolean = currentApi != requestedApi || !observerActive
+
 /** 收藏页/历史页的 Room 存储（RoomDataManger + 两个 DAO） */
 class LibraryViewModel : ViewModel() {
 
@@ -226,7 +237,7 @@ class LibraryViewModel : ViewModel() {
         favoritesLoadStarted = true
         // 同接口已有订阅就别重订：重订会让 Room 全量重发一遍。站源名可能后到，单独刷新。
         // 切了接口必须重订，收藏按接口隔离（旧版无 apiUrl 会串台）。
-        if (_state.value.favoritesApi == apiUrl && favoritesObserver?.isActive == true) {
+        if (!favoritesNeedsResubscribe(_state.value.favoritesApi, apiUrl, favoritesObserver?.isActive == true)) {
             refreshSourceNames()
             return
         }
@@ -301,6 +312,18 @@ class LibraryViewModel : ViewModel() {
         historyObserver?.cancel()
         historyObserver = null
         historyGeneration++
+    }
+
+    /**
+     * 收藏页离开时停订阅（与 pauseHistory 对称）：收藏每次发射都要
+     * 全表扫一遍历史借封面（mapFavorites），不停的话在详情页切换
+     * 收藏等收藏表写入都会在后台触发整表重查。状态保留，回页
+     * 不闪空；回页 loadFavorites 见 observer 已空会重新订阅，Room
+     * 立即发最新一份。favoritesLoadStarted 不重置，空闲预读不覆盖。
+     */
+    fun pauseFavorites() {
+        favoritesObserver?.cancel()
+        favoritesObserver = null
     }
 
     /** 站源列表后加载时，已订阅列表里的站源名还是空的；只补名字，不重查 Room、不重解析。 */

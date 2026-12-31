@@ -18,7 +18,9 @@ public class local {@Keep@Function
         try {
             return Prefs.get(PrefsConfig.jsRuntime(str, str2), "");
         } catch (Exception e) {
-            Prefs.delete(str);
+            // 删的必须是实际存储键（jsRuntime_命名空间_键），删 str 只会
+            // 误删同名裸键、坏数据还在，下次 get 继续抛。
+            Prefs.delete(PrefsConfig.jsRuntime(str, str2));
             return str2;
         }
     }@Keep@Function

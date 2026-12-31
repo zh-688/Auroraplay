@@ -30,6 +30,15 @@ public interface VodCollectDao {
     @Query("UPDATE vodCollect SET pic=:pic WHERE apiUrl=:apiUrl AND sourceKey=:sourceKey AND vodId=:vodId")
     void updatePic(String apiUrl, String sourceKey, String vodId, String pic);
 
+    /**
+     * 详情再访时同时刷新封面与名字（站源改名后收藏名跟着更新）。
+     * 任一参数为空串时该列保持原值，空名字不覆盖旧名、空封面不擦旧图。
+     */
+    @Query("UPDATE vodCollect SET pic=CASE WHEN :pic='' THEN pic ELSE :pic END, "
+            + "name=CASE WHEN :name='' THEN name ELSE :name END "
+            + "WHERE apiUrl=:apiUrl AND sourceKey=:sourceKey AND vodId=:vodId")
+    void updatePicAndName(String apiUrl, String sourceKey, String vodId, String pic, String name);
+
     @Query("DELETE FROM vodCollect WHERE apiUrl=:apiUrl AND sourceKey=:sourceKey AND vodId=:vodId")
     void delete(String apiUrl, String sourceKey, String vodId);
 

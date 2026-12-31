@@ -194,9 +194,18 @@ object MobileWebSniffer {
         @SuppressLint("SetJavaScriptEnabled")
         private fun createBrowser(url: String, headers: Map<String, String>, detect: Boolean) {
             if (!active.get() || result.isCompleted) return
-            // provider 初始化失败时放弃这次嗅探，别让播放器进程跟着挂
+            // provider 初始化失败时放弃这次嗅探，别让播放器进程跟着挂。
+            // 初始浏览器（detect=true）失败时无存活浏览器，立刻 fail，
+            // 不让 result 干等到会话超时；子浏览器（detect=false）失败
+            // 但父页等仍存活时不误杀整会话，继续靠存活浏览器嗅探。
             val view = runCatching { WebView(App.getInstance().applicationContext) }.getOrElse {
                 android.util.Log.e("WebSniffer", "WebView 初始化失败", it)
+                if (MobileWebSniffRules.browserCreationFailureFailsSession(
+                        browsers.any { browser -> !browser.failed && !browser.closed },
+                    )
+                ) {
+                    fail("网页解析组件初始化失败，请重试")
+                }
                 return
             }
             val browser = Browser(view, url, headers, detect)

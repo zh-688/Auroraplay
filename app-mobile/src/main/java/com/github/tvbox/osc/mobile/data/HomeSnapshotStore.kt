@@ -100,12 +100,26 @@ internal object HomeSnapshotStore {
     fun read(apiUrl: String, sourceKey: String): Snapshot? =
         readFile(File(dir(), nameOf(apiUrl, sourceKey)), apiUrl, sourceKey)
 
-    /** 这个接口最近一次用过的站源（冷启动时还不知道首页站源是哪个） */
+    /**
+     * 这个接口最近一次用过的站源（冷启动时还不知道首页站源是哪个）。
+     * 按修改时间从新到旧逐个试：最新一份损坏/过期就回退次新的，
+     * 不因为一份坏快照整屏没秒开内容（readFile 内含过期判断）。
+     */
     fun latest(apiUrl: String): Snapshot? {
         val prefix = md5(apiUrl) + "_"
-        val newest = dir().listFiles { f -> f.isFile && f.name.startsWith(prefix) && f.name.endsWith(".json") }
-            ?.maxByOrNull { it.lastModified() } ?: return null
-        return readFile(newest, apiUrl, null)
+        val candidates = latestCandidates(dir().listFiles()?.toList().orEmpty(), prefix)
+        return firstReadable(candidates) { readFile(it, apiUrl, null) }
+    }
+
+    /** 这个接口的快照候选：只认本接口的 .json，按修改时间降序（同刻按文件名定序） */
+    internal fun latestCandidates(files: List<File>, prefix: String): List<File> =
+        files.filter { it.isFile && it.name.startsWith(prefix) && it.name.endsWith(".json") }
+            .sortedWith(compareByDescending<File> { it.lastModified() }.thenBy { it.name })
+
+    /** 逐个试候选，第一个读成功的返回；全失败返回 null */
+    internal fun <T> firstReadable(candidates: List<File>, read: (File) -> T?): T? {
+        for (file in candidates) read(file)?.let { return it }
+        return null
     }
 
     fun write(snapshot: Snapshot) {
@@ -116,14 +130,7 @@ internal object HomeSnapshotStore {
         val dir = dir()
         if (!dir.isDirectory && !dir.mkdirs()) return
         val target = File(dir, nameOf(snapshot.apiUrl, snapshot.sourceKey))
-        val temp = File(dir, target.name + ".tmp")
-        runCatching {
-            temp.writeText(encode(merged).toString())
-            if (!temp.renameTo(target)) {
-                target.delete()
-                temp.renameTo(target)
-            }
-        }.onFailure { temp.delete() }
+        runCatching { CacheFileIo.writeAtomically(target, encode(merged).toString()) }
         trim()
     }
 
@@ -157,8 +164,19 @@ internal object HomeSnapshotStore {
         val files = dir().listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: return 0L
         val now = System.currentTimeMillis()
         var freed = 0L
-        files.forEachIndexed { index, file ->
-            if (index >= CachePrefs.snapshotMaxFiles || HomeSnapshotPolicy.isExpired(now, file.lastModified(), maxAgeMs) || file.name.endsWith(".tmp")) {
+        var kept = 0
+        files.forEach { file ->
+            // tmp 只删够旧的孤儿（新鲜的可能是别的线程写一半的），且不占份数名额
+            val drop = when {
+                file.name.endsWith(".tmp") -> CacheFileIo.isOrphanTmp(file, now)
+                HomeSnapshotPolicy.isExpired(now, file.lastModified(), maxAgeMs) -> true
+                kept >= CachePrefs.snapshotMaxFiles -> true
+                else -> {
+                    kept++
+                    false
+                }
+            }
+            if (drop) {
                 val size = file.length()
                 if (file.delete()) freed += size
             }

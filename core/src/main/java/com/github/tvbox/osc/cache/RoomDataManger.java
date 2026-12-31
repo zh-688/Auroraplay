@@ -224,6 +224,32 @@ public class RoomDataManger {
                 .updatePic(nz(apiUrl), nz(sourceKey), nz(vodId), pic);
     }
 
+    /**
+     * 收藏刷新参数选择：返回 [pic, name]，无新值的项归一为空串
+     * （DAO 的 CASE 保持该列原值）；两项都无新值返回 null 表示不用写库。
+     * 名字 trim 后判空，空名字不覆盖旧名；封面保持原样不 trim。
+     */
+    public static String[] collectRefreshValues(String pic, String name) {
+        String newPic = pic == null || pic.isBlank() ? "" : pic;
+        String newName = name == null ? "" : name.trim();
+        if (newPic.isEmpty() && newName.isEmpty()) return null;
+        return new String[]{newPic, newName};
+    }
+
+    /** 已收藏条目再访详情时同时刷新封面与名字，不改排序时间。 */
+    @WorkerThread
+    public static void refreshVodCollectPicAndName(String sourceKey, String vodId, String pic, String name) {
+        refreshVodCollectPicAndName(currentHistoryApi(), sourceKey, vodId, pic, name);
+    }
+
+    @WorkerThread
+    public static void refreshVodCollectPicAndName(String apiUrl, String sourceKey, String vodId, String pic, String name) {
+        String[] values = collectRefreshValues(pic, name);
+        if (values == null) return;
+        AppDataManager.get().getVodCollectDao()
+                .updatePicAndName(nz(apiUrl), nz(sourceKey), nz(vodId), values[0], values[1]);
+    }
+
     @WorkerThread
     public static void deleteVodCollect(String apiUrl, String sourceKey, String vodId) {
         AppDataManager.get().getVodCollectDao().delete(nz(apiUrl), nz(sourceKey), nz(vodId));
