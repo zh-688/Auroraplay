@@ -57,7 +57,6 @@ import okio.ByteString.Companion.encodeUtf8
 import kotlin.math.abs
 import com.github.tvbox.osc.player.PlaybackEventLog
 import com.github.tvbox.osc.player.ProgressManager
-import com.github.tvbox.osc.player.MyVideoView
 
 
 /** 音轨 / 视轨 / 内挂字幕 */
