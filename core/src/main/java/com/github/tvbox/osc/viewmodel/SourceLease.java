@@ -10,6 +10,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 同源 spider 调用的租约登记：取消/超时只是调用方不等了，spider 线程
@@ -66,9 +67,14 @@ final class SourceLease {
             thread.setDaemon(true);
             return thread;
         });
+        // 0=未开始 1=已运行 2=开始前被取消。不能靠 inner.isDone() 判断
+        // 是否真停：FutureTask.cancel(true) 后 isDone() 立刻为 true，
+        // 哪怕内层线程不理中断还在跑（僵尸），那样租约会被误释放。
+        AtomicInteger runState = new AtomicInteger(0);
         Future<?> inner;
         try {
             inner = executor.submit(() -> {
+                if (!runState.compareAndSet(0, 1)) return;
                 try {
                     lease.complete(call.call());
                 } catch (Throwable th) {
@@ -80,29 +86,33 @@ final class SourceLease {
         } catch (Throwable th) {
             executor.shutdown();
             lease.completeExceptionally(th);
-            return new LeaseFuture(lease, null, executor);
+            return new LeaseFuture(lease, null, executor, runState);
         }
-        return new LeaseFuture(lease, inner, executor);
+        return new LeaseFuture(lease, inner, executor, runState);
     }
 
     private static final class LeaseFuture implements Future<String> {
         private final CompletableFuture<String> lease;
         private final Future<?> inner;
         private final ExecutorService executor;
+        private final AtomicInteger runState;
 
-        LeaseFuture(CompletableFuture<String> lease, Future<?> inner, ExecutorService executor) {
+        LeaseFuture(CompletableFuture<String> lease, Future<?> inner,
+                    ExecutorService executor, AtomicInteger runState) {
             this.lease = lease;
             this.inner = inner;
             this.executor = executor;
+            this.runState = runState;
         }
 
         @Override
         public boolean cancel(boolean mayInterruptIfRunning) {
             if (inner == null) return false;
             boolean cancelled = inner.cancel(mayInterruptIfRunning);
-            if (inner.isDone() && !lease.isDone()) {
+            if (cancelled && runState.compareAndSet(0, 2)) {
                 // 还没开始就被取消：调用不会跑了，租约直接释放。
-                // 正在跑且不理中断时 inner 未完成，租约继续占着。
+                // 已运行（runState=1）时哪怕 inner.isDone() 为 true，
+                // 内层可能还在跑，租约继续占着直到它真终止。
                 executor.shutdown();
                 lease.completeExceptionally(
                         new java.util.concurrent.CancellationException());
