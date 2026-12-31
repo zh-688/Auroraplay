@@ -4,7 +4,7 @@ import com.github.tvbox.osc.mobile.ui.anim.pressClickable
 
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
-import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+import com.github.tvbox.osc.mobile.ui.theme.AppChip
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
@@ -188,7 +187,7 @@ internal fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) 
     // 壁纸模式：分类 chip 使用半透明玻璃样式
     val wallpaper by WallpaperStore.state.collectAsStateWithLifecycle()
     val hasWallpaper = wallpaper.isActive
-    val shape = RoundedCornerShape(AppRadius.Lg)
+    val shape = RoundedCornerShape(AppChip.Radius)
     val isLight = scheme.surface.luminance() > 0.5f
     val useLightText = wallpaper.useLightText
     // 壁纸下选中 chip 反色（浅字模式=白玻璃黑字，深字模式=黑玻璃白字），未选中随文字模式
@@ -228,56 +227,65 @@ internal fun CategoryChip(name: String, selected: Boolean, onClick: () -> Unit) 
     )
     // 壁纸白字加轻阴影：浅色区域也清晰；仅白字时加
     val whiteTextShadow = hasWallpaper && (useLightText != selected)
+    // 外层 44dp 只承接触摸，内层 36dp 是看得见的 chip（与筛选 chip 共用 AppChip）
     Box(
         Modifier
-            .heightIn(min = 44.dp)
-            .widthIn(max = com.github.tvbox.osc.mobile.ui.theme.AppChip.MaxWidth)
+            .height(AppChip.TouchHeight)
             .clip(shape)
-            .then(
-                if (!hasWallpaper && isLight) {
-                    Modifier.background(lightBg)
-                } else {
-                    Modifier.background(
-                        Brush.linearGradient(
-                            colorStops = arrayOf(0f to topLight, 0.7f to jellyBg),
-                            start = Offset.Zero,
-                            end = Offset.Infinite,
-                        ),
-                    )
-                },
-            )
-            .border(
-                width = com.github.tvbox.osc.mobile.ui.theme.AppStroke,
-                color = if (!hasWallpaper && isLight) {
-                    lightBorder
-                } else {
-                    jellyBorder
-                },
-                shape = shape,
-            )
-            .pressClickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .pressClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = name,
-            fontSize = AppType.Title,
-            // 裁掉 CJK 字体上下边距，使文字视觉大小与右侧 20dp 图标协调
-            style = androidx.compose.ui.text.TextStyle(
-                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-                shadow = if (whiteTextShadow) {
-                    androidx.compose.ui.graphics.Shadow(
-                        color = Color.Black.copy(alpha = 0.26f),
-                        blurRadius = 1.5f,
-                        offset = Offset(0f, 0.5f),
-                    )
-                } else null,
-            ),
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = textColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Box(
+            Modifier
+                .height(AppChip.Height)
+                .widthIn(max = AppChip.MaxWidth)
+                .clip(shape)
+                .then(
+                    if (!hasWallpaper && isLight) {
+                        Modifier.background(lightBg)
+                    } else {
+                        Modifier.background(
+                            Brush.linearGradient(
+                                colorStops = arrayOf(0f to topLight, 0.7f to jellyBg),
+                                start = Offset.Zero,
+                                end = Offset.Infinite,
+                            ),
+                        )
+                    },
+                )
+                .border(
+                    width = com.github.tvbox.osc.mobile.ui.theme.AppStroke,
+                    color = if (!hasWallpaper && isLight) {
+                        lightBorder
+                    } else {
+                        jellyBorder
+                    },
+                    shape = shape,
+                )
+                .padding(horizontal = AppChip.HorizontalPadding),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = name,
+                fontSize = AppType.Title,
+                // 裁掉 CJK 字体上下边距，使文字视觉大小与右侧 20dp 图标协调
+                style = androidx.compose.ui.text.TextStyle(
+                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                    shadow = if (whiteTextShadow) {
+                        androidx.compose.ui.graphics.Shadow(
+                            color = Color.Black.copy(alpha = 0.26f),
+                            blurRadius = 1.5f,
+                            offset = Offset(0f, 0.5f),
+                        )
+                    } else null,
+                ),
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = textColor,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

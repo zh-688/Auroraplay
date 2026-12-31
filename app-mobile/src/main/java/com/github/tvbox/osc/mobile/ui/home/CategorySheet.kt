@@ -2,7 +2,7 @@ package com.github.tvbox.osc.mobile.ui.home
 
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
-import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+import com.github.tvbox.osc.mobile.ui.theme.AppChip
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -92,12 +92,12 @@ private fun CategoryCell(
         Modifier
             .width(width)
             .height(46.dp)
-            .clip(RoundedCornerShape(AppRadius.Sm))
+            .clip(RoundedCornerShape(AppChip.Radius))
             .background(if (selected) scheme.primaryContainer else scheme.surface)
             .border(
                 width = if (selected) 1.5.dp else 1.dp,
                 color = if (selected) scheme.primary else scheme.outlineVariant,
-                shape = RoundedCornerShape(AppRadius.Sm),
+                shape = RoundedCornerShape(AppChip.Radius),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),

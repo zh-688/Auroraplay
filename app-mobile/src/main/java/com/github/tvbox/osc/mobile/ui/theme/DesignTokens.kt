@@ -75,8 +75,20 @@ object AppBadge {
     val FontSize = AppType.Caption
 }
 
-/** chip 统一限宽：超长分类/筛选项截断，不占满整行 */
-object AppChip { val MaxWidth = 180.dp; val LongMaxWidth = 220.dp }
+/**
+ * 首页分类/筛选 chip 共用一套几何，避免两处各写一份漂移：
+ * 视觉高 36dp（不再 44dp 近方形）、触摸高 44dp（透明外层承接点击）、
+ * 适中圆角 12dp（不再分类 20dp 全胶囊/筛选 14dp 两套）、横向内边距 14dp。
+ * 超长分类/筛选项按 MaxWidth 截断，不占满整行。
+ */
+object AppChip {
+    val Height = 36.dp
+    val TouchHeight = 44.dp
+    val Radius = 12.dp
+    val HorizontalPadding = 14.dp
+    val MaxWidth = 180.dp
+    val LongMaxWidth = 220.dp
+}
 
 /** 卡片外观统一 token：海报卡/列表卡共用数值 */
 object AppCard {

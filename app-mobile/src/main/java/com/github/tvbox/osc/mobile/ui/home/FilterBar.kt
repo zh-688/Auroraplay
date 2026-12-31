@@ -4,7 +4,7 @@ import com.github.tvbox.osc.mobile.ui.anim.pressClickable
 
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
-import com.github.tvbox.osc.mobile.ui.theme.AppRadius
+import com.github.tvbox.osc.mobile.ui.theme.AppChip
 
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 
@@ -159,11 +159,18 @@ fun FilterBar(
                             }
                         }
                         if (canExpand) {
+                            // 整块 40dp 宽 × 行高 44dp 都可点，28dp 圆钮在行内垂直居中
                             Box(
                                 Modifier
                                     .align(Alignment.CenterEnd)
                                     .fillMaxHeight()
                                     .background(wallpaperSurface(scheme.background))
+                                    .clickable(
+                                        interactionSource = remember {
+                                            androidx.compose.foundation.interaction.MutableInteractionSource()
+                                        },
+                                        indication = null,
+                                    ) { sheetGroup = group }
                                     .padding(start = 12.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -171,8 +178,7 @@ fun FilterBar(
                                     Modifier
                                         .size(28.dp)
                                         .clip(CircleShape)
-                                        .background(scheme.surfaceVariant)
-                                        .clickable { sheetGroup = group },
+                                        .background(scheme.surfaceVariant),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
@@ -217,7 +223,7 @@ fun FilterBar(
 @Composable
 private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(AppRadius.Md)
+    val shape = RoundedCornerShape(AppChip.Radius)
     val isLight = scheme.surface.luminance() > 0.5f
     // 壁纸下走半透明果冻底+描边（同 CategoryBar 分类 chip）：浅色主题壁纸下
     // 原来 unselected 底是全透明，只剩描边浮在壁纸上，与分类 chip 不一致
@@ -248,47 +254,59 @@ private fun FilterChip(name: String, selected: Boolean, onClick: () -> Unit) {
         selected -> scheme.onPrimaryContainer
         else -> scheme.onSurface
     }
+    // 外层 44dp 只承接触摸，内层 36dp 是看得见的 chip（与分类 chip 共用 AppChip）。
+    // 内层必须 contentAlignment=Center：原来整块 Box 没设居中（默认左上），
+    // 高度被抬到 44dp 后文字就贴顶、下面空一大块。
     Box(
         Modifier
-            .heightIn(min = 44.dp)
-            .widthIn(max = com.github.tvbox.osc.mobile.ui.theme.AppChip.MaxWidth)
+            .height(AppChip.TouchHeight)
             .clip(shape)
-            .then(
-                if (!hasWallpaper && isLight) {
-                    Modifier.background(if (selected) scheme.primaryContainer else scheme.surface)
-                } else {
-                    Modifier.background(
-                        Brush.linearGradient(
-                            colorStops = arrayOf(0f to topLight, 0.7f to jellyBg),
-                            start = Offset.Zero,
-                            end = Offset.Infinite,
-                        ),
-                    )
-                },
-            )
-            .border(
-                width = com.github.tvbox.osc.mobile.ui.theme.AppStroke,
-                color = if (!hasWallpaper && isLight) {
-                    if (selected) scheme.primary else scheme.outlineVariant
-                } else {
-                    jellyBorder
-                },
-                shape = shape,
-            )
-            .pressClickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .pressClickable { onClick() },
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = name,
-            fontSize = AppType.BodySmall,
-            style = androidx.compose.ui.text.TextStyle(
-                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-            ),
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = textColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Box(
+            Modifier
+                .height(AppChip.Height)
+                .widthIn(max = AppChip.MaxWidth)
+                .clip(shape)
+                .then(
+                    if (!hasWallpaper && isLight) {
+                        Modifier.background(if (selected) scheme.primaryContainer else scheme.surface)
+                    } else {
+                        Modifier.background(
+                            Brush.linearGradient(
+                                colorStops = arrayOf(0f to topLight, 0.7f to jellyBg),
+                                start = Offset.Zero,
+                                end = Offset.Infinite,
+                            ),
+                        )
+                    },
+                )
+                .border(
+                    width = com.github.tvbox.osc.mobile.ui.theme.AppStroke,
+                    color = if (!hasWallpaper && isLight) {
+                        if (selected) scheme.primary else scheme.outlineVariant
+                    } else {
+                        jellyBorder
+                    },
+                    shape = shape,
+                )
+                .padding(horizontal = AppChip.HorizontalPadding),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = name,
+                fontSize = AppType.BodySmall,
+                style = androidx.compose.ui.text.TextStyle(
+                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                ),
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = textColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -358,12 +376,12 @@ private fun FilterOptionCell(
         Modifier
             .width(width)
             .height(46.dp)
-            .clip(RoundedCornerShape(AppRadius.Sm))
+            .clip(RoundedCornerShape(AppChip.Radius))
             .background(if (selected) scheme.primaryContainer else wallpaperSurface(scheme.surface))
             .border(
                 width = if (selected) 1.5.dp else 1.dp,
                 color = if (selected) scheme.primary else scheme.outlineVariant,
-                shape = RoundedCornerShape(AppRadius.Sm),
+                shape = RoundedCornerShape(AppChip.Radius),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
