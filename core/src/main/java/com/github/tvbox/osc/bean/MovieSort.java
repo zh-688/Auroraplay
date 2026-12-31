@@ -1,11 +1,5 @@
 package com.github.tvbox.osc.bean;
 
-import com.thoughtworks.xstream.annotations.XStreamAlias;
-import com.thoughtworks.xstream.annotations.XStreamAsAttribute;
-import com.thoughtworks.xstream.annotations.XStreamConverter;
-import com.thoughtworks.xstream.annotations.XStreamImplicit;
-import com.thoughtworks.xstream.converters.extended.ToAttributedValueConverter;
-
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -17,15 +11,10 @@ import java.util.List;
  * @date :2020/12/18
  * @description:
  */
-@XStreamAlias("class")
 public class MovieSort implements Serializable {
-    @XStreamImplicit(itemFieldName = "ty")
     public List<SortData> sortList;
 
-    @XStreamAlias("ty")
-    @XStreamConverter(value = ToAttributedValueConverter.class, strings = {"name"})
     public static class SortData implements Serializable, Comparable<SortData> {
-        @XStreamAsAttribute
         public String id;
         public String name;
         public int sort = -1;

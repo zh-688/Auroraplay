@@ -20,6 +20,7 @@ import com.github.tvbox.osc.bean.AbsXml;
 import com.github.tvbox.osc.bean.Movie;
 import com.github.tvbox.osc.bean.MovieSort;
 import com.github.tvbox.osc.bean.SourceBean;
+import com.github.tvbox.osc.bean.XmlSourceParser;
 import com.github.tvbox.osc.player.thirdparty.RemoteTVBox;
 import com.github.tvbox.osc.util.DefaultConfig;
 import com.github.tvbox.osc.util.FileUtils;
@@ -34,8 +35,6 @@ import com.google.gson.reflect.TypeToken;
 import com.github.tvbox.osc.util.OkGoHelper;
 import com.github.tvbox.osc.util.Prefs;
 import com.github.tvbox.osc.util.Settings;
-import com.thoughtworks.xstream.XStream;
-import com.thoughtworks.xstream.io.xml.DomDriver;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -1940,35 +1939,11 @@ public class SourceViewModel extends ViewModel {
         }
     }
 
-    // XStream 1.4.21 默认白名单：只放行 XML 源 bean 图（AbsXml/AbsSortXml
-    // 及其嵌套类），字符串/数字/集合走内置默认白名单。源站 XML 不可信，
-    // 其中的 class 属性不能再实例化任意类型（旧 1.4.15 默认全放行）。
-    private static XStream newXmlXStream(Class<?> rootType) {
-        XStream xstream = new XStream(new DomDriver());
-        XStream.setupDefaultSecurity(xstream);
-        xstream.allowTypes(new Class<?>[]{
-                AbsXml.class, AbsSortXml.class,
-                Movie.class, Movie.Video.class,
-                Movie.Video.UrlBean.class, Movie.Video.UrlBean.UrlInfo.class,
-                Movie.Video.UrlBean.UrlInfo.InfoBean.class,
-                MovieSort.class, MovieSort.SortData.class, MovieSort.SortFilter.class,
-        });
-        xstream.autodetectAnnotations(true);
-        xstream.processAnnotations(rootType);
-        return xstream;
-    }
-
+    // XML 源解析走手写 XmlPullParser（XmlSourceParser），不再用反射库：
+    // 未知元素忽略、空 int 记 0、畸形保留已读部分，语义见该类注释。
     private AbsSortXml sortXml(MutableLiveData<AbsSortXml> result, String xml) {
         try {
-            XStream xstream = newXmlXStream(AbsSortXml.class);
-            xstream.ignoreUnknownElements();
-            AbsSortXml data = (AbsSortXml) xstream.fromXML(xml);
-            for (MovieSort.SortData sort : data.classes.sortList) {
-                if (sort.filters == null) {
-                    sort.filters = new ArrayList<>();
-                }
-            }
-            return data;
+            return XmlSourceParser.parseSort(xml);
         } catch (Exception e) {
             return null;
         }
@@ -1986,6 +1961,7 @@ public class SourceViewModel extends ViewModel {
                 if (video.urlBean != null && video.urlBean.infoList != null) {
                     for (Movie.Video.UrlBean.UrlInfo urlInfo : video.urlBean.infoList) {
                         String[] str = null;
+                        if (urlInfo.urls == null) urlInfo.urls = "";
                         if (urlInfo.urls.contains("#")) {
                             str = urlInfo.urls.split("#");
                         } else {
@@ -2094,15 +2070,10 @@ public class SourceViewModel extends ViewModel {
 
     private AbsXml xml(MutableLiveData<AbsXml> result, String xml, String sourceKey, String searchToken) {
         try {
-            XStream xstream = newXmlXStream(AbsXml.class);
-            xstream.ignoreUnknownElements();
-            if (xml.contains("<year></year>")) {
-                xml = xml.replace("<year></year>", "<year>0</year>");
+            AbsXml data = XmlSourceParser.parseList(xml);
+            if (data == null) {
+                throw new IllegalStateException("XML parse failed");
             }
-            if (xml.contains("<state></state>")) {
-                xml = xml.replace("<state></state>", "<state>0</state>");
-            }
-            AbsXml data = (AbsXml) xstream.fromXML(xml);
             absXml(data, sourceKey, searchToken);
             trace("parse", ApiConfig.get().getSource(sourceKey), "XML解析结果", summarizeXml(data));
             if (result != null) {

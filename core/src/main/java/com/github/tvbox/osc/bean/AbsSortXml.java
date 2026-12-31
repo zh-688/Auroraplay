@@ -1,7 +1,5 @@
 package com.github.tvbox.osc.bean;
 
-import com.thoughtworks.xstream.annotations.XStreamAlias;
-
 import java.io.Serializable;
 import java.util.List;
 
@@ -10,7 +8,6 @@ import java.util.List;
  * @date :2020/12/18
  * @description:
  */
-@XStreamAlias("rss")
 public class AbsSortXml implements Serializable {
     public String sourceKey;
 
@@ -20,10 +17,8 @@ public class AbsSortXml implements Serializable {
     /** Categories loaded, but the separate home recommendation request failed. */
     public transient boolean recommendFailed;
 
-    @XStreamAlias("class")
     public MovieSort classes;
 
-    @XStreamAlias("list")
     public Movie list;
 
     public List<Movie.Video> videoList;

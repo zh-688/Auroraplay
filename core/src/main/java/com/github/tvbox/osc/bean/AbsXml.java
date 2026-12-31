@@ -1,7 +1,5 @@
 package com.github.tvbox.osc.bean;
 
-import com.thoughtworks.xstream.annotations.XStreamAlias;
-
 import java.io.Serializable;
 
 /**
@@ -9,14 +7,11 @@ import java.io.Serializable;
  * @date :2020/12/18
  * @description:
  */
-@XStreamAlias("rss")
 public class AbsXml implements Serializable {
     public String sourceKey;
     public String searchToken;
 
-    @XStreamAlias("list")
     public Movie movie;
 
-    @XStreamAlias("msg")
     public String msg;
 }

@@ -22,7 +22,7 @@
 #     py/js 按名调的也都是 public/@Function 入口）；唯 pyramid/Chaquopy
 #     例外整包保留（core/proguard-python.pro，2026-12-28 py 源失效教训）。
 #     本地包 spider.jar 实查真借 Gson/OkHttp/ZXing/QuickJS/catvod，
-#     jsoup/XStream/EventBus 零引用——jsoup/XStream 据此降为内部库放开
+#     jsoup/EventBus 零引用——jsoup 据此降为内部库放开
 #     收缩混淆（EventBus 此前已同理删库）；其他 jar 若借这两库将失效。
 #   - 回滚隔离：单独 revert 本批提交，或在本文件加回一行 -dontobfuscate，
 #     即回到「开优化不混淆」，不影响批1 OkHttp 升级。
@@ -30,7 +30,7 @@
 #     crosswalk/chromium/cronet、com.dueeeke（dkplayer-ui 已删）、TV 端
 #     ui.tv.widget、ILicensingService、org.xmlpull、gson examples、
 #     ThrowableFailureEvent（无子类/未用 AsyncExecutor）、自定义 Gson
-#     TypeAdapter 规则（全仓无子类）、xstream 子转换器重复规则（整包 keep 已覆盖）、
+#     TypeAdapter 规则（全仓无子类）、旧 XML 反射库子转换器重复规则、
 #     R$* 整包 keep 与 On*Listener 成员 keep（模板残留，挡资源/代码收缩）、
 #     RecyclerView$LayoutManager keep（无 layoutManager 属性引用）。
 
@@ -59,7 +59,7 @@
 -keepclassmembers class com.github.catvod.** {
     @com.whl.quickjs.wrapper.Function <methods>;
 }
-# tvbox 宿主面：bean（JSON/XML 源模型，Gson/XStream 按字段名反射填值，
+# tvbox 宿主面：bean（JSON/XML 源模型，Gson 按字段名反射填值，
 # 全部字段保名不收缩）、api（ApiConfig 等源站入口）、base
 # （App.getCurrentActivity 等）、util（OkGoHelper/Proxy/文件/解析工具，
 # jar 源常见引用面）、cache（Room 实体+进度缓存）、event、security。
@@ -114,26 +114,20 @@
     public protected *;
     public protected <init>(...);
 }
-# jsoup/XStream：本地包实查零引用，只剩 app 内自用（js 宿主 HtmlParser 的
-# pdfh/pdfa 选择器、XML 源解析），降为内部库放开收缩/优化/混淆，未用类
-# 直接删。其他 jar 若借这两库，字节码引用将找不到类（与 EventBus 删库
-# 同一口径）。XStream 注解指定的转换器靠反射实例化，构造器单独保住
-# （类名可改，注解里的类字面量 R8 会同步改）。
+# jsoup：本地包实查零引用，只剩 app 内自用（js 宿主 HtmlParser 的
+# pdfh/pdfa 选择器），降为内部库放开收缩/优化/混淆，未用类直接删。
+# 其他 jar 若借该库，字节码引用将找不到类（与 EventBus 删库同一口径）。
+# XML 源解析已改手写 XmlPullParser（XmlSourceParser），旧反射库整删，
+# 无 keep；本地包实查零引用该库，其他 jar 若借用将失效。
 -keep,allowshrinking,allowoptimization,allowobfuscation class org.jsoup.** {
     public protected *;
-}
--keep,allowshrinking,allowoptimization,allowobfuscation class com.thoughtworks.xstream.** {
-    public protected *;
-}
--keepclassmembers class com.thoughtworks.xstream.converters.extended.ToAttributedValueConverter {
-    <init>(...);
 }
 # 编码探测库已删（字幕改系统 ICU），无 keep。
 # Python 宿主（pyramid/chaquo）整包保留在 core/proguard-python.pro，
 # 不收窄：原生层与 Python 侧按类名字符串找内部类（2026-12-28 教训）。
 
 # ---------------------------------------------------------------------------
-# 二、反射序列化模型：Gson/XStream 按字段名填值。bean 包全部字段+构造器
+# 二、反射序列化模型：Gson 按字段名填值。bean 包全部字段+构造器
 # 已在第一组保住，此处只剩 mobile 侧模型与通用兜底。mobile 宽字段规则
 # 保留作 Prefs/备份 JSON 的兜底（只保字段，不保类，UI 类照常收缩优化）。
 # ---------------------------------------------------------------------------
@@ -204,5 +198,3 @@
 -dontwarn okhttp3.**
 -dontwarn okio.**
 -dontwarn sun.misc.**
-# xstream 可选驱动的引用，Android 上不加载
--dontwarn com.bea.xml.stream.MXParserFactory -dontwarn com.bea.xml.stream.XMLOutputFactoryBase -dontwarn com.ctc.wstx.stax.WstxInputFactory -dontwarn com.ctc.wstx.stax.WstxOutputFactory -dontwarn java.awt.BorderLayout -dontwarn java.awt.Color -dontwarn java.awt.Component -dontwarn java.awt.Container -dontwarn java.awt.Dimension -dontwarn java.awt.Font -dontwarn java.awt.LayoutManager -dontwarn java.awt.Rectangle -dontwarn java.awt.Toolkit -dontwarn java.awt.Window -dontwarn java.awt.datatransfer.Clipboard -dontwarn java.awt.datatransfer.ClipboardOwner -dontwarn java.awt.datatransfer.StringSelection -dontwarn java.awt.datatransfer.Transferable -dontwarn java.awt.event.ActionEvent -dontwarn java.awt.event.ActionListener -dontwarn java.awt.event.ItemListener -dontwarn java.awt.event.WindowEvent -dontwarn java.awt.event.WindowListener -dontwarn java.beans.BeanInfo -dontwarn java.beans.IntrospectionException -dontwarn java.beans.Introspector -dontwarn java.beans.PropertyDescriptor -dontwarn java.beans.PropertyEditor -dontwarn javax.activation.ActivationDataFlavor -dontwarn javax.swing.AbstractAction -dontwarn javax.swing.AbstractButton -dontwarn javax.swing.BorderFactory -dontwarn javax.swing.Box -dontwarn javax.swing.BoxLayout -dontwarn javax.swing.Icon -dontwarn javax.swing.ImageIcon -dontwarn javax.swing.JButton -dontwarn javax.swing.JCheckBox -dontwarn javax.swing.JComboBox -dontwarn javax.swing.JDialog -dontwarn javax.swing.JFrame -dontwarn javax.swing.JLabel -dontwarn javax.swing.JPanel -dontwarn javax.swing.JScrollPane -dontwarn javax.swing.JTable -dontwarn javax.swing.JToolBar -dontwarn javax.swing.ListSelectionModel -dontwarn javax.swing.SwingUtilities -dontwarn javax.swing.border.Border -dontwarn javax.swing.border.TitledBorder -dontwarn javax.swing.event.ListSelectionListener -dontwarn javax.swing.plaf.FontUIResource -dontwarn javax.swing.table.AbstractTableModel -dontwarn javax.swing.table.DefaultTableCellRenderer -dontwarn javax.swing.table.JTableHeader -dontwarn javax.swing.table.TableCellRenderer -dontwarn javax.swing.table.TableColumn -dontwarn javax.swing.table.TableColumnModel -dontwarn javax.swing.table.TableModel -dontwarn javax.xml.bind.DatatypeConverter -dontwarn javax.xml.stream.Location -dontwarn javax.xml.stream.XMLInputFactory -dontwarn javax.xml.stream.XMLOutputFactory -dontwarn javax.xml.stream.XMLStreamException -dontwarn javax.xml.stream.XMLStreamReader -dontwarn javax.xml.stream.XMLStreamWriter -dontwarn net.sf.cglib.proxy.Callback -dontwarn net.sf.cglib.proxy.CallbackFilter -dontwarn net.sf.cglib.proxy.Enhancer -dontwarn net.sf.cglib.proxy.Factory -dontwarn net.sf.cglib.proxy.NoOp -dontwarn net.sf.cglib.proxy.Proxy -dontwarn nu.xom.Attribute -dontwarn nu.xom.Builder -dontwarn nu.xom.Document -dontwarn nu.xom.Element -dontwarn nu.xom.Elements -dontwarn nu.xom.Node -dontwarn nu.xom.ParentNode -dontwarn nu.xom.ParsingException -dontwarn nu.xom.Text -dontwarn nu.xom.ValidityException -dontwarn org.codehaus.jettison.AbstractXMLStreamWriter -dontwarn org.codehaus.jettison.mapped.Configuration -dontwarn org.codehaus.jettison.mapped.MappedNamespaceConvention -dontwarn org.codehaus.jettison.mapped.MappedXMLInputFactory -dontwarn org.codehaus.jettison.mapped.MappedXMLOutputFactory -dontwarn org.dom4j.Attribute -dontwarn org.dom4j.Branch -dontwarn org.dom4j.Document -dontwarn org.dom4j.DocumentException -dontwarn org.dom4j.DocumentFactory -dontwarn org.dom4j.Element -dontwarn org.dom4j.io.OutputFormat -dontwarn org.dom4j.io.SAXReader -dontwarn org.dom4j.io.XMLWriter -dontwarn org.dom4j.tree.DefaultElement -dontwarn org.jdom.Attribute -dontwarn org.jdom.Content -dontwarn org.jdom.DefaultJDOMFactory -dontwarn org.jdom.Document -dontwarn org.jdom.Element -dontwarn org.jdom.JDOMException -dontwarn org.jdom.JDOMFactory -dontwarn org.jdom.Text -dontwarn org.jdom.input.SAXBuilder -dontwarn org.jdom2.Attribute -dontwarn org.jdom2.Content -dontwarn org.jdom2.DefaultJDOMFactory -dontwarn org.jdom2.Document -dontwarn org.jdom2.Element -dontwarn org.jdom2.JDOMException -dontwarn org.jdom2.JDOMFactory -dontwarn org.jdom2.Text -dontwarn org.jdom2.input.SAXBuilder -dontwarn org.joda.time.DateTime -dontwarn org.joda.time.DateTimeZone -dontwarn org.joda.time.format.DateTimeFormatter -dontwarn org.joda.time.format.ISODateTimeFormat -dontwarn org.kxml2.io.KXmlParser -dontwarn org.xmlpull.mxp1.MXParser
