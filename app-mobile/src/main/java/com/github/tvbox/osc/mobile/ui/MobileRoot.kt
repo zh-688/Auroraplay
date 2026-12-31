@@ -675,6 +675,10 @@ fun MobileRoot() {
         }
     }
 
+    // 系统转场的 96dp 位移（按当前密度换算）。定义在根 Box 外面：
+    // Box 内的页面转场和 Box 外的简介超链接分类列表层都要用它
+    val detailSystemOffsetPx = with(LocalDensity.current) { 96.dp.roundToPx() }
+
     Box(Modifier.fillMaxSize()) {
         // 横屏：底栏换成左侧竖向导航，Tab 页内容整体右移让出导航栏（背景仍铺满）
         val shellWindow = windowLayout()
@@ -792,8 +796,6 @@ fun MobileRoot() {
             }
         }
         val hazeSourceState = if (navConsumerVisible || hazeExiting) hazeState else null
-        // 系统转场的 96dp 位移（按当前密度换算）
-        val detailSystemOffsetPx = with(LocalDensity.current) { 96.dp.roundToPx() }
         // 分场景动画：详情 / 设置子页 / 其余二级页各选各的，默认全部关闭
         val sceneMotion = LocalThemeConfig.current.sceneMotion
         // 转场不透明底只在真的播动画时铺：页面透明、根层壁纸一份，滑动时
