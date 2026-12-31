@@ -9,16 +9,16 @@ import com.github.tvbox.osc.base.App;
 
 /** 宿主提示桥：jar/py/js 宿主入口统一转到应用胶囊提示，未注册时兜底系统 Toast。 */
 public final class HostToast {
-    public interface Handler {
+    public interface ShowHandler {
         void show(Context context, CharSequence text, boolean longDuration);
     }
 
-    private static volatile Handler handler;
+    private static volatile ShowHandler handler;
 
     private HostToast() {
     }
 
-    public static void register(Handler value) {
+    public static void register(ShowHandler value) {
         handler = value;
     }
 
@@ -30,7 +30,7 @@ public final class HostToast {
         if (text == null || text.length() == 0) return;
         Context context = App.getInstance();
         if (context == null) return;
-        Handler current = handler;
+        ShowHandler current = handler;
         if (current != null) {
             current.show(context, text, longDuration);
             return;
