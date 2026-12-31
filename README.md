@@ -13,18 +13,18 @@
 日常测试包（只跳过 R8/资源收缩与 Baseline 编译，dex/原生库压缩打包与正式包同口径；同包名同正式签名，可覆盖安装）：
 
 ```powershell
-.\gradlew.bat :app-mobile:assembleUniversalRelease -PfastRelease=true
+.\gradlew.bat :app-mobile:assembleRelease -PfastRelease=true
 ```
 
 正式包（全套优化，发布前编这个）：
 
 ```powershell
-.\gradlew.bat :app-mobile:assembleUniversalRelease
+.\gradlew.bat :app-mobile:assembleRelease
 ```
 
 Release 需要根目录 `keystore.properties` 指向签名 keystore（不入库）。
-Debug：`.\gradlew.bat :app-mobile:assembleUniversalDebug`（独立包名 `.debug`，可与正式包共存）。
+Debug：`.\gradlew.bat :app-mobile:assembleDebug`（独立包名 `.debug`，可与正式包共存）。
 
-包名 `com.zh.auroraplay`，arm64-v8a，minSdk 26 / targetSdk 28。
+包名 `com.zh.auroraplay`，arm64-v8a，minSdk 35 / targetSdk 37。单测：`.\gradlew.bat :app-mobile:testDebugUnitTest`。
 
 本应用不内置媒体源，也不托管或分发影视内容；第三方接口由用户自行配置并承担责任。
