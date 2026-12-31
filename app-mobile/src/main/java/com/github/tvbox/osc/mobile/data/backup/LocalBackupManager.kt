@@ -51,13 +51,17 @@ data class BackupSummary(
  * （asset:<组>/<文件名>，本地配置 clan 前缀单列一字段），恢复按当前目录展开。不再反射数据库
  * 结构、不再对整包偏好做路径字符串手术。旧版 v1 备份作废：导入明确提示重新备份，不崩不半恢复。
  *
- * 包含：注册表设置（STATE 组除外）、接口与数据键、历史/收藏/播放进度、观看时长、音轨记忆、
- * 站源文件（Shiguang/sources 的 py/js/sources.json）、本地配置包（local_configs 全量，关联包
- * 快照当前内容）、弹幕字体、壁纸文件与历史、导航图标（nav_icons）、self.local 数据（.json）。
+ * 包含：注册表设置（STATE 组除外，逐键显式写全、含默认值与关掉的开关，不靠「没写=默认」猜；
+ * 默认 null 的播种键与字幕上移没存过时保持缺席，恢复后仍按旧键播种）、接口与数据键、历史/收藏/
+ * 播放进度、观看时长、音轨记忆、站源文件（Shiguang/sources 的 py/js/sources.json）、本地配置包
+ * （local_configs 全量，关联包快照当前内容）、弹幕字体、壁纸文件与历史、导航图标（nav_icons）、
+ * self.local 数据（.json）。
  * 不包含：缓存（图片/视频/快照/详情/csp/已下载字幕）、缓存统计与维护时间戳、spider 的 cache_*
  * 临时键、STATE 状态键、壁纸库设备 ID、本地配置 SAF 授权元数据（不可转移，恢复后关联包变普通
- * 副本，需重新关联）。恢复整轮替换：备份没有的设置/数据键回默认、配套目录与备份一致（sources
- * 只动托管文件），未知键与上述保留键保持当前值；任一步失败整轮回滚，成功后由界面重启应用。
+ * 副本，需重新关联）。恢复整轮替换：备份写了的设置/数据键按备份值、配套目录与备份一致（sources
+ * 只动托管文件）；旧备份没覆盖的普通设置保留当前值（不被默认值冲掉，如历史与收藏开关），播种键
+ * 缺席仍清掉走旧键播种，数据键缺席回默认/清空，未知键与上述保留键保持当前值；任一步失败整轮
+ * 回滚，成功后由界面重启应用。
  */
 object LocalBackupManager {
     private val operationLock = ReentrantLock()
@@ -155,7 +159,7 @@ object LocalBackupManager {
                     store.database.playProgressDao.deleteAllRows()
                     store.database.playProgressDao.insertAll(backup.progress)
                     plans.forEach { it.install() }
-                    writePrefs(store, Prefs.NAME, preservedPrefs(before.getValue(Prefs.NAME)) + backup.prefs)
+                    writePrefs(store, Prefs.NAME, preservedPrefs(before.getValue(Prefs.NAME), backup.prefs.keys) + backup.prefs)
                     writePrefs(store, "watch_time", backup.watchTime)
                     writePrefs(store, "audio_track_prefs", backup.audioTracks)
                     store.rebindPreferences()
@@ -185,7 +189,15 @@ object LocalBackupManager {
         val settings = linkedMapOf<String, JsonElement>()
         for (setting in Settings.all()) {
             if (setting.group == Setting.Group.STATE) continue
-            val json = raw[setting.key]?.let { toJson(kindOf(setting), it) } ?: continue // 坏值跳过，恢复后回默认
+            val stored = raw[setting.key]?.let { toJson(kindOf(setting), it) }
+            // 没存过/坏值补注册表默认值显式写入：备份自带每个开关的完整状态（关就是 false），
+            // 恢复不再靠「没写=默认」猜，旧备份没覆盖到的键也不会在恢复时被冲回默认。
+            // 例外：默认 null 的播种键没存过保持缺席（恢复后按旧键播种，如详情按钮从全屏播种）；
+            // 字幕上移没存过同样缺席（按旧位置档位播种），存了坏值才补默认。
+            val fallback = setting.defaultValue
+                ?.takeUnless { setting.key == "mobile_sub_offset_percent" && setting.key !in raw }
+                ?.let { toJson(kindOf(setting), it) }
+            val json = stored ?: fallback ?: continue
             settings[setting.key] = if (setting.key == "danmu_font") JsonPrimitive(fontRef(store, json.asString, assetPaths)) else json
         }
         val data = linkedMapOf<String, JsonElement>()
@@ -451,19 +463,28 @@ object LocalBackupManager {
         store.preferences(name).all.mapNotNull { (key, value) -> value?.let { key to it } }.toMap()
 
     /**
-     * 恢复时保留当前值的键：STATE/迁移标记/壁纸库设备 ID，以及本版本不认识的未知键
-     * （未来版本新增的键不该被旧备份抹掉）。已知缓存键（cache_ 与 kp_cache_ 前缀）随恢复清掉。
+     * 恢复时保留当前值的键：STATE/迁移标记/壁纸库设备 ID、本版本不认识的未知键
+     * （未来版本新增的键不该被旧备份抹掉），以及旧备份没覆盖到的普通设置——新备份逐键
+     * 显式写全，缺席只可能是旧备份没写，保留当前值而不是冲回默认（历史与收藏开关全开
+     * 就是这么来的）。默认 null 的播种键与字幕上移缺席是故意语义，照常清掉走旧键播种。
+     * 已知缓存键（cache_ 与 kp_cache_ 前缀）随恢复清掉。
      */
-    private fun preservedPrefs(current: Map<String, Any>): Map<String, Any> {
+    private fun preservedPrefs(current: Map<String, Any>, backupKeys: Set<String>): Map<String, Any> {
         val registryKeys = Settings.all().mapTo(HashSet()) { it.key }
+        val seedingKeys = Settings.all().filter { it.defaultValue == null }.mapTo(HashSet()) { it.key }
+        seedingKeys += "mobile_sub_offset_percent"
         return current.filterKeys { key ->
-            key in PRESERVE_KEYS || (key !in registryKeys && dataKind(key) == null &&
-                !key.startsWith("cache_") && !key.startsWith("kp_cache_"))
+            key in PRESERVE_KEYS ||
+                (key in registryKeys && key !in backupKeys && key !in seedingKeys) ||
+                (key !in registryKeys && dataKind(key) == null &&
+                    !key.startsWith("cache_") && !key.startsWith("kp_cache_"))
         }
     }
 
     private val PRESERVE_KEYS = setOf(
-        "navigationLastTab", "darkTheme", "themeAccentMigratedCobalt", "wallpaper_library_device_id")
+        "navigationLastTab", "darkTheme", "themeAccentMigratedCobalt",
+        "themeChipSpacingMigrated6", "themeChipSpacingMigrated4", "themeChipSpacingMigrated6b",
+        "wallpaper_library_device_id")
 
     private fun writePrefs(store: BackupStore, name: String, values: Map<String, Any>) {
         val editor = store.preferences(name).edit().clear()
@@ -683,6 +704,10 @@ object LocalBackupManager {
             "mobile_logvar_sources", "wallpaperLocalPath", "wallpaperNetworkUrl", "wallpaperCachedNetworkPath",
             "wallpaperHistory").associateWith { Kind.STRING } +
         listOf("api_history", "api_line_list", "search_history", "navIconHistory").associateWith { Kind.LIST } +
+        // 主题旧开关与一次性迁移标记：不带走的话，换设备恢复后迁移会对已迁移的主题再跑一遍
+        // （手动选回的旧强调色/间距会被改掉）；旧备份缺这些键时靠 PRESERVE_KEYS 保留当前值。
+        listOf("darkTheme", "themeAccentMigratedCobalt", "themeChipSpacingMigrated6",
+            "themeChipSpacingMigrated4", "themeChipSpacingMigrated6b").associateWith { Kind.BOOL } +
         mapOf("disclaimerAcceptedVersion" to Kind.INT)
     private val DATA_PREFIXES = listOf(
         "api_home_" to Kind.STRING, "jsRuntime_" to Kind.STRING, "subtitle_source_" to Kind.BOOL,

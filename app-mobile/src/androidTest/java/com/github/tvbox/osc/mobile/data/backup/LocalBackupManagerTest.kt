@@ -115,6 +115,40 @@ class LocalBackupManagerTest {
         assertEquals(2, preference("audio_track_prefs").getInt("k_exo_track", -1))
     }
 
+    @Test fun librarySwitchesAndThemeMarkersRoundTripAndOldBackupKeepsCurrent() {
+        // 历史与收藏只开观看统计，其余关；主题迁移标记已完成
+        listOf("library_hero", "library_hero_auto", "library_shelf", "library_ambient")
+            .forEach { Prefs.put(it, false) }
+        Prefs.put("library_stats", true)
+        Prefs.put("themeChipSpacingMigrated6b", true)
+        val archive = archive()
+        LocalBackupManager.exportToFile(store, archive)
+        // 导出逐键写全：关掉的开关与没存过的默认开关都显式在备份里
+        ZipFile(archive).use { zip ->
+            val json = JSONObject(String(zip.getInputStream(zip.getEntry("backup.json")).readBytes(), Charsets.UTF_8))
+            val settings = json.getJSONObject("settings")
+            assertEquals(false, settings.getBoolean("library_hero"))
+            assertEquals(true, settings.getBoolean("library_stats"))
+            assertEquals(true, settings.getBoolean("mobile_auto_next")) // 没存过也写默认值
+            assertEquals(true, json.getJSONObject("data").getBoolean("themeChipSpacingMigrated6b"))
+        }
+        // 全翻转后恢复，应整轮回到备份状态
+        listOf("library_hero", "library_hero_auto", "library_shelf", "library_ambient")
+            .forEach { Prefs.put(it, true) }
+        Prefs.put("library_stats", false)
+        Prefs.put("themeChipSpacingMigrated6b", false)
+        LocalBackupManager.restoreFile(store, archive)
+        listOf("library_hero", "library_hero_auto", "library_shelf", "library_ambient")
+            .forEach { assertEquals(false, Prefs.get<Boolean>(it)) }
+        assertEquals(true, Prefs.get<Boolean>("library_stats"))
+        assertEquals(true, Prefs.get<Boolean>("themeChipSpacingMigrated6b"))
+
+        // 旧备份没覆盖到的普通设置：恢复保留当前值，不被默认值冲成全开
+        rewriteBackupJson(archive) { it.getJSONObject("settings").remove("library_hero") }
+        LocalBackupManager.restoreFile(store, archive)
+        assertEquals(false, Prefs.get<Boolean>("library_hero"))
+    }
+
     @Test fun inspectDoesNotChangeCurrentData() {
         val archive = archive()
         LocalBackupManager.exportToFile(store, archive)
