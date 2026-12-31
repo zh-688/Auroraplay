@@ -153,14 +153,13 @@ private class Tab private constructor(
     val label: String,
     val icon: ImageVector,
     val activeIcon: ImageVector,
-    val order: Int,
 ) {
     override fun equals(other: Any?) = other is Tab && other.key == key
     override fun hashCode() = key.hashCode()
 
     companion object {
-        val Home = Tab("home", "首页", Icons.Outlined.Home, Icons.Rounded.Home, 0)
-        val Settings = Tab("settings", "设置", Icons.Outlined.Settings, Icons.Rounded.Settings, 100)
+        val Home = Tab("home", "首页", Icons.Outlined.Home, Icons.Rounded.Home)
+        val Settings = Tab("settings", "设置", Icons.Outlined.Settings, Icons.Rounded.Settings)
         val all: List<Tab> = listOf(Home, Settings)
     }
 }
@@ -378,6 +377,27 @@ fun MobileRoot() {
     val navigationItems = Tab.all.map { entry ->
         NavigationItem(entry.key, entry.label, entry.icon, entry.activeIcon, true, null)
     } + com.github.tvbox.osc.mobile.ui.navigation.libraryNavigationItems()
+    // 底栏四个目的地不在同一层：首页、设置是 Tab，历史、收藏是独立 Page。
+    // 方向以前各写各的——去历史/收藏写死前进、回 Tab 写死后退，于是
+    // 历史/收藏点设置也向右滑、设置点历史也向左滑，和底栏左右顺序对不上。
+    // 统一按底栏实际显示顺序比位置：目标在右边 = 向左滑入（forward），
+    // 目标在左边 = 向右滑入。顺序跟随用户在底栏设置里排的 order，
+    // 没排过的按入口原顺序排在后面，与 SharedNavigationBar 的排序一致。
+    val navOrderPositions = navigationConfig.order.withIndex().associate { it.value to it.index }
+    val navDisplayKeys = navigationItems.distinctBy { it.key }
+        .sortedBy { navOrderPositions[it.key] ?: (navigationConfig.order.size + navigationItems.indexOf(it)) }
+        .map { it.key }
+    fun currentNavKey(): String = when (page) {
+        Page.History -> "history"
+        Page.Favorite -> "favorites"
+        else -> tab.key
+    }
+    /** 去底栏某个目的地该向哪边滑：true = 目标在右边、向左滑入 */
+    fun navForwardTo(targetKey: String): Boolean {
+        val from = navDisplayKeys.indexOf(currentNavKey())
+        val to = navDisplayKeys.indexOf(targetKey)
+        return if (from >= 0 && to >= 0) to >= from else true
+    }
     LaunchedEffect(configurationReady, navigationItems.map { it.key to it.available }) {
         if (configurationReady && !startupNavigationResolved) {
             startupNavigationResolved = true
@@ -662,10 +682,16 @@ fun MobileRoot() {
                 navForward = false
                 page = librarySettingOrigin
             }
+            page == Page.Favorite || page == Page.History -> {
+                // 返回手势回的是底下那个 Tab（从设置进的历史，返回回设置，
+                // 不是首页）：方向按底栏位置，回右边的向左滑、回左边的向右滑
+                navForward = navForwardTo(tab.key)
+                page = Page.Tabs
+            }
             page == Page.ApiList || page == Page.HomeTopSetting || page == Page.StartupSetting ||
                 page == Page.WallpaperSetting || page == Page.ThemeSetting || page == Page.PlaybackSetting ||
                 page == Page.CacheManage || page == Page.LogSettings || page == Page.LocalBackup ||
-                page == Page.Search || page == Page.Favorite || page == Page.History -> {
+                page == Page.Search -> {
                 navForward = false
                 page = Page.Tabs
             }
@@ -684,7 +710,10 @@ fun MobileRoot() {
                 }
             }
             homeState.canGoBack -> homeVm.closeFolder()
-            else -> tab = Tab.Home
+            else -> {
+                navForward = navForwardTo(Tab.Home.key)
+                tab = Tab.Home
+            }
         }
     }
 
@@ -773,7 +802,7 @@ fun MobileRoot() {
                 if (page == Page.Tabs && target == tab && customNav && navigationConfig.reselectScrollTop) {
                     NavigationScrollRequests.request(key)
                 } else {
-                    if (page != Page.Tabs) navForward = false
+                    navForward = navForwardTo(target.key)
                     tab = target
                     page = Page.Tabs
                 }
@@ -860,7 +889,8 @@ fun MobileRoot() {
                             transitionSpec = {
                                 AppMotion.scene(
                                     sceneMotion[MotionScene.BOTTOM_NAV],
-                                    forward = targetState.order >= initialState.order,
+                                    forward = navDisplayKeys.indexOf(targetState.key) >=
+                                        navDisplayKeys.indexOf(initialState.key),
                                     systemOffsetPx = detailSystemOffsetPx,
                                     tab = true,
                                 )
@@ -934,11 +964,11 @@ fun MobileRoot() {
                                     page = Page.Search
                                 },
                                 onHistory = {
-                                    navForward = true
+                                    navForward = navForwardTo("history")
                                     page = Page.History
                                 },
                                 onFavorite = {
-                                    navForward = true
+                                    navForward = navForwardTo("favorites")
                                     page = Page.Favorite
                                 },
                                 onCustomSource = {
@@ -1376,11 +1406,14 @@ fun MobileRoot() {
                 vertical = shellLandscape,
                 onEdit = { navForward = true; page = Page.NavigationSetting },
                 onQuickAction = { action ->
-                    navForward = true
                     when (action) {
-                        NavQuickAction.SEARCH -> { searchVm.clearInput(); page = Page.Search }
-                        NavQuickAction.HISTORY -> if (page != Page.History) { libraryVm.loadHistory(); page = Page.History }
-                        NavQuickAction.FAVORITES -> if (page != Page.Favorite) { libraryVm.loadFavorites(); page = Page.Favorite }
+                        NavQuickAction.SEARCH -> { navForward = true; searchVm.clearInput(); page = Page.Search }
+                        NavQuickAction.HISTORY -> if (page != Page.History) {
+                            navForward = navForwardTo("history"); libraryVm.loadHistory(); page = Page.History
+                        }
+                        NavQuickAction.FAVORITES -> if (page != Page.Favorite) {
+                            navForward = navForwardTo("favorites"); libraryVm.loadFavorites(); page = Page.Favorite
+                        }
                     }
                 },
                 // 贴底：不让出系统导航条，底色铺到屏幕最底下，按钮在栏内自己让开（以前整条栏被抬起来，下面露一道缝）
@@ -1414,7 +1447,7 @@ fun MobileRoot() {
                 SideNavRail(
                     hazeState = hazeState,
                     current = tab,
-                    onSelect = { startupNavigationResolved = true; if (page != Page.Tabs) navForward = false; tab = it; page = Page.Tabs },
+                    onSelect = { startupNavigationResolved = true; navForward = navForwardTo(it.key); tab = it; page = Page.Tabs },
                     modifier = Modifier,
                 )
             }
@@ -1428,7 +1461,7 @@ fun MobileRoot() {
                     hazeState = hazeState,
                     current = tab,
                     fixedGestureBar = navigationConfig.gestureBarMode == NavGestureBar.FIXED,
-                    onSelect = { startupNavigationResolved = true; if (page != Page.Tabs) navForward = false; tab = it; page = Page.Tabs },
+                    onSelect = { startupNavigationResolved = true; navForward = navForwardTo(it.key); tab = it; page = Page.Tabs },
                 )
             }
         }
