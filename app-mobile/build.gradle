@@ -269,10 +269,12 @@ def copyApkToRoot = { String buildType, boolean debugBuild ->
     }
     println "APK 已复制到 Release/apk/${latest.name}"
 }
-tasks.named('assembleRelease').configure {
+// assemble 任务由 AGP 在脚本求值后才建，named() 立即查找会报 not found；
+// matching+configureEach 是懒注册，任务真正创建时才挂钩子。
+tasks.matching { it.name == 'assembleRelease' }.configureEach {
     doLast { copyApkToRoot('release', false) }
 }
-tasks.named('assembleDebug').configure {
+tasks.matching { it.name == 'assembleDebug' }.configureEach {
     doLast { copyApkToRoot('debug', true) }
 }
 
