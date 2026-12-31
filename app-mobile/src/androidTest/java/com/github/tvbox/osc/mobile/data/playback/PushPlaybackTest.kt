@@ -9,14 +9,12 @@ import com.github.tvbox.osc.bean.SourceBean
 import com.github.tvbox.osc.mobile.data.DetailViewModel
 import com.github.tvbox.osc.mobile.data.LoadPhase
 import com.github.tvbox.osc.mobile.data.VodItem
-import com.github.tvbox.osc.mobile.data.awaitNext
+import com.github.tvbox.osc.mobile.data.awaitResult
 import com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs
 import com.github.tvbox.osc.viewmodel.SourceViewModel
 import fi.iki.elonen.NanoHTTPD
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -324,9 +322,9 @@ class PushPlaybackTest {
     private suspend fun builtinPlay(flag: String, url: String): JSONObject = withTimeout(8_000) {
         withContext(Dispatchers.Main.immediate) {
             val source = SourceViewModel().apply { setResolvePushDetails(false) }
-            val response = async(start = CoroutineStart.UNDISPATCHED) { source.playResult.awaitNext() }
-            source.getPlay("push_fallback", flag, "progress", url, "subtitle")
-            requireNotNull(response.await())
+            requireNotNull(
+                source.getPlay("push_fallback", flag, "progress", url, "subtitle").awaitResult()
+            )
         }
     }
 
