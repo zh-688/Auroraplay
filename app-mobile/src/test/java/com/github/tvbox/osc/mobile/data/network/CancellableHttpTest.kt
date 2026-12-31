@@ -8,6 +8,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.EventListener
 import okhttp3.MediaType
 import okhttp3.Protocol
 import okhttp3.Request
@@ -20,6 +21,7 @@ import okio.Timeout
 import okio.buffer
 import org.junit.Assert.*
 import org.junit.Test
+import kotlin.reflect.KClass
 
 class CancellableHttpTest {
     @Test fun coroutineCancellationCancelsHttpCall() = runBlocking {
@@ -73,6 +75,17 @@ class CancellableHttpTest {
         override fun isExecuted(): Boolean = ::callback.isInitialized
         override fun isCanceled(): Boolean = cancelled
         override fun timeout(): Timeout = Timeout.NONE
+        override fun addEventListener(eventListener: EventListener) = Unit
+        private val tags = mutableMapOf<Any, Any>()
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : Any> tag(type: KClass<T>): T? = synchronized(tags) { tags[type] as T? }
+        @Suppress("UNCHECKED_CAST")
+        override fun <T> tag(type: Class<out T>): T? = synchronized(tags) { tags[type] as T? }
+        override fun <T : Any> tag(type: KClass<T>, computeIfAbsent: () -> T): T =
+            synchronized(tags) { tag(type) ?: computeIfAbsent().also { tags[type] = it } }
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : Any> tag(type: Class<T>, computeIfAbsent: () -> T): T =
+            synchronized(tags) { (tags[type] as T?) ?: computeIfAbsent().also { tags[type] = it } }
         public override fun clone(): Call = PendingCall()
     }
 }
