@@ -290,9 +290,11 @@ dependencies {
     // 官方 OkHttp 网络包；请求仍经 OkHttpImageCallFactory 现取拾光媒体客户端（代理/DNS/宽松证书与播放一致）
     implementation 'io.coil-kt.coil3:coil-network-okhttp:3.6.3'
     implementation 'io.coil-kt.coil3:coil-svg:3.6.3'
-    implementation 'io.coil-kt.coil3:coil-gif:3.6.3'
+    // coil-gif 已删（体积批）：动图封面改自实现 AnimatedImageDecoder 走系统
+    // ImageDecoder（minSdk 35 恒可用），原注册的本就是系统解码器一条，
+    // 软件 GifDecoder/MovieDrawable 从未被用。
     // ZXing 3.6.0（2026-12-21 官方稳定，Java 8 基线不变）：类名/签名
-    // 不变（jar 源真借 4 类，keep 不变），本仓只用 QRCodeWriter 生成二维码。
+    // 不变（jar 源真借 4 类，proguard 锁定类名+public 接口），本仓只用 QRCodeWriter 生成二维码。
     implementation 'com.google.zxing:core:3.6.0'
 
     // 以下原靠传递带入，现显式声明，版本对齐现有解析值（零行为变化）：

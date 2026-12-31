@@ -10,8 +10,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.asDrawable
-import coil3.gif.GifDecoder
-import coil3.gif.MovieDrawable
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -20,33 +18,17 @@ import coil3.size.ScaleDrawable
 import coil3.size.Size
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Regression for Koreplay-site#149: GIFs briefly drawn at tiny bounds during a transition. */
+/**
+ * Regression for Koreplay-site#149: GIFs briefly drawn at tiny bounds during a transition.
+ * coil-gif 删除后改测自实现 AnimatedImageDecoder（系统 ImageDecoder），
+ * 原 legacy GifDecoder/MovieDrawable 复现用例随库一并删除。
+ */
 @SdkSuppress(minSdkVersion = 28)
 class GifDecoderRegressionTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
-
-    @Test fun legacyDecoderReproducesTheReportedZeroSizedBitmapCrash() {
-        val loader = ImageLoader.Builder(context)
-            .memoryCache(null)
-            .diskCache(null)
-            .components { add(GifDecoder.Factory()) }
-            .build()
-        try {
-            val drawable = decodeGif(loader)
-            assertTrue(drawable is MovieDrawable)
-            drawAt(drawable, 64, 16)
-            val error = assertThrows(IllegalArgumentException::class.java) {
-                drawAt(drawable, 1, 1)
-            }
-            assertTrue(error.message.orEmpty().contains("width and height must be > 0"))
-        } finally {
-            loader.shutdown()
-        }
-    }
 
     @Test fun applicationDecoderPreservesAnimationAndHandlesTinyOrEmptyBounds() {
         // Exercise MobileApp's real registry, rather than a separately configured test loader.

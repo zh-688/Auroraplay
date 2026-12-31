@@ -107,11 +107,11 @@ dependencies {
     annotationProcessor 'androidx.room:room-compiler:2.8.5'
     // OkHttp 5.5.1（2026-10-22，当前稳定 5.x）+ Okio 3.18.1：与 OkHttp 5.5.1 的
     // POM 及 Coil 3.6.3 的 Okio 要求对齐；Gradle module metadata 自动选 Android 变体。
-    // jar 源以字节码引用 okhttp3/okio，proguard 整包 keep 不变（见批2）。
+    // jar 源以字节码引用 okhttp3/okio，proguard 锁定类名+public 接口（体积批）。
     api 'com.squareup.okhttp3:okhttp:5.5.1'
     api 'com.squareup.okio:okio:3.18.1'
     // Gson 2.15.0（2026-10-24 官方稳定）：类名/方法签名不变（jar 源真借
-    // 8 类，整包 keep 不变）；2.12+ 需 Java 8、2.15+ 需 API 24，均低于
+    // 8 类，proguard 锁定类名+public 接口）；2.12+ 需 Java 8、2.15+ 需 API 24，均低于
     // 本仓 Java 11/minSdk 35。2.14 删了 com.google.gson.graph 包，
     // 本仓零引用；外部 jar 若借该包会失效（本地包冒烟时留意）。
     api 'com.google.code.gson:gson:2.15.0'
@@ -126,9 +126,10 @@ dependencies {
     api 'com.github.ctiao:DanmakuFlameMaster:0.9.25'
     // jsoup 1.24.1（2026-11-03 官方稳定，Java 8+）：JS 宿主 HtmlParser
     // 的 pdfh/pdfa 选择器默认仍是 legacy 查询模式（Web 模式 opt-in，
-    // 1.25.1 才默认），选择器语义不变；整包 keep 不变（宿主面）。
+    // 1.25.1 才默认），选择器语义不变；本地包零借用，proguard 放开收缩混淆（体积批）。
     api 'org.jsoup:jsoup:1.24.1'
-    api 'com.googlecode.juniversalchardet:juniversalchardet:1.0.3'
+    // juniversalchardet 已删（体积批）：字幕编码探测改系统 ICU
+    // （android.icu.text.CharsetDetector，见 SubtitleLoader.detectEncoding）。
 
     api project(":player")
     api project(":quickjs")

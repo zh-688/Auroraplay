@@ -24,12 +24,17 @@ import com.github.tvbox.osc.util.OkGoHelper;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.mozilla.universalchardet.UniversalDetector;
+import android.icu.text.CharsetDetector;
+import android.icu.text.CharsetMatch;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.io.Reader;
 import java.net.URLDecoder;
@@ -214,12 +219,7 @@ public class SubtitleLoader {
         headers.put("User-Agent", ua);
         Response response = OkGoHelper.executeGet(remoteSubtitlePath.split("#")[0], headers);
         byte[] bytes = com.github.catvod.net.OkHttp.readBytesCapped(response.body(), com.github.catvod.net.OkHttp.MAX_LARGE_BODY_BYTES);
-        UniversalDetector detector = new UniversalDetector(null);
-        detector.handleData(bytes, 0, bytes.length);
-        detector.dataEnd();
-        String encoding = detector.getDetectedCharset();
-        if (TextUtils.isEmpty(encoding)) encoding = "UTF-8";
-        String content = new String(bytes, encoding);
+        String content = new String(bytes, detectEncoding(bytes));
         String filename = "";
         String contentDispostion = response.header("content-disposition", "");
         String[] cd = contentDispostion.split(";");
@@ -261,13 +261,7 @@ public class SubtitleLoader {
             return null;
         }
         byte[] bytes = FileUtils.readSimple(file);
-        UniversalDetector detector = new UniversalDetector(null);
-        detector.handleData(bytes, 0, bytes.length);
-        detector.dataEnd();
-        String encoding = detector.getDetectedCharset();
-        // ASCII-only and short UTF-8 subtitle files may not produce a detected charset.
-        if (TextUtils.isEmpty(encoding)) encoding = "UTF-8";
-        String content = new String(bytes, encoding);
+        String content = new String(bytes, detectEncoding(bytes));
         String filePath = file.getPath();
         SubtitleLoadSuccessResult subtitleLoadSuccessResult = new SubtitleLoadSuccessResult();
         subtitleLoadSuccessResult.timedTextObject = loadAndParse(content.getBytes(StandardCharsets.UTF_8), filePath);
@@ -275,6 +269,52 @@ public class SubtitleLoader {
         subtitleLoadSuccessResult.fileName = fileName;
         subtitleLoadSuccessResult.subtitlePath = localSubtitlePath;
         return subtitleLoadSuccessResult;
+    }
+
+    /**
+     * 字幕编码探测（体积批：删 juniversalchardet，改系统 ICU，minSdk 35 恒可用）。
+     * 顺序：BOM 先判（UTF-16 的字节也可能凑成合法 UTF-8，必须抢在前面）；
+     * 严格 UTF-8 校验通过直接 UTF-8（纯 ASCII/短 UTF-8 字幕旧探测常给不出
+     * 结果靠兜底，这里确定性命中，也防 ICU 把 UTF-8 中文误判成 GBK）；
+     * 其余（GBK/Big5/Shift_JIS/EUC-KR/windows-125x 等）交 ICU CharsetDetector，
+     * 探测失败/结果不支持时兜底 UTF-8，与旧行为一致。
+     */
+    private static String detectEncoding(byte[] bytes) {
+        if (bytes.length >= 3
+                && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF) {
+            return "UTF-8";
+        }
+        if (bytes.length >= 2 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xFE) {
+            return "UTF-16LE";
+        }
+        if (bytes.length >= 2 && (bytes[0] & 0xFF) == 0xFE && (bytes[1] & 0xFF) == 0xFF) {
+            return "UTF-16BE";
+        }
+        if (isValidUtf8(bytes)) return "UTF-8";
+        try {
+            CharsetDetector detector = new CharsetDetector();
+            detector.setText(bytes);
+            CharsetMatch match = detector.detect();
+            if (match != null && !TextUtils.isEmpty(match.getName())
+                    && Charset.isSupported(match.getName())) {
+                return match.getName();
+            }
+        } catch (RuntimeException e) {
+            LOG.e("SubtitleLoader", e);
+        }
+        return "UTF-8";
+    }
+
+    private static boolean isValidUtf8(byte[] bytes) {
+        try {
+            StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes));
+            return true;
+        } catch (CharacterCodingException e) {
+            return false;
+        }
     }
 
     private static TimedTextObject loadAndParse(final byte[] bytes, final String filePath)

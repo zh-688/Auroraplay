@@ -44,7 +44,7 @@ public class RefreshEvent {
     // （PlayerSession），发布方只有 RemoteServer 的 /action?do=refresh。
     // 语义对齐原 @Subscribe(ThreadMode.MAIN)：主线程发布同步回调，
     // 其他线程（NanoHTTPD 工作线程）投递到主线程。类名/字段/常量不变，
-    // 宿主面（event 包整包 keep）不缩水。
+    // 宿主面（event 包类名+public 接口 keep）不缩水。
     public interface Listener {
         void onRefreshEvent(RefreshEvent event);
     }
