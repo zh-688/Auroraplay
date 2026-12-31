@@ -141,12 +141,12 @@ android {
                 storePassword keystoreProps['storePassword']
                 keyAlias keystoreProps['keyAlias']
                 keyPassword keystoreProps['keyPassword']
-                // 关 v1 签名（2026-12-27）：v1 是老式 JAR 签名，minSdk 35 用 v2/v3 足够；
-                // 荣耀安装报毒（误报）尝试与紫映对齐到 v2/v3。内嵌版单包、无独立插件 apk
-                // 安装与签名配对，不依赖 v1。
+                // 只留 v2 签名（2026-12-31）：紫映成品只有 v2，拾光关 v1/v3 与它对齐，
+                // 对照荣耀安装报毒。v2 覆盖 Android 7+，minSdk 35 足够；v3 的密钥轮换
+                // 本就不使用。内嵌版单包、无独立插件 apk 安装与签名配对，不依赖 v1/v3。
                 enableV1Signing false
                 enableV2Signing true
-                enableV3Signing true
+                enableV3Signing false
             }
         }
     }
