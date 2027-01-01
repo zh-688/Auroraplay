@@ -28,6 +28,9 @@ import dalvik.system.DexClassLoader;
 
 public class JarLoader {
 
+    /** py-only 构建（-PpyOnly=true）时本类换成 src/pyonly 的空壳，此值为 true。 */
+    public static final boolean PY_ONLY = false;
+
     private static final String TAG = "JarLoader";
     private static final String MAIN_KEY = "main";
 

@@ -18,6 +18,14 @@ if (hasReleaseSigning) {
 // 不带开关即正式版全套不变。
 def fastRelease = (project.findProperty('fastRelease') ?: 'false').toString().toBoolean()
 
+// py-only 版（-PpyOnly=true）：同工程只留 py 源，jar/js 宿主不进包
+// （core/build.gradle 同开关）。独立包名 com.zh.auroraplay.pyonly 与完整版
+// 共存、数据互不干扰，应用名「拾光 Py」，APK 名 ShiguangPy_版本号.apk；
+// 显示版本号计数与完整版分开落盘，互不消耗。不带开关即完整版不变。
+// 日常：.\gradlew.bat :app-mobile:assembleRelease -PpyOnly=true -PfastRelease=true
+def pyOnly = (project.findProperty('pyOnly') ?: 'false').toString().toBoolean()
+def versionGuardSuffix = pyOnly ? '-pyonly' : ''
+
 // versionCode 由 versionName 推导。拾光自 1.0.0 起自己的版本线；
 // 已装的上游 1.6.0 的 versionCode 是 1006000，降回去会装不上（降级），
 // 故拾光 code 在 1006000 之上递增：1.0.0=1006001，之后随版本单调上升。
@@ -43,7 +51,7 @@ def debugPackageVersionCode = providers.gradleProperty('mobileVersionCode').map 
 // defaultConfig 的 versionName 字面量 1.0.0 保留给发版脚本 grep 解析，
 // 实际显示版本在 androidComponents 里按 variant 覆盖为 1.<计数/100>.<计数%100>。
 def buildPatchVersion = {
-    def patchFile = rootProject.file('.shiguang-version-patch')
+    def patchFile = rootProject.file(".shiguang-version-patch${versionGuardSuffix}")
     def last = 0
     try {
         if (patchFile.exists()) {
@@ -77,7 +85,7 @@ def buildVersionCode = { String productVersion ->
     def minutes = Math.max(1L, System.currentTimeMillis().intdiv(60000L) - 29453760L)
     def code = base + minutes
     try {
-        def lastFile = rootProject.file('.shiguang-version-code')
+        def lastFile = rootProject.file(".shiguang-version-code${versionGuardSuffix}")
         if (lastFile.exists()) {
             def last = lastFile.text.trim()
             if (last.isLong()) {
@@ -100,12 +108,12 @@ def buildVersionCode = { String productVersion ->
 // （下次可能重号，versionCode 时间码仍单调）。
 def commitVersionGuards = {
     try {
-        rootProject.file('.shiguang-version-patch').text = Integer.toString(patchVersion)
+        rootProject.file(".shiguang-version-patch${versionGuardSuffix}").text = Integer.toString(patchVersion)
     } catch (Exception ignored) {
     }
     if (pendingVersionCode != null) {
         try {
-            rootProject.file('.shiguang-version-code').text = Long.toString(pendingVersionCode)
+            rootProject.file(".shiguang-version-code${versionGuardSuffix}").text = Long.toString(pendingVersionCode)
         } catch (Exception ignored) {
         }
     }
@@ -115,7 +123,7 @@ android {
     compileSdk 37
     namespace 'com.github.tvbox.osc.mobile'
     defaultConfig {
-        applicationId 'com.zh.auroraplay'
+        applicationId pyOnly ? 'com.zh.auroraplay.pyonly' : 'com.zh.auroraplay'
         // targetSdk 37（2026-12-29）：局域网权限按需申请（当前/新切换接口为局域网地址时才弹），本地服务只绑回环不受影响；回滚 revert 本提交即可
         targetSdk 37
         // minSdk 35（Android 15，2026-12-27）：由 30 提高，删全部旧系统版本分支；
@@ -133,7 +141,9 @@ android {
         resConfigs 'en', 'zh-rCN', 'zh-rTW', 'zh-rHK'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // 外部回调链接 koreplay://（OAuthCallbackActivity）；debug 包用 koreplay-debug，和正式包同时安装不冲突
-        manifestPlaceholders = [deepLinkScheme: 'koreplay']
+        manifestPlaceholders = [deepLinkScheme: pyOnly ? 'koreplay-pyonly' : 'koreplay',
+                                appLabel: pyOnly ? '拾光 Py' : '@string/app_name']
+        buildConfigField 'boolean', 'PY_ONLY', pyOnly.toString()
         // 关于页 Python/Chaquopy 胶囊构建时注入，版本唯一来源是根 build.gradle ext
         buildConfigField 'String', 'PYTHON_VERSION', "\"${rootProject.ext.pythonVersion}\""
         buildConfigField 'String', 'CHAQUOPY_VERSION', "\"${rootProject.ext.chaquopyVersion}\""
@@ -223,6 +233,13 @@ android {
         checkReleaseBuilds false
         abortOnError false
     }
+
+    // py-only 版 js 宿主不在包里，它的单测一并排除，免得 testDebugUnitTest 编不过
+    sourceSets {
+        test {
+            if (pyOnly) java.exclude 'com/github/catvod/crawler/js/**'
+        }
+    }
 }
 
 // Baseline Profile 只在连真机手动生成时跑；日常 release 编译不自动生成，
@@ -244,7 +261,7 @@ androidComponents {
         def displayVersion = "1.${patchVersion.intdiv(100)}.${patchVersion % 100}"
         // APK 文件名短名+版本号（如 Shiguang_1.0.94.apk），快速包/正式包同口径；
         // debug 带 -debug 后缀，避免与同版本正式包同名覆盖。
-        def fileName = "Shiguang_${displayVersion}" + (variant.buildType == 'debug' ? '-debug' : '') + '.apk'
+        def fileName = (pyOnly ? "ShiguangPy_${displayVersion}" : "Shiguang_${displayVersion}") + (variant.buildType == 'debug' ? '-debug' : '') + '.apk'
         variant.outputs.forEach { output ->
             if (variant.buildType == 'debug') {
                 output.versionCode.set(debugPackageVersionCode)

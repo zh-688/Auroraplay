@@ -19,6 +19,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import dalvik.system.DexClassLoader;
 
 public class JsLoader {
+
+    /** py-only 构建（-PpyOnly=true）时本类换成 src/pyonly 的空壳，此值为 true。 */
+    public static final boolean PY_ONLY = false;
     private static final ConcurrentHashMap<String, Spider> spiders = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, Class<?>> classes = new ConcurrentHashMap<>();
     //当前的Js爬虫key

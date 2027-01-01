@@ -22,6 +22,13 @@
 .\gradlew.bat :app-mobile:assembleRelease
 ```
 
+py-only 版（同工程只留 py 源，jar/js 宿主不进包；独立包名 `com.zh.auroraplay.pyonly`、
+应用名「拾光 Py」，与完整版共存，共享 `Shiguang/sources` 里的 py 文件）：
+
+```powershell
+.\gradlew.bat :app-mobile:assembleRelease -PpyOnly=true -PfastRelease=true
+```
+
 Release 需要根目录 `keystore.properties` 指向签名 keystore（不入库）。
 Debug：`.\gradlew.bat :app-mobile:assembleDebug`（独立包名 `.debug`，可与正式包共存）。
 

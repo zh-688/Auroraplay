@@ -333,6 +333,17 @@ public class ApiConfig {
     private static final int LOAD_JAR_MAX_RETRY = 1;
 
     public void loadJar(boolean useCache, String spider, LoadConfigCallback callback) {
+        if (JarLoader.PY_ONLY) {
+            // py-only 版不下载不装 jar：放行 parse 预置的闸门占位，直接成功，
+            // 接口里 py 源照常加载，jar 源已在解析时过滤。
+            jarGeneration.incrementAndGet();
+            CompletableFuture<Boolean> pending = pendingJarLoad;
+            pendingJarLoad = null;
+            pendingJarIsPreset = false;
+            if (pending != null) pending.complete(true);
+            callback.success();
+            return;
+        }
         // 新一次加载顶掉旧的：旧加载即使后完成也不许把旧 jar 装进 main，
         // 它的回调也不再打扰界面；等闸门的请求认最新这一份。
         final int generation = jarGeneration.incrementAndGet();
@@ -845,9 +856,18 @@ public class ApiConfig {
 
     /** 站点条目是否可用：字段齐全且不是已不支持的相对 /spider/ 接口。 */
     static boolean isUsableSite(JsonObject obj) {
+        return isUsableSite(obj, JarLoader.PY_ONLY);
+    }
+
+    static boolean isUsableSite(JsonObject obj, boolean pyOnly) {
         if (obj == null || !obj.has("key") || !obj.has("type") || !obj.has("api")) return false;
         String api = obj.get("api").isJsonPrimitive() ? obj.get("api").getAsString().trim() : "";
-        return !(api.startsWith("/spider/") && !api.contains("://"));
+        if (api.startsWith("/spider/") && !api.contains("://")) return false;
+        // py-only 版只留 py 源与直连 type0/1：type3 里非 .py 的是 jar/js 源，
+        // 宿主已不在包里，列表里直接不出现，免得点进去空转。
+        if (pyOnly && obj.get("type").isJsonPrimitive()
+                && obj.get("type").getAsInt() == 3 && !api.contains(".py")) return false;
+        return true;
     }
 
     /** 配置里可用站源数；0 表示这份配置不能当成功加载。 */
@@ -1076,7 +1096,7 @@ public class ApiConfig {
         // jar 闸门预置：配置解析完到调用方 loadJar 之间若有人要用 jar，
         // 先等这份占位；loadJar 开始时把结果链给它（见 loadJar），
         // 没人接时 clearLoader/下一次解析会作废它，不会泄漏白等。
-        if (!TextUtils.isEmpty(spider)) {
+        if (!JarLoader.PY_ONLY && !TextUtils.isEmpty(spider)) {
             pendingJarLoad = new CompletableFuture<>();
             pendingJarIsPreset = true;
         }

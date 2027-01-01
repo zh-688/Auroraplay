@@ -1,6 +1,8 @@
 package com.github.tvbox.osc.api;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -29,6 +31,19 @@ public class ApiConfigSiteCountTest {
                 + "{\"type\":3,\"api\":\"csp_C\"}"
                 + "]}");
         assertEquals(0, ApiConfig.usableSiteCount(config));
+    }
+
+    @Test
+    public void pyOnlyKeepsPyAndDirectSitesDropsJarJs() {
+        // py-only 版：type3 只留 .py，jar（csp_）/js 源过滤；直连 type0/1 保留
+        assertTrue(ApiConfig.isUsableSite(json("{\"key\":\"a\",\"type\":3,\"api\":\"./a.py\"}"), true));
+        assertFalse(ApiConfig.isUsableSite(json("{\"key\":\"b\",\"type\":3,\"api\":\"csp_B\"}"), true));
+        assertFalse(ApiConfig.isUsableSite(json("{\"key\":\"c\",\"type\":3,\"api\":\"./c.js\"}"), true));
+        assertTrue(ApiConfig.isUsableSite(json("{\"key\":\"d\",\"type\":0,\"api\":\"https://example.com/api\"}"), true));
+        assertTrue(ApiConfig.isUsableSite(json("{\"key\":\"e\",\"type\":1,\"api\":\"https://example.com/api\"}"), true));
+        // 完整版不过滤 jar/js
+        assertTrue(ApiConfig.isUsableSite(json("{\"key\":\"b\",\"type\":3,\"api\":\"csp_B\"}"), false));
+        assertTrue(ApiConfig.isUsableSite(json("{\"key\":\"c\",\"type\":3,\"api\":\"./c.js\"}"), false));
     }
 
     @Test

@@ -2,6 +2,12 @@ plugins {
     id 'com.android.library'
 }
 
+// py-only 版（-PpyOnly=true，与完整版同工程）：只留 py 源宿主，
+// jar/js 宿主整套不进包（JarLoader/JsLoader 换 src/pyonly 空壳同签名），
+// js 宿主 assets 与只被它用的 jsoup 一并去掉。py 源的 self.js 桥
+// （PythonJs）仍用 QuickJS 引擎，quickjs 依赖保留。不带开关即完整版不变。
+def pyOnly = (rootProject.findProperty('pyOnly') ?: 'false').toString().toBoolean()
+
 android {
     compileSdk 37
     namespace 'com.github.tvbox.osc.core'
@@ -31,6 +37,28 @@ android {
         main {
             java.srcDirs += 'src/media3/java'
             java.srcDirs += 'src/python/java'
+            if (pyOnly) {
+                java.srcDirs += 'src/pyonly/java'
+                java.exclude 'com/github/catvod/crawler/JarLoader.java'
+                java.exclude 'com/github/catvod/crawler/JsLoader.java'
+                java.exclude 'com/github/catvod/crawler/ProtectedInitJar.java'
+                // js 宿主整套排除，唯 Trans（简繁转换，弹幕搜索在用）保留
+                java.exclude 'com/github/catvod/crawler/js/Async.java'
+                java.exclude 'com/github/catvod/crawler/js/Connect.java'
+                java.exclude 'com/github/catvod/crawler/js/Crypto.java'
+                java.exclude 'com/github/catvod/crawler/js/FunCall.java'
+                java.exclude 'com/github/catvod/crawler/js/Global.java'
+                java.exclude 'com/github/catvod/crawler/js/HtmlParser.java'
+                java.exclude 'com/github/catvod/crawler/js/JsFile.java'
+                java.exclude 'com/github/catvod/crawler/js/JsSpider.java'
+                java.exclude 'com/github/catvod/crawler/js/JsSpiderDiag.java'
+                java.exclude 'com/github/catvod/crawler/js/Json.java'
+                java.exclude 'com/github/catvod/crawler/js/Req.java'
+                java.exclude 'com/github/catvod/crawler/js/Res.java'
+                java.exclude 'com/github/catvod/crawler/js/local.java'
+                java.exclude 'com/github/catvod/crawler/js/rsa/**'
+                assets.exclude 'js/**'
+            }
         }
     }
 
@@ -107,7 +135,8 @@ dependencies {
     // jsoup 1.24.1（2026-11-03 官方稳定，Java 8+）：JS 宿主 HtmlParser
     // 的 pdfh/pdfa 选择器默认仍是 legacy 查询模式（Web 模式 opt-in，
     // 1.25.1 才默认），选择器语义不变；本地包零借用，proguard 放开收缩混淆（体积批）。
-    api 'org.jsoup:jsoup:1.24.1'
+    // py-only 版 js 宿主不在包里，jsoup 无人用，不带（见文件头 pyOnly）
+    if (!pyOnly) api 'org.jsoup:jsoup:1.24.1'
     // juniversalchardet 已删（体积批）：字幕编码探测改系统 ICU
     // （android.icu.text.CharsetDetector，见 SubtitleLoader.detectEncoding）。
 
