@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
 import com.github.tvbox.osc.mobile.ui.AppToast
@@ -549,7 +550,7 @@ private fun OnlineSubtitleSection(
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f))
                     .border(
                         1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.BorderStrong),
                         RoundedCornerShape(AppRadius.Md),
                     )
                     .padding(start = 14.dp, end = 6.dp),
