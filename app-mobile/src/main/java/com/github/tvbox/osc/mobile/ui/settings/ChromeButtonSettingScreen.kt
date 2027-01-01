@@ -271,11 +271,12 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
         }
         SettingsGroup(
             title = "边距",
-            footer = "上/下中心距离分别是顶部/底部选项文字中心到屏幕上/下边的距离（标题、电池" +
-                "随顶栏走，进度条随底栏走，下角播放参数随下中心距离跟随）；播放参数上边距" +
-                "单独管上角参数到屏幕上边的距离，不随上中心距离；其余四项是可见边缘到屏幕边的" +
-                "距离，选项按钮边距管左右两侧与左中/右中竖栏。拖动时顶部预览同步移动，" +
-                "进全屏即按新边距排版；恢复播放设置默认会一并恢复这七项。",
+            footer = "上/下中心距离分别是顶部/底部选项文字中心到屏幕上/下边的距离（电池" +
+                "随顶栏走，进度条随底栏走，下角播放参数随下中心距离跟随）；标题上边距单独管" +
+                "标题顶到屏幕上边的距离，播放参数上边距单独管上角参数到屏幕上边的距离，都不随" +
+                "上中心距离；其余四项是可见边缘到屏幕边的距离，选项按钮边距管左右两侧与" +
+                "左中/右中竖栏。拖动时顶部预览同步移动，进全屏即按新边距排版；" +
+                "恢复播放设置默认会一并恢复这八项。",
         ) {
             SettingsBlock(divider = false) {
                 SettingsSlider(
@@ -303,6 +304,15 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                     range = 8f..32f,
                     steps = 23,
                     onValueChange = { PlaybackPrefs.chromeTitleMarginDp = it.toInt() },
+                    divider = true,
+                )
+                SettingsSlider(
+                    title = "标题上边距",
+                    valueLabel = "${PlaybackPrefs.chromeTitleTopMarginDp}dp",
+                    value = PlaybackPrefs.chromeTitleTopMarginDp.toFloat(),
+                    range = 0f..40f,
+                    steps = 39,
+                    onValueChange = { PlaybackPrefs.chromeTitleTopMarginDp = it.toInt() },
                     divider = true,
                 )
                 SettingsSlider(
@@ -349,7 +359,7 @@ fun ChromeButtonSettingScreen(onBack: () -> Unit) {
                 SettingsResetConfirm(
                     visible = showMarginReset,
                     title = "恢复边距默认",
-                    message = "只恢复上/下中心距离、标题左边距、选项按钮边距、电池右边距、" +
+                    message = "只恢复上/下中心距离、标题左边距、标题上边距、选项按钮边距、电池右边距、" +
                         "播放参数边距和播放参数上边距；按钮显隐、顺序和分区不受影响。",
                     onDismiss = { showMarginReset = false },
                 ) { PlaybackPrefs.resetChromeMargins() }

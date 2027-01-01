@@ -28,9 +28,33 @@ class ChromeMarginsTest {
         assertEquals(70, ChromeMargins.seedParamsTopMarginDp(99))
     }
 
+    @Test fun topCenterSeedsTitleTopAtOldPosition() {
+        // 旧排版标题顶约在上中心上方 10dp：默认中心 20 → 10，拆分当下标题不动
+        assertEquals(10, ChromeMargins.seedTitleTopMarginDp(20))
+        assertEquals(2, ChromeMargins.seedTitleTopMarginDp(12))
+        assertEquals(26, ChromeMargins.seedTitleTopMarginDp(36))
+        assertEquals(2, ChromeMargins.seedTitleTopMarginDp(0))
+        assertEquals(26, ChromeMargins.seedTitleTopMarginDp(99))
+    }
+
+    @Test fun titleTopOffsetCancelsTopCenterMovement() {
+        // 标题上边距定住时，上中心怎么变，补偿位移反向抵消，标题顶不变
+        assertEquals(0, ChromeMargins.titleTopOffsetDp(10, 20))
+        assertEquals(-10, ChromeMargins.titleTopOffsetDp(10, 30))
+        assertEquals(8, ChromeMargins.titleTopOffsetDp(10, 12))
+        // 只改标题上边距：位移差多少标题就挪多少
+        assertEquals(10, ChromeMargins.titleTopOffsetDp(20, 20))
+        assertEquals(-10, ChromeMargins.titleTopOffsetDp(0, 20))
+    }
+
     @Test fun defaultsMatchRegistrySeedValues() {
         assertEquals(20, ChromeMargins.CENTER_DEFAULT_DP)
         assertEquals(54, ChromeMargins.PARAMS_TOP_DEFAULT_DP)
+        assertEquals(10, ChromeMargins.TITLE_TOP_DEFAULT_DP)
+        assertEquals(
+            ChromeMargins.TITLE_TOP_DEFAULT_DP,
+            ChromeMargins.seedTitleTopMarginDp(ChromeMargins.CENTER_DEFAULT_DP),
+        )
         assertEquals(
             ChromeMargins.PARAMS_TOP_DEFAULT_DP,
             ChromeMargins.seedParamsTopMarginDp(ChromeMargins.CENTER_DEFAULT_DP),

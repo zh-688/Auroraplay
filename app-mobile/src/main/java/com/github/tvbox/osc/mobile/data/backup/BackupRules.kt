@@ -70,14 +70,21 @@ internal object BackupRules {
         val registry = Settings.byKey()
         val seedingKeys = Settings.all().filter { it.defaultValue == null }.mapTo(HashSet()) { it.key }
         seedingKeys += "mobile_sub_offset_percent"
-        // 边距拆分（第 4 批）：旧备份只有旧单值中心距离、没有上/下中心与参数上边距时，
+        // 边距拆分：旧备份只有旧单值中心距离、没有上/下中心与参数上边距时，
         // 新键不保留当前值，清掉后进程重启由 PlaybackPrefs 按旧值播种（几何与旧备份一致）；
-        // 新备份三键齐全照常写入，不受影响。
+        // 标题上边距同理：旧备份只有中心距离（旧单值或上中心）、没有标题上边距时清掉播种。
+        // 新备份各键齐全照常写入，不受影响。
         if ("mobile_chrome_center_dp" in backupKeys) {
             seedingKeys += listOf(
                 "mobile_chrome_top_center_dp", "mobile_chrome_bottom_center_dp",
                 "mobile_chrome_params_top_margin_dp",
             ).filter { it !in backupKeys }
+        }
+        if (("mobile_chrome_center_dp" in backupKeys ||
+                "mobile_chrome_top_center_dp" in backupKeys) &&
+            "mobile_chrome_title_top_margin_dp" !in backupKeys
+        ) {
+            seedingKeys += "mobile_chrome_title_top_margin_dp"
         }
         return current.filterKeys { key ->
             val category = keyCategory(key, registry)

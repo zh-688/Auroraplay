@@ -204,6 +204,20 @@ object PlaybackPrefs {
             Settings.CHROME_TITLE_MARGIN_DP.put(v)
         }
 
+    private val chromeTitleTopMarginDpState = mutableStateOf(
+        seedChromeMargin(
+            Settings.CHROME_TITLE_TOP_MARGIN_DP,
+            ChromeMargins.seedTitleTopMarginDp(chromeTopCenterDpState.value),
+        )
+    )
+    var chromeTitleTopMarginDp: Int
+        get() = chromeTitleTopMarginDpState.value
+        set(value) {
+            val v = Settings.CHROME_TITLE_TOP_MARGIN_DP.clamp(value)
+            chromeTitleTopMarginDpState.value = v
+            Settings.CHROME_TITLE_TOP_MARGIN_DP.put(v)
+        }
+
     private val chromeOptionMarginDpState = mutableStateOf(
         Settings.CHROME_OPTION_MARGIN_DP.get()
     )
@@ -251,11 +265,12 @@ object PlaybackPrefs {
             Settings.CHROME_PARAMS_TOP_MARGIN_DP.put(v)
         }
 
-    /** 边距组一键恢复默认：只回这七项（上/下中心、标题、选项、电池、参数左右、参数上），不碰按钮显隐/顺序/分区。 */
+    /** 边距组一键恢复默认：只回这八项（上/下中心、标题左/上、选项、电池、参数左右、参数上），不碰按钮显隐/顺序/分区。 */
     fun resetChromeMargins() {
         chromeTopCenterDistanceDp = Settings.CHROME_TOP_CENTER_DP.defaultValue
         chromeBottomCenterDistanceDp = Settings.CHROME_BOTTOM_CENTER_DP.defaultValue
         chromeTitleMarginDp = Settings.CHROME_TITLE_MARGIN_DP.defaultValue
+        chromeTitleTopMarginDp = Settings.CHROME_TITLE_TOP_MARGIN_DP.defaultValue
         chromeOptionMarginDp = Settings.CHROME_OPTION_MARGIN_DP.defaultValue
         chromeBatteryMarginDp = Settings.CHROME_BATTERY_MARGIN_DP.defaultValue
         chromeParamsMarginDp = Settings.CHROME_PARAMS_MARGIN_DP.defaultValue
@@ -856,6 +871,7 @@ object PlaybackPrefs {
         chromeTopCenterDpState.value = Settings.CHROME_TOP_CENTER_DP.defaultValue
         chromeBottomCenterDpState.value = Settings.CHROME_BOTTOM_CENTER_DP.defaultValue
         chromeTitleMarginDpState.value = Settings.CHROME_TITLE_MARGIN_DP.defaultValue
+        chromeTitleTopMarginDpState.value = Settings.CHROME_TITLE_TOP_MARGIN_DP.defaultValue
         chromeOptionMarginDpState.value = Settings.CHROME_OPTION_MARGIN_DP.defaultValue
         chromeBatteryMarginDpState.value = Settings.CHROME_BATTERY_MARGIN_DP.defaultValue
         chromeParamsMarginDpState.value = Settings.CHROME_PARAMS_MARGIN_DP.defaultValue

@@ -169,9 +169,12 @@ public final class Settings {
     /** 下中心距离 dp：底部选项文字中心到屏幕下边 */
     public static final Setting<Integer> CHROME_BOTTOM_CENTER_DP =
             Setting.integer("mobile_chrome_bottom_center_dp", 20, 12, 36, Setting.Group.PLAYBACK);
-    /** 标题边距 dp */
+    /** 标题左边距 dp */
     public static final Setting<Integer> CHROME_TITLE_MARGIN_DP =
             Setting.integer("mobile_chrome_title_margin_dp", 16, 8, 32, Setting.Group.PLAYBACK);
+    /** 标题上边距 dp：标题顶到屏幕上边（状态栏下方基准），独立于上中心距离；默认 10 = 旧排版（中心 20 - 10） */
+    public static final Setting<Integer> CHROME_TITLE_TOP_MARGIN_DP =
+            Setting.integer("mobile_chrome_title_top_margin_dp", 10, 0, 40, Setting.Group.PLAYBACK);
     /** 选项边距 dp */
     public static final Setting<Integer> CHROME_OPTION_MARGIN_DP =
             Setting.integer("mobile_chrome_option_margin_dp", 16, 8, 32, Setting.Group.PLAYBACK);
@@ -608,7 +611,7 @@ public final class Settings {
             EPISODE_MATCH, PLAY_REPEAT, EPISODE_PANEL_DISPLAY_MODE, CHROME_HIDDEN, CHROME_ORDER,
             CHROME_ZONES, CHROME_TEXT_LABELS, CHROME_FONT_SIZE, CHROME_TITLE_FONT_SIZE, CHROME_FONT_SIZES,
             CHROME_CENTER_DP, CHROME_TOP_CENTER_DP,
-            CHROME_BOTTOM_CENTER_DP, CHROME_TITLE_MARGIN_DP,
+            CHROME_BOTTOM_CENTER_DP, CHROME_TITLE_MARGIN_DP, CHROME_TITLE_TOP_MARGIN_DP,
             CHROME_OPTION_MARGIN_DP, CHROME_BATTERY_MARGIN_DP, CHROME_PARAMS_MARGIN_DP,
             CHROME_PARAMS_TOP_MARGIN_DP, DETAIL_CHROME_HIDDEN,
             DETAIL_CHROME_ORDER, DETAIL_PAGE_HIDDEN, DETAIL_PAGE_ORDER, PARAMS_OSD_ON,

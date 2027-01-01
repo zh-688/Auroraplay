@@ -18,6 +18,10 @@ internal object ChromeMargins {
     const val PARAMS_TOP_MAX_DP = 88
     const val PARAMS_TOP_DEFAULT_DP = 54
 
+    const val TITLE_TOP_MIN_DP = 0
+    const val TITLE_TOP_MAX_DP = 40
+    const val TITLE_TOP_DEFAULT_DP = 10
+
     /** 旧中心距离 → 上/下中心距离：两边同值播种，拆分当下几何不变。 */
     fun seedCenterDp(legacyCenterDp: Int): Int =
         legacyCenterDp.coerceIn(CENTER_MIN_DP, CENTER_MAX_DP)
@@ -25,4 +29,13 @@ internal object ChromeMargins {
     /** 旧中心距离 → 播放参数上边距：旧锚点 = 旧中心 + 34，播种后参数位置不变。 */
     fun seedParamsTopMarginDp(legacyCenterDp: Int): Int =
         (seedCenterDp(legacyCenterDp) + 34).coerceIn(PARAMS_TOP_MIN_DP, PARAMS_TOP_MAX_DP)
+
+    /** 当前上中心距离 → 标题上边距：旧排版标题顶约在上中心上方 10dp，播种后位置不变。 */
+    fun seedTitleTopMarginDp(topCenterDp: Int): Int =
+        (seedCenterDp(topCenterDp) - 10).coerceIn(TITLE_TOP_MIN_DP, TITLE_TOP_MAX_DP)
+
+    /** 标题相对顶栏整行的补偿位移：上中心变化时反向抵消，标题只认自己的上边距。 */
+    fun titleTopOffsetDp(titleTopMarginDp: Int, topCenterDp: Int): Int =
+        titleTopMarginDp.coerceIn(TITLE_TOP_MIN_DP, TITLE_TOP_MAX_DP) -
+            seedTitleTopMarginDp(topCenterDp)
 }

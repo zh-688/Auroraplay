@@ -91,6 +91,7 @@ class SettingsRegistryTest {
             "mobile_chrome_top_center_dp" to 20,
             "mobile_chrome_bottom_center_dp" to 20,
             "mobile_chrome_params_top_margin_dp" to 54,
+            "mobile_chrome_title_top_margin_dp" to 10,
         )) {
             val setting = byKey[key]
             assertTrue("$key 已登记", setting != null)
@@ -103,6 +104,8 @@ class SettingsRegistryTest {
         assertEquals(36.0, byKey.getValue("mobile_chrome_bottom_center_dp").max!!, 0.0)
         assertEquals(40.0, byKey.getValue("mobile_chrome_params_top_margin_dp").min!!, 0.0)
         assertEquals(88.0, byKey.getValue("mobile_chrome_params_top_margin_dp").max!!, 0.0)
+        assertEquals(0.0, byKey.getValue("mobile_chrome_title_top_margin_dp").min!!, 0.0)
+        assertEquals(40.0, byKey.getValue("mobile_chrome_title_top_margin_dp").max!!, 0.0)
     }
 
     @Test

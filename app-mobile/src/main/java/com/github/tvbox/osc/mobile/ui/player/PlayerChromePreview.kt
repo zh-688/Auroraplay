@@ -213,7 +213,7 @@ internal fun DetailSnapshotCard(title: String, episode: String, meta: String, fo
 /**
  * 设置 → 播放界面按钮 的边距实时预览：不手绘复制品，直接用全屏同款组件
  * （DockIcon 选项按钮、HeaderInfoCluster 电池时钟、TimeLabel）与真实状态
- * （五区顺序/显隐含左中/右中竖栏、文字按钮开关、播放参数位置/字号/总开关、七项边距），
+ * （五区顺序/显隐含左中/右中竖栏、文字按钮开关、播放参数位置/字号/总开关、八项边距），
  * 拖滑杆时与全屏界面读同一份 PlaybackPrefs 同步移动，不会与实际排版漂移。
  * 预览框按真实 dp 摆：顶部/底部选项文字中心距框上/下边 = 上/下中心距离，
  * 标题/选项/电池/参数的可见边缘距框边 = 各自边距设置。
@@ -296,9 +296,9 @@ internal fun ChromeMarginPreview() {
                     }
                 }
         }
-        // 顶栏：与全屏同构（标题+副行 / 右上区 / 电池簇）。全屏顶栏上边距 13dp
-        // 再按上中心距离相对旧基准 23dp 平移，净 offset = 上中心距离 - 10dp；
-        // 标题第一行与选项文字中心距框顶 = 上中心距离，最小 12dp 时标题顶留 2dp 不被框裁。
+        // 顶栏：与全屏同构（标题+副行 / 右上区 / 电池簇）。选项/电池按上中心距离
+        // 平移（净 offset = 上中心距离 - 10dp）；标题列另按标题上边距补偿，
+        // 标题顶距框顶 = 标题上边距，不随上中心距离。
         Row(
             Modifier
                 .fillMaxWidth()
@@ -310,7 +310,14 @@ internal fun ChromeMarginPreview() {
                 ),
             verticalAlignment = Alignment.Top,
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Column(
+                Modifier.weight(1f).offset(
+                    y = ChromeMargins.titleTopOffsetDp(
+                        PlaybackPrefs.chromeTitleTopMarginDp, topCenter,
+                    ).dp,
+                ),
+                verticalArrangement = Arrangement.Center,
+            ) {
                 Text(
                     text = "标题示例",
                     color = Color.White,

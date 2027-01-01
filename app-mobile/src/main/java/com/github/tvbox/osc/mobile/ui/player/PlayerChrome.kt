@@ -503,7 +503,7 @@ internal fun FullscreenChrome(
         PlaybackPrefs.chromeZone(PlaybackPrefs.ChromeButton.HEADER_INFO) ==
         PlaybackPrefs.ChromeZone.TOP_RIGHT
     // 上/下中心距离（分开控制）：旧固定排版顶部/底部选项文字中心距上/下边约 23dp，
-    // 各自设置值与 23 的差就是顶栏整行下移、底栏整块上移的量（标题/电池随顶栏走、
+    // 各自设置值与 23 的差就是顶栏整行下移、底栏整块上移的量（电池随顶栏走、标题另有上边距补偿、
     // 进度随底栏走，电池中心与选项中心的对齐关系不变）。默认各 20 即各往边靠 3dp。
     val topCenterDelta = (PlaybackPrefs.chromeTopCenterDistanceDp - 23).dp
     val bottomCenterDelta = (PlaybackPrefs.chromeBottomCenterDistanceDp - 23).dp
@@ -530,7 +530,8 @@ internal fun FullscreenChrome(
                     // 不加横向安全区：横屏挖孔在左侧，safeDrawing 会把标题推远约46dp。
                     // 边距走设置（播放界面按钮页滑杆）：标题左=标题左边距（默认16）；
                     // 有电池时电池右=电池右边距（默认16），无电池时右上选项可见边缘=选项按钮边距；
-                    // 上下位置由上中心距离平移整行（见 topCenterDelta）。
+                    // 选项/电池上下位置由上中心距离平移整行（见 topCenterDelta）；
+                    // 标题列另按标题上边距反向补偿，不随上中心距离。
                     // 挖孔在左侧中段、标题行在顶部，不重叠；两侧竖栏仍单独让挖孔。
                     .padding(
                         start = PlaybackPrefs.chromeTitleMarginDp.dp,
@@ -547,7 +548,15 @@ internal fun FullscreenChrome(
                     verticalAlignment = if (metaLine.isNotBlank()) Alignment.Top else Alignment.CenterVertically,
                 ) {
                     // 退出全屏只保留底栏右下「退出」（ChromeButton.FULLSCREEN），顶栏不再重复放
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                    Column(
+                        Modifier.weight(1f).offset(
+                            y = ChromeMargins.titleTopOffsetDp(
+                                PlaybackPrefs.chromeTitleTopMarginDp,
+                                PlaybackPrefs.chromeTopCenterDistanceDp,
+                            ).dp,
+                        ),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
                         Text(
                             text = title,
                             color = Color.White,
