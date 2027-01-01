@@ -77,6 +77,7 @@ import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.automirrored.rounded.ViewSidebar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -173,6 +174,7 @@ fun SearchScreen(
     // 横屏左右/上下布局状态提升到页面层，顶栏切换后结果区立刻生效（不再各读各的 Prefs）
     var sideBySide by remember { mutableStateOf(Settings.SEARCH_SIDE_BY_SIDE.get()) }
     var confirmClearHistory by remember { mutableStateOf(false) }
+    var showSimilarityDialog by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -207,6 +209,11 @@ fun SearchScreen(
                     pendingFilterSheet = true
                 },
                 onToggleViewMode = vm::toggleResultViewMode,
+                onOpenSimilarity = {
+                    keyboard?.hide()
+                    focusManager.clearFocus()
+                    showSimilarityDialog = true
+                },
                 sideBySide = sideBySide,
                 onToggleSideBySide = {
                     sideBySide = !sideBySide
@@ -216,8 +223,8 @@ fun SearchScreen(
             Box(Modifier.fillMaxSize()) {
                 when {
                     !state.hasKeyword -> HistoryView(state, vm, confirmClear = { confirmClearHistory = true })
-                    isLandscape -> LandscapeResultsView(state, vm, onOpenItem, sideBySide)
-                    else -> PortraitResultsView(state, vm, onOpenItem)
+                    isLandscape -> LandscapeResultsView(state, vm, onOpenItem, sideBySide) { showSimilarityDialog = true }
+                    else -> PortraitResultsView(state, vm, onOpenItem) { showSimilarityDialog = true }
                 }
             }
         }
@@ -252,6 +259,60 @@ fun SearchScreen(
             dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text("取消") } },
         )
     }
+
+    if (showSimilarityDialog) {
+        DialogGlassOverlay {
+            SimilarityDialog(
+                initial = state.similarity,
+                onDismiss = { showSimilarityDialog = false },
+                onConfirm = { value ->
+                    showSimilarityDialog = false
+                    vm.setSimilarity(value)
+                },
+            )
+        }
+    }
+}
+
+/** 相似度筛选弹窗：滑杆 0-100，确定后对已返回结果即时重筛 */
+@Composable
+private fun SimilarityDialog(initial: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    var value by remember(initial) { mutableStateOf(initial.toFloat()) }
+    val percent = value.toInt()
+    AppAlertDialog(
+        visible = true,
+        onDismissRequest = onDismiss,
+        title = { Text("相似度") },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "$percent%",
+                    fontSize = AppType.Display,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "调整搜索结果的匹配宽松度，100为精确匹配，0为不限",
+                    fontSize = AppType.BodySmall,
+                    color = scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Slider(
+                    value = value,
+                    onValueChange = { value = it },
+                    valueRange = 0f..100f,
+                    steps = 99,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(percent) }) { Text("确定", color = scheme.primary) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
 }
 
 // ---- 顶栏：返回 | 输入框（清空按钮）| 指定搜索源 | 搜索 | 视图切换 ----
@@ -267,6 +328,7 @@ private fun SearchTopBar(
     onClear: () -> Unit,
     onOpenFilter: () -> Unit,
     onToggleViewMode: () -> Unit,
+    onOpenSimilarity: () -> Unit,
     sideBySide: Boolean,
     onToggleSideBySide: () -> Unit,
 ) {
@@ -339,6 +401,34 @@ private fun SearchTopBar(
         }
         ToolbarIconButton(onClick = onSubmit) {
             Icon(Icons.Rounded.Search, contentDescription = "搜索", tint = scheme.onSurface, modifier = Modifier.size(AppIcon.Md))
+        }
+        if (state.hasKeyword) {
+            // 相似度二次筛选入口：不限 / 相似xx% / 精确，生效时主色描边
+            val similarityActive = state.similarity > 0
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(AppRadius.Lg))
+                    .border(
+                        if (similarityActive) 1.5.dp else AppStroke,
+                        if (similarityActive) scheme.primary
+                        else scheme.outlineVariant.copy(alpha = AppAlpha.BorderStrong),
+                        RoundedCornerShape(AppRadius.Lg),
+                    )
+                    .clickable(onClick = onOpenSimilarity)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    when (state.similarity) {
+                        0 -> "不限"
+                        100 -> "精确"
+                        else -> "相似${state.similarity}%"
+                    },
+                    fontSize = AppType.BodySmall,
+                    fontWeight = if (similarityActive) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (similarityActive) scheme.primary else scheme.onSurface,
+                    maxLines = 1,
+                )
+            }
         }
         if (state.hasKeyword && state.tabs.isNotEmpty()) {
             if (isLandscape) {
@@ -452,7 +542,7 @@ private fun HistoryChipWrap(history: List<String>, onOpen: (String) -> Unit, onD
 // ---- 搜索结果（竖屏）：左 120dp 站源栏 + 右结果 ----
 
 @Composable
-private fun PortraitResultsView(state: SearchUiState, vm: SearchViewModel, onOpenItem: (VodItem) -> Unit) {
+private fun PortraitResultsView(state: SearchUiState, vm: SearchViewModel, onOpenItem: (VodItem) -> Unit, onOpenSimilarity: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     if (state.searching && state.aggregated.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -467,7 +557,7 @@ private fun PortraitResultsView(state: SearchUiState, vm: SearchViewModel, onOpe
     Row(Modifier.fillMaxSize()) {
         SourceRail(state, vm, modifier = Modifier.width(108.dp))
         Box(Modifier.weight(1f)) {
-            ResultsContent(state, vm, onOpenItem)
+            ResultsContent(state, vm, onOpenItem, onOpenSimilarity)
         }
     }
 }
@@ -563,6 +653,7 @@ private fun ResultsContent(
     state: SearchUiState,
     vm: SearchViewModel,
     onOpenItem: (VodItem) -> Unit,
+    onOpenSimilarity: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val tab = state.tabs.getOrNull(state.selectedTab)
@@ -597,12 +688,29 @@ private fun ResultsContent(
             com.github.tvbox.osc.mobile.ui.AppLoading()
         }
         items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            EmptyState(
-                icon = Icons.Rounded.SearchOff,
-                title = "未找到相关视频",
-                primaryActionLabel = "重试",
-                onPrimaryAction = { vm.search() },
-            )
+            // 原始结果有、被相似度筛空：明说原因并直达调低入口，不误报「没搜到」
+            val filteredOut = state.similarity > 0 && !state.searching &&
+                if (isAll) state.results.values.any { it.rawItems.isNotEmpty() }
+                else state.entryOf(key)?.rawItems?.isNotEmpty() == true
+            if (filteredOut) {
+                EmptyState(
+                    icon = Icons.Rounded.SearchOff,
+                    title = if (state.similarity == 100) {
+                        "暂无精确匹配结果，可降低相似度查看更多"
+                    } else {
+                        "暂无达到 ${state.similarity}% 相似度的结果，可降低相似度查看更多"
+                    },
+                    primaryActionLabel = "降低相似度",
+                    onPrimaryAction = onOpenSimilarity,
+                )
+            } else {
+                EmptyState(
+                    icon = Icons.Rounded.SearchOff,
+                    title = "未找到相关视频",
+                    primaryActionLabel = "重试",
+                    onPrimaryAction = { vm.search() },
+                )
+            }
         }
         state.resultViewMode == 1 -> {
             val resultListState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -845,7 +953,7 @@ private fun ResultListCard(
 // 结果网格/列表不销毁重建，封面不重载闪烁、滚动位置不丢；站源栏/顶栏随边距同步展开收起。
 
 @Composable
-private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOpenItem: (VodItem) -> Unit, sideBySide: Boolean) {
+private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOpenItem: (VodItem) -> Unit, sideBySide: Boolean, onOpenSimilarity: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     if (state.searching && state.aggregated.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -873,7 +981,7 @@ private fun LandscapeResultsView(state: SearchUiState, vm: SearchViewModel, onOp
                 .fillMaxSize()
                 .padding(start = railWidth, top = topHeight),
         ) {
-            ResultsContent(state, vm, onOpenItem)
+            ResultsContent(state, vm, onOpenItem, onOpenSimilarity)
         }
         if (railWidth > 0.dp) {
             SourceRail(

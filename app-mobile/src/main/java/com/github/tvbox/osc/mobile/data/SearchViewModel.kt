@@ -31,7 +31,10 @@ data class SourceSearchEntry(
     val key: String,
     val name: String,
     val loading: Boolean = true,
+    /** 相似度筛选后的展示结果 */
     val items: List<VodItem> = emptyList(),
+    /** 站源返回的原始结果，改相似度时从这里重筛，不用重新搜索 */
+    val rawItems: List<VodItem> = items,
     /** 已加载到的搜索页码（1 起） */
     val page: Int = 1,
     /** 源报的总页数；0 = 没报/回显被摘掉，靠探下一页判断有没有 */
@@ -39,8 +42,8 @@ data class SourceSearchEntry(
     val loadingMore: Boolean = false,
 ) {
     val hasResults: Boolean get() = items.isNotEmpty()
-    /** 还能翻：有结果，且总页数未知（探页）或还没到最后一页 */
-    val hasMore: Boolean get() = items.isNotEmpty() && (pageCount == 0 || page < pageCount)
+    /** 还能翻：原始结果非空（筛空了也要能继续翻找），且总页数未知（探页）或还没到最后一页 */
+    val hasMore: Boolean get() = rawItems.isNotEmpty() && (pageCount == 0 || page < pageCount)
 }
 
 /** 搜索页状态：未搜索时展示搜索历史，搜索后按站源分栏 */
@@ -60,6 +63,8 @@ data class SearchUiState(
     /** 指定搜索源：被屏蔽的源 key（Prefs），以及只搜默认源开关 */
     val blockedSources: Set<String> = emptySet(),
     val onlyDefaultSource: Boolean = false,
+    /** 相似度二次筛选阈值 %，0=不限，100=精确 */
+    val similarity: Int = Settings.SEARCH_SIMILARITY.get(),
 ) {
     val hasKeyword: Boolean get() = keyword.isNotEmpty()
 
@@ -373,22 +378,26 @@ class SearchViewModel : ViewModel() {
         }
         _state.update { st ->
             val results = st.results.toMutableMap()
+            val visible = SearchSimilarity.filter(items, task.word, st.similarity)
             results[task.sourceKey] = SourceSearchEntry(
-                task.sourceKey, task.sourceName, loading = false, items = items,
-                page = 1, pageCount = pageCount,
+                task.sourceKey, task.sourceName, loading = false, items = visible,
+                rawItems = items, page = 1, pageCount = pageCount,
             )
             val tabs = st.tabs.toMutableList()
-            // 先返回且有结果的站源先追加，「全部」始终第一位
-            if (items.isNotEmpty() && tabs.none { it.first == task.sourceKey }) {
+            // 先返回且筛选后有结果的站源先追加，「全部」始终第一位
+            if (visible.isNotEmpty() && tabs.none { it.first == task.sourceKey }) {
                 tabs.add(task.sourceKey to task.sourceName)
             }
-            val aggregated = results.entries
-                .filter { it.value.items.isNotEmpty() }
-                .sortedBy { entry -> synchronized(resultOrder) { resultOrder[entry.key] ?: Int.MAX_VALUE } }
-                .flatMap { it.value.items }
-            st.copy(results = results, tabs = tabs, aggregated = aggregated)
+            st.copy(results = results, tabs = tabs, aggregated = aggregate(results))
         }
     }
+
+    /** 「全部」聚合：各源筛选后结果按返回先后拼接 */
+    private fun aggregate(results: Map<String, SourceSearchEntry>): List<VodItem> =
+        results.entries
+            .filter { it.value.items.isNotEmpty() }
+            .sortedBy { entry -> synchronized(resultOrder) { resultOrder[entry.key] ?: Int.MAX_VALUE } }
+            .flatMap { it.value.items }
 
     /** 单站源搜索翻页：滚到底时界面调，只对当前关键词/当前轮次有效。 */
     private val loadingMoreKeys = Collections.synchronizedSet(HashSet<String>())
@@ -412,11 +421,12 @@ class SearchViewModel : ViewModel() {
                 if (token != currentToken || _state.value.keyword != word) return@launch
                 _state.update { s ->
                     val e = s.results[sourceKey] ?: return@update s
-                    val merged = mergeSearchPage(e.items, page.items)
+                    val mergedRaw = mergeSearchPage(e.rawItems, page.items)
                     // 探页拿到空页或整页重复：判定到底，不再探
-                    val exhausted = merged.size == e.items.size
+                    val exhausted = mergedRaw.size == e.rawItems.size
                     val updated = e.copy(
-                        items = merged,
+                        items = SearchSimilarity.filter(mergedRaw, word, s.similarity),
+                        rawItems = mergedRaw,
                         page = if (exhausted) e.page else nextPage,
                         pageCount = when {
                             exhausted -> e.page
@@ -426,11 +436,7 @@ class SearchViewModel : ViewModel() {
                         loadingMore = false,
                     )
                     val results = s.results + (sourceKey to updated)
-                    val aggregated = results.entries
-                        .filter { it.value.items.isNotEmpty() }
-                        .sortedBy { en -> synchronized(resultOrder) { resultOrder[en.key] ?: Int.MAX_VALUE } }
-                        .flatMap { it.value.items }
-                    s.copy(results = results, aggregated = aggregated)
+                    s.copy(results = results, aggregated = aggregate(results))
                 }
             } finally {
                 loadingMoreKeys.remove(sourceKey)
@@ -557,6 +563,35 @@ class SearchViewModel : ViewModel() {
         val mode = if (_state.value.resultViewMode == 0) 1 else 0
         Settings.SEARCH_VIEW_MODE.put(mode)
         _state.update { it.copy(resultViewMode = mode) }
+    }
+
+    /**
+     * 改相似度阈值：持久化，并用已返回的原始结果即时重筛（不重新搜索）。
+     * 筛选后为空的站源页签隐藏；当前选中的源被筛没了就回「全部」。
+     */
+    fun setSimilarity(value: Int) {
+        val similarity = value.coerceIn(0, 100)
+        Settings.SEARCH_SIMILARITY.put(similarity)
+        _state.update { st ->
+            if (!st.hasKeyword || st.results.isEmpty()) {
+                return@update st.copy(similarity = similarity)
+            }
+            val results = st.results.mapValues { (_, entry) ->
+                entry.copy(items = SearchSimilarity.filter(entry.rawItems, st.keyword, similarity))
+            }
+            val visibleKeys = results.entries
+                .filter { it.value.items.isNotEmpty() }
+                .sortedBy { entry -> synchronized(resultOrder) { resultOrder[entry.key] ?: Int.MAX_VALUE } }
+                .map { it.key }
+            val tabs = listOf(ALL_SOURCE to "全部") +
+                visibleKeys.map { key -> key to results.getValue(key).name }
+            val selectedKey = st.tabs.getOrNull(st.selectedTab)?.first
+            val selectedTab = tabs.indexOfFirst { it.first == selectedKey }.coerceAtLeast(0)
+            st.copy(
+                similarity = similarity, results = results, tabs = tabs,
+                selectedTab = selectedTab, aggregated = aggregate(results),
+            )
+        }
     }
 
     // ---- 搜索历史（Prefs SEARCH_HISTORY） ----

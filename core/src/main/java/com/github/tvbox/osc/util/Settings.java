@@ -494,6 +494,9 @@ public final class Settings {
     /** 搜索屏蔽站源集 */
     public static final Setting<java.util.List<String>> SEARCH_BLOCKED_SOURCES =
             Setting.stringList("mobile_search_blocked_sources", Setting.Group.BROWSE);
+    /** 搜索结果相似度二次筛选阈值 %，0=不限，100=精确 */
+    public static final Setting<Integer> SEARCH_SIMILARITY =
+            Setting.integer("mobile_search_similarity", 0, 0, 100, Setting.Group.BROWSE);
     /** 旧选集网格开关，只作显示模式播种 */
     public static final Setting<Boolean> DETAIL_EPISODE_GRID =
             Setting.bool("detailEpisodeGrid", true, Setting.Group.BROWSE);
@@ -636,7 +639,7 @@ public final class Settings {
             HOME_TOP_BAR_ORDER, HOME_TOP_BAR_HIDDEN, LIBRARY_HERO, LIBRARY_HERO_AUTO, LIBRARY_SHELF,
             LIBRARY_STATS, LIBRARY_AMBIENT, LIBRARY_LANDSCAPE_POSTER, LIBRARY_POSTER_RATIO, HISTORY_MERGE,
             HISTORY_NUM, HOME_REC, SEARCH_VIEW_MODE, SEARCH_SIDE_BY_SIDE, SEARCH_ONLY_DEFAULT,
-            SEARCH_BLOCKED_SOURCES, DETAIL_EPISODE_GRID, DETAIL_EPISODE_DISPLAY_MODE,
+            SEARCH_BLOCKED_SOURCES, SEARCH_SIMILARITY, DETAIL_EPISODE_GRID, DETAIL_EPISODE_DISPLAY_MODE,
             SOURCE_DIALOG_GRID_MODE, SOURCE_DIALOG_SELECTED_TAG, CACHE_IMAGE_MB, CACHE_IMAGE_KEY_MODE, CACHE_VIDEO_MB,
             CACHE_VIDEO_DISK, CACHE_HOME_INSTANT, CACHE_SNAPSHOT_QUIET_MIN, CACHE_SNAPSHOT_KEEP_HOURS,
             CACHE_SNAPSHOT_MAX_FILES, CACHE_SNAPSHOT_EXPIRE_DAYS, CACHE_DETAIL_MEMORY,

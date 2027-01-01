@@ -39,6 +39,8 @@ class SearchPagingTest {
             "s", "源", loading = false, items = listOf(item("1")), page = 2, pageCount = 0,
         )
         assertTrue(entry.hasMore)
-        assertFalse(entry.copy(items = emptyList()).hasMore)
+        // 相似度筛空（items 空、rawItems 非空）仍可翻页找；原始也空才到底
+        assertTrue(entry.copy(items = emptyList()).hasMore)
+        assertFalse(entry.copy(items = emptyList(), rawItems = emptyList()).hasMore)
     }
 }

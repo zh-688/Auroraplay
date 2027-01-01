@@ -1,7 +1,5 @@
 package com.github.catvod.crawler.js;
 
-import android.text.TextUtils;
-
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -24,7 +22,9 @@ public class Trans {
         s2t = new HashMap<>();
         t2s = new HashMap<>();
         trans = Locale.getDefault().getCountry().equals("TW");
-        if (trans) init();
+        // 映射表常驻构建：默认是否转换仍由 trans/pass 决定，
+        // 但显式 t2s(false, ...)（搜索相似度归一）在大陆区也要能转
+        init();
     }
 
     private void init() {
@@ -37,7 +37,7 @@ public class Trans {
     }
 
     private String get(String text, Map<Character, Character> map) {
-        if (TextUtils.isEmpty(text)) return text;
+        if (text == null || text.isEmpty()) return text;
         char[] chars = text.toCharArray();
         for (int i = 0; i < chars.length; ++i) {
             Character found = map.get(chars[i]);
