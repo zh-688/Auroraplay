@@ -349,8 +349,10 @@ open class MainActivity : ComponentActivity(), MediaInfoProvider {
     private fun publishExternalScriptIntent(intent: Intent): Boolean {
         val uris = ArrayList<Uri>()
         val scriptMime = intent.type?.lowercase()?.let {
-            it == "text/x-python" || it == "text/javascript" ||
-                it == "application/javascript" || it == "application/x-javascript"
+            // 曙光不接 py、极光不接 js：打开方式误投也不进导入流程
+            (!NoPy && it == "text/x-python") ||
+                (!PyOnly && (it == "text/javascript" ||
+                    it == "application/javascript" || it == "application/x-javascript"))
         } == true
         intent.data?.let { if (scriptMime || isScriptUri(it)) uris += it }
         val stream = intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
@@ -367,7 +369,7 @@ open class MainActivity : ComponentActivity(), MediaInfoProvider {
 
     private fun isScriptUri(uri: Uri): Boolean {
         val path = uri.path.orEmpty().lowercase()
-        return path.endsWith(".py") || path.endsWith(".js")
+        return (!NoPy && path.endsWith(".py")) || (!PyOnly && path.endsWith(".js"))
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {

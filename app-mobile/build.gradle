@@ -147,8 +147,17 @@ android {
         resConfigs 'en', 'zh-rCN', 'zh-rTW', 'zh-rHK'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // 外部回调链接 koreplay://（OAuthCallbackActivity）；debug 包用 koreplay-debug，和正式包同时安装不冲突
+        // 打开方式关联按版收窄：曙光不认领 .py、极光不认领 .js（占位符换成永不命中的值）
         manifestPlaceholders = [deepLinkScheme: pyOnly ? 'koreplay-pyonly' : (noPy ? 'koreplay-shuguang' : 'koreplay'),
-                                appLabel: pyOnly ? '极光' : (noPy ? '曙光' : '@string/app_name')]
+                                appLabel: pyOnly ? '极光' : (noPy ? '曙光' : '@string/app_name'),
+                                pyPathPattern: noPy ? '.*\\.shuguang-nopy' : '.*\\.py',
+                                pyPathSuffix: noPy ? '.shuguang-nopy' : '.py',
+                                pyMime: noPy ? 'application/x-shuguang-nopy' : 'text/x-python',
+                                jsPathPattern: pyOnly ? '.*\\.jiguang-nojs' : '.*\\.js',
+                                jsPathSuffix: pyOnly ? '.jiguang-nojs' : '.js',
+                                jsMime: pyOnly ? 'application/x-jiguang-nojs' : 'text/javascript',
+                                jsMimeApp: pyOnly ? 'application/x-jiguang-nojs' : 'application/javascript',
+                                jsMimeX: pyOnly ? 'application/x-jiguang-nojs' : 'application/x-javascript']
         buildConfigField 'boolean', 'PY_ONLY', pyOnly.toString()
         buildConfigField 'boolean', 'NO_PY', noPy.toString()
         // 关于页 Python/Chaquopy 胶囊构建时注入，版本唯一来源是根 build.gradle ext

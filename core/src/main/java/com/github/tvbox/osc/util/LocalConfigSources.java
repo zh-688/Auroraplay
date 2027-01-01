@@ -24,12 +24,23 @@ public final class LocalConfigSources {
     public static final String SCRIPT_DIRECTORY = "Shiguang/sources";
     /** 改名前目录（作者旧项目名），仅用于一次性迁移和识别旧备份里的聚合地址。 */
     public static final String LEGACY_SCRIPT_DIRECTORY = "Shiguang/peekpro_sources";
-    public static final String SCRIPT_CATALOG_NAME = "sources.json";
+    // 三版共用 Shiguang/sources 目录，但聚合目录表各用各的：极光只登记 py、
+    // 曙光只登记 js，互不覆盖对方的表（完整版 sources.json 不变）。
+    // PY_ONLY/NO_PY 是编译期常量，类本身不因此被加载。
+    public static final String SCRIPT_CATALOG_NAME =
+            com.github.catvod.crawler.JarLoader.PY_ONLY ? "sources-pyonly.json"
+                    : com.github.catvod.crawler.pyLoader.NO_PY ? "sources-nopy.json"
+                    : "sources.json";
     public static final String SCRIPT_CATALOG_URL = "clan://localhost/" + SCRIPT_DIRECTORY + "/" + SCRIPT_CATALOG_NAME;
     public static final String LEGACY_SCRIPT_CATALOG_URL =
-            "clan://localhost/" + LEGACY_SCRIPT_DIRECTORY + "/" + SCRIPT_CATALOG_NAME;
+            "clan://localhost/" + LEGACY_SCRIPT_DIRECTORY + "/" + "sources.json";
     public static boolean isScriptCatalogUrl(String apiUrl) {
-        return SCRIPT_CATALOG_URL.equals(apiUrl) || LEGACY_SCRIPT_CATALOG_URL.equals(apiUrl);
+        // 三版的表都认：旧版曙光/极光存的是 sources.json，升级后仍按聚合接口处理，
+        // 同步时再把存的地址改成本版的表。
+        return SCRIPT_CATALOG_URL.equals(apiUrl) || LEGACY_SCRIPT_CATALOG_URL.equals(apiUrl)
+                || ("clan://localhost/" + SCRIPT_DIRECTORY + "/sources.json").equals(apiUrl)
+                || ("clan://localhost/" + SCRIPT_DIRECTORY + "/sources-pyonly.json").equals(apiUrl)
+                || ("clan://localhost/" + SCRIPT_DIRECTORY + "/sources-nopy.json").equals(apiUrl);
     }
 
     public static final Object IO_LOCK = new Object();

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.github.tvbox.osc.mobile.NoPy
 import com.github.tvbox.osc.mobile.PyOnly
 import com.github.tvbox.osc.mobile.data.ApiLine
 import com.github.tvbox.osc.mobile.ui.adaptive.adaptivePage
@@ -162,7 +163,7 @@ fun ApiEditPage(
                 "极光只保留 py 站源：接口里 jar/js 站点不会显示，本地配置包请用拾光添加。",
                 tags = listOf("JSON", "py"),
             ) else SettingsFormHint(
-                "“本地配置”按上方方式读取所选文件。导入副本时如需 jar、py 等配套资源，会提示选择完整文件夹。" +
+                "“本地配置”按上方方式读取所选文件。导入副本时如需 jar、${if (NoPy) "js" else "py"} 等配套资源，会提示选择完整文件夹。" +
                     "两种读取方式都支持长按首页左上角强制刷新。",
                 tags = listOf("JSON", "clan://", "本地"),
             )

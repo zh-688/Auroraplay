@@ -151,6 +151,7 @@ object LocalScriptSourceStore {
             }
         }
         migrateLegacyDirectory(directory)
+        migrateCatalogUrl()
         val current = records()
         val diskFiles = listReadableScripts(directory)
             ?: return SyncResult(readable = false, total = current.size)
@@ -287,6 +288,31 @@ object LocalScriptSourceStore {
             if (!legacy.exists()) legacyDirectoryChecked = true
         }
     }
+
+    /** 旧版三版共用 sources.json：存的聚合地址改成本版目录表，别再读到含另一版站源的表。 */
+    private fun migrateCatalogUrl() {
+        val target = LocalConfigSources.SCRIPT_CATALOG_URL
+        val active = Prefs.get(PrefsConfig.API_URL, "") ?: ""
+        if (active != target && LocalConfigSources.isScriptCatalogUrl(active)) {
+            Prefs.put(PrefsConfig.API_URL, target)
+        }
+        val lines = Prefs.get(PrefsConfig.API_LINE_LIST, ArrayList<String>())
+        if (lines.any { line -> catalogUrls.any { it != target && line.contains(it) } }) {
+            Prefs.put(
+                PrefsConfig.API_LINE_LIST,
+                ArrayList(lines.map { line ->
+                    catalogUrls.filter { it != target }.fold(line) { acc, old -> acc.replace(old, target) }
+                }),
+            )
+        }
+    }
+
+    private val catalogUrls: List<String> = listOf(
+        "clan://localhost/${LocalConfigSources.SCRIPT_DIRECTORY}/sources.json",
+        "clan://localhost/${LocalConfigSources.SCRIPT_DIRECTORY}/sources-pyonly.json",
+        "clan://localhost/${LocalConfigSources.SCRIPT_DIRECTORY}/sources-nopy.json",
+        LocalConfigSources.LEGACY_SCRIPT_CATALOG_URL,
+    )
 
     fun importUris(context: Context, uris: List<Uri>): Int = importSources(uris) { uri ->
         val name = displayName(context, uri) ?: return@importSources null
@@ -623,8 +649,15 @@ object LocalScriptSourceStore {
         if (!changed) return false
         // 没权限时目录删不掉：明确失败且保留记录，别清了记录却留一目录站源文件。
         if (!canWriteManagedDirectory(directory)) return false
-        directory.deleteRecursively()
-        if (directory.exists()) return false
+        // 目录三版共用：只删本版站源文件和本版目录表，另一版的 py/js 不动。
+        val catalogNames = if (PyOnly || NoPy) setOf(LocalConfigSources.SCRIPT_CATALOG_NAME)
+            else setOf("sources.json", "sources-pyonly.json", "sources-nopy.json")
+        directory.listFiles()?.forEach { file ->
+            if (file.isFile && (extension(file.name)?.let(::isOwnExtension) == true || file.name in catalogNames)) {
+                file.delete()
+            }
+        }
+        if (directory.listFiles()?.isEmpty() == true) directory.delete()
         catalogContentCache.remove(File(directory, LocalConfigSources.SCRIPT_CATALOG_NAME).absolutePath)
         lastSyncAt = 0L
         Prefs.put(STORAGE_KEY, "[]")
@@ -701,7 +734,10 @@ object LocalScriptSourceStore {
         if (directory.isDirectory) {
             val listed = directory.listFiles() ?: return null
             return listed
-                .filter { it.isFile && !it.name.startsWith(".") && extension(it.name) != null }
+                .filter {
+                    it.isFile && !it.name.startsWith(".") &&
+                        extension(it.name)?.let(::isOwnExtension) == true
+                }
                 .sortedBy { it.name.lowercase() }
         }
         if (directory.exists()) return null
@@ -743,6 +779,13 @@ object LocalScriptSourceStore {
     }
 
     private const val SYNC_DEDUPE_MS = 5_000L
+
+    /** 本版能用的脚本扩展名：极光 py、曙光 js、拾光两者。共享目录里另一版的文件不登记。 */
+    private fun isOwnExtension(ext: String): Boolean = when {
+        PyOnly -> ext == "py"
+        NoPy -> ext == "js"
+        else -> true
+    }
 
     private fun extension(name: String): String? = when {
         name.endsWith(".py", ignoreCase = true) -> "py"

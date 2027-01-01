@@ -147,7 +147,7 @@ internal fun rememberLegacyLocalConfigPicker(
                 onDismissRequest = { permissionTarget = null; permissionError = null },
                 title = { Text("需要存储权限") },
                 text = {
-                    Text(shownPermissionError ?: "关联原文件需要访问手机存储。配置及其引用的 spider.jar、.py 等资源继续从原路径读取，请在系统设置中允许文件访问。")
+                    Text(shownPermissionError ?: "关联原文件需要访问手机存储。配置及其引用的 spider.jar、.${if (com.github.tvbox.osc.mobile.NoPy) "js" else "py"} 等资源继续从原路径读取，请在系统设置中允许文件访问。")
                 },
                 confirmButton = {
                     TextButton(onClick = {

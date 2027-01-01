@@ -733,6 +733,8 @@ object LocalBackupManager {
             val canonicalDirectory = directory.canonicalFile
             for (file in children) {
                 if (!file.isFile || !validAssetName("$group/${file.name}")) continue
+                // 共享目录只备份本版站源：曙光不带 py、极光不带 js，目录表只带本版的
+                if (group == "sources" && !ownSourceAsset(file.name)) continue
                 if (file.canonicalFile.parentFile != canonicalDirectory) throw IOException("配套文件指向了目录之外")
                 result["$group/${file.name}"] = file
             }
@@ -765,6 +767,19 @@ object LocalBackupManager {
         collect(directory, "", 0)
     }
 
+    /** 共享 sources 目录里属于本版的文件：极光 py、曙光 js、拾光两者；目录表只认本版。 */
+    private fun ownSourceAsset(name: String): Boolean {
+        if (name in setOf("sources.json", "sources-pyonly.json", "sources-nopy.json")) {
+            return name == com.github.tvbox.osc.util.LocalConfigSources.SCRIPT_CATALOG_NAME
+        }
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return when {
+            com.github.tvbox.osc.mobile.PyOnly -> ext == "py"
+            com.github.tvbox.osc.mobile.NoPy -> ext == "js"
+            else -> ext in setOf("js", "py")
+        }
+    }
+
     private fun validAssetName(path: String): Boolean {
         val pieces = path.split('/')
         if (pieces.firstOrNull() == LOCAL_CONFIGS) {
@@ -778,7 +793,8 @@ object LocalBackupManager {
             "fonts" -> ext in setOf("ttf", "otf", "ttc")
             "wallpapers" -> ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "avif", "heic", "heif")
             "nav_icons" -> ext in setOf("png", "svg")
-            "sources" -> name == "sources.json" || ext in setOf("js", "py")
+            "sources" -> name in setOf("sources.json", "sources-pyonly.json", "sources-nopy.json") ||
+                ext in setOf("js", "py")
             "host_local" -> ext == "json" // .tmp 是写入中的临时文件，收进来恢复会盖掉好数据
             else -> false
         }
@@ -837,7 +853,8 @@ object LocalBackupManager {
         if (!store.scriptsDir.exists()) return emptySet()
         requireScriptsAccess(store)
         val children = store.scriptsDir.listFiles() ?: throw IOException("无法读取站源目录")
-        return children.filter { it.isFile && validAssetName("sources/${it.name}") }.mapTo(HashSet()) { "sources/${it.name}" }
+        // 只认本版文件为「现有」：恢复曙光备份不会删掉共享目录里的 py 源（极光同理）
+        return children.filter { it.isFile && ownSourceAsset(it.name) }.mapTo(HashSet()) { "sources/${it.name}" }
     }
 
     private fun stageDirectory(root: File, incoming: Map<String, File>): FileReplacement {

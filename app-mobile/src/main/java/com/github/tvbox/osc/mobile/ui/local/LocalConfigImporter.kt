@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import com.github.tvbox.osc.mobile.NoPy
 import com.github.tvbox.osc.util.LocalConfigSources
 import java.io.File
 import java.io.IOException
@@ -61,7 +62,7 @@ class LocalConfigImporter(
             copyFile(uri, copied, Budget())
             val references = localReferences(copied)
             if (references.isNotEmpty()) {
-                throw NeedDirectoryException("配置引用了本地配套文件（${references.first().take(120)}），单选文件无法读取同目录依赖。请选择“配置文件夹”并包含 jar、py 等全部配套文件；绝对本地路径需先改成相对路径。")
+                throw NeedDirectoryException("配置引用了本地配套文件（${references.first().take(120)}），单选文件无法读取同目录依赖。请选择“配置文件夹”并包含 jar、${if (NoPy) "js" else "py"} 等全部配套文件；绝对本地路径需先改成相对路径。")
             }
             config(File(destination, name), copied = true, root = destination, relative = name, linked = mode == Mode.LINK)
         }
