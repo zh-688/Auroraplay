@@ -87,6 +87,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -573,6 +576,10 @@ private fun ResultsContent(
     val isAll = key == SearchViewModel.ALL_SOURCE
     val items = if (isAll) state.aggregated else state.entryOf(key)?.items.orEmpty()
     val loading = !isAll && state.entryOf(key)?.loading == true
+    val loadingMore = !isAll && state.entryOf(key)?.loadingMore == true
+    // 单站源页签滚近底部自动翻下一页；「全部」聚合不翻（各源页码不齐）
+    val itemCount by rememberUpdatedState(items.size)
+    val loadMoreKey by rememberUpdatedState(if (isAll) null else key)
     // 稳定 key：聚合结果陆续到达/插入时，已显示卡片不按下标错位重载封面
     val itemKeys = remember(items) {
         val seen = HashMap<String, Int>()
@@ -599,6 +606,14 @@ private fun ResultsContent(
         }
         state.resultViewMode == 1 -> {
             val resultListState = androidx.compose.foundation.lazy.rememberLazyListState()
+            LaunchedEffect(resultListState) {
+                snapshotFlow { resultListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+                    .distinctUntilChanged()
+                    .collect { last ->
+                        val k = loadMoreKey
+                        if (k != null && last >= 0 && last >= itemCount - 6) vm.loadMore(k)
+                    }
+            }
             LazyColumn(
             state = resultListState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
@@ -610,6 +625,13 @@ private fun ResultsContent(
                 val item = items[index]
                 ResultListCard(item, onOpen = { onOpenItem(item) }, modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = null))
             }
+            if (loadingMore) {
+                item(key = "search-loading-more") {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        Text("加载中…", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    }
+                }
+            }
             }
         }
         else -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -619,6 +641,14 @@ private fun ResultsContent(
             val columns = (com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns(contentWidth) - 1)
                 .coerceAtLeast(2)
             val resultGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            LaunchedEffect(resultGridState) {
+                snapshotFlow { resultGridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+                    .distinctUntilChanged()
+                    .collect { last ->
+                        val k = loadMoreKey
+                        if (k != null && last >= 0 && last >= itemCount - 6) vm.loadMore(k)
+                    }
+            }
             LazyVerticalGrid(
                 state = resultGridState,
                 columns = GridCells.Fixed(columns),
@@ -631,6 +661,13 @@ private fun ResultsContent(
                 items(items.size, key = { itemKeys[it] }) { index ->
                     val item = items[index]
                     ResultGridCard(item, onOpen = { onOpenItem(item) }, modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = null))
+                }
+                if (loadingMore) {
+                    item(key = "search-loading-more", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                            Text("加载中…", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }

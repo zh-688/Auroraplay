@@ -32,8 +32,15 @@ data class SourceSearchEntry(
     val name: String,
     val loading: Boolean = true,
     val items: List<VodItem> = emptyList(),
+    /** 已加载到的搜索页码（1 起） */
+    val page: Int = 1,
+    /** 源报的总页数；0 = 没报/回显被摘掉，靠探下一页判断有没有 */
+    val pageCount: Int = 0,
+    val loadingMore: Boolean = false,
 ) {
     val hasResults: Boolean get() = items.isNotEmpty()
+    /** 还能翻：有结果，且总页数未知（探页）或还没到最后一页 */
+    val hasMore: Boolean get() = items.isNotEmpty() && (pageCount == 0 || page < pageCount)
 }
 
 /** 搜索页状态：未搜索时展示搜索历史，搜索后按站源分栏 */
@@ -123,6 +130,7 @@ class SearchViewModel : ViewModel() {
         startedKeys.clear()
         releasedKeys.clear()
         startedTasks.clear()
+        loadingMoreKeys.clear()
         _state.update {
             it.copy(
                 input = "", keyword = "", searching = false,
@@ -332,34 +340,43 @@ class SearchViewModel : ViewModel() {
         if (!markFinished(task.sourceKey, task.token)) return
         runningJobs.remove(task.sourceKey)
         startedTasks.remove(task)
-        publishResult(task, items)
+        publishResult(task, items.items, items.pageCount)
         startNextTask(task.token)
         finishIfDone(task.token)
     }
 
     /** 单站源搜索：走网关，失败静默按空结果处理 */
-    private suspend fun fetchSourceItems(sourceKey: String, word: String, token: String): List<VodItem> = try {
+    private data class SearchPage(val items: List<VodItem>, val pageCount: Int)
+
+    private suspend fun fetchSourceItems(
+        sourceKey: String, word: String, token: String, page: Int = 1,
+        dispatcher: kotlinx.coroutines.CoroutineDispatcher? = null,
+    ): SearchPage = try {
         // 爬虫调用放搜索专用线程池，不占 Dispatchers.IO（详情要用那条）；
         // spider 搜索是同步阻塞调用，future 多半同步完成，HTTP 源异步完成，
         // 网关统一等它，超时/取消丢弃迟到结果。
-        val xml = gateway.search(sourceKey, word, token, dispatcher = searchDispatcher ?: Dispatchers.IO)
-        xml?.movie?.videoList.orEmpty()
+        val xml = gateway.search(sourceKey, word, token, dispatcher = dispatcher ?: searchDispatcher ?: Dispatchers.IO, page = page)
+        val items = xml?.movie?.videoList.orEmpty()
             .filter { !it.id.isNullOrBlank() }
             .distinctBy { it.id }
             .map { video -> video.toVodItem(sourceKey).copy(sourceKey = sourceKey) }
+        SearchPage(items, xml?.movie?.pagecount ?: 0)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        emptyList()
+        SearchPage(emptyList(), 0)
     }
 
-    private fun publishResult(task: SearchTask, items: List<VodItem>) {
+    private fun publishResult(task: SearchTask, items: List<VodItem>, pageCount: Int) {
         synchronized(resultOrder) {
             resultOrder[task.sourceKey] = orderCounter.getAndIncrement()
         }
         _state.update { st ->
             val results = st.results.toMutableMap()
-            results[task.sourceKey] = SourceSearchEntry(task.sourceKey, task.sourceName, loading = false, items = items)
+            results[task.sourceKey] = SourceSearchEntry(
+                task.sourceKey, task.sourceName, loading = false, items = items,
+                page = 1, pageCount = pageCount,
+            )
             val tabs = st.tabs.toMutableList()
             // 先返回且有结果的站源先追加，「全部」始终第一位
             if (items.isNotEmpty() && tabs.none { it.first == task.sourceKey }) {
@@ -370,6 +387,59 @@ class SearchViewModel : ViewModel() {
                 .sortedBy { entry -> synchronized(resultOrder) { resultOrder[entry.key] ?: Int.MAX_VALUE } }
                 .flatMap { it.value.items }
             st.copy(results = results, tabs = tabs, aggregated = aggregated)
+        }
+    }
+
+    /** 单站源搜索翻页：滚到底时界面调，只对当前关键词/当前轮次有效。 */
+    private val loadingMoreKeys = Collections.synchronizedSet(HashSet<String>())
+
+    fun loadMore(sourceKey: String) {
+        val st = _state.value
+        val entry = st.results[sourceKey] ?: return
+        if (entry.loading || entry.loadingMore || !entry.hasMore) return
+        if (!loadingMoreKeys.add(sourceKey)) return
+        val word = st.keyword
+        val token = currentToken
+        val nextPage = entry.page + 1
+        _state.update { s ->
+            val e = s.results[sourceKey] ?: return@update s
+            s.copy(results = s.results + (sourceKey to e.copy(loadingMore = true)))
+        }
+        viewModelScope.launch {
+            try {
+                // 翻页多半在整轮搜索结束后触发，搜索专用池已关，用 IO 池
+                val page = fetchSourceItems(sourceKey, word, token, nextPage, Dispatchers.IO)
+                if (token != currentToken || _state.value.keyword != word) return@launch
+                _state.update { s ->
+                    val e = s.results[sourceKey] ?: return@update s
+                    val merged = mergeSearchPage(e.items, page.items)
+                    // 探页拿到空页或整页重复：判定到底，不再探
+                    val exhausted = merged.size == e.items.size
+                    val updated = e.copy(
+                        items = merged,
+                        page = if (exhausted) e.page else nextPage,
+                        pageCount = when {
+                            exhausted -> e.page
+                            page.pageCount > 0 -> page.pageCount
+                            else -> e.pageCount
+                        },
+                        loadingMore = false,
+                    )
+                    val results = s.results + (sourceKey to updated)
+                    val aggregated = results.entries
+                        .filter { it.value.items.isNotEmpty() }
+                        .sortedBy { en -> synchronized(resultOrder) { resultOrder[en.key] ?: Int.MAX_VALUE } }
+                        .flatMap { it.value.items }
+                    s.copy(results = results, aggregated = aggregated)
+                }
+            } finally {
+                loadingMoreKeys.remove(sourceKey)
+                _state.update { s ->
+                    val e = s.results[sourceKey] ?: return@update s
+                    if (!e.loadingMore) s
+                    else s.copy(results = s.results + (sourceKey to e.copy(loadingMore = false)))
+                }
+            }
         }
     }
 
@@ -407,7 +477,7 @@ class SearchViewModel : ViewModel() {
                             cancelSourceNetwork(task.sourceKey)
                             runningJobs.remove(task.sourceKey)?.cancel()
                             startedTasks.remove(task)
-                            publishResult(task, emptyList())
+                            publishResult(task, emptyList(), 0)
                             startNextTask(task.token)
                             finishIfDone(task.token)
                         }
@@ -554,6 +624,14 @@ class SearchViewModel : ViewModel() {
 
     companion object {
         const val ALL_SOURCE = "__all__"
+
+        /** 翻页合并：按 id 去重保序，整页重复时返回原表（上层据此判到底） */
+        internal fun mergeSearchPage(existing: List<VodItem>, next: List<VodItem>): List<VodItem> {
+            if (next.isEmpty()) return existing
+            val seen = existing.mapTo(HashSet()) { it.id }
+            val fresh = next.filter { seen.add(it.id) }
+            return if (fresh.isEmpty()) existing else existing + fresh
+        }
         // 并发搜索调度阈值
         private const val SEARCH_BATCH_SIZE = 6
         private const val SEARCH_ADVANCE_MILLIS = 3_000L

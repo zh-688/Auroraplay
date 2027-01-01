@@ -297,8 +297,12 @@ def liveContent(ru,url):
     result = ru.liveContent(url)
     return result
 
-def searchContent(ru,key,quick):
-    result = ru.searchContent(key,quick)
+def searchContent(ru,key,quick,pg="1"):
+    try:
+        result = ru.searchContent(key,quick,pg)
+    except TypeError:
+        # 老源只写了 (key, quick) 两参：退回两参调用，翻页拿不到但不报错
+        result = ru.searchContent(key,quick)
     formatJo = json.dumps(result,ensure_ascii=False)
     return formatJo
 

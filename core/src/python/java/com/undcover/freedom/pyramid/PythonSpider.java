@@ -282,8 +282,13 @@ public class PythonSpider extends Spider {
     }
 
     public String searchContent(String key, boolean quick) {
-        PyLog.nw("searchContent" + "-" + name, paramLog(key, quick));
-        PyObject po = app.callAttr("searchContent", pySpider, key, quick);
+        return searchContent(key, quick, "1");
+    }
+
+    @Override
+    public String searchContent(String key, boolean quick, String pg) {
+        PyLog.nw("searchContent" + "-" + name, paramLog(key, quick, pg));
+        PyObject po = app.callAttr("searchContent", pySpider, key, quick, pg);
         String rsp = po.toString();
         PyLog.nw("searchContent" + "-" + name, rsp);
         return rsp;

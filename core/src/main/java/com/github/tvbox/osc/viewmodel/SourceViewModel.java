@@ -1482,14 +1482,20 @@ public class SourceViewModel {
     /** urgent=true 是用户正等着的详情回退快搜，提级 NORMAL，不排在整轮搜索后面。 */
     public CompletableFuture<AbsXml> getDetailFallbackSearch(String sourceKey, String wd,
                                                              String searchToken, boolean urgent) {
+        return getDetailFallbackSearch(sourceKey, wd, searchToken, urgent, 1);
+    }
+
+    /** pg 为搜索页码（1 起）：爬虫走三参 searchContent，T0/T1/T4 带 pg 参数。 */
+    public CompletableFuture<AbsXml> getDetailFallbackSearch(String sourceKey, String wd,
+                                                             String searchToken, boolean urgent, int pg) {
         RequestFuture<AbsXml> request = new RequestFuture<>();
         getSearch(sourceKey, wd, searchToken, request, "detail_fallback_search",
-                urgent ? PRIORITY_NORMAL : PRIORITY_LOW);
+                urgent ? PRIORITY_NORMAL : PRIORITY_LOW, Math.max(1, pg));
         return request;
     }
 
     private void getSearch(String sourceKey, String wd, String searchToken,
-                           RequestFuture<AbsXml> request, String requestTag, int priority) {
+                           RequestFuture<AbsXml> request, String requestTag, int priority, int pg) {
         final long startedAt = System.currentTimeMillis();
         SourceBean sourceBean = ApiConfig.get().getSource(sourceKey);
         if (sourceBean == null) {
@@ -1509,7 +1515,7 @@ public class SourceViewModel {
                     String previousScope = Spider.beginSearchScope(sourceKey);
                     try {
                         Spider sp = ApiConfig.get().getCSP(sourceBean);
-                        return sp.searchContent(wd, false);
+                        return sp.searchContent(wd, false, String.valueOf(pg));
                     } finally {
                         Spider.endSearchScope(previousScope);
                     }
@@ -1536,6 +1542,7 @@ public class SourceViewModel {
         } else if (type == 0 || type == 1) {
             OkGoHelper.get(sourceBean.getApi())
                     .params("wd", wd)
+                    .params("pg", String.valueOf(pg))
                     .params(type == 1 ? "ac" : null, type == 1 ? "detail" : null)
                     .tag(requestTag + "|" + sourceKey)
                     .execute(new OkGoHelper.StringCallback() {
@@ -1570,6 +1577,7 @@ public class SourceViewModel {
             OkGoHelper.GetRequest httpRequest = OkGoHelper.get(sourceBean.getApi())
                     .tag(requestTag + "|" + sourceKey)
                     .params("wd", searchWd)
+                    .params("pg", String.valueOf(pg))
                     .params("ac" ,"detail")
                     .params("quick" ,"false");
             // 当 extend 不为空且非空字符串时添加参数

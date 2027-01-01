@@ -174,10 +174,11 @@ internal class SourceGateway {
         token: String,
         urgent: Boolean = false,
         dispatcher: CoroutineDispatcher = Dispatchers.IO,
+        page: Int = 1,
     ): AbsXml? {
         val requestSource = SourceViewModel()
         return runRequest(SearchTimeoutMs, dispatcher) {
-            requestSource.getDetailFallbackSearch(sourceKey, word, token, urgent)
+            requestSource.getDetailFallbackSearch(sourceKey, word, token, urgent, page)
         }
     }
 

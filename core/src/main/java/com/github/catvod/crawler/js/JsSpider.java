@@ -179,6 +179,30 @@ public class JsSpider extends Spider {
         }
     }
 
+    /** JS 返回对象而非 JSON 字符串时自动 stringify，老源两种写法都认。 */
+    private String callString(String func, Object... args) {
+        Object result = call(func, args);
+        if (result == null) return null;
+        if (result instanceof String) return (String) result;
+        if (result instanceof JSObject) {
+            try {
+                return submit(() -> ((JSObject) result).stringify()).get();
+            } catch (Exception e) {
+                return null;
+            }
+        }
+        return result.toString();
+    }
+
+    /** JS 返回 1/"true" 等非布尔时也认，不因类型强转失败误判 false。 */
+    private boolean callBoolean(String func, Object... args) {
+        Object result = call(func, args);
+        if (result instanceof Boolean) return (Boolean) result;
+        if (result instanceof Number) return ((Number) result).doubleValue() != 0;
+        if (result instanceof String) return "true".equalsIgnoreCase(((String) result).trim());
+        return false;
+    }
+
     /** 源脚本是否加载成功 */
     public boolean isLoaded() {
         return loaded && jsObject != null;
@@ -206,7 +230,7 @@ public class JsSpider extends Spider {
     @Override
     public String homeContent(boolean filter) {
         try {
-            return (String) call("home", filter);
+            return callString("home", filter);
         }catch (Exception e){
            return null;
         }
@@ -215,7 +239,7 @@ public class JsSpider extends Spider {
     @Override
     public String homeVideoContent() {
         try {
-            return (String) call("homeVod");
+            return callString("homeVod");
         }catch (Exception e){
             return null;
         }
@@ -225,7 +249,7 @@ public class JsSpider extends Spider {
     public String categoryContent(String tid, String pg, boolean filter, HashMap<String, String> extend)  {
         try {
             JSObject obj = submit(() -> new JSUtils<String>().toObj(ctx, extend)).get();
-            String result = (String) call("category", tid, pg, filter, obj);
+            String result = callString("category", tid, pg, filter, obj);
             return Json.categoryPage(result, pg);
         }catch (Exception e){
             return null;
@@ -235,7 +259,8 @@ public class JsSpider extends Spider {
     @Override
     public String detailContent(List<String> ids)  {
         try {
-            return (String) call("detail", ids.get(0));
+            if (ids == null || ids.isEmpty()) return null;
+            return callString("detail", ids.get(0));
         }catch (Exception e){
             return null;
         }
@@ -243,8 +268,17 @@ public class JsSpider extends Spider {
 
     @Override
     public String searchContent(String key, boolean quick)  {
+        return searchContent(key, quick, "1");
+    }
+
+    @Override
+    public String searchContent(String key, boolean quick, String pg)  {
         try {
-            return (String) call("search", key, quick);
+            // 页码作为第三参传给 JS：老源 search(key, quick) 忽略多余参数，
+            // 新源 search(key, quick, pg) 才能翻页。结果同样过 categoryPage
+            // 归一：pagecount 回显当前页且无 total/limit 时摘掉，上层探下一页。
+            String result = callString("search", key, quick, pg);
+            return Json.categoryPage(result, pg);
         }catch (Exception e){
             return null;
         }
@@ -255,7 +289,7 @@ public class JsSpider extends Spider {
     public String playerContent(String flag, String id, List<String> vipFlags) {
         try {
             JSArray array = submit(() -> new JSUtils<String>().toArray(ctx, vipFlags)).get();
-            return (String) call("play", flag, id, array);
+            return callString("play", flag, id, array);
         }catch (Exception e){
             return null;
         }
@@ -264,7 +298,7 @@ public class JsSpider extends Spider {
     @Override
     public boolean manualVideoCheck()  {
         try {
-            return (Boolean) call("sniffer");
+            return callBoolean("sniffer");
         }catch (Exception e){
             return false;
         }
@@ -273,7 +307,7 @@ public class JsSpider extends Spider {
     @Override
     public boolean isVideoFormat(String url) {
         try {
-            return (Boolean) call("isVideo", url);
+            return callBoolean("isVideo", url);
         }catch (Exception e){
             return false;
         }
@@ -293,7 +327,7 @@ public class JsSpider extends Spider {
     @Override
     public String action(String action) {
         try {
-            return (String) call("action", action);
+            return callString("action", action);
         } catch (Exception e) {
             return null;
         }
