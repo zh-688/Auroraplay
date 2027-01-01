@@ -1010,7 +1010,7 @@ private fun CustomSourcesManagerPage(
                     .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SettingsChip("全部 ${records.size}", effectiveFilter == null) { filter = null }
+                SettingsChip("全部 ${records.size}", effectiveFilter == null, onClick = { filter = null })
                 listOf(
                     LocalScriptSourceStore.Category.PY to "PY",
                     LocalScriptSourceStore.Category.JS to "JS",
@@ -1018,7 +1018,7 @@ private fun CustomSourcesManagerPage(
                 ).forEach { (category, label) ->
                     val count = counts[category] ?: 0
                     if (count > 0) {
-                        SettingsChip("$label $count", effectiveFilter == category) { filter = category }
+                        SettingsChip("$label $count", effectiveFilter == category, onClick = { filter = category })
                     }
                 }
             }
