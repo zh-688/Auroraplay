@@ -111,7 +111,7 @@ object OnlineSubtitles {
         var text = value.replace(Regex("<[^>]+>"), " ")
         text = text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
             .replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ")
-        text = Regex("&#(\d+);").replace(text) { m ->
+        text = Regex("&#(\\d+);").replace(text) { m ->
             m.groupValues[1].toIntOrNull()?.toChar()?.toString() ?: m.value
         }
         return text.replace(Regex("\\s+"), " ").trim()
