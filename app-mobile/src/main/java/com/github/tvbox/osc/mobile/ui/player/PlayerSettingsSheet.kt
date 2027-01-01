@@ -29,13 +29,11 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -76,24 +74,9 @@ internal fun PlayerSettingsPanel(
     // visible=false 是关闭动画期间，此时不拦截，返回键照常退出详情。
     BackHandler(enabled = visible && backEnabled && page != SettingsPage.Root) { page = SettingsPage.Root }
 
-    // 子页下钻：面板原地淡入淡出，不做位移。整页横滑（pageForward）会把
-    // 整个面板向左推、新面板再从右推入，在播放器上看着怪；与面板互换同规范。
-    AnimatedContent(
-        targetState = page,
-        transitionSpec = {
-            // 播放器面板内下钻归弹窗类：弹窗动画关时直接切换
-            if (AppMotion.dialogOff) {
-                androidx.compose.animation.ContentTransform(
-                    androidx.compose.animation.EnterTransition.None,
-                    androidx.compose.animation.ExitTransition.None,
-                )
-            } else {
-                AppMotion.softFade()
-            }
-        },
-        label = "settingsDrill",
-    ) { current ->
-        when (current) {
+    // 子页下钻直接切换，不做动画：淡入淡出压在视频上会闪（Aurora 2027-01-01 反馈），
+    // 面板本身的进出动画由宿主负责，这里只换内容。
+    when (page) {
         SettingsPage.Root -> PlayerPanel(
             maxPanelHeight = maxPanelHeight,
             anchorTop = anchorTop,
@@ -316,7 +299,6 @@ internal fun PlayerSettingsPanel(
             )
         }
 
-    }
     }
 }
 

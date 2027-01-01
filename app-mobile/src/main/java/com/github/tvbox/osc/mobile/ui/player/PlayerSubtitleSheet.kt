@@ -331,8 +331,8 @@ internal class SubtitleOpGuard {
 }
 
 /** 在线字幕总超时：网络请求不可中断，超时只是不再等它，结果丢弃 */
-internal const val ONLINE_SUBTITLE_SEARCH_TIMEOUT_MS = 90_000L
-internal const val ONLINE_SUBTITLE_ADD_TIMEOUT_MS = 120_000L
+internal const val ONLINE_SUBTITLE_SEARCH_TIMEOUT_MS = 35_000L
+internal const val ONLINE_SUBTITLE_ADD_TIMEOUT_MS = 60_000L
 
 /** 在线字幕搜索状态：上提到面板层，搜索区与悬浮「添加」钮共用 */
 internal class OnlineSubtitleState {
