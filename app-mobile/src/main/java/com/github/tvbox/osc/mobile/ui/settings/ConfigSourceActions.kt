@@ -100,14 +100,15 @@ fun LocalConfigReadMode(
 fun ConfigSourceActions(
     onPaste: () -> Unit,
     onLocal: () -> Unit,
+    showLocal: Boolean = true,
     modifier: Modifier = Modifier,
     pasteEnabled: Boolean = true,
     localEnabled: Boolean = true,
 ) {
-    val actions = listOf(
-        ConfigSourceAction(Icons.Rounded.ContentPaste, "粘贴链接", pasteEnabled, onPaste),
-        ConfigSourceAction(Icons.Rounded.FolderOpen, "本地配置", localEnabled, onLocal),
-    )
+    val actions = buildList {
+        add(ConfigSourceAction(Icons.Rounded.ContentPaste, "粘贴链接", pasteEnabled, onPaste))
+        if (showLocal) add(ConfigSourceAction(Icons.Rounded.FolderOpen, "本地配置", localEnabled, onLocal))
+    }
     val textStyle = MaterialTheme.typography.labelLarge.copy(
         fontSize = AppType.BodySmall,
         lineHeight = 18.sp,
@@ -129,7 +130,7 @@ fun ConfigSourceActions(
         if (useColumns) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 actions.forEach { action ->
-                    ConfigSourceActionButton(action, textStyle, stacked = true, modifier = Modifier.weight(1f))
+                    ConfigSourceActionButton(action, textStyle, stacked = actions.size > 1, modifier = Modifier.weight(1f))
                 }
             }
         } else {

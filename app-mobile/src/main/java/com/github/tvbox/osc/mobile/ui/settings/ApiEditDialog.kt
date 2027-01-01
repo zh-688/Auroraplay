@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.github.tvbox.osc.mobile.PyOnly
 import com.github.tvbox.osc.mobile.data.ApiLine
 import com.github.tvbox.osc.mobile.ui.adaptive.adaptivePage
 import kotlinx.coroutines.launch
@@ -79,7 +80,7 @@ fun ApiEditPage(
 
     fun submit() {
         nameError = if (name.isBlank()) "给这条线路起个名字，方便在列表里认出来" else null
-        urlError = if (url.isBlank()) "填写接口链接，或者选择一个本地配置文件" else null
+        urlError = if (url.isBlank()) (if (PyOnly) "填写接口链接" else "填写接口链接，或者选择一个本地配置文件") else null
         if (nameError == null && urlError == null) {
             onConfirm(name.trim(), url.trim())
             localConfig.onSaved(url.trim())
@@ -103,7 +104,7 @@ fun ApiEditPage(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                "支持 TVBox 配置链接和本地配置包",
+                if (PyOnly) "支持 TVBox 配置链接（py 站源）" else "支持 TVBox 配置链接和本地配置包",
                 fontSize = AppType.BodySmall,
                 color = scheme.onSurfaceVariant,
             )
@@ -121,7 +122,7 @@ fun ApiEditPage(
                     label = "接口链接",
                     value = url,
                     onValueChange = { url = it; urlError = null },
-                    placeholder = "https://… 或本地路径",
+                    placeholder = if (PyOnly) "https://…" else "https://… 或本地路径",
                     error = urlError,
                     required = true,
                     singleLine = false,
@@ -133,13 +134,14 @@ fun ApiEditPage(
                         }
                     }),
                 )
-                LocalConfigReadMode(
+                if (!PyOnly) LocalConfigReadMode(
                     mode = localConfig.mode,
                     onModeChange = localConfig.onModeChange,
                     enabled = !localConfig.busy,
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 ConfigSourceActions(
+                    showLocal = !PyOnly,
                     modifier = Modifier.padding(top = 8.dp),
                     localEnabled = !localConfig.busy,
                     onPaste = {
@@ -156,7 +158,10 @@ fun ApiEditPage(
                     onLocal = localConfig.choose,
                 )
             }
-            SettingsFormHint(
+            if (PyOnly) SettingsFormHint(
+                "极光只保留 py 站源：接口里 jar/js 站点不会显示，本地配置包请用拾光添加。",
+                tags = listOf("JSON", "py"),
+            ) else SettingsFormHint(
                 "“本地配置”按上方方式读取所选文件。导入副本时如需 jar、py 等配套资源，会提示选择完整文件夹。" +
                     "两种读取方式都支持长按首页左上角强制刷新。",
                 tags = listOf("JSON", "clan://", "本地"),

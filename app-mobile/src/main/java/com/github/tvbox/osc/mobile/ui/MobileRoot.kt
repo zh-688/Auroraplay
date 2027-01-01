@@ -390,7 +390,7 @@ fun MobileRoot() {
             // 没权限时先暂存这批 Uri 并弹窗引导，授权回来自动继续导入，
             // 不再静默失败只报「未找到可导入文件」。
             withStoragePermission(
-                message = "导入的 py/js 站源会写入共享存储的 Shiguang/sources 目录，需要先开启「所有文件访问」权限。开启后会自动继续导入刚才的文件。",
+                message = "导入的 ${if (com.github.tvbox.osc.mobile.PyOnly) "py" else "py/js"} 站源会写入共享存储的 Shiguang/sources 目录，需要先开启「所有文件访问」权限。开启后会自动继续导入刚才的文件。",
                 deniedMessage = "未开启所有文件访问权限，未导入站源",
             ) {
                 apiVm.importLocalScripts(host, uris) { count ->
@@ -400,7 +400,7 @@ fun MobileRoot() {
                         when {
                             count > 0 -> "已快速添加 $count 个自定义站源"
                             !LocalConfig.hasStoragePermission() -> "未开启所有文件访问权限，未导入站源"
-                            else -> "未找到可导入的 .py/.js 文件"
+                            else -> if (com.github.tvbox.osc.mobile.PyOnly) "未找到可导入的 .py 文件" else "未找到可导入的 .py/.js 文件"
                         },
                     )
                 }

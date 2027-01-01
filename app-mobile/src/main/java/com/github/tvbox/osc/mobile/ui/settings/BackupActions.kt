@@ -327,7 +327,7 @@ fun rememberBackupActions(): BackupActions {
                     }
                     if (needsStoragePermission) {
                         SettingsFormHint(
-                            "备份含本地 py/js 站源，需要先开启「所有文件访问」权限才能写回 Shiguang/sources。点「去授权并恢复」开启后会自动继续。",
+                            "备份含本地 ${if (com.github.tvbox.osc.mobile.PyOnly) "py" else "py/js"} 站源，需要先开启「所有文件访问」权限才能写回 Shiguang/sources。点「去授权并恢复」开启后会自动继续。",
                             icon = Icons.Rounded.ErrorOutline,
                             tags = listOf("需要授权"),
                         )
@@ -401,7 +401,7 @@ fun rememberBackupActions(): BackupActions {
         icon = Icons.Rounded.Backup,
         iconColor = SettingsTint.Blue,
         title = "需要文件访问权限",
-        subtitle = "本地 py/js 站源在共享存储目录",
+        subtitle = if (com.github.tvbox.osc.mobile.PyOnly) "本地 py 站源在共享存储目录" else "本地 py/js 站源在共享存储目录",
         confirmText = "去授权并导出",
         onConfirm = {
             pendingAfterGrant.value = { launchExportPicker() }
@@ -414,7 +414,7 @@ fun rememberBackupActions(): BackupActions {
         },
     ) {
             SettingsFormHint(
-                "本地 py/js 站源在 Shiguang/sources，需要先开启「所有文件访问」权限才能把它们一起备份。" +
+                "本地 ${if (com.github.tvbox.osc.mobile.PyOnly) "py" else "py/js"} 站源在 Shiguang/sources，需要先开启「所有文件访问」权限才能把它们一起备份。" +
                     "点「去授权并导出」开启后会自动打开保存位置选择；不授权直接导出会失败或漏掉站源。",
                 icon = Icons.Rounded.ErrorOutline,
                 tags = listOf("需要授权"),

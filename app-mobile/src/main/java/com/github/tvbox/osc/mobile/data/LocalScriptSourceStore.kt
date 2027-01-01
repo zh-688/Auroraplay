@@ -9,6 +9,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.github.tvbox.osc.mobile.PyOnly
 import com.github.tvbox.osc.mobile.ui.local.LocalConfig
 import com.github.tvbox.osc.util.LocalConfigSources
 import com.github.tvbox.osc.util.MD5
@@ -329,6 +330,7 @@ object LocalScriptSourceStore {
         for (source in sources) {
             val input = runCatching { describe(source) }.getOrNull() ?: continue
             val ext = extension(input.name) ?: continue
+            if (PyOnly && ext == "js") continue
             val sourceId = digest(input.identity)
             val known = merged.firstOrNull { it.sourceId == sourceId }
             val record = runCatching {
@@ -426,6 +428,7 @@ object LocalScriptSourceStore {
         val display = pickedScriptName(context, uri)?.takeIf { it.isNotBlank() }
             ?: return ReplaceResult(ReplaceStatus.INVALID_FILE)
         val ext = extension(display) ?: return ReplaceResult(ReplaceStatus.INVALID_FILE)
+        if (PyOnly && ext == "js") return ReplaceResult(ReplaceStatus.INVALID_FILE)
         val identity = scriptIdentity(uri) ?: return ReplaceResult(ReplaceStatus.INVALID_FILE)
         val sourceId = digest(identity)
         val current = records()

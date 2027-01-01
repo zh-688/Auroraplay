@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.PyOnly
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppStroke
@@ -218,7 +219,7 @@ fun ApiConfigScreen(
         ) { result ->
             if (!result.readable && showFeedback) {
                 storagePrompt = StoragePermissionPrompt(
-                    message = "开启文件访问权限后，应用可直接扫描 ${LocalScriptSourceStore.managedDirectory().absolutePath} 中新增或删除的 .py/.js 站源。",
+                    message = "开启文件访问权限后，应用可直接扫描 ${LocalScriptSourceStore.managedDirectory().absolutePath} 中新增或删除的 ${if (PyOnly) ".py" else ".py/.js"} 站源。",
                     deniedMessage = "未开启文件访问权限，无法扫描本地脚本目录",
                     onGranted = { syncLocalScripts(onDone = onDone) },
                 )
@@ -275,7 +276,7 @@ fun ApiConfigScreen(
                 when {
                     count > 0 -> "已批量导入 $count 个自定义站源"
                     !LocalConfig.hasStoragePermission() -> "未开启所有文件访问权限，未导入站源"
-                    else -> "未找到可导入的 .py/.js 文件"
+                    else -> if (PyOnly) "未找到可导入的 .py 文件" else "未找到可导入的 .py/.js 文件"
                 },
             )
         }
@@ -301,16 +302,16 @@ fun ApiConfigScreen(
     // 编辑接口是独立页面：打开时整页替换列表（壁纸透底，不叠在列表上）
     if (!customSourcesOnly && !showEdit) Column(Modifier.fillMaxSize().adaptivePage()) {
         SettingsTopBar(title = "接口配置", onBack = onBack) {
-            SettingsTopIcon(Icons.Rounded.Refresh, "刷新本地 py/js 站源") { syncLocalScripts(force = true) }
+            SettingsTopIcon(Icons.Rounded.Refresh, if (PyOnly) "刷新本地 py 站源" else "刷新本地 py/js 站源") { syncLocalScripts(force = true) }
             SettingsTopIcon(Icons.Rounded.Link, "添加自定义站源") {
                 withStoragePermission(
                     message = "自定义站源保存在共享存储的 Shiguang/sources 目录，添加站源要重写其中的 sources.json，需要先开启「所有文件访问」权限。开启后会自动打开添加窗口。",
                     deniedMessage = "未开启所有文件访问权限，未添加站源",
                 ) { showCustomSourceDialog = true }
             }
-            SettingsTopIcon(Icons.Rounded.FolderOpen, "批量导入 py/js 站源") {
+            SettingsTopIcon(Icons.Rounded.FolderOpen, if (PyOnly) "批量导入 py 站源" else "批量导入 py/js 站源") {
                 withStoragePermission(
-                    message = "导入的 py/js 站源会写入共享存储的 Shiguang/sources 目录，需要先开启「所有文件访问」权限。开启后会自动打开文件选择。",
+                    message = "导入的 ${if (PyOnly) "py" else "py/js"} 站源会写入共享存储的 Shiguang/sources 目录，需要先开启「所有文件访问」权限。开启后会自动打开文件选择。",
                     deniedMessage = "未开启所有文件访问权限，未导入站源",
                 ) { pickLocalScripts() }
             }
@@ -324,7 +325,7 @@ fun ApiConfigScreen(
             SettingsEmpty(
                 icon = Icons.Outlined.Api,
                 title = "暂无接口配置",
-                detail = "支持 T4 接口链接和本地 py/js 站源",
+                detail = if (PyOnly) "支持 T4 接口链接和本地 py 站源" else "支持 T4 接口链接和本地 py/js 站源",
                 action = "添加接口",
                 onAction = {
                     editing = null
@@ -850,7 +851,7 @@ private fun ApiConfigCard(
                 Spacer(Modifier.height(3.dp))
                 Text(
                     text = when {
-                        aggregate -> "本地 py/js 与自定义站源"
+                        aggregate -> if (PyOnly) "本地 py 与自定义站源" else "本地 py/js 与自定义站源"
                         line.isUnsupported -> "已不支持的接口 · " + line.url
                         else -> line.url
                     },
@@ -904,7 +905,7 @@ private fun formatScriptSyncMessage(result: LocalScriptSourceStore.SyncResult): 
     result.removed > 0 && result.total == 0 -> "已移除 ${result.removed} 个本地脚本，目录已清空"
     result.removed > 0 -> "已移除 ${result.removed} 个已删除的本地脚本"
     result.total > 0 -> "已刷新本地脚本目录（共 ${result.total} 个站源）"
-    else -> "Shiguang/sources 目录中暂无 .py/.js 文件"
+    else -> if (PyOnly) "Shiguang/sources 目录中暂无 .py 文件" else "Shiguang/sources 目录中暂无 .py/.js 文件"
 }
 
 @Composable
@@ -952,7 +953,7 @@ private fun CustomSourcesManagerPage(
             }
         }
         Text(
-            "目录：${LocalScriptSourceStore.managedDirectory().absolutePath}（按住右侧手柄拖动排序，放入或删除 .py/.js 后点右上角刷新）",
+            "目录：${LocalScriptSourceStore.managedDirectory().absolutePath}（按住右侧手柄拖动排序，放入或删除 ${if (PyOnly) ".py" else ".py/.js"} 后点右上角刷新）",
             fontSize = AppType.BodySmall,
             lineHeight = 17.sp,
             color = scheme.onSurfaceVariant,
@@ -1039,7 +1040,7 @@ private fun CustomSourcesManagerPage(
                                 )
                                 LocalScriptSourceStore.ReplaceStatus.INVALID_FILE -> AppToast.show(
                                     context,
-                                    "所选文件不是可读取的 .py/.js 脚本，未保存",
+                                    if (PyOnly) "所选文件不是可读取的 .py 脚本，未保存" else "所选文件不是可读取的 .py/.js 脚本，未保存",
                                 )
                                 LocalScriptSourceStore.ReplaceStatus.NO_PERMISSION -> AppToast.show(
                                     context,
@@ -1222,8 +1223,8 @@ private fun CustomSourceEditDialog(
             val pickedName = LocalScriptSourceStore.pickedScriptName(context, uri)
             val conflictName = LocalScriptSourceStore.replacementConflictName(context, record.id, uri)
             when {
-                pickedName.isNullOrBlank() || !LocalScriptSourceStore.isScriptFileName(pickedName) ->
-                    AppToast.show(context, "请选择 .py 或 .js 脚本文件")
+                pickedName.isNullOrBlank() || !LocalScriptSourceStore.isScriptFileName(pickedName) || (PyOnly && pickedName.endsWith(".js", ignoreCase = true)) ->
+                    AppToast.show(context, if (PyOnly) "极光只支持 .py 脚本文件" else "请选择 .py 或 .js 脚本文件")
                 conflictName != null ->
                     AppToast.show(context, "所选文件已是站源「$conflictName」在用的文件，未更换")
                 else -> {
