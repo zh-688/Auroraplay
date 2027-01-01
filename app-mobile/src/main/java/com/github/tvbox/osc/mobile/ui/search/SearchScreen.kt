@@ -667,10 +667,10 @@ private fun ResultsContent(
     val isAll = key == SearchViewModel.ALL_SOURCE
     val items = if (isAll) state.aggregated else state.entryOf(key)?.items.orEmpty()
     val loading = !isAll && state.entryOf(key)?.loading == true
-    val loadingMore = !isAll && state.entryOf(key)?.loadingMore == true
-    // 单站源页签滚近底部自动翻下一页；「全部」聚合不翻（各源页码不齐）
+    val loadingMore = if (isAll) state.results.values.any { it.loadingMore } else state.entryOf(key)?.loadingMore == true
+    // 滚近底部自动翻下一页；「全部」给每个还能翻的源各翻一页，单站源只翻自己
     val itemCount by rememberUpdatedState(items.size)
-    val loadMoreKey by rememberUpdatedState(if (isAll) null else key)
+    val loadMoreKey by rememberUpdatedState(key)
     // 稳定 key：聚合结果陆续到达/插入时，已显示卡片不按下标错位重载封面
     val itemKeys = remember(items) {
         val seen = HashMap<String, Int>()
@@ -718,8 +718,10 @@ private fun ResultsContent(
                 snapshotFlow { resultListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
                     .distinctUntilChanged()
                     .collect { last ->
-                        val k = loadMoreKey
-                        if (k != null && last >= 0 && last >= itemCount - 6) vm.loadMore(k)
+                        if (last >= 0 && last >= itemCount - 6) {
+                            if (loadMoreKey == SearchViewModel.ALL_SOURCE) vm.loadMoreAll()
+                            else vm.loadMore(loadMoreKey)
+                        }
                     }
             }
             LazyColumn(
@@ -753,8 +755,10 @@ private fun ResultsContent(
                 snapshotFlow { resultGridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
                     .distinctUntilChanged()
                     .collect { last ->
-                        val k = loadMoreKey
-                        if (k != null && last >= 0 && last >= itemCount - 6) vm.loadMore(k)
+                        if (last >= 0 && last >= itemCount - 6) {
+                            if (loadMoreKey == SearchViewModel.ALL_SOURCE) vm.loadMoreAll()
+                            else vm.loadMore(loadMoreKey)
+                        }
                     }
             }
             LazyVerticalGrid(

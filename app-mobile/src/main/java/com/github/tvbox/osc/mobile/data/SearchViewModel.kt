@@ -402,6 +402,13 @@ class SearchViewModel : ViewModel() {
     /** 单站源搜索翻页：滚到底时界面调，只对当前关键词/当前轮次有效。 */
     private val loadingMoreKeys = Collections.synchronizedSet(HashSet<String>())
 
+    /** 「全部」页签滚到底：给每个还能翻的站源各翻一页（默认就停在全部，不翻等于没这功能）。 */
+    fun loadMoreAll() {
+        _state.value.results.values
+            .filter { !it.loading && !it.loadingMore && it.hasMore }
+            .forEach { loadMore(it.key) }
+    }
+
     fun loadMore(sourceKey: String) {
         val st = _state.value
         val entry = st.results[sourceKey] ?: return
