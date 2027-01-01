@@ -37,10 +37,11 @@ android {
         main {
             java.srcDirs += 'src/media3/java'
             java.srcDirs += 'src/python/java'
+            // JarLoader/JsLoader 真身在 src/full、空壳在 src/pyonly，二选一挂载。
+            // 不能用 java.exclude 排除真身：exclude 对所有 srcDirs 生效，
+            // 同相对路径的空壳会被一起排除，py-only 编译找不到这两个类。
+            java.srcDirs += pyOnly ? 'src/pyonly/java' : 'src/full/java'
             if (pyOnly) {
-                java.srcDirs += 'src/pyonly/java'
-                java.exclude 'com/github/catvod/crawler/JarLoader.java'
-                java.exclude 'com/github/catvod/crawler/JsLoader.java'
                 java.exclude 'com/github/catvod/crawler/ProtectedInitJar.java'
                 // js 宿主整套排除，唯 Trans（简繁转换，弹幕搜索在用）保留
                 java.exclude 'com/github/catvod/crawler/js/Async.java'
