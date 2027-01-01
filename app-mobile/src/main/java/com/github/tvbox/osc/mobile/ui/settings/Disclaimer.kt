@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.AppName
 import com.github.tvbox.osc.util.Prefs
 
 /** 免责声明条款：首启同意页与设置页弹窗共用一份文案 */
@@ -10,7 +11,7 @@ object Disclaimer {
 
     const val TITLE = "免责声明"
 
-    const val LEAD = "拾光仅为本地播放客户端，不提供任何音视频内容。"
+    val LEAD: String get() = "${AppName}仅为本地播放客户端，不提供任何音视频内容。"
 
     val clauses: List<Pair<String, String>> = listOf(
         "不提供内容" to "本应用是播放器与数据解析工具，不制作、不托管、不索引、不推荐、不分发任何音视频内容；安装包内不包含影视资源、内容源地址或未经授权的组件。",

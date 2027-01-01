@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.tvbox.osc.api.ApiConfig
+import com.github.tvbox.osc.mobile.AppName
 import com.github.tvbox.osc.util.PrefsConfig
 import com.github.tvbox.osc.util.HistoryHelper
 import com.github.tvbox.osc.util.Prefs
@@ -54,8 +55,8 @@ class ApiConfigViewModel : ViewModel() {
     companion object {
         private val activationMutex = Mutex()
         private val activationGate = ActivationGate()
-        const val ALL_FILES_ACCESS_MESSAGE =
-            "这个本地接口需要开启「所有文件访问」权限才能读取：系统设置 → 应用 → 拾光 → 权限 → 所有文件访问，开启后重新点选"
+        val ALL_FILES_ACCESS_MESSAGE =
+            "这个本地接口需要开启「所有文件访问」权限才能读取：系统设置 → 应用 → ${AppName} → 权限 → 所有文件访问，开启后重新点选"
     }
 
     private val _lines = MutableStateFlow<List<ApiLine>>(emptyList())

@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.AppName
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppStroke
@@ -191,7 +192,7 @@ fun LogSettingScreen(onBack: () -> Unit) {
                 AppToast.show(context, "没有可导出的日志")
             } else {
                 try {
-                    context.startActivity(DiagnosticLogger.shareIntent(context, zip, "拾光诊断日志"))
+                    context.startActivity(DiagnosticLogger.shareIntent(context, zip, "${AppName}诊断日志"))
                 } catch (_: ActivityNotFoundException) {
                     AppToast.show(context, "没有找到可以分享的应用")
                 }
@@ -231,7 +232,7 @@ fun LogSettingScreen(onBack: () -> Unit) {
         bottomBar = if (selected != null) {
             {
                 LogDetailActionBar(
-                    onShare = { shareFile(selected!!, "拾光日志 · ${selected!!.getName()}") },
+                    onShare = { shareFile(selected!!, "${AppName}日志 · ${selected!!.getName()}") },
                     onCopy = ::copyDetail,
                     onDelete = { confirmDeleteSelected = true },
                 )

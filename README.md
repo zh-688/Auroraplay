@@ -23,7 +23,7 @@
 ```
 
 py-only 版（同工程只留 py 源，jar/js 宿主不进包；独立包名 `com.zh.auroraplay.pyonly`、
-应用名「拾光 Py」，与完整版共存，共享 `Shiguang/sources` 里的 py 文件）：
+应用名「极光」，与完整版共存，共享 `Shiguang/sources` 里的 py 文件）：
 
 ```powershell
 .\gradlew.bat :app-mobile:assembleRelease -PpyOnly=true -PfastRelease=true

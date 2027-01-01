@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.AppName
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
@@ -102,7 +103,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     fun storageSettingsUnavailable() {
         mutableState.value = BackupUiState.Failed(
             "无法打开权限设置",
-            "请到系统设置 → 应用 → 拾光 → 权限，开启「所有文件访问」后重新恢复",
+            "请到系统设置 → 应用 → ${AppName} → 权限，开启「所有文件访问」后重新恢复",
         )
     }
 
@@ -145,7 +146,7 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
         }
-    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "拾光备份"
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "${AppName}备份"
 }
 
 @Composable
@@ -211,7 +212,7 @@ fun rememberBackupActions(): BackupActions {
     fun launchExportPicker() {
         try {
             val time = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            exportPicker.launch("拾光_$time.shiguangbackup")
+            exportPicker.launch("${AppName}_$time.shiguangbackup")
         } catch (_: ActivityNotFoundException) {
             model.pickerUnavailable()
         }

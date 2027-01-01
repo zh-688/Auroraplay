@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.AppName
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppStroke
@@ -78,7 +79,7 @@ internal fun AboutDialog(
         visible = visible,
         icon = Icons.Rounded.Info,
         iconColor = SettingsTint.Blue,
-        title = "关于拾光",
+        title = "关于$AppName",
         confirmText = "我知道了",
         dismissText = null,
         onConfirm = onDismiss,
@@ -94,7 +95,7 @@ internal fun AboutDialog(
         ) {
             AboutLinkRow(Icons.Rounded.Public, SettingsTint.Teal, "上游官网（Koreplay）", SiteUrl.removePrefix("https://")) { openLink(SiteUrl) }
             SettingsDivider(start = 60.dp)
-            AboutLinkRow(Icons.Rounded.Code, SettingsTint.Indigo, "上游项目（Koreplay）", "拾光基于 Koreplay 修改，AGPL-3.0 开源") { openLink(ProjectUrl) }
+            AboutLinkRow(Icons.Rounded.Code, SettingsTint.Indigo, "上游项目（Koreplay）", "${AppName}基于 Koreplay 修改，AGPL-3.0 开源") { openLink(ProjectUrl) }
         }
 
         // 开源协议
@@ -154,7 +155,7 @@ private fun AboutHero(version: String) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("拾光", fontSize = AppType.Display, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+        Text(AppName, fontSize = AppType.Display, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
         Spacer(Modifier.height(4.dp))
         Text(
             if (version.isBlank()) "开发版" else "版本 $version",

@@ -20,7 +20,7 @@ def fastRelease = (project.findProperty('fastRelease') ?: 'false').toString().to
 
 // py-only 版（-PpyOnly=true）：同工程只留 py 源，jar/js 宿主不进包
 // （core/build.gradle 同开关）。独立包名 com.zh.auroraplay.pyonly 与完整版
-// 共存、数据互不干扰，应用名「拾光 Py」，APK 名 ShiguangPy_版本号.apk；
+// 共存、数据互不干扰，应用名「极光」，APK 名 Jiguang_版本号.apk；
 // 显示版本号计数与完整版分开落盘，互不消耗。不带开关即完整版不变。
 // 日常：.\gradlew.bat :app-mobile:assembleRelease -PpyOnly=true -PfastRelease=true
 def pyOnly = (project.findProperty('pyOnly') ?: 'false').toString().toBoolean()
@@ -142,7 +142,7 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // 外部回调链接 koreplay://（OAuthCallbackActivity）；debug 包用 koreplay-debug，和正式包同时安装不冲突
         manifestPlaceholders = [deepLinkScheme: pyOnly ? 'koreplay-pyonly' : 'koreplay',
-                                appLabel: pyOnly ? '拾光 Py' : '@string/app_name']
+                                appLabel: pyOnly ? '极光' : '@string/app_name']
         buildConfigField 'boolean', 'PY_ONLY', pyOnly.toString()
         // 关于页 Python/Chaquopy 胶囊构建时注入，版本唯一来源是根 build.gradle ext
         buildConfigField 'String', 'PYTHON_VERSION', "\"${rootProject.ext.pythonVersion}\""
@@ -261,7 +261,7 @@ androidComponents {
         def displayVersion = "1.${patchVersion.intdiv(100)}.${patchVersion % 100}"
         // APK 文件名短名+版本号（如 Shiguang_1.0.94.apk），快速包/正式包同口径；
         // debug 带 -debug 后缀，避免与同版本正式包同名覆盖。
-        def fileName = (pyOnly ? "ShiguangPy_${displayVersion}" : "Shiguang_${displayVersion}") + (variant.buildType == 'debug' ? '-debug' : '') + '.apk'
+        def fileName = (pyOnly ? "Jiguang_${displayVersion}" : "Shiguang_${displayVersion}") + (variant.buildType == 'debug' ? '-debug' : '') + '.apk'
         variant.outputs.forEach { output ->
             if (variant.buildType == 'debug') {
                 output.versionCode.set(debugPackageVersionCode)

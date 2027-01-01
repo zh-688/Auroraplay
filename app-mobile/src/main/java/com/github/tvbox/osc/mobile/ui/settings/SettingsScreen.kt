@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import com.github.tvbox.osc.mobile.AppName
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import android.content.Context
@@ -270,7 +271,7 @@ fun SettingsScreen(
                 SearchEntry("存储与缓存", "存储 缓存 首页秒开 快照 详情缓存 清理", "数据与维护", onCacheManage),
                 SearchEntry("日志与诊断", "日志 诊断 崩溃 排查", "数据与维护", onLogSettings),
                 SearchEntry("恢复全部设置默认", "恢复默认 重置", "其他", { showResetAll = true }),
-                SearchEntry("关于拾光", "关于 版本", "其他", onAbout),
+                SearchEntry("关于$AppName", "关于 版本", "其他", onAbout),
                 SearchEntry("免责声明", "免责 使用须知", "其他", { showDisclaimer = true }),
             ).filter { q in it.title || q in it.keywords }
             SettingsGroup("搜索结果") {
@@ -328,7 +329,7 @@ fun SettingsScreen(
             SettingsGroup("其他") {
                 SettingsRow(icon = Icons.Rounded.RestartAlt, iconColor = SettingsTint.Red, title = "恢复全部设置默认",
                     value = "播放 · 字幕 · 弹幕 · 主题 · 缓存 · 日志", onClick = { showResetAll = true })
-                SettingsRow(icon = Icons.Rounded.Info, iconColor = SettingsTint.Blue, title = "关于拾光",
+                SettingsRow(icon = Icons.Rounded.Info, iconColor = SettingsTint.Blue, title = "关于$AppName",
                     value = "v${versionName(context)}", onClick = onAbout)
                 SettingsRow(icon = Icons.Rounded.Gavel, iconColor = SettingsTint.Brown, title = "免责声明",
                     value = "使用须知", onClick = { showDisclaimer = true }, divider = false)

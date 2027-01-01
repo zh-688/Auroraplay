@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.AppName
 import com.github.tvbox.osc.mobile.data.SubtitlePrefs
 
 import com.github.tvbox.osc.mobile.ui.AppToast
@@ -1875,7 +1876,7 @@ class PlayerSession(context: Context) {
             put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
             put(
                 android.provider.MediaStore.Images.Media.RELATIVE_PATH,
-                android.os.Environment.DIRECTORY_PICTURES + "/拾光",
+                android.os.Environment.DIRECTORY_PICTURES + "/$AppName",
             )
         }
         val uri = appContext.contentResolver.insert(

@@ -13,6 +13,7 @@ import com.github.tvbox.osc.cache.VodCollect
 import com.github.tvbox.osc.cache.VodRecord
 import com.github.tvbox.osc.data.AppDataBase
 import com.github.tvbox.osc.data.AppDataManager
+import com.github.tvbox.osc.mobile.AppName
 import com.github.tvbox.osc.mobile.BuildConfig
 import com.github.tvbox.osc.mobile.ui.local.LocalConfigImporter
 import com.github.tvbox.osc.util.LocalConfigSources
@@ -468,15 +469,15 @@ object LocalBackupManager {
             }
         }
         val jsonFile = extracted["backup.json"] ?: throw IOException(
-            if (extracted.containsKey("manifest.json")) OLD_BACKUP_MESSAGE else "不是有效的拾光备份文件")
+            if (extracted.containsKey("manifest.json")) OLD_BACKUP_MESSAGE else "不是有效的${AppName}备份文件")
         val dto = try {
             gson.fromJson(jsonFile.readText(Charsets.UTF_8), BackupDto::class.java)
         } catch (error: Exception) {
             throw IOException("备份内容损坏，无法读取", error)
-        } ?: throw IOException("不是有效的拾光备份文件")
+        } ?: throw IOException("不是有效的${AppName}备份文件")
         if (dto.format == "koreplay.mobile.backup" || dto.version < VERSION) throw IOException(OLD_BACKUP_MESSAGE)
-        if (dto.format != FORMAT) throw IOException("不是有效的拾光备份文件")
-        if (dto.version > VERSION) throw IOException("这份备份由更新版本的拾光生成，请先升级拾光再恢复")
+        if (dto.format != FORMAT) throw IOException("不是有效的${AppName}备份文件")
+        if (dto.version > VERSION) throw IOException("这份备份由更新版本的${AppName}生成，请先升级${AppName}再恢复")
         if (dto.createdAt <= 0) throw IOException("备份时间无效")
         val settings = req(dto.settings); val data = req(dto.data); val files = req(dto.files)
         val records = req(dto.records); val collections = req(dto.collections); val progress = req(dto.progress)
@@ -710,7 +711,7 @@ object LocalBackupManager {
         val external = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull() ?: return
         val underExternal = runCatching { store.scriptsDir.canonicalFile.toPath().startsWith(external.toPath()) }.getOrDefault(false)
         if (underExternal && !Environment.isExternalStorageManager()) {
-            throw IOException("需要先开启「所有文件访问」权限才能备份/恢复本地 py/js 站源：系统设置 → 应用 → 拾光 → 权限 → 所有文件访问，开启后重试")
+            throw IOException("需要先开启「所有文件访问」权限才能备份/恢复本地 py/js 站源：系统设置 → 应用 → ${AppName} → 权限 → 所有文件访问，开启后重试")
         }
     }
 

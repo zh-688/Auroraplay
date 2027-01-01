@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.github.tvbox.osc.mobile.AppName
 import com.github.tvbox.osc.mobile.data.OnlineSubtitles
 import com.github.tvbox.osc.mobile.data.SubtitlePrefs
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
@@ -196,7 +197,7 @@ private fun SubtitlePreview() {
                 )
                 Spacer(Modifier.height(4.dp))
                 PreviewSubtitleText(
-                    "主字幕示例，拾光字幕样式预览",
+                    "主字幕示例，${AppName}字幕样式预览",
                     color = color,
                     fontSize = mainSp,
                     fontWeight = FontWeight.Medium,
