@@ -9,6 +9,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class pyLoader implements IPyLoader {
+    /** 无 py 构建（-PnoPy=true）时本类换成 src/nopy 的空壳，此值为 true。 */
+    public static final boolean NO_PY = false;
     private PythonLoader pythonLoader;
     private final ConcurrentHashMap<String, Spider> spiders;
     private String lastConfig = null; // 记录上次的配置

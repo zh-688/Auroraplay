@@ -44,7 +44,7 @@ import kotlinx.coroutines.runBlocking
  * （备份里没有的也清掉），没勾选的分类恢复时保持不动。
  */
 enum class BackupCategory(val id: String, val label: String, val description: String) {
-    SOURCES("interfaces", "接口与站源", if (com.github.tvbox.osc.mobile.PyOnly) "接口地址、本地 py 站源、站源本地数据" else "接口地址、本地 py/js 站源、本地配置包、站源本地数据"),
+    SOURCES("interfaces", "接口与站源", when { com.github.tvbox.osc.mobile.PyOnly -> "接口地址、本地 py 站源、站源本地数据"; com.github.tvbox.osc.mobile.NoPy -> "接口地址、本地 js 站源、本地配置包、站源本地数据"; else -> "接口地址、本地 py/js 站源、本地配置包、站源本地数据" }),
     SETTINGS("settings", "播放与应用设置", "播放、字幕、弹幕、缓存等设置，含弹幕字体"),
     LIBRARY("library", "历史、收藏与进度", "播放历史、收藏、播放进度、观看时长、搜索历史"),
     APPEARANCE("appearance", "主题、壁纸与导航", "主题与导航方案、壁纸文件、导航图标"),
@@ -711,7 +711,7 @@ object LocalBackupManager {
         val external = runCatching { Environment.getExternalStorageDirectory().canonicalFile }.getOrNull() ?: return
         val underExternal = runCatching { store.scriptsDir.canonicalFile.toPath().startsWith(external.toPath()) }.getOrDefault(false)
         if (underExternal && !Environment.isExternalStorageManager()) {
-            throw IOException("需要先开启「所有文件访问」权限才能备份/恢复本地 py/js 站源：系统设置 → 应用 → ${AppName} → 权限 → 所有文件访问，开启后重试")
+            throw IOException("需要先开启「所有文件访问」权限才能备份/恢复本地 ${com.github.tvbox.osc.mobile.ScriptKindLabel} 站源：系统设置 → 应用 → ${AppName} → 权限 → 所有文件访问，开启后重试")
         }
     }
 

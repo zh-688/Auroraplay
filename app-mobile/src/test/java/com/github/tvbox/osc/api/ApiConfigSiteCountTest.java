@@ -47,6 +47,15 @@ public class ApiConfigSiteCountTest {
     }
 
     @Test
+    public void noPyDropsPyKeepsJarJsDirect() {
+        // 无 py 版（曙光）：type3 的 .py 源过滤，jar/js/直连保留
+        assertFalse(ApiConfig.isUsableSite(json("{\"key\":\"a\",\"type\":3,\"api\":\"./a.py\"}"), false, true));
+        assertTrue(ApiConfig.isUsableSite(json("{\"key\":\"b\",\"type\":3,\"api\":\"csp_B\"}"), false, true));
+        assertTrue(ApiConfig.isUsableSite(json("{\"key\":\"c\",\"type\":3,\"api\":\"./c.js\"}"), false, true));
+        assertTrue(ApiConfig.isUsableSite(json("{\"key\":\"d\",\"type\":0,\"api\":\"https://example.com/api\"}"), false, true));
+    }
+
+    @Test
     public void usableSitesCount() {
         JsonObject config = json("{\"sites\":["
                 + "{\"key\":\"a\",\"type\":3,\"api\":\"csp_A\"},"

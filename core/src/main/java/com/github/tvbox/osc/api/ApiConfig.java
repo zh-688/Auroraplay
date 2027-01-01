@@ -429,7 +429,7 @@ public class ApiConfig {
      * jar/type4 接口不白付 Python 启动的内存和 CPU。
      */
     public void warmPythonForConfig(String apiUrl) {
-        if (TextUtils.isEmpty(apiUrl) || pythonWarmStarted.get()) return;
+        if (pyLoader.NO_PY || TextUtils.isEmpty(apiUrl) || pythonWarmStarted.get()) return;
         pythonWarmExecutor.execute(() -> {
             try {
                 File cache = new File(App.getInstance().getFilesDir().getAbsolutePath()
@@ -443,6 +443,7 @@ public class ApiConfig {
 
     /** 已知要用 py（自定义站源里有 .py、或首页源就是 .py）时直接预热。 */
     public void warmPythonNow() {
+        if (pyLoader.NO_PY) return;
         if (!pythonWarmStarted.compareAndSet(false, true)) return;
         pythonWarmExecutor.execute(() -> {
             try {
@@ -856,10 +857,14 @@ public class ApiConfig {
 
     /** 站点条目是否可用：字段齐全且不是已不支持的相对 /spider/ 接口。 */
     static boolean isUsableSite(JsonObject obj) {
-        return isUsableSite(obj, JarLoader.PY_ONLY);
+        return isUsableSite(obj, JarLoader.PY_ONLY, pyLoader.NO_PY);
     }
 
     static boolean isUsableSite(JsonObject obj, boolean pyOnly) {
+        return isUsableSite(obj, pyOnly, false);
+    }
+
+    static boolean isUsableSite(JsonObject obj, boolean pyOnly, boolean noPy) {
         if (obj == null || !obj.has("key") || !obj.has("type") || !obj.has("api")) return false;
         String api = obj.get("api").isJsonPrimitive() ? obj.get("api").getAsString().trim() : "";
         if (api.startsWith("/spider/") && !api.contains("://")) return false;
@@ -867,6 +872,10 @@ public class ApiConfig {
         // 宿主已不在包里，列表里直接不出现，免得点进去空转。
         if (pyOnly && obj.get("type").isJsonPrimitive()
                 && obj.get("type").getAsInt() == 3 && !api.contains(".py")) return false;
+        // 无 py 版（曙光）反过来：type3 的 .py 源宿主不在包里，列表不出现；
+        // jar/js/直连保留。
+        if (noPy && obj.get("type").isJsonPrimitive()
+                && obj.get("type").getAsInt() == 3 && api.contains(".py")) return false;
         return true;
     }
 
@@ -1144,6 +1153,10 @@ public class ApiConfig {
             return jsLoader().getSpider(sourceBean.getKey(), sourceBean.getApi(), sourceBean.getExt(), sourceBean.getJar());
         }
         else if (sourceBean.getApi().contains(".py")) {
+            if (pyLoader.NO_PY) {
+                currentPyKey = "";
+                return new SpiderNull();
+            }
             currentPyKey = sourceBean.getKey();
             pyLoader().setRecentPyKey(currentPyKey);
             return pyLoader().getSpider(sourceBean.getKey(), sourceBean.getApi(), sourceBean.getExt());

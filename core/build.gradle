@@ -7,6 +7,11 @@ plugins {
 // js 宿主 assets 与只被它用的 jsoup 一并去掉。py 源的 self.js 桥
 // （PythonJs）仍用 QuickJS 引擎，quickjs 依赖保留。不带开关即完整版不变。
 def pyOnly = (rootProject.findProperty('pyOnly') ?: 'false').toString().toBoolean()
+// 无 py 版「曙光」（-PnoPy=true）：py 宿主整套不进包（pyLoader/PythonLoader
+// 换 src/nopy 空壳同签名），pyramid（Chaquopy/Python 运行时）依赖不带，
+// jar/js/直连保留。与 -PpyOnly 互斥。
+def noPy = (rootProject.findProperty('noPy') ?: 'false').toString().toBoolean()
+if (pyOnly && noPy) throw new GradleException('-PpyOnly 与 -PnoPy 不能同时使用')
 
 android {
     compileSdk 37
@@ -36,7 +41,8 @@ android {
     sourceSets {
         main {
             java.srcDirs += 'src/media3/java'
-            java.srcDirs += 'src/python/java'
+            // py 宿主真身在 src/python、空壳在 src/nopy，二选一挂载（同 JarLoader 理由不用 exclude）
+            java.srcDirs += noPy ? 'src/nopy/java' : 'src/python/java'
             // JarLoader/JsLoader 真身在 src/full、空壳在 src/pyonly，二选一挂载。
             // 不能用 java.exclude 排除真身：exclude 对所有 srcDirs 生效，
             // 同相对路径的空壳会被一起排除，py-only 编译找不到这两个类。
@@ -154,5 +160,5 @@ dependencies {
         api "androidx.media3:${module}:1.11.2"
     }
     api project(":quickjs")
-    implementation project(":pyramid")
+    if (!noPy) implementation project(":pyramid")
 }

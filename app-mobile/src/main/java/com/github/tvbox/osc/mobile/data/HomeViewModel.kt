@@ -1576,7 +1576,7 @@ class HomeViewModel : ViewModel() {
                 return false
             }
             if (sync.readable && sync.total == 0) {
-                initError = "自定义站源目录中暂无可用的 .py/.js 站源"
+                initError = "自定义站源目录中暂无可用的 ${com.github.tvbox.osc.mobile.ScriptExtLabel} 站源"
                 return false
             }
             // 自定义站源里有 .py：趁同步/读配置的空档把 Python 拉起来。

@@ -29,6 +29,14 @@ py-only 版（同工程只留 py 源，jar/js 宿主不进包；独立包名 `co
 .\gradlew.bat :app-mobile:assembleRelease -PpyOnly=true -PfastRelease=true
 ```
 
+无 py 版（同工程去掉 Python/Chaquopy，保留 jar/js/直连与本地配置包，包少约 11MB；
+独立包名 `com.zh.auroraplay.shuguang`、应用名「曙光」，与拾光/极光共存。
+py 站源与在线字幕搜索不可用，本地/内挂字幕保留）：
+
+```powershell
+.\gradlew.bat :app-mobile:assembleRelease -PnoPy=true -PfastRelease=true
+```
+
 Release 需要根目录 `keystore.properties` 指向签名 keystore（不入库）。
 Debug：`.\gradlew.bat :app-mobile:assembleDebug`（独立包名 `.debug`，可与正式包共存）。
 

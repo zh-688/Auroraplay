@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
 import com.github.tvbox.osc.mobile.AppName
+import com.github.tvbox.osc.mobile.NoPy
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import com.github.tvbox.osc.mobile.ui.theme.AppStroke
@@ -167,6 +168,8 @@ private fun AboutHero(version: String) {
                 .background(scheme.primary.copy(alpha = 0.10f))
                 .padding(horizontal = 8.dp, vertical = 3.dp),
         )
+        // 曙光不带 Python，版本胶囊不显示
+        if (!NoPy) {
         Spacer(Modifier.height(4.dp))
         // 版本构建时注入（根 build.gradle ext → BuildConfig）；不为显示版本启动 Python 运行时（懒启动）。
         Text(
@@ -179,6 +182,7 @@ private fun AboutHero(version: String) {
                 .background(scheme.onSurface.copy(alpha = 0.05f))
                 .padding(horizontal = 8.dp, vertical = 3.dp),
         )
+        }
         Spacer(Modifier.height(8.dp))
         Text(
             "Android 手机与平板的原生媒体播放器",

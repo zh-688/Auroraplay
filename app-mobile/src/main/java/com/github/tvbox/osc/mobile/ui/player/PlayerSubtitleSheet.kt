@@ -3,6 +3,7 @@ package com.github.tvbox.osc.mobile.ui.player
 import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
+import com.github.tvbox.osc.mobile.NoPy
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import android.content.ClipData
@@ -113,8 +114,24 @@ internal fun SubtitleSheetContent(
     when (tab) {
         // 字幕：在线搜索在顶部（常用），下面是主字幕选择（关闭/外挂/内挂+内容）
         0 -> {
-            OnlineSubtitleSection(session, onlineState, onlineScope) {
-                LocalSubtitleButton(session, onlineScope, asSecondary = false, onDismiss = onDismiss)
+            if (NoPy) {
+                // 曙光不带 Python：在线字幕四源是 py 脚本，只留本地字幕入口
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "本地字幕支持 SRT/ASS/SSA/VTT/STL，可多选",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    LocalSubtitleButton(session, onlineScope, asSecondary = false, onDismiss = onDismiss)
+                }
+            } else {
+                OnlineSubtitleSection(session, onlineState, onlineScope) {
+                    LocalSubtitleButton(session, onlineScope, asSecondary = false, onDismiss = onDismiss)
+                }
             }
             Row(
                 Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 4.dp),

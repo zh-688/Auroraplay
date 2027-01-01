@@ -140,7 +140,7 @@ private fun lookOf(kind: CacheKind): KindLook = when (kind) {
         "下次冷启动要等接口返回才显示首页。")
     CacheKind.Detail -> KindLook("详情缓存", "详情页的简介、线路和选集（磁盘）", Icons.Rounded.Bolt, Color(0xFF14B8A6),
         "下次进详情要重新请求，内存缓存不受影响。")
-    CacheKind.Spider -> KindLook("爬虫包", if (com.github.tvbox.osc.mobile.PyOnly) "py 源脚本" else "jar / py / js 源脚本", Icons.Rounded.Extension, Color(0xFFF59E0B),
+    CacheKind.Spider -> KindLook("爬虫包", when { com.github.tvbox.osc.mobile.PyOnly -> "py 源脚本"; com.github.tvbox.osc.mobile.NoPy -> "jar / js 源脚本"; else -> "jar / py / js 源脚本" }, Icons.Rounded.Extension, Color(0xFFF59E0B),
         "源脚本会重新下载，首页随后重新加载。")
     CacheKind.Network -> KindLook("网络请求", "接口响应和内置网页缓存", Icons.Rounded.Public, Color(0xFF6366F1),
         "接口和网页需要重新请求，可能稍慢一次。")
