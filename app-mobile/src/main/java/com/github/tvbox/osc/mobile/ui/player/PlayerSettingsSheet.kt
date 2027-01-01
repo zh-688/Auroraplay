@@ -15,7 +15,6 @@ import androidx.core.content.ContextCompat
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -103,6 +102,57 @@ internal fun PlayerSettingsPanel(
             visible = visible,
             onDismiss = onDismiss,
         ) {
+            // 屏显使用频率高，放面板最上面（Aurora 定）。
+            PanelSection("屏显")
+            // 每项一组：开关胶囊紧挨位置胶囊，组与组流式排布自动换行
+            // （手机横屏两组一行、平板宽面板可四组一行），不再左右顶开留大片空白。
+            // 位置胶囊只写角名，点开是「xx位置」选角页；字号全局，单独一行不设位置。
+            val osdRows = listOf(
+                Triple(PlaybackPrefs.OsdItem.TIME, session.osdTime) { session.setOsd(time = !session.osdTime) },
+                Triple(PlaybackPrefs.OsdItem.SPEED, session.osdSpeed) { session.setOsd(speed = !session.osdSpeed) },
+                Triple(PlaybackPrefs.OsdItem.PROGRESS, session.osdProgress) { session.setOsd(progress = !session.osdProgress) },
+                Triple(PlaybackPrefs.OsdItem.TITLE, session.osdTitle) { session.setOsd(title = !session.osdTitle) },
+            )
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                osdRows.forEach { (item, on, toggle) ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PanelChip(item.label, on) { toggle() }
+                        PanelChip(PlaybackPrefs.osdItemCorner(item).label, selected = false) {
+                            osdPositionItem = item
+                            page = SettingsPage.OsdPosition
+                        }
+                    }
+                }
+            }
+            // 屏显字号滑轨（8-24，步进 1），与播放参数字号相互独立
+            Column(Modifier.padding(horizontal = 8.dp)) {
+                ProSettingSlider(
+                    label = "屏显字号",
+                    value = session.osdFontSize.toFloat(),
+                    range = 8f..24f,
+                    valueLabel = "${session.osdFontSize}",
+                    onReset = { session.updateOsdFontSize(12) },
+                    onChange = { session.updateOsdFontSize(kotlin.math.round(it).toInt()) },
+                    onCommit = { session.updateOsdFontSize(kotlin.math.round(it).toInt()) },
+                )
+            }
+            PanelRow(
+                title = "迷你进度条展示",
+                detail = when (session.bottomProgress) {
+                    1 -> "仅全屏时隐藏"
+                    2 -> "总是隐藏"
+                    else -> "总是显示"
+                },
+                icon = Icons.Rounded.LinearScale,
+            ) { page = SettingsPage.BottomProgress }
+
             PanelSection("快捷")
             // chips 换行排满，不横滚藏起来（横滚时后面的开关看不见）
             androidx.compose.foundation.layout.FlowRow(
@@ -154,50 +204,6 @@ internal fun PlayerSettingsPanel(
                 session.reload()
                 onDismiss()
             }
-
-            PanelSection("屏显")
-            // 每项一行：左开关、右位置，位置逐项单独选角；字号全局，单独一行不设位置。
-            val osdRows = listOf(
-                Triple(PlaybackPrefs.OsdItem.TIME, session.osdTime) { session.setOsd(time = !session.osdTime) },
-                Triple(PlaybackPrefs.OsdItem.SPEED, session.osdSpeed) { session.setOsd(speed = !session.osdSpeed) },
-                Triple(PlaybackPrefs.OsdItem.PROGRESS, session.osdProgress) { session.setOsd(progress = !session.osdProgress) },
-                Triple(PlaybackPrefs.OsdItem.TITLE, session.osdTitle) { session.setOsd(title = !session.osdTitle) },
-            )
-            osdRows.forEach { (item, on, toggle) ->
-                Row(
-                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PanelChip(item.label, on) { toggle() }
-                    Spacer(Modifier.weight(1f))
-                    PanelChip("位置 · ${PlaybackPrefs.osdItemCorner(item).label}", selected = false) {
-                        osdPositionItem = item
-                        page = SettingsPage.OsdPosition
-                    }
-                }
-            }
-            // 屏显字号滑轨（8-24，步进 1），与播放参数字号相互独立
-            Column(Modifier.padding(horizontal = 8.dp)) {
-                ProSettingSlider(
-                    label = "屏显字号",
-                    value = session.osdFontSize.toFloat(),
-                    range = 8f..24f,
-                    valueLabel = "${session.osdFontSize}",
-                    onReset = { session.updateOsdFontSize(12) },
-                    onChange = { session.updateOsdFontSize(kotlin.math.round(it).toInt()) },
-                    onCommit = { session.updateOsdFontSize(kotlin.math.round(it).toInt()) },
-                )
-            }
-            PanelRow(
-                title = "迷你进度条展示",
-                detail = when (session.bottomProgress) {
-                    1 -> "仅全屏时隐藏"
-                    2 -> "总是隐藏"
-                    else -> "总是显示"
-                },
-                icon = Icons.Rounded.LinearScale,
-            ) { page = SettingsPage.BottomProgress }
 
             PanelSection("其他")
             PanelRow("播放地址", icon = Icons.Rounded.Link) { page = SettingsPage.Url }
