@@ -3,7 +3,6 @@ package com.github.tvbox.osc.mobile.ui.player
 import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
-import com.github.tvbox.osc.mobile.NoPy
 import com.github.tvbox.osc.mobile.ui.AppToast
 
 import android.content.ClipData
@@ -114,24 +113,9 @@ internal fun SubtitleSheetContent(
     when (tab) {
         // 字幕：在线搜索在顶部（常用），下面是主字幕选择（关闭/外挂/内挂+内容）
         0 -> {
-            if (NoPy) {
-                // 曙光不带 Python：在线字幕四源是 py 脚本，只留本地字幕入口
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "本地字幕支持 SRT/ASS/SSA/VTT/STL，可多选",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    LocalSubtitleButton(session, onlineScope, asSecondary = false, onDismiss = onDismiss)
-                }
-            } else {
-                OnlineSubtitleSection(session, onlineState, onlineScope) {
-                    LocalSubtitleButton(session, onlineScope, asSecondary = false, onDismiss = onDismiss)
-                }
+            // 在线字幕四源已原生实现，三版都能搜（曙光不再缺这一块）
+            OnlineSubtitleSection(session, onlineState, onlineScope) {
+                LocalSubtitleButton(session, onlineScope, asSecondary = false, onDismiss = onDismiss)
             }
             Row(
                 Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 4.dp),
@@ -346,7 +330,7 @@ internal class SubtitleOpGuard {
     fun finish(token: Long): Boolean = isCurrent(token)
 }
 
-/** 在线字幕总超时：Python 调用不可中断，超时只是不再等它，结果丢弃 */
+/** 在线字幕总超时：网络请求不可中断，超时只是不再等它，结果丢弃 */
 internal const val ONLINE_SUBTITLE_SEARCH_TIMEOUT_MS = 90_000L
 internal const val ONLINE_SUBTITLE_ADD_TIMEOUT_MS = 120_000L
 

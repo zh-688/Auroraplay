@@ -55,6 +55,18 @@ internal object CacheFileIo {
         }
     }
 
+    /** 把 [bytes] 原子写到 [target]；失败抛异常且不留 tmp，旧目标保持原样。 */
+    fun writeAtomically(target: File, bytes: ByteArray) {
+        val dir = target.parentFile ?: File(".")
+        val temp = uniqueTmp(dir, target.name)
+        try {
+            temp.writeBytes(bytes)
+            moveReplacing(temp, target)
+        } finally {
+            temp.delete()
+        }
+    }
+
     internal fun moveReplacing(temp: File, target: File) {
         try {
             Files.move(

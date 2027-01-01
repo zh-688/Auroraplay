@@ -26,7 +26,7 @@ def fastRelease = (project.findProperty('fastRelease') ?: 'false').toString().to
 def pyOnly = (project.findProperty('pyOnly') ?: 'false').toString().toBoolean()
 // 无 py 版「曙光」（-PnoPy=true）：保留 jar/js/直连，Python/Chaquopy 整套不进包
 // （core/build.gradle 同开关），包体积少约 11MB；代价 py 站源与在线字幕搜索
-// （四源是 py 脚本）不可用，本地/内挂字幕保留。独立包名与拾光/极光共存。
+// 在线字幕四源已原生实现，三版都能用。独立包名与拾光/极光共存。
 // 日常：.\gradlew.bat :app-mobile:assembleRelease -PnoPy=true -PfastRelease=true
 def noPy = (project.findProperty('noPy') ?: 'false').toString().toBoolean()
 if (pyOnly && noPy) throw new GradleException('-PpyOnly 与 -PnoPy 不能同时使用')
@@ -257,10 +257,6 @@ android {
 
     // py-only 版 js 宿主不在包里，它的单测一并排除，免得 testDebugUnitTest 编不过
     sourceSets {
-        main {
-            // 无 py 版在线字幕 py 脚本不进包（入口已隐藏）
-            if (noPy) assets.exclude 'subtitle_sources/**'
-        }
         test {
             if (pyOnly) java.exclude 'com/github/catvod/crawler/js/**'
             if (noPy) java.exclude 'com/undcover/freedom/pyramid/**'

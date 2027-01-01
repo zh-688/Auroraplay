@@ -394,6 +394,12 @@ public class ApiConfig {
         awaitPendingJar();
     }
 
+    /** 主 jar 还在后台加载中：搜索单源超时据此顺延，不把等 jar 算进搜索时间。 */
+    public boolean isJarLoadPending() {
+        CompletableFuture<Boolean> pending = pendingJarLoad;
+        return pending != null && !pending.isDone();
+    }
+
     private void awaitPendingJar() {
         if (Looper.myLooper() == Looper.getMainLooper()) return;
         // 循环重读最新一份：等的那份被 clearLoader 作废（切接口）后，
@@ -880,13 +886,13 @@ public class ApiConfig {
     }
 
     /** js 源判定：路径以 .js 结尾（可带参数），大小写不敏感。与 getCSP 分发同一口径。 */
-    static boolean isJsApi(String api) {
+    public static boolean isJsApi(String api) {
         String lower = api == null ? "" : api.toLowerCase(java.util.Locale.ROOT);
         return lower.endsWith(".js") || lower.contains(".js?");
     }
 
     /** py 源判定：含 .py 且不是 js 结尾（x.py.js 是 js 源），大小写不敏感。 */
-    static boolean isPyApi(String api) {
+    public static boolean isPyApi(String api) {
         String lower = api == null ? "" : api.toLowerCase(java.util.Locale.ROOT);
         return lower.contains(".py") && !isJsApi(lower);
     }

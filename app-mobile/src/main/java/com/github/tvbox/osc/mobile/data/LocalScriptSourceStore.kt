@@ -753,13 +753,9 @@ object LocalScriptSourceStore {
         // 内容和上次写入一致且文件还在就不重写 sources.json，隐私记录里少一次新建/编辑。
         if (catalogContentCache[output.absolutePath] == content && output.isFile) return
         if (output.parentFile?.isDirectory != true) output.parentFile?.mkdirs()
-        // 原子写：先写临时文件再改名，写一半被杀不会留下截断的目录表。
-        val temp = File(output.parentFile, ".${output.name}.tmp")
-        temp.writeText(content, Charsets.UTF_8)
-        if (!temp.renameTo(output)) {
-            temp.delete()
-            output.writeText(content, Charsets.UTF_8)
-        }
+        // 原子写：唯一名 tmp + 原子替换，写一半被杀不会留下截断的目录表，
+        // 并发写也不会互踩同一份 tmp（UniqueTmpGuardTest 守卫）。
+        CacheFileIo.writeAtomically(output, content)
         catalogContentCache[output.absolutePath] = content
     }
 

@@ -1,25 +1,40 @@
 package com.github.tvbox.osc.mobile.data
 
-import android.app.Application
 import android.content.Context
 import com.github.tvbox.osc.util.Prefs
-import com.undcover.freedom.pyramid.PythonLoader
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPInputStream
+import java.util.zip.ZipInputStream
 
 /**
- * 在线字幕四源（搬自紫映，只保留可直接用的）：高清字幕 subhd / 迅雷 xunlei / 开放字幕 opensubtitles / 字幕猫 subtitlecat。
- * 源文件在 assets/subtitle_sources，首次使用复制到 filesDir（源的下载落盘在源文件同目录，需可写）。
+ * 在线字幕四源原生实现（高清字幕 subhd / 迅雷 xunlei / 开放字幕 opensubtitles / 字幕猫 subtitlecat）。
+ * 原先是 assets 里的 py 脚本，曙光不带 Python 用不了，2027-01-01 全部搬成 Kotlin，
+ * 三版共用；接口口径与原 py 一致，下载落盘目录和文件名不变（按集恢复记录兼容）。
+ * 调用方放 IO 线程；四源并行搜索，单源失败不影响其它源。
  */
 object OnlineSubtitles {
 
-    data class Source(val key: String, val name: String, val file: String)
+    data class Source(val key: String, val name: String)
 
     val sources = listOf(
-        Source("subhd", "高清字幕", "subhd.py"),
-        Source("xunlei", "迅雷", "xunlei.py"),
-        Source("opensubtitles", "开放字幕", "opensubtitles.py"),
-        Source("subtitlecat", "字幕猫", "subtitlecat.py"),
+        Source("subhd", "高清字幕"),
+        Source("xunlei", "迅雷"),
+        Source("opensubtitles", "开放字幕"),
+        Source("subtitlecat", "字幕猫"),
     )
 
     data class Candidate(
@@ -44,52 +59,345 @@ object OnlineSubtitles {
         Prefs.put(PrefsKeys.subtitleSource(source.key), on)
     }
 
-    private fun sourceFile(context: Context, source: Source): File {
-        val dir = File(context.filesDir, "subtitle_sources").apply { mkdirs() }
-        val target = File(dir, source.file)
-        val assetBytes = context.assets.open("subtitle_sources/${source.file}").use { it.readBytes() }
-        if (!target.isFile || target.length() != assetBytes.size.toLong()) {
-            target.writeBytes(assetBytes)
+    private const val USER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    private val FORMATS = setOf("ass", "ssa", "vtt", "srt")
+
+    /** 带内存 cookie 的客户端：高清字幕下载要先访详情页拿会话 cookie。 */
+    private val client: OkHttpClient by lazy {
+        val jar = object : CookieJar {
+            private val store = ConcurrentHashMap<String, List<Cookie>>()
+            override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+                if (cookies.isNotEmpty()) store[url.host] = cookies
+            }
+            override fun loadForRequest(url: HttpUrl): List<Cookie> = store[url.host].orEmpty()
         }
-        return target
+        OkHttpClient.Builder()
+            .cookieJar(jar)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .build()
     }
 
-    private fun call(context: Context, source: Source, method: String, request: JSONObject): JSONObject {
-        val config = JSONObject()
-        val app = context.applicationContext as Application
-        val text = PythonLoader.getInstance().callSubtitleSource(
-            app, sourceFile(context, source).absolutePath, method, request.toString(), config.toString(),
-        )
-        return JSONObject(text.ifBlank { "{}" })
+    private fun getText(url: String, headers: Map<String, String> = emptyMap()): String? {
+        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).apply {
+            headers.forEach { (k, v) -> header(k, v) }
+        }.build()
+        return client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) null else response.body?.string()
+        }
     }
 
-    /** 逐源搜索（Python 运行时串行），单源失败不影响其它源。调用方放 IO 线程。 */
+    private fun getBytes(url: String, headers: Map<String, String> = emptyMap()): ByteArray? {
+        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).apply {
+            headers.forEach { (k, v) -> header(k, v) }
+        }.build()
+        return client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) null else response.body?.bytes()
+        }
+    }
+
+    private fun downloadDir(context: Context): File =
+        File(context.filesDir, "subtitle_sources").apply { mkdirs() }
+
+    private fun safeName(value: String): String =
+        value.replace(Regex("[^A-Za-z0-9_.-]"), "_").take(80).ifBlank { "subtitle" }
+
+    private fun writeAtomically(target: File, bytes: ByteArray) {
+        CacheFileIo.writeAtomically(target, bytes)
+    }
+
+    private fun stripHtml(value: String): String {
+        var text = value.replace(Regex("<[^>]+>"), " ")
+        text = text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ")
+        text = Regex("&#(\d+);").replace(text) { m ->
+            m.groupValues[1].toIntOrNull()?.toChar()?.toString() ?: m.value
+        }
+        return text.replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun formatOf(raw: String, name: String): String {
+        val fmt = raw.lowercase().replace(".", "")
+        if (fmt in FORMATS) return if (fmt == "ssa") "ass" else fmt
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return if (ext in FORMATS) ext else "srt"
+    }
+
+    /** 四源并行搜索，结果按源顺序拼（与原 py 串行顺序一致）。 */
     fun search(context: Context, title: String, episode: String): List<Candidate> {
         val queryText = listOf(title, episode).filter { it.isNotBlank() }.joinToString(" ").trim()
         if (queryText.isBlank()) return emptyList()
-        val request = JSONObject()
-            .put("query", JSONObject().put("text", queryText).put("language", "zh"))
-            .put("context", JSONObject().put("canonicalTitle", title).put("preferredLanguage", "zh"))
-        val result = mutableListOf<Candidate>()
-        for (source in sources) {
-            if (!enabled(source)) continue
-            runCatching {
-                val root = call(context, source, "search", request)
-                val items = root.optJSONObject("data")?.optJSONArray("items") ?: return@runCatching
-                for (i in 0 until items.length()) {
-                    val item = items.optJSONObject(i) ?: continue
-                    result += Candidate(
-                        source = source,
-                        id = item.optString("id"),
-                        name = item.optString("name"),
-                        language = item.optString("language"),
-                        format = item.optString("format"),
-                        payload = item.optJSONObject("payload") ?: JSONObject(),
-                    )
+        val active = sources.filter { enabled(it) }
+        if (active.isEmpty()) return emptyList()
+        val pool = Executors.newFixedThreadPool(active.size)
+        try {
+            val futures = active.map { source ->
+                pool.submit<List<Candidate>> {
+                    runCatching {
+                        when (source.key) {
+                            "subhd" -> searchSubhd(source, queryText)
+                            "xunlei" -> searchXunlei(source, queryText)
+                            "opensubtitles" -> searchOpenSubtitles(source, queryText)
+                            "subtitlecat" -> searchSubtitleCat(source, queryText)
+                            else -> emptyList()
+                        }
+                    }.getOrDefault(emptyList())
                 }
             }
+            return futures.flatMap { runCatching { it.get(30, TimeUnit.SECONDS) }.getOrDefault(emptyList()) }
+        } finally {
+            pool.shutdownNow()
         }
-        return result
+    }
+
+    /** 下载选中字幕，返回本地文件路径；失败返回空串。调用方放 IO 线程。 */
+    fun resolve(context: Context, candidate: Candidate): String = runCatching {
+        when (candidate.source.key) {
+            "subhd" -> resolveSubhd(context, candidate)
+            "xunlei" -> resolveDirect(context, candidate, "xunlei", mapOf("Referer" to "https://sl-m-ssl.xunlei.com/"))
+            "opensubtitles" -> resolveOpenSubtitles(context, candidate)
+            "subtitlecat" -> resolveSubtitleCat(context, candidate)
+            else -> ""
+        }
+    }.getOrDefault("")
+
+    // ---- 高清字幕 subhd ----
+
+    private fun searchSubhd(source: Source, text: String): List<Candidate> {
+        val page = getText(
+            "https://subhd.tv/search/" + URLEncoder.encode(text, "UTF-8").replace("+", "%20"),
+            mapOf("Referer" to "https://subhd.tv/"),
+        ) ?: return emptyList()
+        val pattern = Regex(
+            """href='/a/([A-Za-z0-9]+)'[^>]*>([^<]+)</a>\s*</div>\s*<div class="view-text[^"]*">\s*<a href='/a/\1'[^>]*>(.*?)</a>\s*</div>\s*<div class="text-truncate[^"]*">(.*?)</div>""",
+            RegexOption.DOT_MATCHES_ALL,
+        )
+        val seen = HashSet<String>()
+        val items = mutableListOf<Candidate>()
+        for (match in pattern.findAll(page)) {
+            val code = match.groupValues[1]
+            if (!seen.add(code)) continue
+            val title = stripHtml(match.groupValues[2])
+            val release = stripHtml(match.groupValues[3])
+            val tags = stripHtml(match.groupValues[4])
+            val fmt = if (Regex("""\bASS\b""").containsMatchIn(tags)) "ass" else "srt"
+            val language = when {
+                "双语" in tags -> "双语"
+                "繁" in tags -> "繁体"
+                else -> "简体"
+            }
+            val name = release.ifBlank { title }
+            items += Candidate(
+                source, code, name, language, fmt,
+                JSONObject().put("sid", code).put("name", name).put("format", fmt),
+            )
+            if (items.size >= 30) break
+        }
+        return items
+    }
+
+    private fun resolveSubhd(context: Context, candidate: Candidate): String {
+        val sid = candidate.payload.optString("sid").ifBlank { candidate.id }
+        if (sid.isBlank()) return ""
+        val detail = "https://subhd.tv/a/$sid"
+        getText(detail, mapOf("Referer" to detail)) ?: return ""
+        val body = JSONObject().put("sid", sid).toString()
+            .toRequestBody("application/json".toMediaType())
+        val request = Request.Builder()
+            .url("https://subhd.tv/api/sub/prepare-download")
+            .header("User-Agent", USER_AGENT)
+            .header("Origin", "https://subhd.tv")
+            .header("Referer", detail)
+            .post(body)
+            .build()
+        val prepared = client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) null else response.body?.string()
+        } ?: return ""
+        val root = runCatching { JSONObject(prepared) }.getOrNull() ?: return ""
+        val url = root.optString("url")
+        if (!root.optBoolean("success") || !url.startsWith("/down/")) return ""
+        val bytes = getBytes("https://subhd.tv$url", mapOf("Referer" to detail)) ?: return ""
+        val suffix = when {
+            bytes.size >= 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() -> ".zip"
+            else -> "." + candidate.format.ifBlank { "srt" }
+        }
+        val target = File(downloadDir(context), "subhd_${safeName(sid)}$suffix")
+        writeAtomically(target, bytes)
+        if (suffix != ".zip") return target.absolutePath
+        return extractZip(target, "subhd_${safeName(sid)}") ?: target.absolutePath
+    }
+
+    /** 解 zip 取字幕文件（优先 ass），路径穿越/超大条目直接拒绝；无字幕条目返回 null。 */
+    private fun extractZip(zipFile: File, dirName: String): String? {
+        val root = File(zipFile.parentFile, dirName).apply { mkdirs() }
+        val chosen = mutableListOf<File>()
+        var total = 0L
+        ZipInputStream(zipFile.inputStream().buffered()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val name = entry.name.replace('\\', '/')
+                if (name.isBlank() || name.startsWith("../") || name.startsWith("/") || name.contains("../")) {
+                    return null
+                }
+                if (entry.isDirectory) continue
+                if (entry.size > 32L * 1024 * 1024) return null
+                total += maxOf(entry.size, 0)
+                if (total > 64L * 1024 * 1024) return null
+                val destination = File(root, name)
+                if (!destination.canonicalPath.startsWith(root.canonicalPath + File.separator)) return null
+                destination.parentFile?.mkdirs()
+                val bytes = zip.readBytes()
+                if (bytes.size > 32 * 1024 * 1024) return null
+                destination.writeBytes(bytes)
+                if (destination.extension.lowercase() in FORMATS) chosen += destination
+            }
+        }
+        if (chosen.isEmpty()) return null
+        chosen.sortWith(compareBy({ if (it.extension.lowercase() == "ass") 0 else 1 }, { it.name.lowercase() }))
+        return chosen.first().absolutePath
+    }
+
+    // ---- 迅雷 xunlei ----
+
+    private fun searchXunlei(source: Source, text: String): List<Candidate> {
+        val body = getText(
+            "https://api-shoulei-ssl.xunlei.com/oracle/subtitle?name=" +
+                URLEncoder.encode(text, "UTF-8").replace("+", "%20"),
+            mapOf("Referer" to "https://sl-m-ssl.xunlei.com/"),
+        ) ?: return emptyList()
+        val root = runCatching { JSONObject(body) }.getOrNull() ?: return emptyList()
+        if (root.optInt("code", 1) != 0) return emptyList()
+        val result = root.optString("result")
+        if (result.isNotBlank() && !result.equals("ok", ignoreCase = true)) return emptyList()
+        val data = root.optJSONArray("data") ?: return emptyList()
+        val items = mutableListOf<Candidate>()
+        for (i in 0 until data.length()) {
+            val item = data.optJSONObject(i) ?: continue
+            val url = item.optString("url").trim()
+            val id = item.optString("cid").trim().ifBlank { item.optString("gcid").trim() }.ifBlank { url }
+            if (url.isBlank() || id.isBlank()) continue
+            val name = item.optString("name").trim().ifBlank { id }
+            val fmt = formatOf(item.optString("ext"), name)
+            val languages = item.optJSONArray("languages")
+            val firstLanguage = (0 until (languages?.length() ?: 0))
+                .firstNotNullOfOrNull { languages?.optString(it)?.trim()?.ifBlank { null } }
+            items += Candidate(
+                source, id, name, xunleiLanguage(firstLanguage.orEmpty()), fmt,
+                JSONObject().put("url", url).put("name", name).put("format", fmt),
+            )
+        }
+        return items
+    }
+
+    private fun xunleiLanguage(value: String): String {
+        val lower = value.lowercase()
+        if (value.isBlank() || lower == "default" || value == "默认") return "zh"
+        val known = listOf("中文", "中字", "简", "繁", "chs", "cht", "zh", "english", "eng", "en", "日", "ja", "jp", "韩", "韓", "ko", "kr")
+        return if (known.any { it in lower }) value else "zh"
+    }
+
+    // ---- 开放字幕 opensubtitles ----
+
+    private fun searchOpenSubtitles(source: Source, text: String): List<Candidate> {
+        val items = mutableListOf<Candidate>()
+        val seen = HashSet<String>()
+        for ((languageId, language) in listOf("chi" to "简体中文", "zht" to "繁体中文")) {
+            val body = getText(
+                "https://rest.opensubtitles.org/search/query-" +
+                    URLEncoder.encode(text, "UTF-8").replace("+", "%20") +
+                    "/sublanguageid-" + languageId,
+                mapOf("X-User-Agent" to "trailers.to-UA"),
+            ) ?: continue
+            val rows = runCatching { JSONArray(body) }.getOrNull() ?: continue
+            for (i in 0 until minOf(rows.length(), 30)) {
+                val item = rows.optJSONObject(i) ?: continue
+                val id = item.optString("IDSubtitleFile").trim()
+                val url = item.optString("SubDownloadLink").trim()
+                if (id.isBlank() || url.isBlank() || !seen.add(id)) continue
+                val name = item.optString("SubFileName").trim()
+                    .ifBlank { item.optString("MovieName").trim() }
+                val fmt = formatOf(item.optString("SubFormat"), name)
+                items += Candidate(
+                    source, id, name, language, fmt,
+                    JSONObject().put("url", url).put("name", name).put("format", fmt),
+                )
+            }
+        }
+        return items
+    }
+
+    private fun resolveOpenSubtitles(context: Context, candidate: Candidate): String {
+        val url = candidate.payload.optString("url")
+        if (url.isBlank()) return ""
+        var bytes = getBytes(url, mapOf("X-User-Agent" to "trailers.to-UA")) ?: return ""
+        if (bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) {
+            bytes = GZIPInputStream(bytes.inputStream()).use { it.readBytes() }
+        }
+        val fmt = candidate.payload.optString("format").ifBlank { candidate.format }.ifBlank { "srt" }
+        val target = File(downloadDir(context), "opensubtitles_${safeName(candidate.id)}.$fmt")
+        writeAtomically(target, bytes)
+        return target.absolutePath
+    }
+
+    // ---- 字幕猫 subtitlecat ----
+
+    private fun searchSubtitleCat(source: Source, text: String): List<Candidate> {
+        val page = getText(
+            "https://www.subtitlecat.com/index.php?search=" + URLEncoder.encode(text, "UTF-8"),
+            mapOf("Referer" to "https://www.subtitlecat.com/"),
+        ) ?: return emptyList()
+        val pattern = Regex("""<a href="(subs/\d+/[^"]+\.html)">(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
+        val seen = HashSet<String>()
+        val items = mutableListOf<Candidate>()
+        for (match in pattern.findAll(page)) {
+            val href = match.groupValues[1]
+            val name = stripHtml(match.groupValues[2])
+            if (name.isBlank() || !seen.add(href)) continue
+            items += Candidate(
+                source, href, name, "简体中文", "srt",
+                JSONObject().put("href", href).put("name", name).put("format", "srt"),
+            )
+            if (items.size >= 20) break
+        }
+        return items
+    }
+
+    private fun resolveSubtitleCat(context: Context, candidate: Candidate): String {
+        val href = candidate.payload.optString("href").ifBlank { candidate.id }
+        if (href.isBlank()) return ""
+        val detail = "https://www.subtitlecat.com/" + href.trimStart('/')
+        val page = getText(detail, mapOf("Referer" to "https://www.subtitlecat.com/")) ?: return ""
+        val links = Regex("""href="([^"]+\.srt)"""").findAll(page).map { it.groupValues[1] }.toList()
+        var chosen = ""
+        for (suffix in listOf("-zh-CN.srt", "-zh-TW.srt", "-zh.srt")) {
+            chosen = links.firstOrNull { URLDecoder.decode(it, "UTF-8").endsWith(suffix) }.orEmpty()
+            if (chosen.isNotBlank()) break
+        }
+        if (chosen.isBlank()) return ""
+        val downloadUrl = if (chosen.startsWith("http")) chosen
+            else "https://www.subtitlecat.com/" + chosen.trimStart('/')
+        val bytes = getBytes(downloadUrl, mapOf("Referer" to detail)) ?: return ""
+        val target = File(downloadDir(context), "subtitlecat_${safeName(href)}.srt")
+        writeAtomically(target, bytes)
+        return target.absolutePath
+    }
+
+    // ---- 直链下载（迅雷） ----
+
+    private fun resolveDirect(
+        context: Context,
+        candidate: Candidate,
+        prefix: String,
+        headers: Map<String, String>,
+    ): String {
+        val url = candidate.payload.optString("url")
+        if (url.isBlank()) return ""
+        val fmt = candidate.payload.optString("format").ifBlank { candidate.format }.ifBlank { "srt" }
+        val bytes = getBytes(url, headers) ?: return ""
+        val target = File(downloadDir(context), "${prefix}_${safeName(candidate.id)}.$fmt")
+        writeAtomically(target, bytes)
+        return target.absolutePath
     }
 
     /**
@@ -171,20 +479,4 @@ object OnlineSubtitles {
         }
     }
 
-    /** 下载选中字幕，返回本地文件路径；失败返回空串。调用方放 IO 线程。 */
-    fun resolve(context: Context, candidate: Candidate): String {
-        val request = JSONObject().put(
-            "candidate",
-            JSONObject()
-                .put("id", candidate.id)
-                .put("name", candidate.name)
-                .put("language", candidate.language)
-                .put("format", candidate.format)
-                .put("payload", candidate.payload),
-        )
-        return runCatching {
-            val root = call(context, candidate.source, "resolve", request)
-            root.optJSONObject("data")?.optString("url").orEmpty()
-        }.getOrDefault("")
-    }
 }

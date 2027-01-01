@@ -81,18 +81,26 @@ internal class SourceGateway {
      * py/js/type4 和自带 jar 的站源直接放行。等待上限在 ApiConfig 闸门里，
      * 等待不吃下面的请求超时（调用方在发请求前先 await 本函数）。
      */
-    suspend fun awaitJarIfNeeded(sourceKey: String) {
-        val bean = ApiConfig.get().getSource(sourceKey) ?: return
+    private fun needsMainJar(sourceKey: String): Boolean {
+        val bean = ApiConfig.get().getSource(sourceKey) ?: return false
         val api = bean.api.orEmpty()
-        val needsMainJar = bean.type == 3 && bean.jar.isNullOrEmpty() &&
-            !api.contains(".py") && !api.endsWith(".js") && !api.contains(".js?")
-        if (needsMainJar) withContext(Dispatchers.IO) { ApiConfig.get().awaitJarLoad() }
+        return bean.type == 3 && bean.jar.isNullOrEmpty() &&
+            !ApiConfig.isPyApi(api) && !ApiConfig.isJsApi(api)
+    }
+
+    /** 这个源现在发请求会不会卡在等主 jar：搜索单源超时顺延判断用。 */
+    fun jarWaitPending(sourceKey: String): Boolean =
+        needsMainJar(sourceKey) && ApiConfig.get().isJarLoadPending()
+
+    suspend fun awaitJarIfNeeded(sourceKey: String) {
+        if (needsMainJar(sourceKey)) withContext(Dispatchers.IO) { ApiConfig.get().awaitJarLoad() }
     }
 
     // ---- 分类（homeContent） ----
 
     /** 首页分类：登记实例供 [cancelHome] 掐断，与旧 loadHome 一致。 */
     suspend fun homeCategories(sourceKey: String): AbsSortXml? {
+        awaitJarIfNeeded(sourceKey)
         val requestSource = SourceViewModel()
         homeSource = requestSource
         // type4 的 getSort 在发起线程同步等 extend 拉取（最长 20 秒）：
@@ -104,6 +112,7 @@ internal class SourceGateway {
 
     /** 精选下拉重拉等非首页加载的分类请求：不登记，不被取消首页误掐。 */
     suspend fun categories(sourceKey: String): AbsSortXml? {
+        awaitJarIfNeeded(sourceKey)
         val requestSource = SourceViewModel()
         return runRequest(CategoriesTimeoutMs, Dispatchers.IO) {
             requestSource.getSort(sourceKey)
@@ -136,6 +145,7 @@ internal class SourceGateway {
         sourceKey: String,
         start: (SourceViewModel) -> CompletableFuture<AbsXml>,
     ): AbsXml? {
+        awaitJarIfNeeded(sourceKey)
         val requestSource = SourceViewModel()
         activeListSources[requestSource] = sourceKey
         try {
@@ -148,6 +158,7 @@ internal class SourceGateway {
     // ---- 详情 / 播放 ----
 
     suspend fun detail(sourceKey: String, vodId: String): AbsXml? {
+        awaitJarIfNeeded(sourceKey)
         val requestSource = SourceViewModel().apply { setResolvePushDetails(false) }
         return runRequest(DetailTimeoutMs, Dispatchers.IO) {
             requestSource.getDetail(sourceKey, vodId)
@@ -155,6 +166,7 @@ internal class SourceGateway {
     }
 
     suspend fun play(sourceKey: String, flag: String, url: String): JSONObject? {
+        awaitJarIfNeeded(sourceKey)
         val requestSource = SourceViewModel().apply { setResolvePushDetails(false) }
         return runRequest(PlayTimeoutMs, Dispatchers.IO) {
             requestSource.getPlay(sourceKey, flag, "", url, "")
@@ -176,6 +188,7 @@ internal class SourceGateway {
         dispatcher: CoroutineDispatcher = Dispatchers.IO,
         page: Int = 1,
     ): AbsXml? {
+        awaitJarIfNeeded(sourceKey)
         val requestSource = SourceViewModel()
         return runRequest(SearchTimeoutMs, dispatcher) {
             requestSource.getDetailFallbackSearch(sourceKey, word, token, urgent, page)

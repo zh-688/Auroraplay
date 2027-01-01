@@ -340,6 +340,16 @@ class SearchViewModel : ViewModel() {
     /** 单源跑完：丢迟到回包 → 记账 → 出结果 → 补下一个 */
     private suspend fun runSource(task: SearchTask) {
         if (task.token != currentToken || !pendingKeys.contains(task.sourceKey)) return
+        // 冷启动 jar 还在后台加载时先等它装好再搜，等待不吃 15 秒单源超时（scheduleTimeout 顺延）。
+        if (gateway.jarWaitPending(task.sourceKey)) {
+            jarWaitingKeys.add(task.sourceKey)
+            try {
+                gateway.awaitJarIfNeeded(task.sourceKey)
+            } finally {
+                jarWaitingKeys.remove(task.sourceKey)
+            }
+            if (task.token != currentToken || !pendingKeys.contains(task.sourceKey)) return
+        }
         val items = fetchSourceItems(task.sourceKey, task.word, task.token)
         if (task.token != currentToken) return
         if (!markFinished(task.sourceKey, task.token)) return
@@ -402,6 +412,9 @@ class SearchViewModel : ViewModel() {
 
     /** 单站源搜索翻页：滚到底时界面调，只对当前关键词/当前轮次有效。 */
     private val loadingMoreKeys = Collections.synchronizedSet(HashSet<String>())
+
+    /** 正在等主 jar 装好的源：15 秒单源超时到点时顺延，不把等 jar 算进搜索时间。 */
+    private val jarWaitingKeys = Collections.synchronizedSet(HashSet<String>())
 
     /** 「全部」页签滚到底：给每个还能翻的站源各翻一页（默认就停在全部，不翻等于没这功能）。 */
     fun loadMoreAll() {
@@ -492,7 +505,12 @@ class SearchViewModel : ViewModel() {
                 // 统一切回主线程执行超时收尾逻辑。
                 mainHandler.post {
                     runCatching {
-                        if (markFinished(task.sourceKey, task.token)) {
+                        if (task.sourceKey in jarWaitingKeys && task.token == currentToken &&
+                            pendingKeys.contains(task.sourceKey)
+                        ) {
+                            // 还在等 jar：超时顺延一轮，等 jar 装好真正开搜再计时。
+                            scheduleTimeout(task)
+                        } else if (markFinished(task.sourceKey, task.token)) {
                             // 真掐断这个源挂着的请求（py 登记表/JS 搜索 tag/接口 tag），
                             // 不只取消协程——同步爬虫调用取消协程掐不断，还占着线程池线程
                             cancelSourceNetwork(task.sourceKey)

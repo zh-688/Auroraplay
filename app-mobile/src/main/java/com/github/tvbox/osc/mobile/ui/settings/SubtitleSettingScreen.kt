@@ -31,7 +31,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.AppName
-import com.github.tvbox.osc.mobile.NoPy
 import com.github.tvbox.osc.mobile.data.OnlineSubtitles
 import com.github.tvbox.osc.mobile.data.SubtitlePrefs
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
@@ -40,8 +39,7 @@ import kotlin.math.roundToInt
 
 /** 设置页「字幕」入口副标题：在线源开启数 + 当前样式 */
 fun subtitleSubtitle(): String =
-    if (NoPy) "字号 " + SubtitlePrefs.size + " · " + SubtitlePrefs.colorLabel()
-    else "在线源 " + OnlineSubtitles.sources.count { OnlineSubtitles.enabled(it) } +
+    "在线源 " + OnlineSubtitles.sources.count { OnlineSubtitles.enabled(it) } +
         "/" + OnlineSubtitles.sources.size +
         " · 字号 " + SubtitlePrefs.size + " · " + SubtitlePrefs.colorLabel()
 
@@ -108,7 +106,7 @@ fun SubtitleSettingScreen(onBack: () -> Unit) {
                 divider = false,
             )
         }
-        if (!NoPy) SettingsGroup(
+        SettingsGroup(
             "字幕来源",
             footer = "关掉的源不参与搜索。搜索添加、选主/副字幕和延时在播放器字幕面板里调。",
         ) {
