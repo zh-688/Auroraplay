@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.VideoSettings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -83,7 +82,8 @@ internal fun PlayerSettingsPanel(
     // visible=false 是关闭动画期间，此时不拦截，返回键照常退出详情。
     BackHandler(enabled = visible && backEnabled && page != SettingsPage.Root) { page = SettingsPage.Root }
 
-    // 子页下钻：与页面推入同一规范的方向性滑动
+    // 子页下钻：面板原地淡入淡出，不做位移。整页横滑（pageForward）会把
+    // 整个面板向左推、新面板再从右推入，在播放器上看着怪；与面板互换同规范。
     AnimatedContent(
         targetState = page,
         transitionSpec = {
@@ -93,10 +93,8 @@ internal fun PlayerSettingsPanel(
                     androidx.compose.animation.EnterTransition.None,
                     androidx.compose.animation.ExitTransition.None,
                 )
-            } else if (targetState.ordinal > initialState.ordinal) {
-                AppMotion.pageForward()
             } else {
-                AppMotion.pageBackward()
+                AppMotion.softFade()
             }
         },
         label = "settingsDrill",
@@ -110,23 +108,12 @@ internal fun PlayerSettingsPanel(
             visible = visible,
             onDismiss = onDismiss,
         ) {
-            PanelRow(
-                title = "定时关闭",
-                detail = if (session.sleepMinutes > 0) "${session.sleepMinutes} 分钟" else "未开启",
-                icon = Icons.Rounded.HourglassTop,
-            ) { page = SettingsPage.Sleep }
-            PanelDivider()
-            PanelRow("播放地址", icon = Icons.Rounded.Link) { page = SettingsPage.Url }
-            PanelDivider()
-            PanelRow("重载视频", icon = Icons.Rounded.Refresh) {
-                session.reload()
-                onDismiss()
-            }
-
             PanelSection("快捷")
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+            // chips 换行排满，不横滚藏起来（横滚时后面的开关看不见）
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (session.canMirror) PanelChip("左右翻转", session.mirrored) { session.toggleMirror() }
                 if (session.canMirror) PanelChip("上下翻转", session.flipY) { session.toggleFlipY() }
@@ -142,18 +129,15 @@ internal fun PlayerSettingsPanel(
                 }
             }
 
+            PanelSection("播放")
+            PanelRow(
+                title = "定时关闭",
+                detail = if (session.sleepMinutes > 0) "${session.sleepMinutes} 分钟" else "未开启",
+                icon = Icons.Rounded.HourglassTop,
+            ) { page = SettingsPage.Sleep }
+            PanelDivider()
             PanelRow("播放顺序", detail = session.repeat.label, icon = Icons.Rounded.Repeat) {
                 page = SettingsPage.Repeat
-            }
-            PanelDivider()
-            PanelRow("弹幕加载", icon = Icons.Rounded.CloudDownload) {
-                onDismiss()
-                onOpen(PlayerSheet.DanmakuSearch)
-            }
-            PanelDivider()
-            PanelRow("弹幕设置", icon = Icons.Rounded.Settings) {
-                onDismiss()
-                onOpen(PlayerSheet.DanmakuSettings)
             }
             PanelDivider()
             PanelRow(
@@ -169,6 +153,43 @@ internal fun PlayerSettingsPanel(
             PanelDivider()
             PanelRow("长按倍速", detail = "${session.longPressSpeed}x", icon = Icons.Rounded.Speed) {
                 page = SettingsPage.LongPressSpeed
+            }
+            PanelDivider()
+            PanelRow("重载视频", icon = Icons.Rounded.Refresh) {
+                session.reload()
+                onDismiss()
+            }
+
+            PanelSection("弹幕")
+            PanelRow("弹幕加载", icon = Icons.Rounded.CloudDownload) {
+                onDismiss()
+                onOpen(PlayerSheet.DanmakuSearch)
+            }
+            PanelDivider()
+            PanelRow("弹幕设置", icon = Icons.Rounded.Settings) {
+                onDismiss()
+                onOpen(PlayerSheet.DanmakuSettings)
+            }
+
+            PanelSection("轨道与字幕")
+            PanelRow("音轨选择", detail = "${session.tracks(TrackKind.Audio).size} 条", icon = Icons.Rounded.Audiotrack) {
+                onDismiss()
+                onOpen(PlayerSheet.Audio)
+            }
+            PanelDivider()
+            PanelRow("视轨选择", detail = "${session.tracks(TrackKind.Video).size} 条", icon = Icons.Rounded.VideoSettings) {
+                onDismiss()
+                onOpen(PlayerSheet.VideoTrack)
+            }
+            PanelDivider()
+            // 字幕选择/样式/延时都在同一个字幕面板页签里，只留一个入口
+            PanelRow(
+                title = "字幕",
+                detail = if (session.subtitleOn) "已开启" else "关闭",
+                icon = Icons.Rounded.Subtitles,
+            ) {
+                onDismiss()
+                onOpen(PlayerSheet.Subtitle)
             }
 
             PanelSection("屏显")
@@ -187,7 +208,7 @@ internal fun PlayerSettingsPanel(
                 ) {
                     PanelChip(item.label, on) { toggle() }
                     Spacer(Modifier.weight(1f))
-                    PanelChip(PlaybackPrefs.osdItemCorner(item).label, selected = false) {
+                    PanelChip("位置 · ${PlaybackPrefs.osdItemCorner(item).label}", selected = false) {
                         osdPositionItem = item
                         page = SettingsPage.OsdPosition
                     }
@@ -205,7 +226,6 @@ internal fun PlayerSettingsPanel(
                     onCommit = { session.updateOsdFontSize(kotlin.math.round(it).toInt()) },
                 )
             }
-
             PanelRow(
                 title = "迷你进度条展示",
                 detail = when (session.bottomProgress) {
@@ -216,35 +236,12 @@ internal fun PlayerSettingsPanel(
                 icon = Icons.Rounded.LinearScale,
             ) { page = SettingsPage.BottomProgress }
 
-            PanelRow("音轨选择", detail = "${session.tracks(TrackKind.Audio).size} 条", icon = Icons.Rounded.Audiotrack) {
-                onDismiss()
-                onOpen(PlayerSheet.Audio)
-            }
-            PanelDivider()
-            PanelRow("视轨选择", detail = "${session.tracks(TrackKind.Video).size} 条", icon = Icons.Rounded.VideoSettings) {
-                onDismiss()
-                onOpen(PlayerSheet.VideoTrack)
-            }
-            PanelDivider()
-            PanelRow(
-                title = "字幕选择",
-                detail = if (session.subtitleOn) "已开启" else "关闭",
-                icon = Icons.Rounded.Subtitles,
-            ) {
-                onDismiss()
-                onOpen(PlayerSheet.Subtitle)
-            }
-            PanelDivider()
-            PanelRow("字幕设置", detail = "字号、时间轴", icon = Icons.Rounded.TextFields) {
-                onDismiss()
-                onOpen(PlayerSheet.Subtitle)
-            }
+            PanelSection("其他")
+            PanelRow("播放地址", icon = Icons.Rounded.Link) { page = SettingsPage.Url }
             PanelDivider()
             PanelRow("播放信息", icon = Icons.Rounded.Info) { page = SettingsPage.PlayerInfo }
-            run {
-                PanelDivider()
-                PanelRow("播放与解码") { onDismiss(); onOpen(PlayerSheet.Engine) }
-            }
+            PanelDivider()
+            PanelRow("播放与解码") { onDismiss(); onOpen(PlayerSheet.Engine) }
         }
 
         SettingsPage.Sleep -> PlayerPanel("定时关闭", maxPanelHeight = maxPanelHeight, anchorTop = anchorTop, visible = visible, onBack = back, onDismiss = onDismiss) {
