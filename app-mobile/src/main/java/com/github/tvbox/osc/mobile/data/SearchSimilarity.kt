@@ -25,6 +25,10 @@ object SearchSimilarity {
     private val NON_TOKEN = Regex("[^\\p{L}\\p{N}]+")
     private val SPACES = Regex("\\s+")
 
+    /** 单条标题与关键词的相似分 0-100：id 找回时在候选里挑最像的，而不是取第一条。 */
+    fun scoreOf(keyword: String, title: String): Int =
+        score(normalize(keyword), normalize(title))
+
     fun matches(keyword: String, title: String, similarityPercent: Int): Boolean {
         if (similarityPercent <= 0) return true
         return score(normalize(keyword), normalize(title)) >= similarityPercent.coerceIn(0, 100)

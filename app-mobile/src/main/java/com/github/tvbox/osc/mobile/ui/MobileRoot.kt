@@ -497,7 +497,11 @@ fun MobileRoot() {
         if (stillOnEntry()) {
             val fixed = if (item.id.isBlank() && item.name.isNotBlank()) {
                 val id = kotlinx.coroutines.withTimeoutOrNull(15_000) {
-                    searchVm.quickSearch(item.name, item.sourceKey).firstOrNull()?.id
+                    searchVm.quickSearch(item.name, item.sourceKey)
+                        .maxByOrNull {
+                            com.github.tvbox.osc.mobile.data.SearchSimilarity
+                                .scoreOf(item.name, it.name)
+                        }?.id
                 }
                 if (id.isNullOrBlank()) item else item.copy(id = id)
             } else item

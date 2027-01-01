@@ -10,6 +10,23 @@ def hasReleaseSigning = keystorePropsFile.exists()
 if (hasReleaseSigning) {
     keystorePropsFile.withInputStream { keystoreProps.load(it) }
 }
+// 正式包签名守卫：keystore.properties 缺失或字段不全时，assembleRelease 直接报错，
+// 不再默默打出未签名包、装的时候才发现。debug/单测不受影响。
+gradle.taskGraph.whenReady { graph ->
+    def packagingRelease = graph.allTasks.any {
+        it.name in ['assembleRelease', 'bundleRelease', 'packageRelease']
+    }
+    if (packagingRelease) {
+        def required = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword']
+        def missing = required.findAll { !keystoreProps[it]?.toString()?.trim() }
+        if (!hasReleaseSigning || !missing.empty) {
+            throw new GradleException(
+                '正式包缺签名配置：项目根 keystore.properties ' +
+                (!hasReleaseSigning ? '不存在' : "缺字段 ${missing}") +
+                '。补齐 storeFile/storePassword/keyAlias/keyPassword 再打包，避免打出未签名包。')
+        }
+    }
+}
 
 // fastRelease 日常测试包（-PfastRelease=true，照紫映）：只跳过 R8 剪裁/优化/混淆、
 // 资源收缩与 Baseline Profile 编译，省打包耗时；dex/原生库压缩打包与正式包同口径保留，
@@ -25,7 +42,7 @@ def fastRelease = (project.findProperty('fastRelease') ?: 'false').toString().to
 // 日常：.\gradlew.bat :app-mobile:assembleRelease -PpyOnly=true -PfastRelease=true
 def pyOnly = (project.findProperty('pyOnly') ?: 'false').toString().toBoolean()
 // 无 py 版「曙光」（-PnoPy=true）：保留 jar/js/直连，Python/Chaquopy 整套不进包
-// （core/build.gradle 同开关），包体积少约 11MB；代价 py 站源与在线字幕搜索
+// （core/build.gradle 同开关），包体积少约 11MB；代价 py 站源不可用，
 // 在线字幕四源已原生实现，三版都能用。独立包名与拾光/极光共存。
 // 日常：.\gradlew.bat :app-mobile:assembleRelease -PnoPy=true -PfastRelease=true
 def noPy = (project.findProperty('noPy') ?: 'false').toString().toBoolean()

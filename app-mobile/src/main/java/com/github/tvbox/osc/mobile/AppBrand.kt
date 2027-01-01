@@ -26,3 +26,10 @@ val ScriptExtLabel: String = when {
     NoPy -> ".js"
     else -> ".py/.js"
 }
+
+/** 导出文件名前缀：与 APK 名同口径，极光 Jiguang、曙光 Shuguang、拾光 Shiguang。 */
+val AppFilePrefix: String = when {
+    PyOnly -> "Jiguang"
+    NoPy -> "Shuguang"
+    else -> "Shiguang"
+}

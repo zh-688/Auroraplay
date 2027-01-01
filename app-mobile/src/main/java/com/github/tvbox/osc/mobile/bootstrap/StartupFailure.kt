@@ -3,6 +3,7 @@ package com.github.tvbox.osc.mobile.bootstrap
 import android.content.Context
 import android.os.Build
 import android.os.Process
+import com.github.tvbox.osc.mobile.AppFilePrefix
 import com.github.tvbox.osc.mobile.AppName
 import com.github.tvbox.osc.mobile.BuildConfig
 import java.text.SimpleDateFormat
@@ -12,7 +13,7 @@ import java.util.Locale
 /** Runs even when application initialization or the embedded UI failed. */
 internal class StartupFailure(val stage: String, val message: String, val error: Throwable) {
     private val occurred = System.currentTimeMillis()
-    val filename: String get() = "Shiguang-startup-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(occurred))}.txt"
+    val filename: String get() = "$AppFilePrefix-startup-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(occurred))}.txt"
     val reason: String get() = listOfNotNull(error.message, error.cause?.message).filter { it.isNotBlank() }
         .distinct().joinToString(" · ").ifBlank { error.javaClass.simpleName }
 

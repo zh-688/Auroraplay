@@ -872,6 +872,13 @@ public class ApiConfig {
 
     static boolean isUsableSite(JsonObject obj, boolean pyOnly, boolean noPy) {
         if (obj == null || !obj.has("key") || !obj.has("type") || !obj.has("api")) return false;
+        if (!obj.get("key").isJsonPrimitive() || !obj.get("type").isJsonPrimitive()
+                || !obj.get("api").isJsonPrimitive()) return false;
+        try {
+            obj.get("type").getAsInt();
+        } catch (Exception e) {
+            return false;
+        }
         String api = obj.get("api").isJsonPrimitive() ? obj.get("api").getAsString().trim() : "";
         if (api.startsWith("/spider/") && !api.contains("://")) return false;
         // py-only 版只留 py 源与直连 type0/1：type3 里非 .py 的是 jar/js 源，
@@ -945,6 +952,11 @@ public class ApiConfig {
         // 远端站点源
         SourceBean firstSite = null;
         for (JsonElement opt : infoJson.get("sites").getAsJsonArray()) {
+            // 单条站源写坏（非对象/key 非字符串等）只跳过这一条，不拖垮整份配置
+            if (opt == null || !opt.isJsonObject()) {
+                LOG.i("echo-skip malformed site config: " + opt);
+                continue;
+            }
             JsonObject obj = (JsonObject) opt;
             if (!isUsableSite(obj)) {
                 LOG.i("echo-skip incomplete/unsupported site config: " + obj);
@@ -953,7 +965,7 @@ public class ApiConfig {
             SourceBean sb = new SourceBean();
             String siteKey = obj.get("key").getAsString().trim();
             sb.setKey(siteKey);
-            sb.setName(obj.has("name")?obj.get("name").getAsString().trim():siteKey);
+            sb.setName(DefaultConfig.safeJsonString(obj, "name", siteKey).trim());
             sb.setType(obj.get("type").getAsInt());
             sb.setApi(obj.get("api").getAsString().trim());
             sb.setSearchable(DefaultConfig.safeJsonInt(obj, "searchable", 1));
@@ -996,15 +1008,24 @@ public class ApiConfig {
         if(infoJson.has("parses")){
             JsonArray parses = infoJson.get("parses").getAsJsonArray();
             for (JsonElement opt : parses) {
-                JsonObject obj = (JsonObject) opt;
-                ParseBean pb = new ParseBean();
-                pb.setName(obj.get("name").getAsString().trim());
-                pb.setUrl(obj.get("url").getAsString().trim());
-                pb.setClick(DefaultConfig.safeJsonString(obj, "click", ""));
-                String ext = obj.has("ext") ? obj.get("ext").getAsJsonObject().toString() : "";
-                pb.setExt(ext);
-                pb.setType(DefaultConfig.safeJsonInt(obj, "type", 0));
-                parseBeanList.add(pb);
+                // 单条解析写坏只跳过这一条，不拖垮整份配置
+                try {
+                    JsonObject obj = (JsonObject) opt;
+                    int parseType = DefaultConfig.safeJsonInt(obj, "type", 0);
+                    // 极光不带 jar 宿主：type2/3 是 jar 解析，选了也必然失败，列表里不出现
+                    if (JarLoader.PY_ONLY && (parseType == 2 || parseType == 3)) continue;
+                    ParseBean pb = new ParseBean();
+                    pb.setName(obj.get("name").getAsString().trim());
+                    pb.setUrl(obj.get("url").getAsString().trim());
+                    pb.setClick(DefaultConfig.safeJsonString(obj, "click", ""));
+                    String ext = obj.has("ext") && obj.get("ext").isJsonObject()
+                            ? obj.get("ext").getAsJsonObject().toString() : "";
+                    pb.setExt(ext);
+                    pb.setType(parseType);
+                    parseBeanList.add(pb);
+                } catch (Exception e) {
+                    LOG.i("echo-skip malformed parse config: " + opt);
+                }
             }
             if(!parseBeanList.isEmpty())addSuperParse();
         }
@@ -1271,7 +1292,7 @@ public class ApiConfig {
     }
 
     private boolean isScriptSpiderApi(String api) {
-        return api.contains(".py") || api.contains(".js");
+        return isPyApi(api) || isJsApi(api);
     }
 
     public Object[] proxyLocal(Map<String, String> param) {
@@ -1281,14 +1302,17 @@ public class ApiConfig {
         String siteKey = param.get("siteKey");
         String action = param.get("do");
 
-        // 带 siteKey 的 py/js 请求按该站点自己的爬虫处理
-        Object[] byKey = proxyBySiteKey(source, siteKey, param);
-        if (byKey != null) return byKey;
+        // 带 siteKey 的 py/js 请求按该站点自己的爬虫处理，只调一次：
+        // 返回空就是这个源没处理，不再落到下面重复调同一爬虫或误试 jar。
+        if (isScriptSite(source, siteKey)) {
+            Object[] byKey = proxyBySiteKey(source, siteKey, param);
+            return byKey != null ? byKey : proxyDirect(param);
+        }
 
         boolean isJs = "js".equals(action);
         boolean isPy = "py".equals(action);
-        boolean isApiJs = api.contains(".js");
-        boolean isApiPy = api.contains(".py");
+        boolean isApiJs = isJsApi(api);
+        boolean isApiPy = isPyApi(api);
 
         boolean canUseType3 = !TextUtils.isEmpty(siteKey)
                 && source.getType() == 3
@@ -1333,14 +1357,20 @@ public class ApiConfig {
         return jarLoader().proxyInvoke(param);
     }
 
+    /** siteKey 对应的站源是不是 py/js 脚本源（type3 才算，直连地址里带 .py 不算）。 */
+    private boolean isScriptSite(SourceBean source, String siteKey) {
+        return source != null && !TextUtils.isEmpty(siteKey)
+                && siteKey.equals(source.getKey())
+                && source.getType() == 3
+                && isScriptSpiderApi(source.getApi() == null ? "" : source.getApi());
+    }
+
     private Object[] proxyBySiteKey(SourceBean source, String siteKey, Map<String, String> param) {
-        if (TextUtils.isEmpty(siteKey)) return null;
-        String api = source != null && siteKey.equals(source.getKey()) && source.getApi() != null ? source.getApi() : "";
-        String ext = source != null ? source.getExt() : "";
-        String jar = source != null ? source.getJar() : "";
-        if (!isScriptSpiderApi(api)) return null;
+        String api = source.getApi() == null ? "" : source.getApi();
+        String ext = source.getExt();
+        String jar = source.getJar();
         try {
-            if (api.contains(".py")) {
+            if (isPyApi(api)) {
                 pyLoader().setRecentPyKey(siteKey);
                 pyLoader().getSpider(siteKey, api, ext);
                 return pyLoader().proxyInvoke(param, siteKey);
