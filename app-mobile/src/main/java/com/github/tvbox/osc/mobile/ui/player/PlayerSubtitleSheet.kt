@@ -7,6 +7,8 @@ import com.github.tvbox.osc.mobile.ui.AppToast
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
@@ -112,6 +114,7 @@ internal fun SubtitleSheetContent(
         // 字幕：在线搜索在顶部（常用），下面是主字幕选择（关闭/外挂/内挂+内容）
         0 -> {
             OnlineSubtitleSection(session, onlineState, onlineScope)
+            LocalSubtitleSection(session, onlineScope, asSecondary = false, onDismiss = onDismiss)
             PanelSection("主字幕", compact = true)
         PanelRow(title = "关闭字幕", selected = !session.subtitleOn, compact = true) {
             session.showSubtitle(false)
@@ -165,6 +168,7 @@ internal fun SubtitleSheetContent(
         // 副字幕：副选择+内容。主正在用的外挂/在线条目不列（同一条不能既是主又是副）；
         // 主为内挂时 externalSubtitleUrl 为空，外挂全可作副
         1 -> {
+        LocalSubtitleSection(session, onlineScope, asSecondary = true, onDismiss = onDismiss)
         PanelSection("副字幕", compact = true)
         PanelRow(title = "关闭副字幕", selected = session.secondarySubtitleUrl.isBlank(), compact = true) {
             session.selectSecondarySubtitle("")
@@ -173,9 +177,9 @@ internal fun SubtitleSheetContent(
         if (secondaryCandidates.isEmpty()) {
             Text(
                 text = if (external.isEmpty()) {
-                    "副字幕从外挂/在线字幕里选，先在「字幕」页签在线搜索添加一条"
+                    "副字幕从外挂/在线/本地字幕里选，可在上方选择本地字幕文件"
                 } else {
-                    "现在只有主字幕正在用的这一条，先在「字幕」页签在线搜索添加另一条，再选作副字幕"
+                    "现在只有主字幕正在用的这一条，可在上方选择另一条本地字幕作副字幕"
                 },
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -421,6 +425,77 @@ internal fun subtitleSearchKeyword(title: String): String {
     core = core.replace(Regex("""\s*(第\s*\d+\s*[集话期]|EP\s*\d+|E\d{1,3})\s*$""", RegexOption.IGNORE_CASE), "")
     core = core.replace(Regex("""\s+"""), " ").trim(' ', '-', '_', '·')
     return core.ifBlank { raw }
+}
+
+/**
+ * 本地字幕：系统文件选择器多选，复制到应用私有目录后入外挂列表。
+ * 主字幕页签选完直接设为主字幕并关面板；副字幕页签选完设为副字幕、留在面板确认。
+ * 不需要存储权限（走系统选择器授权），在线搜索路径不受影响。
+ */
+@Composable
+private fun LocalSubtitleSection(
+    session: PlayerSession,
+    scope: CoroutineScope,
+    asSecondary: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var importing by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isEmpty() || importing) return@rememberLauncherForActivityResult
+        importing = true
+        val titleAtStart = session.title
+        scope.launch {
+            try {
+                val result = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.github.tvbox.osc.mobile.data.LocalSubtitles.importFiles(context, uris)
+                }
+                when {
+                    session.title != titleAtStart ->
+                        AppToast.show(context, "已换集，本地字幕未添加")
+                    result.items.isNotEmpty() -> {
+                        session.addExternalSubtitles(result.items, asSecondary = asSecondary)
+                        AppToast.show(
+                            context,
+                            "已添加 ${result.items.size} 条本地字幕" +
+                                if (result.failed > 0) "，${result.failed} 条失败" else "",
+                        )
+                        if (!asSecondary) onDismiss()
+                    }
+                    else -> AppToast.show(
+                        context,
+                        "本地字幕添加失败，支持 SRT/ASS/SSA/VTT/STL",
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppToast.show(context, "本地字幕添加失败，换个文件试试")
+            } finally {
+                importing = false
+            }
+        }
+    }
+    PanelSection("本地字幕", compact = true)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "支持 SRT/ASS/SSA/VTT/STL，可多选",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Button(
+            enabled = !importing,
+            onClick = { picker.launch(arrayOf("*/*")) },
+        ) {
+            Text(if (importing) "添加中…" else if (asSecondary) "选择副字幕文件" else "选择字幕文件")
+        }
+    }
 }
 
 /** 在线字幕：四源搜索（高清字幕/迅雷/开放字幕/字幕猫），多选添加。 */

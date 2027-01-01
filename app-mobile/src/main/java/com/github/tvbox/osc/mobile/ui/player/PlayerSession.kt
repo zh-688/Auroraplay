@@ -1588,11 +1588,20 @@ class PlayerSession(context: Context) {
         }
     }
 
-    /** 多选添加：全部入列，第一条设为当前，其余在字幕面板切换 */
-    internal fun addExternalSubtitles(items: List<ExternalSubtitle>) {
+    /**
+     * 多选添加：全部入列，第一条设为当前主字幕（或副字幕），其余在字幕面板切换。
+     * 本地导入与在线添加共用这一条路，删除/内容/延时/按集恢复行为一致。
+     */
+    internal fun addExternalSubtitles(items: List<ExternalSubtitle>, asSecondary: Boolean = false) {
         val fresh = items.filter { item -> addedExternalSubtitles.none { it.url == item.url } }
         addedExternalSubtitles.addAll(fresh)
-        items.firstOrNull()?.let { selectExternalSubtitle(it.url) }
+        val first = items.firstOrNull() ?: return
+        if (asSecondary) {
+            // 同一条不能既是主又是副；已作主字幕时不抢，面板里仍可改选。
+            if (first.url != externalSubtitleUrl) selectSecondarySubtitle(first.url)
+        } else {
+            selectExternalSubtitle(first.url)
+        }
     }
 
     /** 删除已添加的在线字幕；删的是当前条则切到下一条，没有则关闭 */
@@ -1690,7 +1699,20 @@ class PlayerSession(context: Context) {
         val pending = pendingSecondarySubtitle ?: return
         if (pending.first != path || secondarySubtitleUrl != path) return
         pendingSecondarySubtitle = null
-        if (success) return
+        if (success) {
+            // 本地/在线条目作副字幕也要按集保存列表；主字幕模式不变，
+            // 同集再播能重新选这条，不会因只选过副字幕而整表丢失。
+            if (addedExternalSubtitles.any { it.url == path }) {
+                persistOnlineSubtitleChoice(
+                    mode = if (addedExternalSubtitles.any { it.url == externalSubtitleUrl }) {
+                        "online"
+                    } else {
+                        restoredSubtitleMode.ifBlank { "off" }
+                    },
+                )
+            }
+            return
+        }
         AppToast.show(appContext, "副字幕加载失败，已恢复之前的字幕设置")
         val previousUrl = pending.second
         subtitleOn = pending.third
