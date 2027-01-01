@@ -2,7 +2,11 @@ rootProject.name = "Shiguang"
 include ':core'
 include ':app-mobile'
 include ':quickjs'
-include ':pyramid'
+// 曙光（-PnoPy=true）整套 Python 不进包，连 pyramid 工程都不装配，
+// 免得配置阶段就要求宿主机有 Python 3.13。
+if (gradle.startParameter.projectProperties['noPy'] != 'true') {
+    include ':pyramid'
+}
 include ':baselineprofile'
 
 // Media3 用官方打包库 1.11.2（core/build.gradle 声明）；doikki player 模块已删（大工程 2），

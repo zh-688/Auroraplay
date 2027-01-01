@@ -902,13 +902,13 @@ fun MobileRoot() {
                                 onSwitchSite = { key -> homeVm.switchSiteByKey(key) },
                                 onReorderSites = { keys ->
                                     withStoragePermission(
-                                        message = "保存站源排序要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
+                                        message = "保存站源排序要重写共享存储 Shiguang/sources 目录里的 ${com.github.tvbox.osc.util.LocalConfigSources.SCRIPT_CATALOG_NAME}，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
                                         deniedMessage = "未开启所有文件访问权限，排序未保存",
                                     ) { homeVm.reorderCustomSites(keys) }
                                 },
                                 onPinSite = { key ->
                                     withStoragePermission(
-                                        message = "置顶站源要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动继续置顶。",
+                                        message = "置顶站源要重写共享存储 Shiguang/sources 目录里的 ${com.github.tvbox.osc.util.LocalConfigSources.SCRIPT_CATALOG_NAME}，需要先开启「所有文件访问」权限。开启后会自动继续置顶。",
                                         deniedMessage = "未开启所有文件访问权限，未置顶站源",
                                     ) { homeVm.pinCustomSite(key) }
                                 },

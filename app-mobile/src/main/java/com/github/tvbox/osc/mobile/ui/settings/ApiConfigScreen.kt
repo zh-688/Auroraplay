@@ -32,6 +32,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +67,8 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,6 +87,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -128,6 +132,13 @@ private data class StoragePermissionPrompt(
     val onGranted: () -> Unit,
     val onCancelled: () -> Unit = {},
 )
+
+/** 脚本文件三版共享目录：删文件会连带影响共用同一文件的另一版，确认框要明说。 */
+private val SharedScriptDeleteWarning: String = when {
+    PyOnly -> "脚本文件与拾光共用，删除后拾光里的同一站源也会消失。"
+    NoPy -> "脚本文件与拾光共用，删除后拾光里的同一站源也会消失。"
+    else -> "脚本文件与极光/曙光共用，删除后那边的同一站源也会消失。"
+}
 
 /** 接口配置页，对应 T4ApiConfigPage */
 @Composable
@@ -308,7 +319,7 @@ fun ApiConfigScreen(
             SettingsTopIcon(Icons.Rounded.Refresh, "刷新本地 $ScriptKindLabel 站源") { syncLocalScripts(force = true) }
             SettingsTopIcon(Icons.Rounded.Link, "添加自定义站源") {
                 withStoragePermission(
-                    message = "自定义站源保存在共享存储的 Shiguang/sources 目录，添加站源要重写其中的 sources.json，需要先开启「所有文件访问」权限。开启后会自动打开添加窗口。",
+                    message = "自定义站源保存在共享存储的 Shiguang/sources 目录，添加站源要重写其中的 ${com.github.tvbox.osc.util.LocalConfigSources.SCRIPT_CATALOG_NAME}，需要先开启「所有文件访问」权限。开启后会自动打开添加窗口。",
                     deniedMessage = "未开启所有文件访问权限，未添加站源",
                 ) { showCustomSourceDialog = true }
             }
@@ -509,7 +520,7 @@ fun ApiConfigScreen(
             },
             onUpdate = { record, done ->
                 withStoragePermission(
-                    message = "编辑自定义站源要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次编辑。",
+                    message = "编辑自定义站源要重写共享存储 Shiguang/sources 目录里的 ${com.github.tvbox.osc.util.LocalConfigSources.SCRIPT_CATALOG_NAME}，需要先开启「所有文件访问」权限。开启后会自动保存这次编辑。",
                     deniedMessage = "", // 管理器收到 done(false) 会自己提示，这里不重复弹
                     onCancelled = { done(false) },
                 ) {
@@ -526,6 +537,18 @@ fun ApiConfigScreen(
                     onCancelled = { done(false) },
                 ) {
                     vm.deleteCustomSource(activity, record.id) { ok ->
+                        if (ok) onApplied()
+                        done(ok)
+                    }
+                }
+            },
+            onToggleHidden = { record, done ->
+                withStoragePermission(
+                    message = "隐藏/显示自定义站源要重写共享存储 Shiguang/sources 目录里的目录表，需要先开启「所有文件访问」权限。开启后会自动继续。",
+                    deniedMessage = "",
+                    onCancelled = { done(false) },
+                ) {
+                    vm.setCustomSourceHidden(activity, record, !record.hidden) { ok ->
                         if (ok) onApplied()
                         done(ok)
                     }
@@ -559,7 +582,7 @@ fun ApiConfigScreen(
             },
             onReorder = { orderedKeys, done ->
                 withStoragePermission(
-                    message = "保存站源排序要重写共享存储 Shiguang/sources 目录里的 sources.json，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
+                    message = "保存站源排序要重写共享存储 Shiguang/sources 目录里的 ${com.github.tvbox.osc.util.LocalConfigSources.SCRIPT_CATALOG_NAME}，需要先开启「所有文件访问」权限。开启后会自动保存这次排序。",
                     deniedMessage = "未开启所有文件访问权限，排序未保存",
                     onCancelled = { done(false) },
                 ) {
@@ -655,9 +678,9 @@ fun ApiConfigScreen(
             text = {
                 Text(
                     if (customSourceCount > 0) {
-                        "确定要清除全部 $customSourceCount 个自定义站源吗？Shiguang/sources 目录里的脚本文件会一并移除，清除后不可恢复。"
+                        "确定要清除全部 $customSourceCount 个自定义站源吗？Shiguang/sources 目录里的脚本文件会一并移除，清除后不可恢复。$SharedScriptDeleteWarning"
                     } else {
-                        "确定要清除全部自定义站源吗？Shiguang/sources 目录里的脚本文件会一并移除，清除后不可恢复。"
+                        "确定要清除全部自定义站源吗？Shiguang/sources 目录里的脚本文件会一并移除，清除后不可恢复。$SharedScriptDeleteWarning"
                     },
                     color = scheme.onSurfaceVariant,
                 )
@@ -918,22 +941,32 @@ private fun CustomSourcesManagerPage(
     onRefresh: (Boolean, (LocalScriptSourceStore.SyncResult) -> Unit) -> Unit,
     onUpdate: (LocalScriptSourceStore.Record, (Boolean) -> Unit) -> Unit,
     onDelete: (LocalScriptSourceStore.Record, (Boolean) -> Unit) -> Unit,
+    onToggleHidden: (LocalScriptSourceStore.Record, (Boolean) -> Unit) -> Unit,
     onReorder: (List<String>, (Boolean) -> Unit) -> Unit,
     onPickReplacement: (() -> Unit) -> Unit,
     onReplace: (LocalScriptSourceStore.Record, Uri, (LocalScriptSourceStore.ReplaceResult) -> Unit) -> Unit,
 ) {
     var records by remember { mutableStateOf(LocalScriptSourceStore.records()) }
+    // 顶部分类页签：null=全部；所选分类被删空时自动回全部（effectiveFilter）。
+    var filter by remember { mutableStateOf<LocalScriptSourceStore.Category?>(null) }
+    val counts = records.groupingBy { LocalScriptSourceStore.categoryOf(it) }.eachCount()
+    val effectiveFilter = filter?.takeIf { (counts[it] ?: 0) > 0 }
+    val displayed = if (effectiveFilter == null) records
+        else records.filter { LocalScriptSourceStore.categoryOf(it) == effectiveFilter }
+    var togglingHiddenId by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<LocalScriptSourceStore.Record?>(null) }
     var deleting by remember { mutableStateOf<LocalScriptSourceStore.Record?>(null) }
     val context = LocalContext.current
     val listState = rememberLazyListState()
     val reorderState = rememberReorderableLazyListState(
         listState = listState,
-        items = records,
+        items = displayed,
         keyOf = { it.id },
         onCommit = { reordered ->
-            records = reordered
-            onReorder(reordered.map { it.key }) {
+            // 分类筛选下拖动只换这一类内部顺序，合并回全表再落盘。
+            val merged = LocalScriptSourceStore.mergeSubsetOrder(records, reordered)
+            records = merged
+            onReorder(merged.map { it.key }) {
                 records = LocalScriptSourceStore.records()
             }
         },
@@ -941,6 +974,12 @@ private fun CustomSourcesManagerPage(
 
     LaunchedEffect(Unit) {
         onRefresh(false) { records = LocalScriptSourceStore.records() }
+    }
+    // 切分类回列表顶部，别停在上一类的滚动位置看空白。
+    LaunchedEffect(filter) { listState.scrollToItem(0) }
+    // 所选分类被删空就重置回全部，之后该分类再有新源也不会自动跳回筛选。
+    LaunchedEffect(counts) {
+        if (filter != null && (counts[filter] ?: 0) == 0) filter = null
     }
 
     // 独立页面（不再是底部弹层）：顶栏返回+刷新，目录说明在顶栏下，列表占满剩余高度；
@@ -963,6 +1002,28 @@ private fun CustomSourcesManagerPage(
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         Spacer(Modifier.height(8.dp))
+        if (records.isNotEmpty()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SettingsChip("全部 ${records.size}", effectiveFilter == null) { filter = null }
+                listOf(
+                    LocalScriptSourceStore.Category.PY to "PY",
+                    LocalScriptSourceStore.Category.JS to "JS",
+                    LocalScriptSourceStore.Category.REMOTE to "远程",
+                ).forEach { (category, label) ->
+                    val count = counts[category] ?: 0
+                    if (count > 0) {
+                        SettingsChip("$label $count", effectiveFilter == category) { filter = category }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
                 if (records.isEmpty()) {
                     com.github.tvbox.osc.mobile.ui.EmptyState(
                         icon = Icons.Outlined.Api,
@@ -986,6 +1047,25 @@ private fun CustomSourcesManagerPage(
                                 record = record,
                                 onEdit = { editing = record },
                                 onDelete = { deleting = record },
+                                onToggleHidden = {
+                                    if (togglingHiddenId == null) {
+                                    togglingHiddenId = record.id
+                                    onToggleHidden(record) { ok ->
+                                        togglingHiddenId = null
+                                        records = LocalScriptSourceStore.records()
+                                        AppToast.show(
+                                            context,
+                                            when {
+                                                ok && record.hidden -> "已显示「${record.name}」"
+                                                ok -> "已隐藏「${record.name}」，切换到别的源后首页与搜索不再显示"
+                                                !LocalConfig.hasStoragePermission() ->
+                                                    "未开启所有文件访问权限，未更改隐藏状态"
+                                                else -> "更改隐藏状态失败，请重试"
+                                            },
+                                        )
+                                    }
+                                    }
+                                },
                                 dragging = dragging,
                                 modifier = Modifier
                                     .then(if (!dragging) Modifier.animateItem(fadeInSpec = AppMotion.spec(), placementSpec = AppMotion.itemPlacementSpec(), fadeOutSpec = AppMotion.spec()) else Modifier)
@@ -1070,7 +1150,13 @@ private fun CustomSourcesManagerPage(
                 visible = deleting != null,
                 onDismissRequest = { deleting = null },
                 title = { Text("删除自定义站源", color = scheme.onSurface) },
-                text = { Text("确定删除“${record.name}”吗？", color = scheme.onSurfaceVariant) },
+                text = {
+                    Text(
+                        if (record.path.isBlank()) "确定删除“${record.name}”吗？"
+                        else "确定删除“${record.name}”吗？$SharedScriptDeleteWarning",
+                        color = scheme.onSurfaceVariant,
+                    )
+                },
                 confirmButton = {
                     TextButton(onClick = {
                         onDelete(record) { ok ->
@@ -1097,6 +1183,7 @@ private fun CustomSourceRow(
     record: LocalScriptSourceStore.Record,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onToggleHidden: () -> Unit,
     dragging: Boolean = false,
     modifier: Modifier = Modifier,
     dragModifier: Modifier = Modifier,
@@ -1124,6 +1211,7 @@ private fun CustomSourceRow(
         ) {
             Box(
                 Modifier
+                    .alpha(if (record.hidden) 0.45f else 1f)
                     .size(40.dp)
                     .clip(RoundedCornerShape(AppRadius.Md))
                     .background(
@@ -1138,9 +1226,9 @@ private fun CustomSourceRow(
                 Text(badge, fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold, color = Color.White)
             }
             Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).alpha(if (record.hidden) 0.55f else 1f)) {
                 Text(
-                    record.name,
+                    if (record.hidden) "${record.name} · 已隐藏" else record.name,
                     color = scheme.onSurface,
                     fontSize = AppType.Title,
                     fontWeight = FontWeight.SemiBold,
@@ -1171,6 +1259,14 @@ private fun CustomSourceRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+            IconButton(onClick = onToggleHidden, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    if (record.hidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                    if (record.hidden) "显示站源" else "隐藏站源",
+                    tint = if (record.hidden) scheme.primary else scheme.onSurfaceVariant,
+                    modifier = Modifier.size(AppIcon.Sm),
+                )
             }
             IconButton(onClick = onEdit, modifier = Modifier.size(44.dp)) {
                 Icon(Icons.Rounded.Edit, "编辑", tint = scheme.onSurfaceVariant, modifier = Modifier.size(AppIcon.Sm))

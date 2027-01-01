@@ -184,6 +184,33 @@ class ApiConfigViewModel : ViewModel() {
         }
     }
 
+    /**
+     * 隐藏/显示一条自定义站源：目录表 hide:1，首页站源切换与搜索不显示。
+     * 当前接口就是聚合时重新激活让它立即生效；当前是别的接口时只落盘，
+     * 不擅自把用户切到自定义站源接口。
+     */
+    fun setCustomSourceHidden(
+        activity: Activity,
+        record: LocalScriptSourceStore.Record,
+        hidden: Boolean,
+        onDone: (Boolean) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val updated = storeCall(false) {
+                LocalScriptSourceStore.updateRecord(record.copy(hidden = hidden))
+            }
+            if (!updated) {
+                onDone(false)
+                return@launch
+            }
+            if (_activeUrl.value == LocalScriptSourceStore.aggregateApi()) {
+                activate(activity, LocalScriptSourceStore.aggregateApi()) { onDone(true) }
+            } else {
+                onDone(true)
+            }
+        }
+    }
+
     /** 更换一条自定义站源的脚本文件；成功后重新激活聚合，新文件立即生效。 */
     fun replaceCustomSourceFile(
         activity: Activity,

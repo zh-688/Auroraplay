@@ -871,12 +871,24 @@ public class ApiConfig {
         // py-only 版只留 py 源与直连 type0/1：type3 里非 .py 的是 jar/js 源，
         // 宿主已不在包里，列表里直接不出现，免得点进去空转。
         if (pyOnly && obj.get("type").isJsonPrimitive()
-                && obj.get("type").getAsInt() == 3 && !api.contains(".py")) return false;
+                && obj.get("type").getAsInt() == 3 && !isPyApi(api)) return false;
         // 无 py 版（曙光）反过来：type3 的 .py 源宿主不在包里，列表不出现；
         // jar/js/直连保留。
         if (noPy && obj.get("type").isJsonPrimitive()
-                && obj.get("type").getAsInt() == 3 && api.contains(".py")) return false;
+                && obj.get("type").getAsInt() == 3 && isPyApi(api)) return false;
         return true;
+    }
+
+    /** js 源判定：路径以 .js 结尾（可带参数），大小写不敏感。与 getCSP 分发同一口径。 */
+    static boolean isJsApi(String api) {
+        String lower = api == null ? "" : api.toLowerCase(java.util.Locale.ROOT);
+        return lower.endsWith(".js") || lower.contains(".js?");
+    }
+
+    /** py 源判定：含 .py 且不是 js 结尾（x.py.js 是 js 源），大小写不敏感。 */
+    static boolean isPyApi(String api) {
+        String lower = api == null ? "" : api.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains(".py") && !isJsApi(lower);
     }
 
     /** 配置里可用站源数；0 表示这份配置不能当成功加载。 */
@@ -1148,11 +1160,11 @@ public class ApiConfig {
             currentPyKey = "";
             return new SpiderNull();
         }
-        if (sourceBean.getApi().endsWith(".js") || sourceBean.getApi().contains(".js?")){
+        if (isJsApi(sourceBean.getApi())){
             currentPyKey = "";
             return jsLoader().getSpider(sourceBean.getKey(), sourceBean.getApi(), sourceBean.getExt(), sourceBean.getJar());
         }
-        else if (sourceBean.getApi().contains(".py")) {
+        else if (isPyApi(sourceBean.getApi())) {
             if (com.github.catvod.crawler.pyLoader.NO_PY) {
                 currentPyKey = "";
                 return new SpiderNull();
@@ -1179,17 +1191,20 @@ public class ApiConfig {
             if (sourceBeanList.size() <= 1) {
                 return false;
             }
-            LinkedHashMap<String, SourceBean> reordered = new LinkedHashMap<>(sourceBeanList.size());
+            // 未列出的 key（首页选择器不显示的隐藏源）保留原位置，
+            // 列出的 key 按新顺序填其余位置，不把隐藏源甩到队尾。
+            java.util.Set<String> listed = new java.util.HashSet<>();
             for (String key : orderedKeys) {
-                SourceBean bean = sourceBeanList.get(key);
-                if (bean != null && !reordered.containsKey(key)) {
-                    reordered.put(key, bean);
-                }
+                if (sourceBeanList.containsKey(key)) listed.add(key);
             }
+            java.util.ArrayDeque<String> queue = new java.util.ArrayDeque<>();
+            for (String key : orderedKeys) {
+                if (listed.contains(key) && !queue.contains(key)) queue.add(key);
+            }
+            LinkedHashMap<String, SourceBean> reordered = new LinkedHashMap<>(sourceBeanList.size());
             for (Map.Entry<String, SourceBean> entry : sourceBeanList.entrySet()) {
-                if (!reordered.containsKey(entry.getKey())) {
-                    reordered.put(entry.getKey(), entry.getValue());
-                }
+                String key = listed.contains(entry.getKey()) ? queue.poll() : entry.getKey();
+                reordered.put(key, sourceBeanList.get(key));
             }
             List<String> before = new ArrayList<>(sourceBeanList.keySet());
             List<String> after = new ArrayList<>(reordered.keySet());

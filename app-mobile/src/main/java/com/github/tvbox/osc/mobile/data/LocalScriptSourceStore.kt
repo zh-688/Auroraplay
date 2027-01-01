@@ -47,7 +47,18 @@ object LocalScriptSourceStore {
         val ext: String? = null,
         val header: String? = null,
         val sourceId: String? = null,
+        /** 用户在自定义站源列表里隐藏：目录表写 hide:1，首页站源切换与搜索不显示。 */
+        val hidden: Boolean = false,
     )
+
+    /** 自定义站源分类：本地 py / 本地 js / 手动添加的远程源（T0/T1/T4）。 */
+    enum class Category { PY, JS, REMOTE }
+
+    fun categoryOf(record: Record): Category = when {
+        record.path.isBlank() -> Category.REMOTE
+        record.type.equals("py", ignoreCase = true) -> Category.PY
+        else -> Category.JS
+    }
 
     data class SyncResult(
         val readable: Boolean,
@@ -204,7 +215,11 @@ object LocalScriptSourceStore {
         }
 
         val catalog = File(directory, LocalConfigSources.SCRIPT_CATALOG_NAME)
-        val needRebuild = added > 0 || removed > 0 || kept != current ||
+        // 目录表内容与记录不一致（跨版恢复覆盖、手动改坏、写一半被杀）也重建自愈，
+        // 不然隐藏/名称/顺序与管理列表长期对不上，点刷新也修不好。
+        val catalogStale = kept.isNotEmpty() && catalog.isFile &&
+            runCatching { catalog.readText(Charsets.UTF_8) != catalogJson(kept) }.getOrDefault(true)
+        val needRebuild = added > 0 || removed > 0 || kept != current || catalogStale ||
             (kept.isNotEmpty() && !catalog.isFile)
         if (needRebuild) {
             val persisted = runCatching {
@@ -368,7 +383,7 @@ object LocalScriptSourceStore {
                     // Legacy records have no source ID. Never overwrite a different script just because its name matches.
                     val old = known ?: merged.firstOrNull {
                         val file = File(it.path)
-                        it.sourceId == null && file.name.equals(input.name, ignoreCase = true) && file.isFile &&
+                        file.name.equals(input.name, ignoreCase = true) && file.isFile &&
                             file.length() == temp.length() && MD5.getFileMd5(file).let { it.isNotEmpty() && it == MD5.getFileMd5(temp) }
                     }
                     val target = File(directory, old?.let { File(it.path).name } ?: uniqueFileName(directory, input.name))
@@ -409,7 +424,9 @@ object LocalScriptSourceStore {
             header = header?.trim()?.takeIf { it.isNotBlank() },
         )
         val index = merged.indexOfFirst { it.id == record.id || it.key == record.key || it.apiUrl == cleanUrl }
-        if (index >= 0) merged[index] = record else merged += record
+        // key 撞上本地脚本源：拒绝，别把本地记录静默顶掉成孤儿文件。
+        if (index >= 0 && merged[index].path.isNotBlank()) return false
+        if (index >= 0) merged[index] = record.copy(hidden = merged[index].hidden) else merged += record
         return persist(merged)
     }
 
@@ -642,6 +659,16 @@ object LocalScriptSourceStore {
         return reordered
     }
 
+    /**
+     * 分类筛选下拖动排序的合并：子集的新顺序填回全表里子集原先占的位置，
+     * 其他分类的相对位置不动，目录表顺序只在这一类内部变化。
+     */
+    internal fun mergeSubsetOrder(current: List<Record>, reorderedSubset: List<Record>): List<Record> {
+        val subsetIds = reorderedSubset.map { it.id }.toSet()
+        val queue = ArrayDeque(reorderedSubset)
+        return current.map { if (it.id in subsetIds) queue.removeFirst() else it }
+    }
+
     @Synchronized
     fun deleteAll(): Boolean {
         val directory = managedDirectory()
@@ -696,7 +723,8 @@ object LocalScriptSourceStore {
         )
     }
 
-    private fun rebuildAggregate(items: List<Record>, directory: File = managedDirectory()) {
+    /** 目录表 JSON：隐藏的源写 hide:1（接口配置既有语义，首页切换/搜索过滤）。 */
+    internal fun catalogJson(items: List<Record>): String {
         val sites = JsonArray()
         items.forEach { item ->
             val site = JsonObject()
@@ -712,15 +740,26 @@ object LocalScriptSourceStore {
             site.addProperty("searchable", 1)
             site.addProperty("quickSearch", 1)
             site.addProperty("changeable", 1)
+            if (item.hidden) site.addProperty("hide", 1)
             sites.add(site)
         }
         val root = JsonObject().apply { add("sites", sites) }
+        return gson.toJson(root)
+    }
+
+    private fun rebuildAggregate(items: List<Record>, directory: File = managedDirectory()) {
         val output = File(directory, LocalConfigSources.SCRIPT_CATALOG_NAME)
-        val content = gson.toJson(root)
+        val content = catalogJson(items)
         // 内容和上次写入一致且文件还在就不重写 sources.json，隐私记录里少一次新建/编辑。
         if (catalogContentCache[output.absolutePath] == content && output.isFile) return
         if (output.parentFile?.isDirectory != true) output.parentFile?.mkdirs()
-        output.writeText(content, Charsets.UTF_8)
+        // 原子写：先写临时文件再改名，写一半被杀不会留下截断的目录表。
+        val temp = File(output.parentFile, ".${output.name}.tmp")
+        temp.writeText(content, Charsets.UTF_8)
+        if (!temp.renameTo(output)) {
+            temp.delete()
+            output.writeText(content, Charsets.UTF_8)
+        }
         catalogContentCache[output.absolutePath] = content
     }
 

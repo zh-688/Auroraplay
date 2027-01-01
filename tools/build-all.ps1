@@ -21,9 +21,10 @@ New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $apkDir = Join-Path $root 'app-mobile\build\outputs\apk\release'
 
 $variants = @(
-    @{ Name = '拾光'; Prefix = 'Shiguang_'; Args = @() },
-    @{ Name = '极光'; Prefix = 'Jiguang_';  Args = @('-PpyOnly=true') },
-    @{ Name = '曙光'; Prefix = 'Shuguang_'; Args = @('-PnoPy=true') }
+    # 开关全部显式写死：用户级 gradle.properties 残留 pyOnly/fastRelease 也不会串版。
+    @{ Name = '拾光'; Prefix = 'Shiguang_'; Args = @('-PpyOnly=false', '-PnoPy=false') },
+    @{ Name = '极光'; Prefix = 'Jiguang_';  Args = @('-PpyOnly=true', '-PnoPy=false') },
+    @{ Name = '曙光'; Prefix = 'Shuguang_'; Args = @('-PpyOnly=false', '-PnoPy=true') }
 )
 
 $mode = if ($Fast) { '快速包（-PfastRelease=true）' } else { '正式包' }
@@ -36,7 +37,7 @@ foreach ($variant in $variants) {
     $index++
     Write-Host "`n=== [$index/3] $($variant.Name) ===" -ForegroundColor Cyan
     $gradleArgs = @(':app-mobile:assembleRelease') + $variant.Args
-    if ($Fast) { $gradleArgs += '-PfastRelease=true' }
+    $gradleArgs += if ($Fast) { '-PfastRelease=true' } else { '-PfastRelease=false' }
     & .\gradlew.bat @gradleArgs
     if ($LASTEXITCODE -ne 0) {
         throw "$($variant.Name) 编译失败，已停止，不再编后面的。已完成的安装包在 $outDir"

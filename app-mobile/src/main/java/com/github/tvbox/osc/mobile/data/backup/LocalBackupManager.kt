@@ -405,6 +405,7 @@ object LocalBackupManager {
             localConfigUri = store.localConfigUri(),
             localConfigsCaptured = BackupCategory.SOURCES in categories && store.localConfigsDir != null,
             categories = BackupCategory.entries.filter { it in categories }.map { it.id },
+            variant = ownVariant(),
             settings = settings, data = data,
             watchTime = if (!library) emptyMap() else
                 rawPrefs(store, "watch_time").mapNotNull { (k, v) -> (v as? Long)?.let { k to it } }.toMap(),
@@ -422,6 +423,7 @@ object LocalBackupManager {
         val prefs: Map<BackupCategory, Map<String, Any>>, val watchTime: Map<String, Long>,
         val audioTracks: Map<String, Int>, val records: List<VodRecord>, val collections: List<VodCollect>,
         val progress: List<PlayProgress>, val assets: Map<String, File>, val localConfigsCaptured: Boolean,
+        val variant: String,
         /** 备份的 clan 前缀与当前不同、但当前目录定位不到：恢复接口/历史时才拒绝。 */
         val relocateUnavailable: Boolean,
         private val createdAt: Long, private val appVersion: String,
@@ -555,7 +557,7 @@ object LocalBackupManager {
         if (checkedWatch.values.any { it == null || it < 0 } || keptAudio.values.any { it == null || it < 0 }) throw IOException("备份中的统计记录无效")
         val keptAssets = assets.filterKeys { assetCategory(it) in categorySet }
         return Prepared(categories, prefs, checkedWatch, keptAudio, keptRecords, keptCollections, keptProgress,
-            keptAssets, localConfigsCaptured, relocateUnavailable, dto.createdAt, dto.appVersion.orEmpty())
+            keptAssets, localConfigsCaptured, backupVariant(dto, keptAssets), relocateUnavailable, dto.createdAt, dto.appVersion.orEmpty())
     }
 
     private fun <T> req(value: T?): T = value ?: throw IOException("备份内容不完整，文件可能已损坏")
@@ -767,6 +769,23 @@ object LocalBackupManager {
         collect(directory, "", 0)
     }
 
+    private fun ownVariant(): String = when {
+        com.github.tvbox.osc.mobile.PyOnly -> "pyonly"
+        com.github.tvbox.osc.mobile.NoPy -> "nopy"
+        else -> "full"
+    }
+
+    /** 备份变体：新备份读字段，旧备份按目录表文件名推断，推断不出按本版（旧行为）。 */
+    private fun backupVariant(dto: BackupDto, assets: Map<String, File>): String {
+        dto.variant?.takeIf { it in setOf("full", "pyonly", "nopy") }?.let { return it }
+        return when {
+            "sources/sources-pyonly.json" in assets -> "pyonly"
+            "sources/sources-nopy.json" in assets -> "nopy"
+            "sources/sources.json" in assets -> "full"
+            else -> ownVariant()
+        }
+    }
+
     /** 共享 sources 目录里属于本版的文件：极光 py、曙光 js、拾光两者；目录表只认本版。 */
     private fun ownSourceAsset(name: String): Boolean {
         if (name in setOf("sources.json", "sources-pyonly.json", "sources-nopy.json")) {
@@ -825,8 +844,14 @@ object LocalBackupManager {
             if (sources && backup.localConfigsCaptured) plans += stageDirectory(store.localConfigMetaDir, emptyMap())
             if (!sources) return plans
             val existing = synchronized(LocalConfigSources.IO_LOCK) { existingSources(store) }
-            val incoming = backup.assets.filterKeys { it.startsWith("sources/") }
-            for (path in (existing + incoming.keys).sorted()) {
+            // 跨版恢复：只收本版能用的文件（另一版目录表/脚本不写进来覆盖），
+            // 且只合并、不删除本版现有文件——备份里没有不等于要删。
+            val sameVariant = backup.variant == ownVariant()
+            val incoming = backup.assets.filterKeys {
+                it.startsWith("sources/") && ownSourceAsset(it.removePrefix("sources/"))
+            }
+            val paths = if (sameVariant) (existing + incoming.keys) else incoming.keys
+            for (path in paths.sorted()) {
                 val destination = File(store.scriptsDir, path.removePrefix("sources/"))
                 val source = incoming[path]
                 // 内容逐字节相同就跳过：少一轮新建/删除，隐私记录也干净。
@@ -985,6 +1010,8 @@ internal data class BackupDto(
     val localConfigsCaptured: Boolean = false,
     /** 实际包含的分类 id（[BackupCategory.id]）；旧备份没有此字段为 null，恢复时按内容推断。 */
     val categories: List<String>? = null,
+    /** 导出变体：full/pyonly/nopy；旧备份为空，恢复时按目录表文件名推断。跨版恢复站源只合并本版文件、不删另一版。 */
+    val variant: String = "",
     val settings: Map<String, JsonElement> = emptyMap(),
     val data: Map<String, JsonElement> = emptyMap(),
     val watchTime: Map<String, Long> = emptyMap(),

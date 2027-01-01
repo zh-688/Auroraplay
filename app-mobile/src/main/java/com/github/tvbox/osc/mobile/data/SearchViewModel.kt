@@ -351,7 +351,7 @@ class SearchViewModel : ViewModel() {
     }
 
     /** 单站源搜索：走网关，失败静默按空结果处理 */
-    private data class SearchPage(val items: List<VodItem>, val pageCount: Int)
+    private data class SearchPage(val items: List<VodItem>, val pageCount: Int, val failed: Boolean = false)
 
     private suspend fun fetchSourceItems(
         sourceKey: String, word: String, token: String, page: Int = 1,
@@ -365,11 +365,12 @@ class SearchViewModel : ViewModel() {
             .filter { !it.id.isNullOrBlank() }
             .distinctBy { it.id }
             .map { video -> video.toVodItem(sourceKey).copy(sourceKey = sourceKey) }
-        SearchPage(items, xml?.movie?.pagecount ?: 0)
+        // xml 为 null 是超时/失败，不是真空页：翻页据此不判到底，可重试。
+        SearchPage(items, xml?.movie?.pagecount ?: 0, failed = xml == null)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        SearchPage(emptyList(), 0)
+        SearchPage(emptyList(), 0, failed = true)
     }
 
     private fun publishResult(task: SearchTask, items: List<VodItem>, pageCount: Int) {
@@ -404,8 +405,11 @@ class SearchViewModel : ViewModel() {
 
     /** 「全部」页签滚到底：给每个还能翻的站源各翻一页（默认就停在全部，不翻等于没这功能）。 */
     fun loadMoreAll() {
+        // 同时最多翻 6 个源，其余等下一次滚到底再翻，别几十个任务一起占线程。
+        val slots = (6 - loadingMoreKeys.size).coerceAtLeast(0)
         _state.value.results.values
             .filter { !it.loading && !it.loadingMore && it.hasMore }
+            .take(slots)
             .forEach { loadMore(it.key) }
     }
 
@@ -429,8 +433,8 @@ class SearchViewModel : ViewModel() {
                 _state.update { s ->
                     val e = s.results[sourceKey] ?: return@update s
                     val mergedRaw = mergeSearchPage(e.rawItems, page.items)
-                    // 探页拿到空页或整页重复：判定到底，不再探
-                    val exhausted = mergedRaw.size == e.rawItems.size
+                    // 探页拿到空页或整页重复：判定到底，不再探；失败/超时不判到底，下次滚到底重试。
+                    val exhausted = !page.failed && mergedRaw.size == e.rawItems.size
                     val updated = e.copy(
                         items = SearchSimilarity.filter(mergedRaw, word, s.similarity),
                         rawItems = mergedRaw,
@@ -443,7 +447,11 @@ class SearchViewModel : ViewModel() {
                         loadingMore = false,
                     )
                     val results = s.results + (sourceKey to updated)
-                    s.copy(results = results, aggregated = aggregate(results))
+                    // 首轮被相似度筛空没页签的源，翻页翻出结果后补上页签。
+                    val tabs = if (updated.items.isNotEmpty() && s.tabs.none { it.first == sourceKey }) {
+                        s.tabs + (sourceKey to updated.name)
+                    } else s.tabs
+                    s.copy(results = results, tabs = tabs, aggregated = aggregate(results))
                 }
             } finally {
                 loadingMoreKeys.remove(sourceKey)

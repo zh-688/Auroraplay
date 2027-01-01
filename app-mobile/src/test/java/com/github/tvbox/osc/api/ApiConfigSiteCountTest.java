@@ -64,4 +64,16 @@ public class ApiConfigSiteCountTest {
                 + "]}");
         assertEquals(2, ApiConfig.usableSiteCount(config));
     }
+
+    @Test
+    public void variantFilterMatchesDispatchClassification() {
+        // 大小写与 x.py.js：过滤口径必须和 getCSP 分发一致
+        assertTrue(ApiConfig.isPyApi("./A.PY"));
+        assertTrue(ApiConfig.isJsApi("./a.py.js"));
+        assertFalse(ApiConfig.isPyApi("./a.py.js"));
+        assertFalse(ApiConfig.isUsableSite(json("{\"key\":\"a\",\"type\":3,\"api\":\"./a.py.js\"}"), true));
+        assertTrue(ApiConfig.isUsableSite(json("{\"key\":\"a\",\"type\":3,\"api\":\"./a.py.js\"}"), false, true));
+        assertTrue(ApiConfig.isUsableSite(json("{\"key\":\"b\",\"type\":3,\"api\":\"./B.PY\"}"), true));
+        assertFalse(ApiConfig.isUsableSite(json("{\"key\":\"b\",\"type\":3,\"api\":\"./B.PY\"}"), false, true));
+    }
 }
