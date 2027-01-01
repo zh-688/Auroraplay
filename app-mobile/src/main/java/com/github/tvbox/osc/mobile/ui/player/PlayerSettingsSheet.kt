@@ -20,19 +20,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Audiotrack
-import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LinearScale
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.VideoSettings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.animation.AnimatedContent
@@ -158,38 +153,6 @@ internal fun PlayerSettingsPanel(
             PanelRow("重载视频", icon = Icons.Rounded.Refresh) {
                 session.reload()
                 onDismiss()
-            }
-
-            PanelSection("弹幕")
-            PanelRow("弹幕加载", icon = Icons.Rounded.CloudDownload) {
-                onDismiss()
-                onOpen(PlayerSheet.DanmakuSearch)
-            }
-            PanelDivider()
-            PanelRow("弹幕设置", icon = Icons.Rounded.Settings) {
-                onDismiss()
-                onOpen(PlayerSheet.DanmakuSettings)
-            }
-
-            PanelSection("轨道与字幕")
-            PanelRow("音轨选择", detail = "${session.tracks(TrackKind.Audio).size} 条", icon = Icons.Rounded.Audiotrack) {
-                onDismiss()
-                onOpen(PlayerSheet.Audio)
-            }
-            PanelDivider()
-            PanelRow("视轨选择", detail = "${session.tracks(TrackKind.Video).size} 条", icon = Icons.Rounded.VideoSettings) {
-                onDismiss()
-                onOpen(PlayerSheet.VideoTrack)
-            }
-            PanelDivider()
-            // 字幕选择/样式/延时都在同一个字幕面板页签里，只留一个入口
-            PanelRow(
-                title = "字幕",
-                detail = if (session.subtitleOn) "已开启" else "关闭",
-                icon = Icons.Rounded.Subtitles,
-            ) {
-                onDismiss()
-                onOpen(PlayerSheet.Subtitle)
             }
 
             PanelSection("屏显")
