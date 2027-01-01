@@ -13,6 +13,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.clickable
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,8 +45,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -63,7 +63,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
@@ -113,13 +112,25 @@ internal fun SubtitleSheetContent(
     when (tab) {
         // 字幕：在线搜索在顶部（常用），下面是主字幕选择（关闭/外挂/内挂+内容）
         0 -> {
-            OnlineSubtitleSection(session, onlineState, onlineScope)
-            LocalSubtitleSection(session, onlineScope, asSecondary = false, onDismiss = onDismiss)
-            PanelSection("主字幕", compact = true)
-        PanelRow(title = "关闭字幕", selected = !session.subtitleOn, compact = true) {
-            session.showSubtitle(false)
-            onDismiss()
-        }
+            OnlineSubtitleSection(session, onlineState, onlineScope) {
+                LocalSubtitleButton(session, onlineScope, asSecondary = false, onDismiss = onDismiss)
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "主字幕",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                PanelChip("关闭字幕", selected = !session.subtitleOn) {
+                    session.showSubtitle(false)
+                    onDismiss()
+                }
+            }
         external.forEachIndexed { index, track ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
@@ -168,10 +179,22 @@ internal fun SubtitleSheetContent(
         // 副字幕：副选择+内容。主正在用的外挂/在线条目不列（同一条不能既是主又是副）；
         // 主为内挂时 externalSubtitleUrl 为空，外挂全可作副
         1 -> {
-        LocalSubtitleSection(session, onlineScope, asSecondary = true, onDismiss = onDismiss)
-        PanelSection("副字幕", compact = true)
-        PanelRow(title = "关闭副字幕", selected = session.secondarySubtitleUrl.isBlank(), compact = true) {
-            session.selectSecondarySubtitle("")
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "副字幕",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            LocalSubtitleButton(session, onlineScope, asSecondary = true, onDismiss = onDismiss)
+            Spacer(Modifier.width(6.dp))
+            PanelChip("关闭副字幕", selected = session.secondarySubtitleUrl.isBlank()) {
+                session.selectSecondarySubtitle("")
+            }
         }
         val secondaryCandidates = external.filter { it.url != session.externalSubtitleUrl }
         if (secondaryCandidates.isEmpty()) {
@@ -433,7 +456,7 @@ internal fun subtitleSearchKeyword(title: String): String {
  * 不需要存储权限（走系统选择器授权），在线搜索路径不受影响。
  */
 @Composable
-private fun LocalSubtitleSection(
+private fun LocalSubtitleButton(
     session: PlayerSession,
     scope: CoroutineScope,
     asSecondary: Boolean,
@@ -478,33 +501,30 @@ private fun LocalSubtitleSection(
             }
         }
     }
-    PanelSection("本地字幕", compact = true)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Button(
+        enabled = !importing,
+        onClick = { picker.launch(arrayOf("*/*")) },
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+        modifier = Modifier.height(42.dp),
     ) {
         Text(
-            "支持 SRT/ASS/SSA/VTT/STL，可多选",
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
+            if (importing) "添加中…" else if (asSecondary) "选择本地字幕" else "本地字幕",
+            fontSize = 14.sp,
         )
-        Button(
-            enabled = !importing,
-            onClick = { picker.launch(arrayOf("*/*")) },
-        ) {
-            Text(if (importing) "添加中…" else if (asSecondary) "选择副字幕文件" else "选择字幕文件")
-        }
     }
 }
 
 /** 在线字幕：四源搜索（高清字幕/迅雷/开放字幕/字幕猫），多选添加。 */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun OnlineSubtitleSection(session: PlayerSession, state: OnlineSubtitleState, scope: CoroutineScope) {
+private fun OnlineSubtitleSection(
+    session: PlayerSession,
+    state: OnlineSubtitleState,
+    scope: CoroutineScope,
+    localButton: @Composable () -> Unit,
+) {
     val context = LocalContext.current
-    PanelSection("在线字幕", compact = true)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
         // 点搜索框键盘弹起后，把整行（输入框+搜索按钮）自动滚到键盘上方，
         // 不用再手动滑动找搜索栏；面板 imePadding 已让出键盘高度。
         val searchRowRequester = remember { BringIntoViewRequester() }
@@ -521,43 +541,60 @@ private fun OnlineSubtitleSection(session: PlayerSession, state: OnlineSubtitleS
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.bringIntoViewRequester(searchRowRequester),
         ) {
-            TextField(
-                value = state.keyword,
-                onValueChange = { state.keyword = it },
-                singleLine = true,
-                placeholder = { Text("片名", fontSize = 13.sp) },
-                trailingIcon = if (state.keyword.isNotEmpty()) {
-                    {
-                        IconButton(onClick = { state.keyword = "" }, modifier = Modifier.size(36.dp)) {
-                            Icon(
-                                Icons.Rounded.Clear,
-                                contentDescription = "清空片名",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+            Row(
+                Modifier
+                    .weight(1f)
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(AppRadius.Md))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f))
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                        RoundedCornerShape(AppRadius.Md),
+                    )
+                    .padding(start = 14.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (state.keyword.isEmpty()) {
+                        Text(
+                            "片名",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                } else {
-                    null
-                },
-                shape = RoundedCornerShape(AppRadius.Md),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                ),
-                modifier = Modifier.weight(1f).height(52.dp).onFocusChanged { focusState ->
-                    searchFocused = focusState.isFocused
-                    if (focusState.isFocused) {
-                        scope.launch {
-                            kotlinx.coroutines.delay(300)
-                            runCatching { searchRowRequester.bringIntoView() }
-                        }
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = state.keyword,
+                        onValueChange = { state.keyword = it },
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { focusState ->
+                            searchFocused = focusState.isFocused
+                            if (focusState.isFocused) {
+                                scope.launch {
+                                    kotlinx.coroutines.delay(300)
+                                    runCatching { searchRowRequester.bringIntoView() }
+                                }
+                            }
+                        },
+                    )
+                }
+                if (state.keyword.isNotEmpty()) {
+                    IconButton(onClick = { state.keyword = "" }, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Rounded.Clear,
+                            contentDescription = "清空片名",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
-                },
-            )
+                }
+            }
             Spacer(Modifier.width(8.dp))
             Button(
                 // 与添加互斥，理由见底栏
@@ -602,8 +639,18 @@ private fun OnlineSubtitleSection(session: PlayerSession, state: OnlineSubtitleS
                         }
                     }
                 },
-            ) { Text(if (state.searching) "搜索中" else "搜索") }
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                modifier = Modifier.height(42.dp),
+            ) { Text(if (state.searching) "搜索中" else "搜索", fontSize = 14.sp) }
+            Spacer(Modifier.width(6.dp))
+            localButton()
         }
+        Text(
+            "本地字幕支持 SRT/ASS/SSA/VTT/STL，可多选",
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 2.dp, top = 4.dp),
+        )
         if (state.searching) {
             Row(
                 Modifier.padding(vertical = 10.dp),
