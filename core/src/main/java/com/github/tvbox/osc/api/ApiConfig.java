@@ -429,7 +429,7 @@ public class ApiConfig {
      * jar/type4 接口不白付 Python 启动的内存和 CPU。
      */
     public void warmPythonForConfig(String apiUrl) {
-        if (pyLoader.NO_PY || TextUtils.isEmpty(apiUrl) || pythonWarmStarted.get()) return;
+        if (com.github.catvod.crawler.pyLoader.NO_PY || TextUtils.isEmpty(apiUrl) || pythonWarmStarted.get()) return;
         pythonWarmExecutor.execute(() -> {
             try {
                 File cache = new File(App.getInstance().getFilesDir().getAbsolutePath()
@@ -443,7 +443,7 @@ public class ApiConfig {
 
     /** 已知要用 py（自定义站源里有 .py、或首页源就是 .py）时直接预热。 */
     public void warmPythonNow() {
-        if (pyLoader.NO_PY) return;
+        if (com.github.catvod.crawler.pyLoader.NO_PY) return;
         if (!pythonWarmStarted.compareAndSet(false, true)) return;
         pythonWarmExecutor.execute(() -> {
             try {
@@ -857,7 +857,7 @@ public class ApiConfig {
 
     /** 站点条目是否可用：字段齐全且不是已不支持的相对 /spider/ 接口。 */
     static boolean isUsableSite(JsonObject obj) {
-        return isUsableSite(obj, JarLoader.PY_ONLY, pyLoader.NO_PY);
+        return isUsableSite(obj, JarLoader.PY_ONLY, com.github.catvod.crawler.pyLoader.NO_PY);
     }
 
     static boolean isUsableSite(JsonObject obj, boolean pyOnly) {
@@ -1153,7 +1153,7 @@ public class ApiConfig {
             return jsLoader().getSpider(sourceBean.getKey(), sourceBean.getApi(), sourceBean.getExt(), sourceBean.getJar());
         }
         else if (sourceBean.getApi().contains(".py")) {
-            if (pyLoader.NO_PY) {
+            if (com.github.catvod.crawler.pyLoader.NO_PY) {
                 currentPyKey = "";
                 return new SpiderNull();
             }
