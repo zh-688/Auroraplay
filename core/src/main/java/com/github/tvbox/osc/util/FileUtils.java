@@ -10,7 +10,6 @@ import com.github.tvbox.osc.base.App;
 import com.github.tvbox.osc.server.ControlManager;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
-import com.github.tvbox.osc.util.Prefs;
 
 import org.json.JSONObject;
 

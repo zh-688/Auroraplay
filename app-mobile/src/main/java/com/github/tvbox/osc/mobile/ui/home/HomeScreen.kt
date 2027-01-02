@@ -3,8 +3,6 @@
 package com.github.tvbox.osc.mobile.ui.home
 
 import com.github.tvbox.osc.mobile.ui.EmptyState
-import com.github.tvbox.osc.mobile.ui.anim.verticalEdgeFade
-import com.github.tvbox.osc.mobile.ui.theme.AppType
 
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -12,26 +10,14 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.Icons
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperSurface
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -47,21 +33,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import com.github.tvbox.osc.mobile.data.CategoryItem
 import com.github.tvbox.osc.mobile.data.HomeUiState
 import com.github.tvbox.osc.mobile.data.ListDisplayStyle
 import com.github.tvbox.osc.mobile.data.LoadPhase
 import com.github.tvbox.osc.mobile.data.VodItem
-import com.github.tvbox.osc.mobile.ui.adaptive.bottomNavClearance
 import com.github.tvbox.osc.mobile.ui.adaptive.stableStatusTop
 import com.github.tvbox.osc.mobile.ui.adaptive.tabContentPadding
 import com.github.tvbox.osc.mobile.ui.component.StateHint
-import kotlin.math.abs
 
 // 内容区左右边距与搜索/文件夹网格共用 PosterGridEdgePadding（16dp）
 

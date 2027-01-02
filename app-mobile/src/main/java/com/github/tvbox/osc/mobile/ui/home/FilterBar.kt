@@ -1,17 +1,13 @@
 package com.github.tvbox.osc.mobile.ui.home
 
-import com.github.tvbox.osc.mobile.ui.anim.pressClickable
 
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
-import com.github.tvbox.osc.mobile.ui.theme.AppChip
 import com.github.tvbox.osc.mobile.ui.theme.appChipGeometry
 
 import com.github.tvbox.osc.mobile.ui.theme.LocalThemeConfig
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,7 +31,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -52,10 +47,6 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -64,10 +55,6 @@ import androidx.compose.ui.unit.dp
 import com.github.tvbox.osc.mobile.data.FilterGroup
 import com.github.tvbox.osc.mobile.data.FilterOption
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperSurface
-import com.github.tvbox.osc.mobile.ui.wallpaper.isActive
-import com.github.tvbox.osc.mobile.ui.wallpaper.textColor
-import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** 选项超过这个数就在弹窗里选 */
 private const val EXPAND_OPTION_THRESHOLD = 5
