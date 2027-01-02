@@ -1508,6 +1508,10 @@ public class ApiConfig {
         parseBean.setDefault(true);
     }
 
+    public List<ParseBean> getParseBeanList() {
+        return parseBeanList;
+    }
+
     public List<SourceBean> getSourceBeanList() {
         return copySources();
     }
