@@ -173,6 +173,12 @@ public abstract class MiniHttpServer {
         acceptThread = null;
     }
 
+    /** 实际监听端口（构造传 0 时由系统分配，测试用）。 */
+    public int getListeningPort() {
+        ServerSocket socket = serverSocket;
+        return socket == null ? -1 : socket.getLocalPort();
+    }
+
     public boolean isAlive() {
         return running && serverSocket != null && !serverSocket.isClosed();
     }
