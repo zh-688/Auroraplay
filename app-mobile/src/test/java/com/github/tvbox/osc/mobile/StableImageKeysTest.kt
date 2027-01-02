@@ -110,4 +110,34 @@ class StableImageKeysTest {
         // 本地和 data 地址
         assertNull(StableImageKeys.stableKey("file:///sdcard/a.jpg?t=1", legacy = false))
     }
+
+    @Test
+    fun signatureNamesAreCaseInsensitive() {
+        // 参数名大小写不敏感：SIGN/T 照样认签名并连带去掉，身份参数原样保留
+        assertEquals("https://img.example.com/a.jpg",
+            StableImageKeys.stableKey("https://img.example.com/a.jpg?SIGN=x&T=1", legacy = false))
+        assertEquals("https://img.example.com/a.jpg?Id=9",
+            StableImageKeys.stableKey("https://img.example.com/a.jpg?Id=9&Signature=x", legacy = false))
+        // token_v2+ip 成对判定同样不分大小写
+        assertEquals("https://img.example.com/a.jpg?id=9",
+            StableImageKeys.stableKey("https://img.example.com/a.jpg?id=9&TOKEN_V2=a&IP=1.2.3.4", legacy = false))
+    }
+
+    @Test
+    fun scriptPathStaysIdentityInNewModeButNotLegacy() {
+        // 脚本接口带明确签名也不动（新算法）：参数可能就是图片身份
+        assertNull(StableImageKeys.stableKey("https://api.example.com/pic.PHP?sign=x&id=9", legacy = false))
+        // 老算法口径不变：参数全去，脚本路径也不例外（串图代价用户已选）
+        assertEquals("https://api.example.com/pic.php",
+            StableImageKeys.stableKey("https://api.example.com/pic.php?sign=x&id=9", legacy = true))
+    }
+
+    @Test
+    fun bareFlagAndEmptySignatureValue() {
+        // 无等号的 sign 只是旗标、不是签名参数：整条不动
+        assertNull(StableImageKeys.stableKey("https://img.example.com/a.jpg?sign", legacy = false))
+        // sign= 空值仍是签名参数，去掉后与无参数同键；fragment 一并去掉
+        assertEquals("https://img.example.com/a.jpg?w=300",
+            StableImageKeys.stableKey("https://img.example.com/a.jpg?w=300&sign=#x", legacy = false))
+    }
 }

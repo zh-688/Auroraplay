@@ -82,4 +82,31 @@ public class ApiConfigSiteCountTest {
         assertTrue(ApiConfig.isUsableSite(json("{\"key\":\"b\",\"type\":3,\"api\":\"./B.PY\"}"), true));
         assertFalse(ApiConfig.isUsableSite(json("{\"key\":\"b\",\"type\":3,\"api\":\"./B.PY\"}"), false, true));
     }
+
+    @Test
+    public void malformedSitesSegmentCountsZero() {
+        // sites 段写坏（非数组）整份按无可用站源，不抛异常拖垮加载入口
+        assertEquals(0, ApiConfig.usableSiteCount(json("{\"sites\":\"x\"}")));
+        assertEquals(0, ApiConfig.usableSiteCount(json("{\"sites\":{}}")));
+        assertEquals(0, ApiConfig.usableSiteCount(json("{\"sites\":null}")));
+    }
+
+    @Test
+    public void malformedSiteEntriesAreSkippedNotFatal() {
+        // 单条写坏只跳过这一条：非对象条目不影响同配置里的好站源计数
+        JsonObject config = json("{\"sites\":[1,\"x\",null,true,"
+                + "{\"key\":\"a\",\"type\":3,\"api\":\"csp_A\"}"
+                + "]}");
+        assertEquals(1, ApiConfig.usableSiteCount(config));
+    }
+
+    @Test
+    public void wrongTypedSiteFieldsDoNotCount() {
+        // key/api 非基本类型、type 非数字：按不可用跳过，不抛异常
+        assertFalse(ApiConfig.isUsableSite(json("{\"key\":{},\"type\":3,\"api\":\"csp_A\"}"), false));
+        assertFalse(ApiConfig.isUsableSite(json("{\"key\":\"a\",\"type\":3,\"api\":[]}"), false));
+        assertFalse(ApiConfig.isUsableSite(json("{\"key\":\"a\",\"type\":\"abc\",\"api\":\"csp_A\"}"), false));
+        assertFalse(ApiConfig.isUsableSite(json("{\"key\":\"a\",\"type\":true,\"api\":\"csp_A\"}"), false));
+        assertFalse(ApiConfig.isUsableSite(null, false));
+    }
 }

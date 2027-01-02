@@ -174,4 +174,41 @@ class BackupCategoryTest {
         assertTrue("mobile_chrome_top_center_dp" in keptUnselected)
         assertTrue("mobile_chrome_params_top_margin_dp" in keptUnselected)
     }
+
+    @Test fun historyLimitIsSettingsCategoryAndSurvivesUnselectedRestore() {
+        // 历史上限是 LIBRARY 组注册表设置：备份分类归设置类（不是历史数据类），
+        // 没勾设置类时保留现值，勾了但旧备份没写也保留（不冲回不限/默认值）
+        val registry = Settings.all().associateBy { it.key }
+        assertEquals(
+            BackupCategory.SETTINGS,
+            BackupRules.keyCategory(Settings.HISTORY_LIMIT.key, registry),
+        )
+        val current = mapOf<String, Any>(Settings.HISTORY_LIMIT.key to 300)
+        assertTrue(
+            Settings.HISTORY_LIMIT.key in BackupRules.preservedPrefs(
+                current, emptySet(), setOf(BackupCategory.LIBRARY),
+            ),
+        )
+        assertTrue(
+            Settings.HISTORY_LIMIT.key in BackupRules.preservedPrefs(
+                current, emptySet(), setOf(BackupCategory.SETTINGS),
+            ),
+        )
+        // 备份里写了就按备份值，不保留现值
+        assertFalse(
+            Settings.HISTORY_LIMIT.key in BackupRules.preservedPrefs(
+                current, setOf(Settings.HISTORY_LIMIT.key), setOf(BackupCategory.SETTINGS),
+            ),
+        )
+    }
+
+    @Test fun dataPrefixKeysNeedExactPrefix() {
+        // 前缀键必须整段前缀命中：api_homex 不是 api_home_ 的条目，
+        // 不凭相近名字混进备份/分类；空后缀仍算该前缀的键
+        assertEquals(BackupCategory.SOURCES, BackupRules.dataCategory("api_home_"))
+        assertNull(BackupRules.dataCategory("api_homex"))
+        assertNull(BackupRules.dataKind("api_homex"))
+        assertEquals(BackupCategory.SETTINGS, BackupRules.dataCategory("subtitle_source_某源"))
+        assertNull(BackupRules.dataCategory("subtitle_sourceX某源"))
+    }
 }

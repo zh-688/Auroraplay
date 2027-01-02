@@ -2,9 +2,12 @@ package com.github.tvbox.osc.subtitle
 
 import com.github.tvbox.osc.subtitle.format.FormatASS
 import com.github.tvbox.osc.subtitle.format.FormatSRT
+import com.github.tvbox.osc.subtitle.model.Subtitle
+import com.github.tvbox.osc.subtitle.model.Time
 import java.io.ByteArrayInputStream
 import java.nio.charset.Charset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -85,5 +88,41 @@ class SubtitleEncodingAndFormatTest {
         assertEquals("同开始", parsed.captions[1_251]?.content)
         assertEquals("Default", parsed.captions[1_250]?.style?.iD)
         assertEquals("Alt", parsed.captions[1_251]?.style?.iD)
+    }
+
+    private fun cue(startMs: Int, endMs: Int, text: String) = Subtitle().apply {
+        start = Time(startMs)
+        end = Time(endMs)
+        content = text
+    }
+
+    @Test fun finderBoundariesGapsAndEmpty() {
+        val cues = listOf(cue(1_000, 3_000, "一"), cue(4_000, 5_000, "二"))
+        // 起止含端点，句间空档与首尾之外无字幕
+        assertEquals("一", SubtitleFinder.find(1_000, cues)?.content)
+        assertEquals("一", SubtitleFinder.find(3_000, cues)?.content)
+        assertNull(SubtitleFinder.find(3_500, cues))
+        assertEquals("二", SubtitleFinder.find(5_000, cues)?.content)
+        assertNull(SubtitleFinder.find(999, cues))
+        assertNull(SubtitleFinder.find(5_001, cues))
+        assertNull(SubtitleFinder.find(1_000, emptyList()))
+        assertNull(SubtitleFinder.find(1_000, null))
+    }
+
+    @Test fun delayIsAbsoluteShiftNotAccumulated() {
+        // 引擎口径：查找位置 = 播放位置 - 延时（正数延后），原始时间轴不改写。
+        // 同一绝对延时重复下发结果不变，调回 0 立刻回到原句——旧累加实现回不去。
+        val cues = listOf(cue(1_000, 3_000, "一"))
+        fun at(positionMs: Long, delayMs: Long) =
+            SubtitleFinder.find(positionMs - delayMs, cues)?.content
+        assertEquals("一", at(1_200, 0))
+        assertNull(at(1_200, 500)) // 延后 0.5s：1.2s 时还没轮到
+        assertEquals("一", at(1_600, 500))
+        assertEquals("一", at(1_600, 500)) // 重复下发同一绝对值不叠加
+        assertEquals("一", at(700, -500)) // 提前 0.5s：0.7s 就出现
+        assertEquals("一", at(1_200, 0)) // 调回 0 回原位
+        // 延时不改写字幕本身的时间
+        assertEquals(1_000, cues[0].start.mseconds)
+        assertEquals(3_000, cues[0].end.mseconds)
     }
 }

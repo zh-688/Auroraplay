@@ -59,4 +59,31 @@ class SearchSimilarityTest {
         val filtered = SearchSimilarity.filter(items, "流浪地球", 50)
         assertEquals(listOf("流浪地球", "流浪地球特别版"), filtered.map { it.name })
     }
+
+    @Test fun scoreOfPinsExactCoverageAndDigitMismatch() {
+        // id 找回挑最像的靠 scoreOf：完全一致 100、包含按覆盖率、数字串台 0
+        assertEquals(100, SearchSimilarity.scoreOf("流浪地球", "流浪地球"))
+        assertEquals(57, SearchSimilarity.scoreOf("流浪地球", "流浪地球特别版")) // 4/7
+        assertEquals(0, SearchSimilarity.scoreOf("流浪地球2", "流浪地球3"))
+        assertEquals(0, SearchSimilarity.scoreOf("流浪地球", ""))
+    }
+
+    @Test fun symbolOnlyKeywordAndOutOfRangeThresholdDoNotFilterAll() {
+        // 纯符号关键词归一后为空：没有可比依据，不把结果全筛掉
+        val items = listOf(item("随便什么"))
+        assertTrue(SearchSimilarity.matches("!!!", "随便什么", 50))
+        assertSame(items, SearchSimilarity.filter(items, "!!!", 50))
+        // 阈值越界夹回 0..100：负数=不限，超 100 按精确
+        assertTrue(SearchSimilarity.matches("关键词", "完全无关", -5))
+        assertTrue(SearchSimilarity.matches("流浪地球", "流浪地球", 150))
+        assertFalse(SearchSimilarity.matches("流浪地球", "流浪地球特别版", 150))
+    }
+
+    @Test fun numericTokenCutAndFullWidthNormalization() {
+        // 搜 12 不命中 123（切在数字串中间），命中独立的 12
+        assertFalse(SearchSimilarity.matches("12", "123", 50))
+        assertTrue(SearchSimilarity.matches("12", "12 集", 50))
+        // 全角经 NFKC 归一后与半角精确一致
+        assertTrue(SearchSimilarity.matches("Ｈｅｌｌｏ", "hello", 100))
+    }
 }
