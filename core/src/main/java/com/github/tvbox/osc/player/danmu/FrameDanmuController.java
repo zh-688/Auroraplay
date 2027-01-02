@@ -184,9 +184,9 @@ public class FrameDanmuController {
             view.setConfig(FrameConfig.fromSettings());
             view.setComments(loadedComments);
             view.setVisibility(View.VISIBLE);
-            LoadCallback callback = loadCallback;
+            LoadCallback pending = loadCallback;
             loadCallback = null;
-            if (callback != null) callback.onLoaded(loadedComments.size);
+            if (pending != null) pending.onLoaded(loadedComments.size);
             return;
         }
         load(danmuText);
