@@ -47,6 +47,7 @@ import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuColorSwitches
 import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuDisplaySliders
 import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuStylePreview
 import com.github.tvbox.osc.mobile.ui.danmaku.rememberDanmakuStyleState
+import com.github.tvbox.osc.util.Setting
 import com.github.tvbox.osc.util.Settings
 import com.github.tvbox.osc.mobile.data.executeCancellable
 import kotlinx.coroutines.CancellationException
@@ -75,9 +76,13 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
         section = DanmakuSection.Hub
     }
 
-    SettingsResetConfirm(showResetHub, "恢复默认弹幕", "恢复弹幕样式，并把弹幕提示重新打开；服务地址和集号规则不受影响。", { showResetHub = false }) {
-        state.reset(); danmakuToast = true
-        com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.danmakuToast = true
+    SettingsResetConfirm(showResetHub, "恢复默认弹幕", "恢复弹幕样式、显示（行数/字号/速度/不透明度/描边）、特效、开关、提示和时延；服务地址和集号规则不受影响。", { showResetHub = false }) {
+        // 显示组整组删键（含弹幕开关、提示、时延），特效走 DanmuHelper 顺带刷样式缓存
+        Settings.resetGroups(Setting.Group.DANMAKU_DISPLAY)
+        DanmuHelper.resetEffects()
+        state.reset()
+        danmakuOn = DanmuHelper.isOpen()
+        danmakuToast = com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.danmakuToast
         AppToast.show(context, "已恢复弹幕默认")
     }
     SettingsResetConfirm(showResetStyle, "恢复默认弹幕样式", "只恢复配色、色池、渐变、字体和描边。", { showResetStyle = false }) {

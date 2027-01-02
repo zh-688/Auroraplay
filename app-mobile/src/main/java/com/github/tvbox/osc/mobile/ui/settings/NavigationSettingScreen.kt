@@ -189,6 +189,8 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().horizontalSafePadding()) {
+        // 顶栏与内容同宽居中（宽屏 SettingsWideWidth / 窄屏阅读宽度）
+        Box(Modifier.readableWidth(if (settingsWide()) SettingsWideWidth else com.github.tvbox.osc.mobile.ui.adaptive.ReadableWidth)) {
         SettingsTopBar(
             title = current?.label ?: "底部导航栏",
             onBack = {
@@ -201,7 +203,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
             },
         ) {
             if (current == null) {
-                IconButton(onClick = { undoDialog = true }, modifier = Modifier.testTag("navUndo")) {
+                IconButton(onClick = { undoDialog = true }, enabled = c != initial, modifier = Modifier.testTag("navUndo")) {
                     Icon(Icons.Rounded.Undo, "撤销本次导航修改")
                 }
                 Box {
@@ -215,6 +217,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
                     }
                 }
             }
+        }
         }
         val panel: @Composable () -> Unit = {
             when (current) {
@@ -231,6 +234,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
                     onExport = { export() },
                     onImport = { openImport() },
                     onUndo = { undoDialog = true },
+                    undoEnabled = c != initial,
                     onReset = { resetDialog = true },
                 )
             }
@@ -264,7 +268,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
                             .verticalScroll(rememberScrollState())
                             .navigationBarsPadding()
                             .imePadding()
-                            .padding(bottom = 16.dp),
+                            .padding(bottom = 28.dp),
                     ) { panel() }
                 }
             }
@@ -292,7 +296,7 @@ fun NavigationSettingScreen(items: List<NavigationItem>, onBack: () -> Unit) {
                         .navigationBarsPadding()
                         .imePadding()
                         .padding(horizontal = 16.dp)
-                        .padding(bottom = 16.dp),
+                        .padding(bottom = 28.dp),
                 ) { panel() }
             }
         }
@@ -335,7 +339,7 @@ private fun NavigationRoot(
         footer = if (c.enabled) {
             "改动即时生效并自动保存。"
         } else {
-            "关闭后回到默认底栏，下面调过的参数会保留。"
+            "当前跟随整体界面；下面改任意参数会自动打开独立自定义导航，调过的参数会保留。"
         },
     ) {
         SettingsSwitchRow(
@@ -629,6 +633,7 @@ private fun NavigationSavedPanel(
     onExport: () -> Unit,
     onImport: () -> Unit,
     onUndo: () -> Unit,
+    undoEnabled: Boolean,
     onReset: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -687,9 +692,10 @@ private fun NavigationSavedPanel(
         )
         SettingsRow(
             title = "撤销本次修改",
-            subtitle = "回到进入本页时的导航配置",
+            subtitle = if (undoEnabled) "回到进入本页时的导航配置" else "本次还没有改动",
             icon = Icons.Rounded.Undo,
             iconColor = SettingsTint.Slate,
+            enabled = undoEnabled,
             onClick = onUndo,
         )
         SettingsRow(

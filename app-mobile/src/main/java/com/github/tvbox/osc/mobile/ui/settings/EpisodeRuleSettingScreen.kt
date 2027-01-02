@@ -82,7 +82,7 @@ fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
                 SettingsRow(
                     title = rule.name,
                     subtitle = rule.pattern,
-                    divider = index > 0,
+                    divider = index != rules.lastIndex,
                     onClick = { editing = rule; editorOpen = true },
                     trailing = {
                         IconButton(onClick = { save(rules.filterNot { it.id == rule.id }) }) {
@@ -101,7 +101,7 @@ fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
                 SettingsRow(
                     title = rule.name,
                     subtitle = rule.pattern,
-                    divider = index > 0,
+                    divider = index != EpisodeRules.presets.lastIndex,
                 )
             }
         }

@@ -151,7 +151,7 @@ private fun lookOf(kind: CacheKind): KindLook = when (kind) {
 }
 
 /** 宽屏内容最大宽度：超宽屏（大平板、外接显示器）不再无限拉开，两栏居中 */
-private val WideMaxWidth = 1320.dp
+private val WideMaxWidth = SettingsWideWidth
 
 /** 页面要用到的一次扫描结果 */
 private class CacheUi(
@@ -201,10 +201,11 @@ fun CacheManageScreen(onBack: () -> Unit, onSpiderCleared: () -> Unit) {
 
     val layout = windowLayout()
     // 横屏且够宽（平板横放、折叠屏展开、手机横放）或者本身就很宽（大平板竖放）时走左右分栏
-    val wide = layout.widthDp >= 720 && (layout.landscape || layout.widthDp >= 840)
+    val wide = layout.widthDp >= com.github.tvbox.osc.mobile.ui.theme.AppBreakpoint.SettingsHub &&
+        (layout.landscape || layout.widthDp >= com.github.tvbox.osc.mobile.ui.theme.AppBreakpoint.Expanded)
 
     Column(Modifier.fillMaxSize().horizontalSafePadding()) {
-        Box(Modifier.readableWidth(if (wide) WideMaxWidth else 4000.dp)) {
+        Box(Modifier.readableWidth(if (wide) WideMaxWidth else com.github.tvbox.osc.mobile.ui.adaptive.ReadableWidth)) {
             SettingsTopBar(
                 title = "存储与缓存",
                 onBack = onBack,
@@ -358,8 +359,8 @@ private fun WideBody(
     onClear: (CacheKind) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().readableWidth(WideMaxWidth)) {
-        val hPad = if (maxWidth >= 960.dp) 28.dp else 16.dp
-        val gap = if (maxWidth >= 960.dp) 24.dp else 16.dp
+        val hPad = if (maxWidth >= com.github.tvbox.osc.mobile.ui.theme.AppBreakpoint.Large.dp) 28.dp else 16.dp
+        val gap = if (maxWidth >= com.github.tvbox.osc.mobile.ui.theme.AppBreakpoint.Large.dp) 24.dp else 16.dp
         val side = (maxWidth * 0.34f).coerceIn(320.dp, 420.dp)
         val main = maxWidth - side - gap - hPad * 2
         Row(
@@ -372,7 +373,7 @@ private fun WideBody(
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
-                    .padding(top = 8.dp, bottom = 24.dp),
+                    .padding(top = 8.dp, bottom = 28.dp),
             ) {
                 OverviewHero(ui, wide = true, shortHeight = shortHeight, onSmart = onSmart, onCustom = onCustom)
                 CacheFootnote()
@@ -383,7 +384,7 @@ private fun WideBody(
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
-                    .padding(bottom = 24.dp),
+                    .padding(bottom = 28.dp),
             ) {
                 SectionHeader("首页与快照", "打开先看什么、多久换新", first = true)
                 HomeSnapshotPanel(ui)
@@ -1399,7 +1400,7 @@ private fun SnapshotSettingRow(
                 Text(title, fontSize = AppType.Title, color = MaterialTheme.colorScheme.onSurface)
                 Text(hint, fontSize = AppType.BodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(valueLabel, fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            Text(valueLabel, fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = settingsAccent())
             Text("  ›", fontSize = AppType.Title, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (divider) Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.Divider)))
@@ -1551,7 +1552,7 @@ private fun CacheLimitRow(title: String, hint: String, valueMb: Int, options: Li
                 Text(title, fontSize = AppType.Title, color = MaterialTheme.colorScheme.onSurface)
                 Text(hint, fontSize = AppType.BodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(mbLabel(valueMb), fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            Text(mbLabel(valueMb), fontSize = AppType.Body, fontWeight = FontWeight.SemiBold, color = settingsAccent())
             Text("  ›", fontSize = AppType.Title, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.Divider)))

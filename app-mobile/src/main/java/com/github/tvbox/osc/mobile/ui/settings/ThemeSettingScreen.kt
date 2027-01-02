@@ -291,7 +291,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
                 title = "跟随系统壁纸取色",
                 icon = Icons.Rounded.AutoAwesome,
                 iconColor = SettingsTint.Purple,
-                subtitle = "根据桌面壁纸自动生成强调色",
+                subtitle = if (dynamicOn) "根据桌面壁纸自动生成强调色；点下面的颜色会关掉取色、改用所选颜色" else "根据桌面壁纸自动生成强调色",
                 checked = config.dynamicColor,
                 onCheckedChange = { on -> ThemeState.update { it.copy(dynamicColor = on) } },
             )
@@ -308,6 +308,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
                             selected = !dynamicOn && config.accent == preset.argb,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (dynamicOn) AppToast.show(context, "已关闭壁纸取色，改用所选颜色")
                                 ThemeState.setAccent(preset.argb)
                             },
                         )
@@ -329,6 +330,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
                                 selected = !dynamicOn && config.accent == argb,
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    if (dynamicOn) AppToast.show(context, "已关闭壁纸取色，改用所选颜色")
                                     ThemeState.setAccent(argb)
                                 },
                                 onLongClick = {
@@ -792,6 +794,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
         onDismiss = { pickerInitial = null },
         onConfirm = { argb ->
             pickerInitial = null
+            if (dynamicOn) AppToast.show(context, "已关闭壁纸取色，改用所选颜色")
             ThemeState.setAccent(argb, remember = AccentPresets.nameOf(argb) == null)
         },
         preview = { color -> AccentTonePreview(color) },
@@ -815,11 +818,13 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
                 visible = showReset,
                 onDismissRequest = { showReset = false },
                 title = { Text("恢复默认外观") },
-                text = { Text("只恢复本页的强调色、深浅模式和界面选项；壁纸、底部导航栏、首页快捷入口、启动页面不受影响，最近自定义的颜色会保留。") },
+                text = { Text("恢复本页的强调色、深浅模式、界面选项和界面透明度（弹窗/卡片/底栏/按钮）；壁纸、底部导航栏、首页快捷入口、启动页面不受影响，最近自定义的颜色会保留。") },
                 confirmButton = {
                     TextButton(onClick = {
                         showReset = false
                         ThemeState.reset()
+                        DialogGlassPrefs.reset()
+                        UiAlphaPrefs.reset()
                         AppToast.show(context, "已恢复默认外观")
                     }) { Text("恢复", color = MaterialTheme.colorScheme.primary) }
                 },

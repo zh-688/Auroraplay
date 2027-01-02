@@ -315,7 +315,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
             onBack = { section = PlaybackSection.Hub },
         ) {
         SettingsGroup(footer = "渲染在下次起播时生效。") {
-            SettingsBlock(title = "Exo 渲染方式") {
+            SettingsBlock(title = "EXO 渲染方式") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RenderCard(
                         title = "SurfaceView",
@@ -434,7 +434,9 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                                     val v = minText.toIntOrNull()
                                     val m = maxText.toIntOrNull()
                                     if (v != null && m != null && v in 1..300 && m in 2..600 && v < m) {
+                                        // 整对一起存：先改一侧不合法时另一侧改合法，不能只存后改的、把先填的静默丢掉
                                         bufferForwardMin.set(v * 1_000)
+                                        bufferForwardMax.set(m * 1_000)
                                     }
                                 },
                                 placeholder = "如 3",
@@ -453,6 +455,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                                     val v = minText.toIntOrNull()
                                     val m = maxText.toIntOrNull()
                                     if (v != null && m != null && v in 1..300 && m in 2..600 && v < m) {
+                                        bufferForwardMin.set(v * 1_000)
                                         bufferForwardMax.set(m * 1_000)
                                     }
                                 },

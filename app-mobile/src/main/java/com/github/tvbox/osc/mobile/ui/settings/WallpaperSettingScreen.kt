@@ -257,10 +257,18 @@ fun WallpaperSettingScreen(
                             } else {
                                 IconButton(onClick = {
                                     val url = urlInput.trim()
-                                    if (url.isNotEmpty()) {
+                                    if (!isValidWallpaperUrl(url)) {
+                                        AppToast.show(context, "图片地址无效，要以 http:// 或 https:// 开头")
+                                    } else {
                                         scope.launch {
                                             WallpaperStore.setNetworkUrl(context, url)
-                                            AppToast.show(context, "已设置壁纸")
+                                            val now = WallpaperStore.state.value
+                                            when {
+                                                now.networkUrl != url -> Unit // 已被更新的操作顶掉，不报结果
+                                                now.cachedNetworkPath.isNotEmpty() && File(now.cachedNetworkPath).exists() ->
+                                                    AppToast.show(context, "已设置壁纸")
+                                                else -> AppToast.show(context, "地址已保存，图片下载失败，联网后会再加载")
+                                            }
                                         }
                                     }
                                 }) {
@@ -285,7 +293,14 @@ fun WallpaperSettingScreen(
                                     scope.launch {
                                         WallpaperStore.setNetworkUrl(context, preset.url, preset.name)
                                         urlInput = preset.url
-                                        AppToast.show(context, "已选择: ${preset.name}")
+                                        val now = WallpaperStore.state.value
+                                        if (now.networkUrl == preset.url &&
+                                            now.cachedNetworkPath.isNotEmpty() && File(now.cachedNetworkPath).exists()
+                                        ) {
+                                            AppToast.show(context, "已选择: ${preset.name}")
+                                        } else if (now.networkUrl == preset.url) {
+                                            AppToast.show(context, "已选择: ${preset.name}，图片下载失败，联网后会再加载")
+                                        }
                                     }
                                 },
                             )
@@ -700,4 +715,11 @@ private fun TextModeChip(
             }
         },
     )
+}
+
+/** 网络壁纸地址先校验再保存：必须是带主机名的 http/https 地址，校验不过不报成功 */
+private fun isValidWallpaperUrl(url: String): Boolean {
+    if (url.isEmpty()) return false
+    val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+    return (uri.scheme == "http" || uri.scheme == "https") && !uri.host.isNullOrBlank()
 }

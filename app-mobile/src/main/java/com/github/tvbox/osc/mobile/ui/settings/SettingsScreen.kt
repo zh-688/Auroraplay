@@ -134,6 +134,8 @@ fun SettingsScreen(
             .stableStatusBarsPadding()
             .tabContentPadding()
             .verticalScroll(settingsScroll)
+            // 与二级页同宽居中：两栏时上限同 SettingsWideWidth，单列同阅读宽度，不再超宽拉满
+            .readableWidth(if (twoColumns) SettingsWideWidth else com.github.tvbox.osc.mobile.ui.adaptive.ReadableWidth)
             .padding(
                 start = 16.dp,
                 top = 8.dp,
@@ -141,8 +143,7 @@ fun SettingsScreen(
                 bottom = com.github.tvbox.osc.mobile.ui.adaptive.bottomNavClearance(
                     132.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
                 ),
-            )
-            .then(if (twoColumns) Modifier else Modifier.readableWidth()),
+            ),
     ) {
         // 一级页标题与历史/收藏取齐：22sp SemiBold，文字顶状态栏下 12dp（列 top 8 + 此处 4）、左缘 16dp。
         // 行顶对齐：右侧 44dp 搜索圆钮把行撑高，居中对齐会把标题文字压低约 9dp，比历史标题矮一截
@@ -255,6 +256,7 @@ fun SettingsScreen(
         }
         if (searchExpanded && searchQuery.isNotBlank()) {
             val q = searchQuery.trim()
+            // 多词查询：空格分开的每个词都要命中（标题或关键词），如「字幕 延时」
             data class SearchEntry(val title: String, val keywords: String, val path: String, val action: () -> Unit)
             val entries = listOf(
                 SearchEntry("接口配置", "接口 站源 自定义站源", "内容与播放", onEditApi),
@@ -273,10 +275,10 @@ fun SettingsScreen(
                 SearchEntry("恢复全部设置默认", "恢复默认 重置", "其他", { showResetAll = true }),
                 SearchEntry("关于$AppName", "关于 版本", "其他", onAbout),
                 SearchEntry("免责声明", "免责 使用须知", "其他", { showDisclaimer = true }),
-            ).filter { q in it.title || q in it.keywords }
+            ).filter { entry -> q.split(Regex("\\s+")).all { term -> term in entry.title || term in entry.keywords } }
             SettingsGroup("搜索结果") {
                 if (entries.isEmpty()) {
-                    SettingsRow(icon = Icons.Rounded.Search, iconColor = SettingsTint.Blue, title = "没有找到「$q」", value = "换个词试试", onClick = {}, divider = false)
+                    SettingsRow(icon = Icons.Rounded.Search, iconColor = SettingsTint.Blue, title = "没有找到「$q」", value = "换个词试试", divider = false)
                 } else {
                     entries.forEachIndexed { index, entry ->
                         SettingsRow(icon = Icons.Rounded.Search, iconColor = SettingsTint.Blue, title = entry.title, value = entry.path, onClick = entry.action, divider = index != entries.lastIndex)
@@ -358,7 +360,7 @@ fun SettingsScreen(
             visible = true,
             onDismissRequest = { showResetAll = false },
             title = { Text("恢复全部设置默认") },
-            text = { Text("播放、字幕（含延时）、弹幕（样式/显示/特效/提示）、主题与透明度、首页快捷入口、历史与收藏版式、搜索与详情显示、存储与缓存、日志都会恢复默认。接口、站源、历史、收藏、壁纸、底部导航方案和弹幕服务地址不受影响。") },
+            text = { Text("播放、字幕（含延时）、弹幕（样式/显示/特效/提示）、主题与透明度、首页快捷入口、历史与收藏版式、搜索与详情显示、存储与缓存、日志都会恢复默认。接口、站源、历史、收藏、壁纸、底部导航方案与导航预设、启动页面、最近自定义颜色、在线字幕源开关、集号自定义规则、弹幕服务地址和 DoH 网络配置不受影响。") },
             confirmButton = {
                 TextButton(onClick = {
                     showResetAll = false

@@ -353,7 +353,7 @@ fun ApiConfigScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
             ) {
                 SettingsIntro("点一下切换为当前接口，按住右侧手柄拖动排序，更多操作在 ⋮ 菜单里。")
                 Spacer(Modifier.height(12.dp))
@@ -415,12 +415,10 @@ fun ApiConfigScreen(
                             }
                             .onSizeChanged { if (index == 0) cardHeight = it.height },
                         dragHandle = {
-                            Icon(
-                                Icons.Rounded.DragIndicator,
-                                contentDescription = "拖动排序",
-                                tint = scheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                modifier = Modifier
-                                    .size(22.dp)
+                            // 触摸区 44x48（图标仍 22），手指不用对准小图标
+                            Box(
+                                Modifier
+                                    .size(width = 44.dp, height = 48.dp)
                                     .pointerInput(line.raw) {
                                         detectDragGestures(
                                             onDragStart = {
@@ -448,7 +446,15 @@ fun ApiConfigScreen(
                                             },
                                         )
                                     },
-                            )
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.DragIndicator,
+                                    contentDescription = "拖动排序",
+                                    tint = scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
                         },
                     )
                 }
@@ -891,7 +897,7 @@ private fun ApiConfigCard(
             IconButton(onClick = onEdit) {
                 Icon(Icons.Rounded.Edit, contentDescription = "编辑", tint = scheme.onSurfaceVariant)
             }
-            Box(Modifier.padding(horizontal = 4.dp)) { dragHandle() }
+            dragHandle()
             Box {
                 IconButton(onClick = { menu = true }) {
                     Icon(Icons.Rounded.MoreVert, contentDescription = "更多操作", tint = scheme.onSurfaceVariant)
@@ -1038,7 +1044,7 @@ private fun CustomSourcesManagerPage(
                             .weight(1f)
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp),
-                        contentPadding = PaddingValues(bottom = 24.dp),
+                        contentPadding = PaddingValues(bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(reorderState.workingItems, key = { it.id }) { record ->
@@ -1276,7 +1282,7 @@ private fun CustomSourceRow(
             }
             Box(
                 modifier = Modifier
-                    .size(width = 34.dp, height = 42.dp)
+                    .size(width = 44.dp, height = 48.dp)
                     .then(dragModifier),
                 contentAlignment = Alignment.Center,
             ) {

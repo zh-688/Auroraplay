@@ -14,6 +14,7 @@ import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 
 
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import com.github.tvbox.osc.mobile.ui.adaptive.windowLayout
 import com.github.tvbox.osc.mobile.ui.adaptive.stableStatusBarsPadding
@@ -302,7 +303,10 @@ fun SettingsPage(
     // 有底部按钮时键盘高度由底部栏让出来，内容区再垫一次会把滚动区挤成 0
     val insets = if (bottomBar == null) Modifier.navigationBarsPadding().imePadding() else Modifier
     Column(modifier.fillMaxSize().horizontalSafePadding()) {
-        SettingsTopBar(title = title, onBack = onBack, actions = actions)
+        // 顶栏与内容同宽居中：宽屏上返回/标题/操作不再贴屏幕两边、内容却缩在中间
+        Box(Modifier.readableWidth(maxWidth)) {
+            SettingsTopBar(title = title, onBack = onBack, actions = actions)
+        }
         when {
             wide && aside != null -> Row(
                 Modifier
@@ -341,7 +345,7 @@ fun SettingsPage(
                         .verticalScroll(pageScrollState)
                     .then(insets)
                     .readableWidth(maxWidth)
-                    .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
             ) {
                 if (intro != null) SettingsIntro(intro)
                 val scope = this
@@ -477,7 +481,17 @@ fun SettingsGroupTitle(
                     .clip(RoundedCornerShape(AppRadius.Sm))
                     .clickable(onClick = onAction)
                     .heightIn(min = 44.dp)
-                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                    .padding(horizontal = 8.dp, vertical = 12.dp)
+                    // 触摸区仍是 44dp，但只按标题行高 22dp 占位：带操作的分组标题不再比不带的高一截
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(
+                            constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity),
+                        )
+                        val height = 22.dp.roundToPx()
+                        layout(placeable.width, height) {
+                            placeable.placeRelative(0, (height - placeable.height) / 2)
+                        }
+                    },
             )
         }
     }

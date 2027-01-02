@@ -54,7 +54,7 @@ internal fun LogvarSourceManager(onChanged: () -> Unit = {}) {
             SettingsRow(
                 title = source.name,
                 subtitle = source.url,
-                divider = index > 0,
+                divider = index != sources.lastIndex,
                 onClick = { editing = source; editorOpen = true },
                 trailing = {
                     IconButton(onClick = { save(sources.filterNot { it.id == source.id }) }) {
