@@ -143,6 +143,11 @@ public class MyVideoView extends FrameLayout
         this.addView(mPlayerContainer, params);
     }
 
+    @Nullable
+    public MobileExoPlayer getMediaPlayer() {
+        return mMediaPlayer;
+    }
+
     /** Media3 本体（initPlayer 前为 null），界面/字幕/后台直用。 */
     @Nullable
     public androidx.media3.exoplayer.ExoPlayer getExoPlayer() {
@@ -177,6 +182,12 @@ public class MyVideoView extends FrameLayout
             artworkView.setVisibility(GONE);
             artworkView.setImageDrawable(null);
         }
+    }
+
+    /** SurfaceView 渲染层，供 PixelCopy 抓帧 */
+    @Nullable
+    public SurfaceView getSurfaceView() {
+        return mRenderView instanceof SurfaceView ? (SurfaceView) mRenderView : null;
     }
 
     /** 收起/恢复画面层，SurfaceView 不吃 alpha */
@@ -695,6 +706,11 @@ public class MyVideoView extends FrameLayout
             return mRenderView.doScreenShot();
         }
         return null;
+    }
+
+    /** 获取视频宽高,其中width: mVideoSize[0], height: mVideoSize[1] */
+    public int[] getVideoSize() {
+        return mVideoSize;
     }
 
     /** 旋转视频画面 @param rotation 角度 */
