@@ -175,6 +175,10 @@ internal fun PlayerSheets(
     val onlineState = remember(session.title) {
         OnlineSubtitleState().apply { keyword = subtitleSearchKeyword(session.title) }
     }
+    // 副字幕搜索独立一份状态，结果/勾选不与主字幕串
+    val secondaryOnlineState = remember(session.title) {
+        OnlineSubtitleState().apply { keyword = subtitleSearchKeyword(session.title) }
+    }
     // 面板之间互换（设置→弹幕样式等）淡入淡出，不再硬切；进出场仍由各面板自己的
     // sheetEnter/panelEnter 负责，AnimatedContent 首帧不播、只管互换。退出中的旧面板
     // 在新面板下层，其遮罩点不到（新面板遮罩整幅盖在上面），状态随淡出结束卸载。
@@ -265,13 +269,15 @@ internal fun PlayerSheets(
                 onDismiss = onDismiss,
                 // 无搜索结果时不显示悬浮钮；有结果但没选时禁用显示「添加 0」，语义不变。
                 // 悬浮小钮不占面板高度，结果列表多露一截
-                overlay = if (subtitleTab == 0 && onlineState.results.isNotEmpty()) {
-                    { OnlineSubtitleAddFab(session = session, state = onlineState, scope = onlineScope, onDismiss = onDismiss) }
-                } else {
-                    null
+                overlay = when {
+                    subtitleTab == 0 && onlineState.results.isNotEmpty() ->
+                        ({ OnlineSubtitleAddFab(session = session, state = onlineState, scope = onlineScope, onDismiss = onDismiss) })
+                    subtitleTab == 1 && secondaryOnlineState.results.isNotEmpty() ->
+                        ({ OnlineSubtitleAddFab(session = session, state = secondaryOnlineState, scope = onlineScope, onDismiss = onDismiss, asSecondary = true) })
+                    else -> null
                 },
             ) {
-                SubtitleSheetContent(session = session, onDismiss = onDismiss, onlineState = onlineState, onlineScope = onlineScope, tab = subtitleTab, onTabChange = { subtitleTab = it }, onViewContent = { track, secondary -> viewing = track to secondary })
+                SubtitleSheetContent(session = session, onDismiss = onDismiss, onlineState = onlineState, secondaryOnlineState = secondaryOnlineState, onlineScope = onlineScope, tab = subtitleTab, onTabChange = { subtitleTab = it }, onViewContent = { track, secondary -> viewing = track to secondary })
             }
         }
 

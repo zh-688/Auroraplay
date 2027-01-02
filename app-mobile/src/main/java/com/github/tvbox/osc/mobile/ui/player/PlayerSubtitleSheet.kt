@@ -92,6 +92,7 @@ internal fun SubtitleSheetContent(
     session: PlayerSession,
     onDismiss: () -> Unit,
     onlineState: OnlineSubtitleState,
+    secondaryOnlineState: OnlineSubtitleState,
     onlineScope: CoroutineScope,
     tab: Int = 0,
     onTabChange: (Int) -> Unit = {},
@@ -168,17 +169,18 @@ internal fun SubtitleSheetContent(
         // 副字幕：副选择+内容。主正在用的外挂/在线条目不列（同一条不能既是主又是副）；
         // 主为内挂时 externalSubtitleUrl 为空，外挂全可作副
         1 -> {
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            LocalSubtitleButton(session, onlineScope, asSecondary = true, onDismiss = onDismiss)
-            Spacer(Modifier.width(6.dp))
-            CloseSubtitleButton(selected = session.secondarySubtitleUrl.isBlank()) {
-                session.selectSecondarySubtitle("")
-            }
-        }
+        // 与主字幕同排版：搜索框+搜索+本地+关闭，搜到的添加为副字幕
+        OnlineSubtitleSection(
+            session, secondaryOnlineState, onlineScope,
+            localButton = {
+                LocalSubtitleButton(session, onlineScope, asSecondary = true, onDismiss = onDismiss)
+            },
+            hintTrailing = {
+                CloseSubtitleButton(selected = session.secondarySubtitleUrl.isBlank()) {
+                    session.selectSecondarySubtitle("")
+                }
+            },
+        )
         val secondaryCandidates = external.filter { it.url != session.externalSubtitleUrl }
         if (secondaryCandidates.isEmpty()) {
             Text(
@@ -274,14 +276,6 @@ internal fun SubtitleSheetContent(
                 onCommit = { session.shiftSecondarySubtitle(delaySliderMs(it) - session.secondarySubtitleDelay) },
             )
         }
-        if (session.secondarySubtitleUrl.isBlank()) {
-            Text(
-                text = "先在「副字幕」页签选一条副字幕，副延时才作用到画面（与主字幕分别控制）",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp),
-            )
-        }
         }
     }
 }
@@ -337,6 +331,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.OnlineSubtitleAddFab(
     state: OnlineSubtitleState,
     scope: CoroutineScope,
     onDismiss: () -> Unit,
+    asSecondary: Boolean = false,
 ) {
     val context = LocalContext.current
     val enabled = state.picked.isNotEmpty() && !state.adding && !state.searching
@@ -382,13 +377,14 @@ internal fun androidx.compose.foundation.layout.BoxScope.OnlineSubtitleAddFab(
                             // 已换集：旧集字幕不套到新集上
                             AppToast.show(context, "已换集，字幕未添加")
                         outcome.first.isNotEmpty() -> {
-                            session.addExternalSubtitles(outcome.first)
+                            session.addExternalSubtitles(outcome.first, asSecondary = asSecondary)
                             AppToast.show(
                                 context,
                                 "已添加 ${outcome.first.size} 条" +
                                     if (outcome.second > 0) "，${outcome.second} 条失败" else "",
                             )
-                            onDismiss()
+                            // 副字幕添加后留在面板确认，与本地副字幕一致
+                            if (!asSecondary) onDismiss()
                         }
                         else -> AppToast.show(context, "字幕下载失败，换一条试试")
                     }
