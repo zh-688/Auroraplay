@@ -711,7 +711,14 @@ fun DetailChromeButtonSettingScreen(onBack: () -> Unit) {
                             .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.weight(1f)) {
+                        Column(
+                            Modifier.weight(1f).clickable {
+                                PlaybackPrefs.setDetailChromeVisible(
+                                    button, !PlaybackPrefs.detailChromeVisible(button),
+                                )
+                                hiddenTick++
+                            }.padding(vertical = 4.dp),
+                        ) {
                             Text(
                                 button.label,
                                 fontSize = AppType.Title,
@@ -789,7 +796,12 @@ fun DetailChromeButtonSettingScreen(onBack: () -> Unit) {
                         button.label,
                         fontSize = AppType.Title,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).clickable {
+                            PlaybackPrefs.setDetailPageVisible(
+                                button, !PlaybackPrefs.detailPageVisible(button),
+                            )
+                            pageHiddenTick++
+                        }.padding(vertical = 4.dp),
                     )
                     Switch(
                         checked = PlaybackPrefs.detailPageVisible(button).also { pageHiddenTick },
@@ -808,7 +820,7 @@ fun DetailChromeButtonSettingScreen(onBack: () -> Unit) {
                             PlaybackPrefs.setDetailPageOrder(next)
                         },
                         enabled = index > 0,
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
                             Icons.Rounded.KeyboardArrowUp,
@@ -826,7 +838,7 @@ fun DetailChromeButtonSettingScreen(onBack: () -> Unit) {
                             PlaybackPrefs.setDetailPageOrder(next)
                         },
                         enabled = index < pageOrder.lastIndex,
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
                             Icons.Rounded.KeyboardArrowDown,

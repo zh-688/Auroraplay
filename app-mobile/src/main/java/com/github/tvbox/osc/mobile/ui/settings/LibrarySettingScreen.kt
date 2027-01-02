@@ -3,6 +3,7 @@ package com.github.tvbox.osc.mobile.ui.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.github.tvbox.osc.util.Settings
@@ -63,8 +64,29 @@ enum class LibraryPosterRatio(val ratio: Float, val label: String) {
 @Composable
 fun LibrarySettingScreen(onBack: () -> Unit) {
     var tick by remember { mutableIntStateOf(0) }
+    var showReset by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
 
-    SettingsPage(title = "历史与收藏", onBack = onBack) {
+    SettingsPage(
+        title = "历史与收藏",
+        onBack = onBack,
+        actions = { SettingsTopAction("恢复默认", onClick = { showReset = true }) },
+    ) {
+        SettingsResetConfirm(
+            showReset, "恢复默认历史与收藏版式",
+            "只恢复本页的大海报、自动轮播、海报比例、横向货架、观看统计和氛围背景；历史和收藏数据不受影响。",
+            { showReset = false },
+        ) {
+            // 只写本页六项的注册表默认值，不整组删键：LIBRARY 组里还有本页外的历史合并等键
+            LibraryDisplayPrefs.hero = true
+            LibraryDisplayPrefs.heroAuto = true
+            LibraryDisplayPrefs.posterRatio = LibraryPosterRatio.Portrait
+            LibraryDisplayPrefs.shelf = true
+            LibraryDisplayPrefs.stats = true
+            LibraryDisplayPrefs.ambient = true
+            tick++
+            com.github.tvbox.osc.mobile.ui.AppToast.show(context, "已恢复默认")
+        }
         SettingsGroup(
             "版式",
             footer = "播放历史和我的收藏共用这套开关。关掉大海报后，进页面直接是海报墙；" +

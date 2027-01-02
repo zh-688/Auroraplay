@@ -655,7 +655,8 @@ fun SettingsRow(
                             fontSize = AppType.BodySmall,
                             lineHeight = 16.sp,
                             color = scheme.onSurfaceVariant,
-                            maxLines = 3,
+                            // 长说明（如磁盘缓存）在窄屏要 5–6 行，3 行会把尾句截掉；正则类超长副标题仍有上限兜底
+                            maxLines = 6,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

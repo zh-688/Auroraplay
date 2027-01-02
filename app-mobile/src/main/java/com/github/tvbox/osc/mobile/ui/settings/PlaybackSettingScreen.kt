@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
@@ -243,7 +246,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
             }
             SettingsRow(
                 title = "详情页按钮",
-                icon = Icons.Rounded.PictureInPictureAlt,
+                icon = Icons.Rounded.SmartDisplay,
                 iconColor = SettingsTint.Indigo,
                 subtitle = if (detailHiddenCount == 0) {
                     "详情页全部显示，与全屏互不影响"
@@ -316,14 +319,14 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
         ) {
         SettingsGroup(footer = "渲染在下次起播时生效。") {
             SettingsBlock(title = "EXO 渲染方式") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RenderCard(
                         title = "SurfaceView",
                         tag = "推荐",
                         points = listOf("独立图层，功耗更低", "HDR、高帧率更稳", "小窗缩放更顺滑"),
                         selected = render.value == 1,
                         onClick = { render.set(1) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                     RenderCard(
                         title = "TextureView",
@@ -331,7 +334,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                         points = listOf("支持左右翻转", "和界面一起做动画", "个别机型黑屏时用"),
                         selected = render.value == 0,
                         onClick = { render.set(0) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
             }
@@ -398,17 +401,18 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                     if (!bufferForwardCustom.value) {
                         SettingsSlider(
                             title = "向前缓冲范围",
-                            valueLabel = "${bufferForward.value / 2_000}~${bufferForward.value / 1_000} 秒",
+                            valueLabel = (if (bufferForward.value % 2_000 == 0) "${bufferForward.value / 2_000}" else "${bufferForward.value / 2_000}.5") +
+                                "~${bufferForward.value / 1_000} 秒",
                             value = bufferForward.value.toFloat(),
                             onValueChange = { bufferForward.set((it / 5_000).toInt() * 5_000) },
                             range = 10_000f..180_000f,
                             steps = 33,
                         )
                     } else {
-                        var minText by remember(resetKey, bufferForwardMin.value) {
+                        var minText by remember(resetKey) { // 不以已保存值为键：输入中保存会重建状态、光标跳回开头
                             mutableStateOf((bufferForwardMin.value / 1_000).toString())
                         }
-                        var maxText by remember(resetKey, bufferForwardMax.value) {
+                        var maxText by remember(resetKey) {
                             mutableStateOf((bufferForwardMax.value / 1_000).toString())
                         }
                         val minSec = minText.toIntOrNull()
@@ -710,7 +714,7 @@ fun PlaybackSettingScreen(onBack: () -> Unit, onOpenChromeButtons: () -> Unit = 
                 visible = showReset,
                 onDismissRequest = { showReset = false },
                 title = { Text("恢复默认播放设置", color = scheme.onSurface) },
-                text = { Text("只恢复本页的渲染方式、内核、画中画、手势等选项；字幕、弹幕、主题不受影响。", color = scheme.onSurfaceVariant) },
+                text = { Text("恢复渲染与解码、缓冲（含磁盘缓存）、播放行为、手势、画中画、后台与音频，也一并恢复按钮显隐/顺序/分区/边距/字号、详情页按钮、播放参数行和集号匹配总开关；字幕、弹幕、主题和集号自定义规则不受影响。", color = scheme.onSurfaceVariant) },
                 confirmButton = {
                     TextButton(onClick = {
                         showReset = false

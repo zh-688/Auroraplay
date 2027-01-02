@@ -12,6 +12,7 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.BaseThemeOverlay
 import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -174,6 +175,7 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
                             label = item.label,
                             selected = surface == item,
                             onClick = { surface = item },
+                            fillWidth = true,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -242,7 +244,14 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
                             .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.weight(1f)) {
+                        Column(
+                            Modifier.weight(1f).clickable {
+                                PlaybackPrefs.setParamRowVisible(
+                                    surface, row, !PlaybackPrefs.paramRowVisible(surface, row),
+                                )
+                                tick++
+                            }.padding(vertical = 4.dp),
+                        ) {
                             Text(
                                 row.label,
                                 fontSize = AppType.Title,
