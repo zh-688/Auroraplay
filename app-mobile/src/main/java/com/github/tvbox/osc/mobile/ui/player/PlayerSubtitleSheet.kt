@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -98,7 +99,7 @@ internal fun SubtitleSheetContent(
     // 顶部四页签：功能越加越多，长条滚动找起来费劲；在线搜索常用，放「字幕」页签顶部显眼处
     val tabs = listOf("字幕", "副字幕", "样式", "延时")
     SingleChoiceSegmentedButtonRow(
-        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp),
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
     ) {
         tabs.forEachIndexed { index, label ->
             SegmentedButton(
@@ -175,7 +176,7 @@ internal fun SubtitleSheetContent(
         // 主为内挂时 externalSubtitleUrl 为空，外挂全可作副
         1 -> {
         Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.End,
         ) {
@@ -490,7 +491,7 @@ private fun LocalSubtitleButton(
             }
         }
     }
-    Button(
+    OutlinedButton(
         enabled = !importing,
         onClick = { picker.launch(arrayOf("*/*")) },
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
@@ -514,7 +515,7 @@ private fun OnlineSubtitleSection(
     hintTrailing: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
         // 点搜索框键盘弹起后，把整行（输入框+搜索按钮）自动滚到键盘上方，
         // 不用再手动滑动找搜索栏；面板 imePadding 已让出键盘高度。
         val searchRowRequester = remember { BringIntoViewRequester() }
@@ -636,7 +637,7 @@ private fun OnlineSubtitleSection(
             localButton()
         }
         Row(
-            Modifier.fillMaxWidth().padding(top = 6.dp),
+            Modifier.fillMaxWidth().padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
