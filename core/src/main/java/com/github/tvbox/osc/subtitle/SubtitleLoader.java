@@ -192,6 +192,9 @@ public class SubtitleLoader {
         if (!FileUtils.hasExtension(fileName)) {
             fileName += metadata.contains("vtt") ? ".vtt" : ".ass";
         }
+        if (bytes.length == 0 || bytes.length > com.github.catvod.net.OkHttp.MAX_BODY_BYTES) {
+            throw new IOException("字幕文件为空或过大");
+        }
         String content = new String(bytes, "UTF-8");
         SubtitleLoadSuccessResult result = new SubtitleLoadSuccessResult();
         result.timedTextObject = loadAndParse(bytes, fileName);
@@ -203,7 +206,7 @@ public class SubtitleLoader {
 
     private static SubtitleLoadSuccessResult loadFromRemote(final String remoteSubtitlePath)
             throws IOException, FatalParsingException, Exception {
-        Log.d(TAG, "parseRemote: remoteSubtitlePath = " + remoteSubtitlePath);
+        // 不打完整地址：签名链接 query 带令牌
         String referer = "";
         if (remoteSubtitlePath.contains("alicloud") || remoteSubtitlePath.contains("aliyundrive")) {
             referer = "https://www.aliyundrive.com/";
@@ -222,7 +225,7 @@ public class SubtitleLoader {
             response.close();
             throw new IOException("字幕下载失败（HTTP " + code + "）");
         }
-        byte[] bytes = com.github.catvod.net.OkHttp.readBytesCapped(response.body(), com.github.catvod.net.OkHttp.MAX_LARGE_BODY_BYTES);
+        byte[] bytes = com.github.catvod.net.OkHttp.readBytesCapped(response.body(), com.github.catvod.net.OkHttp.MAX_BODY_BYTES);
         response.close();
         if (bytes.length == 0) throw new IOException("字幕文件为空");
         String content = new String(bytes, detectEncoding(bytes));
@@ -240,6 +243,8 @@ public class SubtitleLoader {
             }
             filename = filename.trim();
             filename = URLDecoder.decode(filename);
+            // 响应头文件名是远程可控输入：只留文件名段，防 ../ 穿越
+            filename = new File(filename.replace('\\', '/')).getName();
         }
         String filePath = filename;
         if (filename == null || filename.length() < 1) {
@@ -260,10 +265,12 @@ public class SubtitleLoader {
 
     private static SubtitleLoadSuccessResult loadFromLocal(final String localSubtitlePath)
             throws IOException, FatalParsingException {
-        Log.d(TAG, "parseLocal: localSubtitlePath = " + localSubtitlePath);
         File file = new File(localSubtitlePath);
         if (!file.exists() || file.length() == 0) {
             throw new IOException("字幕文件不存在或为空");
+        }
+        if (file.length() > com.github.catvod.net.OkHttp.MAX_BODY_BYTES) {
+            throw new IOException("字幕文件过大");
         }
         byte[] bytes = FileUtils.readSimple(file);
         String content = new String(bytes, detectEncoding(bytes));
@@ -385,7 +392,10 @@ public class SubtitleLoader {
                 line.start = new Time((int) (group.startTimeUs / 1000));
                 line.end = new Time((int) (group.endTimeUs / 1000));
                 line.content = text.toString();
-                result.captions.put(line.start.mseconds, line);
+                // 同起始时刻多条（双语分行）不互相覆盖，与 SRT/ASS 同口径错开 1ms
+                int key = line.start.mseconds;
+                while (result.captions.containsKey(key)) key++;
+                result.captions.put(key, line);
             });
             result.built = true;
             return requireCaptions(result);
@@ -403,7 +413,7 @@ public class SubtitleLoader {
         InputStream newInputStream = new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
         if (".srt".equalsIgnoreCase(ext)) {
             return requireCaptions(new FormatSRT().parseFile(fileName, newInputStream));
-        } else if (".ass".equalsIgnoreCase(ext)) {
+        } else if (".ass".equalsIgnoreCase(ext) || ".ssa".equalsIgnoreCase(ext)) {
             return requireCaptions(new FormatASS().parseFile(fileName, newInputStream));
         } else if (".stl".equalsIgnoreCase(ext)) {
             return requireCaptions(new FormatSTL().parseFile(fileName, newInputStream));

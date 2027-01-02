@@ -165,6 +165,8 @@ class WsDanmakuService(
     ) {
         val wsUrl = normalizeWsDanmakuUrl(rawUrl)
         if (wsUrl.isNullOrEmpty() || !(wsUrl.startsWith("ws://") || wsUrl.startsWith("wss://"))) {
+            // 无效新地址也要断旧连接：否则上一集的实时弹幕继续往新集推
+            close()
             if (showToast) toast("无效的 WS 弹幕地址")
             return
         }
@@ -220,8 +222,12 @@ class WsDanmakuService(
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
             // 服务端发起关闭：主动回 close 完成握手并清状态，
-            // 是否重连交给随后的 onClosed 按关闭码决定
-            synchronized(state) { state.onClosing() }
+            // 是否重连交给随后的 onClosed 按关闭码决定。
+            // 旧连接的 onClosing 不能改新连接的状态（会把 Open 打成
+            // Closing，isConnected/复用判断全错），先验代次与实例。
+            if (generation == connectionGeneration && this@WsDanmakuService.webSocket === webSocket) {
+                synchronized(state) { state.onClosing() }
+            }
             runCatching { webSocket.close(1000, null) }
         }
 

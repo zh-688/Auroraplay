@@ -87,6 +87,12 @@ public class FrameDanmuController {
     private volatile long timeOffsetMs;
     /** 弹幕开着但还没加载（关掉再打开、加载被关闭打断）：下一次 startIfReady 补上 */
     private boolean pendingLoad;
+    /**
+     * 最近一次成功解析的弹幕与它对应的原文：关掉再打开直接复用，
+     * 不重复下载+解析整集。check 换原文/reset 时失效。
+     */
+    private FrameComments loadedComments;
+    private String loadedText = "";
     private LoadCallback loadCallback;
     public volatile int lastDanmakuCount;
     public volatile int liveDanmakuCount;
@@ -157,6 +163,10 @@ public class FrameDanmuController {
         liveMode = isWsDanmakuUrl(danmuText);
         liveDanmakuCount = 0;
         pendingLoad = false;
+        if (!danmuText.equals(loadedText)) {
+            loadedComments = null;
+            loadedText = "";
+        }
         view.clearContent();
         view.setConfig(FrameConfig.fromSettings());
         boolean hasDanmu = !TextUtils.isEmpty(danmuText);
@@ -168,6 +178,15 @@ public class FrameDanmuController {
         if (liveMode) {
             view.setLiveMode();
             view.setVisibility(View.VISIBLE);
+            return;
+        }
+        if (loadedComments != null && danmuText.equals(loadedText)) {
+            view.setConfig(FrameConfig.fromSettings());
+            view.setComments(loadedComments);
+            view.setVisibility(View.VISIBLE);
+            LoadCallback callback = loadCallback;
+            loadCallback = null;
+            if (callback != null) callback.onLoaded(loadedComments.size);
             return;
         }
         load(danmuText);
@@ -229,8 +248,13 @@ public class FrameDanmuController {
             }
             return;
         }
+        // 先留存解析结果：加载期间被关掉时重开直接复用，不再整集重下；
+        // 回调照常通知（上层据此知道这条弹幕是好的）
+        loadedComments = data;
+        loadedText = danmuText;
         if (!DanmuHelper.isOpen()) {
             pendingLoad = true;
+            if (callback != null) callback.onLoaded(data.size);
             return;
         }
         view.setConfig(FrameConfig.fromSettings());
@@ -241,7 +265,14 @@ public class FrameDanmuController {
 
     public void startIfReady() {
         if (pendingLoad && !liveMode && !TextUtils.isEmpty(danmuText) && DanmuHelper.isOpen()) {
-            load(danmuText);
+            if (loadedComments != null && danmuText.equals(loadedText)) {
+                pendingLoad = false;
+                view.setConfig(FrameConfig.fromSettings());
+                view.setComments(loadedComments);
+                view.setVisibility(View.VISIBLE);
+            } else {
+                load(danmuText);
+            }
         }
         view.notifyPlay();
     }
@@ -286,7 +317,11 @@ public class FrameDanmuController {
             return;
         }
         view.setConfig(FrameConfig.fromSettings());
-        if (reload && !liveMode && !TextUtils.isEmpty(danmuText)) load(danmuText);
+        if (reload && !liveMode && !TextUtils.isEmpty(danmuText)) {
+            loadedComments = null;
+            loadedText = "";
+            load(danmuText);
+        }
     }
 
     public void applyStyleSettings() {
@@ -308,6 +343,11 @@ public class FrameDanmuController {
             if (liveMode) {
                 view.setLiveMode();
                 view.setVisibility(View.VISIBLE);
+            } else if (loadedComments != null && danmuText.equals(loadedText)) {
+                // 关掉再打开：复用已解析内容，不重复请求弹幕接口
+                pendingLoad = false;
+                view.setComments(loadedComments);
+                view.setVisibility(View.VISIBLE);
             } else {
                 load(danmuText);
             }
@@ -321,6 +361,9 @@ public class FrameDanmuController {
         DanmakuApi.cancel();
         cancelLoad();
         loadSeq.incrementAndGet();
+        // 在途加载的回调一并作废：不清的话下一次加载完成会误触发旧回调
+        // （旧集的失败回滚/成功提示串到新一轮）
+        loadCallback = null;
         pendingLoad = !TextUtils.isEmpty(danmuText) && !liveMode;
         view.clearContent();
         view.setVisibility(View.GONE);
@@ -336,6 +379,8 @@ public class FrameDanmuController {
         liveMode = false;
         pendingLoad = false;
         loadCallback = null;
+        loadedComments = null;
+        loadedText = "";
         liveDanmakuCount = 0;
         if (listener != null) listener.setHasDanmu(false);
         view.clearContent();
@@ -357,7 +402,10 @@ public class FrameDanmuController {
     }
 
     private static String summary(String danmu) {
-        if (danmu.startsWith("http") || danmu.startsWith("file")) return danmu;
+        if (danmu.startsWith("http") || danmu.startsWith("file")) {
+            int query = danmu.indexOf('?');
+            return query >= 0 ? danmu.substring(0, query) : danmu;
+        }
         return "inline xml length=" + danmu.length();
     }
 }

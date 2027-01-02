@@ -603,7 +603,6 @@ public class MobileExoPlayer implements Player.Listener {
     }
 
     private void setDataSourceInternal(String path, Map<String, String> headers) {
-        Log.i("Tvbox-runtime","echo-setDataSource:"+path);
         currentPlayPath = path;
         currentHeaders = copyHeaders(headers);
         mRetriedAsHls = false;
@@ -830,11 +829,24 @@ public class MobileExoPlayer implements Player.Listener {
     }
 
     @Override
+    public void onPositionDiscontinuity(Player.PositionInfo oldPosition,
+                                        Player.PositionInfo newPosition, int reason) {
+        // 内嵌字幕正延时靠推迟派发：seek 后旧位置排队的 cue 不能再落到画面上，
+        // 清掉待派发并按新位置当前 cue 重新派发（延时照常生效）。
+        if (internalSubtitleDelayUs > 0) {
+            cueDispatchGeneration++;
+            cueHandler.removeCallbacksAndMessages(null);
+            if (mInternalPlayer != null) dispatchCues(mInternalPlayer.getCurrentCues().cues);
+        }
+    }
+
+    @Override
     public void onTracksChanged(Tracks tracks) {
         if (!tracks.getGroups().isEmpty()) {
             StartupTiming.mark(StartupTiming.Stage.TRACKS);
         }
         if (mSelectExternalPgs && trackSelector != null) {
+            outer:
             for (Tracks.Group group : tracks.getGroups()) {
                 for (int i = 0; i < group.length; i++) {
                     if ("外挂 PGS".equals(group.getTrackFormat(i).label)) {
@@ -842,7 +854,7 @@ public class MobileExoPlayer implements Player.Listener {
                         trackSelector.setParameters(trackSelector.buildUponParameters()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                                 .setOverrideForType(new TrackSelectionOverride(group.getMediaTrackGroup(), i)));
-                        break;
+                        break outer;
                     }
                 }
             }
@@ -873,7 +885,8 @@ public class MobileExoPlayer implements Player.Listener {
 
     @Override
     public void onPlayerError(PlaybackException error) {
-        Log.e("Tvbox-runtime", "echo-Exo player error: " + currentPlayPath, error);
+        // 不打播放地址：签名链接的 query 里带令牌，进日志即泄漏
+        Log.e("Tvbox-runtime", "echo-Exo player error", error);
         if (retryAsHls(error)) {
             PlaybackEventLog.log("进入错误处理：转 HLS 重试");
             return;
@@ -906,7 +919,7 @@ public class MobileExoPlayer implements Player.Listener {
         if (!(primarySource instanceof ProgressiveMediaSource)
                 || !mMediaSourceHelper.canRetryAsHls(currentPlayPath, currentHeaders)) return false;
         mRetriedAsHls = true;
-        Log.i("Tvbox-runtime", "echo-Exo retry as HLS: " + currentPlayPath);
+        Log.i("Tvbox-runtime", "echo-Exo retry as HLS");
         mDiagnostics.onHlsRetry();
         mMediaSource = mMediaSourceHelper.getHlsMediaSource(currentPlayPath, copyHeaders(currentHeaders));
         mPrimaryMediaSource = mMediaSource;
@@ -1051,7 +1064,7 @@ public class MobileExoPlayer implements Player.Listener {
         // 内存占用上限（0 不限）；与时间上限同时生效。
         // 优先级：0 时间优先——未攒够最低缓冲时长（向前缓冲下限）前不因内存停，
         // 攒够后时间/内存谁先到停谁；1 内存优先——内存到顶立即停，哪怕时长没攒够。
-        int memoryMb = Settings.BUFFER_MEMORY_MB.get();
+        int memoryMb = sanitizedBufferMemoryMb();
         if (memoryMb > 0) {
             builder.setTargetBufferBytes(memoryMb * 1024 * 1024);
             builder.setPrioritizeTimeOverSizeThresholds(
@@ -1060,9 +1073,28 @@ public class MobileExoPlayer implements Player.Listener {
         return builder.build();
     }
 
+    /**
+     * 内存上限档位校验：注册表该键无范围钳制，备份恢复/手改可写入任意值，
+     * 直接乘 1024*1024 会溢出成负数喂给 setTargetBufferBytes。只认设置页
+     * 档位（与 PlaybackPrefs.bufferMemoryMb 同口径），其余按不限处理。
+     */
+    private static int sanitizedBufferMemoryMb() {
+        int memoryMb = Settings.BUFFER_MEMORY_MB.get();
+        switch (memoryMb) {
+            case 32:
+            case 64:
+            case 128:
+            case 256:
+            case 512:
+                return memoryMb;
+            default:
+                return 0;
+        }
+    }
+
     /** 内存上限字节（0 不限），取用户设置。 */
     private static int effectiveMemoryCapBytes() {
-        return Settings.BUFFER_MEMORY_MB.get() * 1024 * 1024;
+        return sanitizedBufferMemoryMb() * 1024 * 1024;
     }
 
 

@@ -79,7 +79,8 @@ public class Danmu {
             if (isCancelled(cancelChecker)) return;
             String param = decodeXmlString(matcher.group(2));
             if (TextUtils.isEmpty(param) || (startPosition > 0 && getTime(param) < startPosition)) continue;
-            String text = matcher.group(3);
+            // 与 XmlPull 路径同口径只解一次实体；下游不再二次解码
+            String text = decodeXmlString(matcher.group(3));
             if (!TextUtils.isEmpty(text)) danmu.data.add(new Data(param, text));
         }
     }

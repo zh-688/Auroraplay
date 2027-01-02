@@ -232,6 +232,10 @@ public final class Parser {
             byte[] buffer = new byte[4096];
             int read;
             while ((read = input.read(buffer)) != -1) {
+                // 解压后同样限额：压缩前已按 32MB 封顶，小包胀大不能绕过
+                if (output.size() + read > com.github.catvod.net.OkHttp.MAX_BODY_BYTES) {
+                    throw new IOException("danmaku body too large after decompress");
+                }
                 output.write(buffer, 0, read);
             }
             return output.toByteArray();
@@ -291,13 +295,4 @@ public final class Parser {
         }
     }
 
-    static String decodeXmlString(String text) {
-        if (TextUtils.isEmpty(text)) return "";
-        if (text.indexOf('&') < 0) return text;
-        return text.replace("&amp;", "&")
-                .replace("&quot;", "\"")
-                .replace("&apos;", "'")
-                .replace("&gt;", ">")
-                .replace("&lt;", "<");
-    }
 }

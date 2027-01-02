@@ -121,7 +121,9 @@ final class FrameComments {
                 }
                 float parsedSize = Float.parseFloat(sizeValue);
                 if (Float.isNaN(parsedSize) || Float.isInfinite(parsedSize) || parsedSize <= 0f) parsedSize = 25f;
-                String content = Parser.decodeXmlString(item.getText());
+                // 实体已在 Danmu 解析层解过一次，这里不再解，
+                // 否则字面 &lt;（原文 &amp;lt;）会被误显示成 <
+                String content = item.getText();
                 FrameSpecial special = null;
                 if (mode == TYPE_SPECIAL) {
                     if (!content.startsWith("[") || !content.endsWith("]")) continue;

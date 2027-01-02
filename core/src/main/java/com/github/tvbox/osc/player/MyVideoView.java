@@ -204,6 +204,20 @@ public class MyVideoView extends FrameLayout
     public void start() {
         if (isInIdleState() || isInStartAbortState()) {
             startPlay();
+        } else if (mCurrentPlayState == STATE_PREPARING) {
+            // 起播中点播放：把 playWhenReady 打开（预置画面压住时靠它恢复）
+            if (mMediaPlayer != null) mMediaPlayer.start();
+        } else if (mCurrentPlayState == STATE_ERROR) {
+            // 出错后点播放是重试：保留出错前位置重新准备，不从头播
+            if (mMediaPlayer != null && !TextUtils.isEmpty(mUrl)) {
+                replay(false);
+            } else {
+                startPlay();
+            }
+        } else if (mCurrentPlayState == STATE_PLAYBACK_COMPLETED) {
+            // 播完后点播放从头重播（无自动下一集时此前点了没反应）
+            if (mMediaPlayer != null && !TextUtils.isEmpty(mUrl)) replay(true);
+            else startPlay();
         } else if (isInPlaybackState()) {
             startInPlaybackState();
         }
@@ -278,6 +292,9 @@ public class MyVideoView extends FrameLayout
             mMediaPlayer.prepareAsync();
             setPlayState(STATE_PREPARING);
             setPlayerState(PLAYER_NORMAL);
+        } else {
+            // 空地址不是静默黑屏：进错误态，上层提示换线、点播放可重试
+            setPlayState(STATE_ERROR);
         }
     }
 
@@ -309,9 +326,18 @@ public class MyVideoView extends FrameLayout
 
     /** System focus loss keeps its request alive so a subsequent gain may resume playback. */
     void pauseForAudioFocusLoss() {
-        if (isInPlaybackState() && mMediaPlayer.isPlaying()) {
+        // 起播/缓冲中也要能暂停：此前只认 isPlaying，准备期切后台暂停无效、
+        // 准备完成会在后台自己播起来。playWhenReady 先关，状态记暂停，
+        // 准备完成回调只改 PREPARED 不会把声音放出来。
+        if (mMediaPlayer != null
+                && mCurrentPlayState != STATE_IDLE
+                && mCurrentPlayState != STATE_ERROR
+                && mCurrentPlayState != STATE_PLAYBACK_COMPLETED
+                && mCurrentPlayState != STATE_START_ABORT) {
             mMediaPlayer.pause();
-            setPlayState(STATE_PAUSED);
+            if (isInPlaybackState() || mCurrentPlayState == STATE_PREPARING) {
+                setPlayState(STATE_PAUSED);
+            }
             mPlayerContainer.setKeepScreenOn(false);
         }
     }
@@ -396,6 +422,12 @@ public class MyVideoView extends FrameLayout
         }
         if (!isInIdleState()) {
             if (mMediaPlayer != null) {
+                // 停源前先抓真实位置：mCurrentPosition 只是上次轮询/seek 的缓存，
+                // seek 后立刻切集会把进度存回拖动前的位置。播完已清零不覆盖。
+                if (mCurrentPlayState != STATE_PLAYBACK_COMPLETED) {
+                    long live = mMediaPlayer.getCurrentPosition();
+                    if (live > 0) mCurrentPosition = live;
+                }
                 if (keepPlayer) {
                     // 先摘事件监听再停源，旧源的状态回调不得把 IDLE 冲回缓冲/播放；
                     // 下次 initPlayer 会重新挂监听。reset 只停源清队列，不清选择器状态。
@@ -490,8 +522,9 @@ public class MyVideoView extends FrameLayout
     public void seekTo(long pos) {
         if (isSeekable()) {
             mMediaPlayer.seekTo(pos);
+            mCurrentPosition = Math.max(0L, pos);
+            if (danmuSeekListener != null) danmuSeekListener.onDanmuSeek(pos);
         }
-        if (danmuSeekListener != null) danmuSeekListener.onDanmuSeek(pos);
     }
 
     /** 当前内核已就绪且允许调整进度。 */
@@ -576,17 +609,14 @@ public class MyVideoView extends FrameLayout
     }
 
     public void setSpeed(float speed) {
-        if (isInPlaybackState()) {
+        if (mMediaPlayer != null) {
             mMediaPlayer.setSpeed(speed);
         }
         if (danmuPlaybackListener != null) danmuPlaybackListener.onDanmuSpeed(getSpeed());
     }
 
     public float getSpeed() {
-        if (isInPlaybackState()) {
-            return mMediaPlayer.getSpeed();
-        }
-        return 1f;
+        return mMediaPlayer != null ? mMediaPlayer.getSpeed() : 1f;
     }
 
     public void setUrl(String url) {

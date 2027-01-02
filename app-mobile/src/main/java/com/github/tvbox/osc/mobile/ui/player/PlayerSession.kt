@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.mobile.ui.player
 
+import com.github.tvbox.osc.mobile.AppFilePrefix
 import com.github.tvbox.osc.mobile.AppName
 import com.github.tvbox.osc.mobile.data.SubtitlePrefs
 
@@ -734,7 +735,6 @@ class PlayerSession(context: Context) {
         mediaRequest = request
         history = PlaybackHistory.Session(request)
         videoView.setProgressKey(progressKey(request))
-        android.util.Log.i("Tvbox-runtime", "echo-play-headers: " + request.headers)
         // 本次流量口径：切集/换片/进详情播新一集时重置基线；同集换线路、重载、切画质、
         // 切解码继续累加（流量确实花了）。基线在旧流已释放、新流未起播时记，不串集。
         if (trafficEpisodeKey != episodeKey) {
@@ -921,7 +921,9 @@ class PlayerSession(context: Context) {
 
     fun pause() {
         pauseOnPrepared = false
-        if (videoView.isPlaying) videoView.pause()
+        // 准备/缓冲期 isPlaying 为假也要下发暂停，否则准备完成会自己播起来；
+        // 空闲/出错/播完由 MyVideoView 内部守卫
+        videoView.pause()
         kickTicker()
     }
 
@@ -932,8 +934,12 @@ class PlayerSession(context: Context) {
         foreground = false
         // Background audio and picture-in-picture keep counting while actually playing.
         updateWatchTime(flush = true)
-        if (backgroundPlayback || !videoView.isPlaying) {
-            // 后台播放照常跑 ticker（片尾/历史/观看时长）；后台暂停则停掉，不空转
+        val preparingOrBuffering = playState == MyVideoView.STATE_PREPARING ||
+            playState == MyVideoView.STATE_BUFFERING
+        if (backgroundPlayback || (!videoView.isPlaying && !preparingOrBuffering) || pauseOnPrepared) {
+            // 后台播放照常跑 ticker（片尾/历史/观看时长）；后台暂停则停掉，不空转。
+            // 准备/缓冲期 isPlaying 为假但 playWhenReady 开着，不暂停的话
+            // 准备完成会在后台自己出声；预置画面已静音并会自压，不算用户播放。
             scheduleTicker()
             return
         }
@@ -970,6 +976,10 @@ class PlayerSession(context: Context) {
         // 时长还没拿到时不要钳上界（会被压回 0），但下界恒钳 0：
         // 开头双击快退会算出负位置，position 不能停在负数
         val target = if (duration > 0) ms.coerceIn(0L, duration) else ms.coerceAtLeast(0L)
+        // 手动拖回片尾区之前：片尾跳过重新武装，再播到片尾照常触发
+        if (skipOutro > 0 && duration > 0 && target < duration - skipOutro * 1000L) {
+            outroStopped = false
+        }
         seekPlayerTo(target)
         position = target
         // 通知进度靠系统按锚点推算，seek 后必须重锚，否则通知进度停在旧位置
@@ -1048,7 +1058,12 @@ class PlayerSession(context: Context) {
             // 改用内挂字幕也记下来，同集再播不把在线字幕又套回来
             persistOnlineSubtitleChoice(mode = "internal")
         }
+        // 200ms 内切集/换线/释放：播放器实例复用、同一性不变，必须靠代次+请求
+        // 同一性守卫，否则会把新集 seek 回旧集位置并误起播（预置画面也被顶掉）。
+        val generation = switchGeneration.value
+        val capturedRequest = request
         main.postDelayed({
+            if (!switchGeneration.isCurrent(generation) || request !== capturedRequest) return@postDelayed
             updateWatchTime(playing = false)
             if (videoView.mediaPlayer !== player) return@postDelayed
             player.seekTo(at)
@@ -1274,16 +1289,23 @@ class PlayerSession(context: Context) {
         danmakuOn = true
         DanmuHelper.setOpen(true)
         if (!danmakuWasOn) DanmakuToast.show(appContext, "已自动开启弹幕")
+        val generation = switchGeneration.value
+        val capturedRequest = request
         loadDanmaku(
             danmu = xml,
             title = title,
             episode = "",
             onFailed = {
+                if (!switchGeneration.isCurrent(generation) || request !== capturedRequest) return@loadDanmaku
                 // 装载失败不留坏内容在 request 里，回滚到手动选择之前
                 if (request?.danmaku == xml) request?.danmaku = previousDanmaku
                 message = "未找到有效弹幕"
             },
-            onLoaded = { count -> showLoadedToast(count) },
+            onLoaded = { count ->
+                if (switchGeneration.isCurrent(generation) && request === capturedRequest) {
+                    showLoadedToast(count)
+                }
+            },
         )
     }
 
@@ -1667,6 +1689,7 @@ class PlayerSession(context: Context) {
         pendingMainSubtitle = Triple(url, externalSubtitleUrl, subtitleOn)
         externalSubtitleUrl = url
         subtitleView.text = ""
+        subtitleView.setSubtitleDelay(subtitleDelay.toInt())
         subtitleView.setSubtitlePath(url)
         subtitleOn = true
         updateSubtitleVisibility()
@@ -1692,6 +1715,7 @@ class PlayerSession(context: Context) {
             // 回滚重载旧条：它若也失败，再回滚到无字幕、开关关，
             // 不重复弹提示的口径由 pending 的空上一条保证。
             pendingMainSubtitle = Triple(previousUrl, "", false)
+            subtitleView.setSubtitleDelay(subtitleDelay.toInt())
             subtitleView.setSubtitlePath(previousUrl)
         } else {
             externalSubtitleUrl = ""
@@ -1883,15 +1907,16 @@ class PlayerSession(context: Context) {
     }
 
     private fun saveScreenshot(bitmap: android.graphics.Bitmap) {
-        main.post {
+        // JPEG 压缩是整图重活，放 IO 线程；只把结果提示切回主线程
+        ioScope.launch {
             val ok = runCatching { saveToGallery(bitmap) }.getOrDefault(false)
             bitmap.recycle()
-            message = if (ok) "截图已保存到相册" else "截图保存失败"
+            main.post { message = if (ok) "截图已保存到相册" else "截图保存失败" }
         }
     }
 
     private fun saveToGallery(bitmap: android.graphics.Bitmap): Boolean {
-        val name = "shiguang_${System.currentTimeMillis()}.jpg"
+        val name = "${AppFilePrefix.lowercase()}_${System.currentTimeMillis()}.jpg"
         val values = android.content.ContentValues().apply {
             put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
             put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
@@ -1904,9 +1929,16 @@ class PlayerSession(context: Context) {
             android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
             values,
         ) ?: return false
-        appContext.contentResolver.openOutputStream(uri)?.use { out ->
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, out)
-        } ?: return false
+        val written = runCatching {
+            appContext.contentResolver.openOutputStream(uri)?.use { out ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, out)
+            } ?: false
+        }.getOrDefault(false)
+        if (!written) {
+            // 写失败删掉刚插入的空行，不在相册留一张打不开的空图
+            runCatching { appContext.contentResolver.delete(uri, null, null) }
+            return false
+        }
         return true
     }
 
@@ -1966,7 +1998,11 @@ class PlayerSession(context: Context) {
                 val minutes = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
                 val seconds = match.groupValues[2].toLongOrNull() ?: return@mapNotNull null
                 val fraction = match.groupValues[3].toLongOrNull() ?: 0L
-                val millis = if (match.groupValues[3].length <= 2) fraction * 10 else fraction
+                val millis = when (match.groupValues[3].length) {
+                    1 -> fraction * 100
+                    2 -> fraction * 10
+                    else -> fraction
+                }
                 LyricLine((minutes * 60 + seconds) * 1000 + millis, text)
             }
         }.sortedBy { it.at }.toList()

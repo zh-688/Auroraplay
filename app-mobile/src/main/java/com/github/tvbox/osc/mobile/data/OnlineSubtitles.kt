@@ -68,9 +68,21 @@ object OnlineSubtitles {
         val jar = object : CookieJar {
             private val store = ConcurrentHashMap<String, List<Cookie>>()
             override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-                if (cookies.isNotEmpty()) store[url.host] = cookies
+                if (cookies.isEmpty()) return
+                // 按名合并而不是整表替换：后续响应只带新 cookie 时，
+                // 高清字幕详情页拿的会话 cookie 不能被冲掉；过期的一并清。
+                val now = System.currentTimeMillis()
+                store.compute(url.host) { _, existing ->
+                    val merged = LinkedHashMap<String, Cookie>()
+                    existing.orEmpty().forEach { if (it.expiresAt > now) merged[it.name] = it }
+                    cookies.forEach { if (it.expiresAt > now) merged[it.name] = it else merged.remove(it.name) }
+                    merged.values.toList()
+                }
             }
-            override fun loadForRequest(url: HttpUrl): List<Cookie> = store[url.host].orEmpty()
+            override fun loadForRequest(url: HttpUrl): List<Cookie> {
+                val now = System.currentTimeMillis()
+                return store[url.host].orEmpty().filter { it.expiresAt > now }
+            }
         }
         OkHttpClient.Builder()
             .cookieJar(jar)
@@ -79,22 +91,96 @@ object OnlineSubtitles {
             .build()
     }
 
+    /** 下载上限：字幕文件正常几百 KB，32MB 已极宽裕；无上限时坏源能把内存吃满 */
+    private const val MAX_DOWNLOAD_BYTES = 32L * 1024 * 1024
+    private const val MAX_PAGE_BYTES = 8L * 1024 * 1024
+
     private fun getText(url: String, headers: Map<String, String> = emptyMap()): String? {
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).apply {
             headers.forEach { (k, v) -> header(k, v) }
         }.build()
         return client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) null else response.body?.string()
+            if (!response.isSuccessful) return@use null
+            val body = response.body ?: return@use null
+            if (body.contentLength() > MAX_PAGE_BYTES) return@use null
+            // 字符集按响应头（body.string() 原口径），只加体积上限
+            val charset = body.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            body.byteStream().use { input ->
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    if (out.size() + read > MAX_PAGE_BYTES) return@use null
+                    out.write(buffer, 0, read)
+                }
+            }
+            String(out.toByteArray(), charset)
         }
     }
 
-    private fun getBytes(url: String, headers: Map<String, String> = emptyMap()): ByteArray? {
+    private fun getBytes(url: String, headers: Map<String, String> = emptyMap()): ByteArray? =
+        getBytesCapped(url, headers, MAX_DOWNLOAD_BYTES)
+
+    private fun getBytesCapped(url: String, headers: Map<String, String>, maxBytes: Long): ByteArray? {
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).apply {
             headers.forEach { (k, v) -> header(k, v) }
         }.build()
         return client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) null else response.body?.bytes()
+            if (!response.isSuccessful) return@use null
+            val body = response.body ?: return@use null
+            if (body.contentLength() > maxBytes) return@use null
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            body.byteStream().use { input ->
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    if (out.size() + read > maxBytes) return@use null
+                    out.write(buffer, 0, read)
+                }
+            }
+            out.toByteArray()
         }
+    }
+
+    /** 响应体有界读取（prepare-download 的 JSON 也走这里，不裸 string()） */
+    private fun readBodyCapped(body: okhttp3.ResponseBody, maxBytes: Long): ByteArray? {
+        if (body.contentLength() > maxBytes) return null
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        body.byteStream().use { input ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (out.size() + read > maxBytes) return null
+                out.write(buffer, 0, read)
+            }
+        }
+        return out.toByteArray()
+    }
+
+    /**
+     * 下载内容校验：空文件、HTML 错误页（200 返回登录/拦截页）、
+     * 未处理的压缩包（rar/7z）都不是字幕，写盘前拒绝，
+     * 免得假成功入列、按集记录里留一条永远播不出的条目。
+     */
+    private fun looksLikeSubtitle(bytes: ByteArray): Boolean {
+        if (bytes.isEmpty()) return false
+        if (bytes.size >= 4 && bytes[0] == 'R'.code.toByte() && bytes[1] == 'a'.code.toByte() &&
+            bytes[2] == 'r'.code.toByte() && bytes[3] == '!'.code.toByte()
+        ) return false
+        if (bytes.size >= 6 && bytes[0] == '7'.code.toByte() && bytes[1] == 'z'.code.toByte()) return false
+        val head = String(bytes, 0, minOf(bytes.size, 512), Charsets.UTF_8)
+            .trimStart('\uFEFF', ' ', '\t', '\r', '\n').lowercase()
+        if (head.startsWith("<!doctype html") || head.startsWith("<html")) return false
+        return true
+    }
+
+    /** 格式白名单：payload 里的 format 不可信，拼文件名之前先收口 */
+    private fun safeFormat(raw: String): String {
+        val fmt = raw.lowercase().replace(".", "")
+        return if (fmt in FORMATS) (if (fmt == "ssa") "ass" else fmt) else "srt"
     }
 
     private fun downloadDir(context: Context): File =
@@ -121,7 +207,7 @@ object OnlineSubtitles {
         val fmt = raw.lowercase().replace(".", "")
         if (fmt in FORMATS) return if (fmt == "ssa") "ass" else fmt
         val ext = name.substringAfterLast('.', "").lowercase()
-        return if (ext in FORMATS) ext else "srt"
+        return if (ext in FORMATS) (if (ext == "ssa") "ass" else ext) else "srt"
     }
 
     /** 四源并行搜索，结果按源顺序拼（与原 py 串行顺序一致）。 */
@@ -145,7 +231,19 @@ object OnlineSubtitles {
                     }.getOrDefault(emptyList())
                 }
             }
-            return futures.flatMap { runCatching { it.get(30, TimeUnit.SECONDS) }.getOrDefault(emptyList()) }
+            // 总时限 30 秒而不是每源各等 30 秒：四源全超时此前要等约 120 秒，
+            // 面板 35 秒总超时先到、结果整批丢弃，先回来的源也白等。
+            val deadlineNs = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+            return futures.flatMap { future ->
+                val remainingMs = TimeUnit.NANOSECONDS.toMillis(deadlineNs - System.nanoTime())
+                if (remainingMs <= 0) {
+                    future.cancel(true)
+                    emptyList()
+                } else {
+                    runCatching { future.get(remainingMs, TimeUnit.MILLISECONDS) }
+                        .getOrDefault(emptyList())
+                }
+            }
         } finally {
             pool.shutdownNow()
         }
@@ -212,23 +310,29 @@ object OnlineSubtitles {
             .post(body)
             .build()
         val prepared = client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) null else response.body?.string()
+            if (!response.isSuccessful) null
+            else response.body?.let { readBodyCapped(it, MAX_PAGE_BYTES) }?.let { String(it, Charsets.UTF_8) }
         } ?: return ""
         val root = runCatching { JSONObject(prepared) }.getOrNull() ?: return ""
         val url = root.optString("url")
         if (!root.optBoolean("success") || !url.startsWith("/down/")) return ""
         val bytes = getBytes("https://subhd.tv$url", mapOf("Referer" to detail)) ?: return ""
-        val suffix = when {
-            bytes.size >= 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() -> ".zip"
-            else -> "." + candidate.format.ifBlank { "srt" }
-        }
+        val isZip = bytes.size >= 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
+        if (!isZip && !looksLikeSubtitle(bytes)) return ""
+        val suffix = if (isZip) ".zip" else "." + safeFormat(candidate.format)
         val target = File(downloadDir(context), "subhd_${safeName(sid)}$suffix")
         writeAtomically(target, bytes)
-        if (suffix != ".zip") return target.absolutePath
-        return extractZip(target, "subhd_${safeName(sid)}") ?: target.absolutePath
+        if (!isZip) return target.absolutePath
+        // zip 里没有字幕条目就是失败：此前把 .zip 本身当字幕返回，
+        // 入列后永远加载失败、按集记录还一直恢复这条坏条目。
+        return extractZip(target, "subhd_${safeName(sid)}") ?: ""
     }
 
-    /** 解 zip 取字幕文件（优先 ass），路径穿越/超大条目直接拒绝；无字幕条目返回 null。 */
+    /**
+     * 解 zip 取字幕文件（优先 ass）：只写字幕格式条目，其余条目不落盘；
+     * 路径穿越条目跳过（不整包失败）；单条/总量流式限额，条目大小
+     * 未声明（-1）也拦得住，不先整条读进内存再判。无字幕条目返回 null。
+     */
     private fun extractZip(zipFile: File, dirName: String): String? {
         val root = File(zipFile.parentFile, dirName).apply { mkdirs() }
         val chosen = mutableListOf<File>()
@@ -237,20 +341,32 @@ object OnlineSubtitles {
             while (true) {
                 val entry = zip.nextEntry ?: break
                 val name = entry.name.replace('\\', '/')
-                if (name.isBlank() || name.startsWith("../") || name.startsWith("/") || name.contains("../")) {
-                    return null
-                }
-                if (entry.isDirectory) continue
-                if (entry.size > 32L * 1024 * 1024) return null
-                total += maxOf(entry.size, 0)
-                if (total > 64L * 1024 * 1024) return null
+                if (entry.isDirectory || name.isBlank()) continue
+                val ext = name.substringAfterLast('.', "").lowercase()
+                if (ext !in FORMATS) continue
                 val destination = File(root, name)
-                if (!destination.canonicalPath.startsWith(root.canonicalPath + File.separator)) return null
+                if (!destination.canonicalPath.startsWith(root.canonicalPath + File.separator)) continue
                 destination.parentFile?.mkdirs()
-                val bytes = zip.readBytes()
-                if (bytes.size > 32 * 1024 * 1024) return null
-                destination.writeBytes(bytes)
-                if (destination.extension.lowercase() in FORMATS) chosen += destination
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(64 * 1024)
+                var entryBytes = 0L
+                var tooBig = false
+                while (true) {
+                    val read = zip.read(buffer)
+                    if (read < 0) break
+                    entryBytes += read
+                    if (entryBytes > MAX_DOWNLOAD_BYTES || total + entryBytes > MAX_DOWNLOAD_BYTES * 2) {
+                        tooBig = true
+                        break
+                    }
+                    out.write(buffer, 0, read)
+                }
+                if (tooBig) return null
+                total += entryBytes
+                val bytes = out.toByteArray()
+                if (!looksLikeSubtitle(bytes)) continue
+                writeAtomically(destination, bytes)
+                chosen += destination
             }
         }
         if (chosen.isEmpty()) return null
@@ -332,9 +448,21 @@ object OnlineSubtitles {
         if (url.isBlank()) return ""
         var bytes = getBytes(url, mapOf("X-User-Agent" to "trailers.to-UA")) ?: return ""
         if (bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) {
-            bytes = GZIPInputStream(bytes.inputStream()).use { it.readBytes() }
+            // gzip 解压流式限额：小压缩包能胀出任意大内容，不能整读进内存
+            bytes = GZIPInputStream(bytes.inputStream()).use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    if (out.size() + read > MAX_DOWNLOAD_BYTES) return ""
+                    out.write(buffer, 0, read)
+                }
+                out.toByteArray()
+            }
         }
-        val fmt = candidate.payload.optString("format").ifBlank { candidate.format }.ifBlank { "srt" }
+        if (!looksLikeSubtitle(bytes)) return ""
+        val fmt = safeFormat(candidate.payload.optString("format").ifBlank { candidate.format })
         val target = File(downloadDir(context), "opensubtitles_${safeName(candidate.id)}.$fmt")
         writeAtomically(target, bytes)
         return target.absolutePath
@@ -378,6 +506,7 @@ object OnlineSubtitles {
         val downloadUrl = if (chosen.startsWith("http")) chosen
             else "https://www.subtitlecat.com/" + chosen.trimStart('/')
         val bytes = getBytes(downloadUrl, mapOf("Referer" to detail)) ?: return ""
+        if (!looksLikeSubtitle(bytes)) return ""
         val target = File(downloadDir(context), "subtitlecat_${safeName(href)}.srt")
         writeAtomically(target, bytes)
         return target.absolutePath
@@ -393,8 +522,9 @@ object OnlineSubtitles {
     ): String {
         val url = candidate.payload.optString("url")
         if (url.isBlank()) return ""
-        val fmt = candidate.payload.optString("format").ifBlank { candidate.format }.ifBlank { "srt" }
+        val fmt = safeFormat(candidate.payload.optString("format").ifBlank { candidate.format })
         val bytes = getBytes(url, headers) ?: return ""
+        if (!looksLikeSubtitle(bytes)) return ""
         val target = File(downloadDir(context), "${prefix}_${safeName(candidate.id)}.$fmt")
         writeAtomically(target, bytes)
         return target.absolutePath

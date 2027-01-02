@@ -34,9 +34,7 @@ import android.util.Log;
 
 import com.github.tvbox.osc.base.App;
 import com.github.tvbox.osc.subtitle.model.Subtitle;
-import com.github.tvbox.osc.subtitle.model.Time;
 import com.github.tvbox.osc.util.FileUtils;
-import com.github.tvbox.osc.util.SubtitleHelper;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -63,6 +61,16 @@ public class DefaultSubtitleEngine implements SubtitleEngine {
     private OnSubtitlePreparedListener mOnSubtitlePreparedListener;
     private OnSubtitleChangeListener mOnSubtitleChangeListener;
     private boolean mergeSameTime;
+    /**
+     * 字幕延时（毫秒，正数延后）：绝对值语义。查找时用 position-delay
+     * 对照原始时间轴，不改写每条字幕的时间——旧实现把传入的绝对值
+     * 累加进时间戳，滑条每调一次就多叠一层，调回 0 也回不去；
+     * 加载完成前调用旧实现直接丢弃，副字幕延时选完不生效。
+     */
+    private volatile int delayMs;
+    /** 上次已通知的当前句，去重避免每拍 Html 解析+setText */
+    private Subtitle lastNotifiedSubtitle;
+    private boolean hasNotified;
 
     public DefaultSubtitleEngine() {
 
@@ -97,7 +105,8 @@ public class DefaultSubtitleEngine implements SubtitleEngine {
                 }
                 final TreeMap<Integer, Subtitle> captions = subtitleLoadSuccessResult.timedTextObject.captions;
                 mSubtitles = buildSubtitles(captions);
-                setSubtitleDelay(SubtitleHelper.getTimeDelay());
+                // 延时由上层在选条时以绝对值下发（delayMs 字段），
+                // 加载前下发也保留，不再叠加旧版 subtitle_time_delay。
                 notifyPrepared();
 
                 String subtitlePath = subtitleLoadSuccessResult.subtitlePath;
@@ -109,8 +118,13 @@ public class DefaultSubtitleEngine implements SubtitleEngine {
                     }
                     // 在线字幕落一份到 zimu 缓存目录（旧版还往 cache 表存路径，
                     // 但从来没人读，已随 blob 表一起删）。
-                    String subtitleFile = subtitleFileCacheDir + subtitleLoadSuccessResult.fileName;
-                    FileUtils.writeSimple(subtitleLoadSuccessResult.content.getBytes(), new File(subtitleFile));
+                    // fileName 来自远程响应头/地址，只取文件名段，
+                    // 防 ../ 把缓存写出 zimu 目录
+                    String safeName = new File(subtitleLoadSuccessResult.fileName).getName();
+                    if (!safeName.isEmpty()) {
+                        String subtitleFile = subtitleFileCacheDir + safeName;
+                        FileUtils.writeSimple(subtitleLoadSuccessResult.content.getBytes(), new File(subtitleFile));
+                    }
                 }
             }
 
@@ -157,30 +171,10 @@ public class DefaultSubtitleEngine implements SubtitleEngine {
 
     @Override
     public void setSubtitleDelay(Integer milliseconds) {
-        if (milliseconds == 0) {
-            return;
-        }
-        if (mSubtitles == null || mSubtitles.size() == 0) {
-            return;
-        }
-        List<Subtitle> thisSubtitles = mSubtitles;
-        mSubtitles = null;
-        for (int i = 0; i < thisSubtitles.size(); i++) {
-            Subtitle subtitle = thisSubtitles.get(i);
-            Time start = subtitle.start;
-            Time end = subtitle.end;
-            start.mseconds += milliseconds;
-            end.mseconds += milliseconds;
-            if (start.mseconds <= 0) {
-                start.mseconds = 0;
-            }
-            if (end.mseconds <= 0) {
-                end.mseconds = 0;
-            }
-            subtitle.start = start;
-            subtitle.end = end;
-        }
-        mSubtitles = thisSubtitles;
+        // 绝对值：重复下发同一值无副作用，加载前下发在加载后照样生效。
+        delayMs = milliseconds == null ? 0 : milliseconds;
+        // 延时变了当前句可能立刻不同，下一拍强制重新通知
+        hasNotified = false;
     }
 
     @Override
@@ -189,6 +183,8 @@ public class DefaultSubtitleEngine implements SubtitleEngine {
         stop();
         mSubtitles = null;
         mUIRenderTask = null;
+        lastNotifiedSubtitle = null;
+        hasNotified = false;
     }
 
     @Override
@@ -241,14 +237,23 @@ public class DefaultSubtitleEngine implements SubtitleEngine {
             public boolean handleMessage(final Message msg) {
                 try {
                     long delay = REFRESH_INTERVAL;
-                    if (mMediaPlayer != null && mMediaPlayer.isPlaying()) {
+                    if (mMediaPlayer != null) {
+                        // 暂停拖动也要跟句：不只播放中才查。延时在查找位置上
+                        // 扣除（正数延后出现），原始时间轴不改写。
                         long position = mMediaPlayer.getCurrentPosition();
-                        Subtitle subtitle = SubtitleFinder.find(position, mSubtitles);
-                        notifyRefreshUI(subtitle);
-                        if (subtitle != null) {
-                            delay = subtitle.end.mseconds - position;
+                        Subtitle subtitle = SubtitleFinder.find(position - delayMs, mSubtitles);
+                        if (!hasNotified || subtitle != lastNotifiedSubtitle) {
+                            hasNotified = true;
+                            lastNotifiedSubtitle = subtitle;
+                            notifyRefreshUI(subtitle);
                         }
-
+                        if (subtitle != null && mMediaPlayer.isPlaying()) {
+                            // 下一拍最迟当前句结束（计延时），但封顶 250ms：
+                            // 倍速/seek/暂停都要及时跟上，旧口径一等就是整句时长，
+                            // 2 倍速时字幕多停一倍时间。最小值防 0/负数忙循环。
+                            long untilEnd = subtitle.end.mseconds + delayMs - position;
+                            delay = Math.max(REFRESH_INTERVAL, Math.min(untilEnd, 250L));
+                        }
                     }
                     if (mWorkHandler != null) {
                         mWorkHandler.sendEmptyMessageDelayed(MSG_REFRESH, delay);
