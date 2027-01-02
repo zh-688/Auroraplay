@@ -51,7 +51,7 @@ import java.security.SecureRandom;
 public class RemoteServer extends MiniHttpServer {
     private Context mContext;
     public static int serverPort = 9978;
-    private boolean isStarted = false;
+    private volatile boolean isStarted = false;
     public static String m3u8Content;
     private final CacheRequestProcess cacheRequestProcess = new CacheRequestProcess();
     // 敏感端点(/cache、/dns-query、/file)的进程内令牌;播放/spider 回调端点豁免。
@@ -104,6 +104,7 @@ public class RemoteServer extends MiniHttpServer {
     }
 
     private Response getProxy(Object[] rs){
+        InputStream stream = null;
         try {
             if (rs == null || rs.length < 3) {
                 LOG.e("echo-proxy error: empty proxy result");
@@ -112,15 +113,14 @@ public class RemoteServer extends MiniHttpServer {
             if (rs[0] instanceof Response) return (Response) rs[0];
             // py 回 int、js 回 JSON 数字或字符串、jar 形状不一：统一收口，
             // 不再强转 (int)/(String)/(InputStream) 一言不合 500。
-            int code = rs[0] instanceof Number ? ((Number) rs[0]).intValue()
-                    : Integer.parseInt(String.valueOf(rs[0]).trim());
-            String mime = rs[1] == null ? "application/octet-stream" : String.valueOf(rs[1]);
-            InputStream stream;
+            // 先接管流再解析状态码：解析抛错时 catch 才能把流关掉。
             if (rs[2] instanceof InputStream) stream = (InputStream) rs[2];
             else if (rs[2] instanceof byte[]) stream = new ByteArrayInputStream((byte[]) rs[2]);
             else if (rs[2] != null) stream = new ByteArrayInputStream(
                     String.valueOf(rs[2]).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            else stream = null;
+            int code = rs[0] instanceof Number ? ((Number) rs[0]).intValue()
+                    : Integer.parseInt(String.valueOf(rs[0]).trim());
+            String mime = rs[1] == null ? "application/octet-stream" : String.valueOf(rs[1]);
             // 内存流已知长度就定长回：带 Content-Length 且支持 Range/HEAD；
             // 网络流长度未知走 chunked，Range 靠 spider 看 params 里的
             // range 头自己回 206（头在下面透传）。
@@ -130,16 +130,20 @@ public class RemoteServer extends MiniHttpServer {
                     : newChunkedResponse(Response.Status.lookup(code), mime, stream);
             // 添加头部信息
             if (rs.length >= 4 && rs[3] instanceof Map) {
-                @SuppressWarnings("unchecked")
-                Map<String, String> mapHeader = (Map<String, String>) rs[3];
-                if(!mapHeader.isEmpty()){
-                    for (String key : mapHeader.keySet()) {
-                        response.addHeader(key, mapHeader.get(key));
-                    }
+                // spider 给的头值不一定是 String（js 数字等）：统一转串，
+                // 不强转抛错把已打开的上游流漏掉。
+                Map<?, ?> mapHeader = (Map<?, ?>) rs[3];
+                for (Map.Entry<?, ?> entry : mapHeader.entrySet()) {
+                    if (entry.getKey() == null || entry.getValue() == null) continue;
+                    response.addHeader(String.valueOf(entry.getKey()),
+                            String.valueOf(entry.getValue()));
                 }
             }
             return response;
         } catch (Throwable th) {
+            if (stream != null) {
+                try { stream.close(); } catch (Throwable ignored) { }
+            }
             LOG.e("echo-proxy error: " + th.getMessage());
             return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, MIME_PLAINTEXT, "500");
         }
@@ -264,7 +268,17 @@ public class RemoteServer extends MiniHttpServer {
 
     private Response handleProxy(Session session) {
         Map<String, String> params = session.getParms();
+        // 控制参数以 query 为准：同名请求头不能改掉 do/go/siteKey 的
+        // 路由；本地令牌头绝不进 params，spider 拿到就能读 /file。
+        String doValue = params.get("do");
+        String goValue = params.get("go");
+        String siteKeyValue = params.get("siteKey");
         params.putAll(session.getHeaders());
+        params.remove("x-local-token");
+        if (doValue != null) params.put("do", doValue); else params.remove("do");
+        if (goValue != null) params.put("go", goValue); else params.remove("go");
+        if (siteKeyValue != null) params.put("siteKey", siteKeyValue);
+        else params.remove("siteKey");
         if (params.containsKey("do")) {
             boolean isDanmuProxy = "danmu".equals(params.get("do"));
             if (isDanmuProxy) normalizeDanmuParams(params);

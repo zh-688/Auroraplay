@@ -97,6 +97,30 @@ class SourceGatewayTest {
         assertTrue(future.isCancelled)
     }
 
+    @Test fun externalFutureCancellationReturnsNullNotCoroutineCancellation() = runBlocking {
+        // cancelList/cancelHome 显式掐旧 future：调用方协程没被取消，
+        // 应按失败回 null 走收尾，不能误抛 CancellationException。
+        val future = CompletableFuture<String>()
+        val job = async(start = CoroutineStart.UNDISPATCHED) {
+            SourceGateway.runRequest(10_000, null) { future }
+        }
+        future.cancel(true)
+        assertNull(job.await())
+        assertFalse(job.isCancelled)
+    }
+
+    @Test fun timeoutDuringBlockingStartStillCancelsFuture() = runBlocking {
+        // 发起同步阻塞（type4 等 extend）期间超时：future 迟到登记后
+        // 也要被掐，不能留后台请求继续跑。
+        val future = CompletableFuture<String>()
+        val result = SourceGateway.runRequest(50, Dispatchers.IO) {
+            Thread.sleep(200)
+            future
+        }
+        assertNull(result)
+        assertTrue("阻塞发起后超时必须连带取消 future", future.isCancelled)
+    }
+
     @Test fun startRunsOnGivenDispatcher() = runBlocking {
         val callerThread = Thread.currentThread().name
         var startThread = ""

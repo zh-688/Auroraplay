@@ -419,6 +419,8 @@ class ApiConfigViewModel : ViewModel() {
             activate(activity, HistoryHelper.getApiLineUrl(next), onDone = onDone)
             return
         }
+        // 删的不是当前接口：列表已落盘，照样回调，界面才有删除提示。
+        onDone()
     }
 
     /** 拖拽排序，结果立即落盘 */
@@ -491,11 +493,11 @@ class ApiConfigViewModel : ViewModel() {
 
                     val result = if (isUnsupportedApiUrl(target)) {
                         false to UNSUPPORTED_API_MESSAGE
-                    } else activateTraditional(activity, useCache = !forceNetwork)
+                    } else activateTraditional(activity, useCache = !forceNetwork, generation = generation, targetUrl = target)
                     if (!activationGate.isCurrent(generation)) {
                         // 被取消/被新切换顶替：不把目标留作当前，走回滚。
                         // status 已被取消方/新切换接管，这里不覆盖。
-                        restorePrevious(activity, previous, target)
+                        restorePrevious(activity, previous, target, generation)
                         return@withLock
                     }
                     if (result.first) {
@@ -504,7 +506,7 @@ class ApiConfigViewModel : ViewModel() {
                         onDone()
                     } else {
                         _status.value = ApiStatus.Loading("正在恢复上一个接口...")
-                        val restored = restorePrevious(activity, previous, target)
+                        val restored = restorePrevious(activity, previous, target, generation)
                         // 回滚途中被取消/顶替：status 已归别人，不再弹失败。
                         if (!activationGate.isCurrent(generation)) return@withLock
                         _status.value = ApiStatus.Fail(
@@ -525,6 +527,8 @@ class ApiConfigViewModel : ViewModel() {
     private suspend fun activateTraditional(
         activity: Activity,
         useCache: Boolean = true,
+        generation: Long? = null,
+        targetUrl: String? = null,
     ): Pair<Boolean, String> {
         // Python 预热与配置加载并行（缓存配置里有 .py 才热）。
         ApiConfig.get().warmPythonForConfig(Prefs.get(PrefsConfig.API_URL, ""))
@@ -565,11 +569,20 @@ class ApiConfigViewModel : ViewModel() {
         if (spider.isNotEmpty()) {
             // jar 后台加载与首页并行，不再挡切接口；真正用 jar 时闸门等它装好。
             // 加载失败只提示不回滚接口（与冷启动一致，jar 本就是可选扩展）。
+            // jar 是后台异步的：回调回来时用户可能已切走/取消，旧接口的
+            // jar 提示不能盖掉新接口的状态，代次与当前地址都对上才报。
+            val jarGeneration = generation
+            val jarTarget = targetUrl ?: Prefs.get(PrefsConfig.API_URL, "")
+            fun jarStatusCurrent(): Boolean =
+                (jarGeneration == null || activationGate.isCurrent(jarGeneration)) &&
+                    Prefs.get(PrefsConfig.API_URL, "") == jarTarget
             ApiConfig.get().loadJar(true, spider, object : ApiConfig.LoadConfigCallback {
                 override fun success() = Unit
-                override fun error(msg: String) { _status.value = ApiStatus.Fail(msg) }
+                override fun error(msg: String) {
+                    if (jarStatusCurrent()) _status.value = ApiStatus.Fail(msg)
+                }
                 override fun notice(msg: String) {
-                    if (msg.isNotBlank()) _status.value = ApiStatus.Ok(msg)
+                    if (msg.isNotBlank() && jarStatusCurrent()) _status.value = ApiStatus.Ok(msg)
                 }
             })
         }
@@ -595,6 +608,7 @@ class ApiConfigViewModel : ViewModel() {
         activity: Activity,
         previous: String,
         failed: String,
+        generation: Long? = null,
     ): Boolean {
         if (previous == failed) return false
         // 编辑当前接口时旧 URL 已被替换掉，回滚会指向列表里不存在的条目
@@ -609,7 +623,7 @@ class ApiConfigViewModel : ViewModel() {
         Prefs.put(PrefsConfig.API_URL, previous)
         restoreHome(previous)
         refresh()
-        val restored = activateTraditional(activity).first
+        val restored = activateTraditional(activity, generation = generation, targetUrl = previous).first
         if (!restored) {
             Prefs.put(PrefsConfig.API_URL, "")
             ApiConfig.get().clearAllSources()

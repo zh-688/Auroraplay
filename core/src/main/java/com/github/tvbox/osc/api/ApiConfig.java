@@ -578,7 +578,6 @@ public class ApiConfig {
                         error = "empty body";
                     } else if (isJarInImg) {
                         String respData = com.github.catvod.net.OkHttp.readStringCapped(response.body(), com.github.catvod.net.OkHttp.MAX_LARGE_BODY_BYTES);
-                        LOG.i("echo---jar Response: " + respData);
                         byte[] imgJar = getImgJar(respData);
                         if (imgJar == null || imgJar.length == 0) {
                             error = "empty img jar";
@@ -595,7 +594,13 @@ public class ApiConfig {
                         outputStream = new FileOutputStream(temp);
                         byte[] buffer = new byte[16384];
                         int bytesRead;
+                        long total = 0;
                         while ((bytesRead = inputStream.read(buffer)) != -1) {
+                            total += bytesRead;
+                            // 与大响应体上限同档：失控/恶意 jar 地址不能把磁盘写满。
+                            if (total > com.github.catvod.net.OkHttp.MAX_LARGE_BODY_BYTES) {
+                                throw new IOException("jar file too large");
+                            }
                             outputStream.write(buffer, 0, bytesRead);
                         }
                         outputStream.flush();
@@ -766,13 +771,17 @@ public class ApiConfig {
     }
 
     private String readConfigFile(File f) throws Throwable {
-        BufferedReader bReader = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
-        StringBuilder sb = new StringBuilder();
-        String s = "";
-        while ((s = bReader.readLine()) != null) {
-            sb.append(s + "\n");
+        if (f.length() > com.github.catvod.net.OkHttp.MAX_LARGE_BODY_BYTES) {
+            throw new IOException("config file too large");
         }
-        bReader.close();
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader bReader = new BufferedReader(
+                new InputStreamReader(new FileInputStream(f), "UTF-8"))) {
+            String s;
+            while ((s = bReader.readLine()) != null) {
+                sb.append(s).append("\n");
+            }
+        }
         return sb.toString();
     }
 
@@ -880,6 +889,8 @@ public class ApiConfig {
             return false;
         }
         String api = obj.get("api").isJsonPrimitive() ? obj.get("api").getAsString().trim() : "";
+        // 空 key/api 的条目点进去必然失败，还会占首页源位：按不可用跳过。
+        if (obj.get("key").getAsString().trim().isEmpty() || api.isEmpty()) return false;
         if (api.startsWith("/spider/") && !api.contains("://")) return false;
         // py-only 版只留 py 源与直连 type0/1：type3 里非 .py 的是 jar/js 源，
         // 宿主已不在包里，列表里直接不出现，免得点进去空转。
@@ -962,8 +973,14 @@ public class ApiConfig {
                 LOG.i("echo-skip incomplete/unsupported site config: " + obj);
                 continue;
             }
-            SourceBean sb = new SourceBean();
             String siteKey = obj.get("key").getAsString().trim();
+            // 重复 key 只留第一条：后条覆盖会让 firstSite/首页源指向
+            // 已不在表里的那份，搜索与切换按 key 取到的又是另一份。
+            if (sourceBeanList.containsKey(siteKey)) {
+                LOG.i("echo-skip duplicate site key: " + siteKey);
+                continue;
+            }
+            SourceBean sb = new SourceBean();
             sb.setKey(siteKey);
             sb.setName(DefaultConfig.safeJsonString(obj, "name", siteKey).trim());
             sb.setType(obj.get("type").getAsInt());
@@ -1005,7 +1022,7 @@ public class ApiConfig {
         vipParseFlags = DefaultConfig.safeJsonStringList(infoJson, "flags");
         // 解析地址
         parseBeanList.clear();
-        if(infoJson.has("parses")){
+        if(infoJson.has("parses") && infoJson.get("parses").isJsonArray()){
             JsonArray parses = infoJson.get("parses").getAsJsonArray();
             for (JsonElement opt : parses) {
                 // 单条解析写坏只跳过这一条，不拖垮整份配置
@@ -1042,9 +1059,10 @@ public class ApiConfig {
         }
 
         myHosts = new HashMap<>();
-        if (infoJson.has("hosts")) {
+        if (infoJson.has("hosts") && infoJson.get("hosts").isJsonArray()) {
             JsonArray hostsArray = infoJson.getAsJsonArray("hosts");
             for (int i = 0; i < hostsArray.size(); i++) {
+                if (!hostsArray.get(i).isJsonPrimitive()) continue;
                 String entry = hostsArray.get(i).getAsString();
                 String[] parts = entry.split("=", 2); // 只分割一次，防止 value 里有 =
                 if (parts.length == 2) {
@@ -1131,7 +1149,7 @@ public class ApiConfig {
             }
         }
 
-        if (infoJson.has("doh")) {
+        if (infoJson.has("doh") && infoJson.get("doh").isJsonArray()) {
             String doh_json = infoJson.getAsJsonArray("doh").toString();
             if(!Settings.DOH_JSON.get().equals(doh_json)){
                 Settings.DOH_URL.put(0);
@@ -1531,14 +1549,17 @@ public class ApiConfig {
     public List<SourceBean> getSearchSourceBeanList() {
         if(searchSourceBeanList.isEmpty()){
             LOG.i("echo-第一次getSearchSourceBeanList");
-            searchSourceBeanList = new ArrayList<>();
-            for (SourceBean bean : sourceBeanList.values()) {
+            ArrayList<SourceBean> searchable = new ArrayList<>();
+            // 配置可能正在后台解析：走 copySources 的防撞拷贝，不直接
+            // 迭代正在被改的表；返回副本，调用方改表不污染缓存。
+            for (SourceBean bean : copySources()) {
                 if (bean.isSearchable()) {
-                    searchSourceBeanList.add(bean);
+                    searchable.add(bean);
                 }
             }
+            searchSourceBeanList = searchable;
         }
-        return searchSourceBeanList;
+        return new ArrayList<>(searchSourceBeanList);
     }
 
     public List<ParseBean> getParseBeanList() {
@@ -1559,12 +1580,17 @@ public class ApiConfig {
         } else {
             String link = lanLink.substring(7);
             int end = link.indexOf('/');
+            // clan://host 没有路径段：原样返回让拉取失败报错，
+            // 不在配置加载入口抛 StringIndexOutOfBounds 闪退。
+            if (end < 0) return lanLink;
             return "http://" + link.substring(0, end) + "/file/" + link.substring(end + 1);
         }
     }
 
     String clanContentFix(String lanLink, String content) {
-        String fix = lanLink.substring(0, lanLink.indexOf("/file/") + 6);
+        int fileAt = lanLink.indexOf("/file/");
+        if (fileAt < 0) return content;
+        String fix = lanLink.substring(0, fileAt + 6);
         return content.replace("clan://localhost/", fix).replace("file://", fix);
     }
 

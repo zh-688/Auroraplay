@@ -24,6 +24,9 @@ class MiniHttpServerTest {
         override fun serve(session: Session): Response {
             return when (session.uri) {
                 "/data" -> newFixedLengthResponse(Response.Status.OK, "text/plain", "0123456789")
+                "/badheader" -> newFixedLengthResponse(
+                    Response.Status.OK, "text/plain\r\nInjected: 1", "ok",
+                ).apply { addHeader("X-Test\r\nInjected: 1", "v") }
                 "/chunked" -> newChunkedResponse(
                     Response.Status.OK,
                     "text/plain",
@@ -104,6 +107,19 @@ class MiniHttpServerTest {
         assertTrue(head.contains("Content-Length: 4"))
         assertTrue(head.endsWith("\r\n\r\n"))
         assertFalse(head.contains("2345"))
+    }
+
+    @Test fun headChunkedHasNoTransferEncodingOrTerminator() {
+        val head = exchange("HEAD /chunked HTTP/1.1\r\nConnection: close\r\n\r\n")
+        assertTrue(head.startsWith("HTTP/1.1 200"))
+        assertFalse(head.contains("Transfer-Encoding"))
+        assertTrue(head.endsWith("\r\n\r\n"))
+    }
+
+    @Test fun responseHeaderNameAndMimeCannotInjectHeaders() {
+        val response = exchange("GET /badheader HTTP/1.1\r\nConnection: close\r\n\r\n")
+        assertFalse(response.contains("\r\nInjected:"))
+        assertTrue(response.endsWith("\r\n\r\nok"))
     }
 
     @Test fun keepAliveServesTwoRequestsOnOneStream() {

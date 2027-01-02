@@ -140,7 +140,15 @@ object LocalScriptSourceStore {
     fun records(): List<Record> {
         val raw = Prefs.get(STORAGE_KEY, "[]") ?: "[]"
         return runCatching {
+            // Gson 反射能造出字段为 null 的记录（旧备份/手改数据），
+            // 关键字段缺失或 id 重复的条目直接丢，不让后面到处 NPE。
             gson.fromJson(raw, Array<Record>::class.java)?.toList().orEmpty()
+                .filter {
+                    !it.id.isNullOrBlank() && !it.key.isNullOrBlank() &&
+                        !it.name.isNullOrBlank() && (it.path as String?) != null &&
+                        !it.type.isNullOrBlank()
+                }
+                .distinctBy { it.id }
         }.getOrDefault(emptyList())
     }
 
@@ -379,7 +387,7 @@ object LocalScriptSourceStore {
                 val temp = File.createTempFile(".import-", ".tmp", directory)
                 try {
                     val stream = input.open() ?: return@runCatching null
-                    stream.use { temp.outputStream().use(it::copyTo) }
+                    stream.use { copyLimited(it, temp) }
                     // Legacy records have no source ID. Never overwrite a different script just because its name matches.
                     val old = known ?: merged.firstOrNull {
                         val file = File(it.path)
@@ -388,7 +396,10 @@ object LocalScriptSourceStore {
                     }
                     val target = File(directory, old?.let { File(it.path).name } ?: uniqueFileName(directory, input.name))
                     Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-                    old?.copy(sourceId = sourceId) ?: newRecord(target, ext, sourceId, merged)
+                    // 旧记录路径可能在托管目录外：内容已写进目录文件，记录必须指过去，
+                    // 不然同步会把目录文件当新站源再登记一条、旧路径还留着旧内容。
+                    old?.copy(path = target.absolutePath, type = ext, sourceId = sourceId)
+                        ?: newRecord(target, ext, sourceId, merged)
                 } finally { if (temp.exists()) temp.delete() }
             }.getOrNull() ?: continue
             val index = merged.indexOfFirst { it.id == record.id }
@@ -543,7 +554,7 @@ object LocalScriptSourceStore {
                 temp = staging
                 val stream = context.contentResolver.openInputStream(uri)
                     ?: return ReplaceResult(ReplaceStatus.INVALID_FILE)
-                stream.use { staging.outputStream().use(it::copyTo) }
+                stream.use { copyLimited(it, staging) }
                 // 无来源标识的旧记录：同名同内容即同一文件，已被另一条占用则拒绝（口径同导入去重）。
                 val legacyConflict = current.firstOrNull { other ->
                     if (other.id == original.id || other.sourceId != null || other.path.isBlank()) {
@@ -615,14 +626,18 @@ object LocalScriptSourceStore {
         val current = records()
         val target = current.firstOrNull { it.id == id } ?: return false
         val merged = current.filterNot { it.id == id }
-        deleteManagedScriptFile(target, merged, directory)
+        // 先落盘再删文件：落盘失败时记录与文件都原样，站源还能用；
+        // 先删文件的话失败后记录指向已删文件，站源直接坏掉。
         if (merged.isEmpty()) {
             val catalog = File(directory, LocalConfigSources.SCRIPT_CATALOG_NAME)
             if (catalog.exists() && !catalog.delete()) return false
             Prefs.put(STORAGE_KEY, "[]")
+            deleteManagedScriptFile(target, merged, directory)
             return true
         }
-        return persist(merged, directory)
+        if (!persist(merged, directory)) return false
+        deleteManagedScriptFile(target, merged, directory)
+        return true
     }
 
     @Synchronized
@@ -648,13 +663,15 @@ object LocalScriptSourceStore {
         if (current.size <= 1 || orderedKeys.isEmpty()) return current
         val byKey = current.associateBy { it.key }
         val reordered = ArrayList<Record>(current.size)
+        // 按 id 去重不按 key：记录里万一有重复 key，按 key 去重会把
+        // 后一条在排序落盘时静默丢掉。
         val seen = HashSet<String>(current.size)
         for (key in orderedKeys) {
             val record = byKey[key] ?: continue
-            if (seen.add(record.key)) reordered += record
+            if (seen.add(record.id)) reordered += record
         }
         for (record in current) {
-            if (seen.add(record.key)) reordered += record
+            if (seen.add(record.id)) reordered += record
         }
         return reordered
     }
@@ -664,9 +681,12 @@ object LocalScriptSourceStore {
      * 其他分类的相对位置不动，目录表顺序只在这一类内部变化。
      */
     internal fun mergeSubsetOrder(current: List<Record>, reorderedSubset: List<Record>): List<Record> {
-        val subsetIds = reorderedSubset.map { it.id }.toSet()
-        val queue = ArrayDeque(reorderedSubset)
-        return current.map { if (it.id in subsetIds) queue.removeFirst() else it }
+        val subset = reorderedSubset.distinctBy { it.id }
+        val subsetIds = subset.map { it.id }.toSet()
+        val queue = ArrayDeque(subset)
+        return current.map {
+            if (it.id in subsetIds && queue.isNotEmpty()) queue.removeFirst() else it
+        }
     }
 
     @Synchronized
@@ -679,11 +699,15 @@ object LocalScriptSourceStore {
         // 目录三版共用：只删本版站源文件和本版目录表，另一版的 py/js 不动。
         val catalogNames = if (PyOnly || NoPy) setOf(LocalConfigSources.SCRIPT_CATALOG_NAME)
             else setOf("sources.json", "sources-pyonly.json", "sources-nopy.json")
+        var deleteFailed = false
         directory.listFiles()?.forEach { file ->
             if (file.isFile && (extension(file.name)?.let(::isOwnExtension) == true || file.name in catalogNames)) {
-                file.delete()
+                if (!file.delete() && file.exists()) deleteFailed = true
             }
         }
+        // 文件没删掉就别清记录报成功：下次同步会把残留文件重新登记，
+        // 像没删一样。保留记录让用户重试，界面报失败。
+        if (deleteFailed) return false
         if (directory.listFiles()?.isEmpty() == true) directory.delete()
         catalogContentCache.remove(File(directory, LocalConfigSources.SCRIPT_CATALOG_NAME).absolutePath)
         lastSyncAt = 0L
@@ -829,7 +853,10 @@ object LocalScriptSourceStore {
     }
 
     private fun uniqueFileName(directory: File, original: String): String {
-        val clean = original.substringAfterLast('/').substringAfterLast('\\').ifBlank { "source.js" }
+        // 去掉前导点：.hidden.py 这类隐藏名目录同步扫不到，导入后会被
+        // 当已删除移除；落盘改成普通文件名才能被同步认领。
+        val clean = original.substringAfterLast('/').substringAfterLast('\\')
+            .trimStart('.').ifBlank { "source.js" }
         val base = clean.substringBeforeLast('.', clean)
         val suffix = clean.substringAfterLast('.', "js")
         var candidate = clean
@@ -848,6 +875,25 @@ object LocalScriptSourceStore {
         }.getOrNull()
         cursor?.use { if (it.moveToFirst()) return it.getString(0) }
         return uri.lastPathSegment?.substringAfterLast('/')
+    }
+
+    /** 脚本文件上限（与备份单文件上限同档）：超限抛错，导入/更换按失败处理。 */
+    private const val MAX_SCRIPT_BYTES = 64L * 1024 * 1024
+
+    private fun copyLimited(input: InputStream, target: File) {
+        input.use { stream ->
+            target.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val read = stream.read(buffer)
+                    if (read < 0) break
+                    total += read
+                    require(total <= MAX_SCRIPT_BYTES) { "脚本文件超过 64MB 上限" }
+                    output.write(buffer, 0, read)
+                }
+            }
+        }
     }
 
     private fun digest(value: String): String {

@@ -583,7 +583,8 @@ class SearchViewModel : ViewModel() {
         if (pendingKeys.isNotEmpty()) return
         _state.update { it.copy(searching = false) }
         stopScheduler()
-        cancelNetwork()
+        // 不在这里 cancelNetwork：pending 空说明每源都已收尾（超时的
+        // 已单独掐过），全量掐会误伤同 tag 的翻页/详情快搜请求。
     }
 
     private fun nextToken(): String {

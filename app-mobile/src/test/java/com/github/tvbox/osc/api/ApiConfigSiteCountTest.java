@@ -34,6 +34,12 @@ public class ApiConfigSiteCountTest {
     }
 
     @Test
+    public void emptyKeyOrApiSitesDoNotCount() {
+        assertFalse(ApiConfig.isUsableSite(json("{\"key\":\" \",\"type\":3,\"api\":\"csp_A\"}"), false));
+        assertFalse(ApiConfig.isUsableSite(json("{\"key\":\"a\",\"type\":3,\"api\":\" \"}"), false));
+    }
+
+    @Test
     public void pyOnlyKeepsPyAndDirectSitesDropsJarJs() {
         // py-only 版：type3 只留 .py，jar（csp_）/js 源过滤；直连 type0/1 保留
         assertTrue(ApiConfig.isUsableSite(json("{\"key\":\"a\",\"type\":3,\"api\":\"./a.py\"}"), true));

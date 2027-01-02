@@ -54,6 +54,8 @@ internal object HomeSnapshotStore {
     private const val VERSION = 1
     private const val MAX_VIDEOS = 60
     private const val MAX_FEEDS = 16
+    /** 快照文件上限：正常一份远小于此，超限按损坏处理不整份读进内存。 */
+    private const val MAX_SNAPSHOT_BYTES = 16L * 1024 * 1024
     // 最多份数与过期天数在 CachePrefs（存储页可调，默认 24 份 / 30 天）
 
     fun dir(): File = KpCacheDirs.home(App.getInstance())
@@ -210,7 +212,7 @@ internal object HomeSnapshotStore {
     }
 
     private fun readFile(file: File, apiUrl: String, sourceKey: String?): Snapshot? {
-        if (!file.isFile) return null
+        if (!file.isFile || file.length() > MAX_SNAPSHOT_BYTES) return null
         if (HomeSnapshotPolicy.isExpired(System.currentTimeMillis(), file.lastModified(), CachePrefs.snapshotExpireMs)) return null
         return runCatching {
             val root = JSONObject(file.readText())

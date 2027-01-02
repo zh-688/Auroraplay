@@ -11,9 +11,12 @@ import com.github.tvbox.osc.bean.SourceBean
 import com.github.tvbox.osc.util.OkGoHelper
 import com.github.tvbox.osc.viewmodel.SourceViewModel
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
@@ -247,21 +250,39 @@ internal class SourceGateway {
          * 已取消的 future、盖不到下一次请求。null 也是合法回包
          * （分类/播放失败）：发起同步抛、future 异常完成一律在这里
          * 转 null，各页面走自己已有的失败态/提示，不再有哪条路径
-         * 因网关抛异常闪退；协程取消原样抛，不伪装成失败。
+         * 因网关抛异常闪退；协程取消原样抛，不伪装成失败。但 future
+         * 被外部显式取消（cancelList/cancelHome 掐旧请求）时抛出的
+         * CancellationException 不是调用方协程被取消：调用方还活着
+         * 就按失败回 null，别让它误以为自己被取消、跳过收尾。
+         * [start] 同步阻塞期间超时（type4 等 extend）也要能取消已
+         * 发起的 future：先登记再等，取消时按登记的那份掐。
          */
         internal suspend fun <T> runRequest(
             timeoutMs: Long,
             dispatcher: CoroutineDispatcher?,
             start: () -> CompletableFuture<T>,
-        ): T? = try {
-            withTimeoutOrNull(timeoutMs) {
-                val future = if (dispatcher == null) start() else withContext(dispatcher) { start() }
-                future.awaitResult()
+        ): T? {
+            val started = AtomicReference<CompletableFuture<T>?>(null)
+            val result = try {
+                withTimeoutOrNull(timeoutMs) {
+                    val future = if (dispatcher == null) {
+                        start().also { started.set(it) }
+                    } else {
+                        withContext(dispatcher) { start().also { started.set(it) } }
+                    }
+                    future.awaitResult()
+                }
+            } catch (e: CancellationException) {
+                started.get()?.cancel(true)
+                if (currentCoroutineContext().isActive) null else throw e
+            } catch (_: Exception) {
+                null
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
+            // 超时发生在 start 同步阻塞期间时 withTimeoutOrNull 直接回
+            // null、没走到 awaitResult 的取消回调：已发起还没完成的
+            // future 在这里补掐，合法的 null 回包 future 已完成不受影响。
+            if (result == null) started.get()?.takeIf { !it.isDone }?.cancel(true)
+            return result
         }
     }
 }

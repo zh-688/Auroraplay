@@ -364,7 +364,7 @@ public abstract class MiniHttpServer {
             if (line == null) return null;
             if (line.isEmpty()) break;
             headerBytes += line.length();
-            if (headerBytes > MAX_HEADER_BYTES || headers.size() > MAX_HEADERS) {
+            if (headerBytes > MAX_HEADER_BYTES || headers.size() >= MAX_HEADERS) {
                 throw new ResponseException(Response.Status.BAD_REQUEST, "Headers Too Large");
             }
             if ((line.charAt(0) == ' ' || line.charAt(0) == '\t') && lastKey != null) {
@@ -453,15 +453,17 @@ public abstract class MiniHttpServer {
                     && !hasHeader(headers, "Accept-Ranges")) {
                 headers.put("Accept-Ranges", "bytes");
             }
+            // HEAD 不回体：chunked 响应也不能发 Transfer-Encoding +
+            // 终止块，长连接上下一个响应会被误读。未知长度按 0 报头。
+            boolean headChunked = chunked && session.method == Method.HEAD;
             writeHead(out, statusCode, reason, response.mimeType, headers,
-                    chunked ? -1 : length, chunked, keepAlive);
+                    headChunked ? 0 : chunked ? -1 : length, chunked && !headChunked, keepAlive);
             // 头先真发出去再读上游：out 是 32KB 缓冲，不 flush 的话
             // 上游首字节慢/卡住时客户端连状态行都收不到，看门狗关
             // 连接还会把缓冲里的头一起丢掉。
             out.flush();
             if (session.method == Method.HEAD) {
                 closeQuietly(data);
-                if (chunked) out.write(new byte[]{'0', '\r', '\n', '\r', '\n'});
                 out.flush();
                 return true;
             }
@@ -520,11 +522,16 @@ public abstract class MiniHttpServer {
         sb.append("HTTP/1.1 ").append(statusCode).append(' ')
                 .append(reason == null ? "" : reason).append("\r\n");
         if (mimeType != null && !hasHeader(headers, "Content-Type")) {
-            sb.append("Content-Type: ").append(mimeType).append("\r\n");
+            sb.append("Content-Type: ")
+                    .append(mimeType.replace("\r", "").replace("\n", ""))
+                    .append("\r\n");
         }
         for (Map.Entry<String, String> e : headers.entrySet()) {
-            if (e.getValue() == null) continue;
-            sb.append(e.getKey()).append(": ")
+            if (e.getValue() == null || e.getKey() == null) continue;
+            // 头名与值都去 CRLF：spider 给的头名带换行会拆出伪造响应头。
+            String key = e.getKey().replace("\r", "").replace("\n", "").trim();
+            if (key.isEmpty() || key.contains(":")) continue;
+            sb.append(key).append(": ")
                     .append(e.getValue().replace("\r", "").replace("\n", ""))
                     .append("\r\n");
         }
@@ -1272,8 +1279,10 @@ public abstract class MiniHttpServer {
         private void readTrailers() throws IOException {
             String line;
             int guard = 0;
-            while ((line = readLine(in, 8192)) != null && !line.isEmpty() && guard++ < 100) {
-                // 忽略 trailer 头
+            while ((line = readLine(in, 8192)) != null && !line.isEmpty()) {
+                // trailer 超上限就断连接：剩下的行留在流里会被当成
+                // 下一个请求解析，长连接直接串话。
+                if (++guard > 100) throw new IOException("Too many trailers");
             }
         }
 
@@ -1333,6 +1342,12 @@ public abstract class MiniHttpServer {
             List<int[]> segments = new ArrayList<int[]>();
             int searchFrom = 0;
             while (true) {
+                // part 数封顶：小 boundary 能在 64MB 体里切出几百万段，
+                // segments 列表先把内存吃光。
+                if (segments.size() > 512) {
+                    throw new ResponseException(Response.Status.PAYLOAD_TOO_LARGE,
+                            "Too Many Parts");
+                }
                 int at = indexOf(body, delimiter, searchFrom);
                 if (at < 0) break;
                 int after = at + delimiter.length;

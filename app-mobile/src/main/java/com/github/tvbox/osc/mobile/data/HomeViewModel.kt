@@ -101,6 +101,12 @@ class HomeViewModel : ViewModel() {
 
     /** 写分类缓存并淘汰：条目数或视频总数超上限时从最久未用开始删，刚写的保留。 */
     private fun putCategoryCache(key: String, feed: Feed) {
+        // 单页就超过总上限（源一次回几千条）：不进缓存，屏幕照常显示，
+        // 切回分类重新拉；不然淘汰循环删光其他分类也压不回上限内。
+        if (feed.videos.size > MaxCachedVideos) {
+            categoryCache.remove(key)
+            return
+        }
         categoryCache[key] = feed
         var totalVideos = categoryCache.values.sumOf { it.videos.size }
         val it = categoryCache.entries.iterator()
@@ -883,8 +889,11 @@ class HomeViewModel : ViewModel() {
             val feed = Feed(page, pageCountOf(movie.pagecount, page, videos.isEmpty()), movie.pagesize, videos, videos.size)
             putCategoryCache(key, feed)
             staleFeeds.remove(key)
-            // 快照存的总页数可能过时，翻页按最新的走
-            if (_state.value.selectedTypeId == typeId && folderId == null) {
+            // 快照存的总页数可能过时，翻页按最新的走；等待期间用户选了
+            // 筛选时屏幕是筛选结果，无筛选的总页数不能盖上去。
+            if (_state.value.selectedTypeId == typeId && folderId == null &&
+                selectedFiltersOf(sort).isEmpty()
+            ) {
                 _state.update { it.copy(pageCount = maxOf(it.pageCount, feed.pageCount, 1)) }
             }
             scheduleSnapshotSave()
