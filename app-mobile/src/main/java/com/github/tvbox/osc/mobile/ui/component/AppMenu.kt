@@ -16,6 +16,7 @@ import androidx.compose.material3.MenuItemColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -97,6 +98,9 @@ fun AppDropdownMenuItem(
         },
         onClick = onClick,
         modifier = modifier
+            // 禁用项整项变淡：调用方写死的文字色与描边底色不随 enabled 变，
+            // 不变淡看着和可点项一样（导航溢出菜单的暂不可用项）
+            .alpha(if (enabled) 1f else 0.45f)
             .padding(horizontal = 4.dp, vertical = 2.dp)
             .clip(RoundedCornerShape(AppRadius.Md))
             .background(if (selected) scheme.primaryContainer else scheme.surface)

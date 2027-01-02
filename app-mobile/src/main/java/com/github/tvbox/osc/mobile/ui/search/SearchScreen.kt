@@ -206,7 +206,15 @@ fun SearchScreen(
                 focusRequester = focusRequester,
                 onBack = onBack,
                 onInput = vm::onInput,
-                onSubmit = { vm.search() },
+                onSubmit = {
+                    // 空输入点搜索不装死：聚焦输入框弹键盘，等她打字
+                    if (state.input.isBlank()) {
+                        runCatching { focusRequester.requestFocus() }
+                        keyboard?.show()
+                    } else {
+                        vm.search()
+                    }
+                },
                 onClear = vm::clearInput,
                 onOpenFilter = {
                     // 先收键盘清焦点再开弹层：顶栏输入框还占着焦点时 Dialog 窗口抢焦点，
@@ -407,7 +415,13 @@ private fun SearchTopBar(
             Icon(Icons.Rounded.FilterList, contentDescription = "指定搜索源", tint = scheme.onSurface, modifier = Modifier.size(AppIcon.Md))
         }
         ToolbarIconButton(onClick = onSubmit) {
-            Icon(Icons.Rounded.Search, contentDescription = "搜索", tint = scheme.onSurface, modifier = Modifier.size(AppIcon.Md))
+            // 搜索/续跑进行中转圈示意（已有结果时页面别处无指示，易误以为搜完了）；
+            // 按钮仍可点：改词后点它开新一轮，同词重复点由 VM 去重
+            if (state.searching) {
+                com.github.tvbox.osc.mobile.ui.AppLoading(inline = true)
+            } else {
+                Icon(Icons.Rounded.Search, contentDescription = "搜索", tint = scheme.onSurface, modifier = Modifier.size(AppIcon.Md))
+            }
         }
         if (state.hasKeyword) {
             // 相似度二次筛选入口：不限 / 相似xx% / 精确，生效时主色描边
@@ -503,7 +517,12 @@ private fun HistoryView(state: SearchUiState, vm: SearchViewModel, confirmClear:
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("搜索历史", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("搜索历史", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(8.dp))
+                        // 长按删单条没有可见入口，标题旁小字说明，不另占一行
+                        Text("长按删除单条", fontSize = AppType.Caption, color = scheme.onSurfaceVariant.copy(alpha = 0.7f))
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -597,7 +616,7 @@ private fun SourceRail(state: SearchUiState, vm: SearchViewModel, modifier: Modi
             contentPadding = PaddingValues(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            itemsIndexed(state.tabs) { index, (key, name) ->
+            itemsIndexed(state.tabs, key = { _, (key, _) -> key }) { index, (key, name) ->
                 val selected = state.selectedTab == index
                 val isAll = key == SearchViewModel.ALL_SOURCE
                 val entry = if (isAll) null else state.entryOf(key)
@@ -699,8 +718,9 @@ private fun ResultsContent(
             com.github.tvbox.osc.mobile.ui.AppLoading()
         }
         items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            // 原始结果有、被相似度筛空：明说原因并直达调低入口，不误报「没搜到」
-            val filteredOut = state.similarity > 0 && !state.searching &&
+            // 原始结果有、被相似度筛空：明说原因并直达调低入口，不误报「没搜到」。
+            // 其他源还在搜时同样成立（本页签已筛空是事实），不因 searching 退回「未找到」
+            val filteredOut = state.similarity > 0 &&
                 if (isAll) state.results.values.any { it.rawItems.isNotEmpty() }
                 else state.entryOf(key)?.rawItems?.isNotEmpty() == true
             // 无可用源 / 全源失败 / 单源失败 / 真无结果四种文案分开，不都报「未找到」
@@ -735,15 +755,22 @@ private fun ResultsContent(
                 thisFailed -> EmptyState(
                     icon = Icons.Rounded.SearchOff,
                     title = "这个站源搜索失败",
-                    message = "换个站源看看，或重试一次",
+                    // 其他源还在搜时同词重试被 VM 去重挡掉，按钮点了没反应：
+                    // 此时只说明状态，搜完再给重试入口
+                    message = if (state.searching) "其他站源还在搜索中" else "换个站源看看，或重试一次",
                     error = true,
-                    primaryActionLabel = "重试",
-                    onPrimaryAction = { vm.search() },
+                    primaryActionLabel = if (state.searching) null else "重试",
+                    onPrimaryAction = if (state.searching) null else ({ vm.search() }),
                 )
                 else -> EmptyState(
                     icon = Icons.Rounded.SearchOff,
-                    title = "未找到相关视频",
-                    message = "换个关键词试试",
+                    // 单站源页签空只代表这个源没有，不报成全局没搜到
+                    title = if (isAll) "未找到相关视频" else "这个站源未找到相关视频",
+                    message = when {
+                        state.searching -> "其他站源还在搜索中"
+                        isAll -> "换个关键词试试"
+                        else -> "换个站源或关键词试试"
+                    },
                 )
             }
         }
@@ -1090,7 +1117,7 @@ private fun SourceTopBar(state: SearchUiState, vm: SearchViewModel, modifier: Mo
             contentPadding = PaddingValues(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(CardSpace),
         ) {
-            itemsIndexed(state.tabs) { index, (key, name) ->
+            itemsIndexed(state.tabs, key = { _, (key, _) -> key }) { index, (key, name) ->
                 val selected = state.selectedTab == index
                 val isAll = key == SearchViewModel.ALL_SOURCE
                 val entry = if (isAll) null else state.entryOf(key)
@@ -1214,14 +1241,16 @@ private fun SourceFilterSheet(
                                     )
                                 }
                                 if (query.isNotEmpty()) {
+                                    // 触摸区 32dp、图标仍 18dp（原只有图标本身 18dp 可点）
                                     Icon(
                                         Icons.Rounded.Clear,
                                         contentDescription = "清空",
                                         tint = muted,
                                         modifier = Modifier
                                             .align(Alignment.CenterEnd)
-                                            .size(18.dp)
-                                            .clickable { query = "" },
+                                            .size(32.dp)
+                                            .clickable { query = "" }
+                                            .padding(7.dp),
                                     )
                                 }
                             }
@@ -1245,12 +1274,18 @@ private fun SourceFilterSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     // 可收缩：横屏弹层矮时网格让位，底部开关不被裁出屏外；
-                    // 上限仍按行数算（行高 42 + 行距 8，底部内边距 12），源少不留大空白
+                    // 上限按行数算（行高 44 + 行距 8，底部内边距 12），源少不留大空白
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .heightIn(max = minOf(((filtered.size + 1) / 2) * 50 + 12, 420).dp),
+                        .heightIn(max = minOf(((filtered.size + 1) / 2) * 52 + 4, 420).dp),
                 ) {
-                    items(filtered.size) { index ->
+                    // key 按源 key（重名 key 加序号防重复）：筛选增减时开关/底色
+                    // 动画状态跟着源走，不串到同位置的另一个源
+                    items(filtered.size, key = { index ->
+                        val sourceKey = filtered[index].first
+                        val occurrence = filtered.take(index).count { it.first == sourceKey }
+                        if (occurrence == 0) sourceKey else "$sourceKey#$occurrence"
+                    }) { index ->
                         val (key, name, searchable) = filtered[index]
                         val enabled = searchable && key !in state.blockedSources
                         // 选中主色浅底+主色描边（同左侧源栏），未选玻璃底，不再整片灰块
@@ -1261,6 +1296,8 @@ private fun SourceFilterSheet(
                         )
                         Row(
                             Modifier
+                                // 行高至少 44dp 触摸区（开关 22 + 上下内边距原只有 38）
+                                .heightIn(min = 44.dp)
                                 .clip(RoundedCornerShape(AppRadius.Md))
                                 .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
                                 .background(chipBg)
@@ -1300,6 +1337,8 @@ private fun SourceFilterSheet(
                     .clip(RoundedCornerShape(AppRadius.Md))
                     .background(wallpaperGlassBrush(scheme.surfaceVariant.copy(alpha = 0.35f)))
                     .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = AppAlpha.BorderSubtle)), RoundedCornerShape(AppRadius.Md))
+                    // 整行可点切换，不只右侧 40x22 的小开关（开关自身点击会被它消费，不会双切）
+                    .clickable { onOnlyDefault(!state.onlyDefaultSource) }
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1314,6 +1353,8 @@ private fun SourceFilterSheet(
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = muted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.width(12.dp))

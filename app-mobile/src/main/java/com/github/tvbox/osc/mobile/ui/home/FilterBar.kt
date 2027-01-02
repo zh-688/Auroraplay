@@ -251,7 +251,8 @@ fun FilterGroupSheet(
             BoxWithConstraints(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp)
+                    // 与分类弹层同上限：横屏按屏高比例收，不顶出屏外裁标题
+                    .heightIn(max = minOf(420.dp, com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.6f, 0.62f)))
                     .verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             ) {

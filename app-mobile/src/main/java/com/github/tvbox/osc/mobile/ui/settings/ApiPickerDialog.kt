@@ -117,11 +117,19 @@ fun ApiPickerDialog(
                     )
                 } else {
                     // 高度按条数定（行 52dp + 间距 6dp），上限 320dp 内滚动：
-                    // 只给 heightIn(max) 时滚动列会撑到上限，条数少时底部一大片空白
+                    // 只给 heightIn(max) 时滚动列会撑到上限，条数少时底部一大片空白。
+                    // 横屏再扣弹窗留白+标题行预留，列表底部不被裁出弹窗
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .height(minOf(lines.size * 58 - 6, 320).dp)
+                            .height(
+                                minOf(
+                                    lines.size * 58 - 6,
+                                    320,
+                                    (com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().heightDp - 124)
+                                        .coerceAtLeast(110),
+                                ).dp,
+                            )
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {

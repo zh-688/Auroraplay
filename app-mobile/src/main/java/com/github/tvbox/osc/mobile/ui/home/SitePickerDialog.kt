@@ -340,13 +340,22 @@ fun SitePickerDialog(
                     Spacer(Modifier.height(8.dp))
                     // 列表高度按条数定、上限内滚动：Lazy 填满可用高，只给上限时
                     // 条数少底部一大片空白（原写死 520dp 同理）
-                    val landscape = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout().landscape
+                    val layout = com.github.tvbox.osc.mobile.ui.adaptive.windowLayout()
+                    val landscape = layout.landscape
                     val listHeight = when {
                         shown.isEmpty() -> 96.dp
                         manageMode -> (shown.size * 54 - 6).dp
                         gridMode -> (((shown.size + if (landscape) 2 else 1) / if (landscape) 3 else 2) * 58 - 8).dp
                         else -> (shown.size * 54 - 6).dp
-                    }.coerceAtMost(minOf(380.dp, com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.58f, 0.62f)))
+                    }.coerceAtMost(
+                        minOf(
+                            380.dp,
+                            com.github.tvbox.osc.mobile.ui.adaptive.adaptiveSheetHeight(0.58f, 0.62f),
+                            // 横屏扣掉弹窗上下留白+搜索行/标签/提示的头部预留，
+                            // 列表底部不被裁出弹窗（竖屏此值远大于 380，不生效）
+                            (layout.heightDp - 210).coerceAtLeast(96).dp,
+                        ),
+                    )
                     Box(Modifier.fillMaxWidth().height(listHeight)) {
                     when {
                         shown.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

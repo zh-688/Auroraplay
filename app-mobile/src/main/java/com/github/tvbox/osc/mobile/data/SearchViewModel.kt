@@ -140,6 +140,7 @@ class SearchViewModel : ViewModel() {
         releasedKeys.clear()
         startedTasks.clear()
         loadingMoreKeys.clear()
+        pausedLoadMoreKeys.clear()
         _state.update {
             it.copy(
                 input = "", keyword = "", searching = false,
@@ -191,6 +192,7 @@ class SearchViewModel : ViewModel() {
         releasedKeys.clear()
         runningJobs.clear()
         startedTasks.clear()
+        pausedLoadMoreKeys.clear()
         searchPaused = false
 
         val beans = gateway.visibleSources()
@@ -260,25 +262,30 @@ class SearchViewModel : ViewModel() {
         }
     }
 
-    /** 离开搜索页时暂停 */
+    /** 离开搜索页时暂停：首轮没搜完的源记 pending，翻页中被掐断的记 pausedLoadMoreKeys */
     fun pauseSearch() {
         if (searchPaused) return
         val running = pendingKeys.isNotEmpty()
+        val loadingMore = synchronized(loadingMoreKeys) { loadingMoreKeys.toList() }
         stopSearchRuntime()
         cancelNetwork()
-        if (!running) return
+        if (!running && loadingMore.isEmpty()) return
         searchPaused = true
-        currentToken = ""
-        _state.update { it.copy(searching = false) }
+        pausedLoadMoreKeys.addAll(loadingMore)
+        if (running) {
+            currentToken = ""
+            _state.update { it.copy(searching = false) }
+        }
     }
 
-    /** 回到搜索页继续跑没搜完的源 */
+    /** 回到搜索页继续跑没搜完的源，并补跑暂停时被掐断的翻页 */
     fun resumeSearch() {
         if (!searchPaused) return
         searchPaused = false
         val keys = synchronized(pendingKeys) { pendingKeys.toList() }
         if (keys.isEmpty()) {
             _state.update { it.copy(searching = false) }
+            resumePausedLoadMore()
             return
         }
         val token = nextToken()
@@ -295,6 +302,22 @@ class SearchViewModel : ViewModel() {
         _state.update { it.copy(searching = true) }
         ensureSearchRuntime()
         startBatch(token)
+        resumePausedLoadMore()
+    }
+
+    /**
+     * 补跑暂停时被掐断的翻页：旧请求已收尾的直接重起；
+     * 还没收尾的留在集合里，由它自己的 finally 续跑（见 loadMore），
+     * 否则会被 loadingMoreKeys 去重挡掉、回来停在列表底部也不再触发。
+     */
+    private fun resumePausedLoadMore() {
+        val keys = synchronized(pausedLoadMoreKeys) { pausedLoadMoreKeys.toList() }
+        keys.forEach { key ->
+            if (key !in loadingMoreKeys) {
+                pausedLoadMoreKeys.remove(key)
+                loadMore(key)
+            }
+        }
     }
 
     /** 窗口从 6 个源起步，之后逐个补位 */
@@ -419,6 +442,9 @@ class SearchViewModel : ViewModel() {
     /** 单站源搜索翻页：滚到底时界面调，只对当前关键词/当前轮次有效。 */
     private val loadingMoreKeys = Collections.synchronizedSet(HashSet<String>())
 
+    /** 暂停时正在翻页、被掐断待续跑的源 key（回来补跑同一页，不跳页） */
+    private val pausedLoadMoreKeys = Collections.synchronizedSet(HashSet<String>())
+
     /** 正在等主 jar 装好的源：15 秒单源超时到点时顺延，不把等 jar 算进搜索时间。 */
     private val jarWaitingKeys = Collections.synchronizedSet(HashSet<String>())
 
@@ -453,10 +479,12 @@ class SearchViewModel : ViewModel() {
             s.copy(results = s.results + (sourceKey to e.copy(loadingMore = true)))
         }
         viewModelScope.launch {
+            var pageCompleted = false
             try {
                 // 翻页多半在整轮搜索结束后触发，搜索专用池已关，用 IO 池
                 val page = fetchSourceItems(sourceKey, word, token, nextPage, Dispatchers.IO)
                 if (token != currentToken || _state.value.keyword != word) return@launch
+                pageCompleted = !page.failed
                 _state.update { s ->
                     val e = s.results[sourceKey] ?: return@update s
                     val mergedRaw = mergeSearchPage(e.rawItems, page.items)
@@ -487,6 +515,15 @@ class SearchViewModel : ViewModel() {
                     val e = s.results[sourceKey] ?: return@update s
                     if (!e.loadingMore) s
                     else s.copy(results = s.results + (sourceKey to e.copy(loadingMore = false)))
+                }
+                // 暂停时被掐断的翻页：已成功落页的不补跑；还没回来/回来后
+                // 旧请求才收尾的在这里补跑同一页（仍暂停则留给 resumeSearch）
+                if (pageCompleted) {
+                    pausedLoadMoreKeys.remove(sourceKey)
+                } else if (!searchPaused && pausedLoadMoreKeys.remove(sourceKey) &&
+                    _state.value.keyword == word
+                ) {
+                    loadMore(sourceKey)
                 }
             }
         }
@@ -649,7 +686,8 @@ class SearchViewModel : ViewModel() {
 
     fun deleteHistoryItem(word: String) {
         val list = ArrayList(searchHistory())
-        list.remove(word)
+        // 旧数据可能有重复词：一次删净，不然长按删完 chip 还在、像删不掉
+        list.removeAll { it == word }
         Prefs.put(PrefsConfig.SEARCH_HISTORY, list)
         _state.update { it.copy(history = list) }
     }
@@ -691,6 +729,8 @@ class SearchViewModel : ViewModel() {
         startedKeys.clear()
         releasedKeys.clear()
         startedTasks.clear()
+        loadingMoreKeys.clear()
+        pausedLoadMoreKeys.clear()
         _state.update { it.copy(searching = false) }
     }
 

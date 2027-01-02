@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -119,9 +120,9 @@ private fun InputDialog(state: ActionDialogState, visible: Boolean) {
 
     AppAlertDialog(
         visible = visible,
-        onDismissRequest = {
-            if (canceledOnTouchOutside) MobileActionHandler.cancel(state.id)
-        },
+        // 返回键始终可取消；canceledOnTouchOutside 只管点空白（原生 AlertDialog 同语义）
+        onDismissRequest = { MobileActionHandler.cancel(state.id) },
+        dismissOnClickOutside = canceledOnTouchOutside,
         title = { Text(title) },
         text = {
             Column(
@@ -169,13 +170,13 @@ private fun InputDialog(state: ActionDialogState, visible: Boolean) {
                 if (options.isNotEmpty()) {
                     Box {
                         OutlinedButton(onClick = { selectOpen = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(selectedName.ifEmpty { "快速选择" }, fontSize = AppType.BodySmall)
+                            Text(selectedName.ifEmpty { "快速选择" }, fontSize = AppType.BodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         AppDropdownMenu(expanded = selectOpen, onDismissRequest = { selectOpen = false }) {
                             options.forEach { option ->
                                 AppDropdownMenuItem(
                                     selected = option.value == text,
-                                    text = { Text(option.name, fontSize = AppType.BodySmall) },
+                                    text = { Text(option.name, fontSize = AppType.BodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                     onClick = {
                                         selectedName = option.name
                                         text = option.value
@@ -366,12 +367,12 @@ private fun MultiInputDialog(state: ActionDialogState, visible: Boolean) {
         },
         dismissButton = {
             TextButton(onClick = { MobileActionHandler.cancel(state.id) }) {
-                Text(captcha?.str("cancelText").orEmpty().ifEmpty { "取消" })
+                Text(captcha?.str("cancelText").orEmpty().ifEmpty { "取消" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         confirmButton = {
             TextButton(onClick = { MobileActionHandler.confirmMultiInput(state.id, values.toMap()) }) {
-                Text(captcha?.str("confirmText").orEmpty().ifEmpty { "确定" })
+                Text(captcha?.str("confirmText").orEmpty().ifEmpty { "确定" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
     )
@@ -403,7 +404,7 @@ private fun MenuDialog(state: ActionDialogState, visible: Boolean) {
                         FilterChip(
                             selected = selected == index,
                             onClick = { selected = if (selected == index) -1 else index },
-                            label = { Text(option.name, fontSize = AppType.BodySmall) },
+                            label = { Text(option.name, fontSize = AppType.BodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                         )
                     }
                 }
@@ -455,7 +456,7 @@ private fun SelectDialog(state: ActionDialogState, visible: Boolean) {
                             onClick = {
                                 if (index in selected) selected.remove(index) else selected.add(index)
                             },
-                            label = { Text(option.name, fontSize = AppType.BodySmall) },
+                            label = { Text(option.name, fontSize = AppType.BodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                         )
                     }
                 }

@@ -32,6 +32,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -65,6 +66,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -193,6 +195,12 @@ fun AppBottomSheet(
                         modifier
                             .widthIn(max = 640.dp)
                             .fillMaxWidth()
+                            // 弹层最高留 24dp 点空白关闭区：横屏/键盘弹起时内容再高
+                            // 也不顶出屏外把标题柄裁掉，内部滚动区随之收缩
+                            .heightIn(
+                                max = (LocalConfiguration.current.screenHeightDp - 24)
+                                    .coerceAtLeast(240).dp,
+                            )
                             .appDialogGlass(
                                 solid = scheme.surface,
                                 shape = dialogTopShape(),
@@ -313,6 +321,12 @@ fun AppDialog(
                     )
                     Box(
                         Modifier
+                            // 内容最高留上下各 24dp：横屏长内容不再上下裁出屏外，
+                            // 内部滚动/列表区拿到有限高后自行收缩，按钮不被顶走
+                            .heightIn(
+                                max = (LocalConfiguration.current.screenHeightDp - 48)
+                                    .coerceAtLeast(240).dp,
+                            )
                             .graphicsLayer {
                                 alpha = progress.value
                                 // 淡入放大：0.96→1；纯淡入/关：不缩放
@@ -367,10 +381,26 @@ fun AppAlertDialog(
     icon: (@Composable () -> Unit)? = null,
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
+    /** false 只挡点空白关闭，返回键仍走 onDismissRequest（源站脚本 canceledOnTouchOutside 语义） */
+    dismissOnClickOutside: Boolean = true,
 ) {
-    AppDialog(visible = visible, onDismissRequest = onDismissRequest) {
+    AppDialog(
+        visible = visible,
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(dismissOnClickOutside = dismissOnClickOutside),
+    ) {
         val scheme = MaterialTheme.colorScheme
-        Box(Modifier.padding(vertical = 24.dp)) {
+        BoxWithConstraints(Modifier.padding(vertical = 24.dp)) {
+            // 正文上限按可用高扣掉标题/图标/按钮预留：横屏矮窗下正文自己滚动，
+            // 标题与确认按钮始终在屏内（原写死 480dp，横屏总高超屏、按钮被裁出）
+            val reserved = 72.dp +
+                (if (title != null) 56.dp else 0.dp) +
+                (if (icon != null) (if (title != null) 52.dp else 48.dp) else 0.dp)
+            val textMaxHeight = if (maxHeight == androidx.compose.ui.unit.Dp.Infinity) {
+                480.dp
+            } else {
+                (maxHeight - reserved).coerceIn(80.dp, 480.dp)
+            }
             Surface(
                 modifier = Modifier.appDialogWidth(),
                 shape = dialogShape(),
@@ -403,8 +433,13 @@ fun AppAlertDialog(
                                     fontWeight = FontWeight.SemiBold,
                                 ),
                             ) {
+                                // 长标题最多占两行高、超出内部滚动，不把正文按钮顶出屏外
                                 Box(
-                                    Modifier.fillMaxWidth().padding(start = if (icon != null) 0.dp else 12.dp),
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 48.dp)
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(start = if (icon != null) 0.dp else 12.dp),
                                     contentAlignment = if (icon != null) Alignment.Center else Alignment.CenterStart,
                                 ) { title() }
                             }
@@ -416,10 +451,11 @@ fun AppAlertDialog(
                             ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
                                 // 不用 weight：带 weight 的 Column 会撑满可用高度，
                                 // 按钮下方留一大块空白（二级页动画弹窗实测）。
-                                // 正文按内容高，超 480dp 才内部滚动，标题按钮照常固定。
+                                // 正文按内容高，超上限（竖屏 480dp、横屏按可用高扣预留）
+                                // 才内部滚动，标题按钮照常固定。
                                 Box(
                                     Modifier
-                                        .heightIn(max = 480.dp)
+                                        .heightIn(max = textMaxHeight)
                                         .verticalScroll(rememberScrollState()),
                                 ) { text() }
                             }
@@ -432,6 +468,8 @@ fun AppAlertDialog(
                         Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,
+                            // 按钮文案长短不一导致高度不同时居中对齐，不顶边错位
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (dismissButton != null) {
                                 dismissButton()

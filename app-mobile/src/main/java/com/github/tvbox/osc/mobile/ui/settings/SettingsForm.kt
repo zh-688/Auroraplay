@@ -149,10 +149,10 @@ fun SettingsFormDialog(
                             SettingsIconTile(icon, iconColor, 44.dp)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f).padding(top = 1.dp)) {
-                                Text(title, fontSize = AppType.Headline, fontWeight = FontWeight.SemiBold, color = scheme.onSurface, maxLines = 1)
+                                Text(title, fontSize = AppType.Headline, fontWeight = FontWeight.SemiBold, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (subtitle != null) {
                                     Spacer(Modifier.height(3.dp))
-                                    Text(subtitle, fontSize = AppType.BodySmall, lineHeight = 17.sp, color = scheme.onSurfaceVariant)
+                                    Text(subtitle, fontSize = AppType.BodySmall, lineHeight = 17.sp, color = scheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -198,7 +198,7 @@ fun SettingsFormDialog(
                             border = BorderStroke(1.dp, scheme.outlineVariant),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.onSurface),
                             modifier = Modifier.weight(1f).height(48.dp),
-                        ) { Text(dismissText, fontSize = AppType.Title, fontWeight = FontWeight.Medium) }
+                        ) { Text(dismissText, fontSize = AppType.Title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         if (confirmText != null) Button(
                             onClick = onConfirm,
                             enabled = confirmEnabled && !loading,
@@ -332,13 +332,15 @@ fun SettingsFormChip(icon: ImageVector, text: String, onClick: () -> Unit, modif
             .clip(RoundedCornerShape(50))
             .background(accent.copy(alpha = if (enabled) 0.10f else 0.04f))
             .clickable(enabled = enabled, onClick = onClick)
+            // 触摸高至少 40dp（图标 18 + 上下内边距原只有约 34）
+            .heightIn(min = 40.dp)
             .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
         Icon(icon, null, tint = accent.copy(alpha = if (enabled) 1f else 0.4f), modifier = Modifier.size(AppIcon.Sm))
         Spacer(Modifier.width(4.dp))
-        Text(text, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = accent.copy(alpha = if (enabled) 1f else 0.4f), maxLines = 1, softWrap = false)
+        Text(text, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = accent.copy(alpha = if (enabled) 1f else 0.4f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
 
