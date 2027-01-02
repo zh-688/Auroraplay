@@ -83,6 +83,23 @@ class StableImageKeysTest {
     }
 
     @Test
+    fun schemeCaseAndEmptyQueryAndFragment() {
+        // scheme 大写也认
+        assertEquals("HTTP://img.example.com/a.jpg",
+            StableImageKeys.stableKey("HTTP://img.example.com/a.jpg?sign=x", legacy = false))
+        // 空 query 与无参数同键
+        assertEquals("https://img.example.com/a.jpg",
+            StableImageKeys.stableKey("https://img.example.com/a.jpg?", legacy = false))
+        assertEquals("https://img.example.com/a.jpg",
+            StableImageKeys.stableKey("https://img.example.com/a.jpg?#x", legacy = false))
+        // fragment 不发给服务器：去掉它，身份参数保留
+        assertEquals("https://img.example.com/a.jpg",
+            StableImageKeys.stableKey("https://img.example.com/a.jpg#x", legacy = false))
+        assertEquals("https://img.example.com/a.jpg?t=1",
+            StableImageKeys.stableKey("https://img.example.com/a.jpg?t=1#x", legacy = false))
+    }
+
+    @Test
     fun leavesOtherUrlsAlone() {
         // 没有查询参数
         assertNull(StableImageKeys.stableKey("https://img.example.com/posters/a.jpg", legacy = false))

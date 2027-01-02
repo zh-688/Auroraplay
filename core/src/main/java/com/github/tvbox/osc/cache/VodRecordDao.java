@@ -23,8 +23,8 @@ public interface VodRecordDao {
     @Query("SELECT * FROM vodRecord WHERE apiUrl=:apiUrl AND sourceKey=:sourceKey AND vodId=:vodId")
     VodRecord getVodRecord(String apiUrl, String sourceKey, String vodId);
 
-    /** 再访详情刷新历史封面（签名地址过期后旧图拉不到）；地址没变不写，避免触发整表重发。 */
-    @Query("UPDATE vodRecord SET pic=:pic WHERE apiUrl=:apiUrl AND sourceKey=:sourceKey AND vodId=:vodId AND pic != :pic")
+    /** 再访详情刷新历史封面（签名地址过期后旧图拉不到）；地址没变不写，避免触发整表重发。pic 为 NULL 时显式判空才能补上。 */
+    @Query("UPDATE vodRecord SET pic=:pic WHERE apiUrl=:apiUrl AND sourceKey=:sourceKey AND vodId=:vodId AND (pic IS NULL OR pic != :pic)")
     int updatePic(String apiUrl, String sourceKey, String vodId, String pic);
 
     @Query("DELETE FROM vodRecord WHERE apiUrl=:apiUrl AND sourceKey=:sourceKey AND vodId=:vodId")

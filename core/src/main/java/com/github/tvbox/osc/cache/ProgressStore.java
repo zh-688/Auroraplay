@@ -36,6 +36,10 @@ public class ProgressStore {
             new LinkedHashMap<>(256, 0.75f, true);
     /** key -> 最近一次 save 的代次；写盘完成且代次未变才移除。 */
     private static final Map<String, Long> DIRTY = new HashMap<>();
+    /** key -> 尚未落盘的最新进度：内存层被淘汰后 get 也能读到，不回 0 丢续播。 */
+    private static final Map<String, Long> DIRTY_VALUES = new HashMap<>();
+    /** 主线程 get 未命中时已排队的回填读：同 key 不重复排队查库。 */
+    private static final java.util.Set<String> PENDING_READS = new java.util.HashSet<>();
     private static long dirtySeq;
     private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "progress-writer");
@@ -56,10 +60,11 @@ public class ProgressStore {
         }
     }
 
-    private static long markDirty(String key) {
+    private static long markDirty(String key, long value) {
         synchronized (DIRTY) {
             long gen = ++dirtySeq;
             DIRTY.put(key, gen);
+            DIRTY_VALUES.put(key, value);
             return gen;
         }
     }
@@ -67,13 +72,23 @@ public class ProgressStore {
     private static void clearDirtyIfCurrent(String key, long gen) {
         synchronized (DIRTY) {
             Long current = DIRTY.get(key);
-            if (current != null && current == gen) DIRTY.remove(key);
+            if (current != null && current == gen) {
+                DIRTY.remove(key);
+                DIRTY_VALUES.remove(key);
+            }
         }
     }
 
     private static boolean isDirty(String key) {
         synchronized (DIRTY) {
             return DIRTY.containsKey(key);
+        }
+    }
+
+    /** 未落盘的最新进度；不脏返回 null。 */
+    private static Long dirtyValue(String key) {
+        synchronized (DIRTY) {
+            return DIRTY_VALUES.get(key);
         }
     }
 
@@ -97,6 +112,9 @@ public class ProgressStore {
                     }
                 }
             } catch (Exception error) {
+                // 失败不占着已预载标记：下次 preload 调用还能重试，
+                // 不然一次数据库抖动让整个进程都读不到预载进度。
+                preloadQueued = false;
                 Log.w(TAG, "Progress preload failed", error);
             }
         });
@@ -120,7 +138,7 @@ public class ProgressStore {
             MEMORY.put(key, value);
             trimMemoryLocked();
         }
-        long gen = markDirty(key);
+        long gen = markDirty(key, value);
         WRITER.execute(() -> {
             try {
                 PlayProgress row = new PlayProgress();
@@ -143,9 +161,23 @@ public class ProgressStore {
             Long memory = MEMORY.get(key);
             if (memory != null) return memory;
         }
-        if (isDirty(key)) return 0L;
+        Long dirty = dirtyValue(key);
+        if (dirty != null) return dirty;
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            WRITER.execute(() -> readIntoMemory(key));
+            // 同 key 只排一次回填读：无记录的 key 每次 get 都排队查库的话，
+            // 列表反复取进度会把单写线程队列塞满、拖慢真正的进度落盘。
+            synchronized (PENDING_READS) {
+                if (!PENDING_READS.add(key)) return 0L;
+            }
+            WRITER.execute(() -> {
+                try {
+                    readIntoMemory(key);
+                } finally {
+                    synchronized (PENDING_READS) {
+                        PENDING_READS.remove(key);
+                    }
+                }
+            });
             return 0L;
         }
         return readIntoMemory(key);
@@ -155,12 +187,8 @@ public class ProgressStore {
         try {
             PlayProgress row = AppDataManager.get().getPlayProgressDao().get(key);
             if (row == null) return 0L;
-            if (isDirty(key)) {
-                synchronized (MEMORY) {
-                    Long current = MEMORY.get(key);
-                    return current != null ? current : 0L;
-                }
-            }
+            Long dirty = dirtyValue(key);
+            if (dirty != null) return dirty;
             synchronized (MEMORY) {
                 Long existing = MEMORY.putIfAbsent(key, row.positionMs);
                 trimMemoryLocked();

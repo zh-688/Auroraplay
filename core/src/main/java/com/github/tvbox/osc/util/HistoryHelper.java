@@ -29,9 +29,10 @@ public class HistoryHelper {
         ArrayList<String> history = Prefs.get(PrefsConfig.SEARCH_HISTORY, new ArrayList<String>());
         history.remove(title);
         history.add(0, title);
-        // 保证最多只保留 30 条，超过的就删除最后一条
+        // 最多保留 30 条：整段截断而非只删一条——恢复的备份可能带回远超
+        // 30 条的旧列表，只删一条会让它长期超限、每次写入都重写整份 JSON。
         if (history.size() > 30) {
-            history.remove(history.size() - 1);
+            history.subList(30, history.size()).clear();
         }
         Prefs.put(PrefsConfig.SEARCH_HISTORY, history);
     }
@@ -48,7 +49,7 @@ public class HistoryHelper {
             changed = true;
         }
         if (history.size() > 30) {
-            history.remove(30);
+            history.subList(30, history.size()).clear();
             changed = true;
         }
         // 内容没变不重写 Prefs 文件，切换同一接口时少一次落盘。

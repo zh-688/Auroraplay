@@ -59,9 +59,15 @@ internal object StableImageKeys : Interceptor {
      * legacy=true 老算法参数全去；false 新算法只去认准签名。默认读用户设置。
      */
     fun stableKey(url: String, legacy: Boolean = CachePrefs.imageKeyMode == 0): String? {
-        if (!url.startsWith("http://") && !url.startsWith("https://")) return null
+        // scheme 大小写不敏感（站源偶有 HTTP://）：不认的话这类封面永远不走稳定键
+        if (!url.startsWith("http://", ignoreCase = true) &&
+            !url.startsWith("https://", ignoreCase = true)) return null
         val q = url.indexOf('?')
-        if (q < 0) return null
+        if (q < 0) {
+            // 只有 fragment 时去掉它：fragment 不发给服务器，同一张图不该占两份缓存
+            val hash = url.indexOf('#')
+            return if (hash > 0) url.substring(0, hash) else null
+        }
         if (legacy) return url.substring(0, q)
         val hash = url.indexOf('#', q).let { if (it < 0) url.length else it }
         val path = url.substring(0, q)
@@ -70,6 +76,8 @@ internal object StableImageKeys : Interceptor {
         val lowerPath = path.lowercase()
         if (listOf(".php", ".asp", ".aspx", ".jsp", ".cgi").any { lowerPath.endsWith(it) }) return null
         val parts = url.substring(q + 1, hash).split('&').filter { it.isNotEmpty() }
+        // 空 query（a.jpg? / a.jpg?#x）与无参数是同一张图，键归一到路径
+        if (parts.isEmpty()) return path
         fun nameOf(part: String) = part.substringBefore('=').lowercase()
         fun isSignature(part: String): Boolean {
             if (!part.contains('=')) return false
@@ -80,8 +88,11 @@ internal object StableImageKeys : Interceptor {
         // 单独 token_v2 仍按泛化参数不动，成对才确认是签名地址。
         val names = parts.filter { it.contains('=') }.map { nameOf(it) }.toSet()
         val pairedSignature = "token_v2" in names && "ip" in names
-        // 没有明确签名参数：泛化参数可能是图片身份，整条不动（无扩展名路径尤其）
-        if (!pairedSignature && parts.none { isSignature(it) }) return null
+        // 没有明确签名参数：泛化参数可能是图片身份，整条不动（无扩展名路径尤其）；
+        // 但 fragment 不发给服务器，带 fragment 时只去掉它、参数原样保留
+        if (!pairedSignature && parts.none { isSignature(it) }) {
+            return if (hash < url.length) url.substring(0, hash) else null
+        }
         val kept = parts.filterNot { part ->
             // 七牛的处理指令（imageView2/…）没有等号，属于图片本身，保留
             isSignature(part) || (part.contains('=') && nameOf(part) in genericNames)
@@ -123,6 +134,7 @@ internal object ImageRetry : Interceptor {
     private const val HOST_COOLDOWN_MS = 60_000L
     private const val HOST_429_BASE_MS = 60_000L
     private const val HOST_429_MAX_MS = 5 * 60_000L
+    private const val MAX_HOST_ENTRIES = 256
 
     /** 稳定键 -> 负缓存到期时刻（elapsedRealtime） */
     private val negative = LinkedHashMap<String, Long>(64, 0.75f, true)
@@ -148,7 +160,8 @@ internal object ImageRetry : Interceptor {
             is coil3.Uri -> data.toString()
             else -> null
         }
-        if (url == null || (!url.startsWith("http://") && !url.startsWith("https://"))) {
+        if (url == null || (!url.startsWith("http://", ignoreCase = true) &&
+                !url.startsWith("https://", ignoreCase = true))) {
             return chain.proceed()
         }
         val key = url
@@ -157,7 +170,9 @@ internal object ImageRetry : Interceptor {
         val blockedBy = synchronized(negative) {
             val until = negative[key]
             if (until != null && until <= now) negative.remove(key)
-            val cooldown = hostCooldownUntil[host]
+            // host 解析不出来（下划线主机名等）时不查主机冷却：空串会让所有
+            // 解析失败的地址共享一个冷却桶，一家挂了挡住全部
+            val cooldown = if (host.isEmpty()) null else hostCooldownUntil[host]
             when {
                 until != null && until > now -> "negative cache"
                 cooldown != null && cooldown > now -> "host cooldown"
@@ -215,27 +230,50 @@ internal object ImageRetry : Interceptor {
             val code = (t as? coil3.network.HttpException)?.response?.code
             when {
                 code == 429 -> {
-                    // 429 不记单图负缓存（图本身没问题，是主机限流），只退避主机
-                    val backoff = ((host429Backoff[host] ?: 0L) * 2)
-                        .coerceIn(HOST_429_BASE_MS, HOST_429_MAX_MS)
-                    host429Backoff[host] = backoff
-                    hostCooldownUntil[host] = now + backoff
+                    // 429 不记单图负缓存（图本身没问题，是主机限流），只退避主机。
+                    // 已在冷却期内收到的并发 429 不再翻倍：一页封面同时撞限流
+                    // 会把退避一口气顶到 5 分钟封顶，冷却后第一张再 429 才翻倍。
+                    if (host.isNotEmpty() && (hostCooldownUntil[host] ?: 0L) <= now) {
+                        val backoff = ((host429Backoff[host] ?: 0L) * 2)
+                            .coerceIn(HOST_429_BASE_MS, HOST_429_MAX_MS)
+                        host429Backoff[host] = backoff
+                        hostCooldownUntil[host] = now + backoff
+                    }
                 }
                 code != null && code < 500 -> putNegative(key, now + NEGATIVE_DETERMINISTIC_MS)
                 else -> {
                     putNegative(key, now + NEGATIVE_TRANSIENT_MS)
                     // 主机连续失败熔断：图床挂了时整页封面不再逐张等超时
-                    val failures = hostFailures.getOrPut(host) { ArrayDeque() }
-                    failures.addLast(now)
-                    while (failures.isNotEmpty() && now - failures.first() > HOST_FAILURE_WINDOW_MS) {
-                        failures.removeFirst()
-                    }
-                    if (failures.size >= HOST_FAILURE_THRESHOLD) {
-                        hostCooldownUntil[host] = now + HOST_COOLDOWN_MS
-                        failures.clear()
+                    if (host.isNotEmpty()) {
+                        val failures = hostFailures.getOrPut(host) { ArrayDeque() }
+                        failures.addLast(now)
+                        while (failures.isNotEmpty() && now - failures.first() > HOST_FAILURE_WINDOW_MS) {
+                            failures.removeFirst()
+                        }
+                        if (failures.size >= HOST_FAILURE_THRESHOLD) {
+                            hostCooldownUntil[host] = now + HOST_COOLDOWN_MS
+                            failures.clear()
+                        }
                     }
                 }
             }
+            pruneHosts(now)
+        }
+    }
+
+    /**
+     * 主机表有界：冷却/退避/失败记录只增不删的话，长进程里访问过的图床
+     * 主机名会一直攒着。表长到一定规模时清掉已过期的（调用方持有锁）。
+     */
+    private fun pruneHosts(now: Long) {
+        if (hostCooldownUntil.size + host429Backoff.size + hostFailures.size <= MAX_HOST_ENTRIES) return
+        hostCooldownUntil.entries.removeAll { it.value <= now }
+        // 退避记录只在冷却已过期且表还过大时清：清了下次 429 从 60 秒重新起
+        if (hostCooldownUntil.size + host429Backoff.size > MAX_HOST_ENTRIES) {
+            host429Backoff.keys.removeAll { (hostCooldownUntil[it] ?: 0L) <= now }
+        }
+        hostFailures.entries.removeAll { entry ->
+            entry.value.all { now - it > HOST_FAILURE_WINDOW_MS }
         }
     }
 

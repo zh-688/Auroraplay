@@ -356,8 +356,10 @@ class LibraryViewModel : ViewModel() {
     }
 
     fun clearFavorites() {
+        // 点击时定下接口：异步执行前切了接口也不能清到新接口头上（与 clearHistory 同规则）
+        val apiUrl = _state.value.favoritesApi ?: RoomDataManger.currentHistoryApi()
         viewModelScope.launch(Dispatchers.IO) {
-            RoomDataManger.deleteVodCollectAll()
+            RoomDataManger.deleteVodCollectAll(apiUrl)
         }
     }
 

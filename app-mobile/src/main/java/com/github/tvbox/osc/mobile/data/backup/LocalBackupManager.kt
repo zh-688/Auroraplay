@@ -548,11 +548,23 @@ object LocalBackupManager {
         checkRows(keptCollections, relocate) { listOf(it.apiUrl, it.sourceKey, it.vodId) }
         val progressKeys = HashSet<String>()
         for (row in keptProgress) {
-            if (row == null || row.key.isNullOrBlank() || row.positionMs < 0 || !progressKeys.add(row.key)) {
+            if (row == null || row.key.isNullOrBlank() || row.positionMs < 0 || row.updateTime < 0 ||
+                !progressKeys.add(row.key)) {
                 throw IOException("备份中的播放进度记录无效")
             }
         }
-        val checkedWatch = if (library) watchTime.mapKeys { (key, _) -> relocateWatchKey(key, relocate) } else emptyMap()
+        // 地址迁移后两个账本键可能撞成一个：mapKeys 会静默丢掉一份观看时长，
+        // 与历史行撞主键同规则——明确拒绝，不半恢复。
+        val checkedWatch = if (!library) emptyMap() else {
+            val relocated = LinkedHashMap<String, Long>()
+            for ((key, value) in watchTime) {
+                if (value == null) throw IOException("备份中的统计记录无效")
+                if (relocated.put(relocateWatchKey(key, relocate), value) != null) {
+                    throw IOException("备份中的观看时长记录在地址迁移后重复，无法恢复")
+                }
+            }
+            relocated
+        }
         val keptAudio = if (library) audioTracks else emptyMap()
         if (checkedWatch.values.any { it == null || it < 0 } || keptAudio.values.any { it == null || it < 0 }) throw IOException("备份中的统计记录无效")
         val keptAssets = assets.filterKeys { assetCategory(it) in categorySet }
@@ -566,15 +578,24 @@ object LocalBackupManager {
         val seen = HashSet<List<String>>()
         for (row in rows) {
             if (row == null) throw IOException("备份中的历史或收藏记录无效")
-            val id = identity(row)
-            if (id.any { it == null } || !seen.add(id.filterNotNull())) throw IOException("备份中的历史或收藏记录无效")
             when (row) {
                 is VodRecord -> {
                     if (row.name.isNullOrBlank()) throw IOException("备份中的历史记录无效")
                     row.apiUrl = relocateUri(row.apiUrl, relocate)
+                    // 负进度/负时长是坏值：夹回 0，不让它进库后在历史卡片上算出怪比例
+                    if (row.playPosition < 0) row.playPosition = 0
+                    if (row.totalDuration < 0) row.totalDuration = 0
+                    if (row.updateTime < 0) row.updateTime = 0
                 }
-                is VodCollect -> row.apiUrl = relocateUri(row.apiUrl, relocate)
+                is VodCollect -> {
+                    row.apiUrl = relocateUri(row.apiUrl, relocate)
+                    if (row.updateTime < 0) row.updateTime = 0
+                }
             }
+            // 判重在地址迁移之后：迁移前不同接口、迁移后撞主键的两行，
+            // 不拦的话 insertAll 的 REPLACE 会静默丢掉一行。
+            val id = identity(row)
+            if (id.any { it == null } || !seen.add(id.filterNotNull())) throw IOException("备份中的历史或收藏记录无效")
         }
     }
 

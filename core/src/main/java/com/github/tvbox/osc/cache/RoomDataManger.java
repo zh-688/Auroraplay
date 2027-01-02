@@ -271,7 +271,13 @@ public class RoomDataManger {
     /** 只清当前接口的收藏（收藏页看到的就是当前接口的）。 */
     @WorkerThread
     public static void deleteVodCollectAll() {
-        AppDataManager.get().getVodCollectDao().deleteAll(currentHistoryApi());
+        deleteVodCollectAll(currentHistoryApi());
+    }
+
+    /** 只清指定接口的收藏：调用方在点击时就定下接口，异步执行时切了接口也不误删新接口。 */
+    @WorkerThread
+    public static void deleteVodCollectAll(String apiUrl) {
+        AppDataManager.get().getVodCollectDao().deleteAll(nz(apiUrl));
     }
 
     @WorkerThread

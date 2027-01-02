@@ -139,13 +139,25 @@ public final class Setting<T> {
     /** 把数值夹进注册范围；非数值或无范围原样返回。 */
     @SuppressWarnings("unchecked")
     public T clamp(T value) {
-        if (value == null || !(value instanceof Number) || (min == null && max == null)) return value;
+        if (value == null || !(value instanceof Number)) return value;
         double v = ((Number) value).doubleValue();
+        // NaN 与任何数比较都是假，Math.max/min 夹不住它，会一路传到滑杆/播放参数；
+        // 坏值按注册表默认值（无默认取下限）读回，与类型损坏回默认同一规则。
+        if (Double.isNaN(v)) {
+            v = defaultValue instanceof Number ? ((Number) defaultValue).doubleValue()
+                    : (min != null ? min : 0.0);
+        }
+        if (min == null && max == null) {
+            if (value instanceof Float) return (T) Float.valueOf((float) v);
+            if (value instanceof Double) return (T) Double.valueOf(v);
+            return value;
+        }
         if (min != null) v = Math.max(min, v);
         if (max != null) v = Math.min(max, v);
         if (value instanceof Integer) return (T) Integer.valueOf((int) v);
         if (value instanceof Long) return (T) Long.valueOf((long) v);
         if (value instanceof Float) return (T) Float.valueOf((float) v);
+        if (value instanceof Double) return (T) Double.valueOf(v);
         return value;
     }
 }

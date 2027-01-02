@@ -146,14 +146,22 @@ object CachePrefs {
     private val memory = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
     @Suppress("UNCHECKED_CAST")
-    private fun <T> read(setting: Setting<T>): T =
-        (memory[setting.key] as? T) ?: (runCatching { setting.get() }.getOrNull() ?: setting.defaultValue)
-            .also { if (it != null) memory[setting.key] = it as Any }
+    private fun <T> read(setting: Setting<T>): T {
+        (memory[setting.key] as? T)?.let { return it }
+        // 读失败（Prefs 还没 init 等）只回默认值、不进内存缓存：缓存住的话
+        // init 之后也一直读到默认值，用户改过的缓存策略整个进程不生效。
+        val loaded = runCatching { setting.get() }.getOrElse { return setting.defaultValue }
+        if (loaded != null) memory[setting.key] = loaded as Any
+        return loaded
+    }
 
     /** 维护/清理时间戳是状态不是设置，不进注册表，裸键读写（同样走内存缓存）。 */
-    private fun readState(key: String): Long =
-        (memory[key] as? Long) ?: (runCatching { Prefs.get(key, 0L) }.getOrNull() ?: 0L)
-            .also { memory[key] = it }
+    private fun readState(key: String): Long {
+        (memory[key] as? Long)?.let { return it }
+        val loaded = runCatching { Prefs.get(key, 0L) }.getOrElse { return 0L }
+        memory[key] = loaded
+        return loaded
+    }
 
     private fun writeState(key: String, value: Long) {
         memory[key] = value

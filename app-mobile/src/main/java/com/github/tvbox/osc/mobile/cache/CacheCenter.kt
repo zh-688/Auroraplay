@@ -71,10 +71,15 @@ object CacheCenter {
                 file.name == "py" -> spider += sizeOfExcept(file, "host-local")
                 file.name in spiderCacheDirs -> spider += sizeOf(file)
                 file.name in networkCacheDirs -> network += sizeOf(file)
-                // 备份工作区正在用，计入占用但不可回收，清理也不碰
+                // 备份工作区正在用，计入占用但不可回收，清理也不碰；
+                // 超过一天的只可能是进程被杀留下的残留，算可回收
                 file.name.startsWith("local-backup-") -> {
-                    temp += sizeOf(file)
+                    val size = sizeOf(file)
+                    temp += size
                     tempItems++
+                    if (System.currentTimeMillis() - file.lastModified() > DAY) {
+                        tempReclaimable += size
+                    }
                 }
                 else -> {
                     val size = sizeOf(file)
@@ -218,7 +223,10 @@ object CacheCenter {
         context.cacheDir.listFiles().orEmpty().forEach { file ->
             val name = file.name
             if (name == COIL_DIR || name in spiderCacheDirs || name in networkCacheDirs) return@forEach
-            if (name.startsWith("local-backup-")) return@forEach
+            // 备份工作区只删超过一天的残留：正在备份/恢复的目录一律不动，
+            // 进程被杀留下的不删会一直攒着（里面可能有整份备份副本）
+            if (name.startsWith("local-backup-") &&
+                System.currentTimeMillis() - file.lastModified() <= DAY) return@forEach
             freed += deleteTree(file)
         }
         context.externalCacheDir?.listFiles().orEmpty().forEach { file ->

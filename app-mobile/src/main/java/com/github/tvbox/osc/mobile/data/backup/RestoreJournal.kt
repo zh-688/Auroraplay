@@ -124,6 +124,11 @@ internal object RestoreJournal {
 
     /** 隔离：改名保留现场但不再自动重试；改名失败就直接删，避免每次启动重复处置。 */
     fun quarantine(dir: File) {
+        // 隔离目录里有一整份备份载荷（可达上百 MB）：只留最新一份现场，
+        // 旧隔离目录先删掉，不然每次失败都多攒一份、永不清理。
+        dir.parentFile?.listFiles()
+            ?.filter { it.isDirectory && it.name.startsWith("${dir.name}-failed-") }
+            ?.forEach { it.deleteRecursively() }
         val target = File(dir.parentFile, "${dir.name}-failed-${System.currentTimeMillis()}")
         if (!dir.renameTo(target)) clear(dir)
         Log.w(TAG, "未完成的恢复已隔离到 ${target.name}，需手动重新恢复")
