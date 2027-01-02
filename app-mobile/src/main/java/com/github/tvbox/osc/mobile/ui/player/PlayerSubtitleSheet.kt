@@ -52,7 +52,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -123,12 +122,13 @@ internal fun SubtitleSheetContent(
                     LocalSubtitleButton(session, onlineScope, asSecondary = false, onDismiss = onDismiss)
                 },
                 hintTrailing = {
+                    // 关主只关主、留在面板：副字幕照常显示，可接着只选副字幕
                     CloseSubtitleButton(selected = !session.subtitleOn) {
                         session.showSubtitle(false)
-                        onDismiss()
                     }
                 },
             )
+        if (external.isNotEmpty() || tracks.isNotEmpty()) PanelSection("已有字幕", compact = true)
         external.forEachIndexed { index, track ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
@@ -139,14 +139,11 @@ internal fun SubtitleSheetContent(
                         onDismiss()
                     }
                 }
-                TextButton(onClick = { onViewContent(track, false) }) {
-                    Text("内容", fontSize = 12.sp)
-                }
-                if (session.addedExternalSubtitles.any { it.url == track.url }) {
-                    TextButton(onClick = { session.removeExternalSubtitle(track.url) }) {
-                        Text("删除", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-                    }
-                }
+                ExternalSubtitleActions(
+                    deletable = session.addedExternalSubtitles.any { it.url == track.url },
+                    onView = { onViewContent(track, false) },
+                    onDelete = { session.removeExternalSubtitle(track.url) },
+                )
             }
         }
         if (tracks.isEmpty() && external.isEmpty()) {
@@ -154,7 +151,7 @@ internal fun SubtitleSheetContent(
                 text = "这个视频没有内挂字幕",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
         } else {
             tracks.forEachIndexed { index, track ->
@@ -191,9 +188,10 @@ internal fun SubtitleSheetContent(
                 },
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             )
         } else {
+            PanelSection("已有字幕", compact = true)
             secondaryCandidates.forEachIndexed { index, track ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
@@ -205,16 +203,18 @@ internal fun SubtitleSheetContent(
                             session.selectSecondarySubtitle(track.url)
                         }
                     }
-                    TextButton(onClick = { onViewContent(track, true) }) {
-                        Text("内容", fontSize = 12.sp)
-                    }
+                    ExternalSubtitleActions(
+                        deletable = session.addedExternalSubtitles.any { it.url == track.url },
+                        onView = { onViewContent(track, true) },
+                        onDelete = { session.removeExternalSubtitle(track.url) },
+                    )
                 }
             }
         }
         }
         // 样式：字号/上移滑轨+颜色/描边
         2 -> {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             ProSettingSlider(
                 compact = true,
                 label = "字幕字号",
@@ -236,11 +236,11 @@ internal fun SubtitleSheetContent(
                 onCommit = { session.applySubtitleOffset(it.toInt()) },
             )
         }
-        PanelSection("样式", compact = true)
+        // 页签已叫「样式」，不再重复分组标题；胶囊边缘落在边缘线，行距由触摸高自带
         FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxWidth().padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             listOf(0 to "白", 1 to "黄", 2 to "粉").forEach { (style, label) ->
                 PanelChip(label, session.subtitleColor == style) { session.applySubtitleColor(style) }
@@ -251,8 +251,7 @@ internal fun SubtitleSheetContent(
         // 延时：主副各一条滑轨（-10~+10s、步进 0.1s、零点吸附），拖动即时生效、松手落定；
         // 沿用现有 shift 路径（session 状态 + 渲染层延时），重置即归零
         else -> {
-        PanelSection("时间轴", compact = true)
-        Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
             ProSettingSlider(
                 compact = true,
                 resetLabel = "归零",
@@ -276,6 +275,28 @@ internal fun SubtitleSheetContent(
                 onCommit = { session.shiftSecondarySubtitle(delaySliderMs(it) - session.secondarySubtitleDelay) },
             )
         }
+        }
+    }
+}
+
+/**
+ * 外挂字幕行右边缘操作区：内容/删除各占固定 48dp 宽、42dp 高，
+ * 不可删除的行也留空位，所有行右边缘与标题可用宽一致；主副页签共用。
+ */
+@Composable
+private fun ExternalSubtitleActions(deletable: Boolean, onView: () -> Unit, onDelete: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.width(48.dp).height(42.dp).clickable(onClick = onView),
+            contentAlignment = Alignment.Center,
+        ) { Text("内容", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary) }
+        if (deletable) {
+            Box(
+                Modifier.width(48.dp).height(42.dp).clickable(onClick = onDelete),
+                contentAlignment = Alignment.Center,
+            ) { Text("删除", fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+        } else {
+            Spacer(Modifier.width(48.dp))
         }
     }
 }
@@ -313,6 +334,8 @@ internal class OnlineSubtitleState {
     var keyword by mutableStateOf("")
     var searching by mutableStateOf(false)
     var searched by mutableStateOf(false)
+    /** 本轮搜索失败/超时：结果已清空，与「没搜到」分开提示 */
+    var searchFailed by mutableStateOf(false)
     var results by mutableStateOf<List<com.github.tvbox.osc.mobile.data.OnlineSubtitles.Candidate>>(emptyList())
     var picked by mutableStateOf<Set<String>>(emptySet())
     var adding by mutableStateOf(false)
@@ -357,18 +380,20 @@ internal fun androidx.compose.foundation.layout.BoxScope.OnlineSubtitleAddFab(
                 try {
                     val outcome = withTimeoutOrNull(ONLINE_SUBTITLE_ADD_TIMEOUT_MS) {
                         val added = mutableListOf<com.github.tvbox.osc.mobile.data.ExternalSubtitle>()
+                        val addedKeys = mutableListOf<String>()
                         var failed = 0
                         for (candidate in chosen) {
                             val path = withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 com.github.tvbox.osc.mobile.data.OnlineSubtitles.resolve(context, candidate)
                             }
                             if (path.isNotBlank()) {
+                                addedKeys += candidate.source.key + "|" + candidate.id
                                 added += com.github.tvbox.osc.mobile.data.ExternalSubtitle(
                                     path, candidate.name.ifBlank { candidate.id } + "（" + candidate.source.name + "）",
                                 )
                             } else failed++
                         }
-                        added to failed
+                        Triple(added, failed, addedKeys.toList())
                     }
                     when {
                         outcome == null ->
@@ -377,6 +402,8 @@ internal fun androidx.compose.foundation.layout.BoxScope.OnlineSubtitleAddFab(
                             // 已换集：旧集字幕不套到新集上
                             AppToast.show(context, "已换集，字幕未添加")
                         outcome.first.isNotEmpty() -> {
+                            // 添加成功的清勾选（重开面板不再残留），失败的保留可重试
+                            state.picked = state.picked - outcome.third.toSet()
                             session.addExternalSubtitles(outcome.first, asSecondary = asSecondary)
                             AppToast.show(
                                 context,
@@ -434,7 +461,7 @@ private fun CloseSubtitleButton(selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     OutlinedButton(
         onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = if (selected) scheme.primary.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent,
             contentColor = if (selected) scheme.primary else scheme.onSurface,
@@ -502,7 +529,7 @@ private fun LocalSubtitleButton(
     OutlinedButton(
         enabled = !importing,
         onClick = { picker.launch(arrayOf("*/*")) },
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
         modifier = Modifier.height(42.dp),
     ) {
         Text(
@@ -551,7 +578,7 @@ private fun OnlineSubtitleSection(
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppAlpha.BorderStrong),
                         RoundedCornerShape(AppRadius.Md),
                     )
-                    .padding(start = 14.dp, end = 6.dp),
+                    .padding(start = 10.dp, end = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -594,7 +621,7 @@ private fun OnlineSubtitleSection(
                     }
                 }
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Button(
                 // 与添加互斥，理由见底栏
                 enabled = !state.searching && !state.adding && state.keyword.isNotBlank(),
@@ -604,6 +631,10 @@ private fun OnlineSubtitleSection(
                     keyboard?.hide()
                     state.searching = true
                     state.searched = false
+                    state.searchFailed = false
+                    // 发起新搜索先清勾选与旧结果：失败时不留可误添加的旧条目
+                    state.picked = emptySet()
+                    state.results = emptyList()
                     val token = state.searchGuard.begin()
                     val keyword = state.keyword.trim()
                     val episode = session.episodeTitle
@@ -619,10 +650,10 @@ private fun OnlineSubtitleSection(
                             }
                             if (state.searchGuard.isCurrent(token)) {
                                 if (found == null) {
+                                    state.searchFailed = true
                                     AppToast.show(context, "字幕搜索超时，换个片名再试")
                                 } else {
                                     state.results = found
-                                    state.picked = emptySet()
                                 }
                                 state.searched = true
                             }
@@ -631,6 +662,7 @@ private fun OnlineSubtitleSection(
                         } catch (e: Exception) {
                             if (state.searchGuard.isCurrent(token)) {
                                 state.searched = true
+                                state.searchFailed = true
                                 AppToast.show(context, "字幕搜索失败，换个片名再试")
                             }
                         } finally {
@@ -638,17 +670,17 @@ private fun OnlineSubtitleSection(
                         }
                     }
                 },
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                 modifier = Modifier.height(42.dp),
             ) { Text(if (state.searching) "搜索中" else "搜索", fontSize = 14.sp) }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
             localButton()
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
             hintTrailing()
         }
         if (state.searching) {
             Row(
-                Modifier.padding(vertical = 10.dp),
+                Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -657,18 +689,19 @@ private fun OnlineSubtitleSection(
             }
         } else if (state.searched && state.results.isEmpty()) {
             Text(
-                "没搜到字幕，换个片名再试",
+                if (state.searchFailed) "搜索失败，换个片名再试" else "没搜到字幕，换个片名再试",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 10.dp),
+                modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
             )
         }
         if (state.results.isNotEmpty()) {
+            PanelSection("搜索结果", compact = true)
             Text(
                 "点选多条，再点添加（第一条设为当前，其余可切换/删除）",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 6.dp),
+                modifier = Modifier.padding(start = 12.dp, bottom = 4.dp),
             )
         }
         state.results.forEach { candidate ->

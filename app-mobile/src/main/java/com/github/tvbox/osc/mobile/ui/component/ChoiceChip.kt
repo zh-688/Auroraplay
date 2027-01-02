@@ -44,6 +44,7 @@ import com.github.tvbox.osc.mobile.ui.anim.pressClickable
 import com.github.tvbox.osc.mobile.ui.anim.pressCombinedClickable
 import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
 import com.github.tvbox.osc.mobile.ui.theme.AppChip
+import com.github.tvbox.osc.mobile.ui.theme.AppChipGeometry
 import com.github.tvbox.osc.mobile.ui.theme.AppIcon
 import com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha
 import com.github.tvbox.osc.mobile.ui.theme.AppStroke
@@ -63,6 +64,8 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.useLightText
  * [tonal] 为真时选中底是强调色浅底、未选中是 onSurface 淡叠色（设置页/
  * 面板/弹幕这类铺在实底卡片上的表面）；为假时选中 primaryContainer、
  * 未选中 surface 实底（弹窗/标签这类需要把底下内容挡住的表面）。
+ * [geometry] 非 null 时用固定几何，不跟首页分类芯片设置走（播放面板胶囊
+ * 与首页分类解耦：调分类芯片高/行距不改变面板）；null 仍走 [appChipGeometry]。
  * [fillWidth] 给等宽分段/网格格子用，内层撑满格宽；否则按内容宽，
  * 超长按 [AppChip.LongMaxWidth] 截断。字号默认 BodySmall，层级需要时
  * 调用方传（如导航预览开关 Caption），几何与选中态仍同一套。
@@ -81,13 +84,14 @@ fun AppChoiceChip(
     accent: Color = Color.Unspecified,
     showCheck: Boolean = false,
     enabled: Boolean = true,
+    geometry: AppChipGeometry? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val accentColor = if (accent == Color.Unspecified) scheme.primary else accent
-    val chip = appChipGeometry()
+    val chip = geometry ?: appChipGeometry()
     val shape = RoundedCornerShape(chip.radius)
     Box(
         modifier

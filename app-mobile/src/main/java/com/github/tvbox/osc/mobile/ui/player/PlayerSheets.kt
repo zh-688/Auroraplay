@@ -248,6 +248,10 @@ internal fun PlayerSheets(
             if (viewingTrack != null) {
                 // 控件在标题行、列表在内容区，状态上提到这一层共用；换一条字幕重新建
                 val contentState = remember(viewingTrack.first.url) { SubtitleContentState() }
+                // 系统返回先退回字幕面板，不整层关面板（与标题栏返回同一动作）
+                androidx.activity.compose.BackHandler(enabled = visible && current == sheet) {
+                    viewing = null
+                }
                 PlayerPanel(
                     title = "字幕内容",
                     subtitle = viewingTrack.first.label.ifBlank { if (viewingTrack.second) "副字幕" else "外挂字幕" },
@@ -291,7 +295,7 @@ internal fun PlayerSheets(
             val address = session.playerInfo().firstOrNull { it.first == "地址" }?.second.orEmpty()
             PanelInfo("影片", session.title)
             PanelDivider()
-            CopyablePanelInfo("地址", address) {
+            CopyablePanelInfo("播放地址", address) {
                 if (address.isNotBlank()) {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("播放地址", address))
@@ -405,11 +409,7 @@ internal fun PlayerSheets(
 
         PlayerSheet.Settings -> PlayerSettingsPanel(
             session = session,
-            fullscreen = fullscreen,
             onOpen = onOpenSheet,
-            onToggleFullscreen = onToggleFullscreen,
-            onToggleLock = onToggleLock,
-            onToggleOrientation = onToggleOrientation,
             onDismiss = onDismiss,
             maxPanelHeight = if (fullscreen) null else playerMaxHeight(),
             anchorTop = sheetAnchorTop,

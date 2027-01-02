@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LinearScale
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.SkipNext
@@ -49,11 +50,7 @@ internal enum class SettingsPage { Root, Sleep, Url, Repeat, Skip, LongPressSpee
 @Composable
 internal fun PlayerSettingsPanel(
     session: PlayerSession,
-    fullscreen: Boolean,
     onOpen: (PlayerSheet) -> Unit,
-    onToggleFullscreen: () -> Unit,
-    onToggleLock: () -> Unit,
-    onToggleOrientation: () -> Unit,
     onDismiss: () -> Unit,
     maxPanelHeight: Dp? = null,
     anchorTop: Dp? = null,
@@ -97,9 +94,8 @@ internal fun PlayerSettingsPanel(
                 Triple(PlaybackPrefs.OsdItem.TITLE, session.osdTitle) { session.setOsd(title = !session.osdTitle) },
             )
             androidx.compose.foundation.layout.FlowRow(
-                Modifier.padding(horizontal = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 osdRows.forEach { (item, on, toggle) ->
                     Row(
@@ -115,7 +111,7 @@ internal fun PlayerSettingsPanel(
                 }
             }
             // 屏显字号滑轨（8-24，步进 1），与播放参数字号相互独立
-            Column(Modifier.padding(horizontal = 2.dp)) {
+            Column(Modifier.padding(horizontal = 12.dp)) {
                 ProSettingSlider(
                     label = "屏显字号",
                     value = session.osdFontSize.toFloat(),
@@ -139,9 +135,8 @@ internal fun PlayerSettingsPanel(
             PanelSection("快捷")
             // chips 换行排满，不横滚藏起来（横滚时后面的开关看不见）
             androidx.compose.foundation.layout.FlowRow(
-                Modifier.padding(horizontal = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 if (session.canMirror) PanelChip("左右翻转", session.mirrored) { session.toggleMirror() }
                 if (session.canMirror) PanelChip("上下翻转", session.flipY) { session.toggleFlipY() }
@@ -158,9 +153,22 @@ internal fun PlayerSettingsPanel(
             }
 
             PanelSection("播放")
+            // 剩余时长每 30 秒刷新一次（面板开着时），不只显示设定的总分钟数
+            var sleepNowMs by remember { mutableStateOf(android.os.SystemClock.elapsedRealtime()) }
+            androidx.compose.runtime.LaunchedEffect(session.sleepDeadlineMs) {
+                while (session.sleepDeadlineMs > 0L) {
+                    sleepNowMs = android.os.SystemClock.elapsedRealtime()
+                    kotlinx.coroutines.delay(30_000L)
+                }
+            }
             PanelRow(
                 title = "定时关闭",
-                detail = if (session.sleepMinutes > 0) "${session.sleepMinutes} 分钟" else "未开启",
+                detail = if (session.sleepDeadlineMs > 0L) {
+                    val remainMin = ((session.sleepDeadlineMs - sleepNowMs).coerceAtLeast(0L) + 59_999L) / 60_000L
+                    "剩余约 $remainMin 分钟"
+                } else {
+                    "未开启"
+                },
                 icon = Icons.Rounded.HourglassTop,
             ) { page = SettingsPage.Sleep }
             PanelDivider()
@@ -171,9 +179,9 @@ internal fun PlayerSettingsPanel(
             PanelRow(
                 title = "跳过片头片尾",
                 detail = when {
-                    session.skipIntro > 0 && session.skipOutro > 0 -> "${session.skipIntro}s / ${session.skipOutro}s"
-                    session.skipIntro > 0 -> "${session.skipIntro}s"
-                    session.skipOutro > 0 -> "${session.skipOutro}s"
+                    session.skipIntro > 0 && session.skipOutro > 0 -> "片头 ${session.skipIntro}s · 片尾 ${session.skipOutro}s"
+                    session.skipIntro > 0 -> "片头 ${session.skipIntro}s"
+                    session.skipOutro > 0 -> "片尾 ${session.skipOutro}s"
                     else -> "未设置"
                 },
                 icon = Icons.Rounded.SkipNext,
@@ -193,7 +201,7 @@ internal fun PlayerSettingsPanel(
             PanelDivider()
             PanelRow("播放信息", icon = Icons.Rounded.Info) { page = SettingsPage.PlayerInfo }
             PanelDivider()
-            PanelRow("播放与解码") { onDismiss(); onOpen(PlayerSheet.Engine) }
+            PanelRow("播放与解码", icon = Icons.Rounded.Memory) { onDismiss(); onOpen(PlayerSheet.Engine) }
         }
 
         SettingsPage.Sleep -> PlayerPanel("定时关闭", maxPanelHeight = maxPanelHeight, anchorTop = anchorTop, visible = visible, onBack = back, onDismiss = onDismiss) {
@@ -212,7 +220,7 @@ internal fun PlayerSettingsPanel(
             val address = session.playerInfo().firstOrNull { it.first == "地址" }?.second.orEmpty()
             PanelInfo("影片", session.title)
             PanelDivider()
-            CopyablePanelInfo("地址", address) {
+            CopyablePanelInfo("播放地址", address) {
                 if (address.isNotBlank()) {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("播放地址", address))
@@ -274,7 +282,7 @@ internal fun PlayerSettingsPanel(
             session.playerInfo().forEach { (key, value) -> PanelInfo(key, value) }
             PanelSection("诊断")
             Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp),
+                Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val context = LocalContext.current
@@ -295,7 +303,7 @@ internal fun PlayerSettingsPanel(
                 text = "报告只含设备与播放信息，复制后发给开发者",
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+                modifier = Modifier.padding(start = 12.dp, top = 4.dp),
             )
         }
 
@@ -319,14 +327,14 @@ private fun SkipPage(
         maxPanelHeight = maxPanelHeight,
         anchorTop = anchorTop,
         title = "跳过片头片尾",
-        subtitle = "记住后本次播放自动跳过",
+        subtitle = "按剧名记住，各集自动跳过",
         visible = visible,
         onBack = onBack,
         onDismiss = onDismiss,
     ) {
         PanelSection("片头")
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp),
+            Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf(0, 15, 30, 60, 90).forEach { value ->
@@ -336,7 +344,7 @@ private fun SkipPage(
         }
         PanelSection("片尾")
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp),
+            Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf(0, 15, 30, 60, 90).forEach { value ->
@@ -344,14 +352,17 @@ private fun SkipPage(
             }
         }
         PanelSpacer(8)
+        val skipContext = LocalContext.current
         PanelRow(title = "保存", detail = "片头 ${intro}s · 片尾 ${outro}s") {
             session.setSkip(intro, outro)
+            AppToast.show(skipContext, "已保存")
+            onBack?.invoke()
         }
         Text(
             text = "片头到点自动跳转，片尾进区间自动停住",
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+            modifier = Modifier.padding(start = 12.dp, top = 4.dp),
         )
     }
 }

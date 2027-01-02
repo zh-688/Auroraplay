@@ -7,6 +7,10 @@ import com.github.tvbox.osc.mobile.ui.theme.AppSheetHandle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,6 +58,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -81,14 +86,10 @@ internal fun PlayerPanel(
     maxPanelHeight: Dp? = null,
     /** 锚定在播放器下缘时，从屏幕顶端到面板上沿的距离。 */
     anchorTop: Dp? = null,
-    /** 底部弹层（时延等）：横屏也从底部升，不做右抽屉 */
-    alwaysBottom: Boolean = false,
     /** 进出动画开关（配合宿主两段式关闭，统一 320ms 规范） */
     visible: Boolean = true,
     onBack: (() -> Unit)? = null,
     onDismiss: () -> Unit,
-    /** 固定在面板底部的栏（不随内容滚动）；null 时不占位 */
-    footer: (@Composable ColumnScope.() -> Unit)? = null,
     /** 悬浮在内容区右下角的小按钮（如字幕「添加」）；不占布局高度，内容底部自动留出避让 */
     overlay: (@Composable BoxScope.() -> Unit)? = null,
     /** 标题行最右侧的控件（如字幕内容的自动定位/定位当前/搜索）；null 时标题行与原来一致 */
@@ -102,7 +103,7 @@ internal fun PlayerPanel(
     val scheme = MaterialTheme.colorScheme
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val screenH = LocalConfiguration.current.screenHeightDp.dp
-    val useBottom = !landscape || alwaysBottom
+    val useBottom = !landscape
     // 浮层外壳统一深色玻璃（不跟随浅色模式压在视频上）；详情页内嵌面板仍跟随主题
     val panelRadius = PlayerPanelRadius
     // 详情页竖屏：面板直接占住播放器下方那块区域，没有遮罩、没有圆角、不自己升起
@@ -116,7 +117,7 @@ internal fun PlayerPanel(
                 .imePadding()
                 // 整块吃掉触点，别穿透到下面还留着的页签内容
                 .clickable(
-                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {},
                 ),
@@ -150,9 +151,6 @@ internal fun PlayerPanel(
                 )
                 overlay?.invoke(this)
             }
-            // 固定底栏在滚动区之外，列表再长也始终可见；imePadding 已在外层，
-            // 键盘弹起时底栏随面板一起上移，不被键盘遮挡
-            footer?.invoke(this)
         }
         return
     }
@@ -192,7 +190,7 @@ internal fun PlayerPanel(
                     .fillMaxSize()
                     .clickable(
                         enabled = scrimReady,
-                        interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(),
+                        interactionSource = MutableInteractionSource(),
                         indication = null,
                         onClick = onDismiss,
                     ),
@@ -249,7 +247,13 @@ internal fun PlayerPanel(
                 .padding(bottom = if (floating) 0.dp else navBottom)
                 // 横屏右抽屉/竖屏底部面板：键盘弹起时面板内容让出键盘高度，
                 // 不再被键盘盖住（以前字幕搜索栏要手动滑动才看得到）
-                .imePadding(),
+                .imePadding()
+                // 面板空白处吃掉触点，别穿透到遮罩把面板关掉（子控件先消费，不受影响）
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ),
         ) {
           MaterialTheme(
             // 只换配色：shapes 透传外层，否则内层 M3 组件回默认圆角阶梯
@@ -275,16 +279,35 @@ internal fun PlayerPanel(
             ),
           ) {
             Column(if (adaptiveBottom) Modifier else Modifier.fillMaxHeight()) {
-            // 抓手条：底部面板统一显示，提示可下滑关闭区
+            // 抓手条：底部面板统一显示；整条横带可下滑关闭（视觉条位置不变，触摸带整幅宽）
             if (useBottom) {
+                val dismissThresholdPx = with(LocalDensity.current) { 56.dp.toPx() }
+                var dragAccum by remember { mutableStateOf(0f) }
                 Box(
                     Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(top = 10.dp)
-                        .size(width = AppSheetHandle.Width, height = AppSheetHandle.Height)
-                        .clip(RoundedCornerShape(AppRadius.Pill))
-                        .background(Color.White.copy(alpha = AppAlpha.Handle)),
-                )
+                        .fillMaxWidth()
+                        .height(16.dp)
+                        .draggable(
+                            state = rememberDraggableState { delta ->
+                                dragAccum = (dragAccum + delta).coerceAtLeast(0f)
+                            },
+                            orientation = Orientation.Vertical,
+                            onDragStarted = { dragAccum = 0f },
+                            onDragStopped = {
+                                if (dragAccum >= dismissThresholdPx) onDismiss()
+                                dragAccum = 0f
+                            },
+                        ),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    Box(
+                        Modifier
+                            .padding(bottom = 2.dp)
+                            .size(width = AppSheetHandle.Width, height = AppSheetHandle.Height)
+                            .clip(RoundedCornerShape(AppRadius.Pill))
+                            .background(Color.White.copy(alpha = AppAlpha.Handle)),
+                    )
+                }
             }
             if ((title != null || headerActions != null) && !(hideTitle && onBack == null && headerActions == null)) {
                 PanelHeader(
@@ -307,11 +330,8 @@ internal fun PlayerPanel(
                             Modifier
                                 .then(
                                     if (adaptiveBottom) {
-                                        // 有固定底栏时给它留出高度，滚动区相应变矮，
-                                        // 面板总高仍不超过 bottomCap
-                                        val footerReserve = if (footer != null) 68.dp else 0.dp
                                         Modifier.heightIn(
-                                            max = (bottomCap - (if (hideTitle) 18.dp else 72.dp) - footerReserve).coerceAtLeast(120.dp),
+                                            max = (bottomCap - (if (hideTitle) 18.dp else 72.dp)).coerceAtLeast(120.dp),
                                         )
                                     } else {
                                         Modifier
@@ -327,9 +347,6 @@ internal fun PlayerPanel(
             )
             overlay?.invoke(this)
             }
-            // 固定底栏在滚动区之外（横屏右抽屉/竖屏底部一致），列表最后一项
-            // 不会被它遮挡；面板外层 imePadding 让底栏随键盘上移
-            footer?.invoke(this)
             }
           }
         }
@@ -353,8 +370,9 @@ private fun PanelHeader(
         Modifier
             .fillMaxWidth()
             .padding(
-                start = if (onBack != null) 10.dp else 18.dp,
-                end = 12.dp,
+                // 无返回键时标题落在文字线（内容边距 10 + 行内 12）；右端与行内右线齐
+                start = if (onBack != null) 10.dp else 22.dp,
+                end = 22.dp,
                 top = if (expanded) 6.dp else 10.dp,
                 bottom = if (expanded) 6.dp else if (hideTitle) 2.dp else 10.dp,
             ),
@@ -405,7 +423,11 @@ private fun PanelHeader(
     }
 }
 
-/** 面板里的一行：左标题，右侧值或勾。[compact] 时行高压一档（42dp，触控仍 ≥40dp） */
+/**
+ * 面板里的一行：左标题，右侧值或勾。
+ * 视觉高 compact 38dp / 常规 48dp，行间视觉间隔恒 6dp（上下各 3dp）；
+ * 上下 3dp 间隔纳入可点区，触摸高 compact 42dp / 常规 54dp，视觉不变。
+ */
 @Composable
 internal fun PanelRow(
     title: String,
@@ -419,8 +441,16 @@ internal fun PanelRow(
     Row(
         Modifier
             .fillMaxWidth()
+            .heightIn(min = if (compact) 42.dp else 54.dp)
+            .clip(RoundedCornerShape(AppRadius.Md))
+            .clickable(onClick = onClick)
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Row(
+        Modifier
+            .fillMaxWidth()
             // 每项一圈粗亮描边围住（照海报网格弹层），行间 6dp 间距圈不贴
-            .padding(vertical = 3.dp)
             .heightIn(min = if (compact) 38.dp else 48.dp)
             .clip(RoundedCornerShape(AppRadius.Md))
             .background(
@@ -432,10 +462,9 @@ internal fun PanelRow(
                 color = if (selected) scheme.primary else scheme.outlineVariant,
                 shape = RoundedCornerShape(AppRadius.Md),
             )
-            .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = if (compact) 5.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-    ) {
+      ) {
         if (icon != null) {
             Icon(
                 imageVector = icon,
@@ -475,13 +504,18 @@ internal fun PanelRow(
                 modifier = Modifier.size(18.dp),
             )
         }
+      }
     }
 }
 
-/** 行间间隔：选项行自带一圈描边，不再画分隔线（线框重合显杂乱），只留 2dp 间隔 */
+/**
+ * 行间间隔占位：行距已由 PanelRow 上下各 3dp 恒定给出（视觉间隔 6dp），
+ * 这里不再叠加高度——以前有分隔处 8dp、无分隔处 6dp，同一面板两种行距。
+ * 保留函数让既有调用方不用改，视觉只收 2dp。
+ */
 @Composable
 internal fun PanelDivider() {
-    Spacer(Modifier.height(2.dp))
+    Spacer(Modifier.height(0.dp))
 }
 
 @Composable
@@ -492,14 +526,18 @@ internal fun PanelSection(title: String, compact: Boolean = false) {
         fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(
-            start = 2.dp,
+            // 文字线：内容边距 10 + 行内 12，与行标题左端齐
+            start = 12.dp,
             top = if (compact) 8.dp else 12.dp,
             bottom = if (compact) 4.dp else 6.dp,
         ),
     )
 }
 
-/** 小胶囊开关：几何/字号/选中态与设置选项共用 AppChoiceChip */
+/**
+ * 小胶囊开关：选中态与设置选项共用 AppChoiceChip，几何固定
+ * （视觉高 34dp、触摸高 42dp），不跟首页分类芯片设置走，两处解耦。
+ */
 @Composable
 internal fun PanelChip(
     label: String,
@@ -513,6 +551,7 @@ internal fun PanelChip(
         onClick = onClick,
         modifier = modifier,
         tonal = true,
+        geometry = com.github.tvbox.osc.mobile.ui.theme.AppChipGeometry(height = 34.dp, rowGap = 8.dp),
     )
 }
 
@@ -520,7 +559,7 @@ internal fun PanelChip(
 @Composable
 internal fun PanelInfo(key: String, value: String) {
     val scheme = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp)) {
         Text(
             text = key,
             fontSize = 12.sp,
@@ -544,7 +583,7 @@ internal fun CopyablePanelInfo(key: String, value: String, onClick: () -> Unit) 
             .fillMaxWidth()
             .clip(RoundedCornerShape(AppRadius.Sm))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

@@ -180,7 +180,7 @@ class PlayerSession(context: Context) {
     private var restoredSubtitleMode = ""
     /** 主/副外挂字幕加载前的状态：加载失败回滚到这里，不假装开启。 */
     private var pendingMainSubtitle: Triple<String, String, Boolean>? = null
-    private var pendingSecondarySubtitle: Triple<String, String, Boolean>? = null
+    private var pendingSecondarySubtitle: Pair<String, String>? = null
     internal val externalTextTracks: List<ExternalSubtitle>
         get() {
             val fromRequest = request?.let { active ->
@@ -310,6 +310,7 @@ class PlayerSession(context: Context) {
         private set
     var danmakuOn by mutableStateOf(DanmuHelper.isOpen())
         private set
+    /** 主字幕开关，只管主字幕（内挂/外挂）；副字幕独立，见 [secondarySubtitleUrl] */
     var subtitleOn by mutableStateOf(false)
         private set
     /** 主字幕延时与设置页共用同一状态源（SubtitlePrefs 落盘），播放器里调完设置页同步 */
@@ -388,6 +389,9 @@ class PlayerSession(context: Context) {
     var backgroundPlayback by mutableStateOf(Settings.BG_PLAY.get())
         private set
     var sleepMinutes by mutableIntStateOf(0)
+        private set
+    /** 定时关闭截止时刻（elapsedRealtime 毫秒），0 = 未开启；面板据此显示剩余时长 */
+    var sleepDeadlineMs by mutableLongStateOf(0L)
         private set
     var skipIntro by mutableIntStateOf(0)
         private set
@@ -1044,7 +1048,7 @@ class PlayerSession(context: Context) {
         }, 200)
     }
 
-    /** 字幕开关：内挂只切显示，外挂字幕走 SimpleSubtitleView */
+    /** 主字幕开关：只切主字幕显隐，副字幕不受影响（只看副字幕可做到）；内挂只切显示，外挂走 SimpleSubtitleView */
     fun showSubtitle(show: Boolean) {
         subtitleOn = show
         updateSubtitleVisibility()
@@ -1605,13 +1609,28 @@ class PlayerSession(context: Context) {
         }
     }
 
+    /**
+     * 当前主字幕模式（按集保存用）：主关着就是 off——选副字幕/删条目
+     * 不得把记录写回 online，否则同集再播主字幕又自动打开。
+     */
+    private fun currentSubtitleMode(): String = when {
+        subtitleOn && addedExternalSubtitles.any { it.url == externalSubtitleUrl } -> "online"
+        !subtitleOn -> "off"
+        else -> restoredSubtitleMode.ifBlank { "off" }
+    }
+
     /** 删除已添加的在线字幕；删的是当前条则切到下一条，没有则关闭 */
     internal fun removeExternalSubtitle(url: String) {
+        val mainWasOn = subtitleOn
         addedExternalSubtitles.removeAll { it.url == url }
         if (secondarySubtitleUrl == url) selectSecondarySubtitle("")
         if (externalSubtitleUrl == url) {
             val next = externalTextTracks.firstOrNull()
-            if (next != null) selectExternalSubtitle(next.url) else {
+            if (next != null) {
+                selectExternalSubtitle(next.url)
+                // 主本来关着：切到下一条只换条目，不顺手把主字幕打开
+                if (!mainWasOn) showSubtitle(false)
+            } else {
                 pendingMainSubtitle = null
                 externalSubtitleUrl = ""
                 subtitleView.reset()
@@ -1624,13 +1643,7 @@ class PlayerSession(context: Context) {
             com.github.tvbox.osc.mobile.data.OnlineSubtitles.clearChoice(onlineSubtitleEpisodeKey())
             restoredSubtitleMode = ""
         } else {
-            persistOnlineSubtitleChoice(
-                mode = if (addedExternalSubtitles.any { it.url == externalSubtitleUrl }) {
-                    "online"
-                } else {
-                    restoredSubtitleMode.ifBlank { "off" }
-                },
-            )
+            persistOnlineSubtitleChoice(mode = currentSubtitleMode())
         }
     }
 
@@ -1651,7 +1664,8 @@ class PlayerSession(context: Context) {
         if (pending.first != path || externalSubtitleUrl != path) return
         pendingMainSubtitle = null
         if (success) {
-            if (addedExternalSubtitles.any { it.url == path }) {
+            // 加载期间用户关了主字幕：不把按集记录写回 online
+            if (subtitleOn && addedExternalSubtitles.any { it.url == path }) {
                 persistOnlineSubtitleChoice(mode = "online")
             }
             return
@@ -1686,12 +1700,12 @@ class PlayerSession(context: Context) {
             secondarySubtitleView.text = ""
             secondarySubtitleView.reset()
         } else {
-            pendingSecondarySubtitle = Triple(url, secondarySubtitleUrl, subtitleOn)
+            pendingSecondarySubtitle = url to secondarySubtitleUrl
             secondarySubtitleUrl = url
             secondarySubtitleView.text = ""
             secondarySubtitleView.setSubtitlePath(url)
             secondarySubtitleView.setSubtitleDelay(secondarySubtitleDelay.toInt())
-            subtitleOn = true
+            // 不动主字幕开关：主关着时选副字幕就是只看副字幕
         }
         updateSubtitleVisibility()
     }
@@ -1704,23 +1718,16 @@ class PlayerSession(context: Context) {
             // 本地/在线条目作副字幕也要按集保存列表；主字幕模式不变，
             // 同集再播能重新选这条，不会因只选过副字幕而整表丢失。
             if (addedExternalSubtitles.any { it.url == path }) {
-                persistOnlineSubtitleChoice(
-                    mode = if (addedExternalSubtitles.any { it.url == externalSubtitleUrl }) {
-                        "online"
-                    } else {
-                        restoredSubtitleMode.ifBlank { "off" }
-                    },
-                )
+                persistOnlineSubtitleChoice(mode = currentSubtitleMode())
             }
             return
         }
         AppToast.show(appContext, "副字幕加载失败，已恢复之前的字幕设置")
         val previousUrl = pending.second
-        subtitleOn = pending.third
         if (previousUrl.isNotBlank() && previousUrl != path) {
             secondarySubtitleUrl = previousUrl
             secondarySubtitleView.text = ""
-            pendingSecondarySubtitle = Triple(previousUrl, "", pending.third)
+            pendingSecondarySubtitle = previousUrl to ""
             secondarySubtitleView.setSubtitlePath(previousUrl)
             secondarySubtitleView.setSubtitleDelay(secondarySubtitleDelay.toInt())
         } else {
@@ -1746,8 +1753,9 @@ class PlayerSession(context: Context) {
             (externalSubtitleUrl.isBlank() || isPgsSubtitle(externalSubtitleUrl))
         exoSubtitleView.visibility = if (subtitleOn && useExo) View.VISIBLE else View.GONE
         subtitleView.visibility = if (subtitleOn && !useExo) View.VISIBLE else View.GONE
+        // 副字幕只看自己选没选，与主字幕开关无关
         secondarySubtitleView.visibility =
-            if (subtitleOn && secondarySubtitleUrl.isNotBlank()) View.VISIBLE else View.GONE
+            if (secondarySubtitleUrl.isNotBlank()) View.VISIBLE else View.GONE
         layoutExternalSubtitle()
     }
 
@@ -2058,11 +2066,17 @@ class PlayerSession(context: Context) {
     fun setSleepTimer(minutes: Int) {
         sleepMinutes = minutes
         main.removeCallbacks(sleepTask)
+        sleepDeadlineMs = if (minutes > 0) {
+            SystemClock.elapsedRealtime() + minutes * 60_000L
+        } else {
+            0L
+        }
         if (minutes > 0) {
             sleepTask = Runnable {
                 videoView.pause()
                 message = "定时关闭：已暂停"
                 sleepMinutes = 0
+                sleepDeadlineMs = 0L
             }
             main.postDelayed(sleepTask, minutes * 60_000L)
         }
@@ -2196,6 +2210,7 @@ class PlayerSession(context: Context) {
             }
             if ("subtitle" in visible) {
                 values["subtitle"] = when {
+                    !subtitleOn && secondarySubtitleUrl.isNotBlank() -> "副字幕"
                     !subtitleOn -> "关闭"
                     else -> selectedLabel(info?.subtitle).ifBlank {
                         if (externalSubtitleUrl.isNotBlank()) "外挂字幕" else "无"
