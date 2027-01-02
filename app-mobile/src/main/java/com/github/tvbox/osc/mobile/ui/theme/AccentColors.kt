@@ -111,12 +111,6 @@ fun accentTones(seed: Int): AccentTones {
     )
 }
 
-/** 浅色的轻微提亮版本，做两色渐变的起点（按钮/角标） */
-fun Color.gradientStart(): Color {
-    val (h, s, l) = toHsl()
-    return hsl((h - 12f + 360f) % 360f, s, (l + 0.08f).coerceAtMost(0.85f))
-}
-
 /** WCAG 对比度 */
 fun contrast(a: Color, b: Color): Float {
     val la = a.luminance()

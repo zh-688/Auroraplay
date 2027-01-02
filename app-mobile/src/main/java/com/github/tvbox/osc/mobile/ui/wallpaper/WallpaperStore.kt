@@ -56,7 +56,6 @@ data class WallpaperHistoryItem(
     val path: String,
     val originalUrl: String? = null,
     val name: String? = null,
-    val addedAt: Long = System.currentTimeMillis(),
 ) {
     val typeName: WallpaperType get() = WallpaperType.fromValue(type)
 }

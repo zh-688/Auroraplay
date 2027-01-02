@@ -81,9 +81,6 @@ object AppMotion {
     fun <T> specWith(durationMillis: Int): TweenSpec<T> =
         tween(durationMillis = durationMillis, easing = Easing)
 
-    /** 微交互时长 = 快档 */
-    val MicroDuration: Int get() = FastDuration
-
     fun <T> microSpec(): TweenSpec<T> = fastSpec()
 
     /** 列表 animateItem 的位移：保留默认弹簧手感，动画关闭时直接落位不滑 */

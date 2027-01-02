@@ -43,7 +43,6 @@ data class SourceSearchEntry(
     /** 首轮请求失败/超时（区别于真无结果：界面文案与重试入口据此分开） */
     val failed: Boolean = false,
 ) {
-    val hasResults: Boolean get() = items.isNotEmpty()
     /** 还能翻：原始结果非空（筛空了也要能继续翻找），且总页数未知（探页）或还没到最后一页 */
     val hasMore: Boolean get() = rawItems.isNotEmpty() && (pageCount == 0 || page < pageCount)
 }

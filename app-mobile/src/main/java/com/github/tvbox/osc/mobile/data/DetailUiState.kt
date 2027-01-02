@@ -225,9 +225,6 @@ data class DetailUiState(
             )
         }
 
-    /** 当前选中的画质：无选择时取第一个 */
-    val currentQuality: QualityItem? get() = qualities.getOrNull(qualityIndex) ?: qualities.firstOrNull()
-
     /** 倒序只影响展示顺序，返回的是原始下标 */
     val visibleEpisodes: List<Pair<Int, Episode>>
         get() {

@@ -3,7 +3,6 @@ package com.github.tvbox.osc.mobile.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // 浅色单主题：冷调白底，内容浮在上面
-val CanvasTop = Color(0xFFFDFDFF)
 val Canvas = Color(0xFFF2F4F8)
 val Surface = Color(0xFFFFFFFF)
 val SurfaceAlt = Color(0xFFE9ECF3)
@@ -25,9 +24,6 @@ val AmberDeep = Color(0xFF6B4A0E)
 val TextPrimary = Color(0xFF14141A)
 val TextSecondary = Color(0xFF55555F)
 val TextTertiary = Color(0xFF8E8E99)
-
-// 底部导航未选中
-val NavInactive = Color(0xFF8E8E99)
 
 // 深色板
 val NightCanvas = Color(0xFF0D0D12)

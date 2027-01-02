@@ -31,7 +31,6 @@ class CacheReport(
     val scannedAt: Long,
 ) {
     val total: Long get() = categories.sumOf { it.bytes }
-    val clearable: Long get() = categories.filter { !it.kind.protected }.sumOf { it.bytes }
     val protectedBytes: Long get() = categories.filter { it.kind.protected }.sumOf { it.bytes }
     val reclaimable: Long get() = categories.sumOf { it.reclaimable }
     fun of(kind: CacheKind): CacheCategory? = categories.firstOrNull { it.kind == kind }

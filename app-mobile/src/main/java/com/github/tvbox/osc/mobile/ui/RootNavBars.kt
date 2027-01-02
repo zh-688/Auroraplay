@@ -258,7 +258,6 @@ internal fun ClassicSideNavRail(
     val showLabels = themeConfig.navLabels
 
     // 选中色/未选中色沿用底栏的壁纸反切规则；选中底色深浅随玻璃明暗
-    val glassLight = if (wallpaper.isActive) wallpaper.useLightText else scheme.background.isLightTone()
     val accent = scheme.primary
     val idle = when {
         wallpaper.isActive -> if (wallpaper.useLightText) Color.Black.copy(alpha = 0.87f) else Color.White.copy(alpha = 0.7f)

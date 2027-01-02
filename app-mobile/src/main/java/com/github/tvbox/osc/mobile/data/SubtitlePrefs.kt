@@ -92,13 +92,6 @@ object SubtitlePrefs {
         refreshStyleAfterReset()
     }
 
-    /** 恢复样式与延时默认（在线字幕源开关是动态键数据，不动） */
-    fun resetStyleAndDelay() {
-        Prefs.resetGroups(Setting.Group.SUBTITLE_STYLE, Setting.Group.SUBTITLE_DELAY)
-        refreshStyleAfterReset()
-        refreshDelayAfterReset()
-    }
-
     /** 组键已被删（本页恢复或恢复全部）后，把内存状态刷回注册表默认值。 */
     fun refreshStyleAfterReset() {
         size = Settings.SUB_TEXT_SIZE.defaultValue
