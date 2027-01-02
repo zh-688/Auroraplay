@@ -424,7 +424,8 @@ internal fun rememberBatteryLevel(): Int {
             delay(60_000)
         }
     }
-    return if (level < 0) 0 else level
+    // 未知保留 -1，显示层画「--」；回 0 会误报没电
+    return level
 }
 
 /** 快退/快进图标跟随设置里的步长 */

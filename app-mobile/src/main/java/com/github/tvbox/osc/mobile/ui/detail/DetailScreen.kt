@@ -1268,14 +1268,19 @@ private fun DetailTabRow(
                                 }
                             }
                         com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.DetailPageButton.FAVORITE ->
-                            IconButton(onClick = onToggleFavorite, modifier = Modifier.size(40.dp)) {
+                            IconButton(
+                                onClick = onToggleFavorite,
+                                enabled = !detailLoading,
+                                modifier = Modifier.size(40.dp),
+                            ) {
                                 Icon(
                                     if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                     contentDescription = if (isFavorite) "取消收藏" else "收藏",
                                     tint = if (isFavorite) {
                                         com.github.tvbox.osc.mobile.ui.theme.AppFavoriteColor
                                     } else {
-                                        scheme.onSurfaceVariant
+                                        // 与同排其它按钮同一 iconTint：沉浸深底上 onSurfaceVariant 太暗
+                                        iconTint
                                     },
                                     modifier = Modifier.size(AppIcon.Md),
                                 )

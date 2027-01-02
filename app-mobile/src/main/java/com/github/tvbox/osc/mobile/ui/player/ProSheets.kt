@@ -177,7 +177,7 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier, large: B
                 color = if (item.selected) selectedColor else Color.White.copy(alpha = AppAlpha.BorderSubtle),
                 shape = RoundedCornerShape(AppRadius.Md),
             )
-            .clickable { item.onClick() }
+            .clickable(enabled = item.enabled) { item.onClick() }
             .padding(
                 start = if (large) 14.dp else 12.dp,
                 end = if (large) 12.dp else 10.dp,
@@ -198,7 +198,11 @@ private fun ProMenuCell(item: ProOption, modifier: Modifier = Modifier, large: B
         Column(Modifier.weight(1f)) {
             Text(
                 text = item.title,
-                color = if (item.selected) selectedColor else Color.White.copy(alpha = 0.92f),
+                color = when {
+                    !item.enabled -> Color.White.copy(alpha = 0.45f)
+                    item.selected -> selectedColor
+                    else -> Color.White.copy(alpha = 0.92f)
+                },
                 fontSize = if (large) 15.sp else 14.sp,
                 fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Normal,
                 lineHeight = if (large) 20.sp else 19.sp,
@@ -233,6 +237,8 @@ internal data class ProOption(
     val icon: ImageVector? = null,
     /** 副标题（如语言），显示在标题下一行 */
     val detail: String? = null,
+    /** false = 只展示不可点（如暂无音轨的空状态行） */
+    val enabled: Boolean = true,
 )
 
 /** 设置面板里的开关行 */

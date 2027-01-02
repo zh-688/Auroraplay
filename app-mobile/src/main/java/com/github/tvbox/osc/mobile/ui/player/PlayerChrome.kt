@@ -68,30 +68,21 @@ import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.VideoSettings
 import androidx.compose.material.icons.rounded.AvTimer
-import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.CloseFullscreen
-import androidx.compose.material.icons.rounded.Forward10
-import androidx.compose.material.icons.rounded.Forward30
-import androidx.compose.material.icons.rounded.Forward5
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PictureInPicture
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.Replay30
-import androidx.compose.material.icons.rounded.Replay5
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -101,7 +92,6 @@ import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -350,7 +340,8 @@ internal fun InlineChrome(
                     ) { PlaybackPrefs.paramsOsdOn = !PlaybackPrefs.paramsOsdOn }
                     PlaybackPrefs.ChromeButton.DANMAKU_SETTINGS ->
                         ShadowIcon(Icons.Rounded.Subtitles, "弹幕设置", 36.dp, 18.dp, fontSize = PlaybackPrefs.chromeFontSize(button)) { onOpen(PlayerSheet.DanmakuSettings) }
-                    PlaybackPrefs.ChromeButton.DANMAKU_DELAY -> ShadowIcon(
+                    // 与全屏一致：没弹幕时不露时延入口，点了也无对象可调
+                    PlaybackPrefs.ChromeButton.DANMAKU_DELAY -> if (session.hasDanmaku) ShadowIcon(
                         icon = Icons.Rounded.AvTimer,
                         label = "弹幕时延",
                         size = 36.dp,
@@ -887,8 +878,12 @@ private fun ClassicZoneButton(
             fontSize = PlaybackPrefs.chromeFontSize(button),
             active = session.skipIntro > 0,
         ) {
-            if (session.skipIntro > 0) session.setSkip(0, session.skipOutro)
-            else session.setSkip((session.position / 1000L).toInt(), session.skipOutro)
+            val introSec = (session.position / 1000L).toInt()
+            when {
+                session.skipIntro > 0 -> session.setSkip(0, session.skipOutro)
+                introSec <= 0 -> session.message = "已在开头，无需设片头"
+                else -> session.setSkip(introSec, session.skipOutro)
+            }
         }
         PlaybackPrefs.ChromeButton.SKIP_OUTRO -> DockIcon(
             icon = Icons.Rounded.SouthEast,
@@ -897,8 +892,12 @@ private fun ClassicZoneButton(
             fontSize = PlaybackPrefs.chromeFontSize(button),
             active = session.skipOutro > 0,
         ) {
-            if (session.skipOutro > 0) session.setSkip(session.skipIntro, 0)
-            else session.setSkip(session.skipIntro, ((session.duration - session.position) / 1000L).toInt())
+            val outroSec = ((session.duration - session.position) / 1000L).toInt()
+            when {
+                session.skipOutro > 0 -> session.setSkip(session.skipIntro, 0)
+                session.duration <= 0L || outroSec <= 0 -> session.message = "已到结尾，无需设片尾"
+                else -> session.setSkip(session.skipIntro, outroSec)
+            }
         }
         PlaybackPrefs.ChromeButton.SPEED -> DockIcon(
             icon = Icons.Rounded.Speed,
@@ -1031,7 +1030,7 @@ internal fun LockPill(navBottom: Dp, onClick: () -> Unit, modifier: Modifier = M
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!PlaybackPrefs.chromeTextLabels) {
-            Icon(Icons.Rounded.LockOpen, contentDescription = "解锁", tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Lock, contentDescription = "解锁", tint = Color.White, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
         Text("已锁定", color = Color.White, fontSize = PlaybackPrefs.chromeFontSize(PlaybackPrefs.ChromeButton.LOCK).sp, fontWeight = FontWeight.Bold, style = TextStyle(shadow = textShadow()))
@@ -1228,7 +1227,7 @@ private fun BatteryIndicator(level: Int, fontSize: Int = ChromeFontSizes.DEFAULT
                     .background(color.copy(alpha = 0.45f), RoundedCornerShape(2.5.dp)),
             )
             Text(
-                text = "$level",
+                text = if (level < 0) "--" else "$level",
                 color = Color.White,
                 fontSize = (fontSize - 4f).coerceAtLeast(7f).sp,
                 lineHeight = (fontSize - 2.5f).coerceAtLeast(8f).sp,

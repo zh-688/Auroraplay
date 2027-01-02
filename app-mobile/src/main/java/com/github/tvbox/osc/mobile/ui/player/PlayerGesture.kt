@@ -63,45 +63,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.AltRoute
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.Audiotrack
-import androidx.compose.material.icons.rounded.ClosedCaption
-import androidx.compose.material.icons.rounded.VideoSettings
-import androidx.compose.material.icons.rounded.AvTimer
 import androidx.compose.material.icons.rounded.BrightnessHigh
-import androidx.compose.material.icons.rounded.CloseFullscreen
-import androidx.compose.material.icons.rounded.Forward10
-import androidx.compose.material.icons.rounded.Forward30
-import androidx.compose.material.icons.rounded.Forward5
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.FormatListBulleted
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.ManageSearch
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.NorthEast
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PictureInPicture
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.Replay30
-import androidx.compose.material.icons.rounded.Replay5
-import androidx.compose.material.icons.rounded.ScreenRotation
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.SouthEast
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.SurroundSound
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -170,6 +133,7 @@ internal fun GestureLayer(
     onHud: (GestureHud) -> Unit,
     onSeekPreview: (Long) -> Unit,
     onSeekCommit: (Long) -> Unit,
+    onSeekCancel: () -> Unit = {},
     onToggleFullscreen: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -177,6 +141,10 @@ internal fun GestureLayer(
         context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     }
     val brightness = rememberPlayerBrightness()
+    // 手势层被停用/卸载时指针事件直接取消，长按倍速必须在这里收尾，否则倍速卡住不恢复
+    DisposableEffect(session, enabled) {
+        onDispose { if (session.boostActive) session.applyBoost(false) }
+    }
 
     Box(
         Modifier
@@ -207,7 +175,10 @@ internal fun GestureLayer(
                         }
                         val change = event.changes.firstOrNull { it.id == down.id }
                         if (change == null) {
-                            if (event.changes.all { !it.pressed }) break
+                            if (event.changes.all { !it.pressed }) {
+                                if (boosted) session.applyBoost(false)
+                                break
+                            }
                             continue
                         }
                         if (!change.pressed) {
@@ -256,7 +227,7 @@ internal fun GestureLayer(
             }
             .pointerInput(enabled, fullscreen, brightness) {
                 if (!enabled) return@pointerInput
-                var mode = 0 // 1 进度 2 亮度 3 音量 4 全屏
+                var mode = 0 // 1 进度 2 亮度 3 音量 4 全屏 5 本段已处理完
                 var start = Offset.Zero
                 var startPosition = 0L
                 var totalDrag = Offset.Zero
@@ -268,6 +239,7 @@ internal fun GestureLayer(
                 var lastHudPercent = -1
                 // 顶部死区：全屏下拉状态栏的起手在顶边内，整段拖动不判亮度/音量/退全屏
                 val topDeadPx = 24.dp.toPx()
+                val edgeDeadPx = 16.dp.toPx()
                 // 左右滑动调进度的参考宽度：按 dp 距离映射，全屏/详情小窗手感一致
                 val seekReferencePx = 800.dp.toPx()
                 detectDragGestures(
@@ -306,6 +278,8 @@ internal fun GestureLayer(
                         mode = 0
                     },
                     onDragCancel = {
+                        // 取消（来电/系统手势抢占）也要清掉进度预览，否则时间停在预览值
+                        if (mode == 1) onSeekCancel()
                         totalDrag = Offset.Zero
                         startLevel = 0f
                         level = 0f
@@ -317,7 +291,7 @@ internal fun GestureLayer(
                     },
                     onDrag = { change, drag ->
                         change.consume()
-                        if (start.x < 40f || start.x > size.width - 40f || start.y < topDeadPx) return@detectDragGestures
+                        if (start.x < edgeDeadPx || start.x > size.width - edgeDeadPx || start.y < topDeadPx) return@detectDragGestures
                         totalDrag += drag
                         if (mode == 0) {
                             val dx = change.position.x - start.x
@@ -326,9 +300,11 @@ internal fun GestureLayer(
                                 abs(dx) > abs(dy) * 3 && abs(dx) > 12f ->
                                     if (PlaybackPrefs.gestureSeek) 1 else 0
                                 abs(dy) > abs(dx) * 3 && abs(dy) > 12f ->
+                                    // 分区按起手位置判，与 startLevel 同口径；按当前位置判会
+                                    // 斜滑过三分线后拿另一侧的起始值调亮度/音量，数值跳变
                                     when {
-                                        change.position.x < size.width / 3f -> if (PlaybackPrefs.gestureLevel) 2 else 0
-                                        change.position.x > size.width * 2 / 3f -> if (PlaybackPrefs.gestureLevel) 3 else 0
+                                        start.x < size.width / 3f -> if (PlaybackPrefs.gestureLevel) 2 else 0
+                                        start.x > size.width * 2 / 3f -> if (PlaybackPrefs.gestureLevel) 3 else 0
                                         else -> 4
                                     }
                                 else -> 0
@@ -392,7 +368,9 @@ internal fun GestureLayer(
                                 val dy = change.position.y - start.y
                                 if (abs(dy) > size.height * 0.08f) {
                                     onToggleFullscreen()
-                                    mode = 0
+                                    // 不能回 0：同一段拖动后续事件会按起手位移重新判成 4，
+                                    // 反复切全屏来回跳；5 表示本段不再判手势
+                                    mode = 5
                                 }
                             }
                         }

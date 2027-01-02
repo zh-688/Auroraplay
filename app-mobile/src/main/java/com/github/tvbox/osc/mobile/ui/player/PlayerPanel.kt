@@ -581,6 +581,8 @@ internal fun CopyablePanelInfo(key: String, value: String, onClick: () -> Unit) 
     Row(
         Modifier
             .fillMaxWidth()
+            // 单行地址时触摸高保底 44dp（原约 30dp）
+            .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(AppRadius.Sm))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),

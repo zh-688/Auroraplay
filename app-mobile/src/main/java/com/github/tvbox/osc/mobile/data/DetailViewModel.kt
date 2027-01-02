@@ -1004,7 +1004,17 @@ class DetailViewModel : ViewModel() {
         val previous = favoriteWrite
         favoriteWrite = viewModelScope.launch(Dispatchers.IO) {
             previous?.join()
-            RoomDataManger.setVodCollect(info.sourceKey, vodInfo, saved)
+            runCatching { RoomDataManger.setVodCollect(info.sourceKey, vodInfo, saved) }
+                .onFailure { error ->
+                    if (error is CancellationException) throw error
+                    // 写库失败回滚乐观状态并明说，不让星标假装已收藏/已取消
+                    _state.update { current ->
+                        if (current.info?.id == info.id && current.info.sourceKey == info.sourceKey) {
+                            current.copy(isFavorite = !saved)
+                        } else current
+                    }
+                    postMessage(if (saved) "收藏失败，请重试" else "取消收藏失败，请重试")
+                }
         }
     }
 

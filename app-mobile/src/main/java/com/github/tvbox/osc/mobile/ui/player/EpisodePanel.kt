@@ -223,11 +223,14 @@ internal fun EpisodePanel(
                             .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (selected) scheme.primaryContainer else Color.Transparent)
                             .clickable { onSelectSource(index) }
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = source.flag.ifBlank { "线路${index + 1}" },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 220.dp),
                             fontSize = 13.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
@@ -273,11 +276,14 @@ internal fun EpisodePanel(
                             .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (selected) scheme.primaryContainer else Color.Transparent)
                             .clickable { onSelectQuality(index) }
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = quality.name,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 220.dp),
                             fontSize = 13.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
@@ -309,7 +315,7 @@ internal fun EpisodePanel(
                             .clip(RoundedCornerShape(AppRadius.Md))
                             .background(if (selected) scheme.primaryContainer else Color.Transparent)
                             .selectable(selected = selected, onClick = { paging.jumpTo(index * EpisodesPerPage) })
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
                     ) {
                         Text(
                             text = label,
@@ -512,10 +518,10 @@ private fun CompactEpisodeOptions(
                     color = scheme.onSurfaceVariant)
             } else {
                 Row(
-                    Modifier.heightIn(min = 30.dp).widthIn(max = 220.dp).clip(RoundedCornerShape(AppRadius.Md))
+                    Modifier.heightIn(min = 34.dp).widthIn(max = 220.dp).clip(RoundedCornerShape(AppRadius.Md))
                         .background(if (option.selected) scheme.primaryContainer else Color.Transparent)
                         .selectable(selected = option.selected, onClick = pick)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(option.label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -622,7 +628,8 @@ private fun ToolbarIcon(
     tint: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(32.dp)) {
+    // 热区 40dp（原 32 偏小）；36dp 紧凑工具栏里自动收至行高
+    IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
         Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
     }
 }

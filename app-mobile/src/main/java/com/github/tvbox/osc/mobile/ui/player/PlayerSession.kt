@@ -967,8 +967,9 @@ class PlayerSession(context: Context) {
 
     fun seekTo(ms: Long) {
         if (request?.isLive == true || !videoView.isSeekable) return
-        // 时长还没拿到时不要钳位，否则会被压回 0
-        val target = if (duration > 0) ms.coerceIn(0L, duration) else ms
+        // 时长还没拿到时不要钳上界（会被压回 0），但下界恒钳 0：
+        // 开头双击快退会算出负位置，position 不能停在负数
+        val target = if (duration > 0) ms.coerceIn(0L, duration) else ms.coerceAtLeast(0L)
         seekPlayerTo(target)
         position = target
         // 通知进度靠系统按锚点推算，seek 后必须重锚，否则通知进度停在旧位置
@@ -1031,7 +1032,14 @@ class PlayerSession(context: Context) {
         player.pause()
         // 手动音轨/字幕、字幕开关自动选首条字幕都不解除视轨锁定。
         manualVideoTrackLock.onNonVideoTrackSelected()
-        player.setTrack(bean, key, false)
+        val applied = player.setTrack(bean, key, false)
+        if (!applied) {
+            message = when (kind) {
+                TrackKind.Audio -> "音轨切换失败"
+                TrackKind.Subtitle -> "字幕切换失败"
+                TrackKind.Video -> "视轨切换失败"
+            }
+        }
         if (kind == TrackKind.Subtitle) {
             externalSubtitleUrl = ""
             subtitleView.reset()

@@ -220,8 +220,10 @@ internal fun PlayerSettingsPanel(
             val address = session.playerInfo().firstOrNull { it.first == "地址" }?.second.orEmpty()
             PanelInfo("影片", session.title)
             PanelDivider()
-            CopyablePanelInfo("播放地址", address) {
-                if (address.isNotBlank()) {
+            CopyablePanelInfo("播放地址", address.ifBlank { "暂无播放地址" }) {
+                if (address.isBlank()) {
+                    AppToast.show(context, "暂无播放地址")
+                } else {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("播放地址", address))
                     AppToast.show(context, "播放地址已复制")

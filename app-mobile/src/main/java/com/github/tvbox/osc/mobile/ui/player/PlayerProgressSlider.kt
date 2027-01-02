@@ -62,46 +62,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.AltRoute
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.Audiotrack
-import androidx.compose.material.icons.rounded.ClosedCaption
-import androidx.compose.material.icons.rounded.VideoSettings
-import androidx.compose.material.icons.rounded.AvTimer
-import androidx.compose.material.icons.rounded.BrightnessHigh
-import androidx.compose.material.icons.rounded.CloseFullscreen
-import androidx.compose.material.icons.rounded.Forward10
-import androidx.compose.material.icons.rounded.Forward30
-import androidx.compose.material.icons.rounded.Forward5
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.FormatListBulleted
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.ManageSearch
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.NorthEast
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PictureInPicture
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.Replay30
-import androidx.compose.material.icons.rounded.Replay5
-import androidx.compose.material.icons.rounded.ScreenRotation
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.SouthEast
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.SurroundSound
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -228,6 +188,7 @@ internal fun ProSlider(
                         .height(thumbRadius * 2 + 12.dp)
                         .pointerInput(total) {
                             detectTapGestures { offset ->
+                                if (duration <= 0L) return@detectTapGestures
                                 val f = (offset.x / size.width).coerceIn(0f, 1f)
                                 onCommit((total * f).toLong())
                             }
@@ -242,7 +203,7 @@ internal fun ProSlider(
                                     if (localFraction >= 0f) onCommit((total * localFraction).toLong())
                                     localFraction = -1f
                                 },
-                                onDragCancel = { localFraction = -1f },
+                                onDragCancel = { localFraction = -1f; onDrag(-1f) },
                                 onDrag = { change, _ ->
                                     val f = (change.position.x / size.width).coerceIn(0f, 1f)
                                     localFraction = f
@@ -260,7 +221,7 @@ internal fun ProSlider(
                     drawLine(
                         bufferedColor,
                         Offset(0f, centerY),
-                        Offset(size.width * (buffered / 100f), centerY),
+                        Offset(size.width * (buffered.coerceIn(0, 100) / 100f), centerY),
                         track,
                         StrokeCap.Round,
                     )
@@ -293,9 +254,11 @@ internal fun ProSlider(
                 Modifier
                     .fillMaxWidth()
                     .align(Alignment.CenterStart)
-                    .height(thumbRadius * 2 + 12.dp)
+                    // 触摸高撑满外盒（28dp），轨道仍在盒中心，视觉位置不变
+                    .fillMaxHeight()
                     .pointerInput(total) {
                         detectTapGestures { offset ->
+                            if (duration <= 0L) return@detectTapGestures
                             val f = (offset.x / size.width).coerceIn(0f, 1f)
                             onCommit((total * f).toLong())
                         }
@@ -310,7 +273,7 @@ internal fun ProSlider(
                                 if (localFraction >= 0f) onCommit((total * localFraction).toLong())
                                 localFraction = -1f
                             },
-                            onDragCancel = { localFraction = -1f },
+                            onDragCancel = { localFraction = -1f; onDrag(-1f) },
                             onDrag = { change, _ ->
                                 val f = (change.position.x / size.width).coerceIn(0f, 1f)
                                 localFraction = f
@@ -326,7 +289,7 @@ internal fun ProSlider(
                 drawLine(
                     bufferedColor,
                     Offset(0f, centerY),
-                    Offset(size.width * (buffered / 100f), centerY),
+                    Offset(size.width * (buffered.coerceIn(0, 100) / 100f), centerY),
                     track,
                     StrokeCap.Round,
                 )

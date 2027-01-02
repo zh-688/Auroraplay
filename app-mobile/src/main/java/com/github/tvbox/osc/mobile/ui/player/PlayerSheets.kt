@@ -32,10 +32,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AddCircleOutline
-import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -295,8 +291,10 @@ internal fun PlayerSheets(
             val address = session.playerInfo().firstOrNull { it.first == "地址" }?.second.orEmpty()
             PanelInfo("影片", session.title)
             PanelDivider()
-            CopyablePanelInfo("播放地址", address) {
-                if (address.isNotBlank()) {
+            CopyablePanelInfo("播放地址", address.ifBlank { "暂无播放地址" }) {
+                if (address.isBlank()) {
+                    AppToast.show(context, "暂无播放地址")
+                } else {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("播放地址", address))
                     AppToast.show(context, "播放地址已复制")
@@ -445,14 +443,15 @@ private fun TrackPopover(
         onDismiss = onDismiss,
         wide = true,
         items = if (tracks.isEmpty()) {
-            listOf(ProOption(title = empty, selected = false, onClick = onDismiss))
+            listOf(ProOption(title = empty, selected = false, onClick = {}, enabled = false))
         } else {
             tracks.map { track ->
                 ProOption(
                     title = track.label(),
                     detail = track.language.takeIf { it.isNotBlank() },
                     selected = track.selected,
-                    onClick = { onPick(track) },
+                    // 已选中的轨道再点只关菜单：重选音轨会暂停+seek 造成一顿，视轨会重下锁定
+                    onClick = { if (track.selected) onDismiss() else onPick(track) },
                 )
             }
         },
