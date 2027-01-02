@@ -14,6 +14,20 @@ public class HistoryHelper {
         return value + "条";
     }
 
+    /**
+     * 历史上限淘汰纯逻辑：limit<=0 表示不限（返回 0 条待删）；
+     * 否则超出部分即待删条数。按接口分别计数，调用方传单接口条数。
+     */
+    public static int historyTrimCount(int count, int limit) {
+        if (limit <= 0 || count <= limit) return 0;
+        return count - limit;
+    }
+
+    /** 上限归一：负数按不限处理。 */
+    public static int normalizeHistoryLimit(int limit) {
+        return Math.max(0, limit);
+    }
+
     public static int getHisNum(int index){
         Integer value = null;
         if(index>=0 && index < hisNumArray.length){

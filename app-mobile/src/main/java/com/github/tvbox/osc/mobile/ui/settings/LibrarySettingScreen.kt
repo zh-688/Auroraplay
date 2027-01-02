@@ -1,6 +1,18 @@
 package com.github.tvbox.osc.mobile.ui.settings
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +86,7 @@ fun LibrarySettingScreen(onBack: () -> Unit) {
     ) {
         SettingsResetConfirm(
             showReset, "恢复默认历史与收藏版式",
-            "只恢复本页的大海报、自动轮播、海报比例、横向货架、观看统计和氛围背景；历史和收藏数据不受影响。",
+            "只恢复本页的大海报、自动轮播、海报比例、横向货架、观看统计、氛围背景和历史上限（恢复为不限）；历史和收藏数据不受影响。",
             { showReset = false },
         ) {
             // 只写本页六项的注册表默认值，不整组删键：LIBRARY 组里还有本页外的历史合并等键
@@ -84,6 +96,7 @@ fun LibrarySettingScreen(onBack: () -> Unit) {
             LibraryDisplayPrefs.shelf = true
             LibraryDisplayPrefs.stats = true
             LibraryDisplayPrefs.ambient = true
+            Settings.HISTORY_LIMIT.put(0)
             tick++
             com.github.tvbox.osc.mobile.ui.AppToast.show(context, "已恢复默认")
         }
@@ -137,6 +150,67 @@ fun LibrarySettingScreen(onBack: () -> Unit) {
                 onCheckedChange = { LibraryDisplayPrefs.ambient = it; tick++ },
                 divider = false,
             )
+        }
+        HistoryLimitGroup(tick) { tick++ }
+    }
+}
+
+/**
+ * 历史记录上限：默认不限。按接口分别计数（历史表按接口隔离），
+ * 超限淘汰最旧；改小立即裁剪超出部分，收藏不受影响。
+ */
+@Composable
+private fun HistoryLimitGroup(tick: Int, onChanged: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val limit = Settings.HISTORY_LIMIT.get().also { tick }
+    var custom by remember(limit) {
+        mutableStateOf(if (limit in listOf(0, 100, 300, 500, 1000)) "" else limit.toString())
+    }
+    fun apply(value: Int) {
+        Settings.HISTORY_LIMIT.put(value)
+        if (value > 0) {
+            scope.launch(Dispatchers.IO) {
+                com.github.tvbox.osc.cache.RoomDataManger.trimAllHistoryToLimit()
+            }
+        }
+        com.github.tvbox.osc.mobile.ui.AppToast.show(
+            context,
+            if (value > 0) "历史上限 $value 条/接口，超出部分已删除" else "历史上限已设为不限",
+        )
+        onChanged()
+    }
+    SettingsGroup(
+        "历史记录",
+        footer = "上限按接口分别算，超出的最旧记录会被删除；改小上限会立即删除超出部分。收藏不受影响。",
+    ) {
+        SettingsBlock(
+            title = "历史上限（当前：" + if (limit > 0) "$limit 条/接口" else "不限" + "）",
+            hint = "默认不限，不删现有历史；设了上限后写入新历史时自动淘汰最旧的",
+            divider = false,
+        ) {
+            SettingsChoices(
+                listOf(0 to "不限", 100 to "100 条", 300 to "300 条", 500 to "500 条", 1000 to "1000 条"),
+                limit,
+                { apply(it) },
+                columns = 3,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SettingsTextField(
+                    value = custom,
+                    onValueChange = { custom = it.filter { c -> c.isDigit() }.take(6) },
+                    placeholder = "自定义（1–100000 条）",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                SettingsSecondaryButton(
+                    text = "应用",
+                    enabled = custom.toIntOrNull()?.let { it in 1..100000 } == true,
+                    onClick = { custom.toIntOrNull()?.let(::apply) },
+                )
+            }
         }
     }
 }

@@ -51,6 +51,10 @@ public interface VodRecordDao {
     @Query("SELECT COUNT(*) FROM vodRecord WHERE apiUrl=:apiUrl")
     int getCount(String apiUrl);
 
+    /** 全部有历史的接口（改小上限时逐接口裁剪用）。 */
+    @Query("SELECT DISTINCT apiUrl FROM vodRecord")
+    List<String> getApiUrls();
+
     @Query("DELETE FROM vodRecord WHERE apiUrl=:apiUrl")
     void deleteAll(String apiUrl);
 

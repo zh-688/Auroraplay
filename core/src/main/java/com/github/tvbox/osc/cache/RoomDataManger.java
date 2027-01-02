@@ -130,7 +130,29 @@ public class RoomDataManger {
                 dao.deleteSameName(record.apiUrl, record.name, record.sourceKey, record.vodId);
             }
             dao.insert(record);
+            trimHistory(dao, record.apiUrl);
         });
+    }
+
+    /** 超上限淘汰最旧（按接口计）；上限 0=不限。收藏表不碰。 */
+    private static void trimHistory(VodRecordDao dao, String apiUrl) {
+        int limit = HistoryHelper.normalizeHistoryLimit(Settings.HISTORY_LIMIT.get());
+        if (HistoryHelper.historyTrimCount(dao.getCount(apiUrl), limit) > 0) {
+            dao.reserver(apiUrl, limit);
+        }
+    }
+
+    /** 改小上限后立即逐接口裁剪（设置页调用，工作线程）。 */
+    @WorkerThread
+    public static void trimAllHistoryToLimit() {
+        int limit = HistoryHelper.normalizeHistoryLimit(Settings.HISTORY_LIMIT.get());
+        if (limit <= 0) return;
+        VodRecordDao dao = AppDataManager.get().getVodRecordDao();
+        for (String apiUrl : dao.getApiUrls()) {
+            if (HistoryHelper.historyTrimCount(dao.getCount(apiUrl), limit) > 0) {
+                dao.reserver(apiUrl, limit);
+            }
+        }
     }
 
     @WorkerThread
@@ -156,7 +178,8 @@ public class RoomDataManger {
     public static List<VodInfo> getAllVodRecord(int limit) {
         VodRecordDao dao = AppDataManager.get().getVodRecordDao();
         String apiUrl = currentHistoryApi();
-        int hisNum = HistoryHelper.getHisNum(Settings.HISTORY_NUM.get());
+        int limitCap = HistoryHelper.normalizeHistoryLimit(Settings.HISTORY_LIMIT.get());
+        int hisNum = limitCap > 0 ? limitCap : Integer.MAX_VALUE;
         boolean historyMerge = Settings.HISTORY_MERGE.get();
         // 合并开时同名去重可能吃掉名额，需要全量再截；关时 SQL 直接限量。
         int fetch = historyMerge ? Integer.MAX_VALUE : Math.min(limit, hisNum);
@@ -170,9 +193,7 @@ public class RoomDataManger {
                 vodInfoList.add(toVodInfo(record));
             }
         }
-        if (dao.getCount(apiUrl) > hisNum) {
-            dao.reserver(apiUrl, hisNum);
-        }
+        trimHistory(dao, apiUrl);
         int size = Math.min(vodInfoList.size(), Math.min(limit, hisNum));
         return new ArrayList<>(vodInfoList.subList(0, size));
     }

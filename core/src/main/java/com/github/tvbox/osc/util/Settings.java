@@ -474,9 +474,12 @@ public final class Settings {
     /** 历史同名合并 */
     public static final Setting<Boolean> HISTORY_MERGE =
             Setting.bool("history_merge", false, Setting.Group.LIBRARY);
-    /** 历史条数档位 */
+    /** 历史条数档位（旧键，只为旧备份兼容保留登记，不再参与裁剪） */
     public static final Setting<Integer> HISTORY_NUM =
             Setting.integer("history_num", 0, Setting.Group.LIBRARY);
+    /** 历史记录上限（条/接口），0=不限；超限淘汰最旧，收藏不受影响 */
+    public static final Setting<Integer> HISTORY_LIMIT =
+            Setting.integer("history_limit", 0, 0, 100000, Setting.Group.LIBRARY);
 
     // ---- BROWSE ----
     /** 0 豆瓣热播 1 数据源推荐 2 历史 */
@@ -638,7 +641,7 @@ public final class Settings {
             DIALOG_GLASS_ALPHA, UI_CARD_ALPHA, UI_NAV_ALPHA, UI_BUTTON_ALPHA, DETAIL_IMMERSIVE,
             HOME_TOP_BAR_ORDER, HOME_TOP_BAR_HIDDEN, LIBRARY_HERO, LIBRARY_HERO_AUTO, LIBRARY_SHELF,
             LIBRARY_STATS, LIBRARY_AMBIENT, LIBRARY_LANDSCAPE_POSTER, LIBRARY_POSTER_RATIO, HISTORY_MERGE,
-            HISTORY_NUM, HOME_REC, SEARCH_VIEW_MODE, SEARCH_SIDE_BY_SIDE, SEARCH_ONLY_DEFAULT,
+            HISTORY_NUM, HISTORY_LIMIT, HOME_REC, SEARCH_VIEW_MODE, SEARCH_SIDE_BY_SIDE, SEARCH_ONLY_DEFAULT,
             SEARCH_BLOCKED_SOURCES, SEARCH_SIMILARITY, DETAIL_EPISODE_GRID, DETAIL_EPISODE_DISPLAY_MODE,
             SOURCE_DIALOG_GRID_MODE, SOURCE_DIALOG_SELECTED_TAG, CACHE_IMAGE_MB, CACHE_IMAGE_KEY_MODE, CACHE_VIDEO_MB,
             CACHE_VIDEO_DISK, CACHE_HOME_INSTANT, CACHE_SNAPSHOT_QUIET_MIN, CACHE_SNAPSHOT_KEEP_HOURS,
