@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,13 +59,11 @@ fun EmptyState(
 ) {
     val scheme = MaterialTheme.colorScheme
     val template = LocalThemeConfig.current.emptyStateTemplate
-    val scrollState = rememberScrollState()
     Column(
         modifier
             .fillMaxWidth()
-            // 横屏高度矮、文案长时整块可滚，按钮不会被裁到屏外够不着；
-            // 预览小档不滚（设置页里嵌套滚动会抢手势）
-            .then(if (preview) Modifier else Modifier.verticalScroll(scrollState))
+            // 不能加 verticalScroll：收藏/历史等空状态嵌在 Lazy 列表 item 里，
+            // 无限高约束下滚动组件直接闪退；长文案靠下面 maxLines 截断兜底
             .padding(
                 horizontal = if (preview) 12.dp else if (compact) 20.dp else 36.dp,
                 vertical = if (preview) 0.dp else 16.dp,
