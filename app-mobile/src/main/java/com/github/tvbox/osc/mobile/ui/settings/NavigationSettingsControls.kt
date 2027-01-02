@@ -102,7 +102,7 @@ internal fun NavRange(
                 colors = IconButtonDefaults.iconButtonColors(
                     contentColor = scheme.onSurfaceVariant.copy(alpha = .65f),
                     disabledContentColor = scheme.onSurfaceVariant.copy(alpha = .22f),
-                ), modifier = Modifier.size(36.dp)) {
+                ), modifier = Modifier.size(40.dp)) {
                 Icon(Icons.Rounded.RestartAlt, contentDescription = "恢复默认：" + title, modifier = Modifier.size(AppIcon.Sm))
             }
         }

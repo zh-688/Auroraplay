@@ -295,8 +295,10 @@ object WallpaperLibraryApi {
             url.startsWith("//") -> url = "https:$url"
             url.startsWith("http://") -> url = "https://${url.substring(7)}"
         }
+        // 相对路径/无主机名的地址加载不了，过滤掉免得卡片先占位再失败消失
+        if (!url.startsWith("https://")) return ""
         val host = runCatching { Uri.parse(url).host }.getOrNull() ?: ""
-        if (deadHosts.any { host.contains(it) }) return ""
+        if (host.isEmpty() || deadHosts.any { host.contains(it) }) return ""
         return url
     }
 
@@ -306,7 +308,9 @@ object WallpaperLibraryApi {
         for (key in keys) {
             val v = obj.get(key)
             if (v != null && v.isJsonPrimitive && v.asString.trim().isNotEmpty()) {
-                return normalizeUrl(v.asString)
+                // 大图字段是死域名时继续试后面的字段，别整项放弃
+                val normalized = normalizeUrl(v.asString)
+                if (normalized.isNotEmpty()) return normalized
             }
         }
         return null

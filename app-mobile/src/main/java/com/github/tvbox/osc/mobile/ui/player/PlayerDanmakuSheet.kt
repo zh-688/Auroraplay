@@ -2,14 +2,8 @@ package com.github.tvbox.osc.mobile.ui.player
 
 import com.github.tvbox.osc.mobile.ui.theme.AppRadius
 
-import com.github.tvbox.osc.mobile.ui.AppToast
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.ExperimentalFoundationApi
-import com.github.tvbox.osc.mobile.ui.anim.AppMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -17,27 +11,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCircleOutline
-import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,11 +35,8 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,19 +49,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
-import com.github.tvbox.osc.mobile.data.Episode
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import com.github.tvbox.osc.mobile.data.PlaySource
 import com.github.tvbox.osc.mobile.ui.danmaku.DanmakuEffectsSettings
-import com.github.tvbox.osc.player.TrackInfoBean
 import com.github.tvbox.osc.util.DanmuHelper
-import com.github.tvbox.osc.util.PlayerHelper
-import com.github.tvbox.osc.player.MyVideoView
 
 /** 弹幕设置：开关 + 带重置的滑条，拖动实时预览、松手持久化 */
 @Composable
@@ -234,6 +212,7 @@ internal fun DanmakuDelayContent(session: PlayerSession, onDismiss: () -> Unit) 
             ).forEach { (label, offset) ->
                 Box(
                     Modifier
+                        .heightIn(min = 40.dp)
                         .clip(RoundedCornerShape(AppRadius.Pill))
                         .background(scheme.secondaryContainer)
                         .clickable {
@@ -289,10 +268,10 @@ private fun DelayAdjustCard(
             }
             Text(valueLabel, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(8.dp))
-            IconButton(onClick = onMinus, modifier = Modifier.size(32.dp)) {
+            IconButton(onClick = onMinus, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.Rounded.RemoveCircleOutline, contentDescription = "减少", modifier = Modifier.size(22.dp))
             }
-            IconButton(onClick = onPlus, modifier = Modifier.size(32.dp)) {
+            IconButton(onClick = onPlus, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.Rounded.AddCircleOutline, contentDescription = "增加", modifier = Modifier.size(22.dp))
             }
         }
@@ -300,7 +279,8 @@ private fun DelayAdjustCard(
             value = text,
             onValueChange = { value ->
                 text = value
-                onInput(value)
+                // 清空输入框只是准备重打，不把时延当场归零
+                if (value.isNotBlank()) onInput(value)
             },
             singleLine = true,
             placeholder = { Text(if (title == "分钟") "输入分钟数" else "输入秒数，可带小数", fontSize = 13.sp) },

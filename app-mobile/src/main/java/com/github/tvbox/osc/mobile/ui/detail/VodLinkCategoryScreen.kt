@@ -23,9 +23,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -87,14 +87,14 @@ fun VodLinkCategoryScreen(
             ) {
                 IconButton(onClick = onBack) {
                     Icon(
-                        Icons.Rounded.ArrowBack,
+                        Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "返回",
                         tint = scheme.onSurface,
                         modifier = Modifier.size(AppIcon.Md),
                     )
                 }
                 Text(
-                    text = state.title,
+                    text = state.title.ifBlank { "分类内容" },
                     modifier = Modifier.weight(1f),
                     fontSize = AppType.Headline,
                     fontWeight = FontWeight.SemiBold,
@@ -105,16 +105,19 @@ fun VodLinkCategoryScreen(
             }
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(modifier = Modifier.size(28.dp), color = scheme.primary)
+                    com.github.tvbox.osc.mobile.ui.AppLoading()
                 }
 
                 state.message.isNotEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    // VM 用同一 message 字段带「空分类」与「加载失败」两种结果：
+                    // 空分类不是错误，不套红色错误态（文案与 VodLinkCategoryViewModel 对齐）
+                    val emptyCategory = state.message == "这个分类还没有内容"
                     com.github.tvbox.osc.mobile.ui.EmptyState(
-                        icon = Icons.Rounded.ErrorOutline,
-                        title = "加载失败",
-                        message = state.message,
-                        error = true,
-                        primaryActionLabel = "重试",
+                        icon = if (emptyCategory) Icons.Rounded.SearchOff else Icons.Rounded.ErrorOutline,
+                        title = if (emptyCategory) state.message else "加载失败",
+                        message = if (emptyCategory) null else state.message,
+                        error = !emptyCategory,
+                        primaryActionLabel = if (emptyCategory) "重新加载" else "重试",
                         onPrimaryAction = onRetry,
                     )
                 }
@@ -132,7 +135,6 @@ private fun LinkCategoryGrid(
     onOpenItem: (VodItem) -> Unit,
     onItemLongPress: (VodItem) -> Unit = {},
 ) {
-    val scheme = MaterialTheme.colorScheme
     val gridState = rememberLazyGridState()
     val currentOnLoadMore by rememberUpdatedState(onLoadMore)
     val itemCount by rememberUpdatedState(state.items.size)
@@ -164,7 +166,7 @@ private fun LinkCategoryGrid(
                     Modifier.fillMaxWidth().padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = scheme.primary)
+                    com.github.tvbox.osc.mobile.ui.AppLoading(inline = true)
                 }
             }
         }

@@ -68,7 +68,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -171,7 +170,15 @@ fun LogSettingScreen(onBack: () -> Unit) {
         val text = detailText ?: return
         scope.launch {
             clipboard.setPlainText(text)
-            AppToast.show(context, "已复制到剪贴板")
+            // 详情只读了末尾一段预览，复制的也是这段，别让用户以为复制了整份文件
+            AppToast.show(
+                context,
+                if (text.startsWith("……（前面内容已省略）……")) {
+                    "已复制当前预览（文件较长，前面部分已省略；整份请用分享）"
+                } else {
+                    "已复制到剪贴板"
+                },
+            )
         }
     }
 
@@ -179,14 +186,28 @@ fun LogSettingScreen(onBack: () -> Unit) {
         val file = selected ?: return
         DiagnosticLogger.delete(file)
         selected = null
-        scope.launch { delay(150); refresh() }
+        scope.launch {
+            delay(300)
+            refresh()
+            AppToast.show(
+                context,
+                if (allFiles.any { it.file == file.file }) "删除失败，请重试" else "已删除这份日志",
+            )
+        }
     }
 
     fun exportAll() {
         if (exporting) return
         exporting = true
         scope.launch {
-            val zip = withContext(Dispatchers.IO) { DiagnosticLogger.exportZip(context) }
+            val zip = runCatching {
+                withContext(Dispatchers.IO) { DiagnosticLogger.exportZip(context) }
+            }.getOrElse { error ->
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                exporting = false
+                AppToast.show(context, "导出日志失败，请重试")
+                return@launch
+            }
             exporting = false
             if (zip == null) {
                 AppToast.show(context, "没有可导出的日志")
@@ -244,7 +265,7 @@ fun LogSettingScreen(onBack: () -> Unit) {
                 SettingsEmpty(
                     icon = Icons.Rounded.Dns,
                     title = "选择左侧的一条记录",
-                    detail = "点击崩溃日志或运行日志条目，即可在这里查看完整内容、按关键词筛选，或分享给开发者排查。",
+                    detail = "点击崩溃日志或运行日志条目，即可在这里查看内容、按关键词筛选，或分享给开发者排查。文件较长时只显示末尾一段，整份请用分享。",
                 )
             } else {
                 LogDetailContent(selected!!, detailText, query) { query = it }
@@ -288,7 +309,14 @@ fun LogSettingScreen(onBack: () -> Unit) {
                     confirmClearAll = false
                     selected = null
                     DiagnosticLogger.clearAll()
-                    scope.launch { delay(150); refresh() }
+                    scope.launch {
+                        delay(300)
+                        refresh()
+                        AppToast.show(
+                            context,
+                            if (allFiles.isEmpty()) "已清空全部日志" else "还有日志没删掉，请重试",
+                        )
+                    }
                 }) { Text("清空", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmClearAll = false }) { Text("取消") } },
@@ -419,7 +447,11 @@ private fun LogListPane(
                 icon = Icons.Rounded.Terminal,
                 iconColor = SettingsTint.Indigo,
                 title = "记录详细运行日志",
-                subtitle = if (verbose) "正在记录" else "未开启",
+                subtitle = when {
+                    !verbose -> "未开启"
+                    categoryMask == 0 -> "总开关已开，还没开分类（错误仍会记录）"
+                    else -> "正在记录（已开 ${Integer.bitCount(categoryMask)} 类）"
+                },
                 checked = verbose,
                 divider = true,
                 onCheckedChange = onVerboseChange,
@@ -446,7 +478,7 @@ private fun LogListPane(
             runtimeFiles.forEachIndexed { index, file ->
                 SelectableLogRow(
                     title = "运行日志",
-                    subtitle = "最近写入 ${RowTimeFormat.format(Date(file.lastModified))}",
+                    subtitle = "${file.name} · 最近写入 ${RowTimeFormat.format(Date(file.lastModified))}",
                     value = formatBytes(file.size),
                     icon = Icons.Rounded.Terminal,
                     iconColor = SettingsTint.Indigo,
@@ -641,7 +673,14 @@ private fun LogDetailContent(
                     placeholder = "按关键词筛选，例如接口域名或源名称",
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     trailingIcon = if (query.isNotEmpty()) {
-                        { Icon(Icons.Rounded.Close, contentDescription = "清除筛选", modifier = Modifier.clickable { onQueryChange("") }) }
+                        {
+                            androidx.compose.material3.IconButton(
+                                onClick = { onQueryChange("") },
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(Icons.Rounded.Close, contentDescription = "清除筛选")
+                            }
+                        }
                     } else null,
                 )
                 if (query.isNotEmpty()) {
@@ -659,9 +698,8 @@ private fun LogDetailContent(
                 } else {
                     val entries = remember(filtered) { filtered.map(::parseRuntimeEntry) }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        entries.forEach { entry ->
-                            key(entry.raw) { RuntimeEntryRow(entry, query) }
-                        }
+                        // 不用 raw 做 key：同一毫秒的相同日志行会重复，key 撞了直接闪退
+                        entries.forEach { entry -> RuntimeEntryRow(entry, query) }
                     }
                 }
             }
@@ -844,7 +882,8 @@ private fun RuntimeEntryRow(entry: RuntimeEntry, query: String) {
                 modifier = Modifier
                     .clip(RoundedCornerShape(AppRadius.Sm))
                     .clickable { expanded = !expanded }
-                    .padding(vertical = 2.dp),
+                    .heightIn(min = 40.dp)
+                    .padding(horizontal = 4.dp, vertical = 10.dp),
             )
         }
         if (expanded && pretty != null) {

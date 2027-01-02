@@ -19,6 +19,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -303,6 +304,13 @@ fun rememberBackupActions(): BackupActions {
                             restoreSelection + category
                         }
                     }
+                    if (restoreSelection.isEmpty()) {
+                        SettingsFormHint(
+                            "至少勾选一类才能恢复。",
+                            icon = Icons.Rounded.ErrorOutline,
+                            tags = listOf("还没选"),
+                        )
+                    }
                     SettingsFormHint(
                         "勾选的分类会被备份里的内容整体替换（备份里没有的也会清掉），没勾选的保持不动，且无法撤销。恢复完成后会自动重启应用。",
                         icon = Icons.Rounded.ErrorOutline,
@@ -335,7 +343,7 @@ fun rememberBackupActions(): BackupActions {
                 }
                 is BackupUiState.Saved -> Text(
                     "已保存：${current.summary.categories.joinToString("、") { it.label }}。" +
-                        "以后可以在“本地恢复”里选择这份文件重新导入。",
+                        "以后可以在“从备份恢复”里选择这份文件重新导入。",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = AppType.BodySmall,
                     lineHeight = 19.sp,
@@ -494,9 +502,11 @@ private fun BackupCategoryPicker(
                         color = scheme.onSurfaceVariant,
                     )
                 }
-                if (checked) {
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+                    if (checked) {
+                        Icon(Icons.Rounded.Check, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }
@@ -528,14 +538,18 @@ internal fun BackupSummaryCard(summary: BackupSummary) {
             lineHeight = 16.sp,
             color = scheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            if (BackupCategory.LIBRARY in summary.categories) {
-                BackupSummaryStat("${summary.collections}", "收藏")
-                BackupSummaryStat("${summary.records}", "播放历史")
+        val hasStats = BackupCategory.LIBRARY in summary.categories ||
+            summary.preferences > 0 || summary.files > 0
+        if (hasStats) {
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                if (BackupCategory.LIBRARY in summary.categories) {
+                    BackupSummaryStat("${summary.collections}", "收藏")
+                    BackupSummaryStat("${summary.records}", "播放历史")
+                }
+                if (summary.preferences > 0) BackupSummaryStat("${summary.preferences}", "设置项")
+                if (summary.files > 0) BackupSummaryStat("${summary.files}", "配套文件")
             }
-            if (summary.preferences > 0) BackupSummaryStat("${summary.preferences}", "设置项")
-            if (summary.files > 0) BackupSummaryStat("${summary.files}", "配套文件")
         }
     }
 }

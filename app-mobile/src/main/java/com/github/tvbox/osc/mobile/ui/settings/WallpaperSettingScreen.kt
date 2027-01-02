@@ -16,7 +16,6 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,7 +61,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +75,9 @@ import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore
 import com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperType
 import java.io.File
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import com.github.tvbox.osc.mobile.ui.wallpaper.DialogGlassOverlay
 
 /** 壁纸设置的二级页：枢纽页只放开关与分组入口，细项都在各自页面里（同播放设置） */
@@ -117,7 +118,7 @@ fun WallpaperSettingScreen(
         section = WallpaperSection.Hub
     }
 
-    SettingsResetConfirm(showReset, "恢复默认壁纸", "会关闭壁纸并清掉本地/网络壁纸路径，恢复默认设置。", { showReset = false }) {
+    SettingsResetConfirm(showReset, "恢复默认壁纸", "会关闭壁纸并清掉本地/网络壁纸路径，恢复默认设置；历史壁纸和沉浸式详情保留。", { showReset = false }) {
         WallpaperStore.resetToDefault(); AppToast.show(context, "已恢复壁纸默认")
     }
     SettingsSectionTransition(section, WallpaperSection.Hub) { currentSection ->
@@ -169,8 +170,8 @@ fun WallpaperSettingScreen(
                     title = "效果与文字",
                     icon = Icons.Rounded.BlurOn,
                     iconColor = SettingsTint.Purple,
-                    subtitle = "不透明度${(state.opacity * 100).toInt()}% · 模糊${state.blur.toInt()} · " +
-                        "遮罩${(state.darkOverlay * 100).toInt()}% · " +
+                    subtitle = "不透明度${(state.opacity * 100).roundToInt()}% · 模糊${state.blur.toInt()} · " +
+                        "遮罩${(state.darkOverlay * 100).roundToInt()}% · " +
                         (if (state.textMode == 0) "浅色文字" else "深色文字"),
                     onClick = { section = WallpaperSection.Effect },
                     divider = false,
@@ -218,8 +219,8 @@ fun WallpaperSettingScreen(
                 if (state.localPath.isNotEmpty()) {
                     CurrentImageRow(
                         model = File(state.localPath).takeIf { it.exists() },
-                        title = state.localPath.substringAfterLast('/'),
-                        subtitle = "本地文件",
+                        title = "当前本地壁纸",
+                        subtitle = state.localPath.substringAfterLast('/'),
                         onClear = { WallpaperStore.resetLocalPath() },
                     )
                 }
@@ -339,12 +340,10 @@ fun WallpaperSettingScreen(
                                             1f to preset.colors[2],
                                         ),
                                     )
-                                    .then(
-                                        if (selected) {
-                                            Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(AppRadius.Md))
-                                        } else {
-                                            Modifier
-                                        },
+                                    .border(
+                                        if (selected) 2.dp else 1.dp,
+                                        if (selected) MaterialTheme.colorScheme.primary else settingsBorder(),
+                                        RoundedCornerShape(AppRadius.Md),
                                     )
                                     .clickable {
                                         WallpaperStore.setGradientColors(preset.colors)
@@ -417,7 +416,7 @@ fun WallpaperSettingScreen(
             SettingsBlock {
                 SettingsSlider(
                     title = "壁纸不透明度",
-                    valueLabel = "${(state.opacity * 100).toInt()}%",
+                    valueLabel = "${(state.opacity * 100).roundToInt()}%",
                     value = state.opacity,
                     range = 0.1f..1.0f,
                     steps = 8,
@@ -435,7 +434,7 @@ fun WallpaperSettingScreen(
                 )
                 SettingsSlider(
                     title = "深色遮罩",
-                    valueLabel = "${(state.darkOverlay * 100).toInt()}%",
+                    valueLabel = "${(state.darkOverlay * 100).roundToInt()}%",
                     value = state.darkOverlay,
                     range = 0f..0.8f,
                     steps = 7,
@@ -529,6 +528,7 @@ private fun isCurrentWallpaper(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HistoryThumb(
     item: WallpaperHistoryItem,
@@ -542,18 +542,12 @@ private fun HistoryThumb(
             .width(70.dp)
             .height(100.dp)
             .clip(RoundedCornerShape(AppRadius.Sm))
-            .then(
-                if (isCurrent) {
-                    Modifier
-                        .border(3.dp, scheme.primary, RoundedCornerShape(AppRadius.Sm))
-                } else Modifier,
+            .border(
+                if (isCurrent) 2.dp else 1.dp,
+                if (isCurrent) scheme.primary else scheme.outlineVariant,
+                RoundedCornerShape(AppRadius.Sm),
             )
-            .pointerInput(item.id) {
-                detectTapGestures(
-                    onTap = { onTap() },
-                    onLongPress = { onLongPress() },
-                )
-            },
+            .combinedClickable(onClick = onTap, onLongClick = onLongPress),
     ) {
         when (item.typeName) {
             WallpaperType.GRADIENT -> Box(

@@ -485,6 +485,9 @@ object WallpaperStore {
      * 路径数据键清掉，历史保留；状态从删后的存储重读。
      */
     fun resetToDefault() {
+        // 在飞的网络壁纸下载先作废，免得恢复完它又把缓存路径写回来
+        downloadSeq.incrementAndGet()
+        activeDownloadCall?.cancel()
         Prefs.resetGroups(Setting.Group.WALLPAPER)
         Prefs.put(KEY_LOCAL_PATH, "")
         Prefs.put(KEY_NETWORK_URL, "")
@@ -560,12 +563,16 @@ fun WallpaperState.gradientBrush(size: Size): Brush {
         GradientDirection.TOP_LEFT_TO_BOTTOM_RIGHT -> Offset.Zero to Offset(size.width, size.height)
         GradientDirection.TOP_RIGHT_TO_BOTTOM_LEFT -> Offset(size.width, 0f) to Offset(0f, size.height)
     }
+    // 颜色有几个就均匀铺几个停靠点，不只取首/次/尾把中间色丢掉
+    val stops = if (gradientColors.isEmpty()) {
+        arrayOf(0f to Color.Gray, 1f to Color.Gray)
+    } else {
+        gradientColors.mapIndexed { index, color ->
+            (if (gradientColors.size == 1) 0f else index.toFloat() / (gradientColors.size - 1)) to color
+        }.toTypedArray()
+    }
     return Brush.linearGradient(
-        0f to gradientColors.getOrElse(0) { Color.Gray },
-        (if (gradientColors.size > 1) 0.5f else 1f) to gradientColors.getOrElse(1) {
-            gradientColors.first()
-        },
-        1f to gradientColors.last(),
+        colorStops = stops,
         start = start,
         end = end,
     )

@@ -419,7 +419,7 @@ fun ApiConfigScreen(
                             Box(
                                 Modifier
                                     .size(width = 44.dp, height = 48.dp)
-                                    .pointerInput(line.raw) {
+                                    .pointerInput(line.raw, index, lines.size) {
                                         detectDragGestures(
                                             onDragStart = {
                                                 draggingIndex = index
@@ -503,7 +503,7 @@ fun ApiConfigScreen(
                         when {
                             ok -> "已添加自定义站源"
                             !LocalConfig.hasStoragePermission() -> "未开启所有文件访问权限，未添加站源"
-                            else -> "自定义站源参数无效或已存在"
+                            else -> "添加失败，key 可能与本地脚本站源重复"
                         },
                     )
                 }
@@ -1034,6 +1034,7 @@ private fun CustomSourcesManagerPage(
                     com.github.tvbox.osc.mobile.ui.EmptyState(
                         icon = Icons.Outlined.Api,
                         title = "暂无已添加的自定义站源",
+                        message = "在接口配置页右上角可添加自定义站源，或批量导入 $ScriptExtLabel 脚本；把脚本放进上方目录后点右上角刷新也会出现在这里。",
                         compact = true,
                         modifier = Modifier.padding(vertical = 24.dp),
                     )
@@ -1165,8 +1166,8 @@ private fun CustomSourcesManagerPage(
                 },
                 confirmButton = {
                     TextButton(onClick = {
+                        deleting = null
                         onDelete(record) { ok ->
-                            deleting = null
                             if (ok) {
                                 records = LocalScriptSourceStore.records()
                                 AppToast.show(context, "已删除自定义站源")
@@ -1355,7 +1356,9 @@ private fun CustomSourceEditDialog(
         onDismiss = onDismiss,
         onConfirm = {
             if (name.isBlank() || key.isBlank() || (isHttp && api.isBlank())) {
-                AppToast.show(context, "名称、key 和接口地址不能为空")
+                AppToast.show(context, if (isHttp) "名称、key 和接口地址不能为空" else "名称和 key 不能为空")
+            } else if (isHttp && !api.trim().startsWith("http://", true) && !api.trim().startsWith("https://", true)) {
+                AppToast.show(context, "接口地址要以 http:// 或 https:// 开头")
             } else {
                 onConfirm(
                     record.copy(
@@ -1475,6 +1478,8 @@ private fun CustomHttpSourceDialog(
         onConfirm = {
             if (name.isBlank() || key.isBlank() || url.isBlank()) {
                 AppToast.show(context, "请填写名称、key 和接口地址")
+            } else if (!url.trim().startsWith("http://", true) && !url.trim().startsWith("https://", true)) {
+                AppToast.show(context, "接口地址要以 http:// 或 https:// 开头")
             } else {
                 onConfirm(
                     name.trim(),

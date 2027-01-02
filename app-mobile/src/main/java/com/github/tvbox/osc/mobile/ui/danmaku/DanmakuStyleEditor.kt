@@ -468,7 +468,6 @@ fun DanmakuStyleEditor(state: DanmakuStyleState, modifier: Modifier = Modifier, 
 
     Column(modifier.fillMaxWidth()) {
         DanmakuStylePreview(state)
-        Spacer(Modifier.height(14.dp))
 
         EditorTitle("配色")
         DanmakuColorModeRow(state)
@@ -484,8 +483,8 @@ fun DanmakuStyleEditor(state: DanmakuStyleState, modifier: Modifier = Modifier, 
         EditorTitle("随机色池", hint = "点击修改，长按删除")
         FlowRow(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             state.colors.forEachIndexed { index, argb ->
                 PoolSwatch(
@@ -512,8 +511,8 @@ fun DanmakuStyleEditor(state: DanmakuStyleState, modifier: Modifier = Modifier, 
         EditorTitle("渐变色池", hint = "点击编辑，长按删除；每条弹幕从池中取一组")
         FlowRow(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             state.gradients.forEachIndexed { index, stops ->
                 GradientChip(
@@ -528,14 +527,21 @@ fun DanmakuStyleEditor(state: DanmakuStyleState, modifier: Modifier = Modifier, 
             if (state.gradients.size < MAX_GRADIENTS) {
                 Box(
                     Modifier
-                        .width(64.dp)
-                        .height(28.dp)
-                        .clip(RoundedCornerShape(AppRadius.Sm))
-                        .border(1.dp, scheme.outlineVariant, RoundedCornerShape(AppRadius.Sm))
+                        .width(72.dp)
+                        .height(40.dp)
                         .clickable { editGradientIndex = -1 },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Add, "添加渐变", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    Box(
+                        Modifier
+                            .width(64.dp)
+                            .height(28.dp)
+                            .clip(RoundedCornerShape(AppRadius.Sm))
+                            .border(1.dp, scheme.outlineVariant, RoundedCornerShape(AppRadius.Sm)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.Add, "添加渐变", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }
@@ -839,14 +845,21 @@ private fun SmallChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PoolSwatch(brush: Brush, onClick: () -> Unit, onLongClick: () -> Unit) {
+    // 触控区 40dp、视觉仍 32dp 居中；FlowRow 间距归零后视觉间隙还是原来的 8dp
     Box(
         Modifier
-            .size(32.dp)
-            .clip(CircleShape)
-            .background(brush)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .size(40.dp)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(brush)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+        )
+    }
 }
 
 @Composable
@@ -854,28 +867,42 @@ private fun AddSwatch(onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(
         Modifier
-            .size(32.dp)
-            .clip(CircleShape)
-            .border(1.dp, scheme.outlineVariant, CircleShape)
+            .size(40.dp)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.Add, "添加颜色", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        Box(
+            Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .border(1.dp, scheme.outlineVariant, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Add, "添加颜色", tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GradientChip(stops: List<Int>, onClick: () -> Unit, onLongClick: () -> Unit) {
+    // 触控区 72x40dp、视觉仍 64x28 居中，横向视觉间隙与原来一致
     Box(
         Modifier
-            .width(64.dp)
-            .height(28.dp)
-            .clip(RoundedCornerShape(AppRadius.Sm))
-            .background(Brush.horizontalGradient(stops.map { Color(it) }))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(AppRadius.Sm))
+            .width(72.dp)
+            .height(40.dp)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .width(64.dp)
+                .height(28.dp)
+                .clip(RoundedCornerShape(AppRadius.Sm))
+                .background(Brush.horizontalGradient(stops.map { Color(it) }))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(AppRadius.Sm)),
+        )
+    }
 }
 
 @Composable

@@ -173,8 +173,14 @@ fun CacheManageScreen(onBack: () -> Unit, onSpiderCleared: () -> Unit) {
     var pickerOpen by remember { mutableStateOf(false) }
 
     suspend fun rescan() {
-        report = CacheCenter.scan(context)
-        stats = withContext(Dispatchers.IO) { CacheStats.snapshot() }
+        try {
+            report = CacheCenter.scan(context)
+            stats = withContext(Dispatchers.IO) { CacheStats.snapshot() }
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            AppToast.show(context, "扫描缓存失败，点右上角可重试")
+        }
     }
     LaunchedEffect(Unit) { rescan() }
 
@@ -182,14 +188,25 @@ fun CacheManageScreen(onBack: () -> Unit, onSpiderCleared: () -> Unit) {
         if (busy != null) return
         busy = label
         scope.launch {
-            val (freed, reload) = runCatching { block() }.getOrDefault(0L to false)
-            withContext(Dispatchers.IO) {
-                CachePrefs.lastCleanAt = System.currentTimeMillis()
-                CachePrefs.lastCleanBytes = freed
+            val result = runCatching { block() }
+            val (freed, reload) = result.getOrDefault(0L to false)
+            // 失败别报「已经很干净了」，也别覆盖上次清理记录；没释放出空间同样不记。
+            if (result.isSuccess && freed > 0) {
+                withContext(Dispatchers.IO) {
+                    CachePrefs.lastCleanAt = System.currentTimeMillis()
+                    CachePrefs.lastCleanBytes = freed
+                }
             }
             rescan()
             busy = null
-            AppToast.show(context, if (freed > 0) "已释放 ${formatBytes(freed)}" else "已经很干净了")
+            AppToast.show(
+                context,
+                when {
+                    result.isFailure -> "清理失败，请重试"
+                    freed > 0 -> "已释放 ${formatBytes(freed)}"
+                    else -> "已经很干净了"
+                },
+            )
             if (reload) onSpiderCleared()
         }
     }
@@ -876,11 +893,13 @@ private fun ReclaimCallout(report: CacheReport?) {
 private fun HeroActions(report: CacheReport?, busy: String?, onSmart: () -> Unit, onCustom: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val accent = settingsAccent()
-    val enabled = report != null && busy == null
+    val smartEnabled = report != null && busy == null && report.reclaimable > 0
+    val customEnabled = report != null && busy == null &&
+        report.categories.any { !it.kind.protected && it.bytes > 0 }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             onClick = onSmart,
-            enabled = enabled,
+            enabled = smartEnabled,
             shape = RoundedCornerShape(AppRadius.Md),
             contentPadding = PaddingValues(horizontal = 12.dp),
             modifier = Modifier.weight(1.3f).height(48.dp),
@@ -895,7 +914,7 @@ private fun HeroActions(report: CacheReport?, busy: String?, onSmart: () -> Unit
         }
         OutlinedButton(
             onClick = onCustom,
-            enabled = enabled,
+            enabled = customEnabled,
             shape = RoundedCornerShape(AppRadius.Md),
             contentPadding = PaddingValues(horizontal = 12.dp),
             border = BorderStroke(1.dp, scheme.outlineVariant),
@@ -1289,17 +1308,28 @@ private fun HomeSnapshotPanel(ui: CacheUi) {
         )
         SettingsBlock(
             title = "多久换新",
-            hint = if (quietMin == 0) {
-                "每次进首页都后台下好存着，下拉刷新或切换才显示；超过${keepLabel(keepHours)}自动悄悄换成最新。"
-            } else {
-                "${quietLabel(quietMin)}内不联网；${quietLabel(quietMin)}到${keepLabel(keepHours)}后台下好存着，" +
-                    "下拉刷新或切换才显示；超过${keepLabel(keepHours)}自动悄悄换成最新。"
+            // 不联网时长设得比自动换新还长时，实际按更严的自动换新算（HomeSnapshotPolicy
+            // 取两者较小值），说明和下面三格都按实际走法写，不出现「24 小时到 1 小时」。
+            hint = when {
+                quietMin == 0 ->
+                    "每次进首页都后台下好存着，下拉刷新或切换才显示；超过${keepLabel(keepHours)}自动悄悄换成最新。"
+                quietMin >= keepHours * 60 ->
+                    "${keepLabel(keepHours)}内不联网，超过自动悄悄换成最新。" +
+                        "（不联网时长比自动换新还长，实际按自动换新算）"
+                else ->
+                    "${quietLabel(quietMin)}内不联网；${quietLabel(quietMin)}到${keepLabel(keepHours)}后台下好存着，" +
+                        "下拉刷新或切换才显示；超过${keepLabel(keepHours)}自动悄悄换成最新。"
             },
             divider = true,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (quietMin == 0) {
                     FreshnessChip("每次进首页", "后台存好 · 下拉看", Modifier.weight(1f))
+                } else if (quietMin >= keepHours * 60) {
+                    FreshnessChip("${keepLabel(keepHours)}内", "直接看 · 零流量", Modifier.weight(1f))
                 } else {
                     FreshnessChip("${quietLabel(quietMin)}内", "直接看 · 零流量", Modifier.weight(1f))
                     FreshnessChip("${quietLabel(quietMin)}到${keepLabel(keepHours)}", "后台存好 · 下拉看", Modifier.weight(1f))
@@ -1462,6 +1492,7 @@ private fun FreshnessChip(title: String, caption: String, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier
+            .fillMaxHeight()
             .clip(RoundedCornerShape(AppRadius.Md))
             .background(scheme.onSurface.copy(alpha = 0.04f))
             .padding(horizontal = 10.dp, vertical = 10.dp),
@@ -1617,6 +1648,11 @@ private fun splitBytes(bytes: Long): Pair<String, String> {
         value /= 1024
         index++
     }
+    // 1023.6 KB 四舍五入会显示成 1024 KB，进一位显示 1.00 MB
+    if (value >= 1023.5 && index < units.lastIndex) {
+        value /= 1024
+        index++
+    }
     val text = when {
         value >= 100 -> String.format(Locale.US, "%.0f", value)
         value >= 10 -> String.format(Locale.US, "%.1f", value)
@@ -1629,6 +1665,7 @@ private fun percent(part: Long, total: Long): String {
     if (total <= 0) return "0%"
     val p = part * 100.0 / total
     return when {
+        p <= 0.0 -> "0%"
         p >= 10 -> String.format(Locale.US, "%.0f%%", p)
         p >= 0.1 -> String.format(Locale.US, "%.1f%%", p)
         else -> "<0.1%"

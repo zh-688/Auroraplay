@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.github.tvbox.osc.mobile.ui.settings.SettingsSlider
 import com.github.tvbox.osc.mobile.ui.settings.SettingsSwitchRow
 import com.github.tvbox.osc.mobile.ui.theme.AppType
@@ -46,7 +45,11 @@ internal fun DanmakuEffectsSettings(
 
     Column(Modifier.fillMaxWidth()) {
         Text(
-            "每 $step 条普通弹幕挑 1 条带皮肤，弹幕密的时候特效也跟着密。",
+            if (enabled) {
+                "每 $step 条普通弹幕挑 1 条带皮肤，弹幕密的时候特效也跟着密。"
+            } else {
+                "特效已关闭，下面是开启后用的设置，可以先调好。"
+            },
             fontSize = AppType.Caption,
             color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(start = if (inset) 16.dp else 0.dp, top = 4.dp, bottom = 2.dp),

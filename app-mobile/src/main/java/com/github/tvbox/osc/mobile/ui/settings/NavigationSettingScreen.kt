@@ -15,7 +15,6 @@ import com.github.tvbox.osc.mobile.ui.AppToast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -432,7 +431,7 @@ private fun NavigationPreviewCard(
         append(" · ").append(if (dark) "深色" else "浅色")
         append(" · ").append(
             if (classic) items.count { it.available && (it.key == "home" || it.key == "settings") }
-            else items.count { it.available },
+            else items.count { it.available && it.isVisibleIn(config) },
         ).append(" 项")
     }
     Column(
@@ -470,10 +469,11 @@ private fun NavigationPreviewCard(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                PreviewSwitch(if (dark) "深色预览" else "浅色预览", dark) { onDarkChange(!dark) }
-                PreviewSwitch(if (textured) "海报背景" else "纯色背景", textured) { textured = !textured }
-                PreviewSwitch(if (vertical) "侧栏" else "底栏", vertical) { vertical = !vertical }
-                PreviewSwitch(if (before) "修改前" else "修改后", before) { before = !before }
+                // 标签固定写开关名、选中态表示开：标签随状态换名会读成「点它变成这个」
+                PreviewSwitch("深色预览", dark) { onDarkChange(!dark) }
+                PreviewSwitch("海报背景", textured) { textured = !textured }
+                PreviewSwitch("侧栏", vertical) { vertical = !vertical }
+                PreviewSwitch("修改前", before) { before = !before }
             }
             NavigationPreviewCanvas(
                 items = items,
@@ -727,7 +727,8 @@ private fun NavigationSaveDialog(visible: Boolean, onDismiss: () -> Unit, onSave
 @Composable
 private fun NavigationImportDialog(visible: Boolean, initial: String, items: List<NavigationItem>, theme: ThemeConfig, onDismiss: () -> Unit, onImport: (String) -> Boolean) {
     val epoch = rememberOpenEpoch(visible)
-    var text by remember(epoch) { mutableStateOf(initial.takeIf { it.trim().startsWith("{") }.orEmpty().take(100_000)) }
+    // 上限与 NavigationCodec.MAX_CODE_LENGTH 一致，带内联图标的方案不被截断
+    var text by remember(epoch) { mutableStateOf(initial.takeIf { it.trim().startsWith("{") }.orEmpty().take(131_072)) }
     var error by remember(epoch) { mutableStateOf(false) }
     var dark by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf(items.firstOrNull { it.available }?.key ?: "home") }
@@ -737,13 +738,15 @@ private fun NavigationImportDialog(visible: Boolean, initial: String, items: Lis
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                 Text("只替换导航配置。确认前先检查下面的预览；其他主题与我的预设保持不变。", fontSize = AppType.BodySmall, lineHeight = 18.sp)
                 Spacer(Modifier.height(8.dp))
-                SettingsTextField(value = text, onValueChange = { text = it.take(100_000); error = false },
+                SettingsTextField(value = text, onValueChange = { text = it.take(131_072); error = false },
                     label = "粘贴导航方案代码", singleLine = false, minLines = 3, maxLines = 5, isError = error,
                     supporting = if (error) "方案格式无效，请检查复制的内容" else null, modifier = Modifier.fillMaxWidth())
                 if (parsed != null) {
                     Spacer(Modifier.height(12.dp))
                     Text("导入预览", fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
+                    PreviewSwitch("深色预览", dark) { dark = !dark }
+                    Spacer(Modifier.height(8.dp))
                     NavigationPreviewCanvas(
                         items = items,
                         config = if (parsed.enabled) parsed else legacyNavigationConfig(theme.navLabels).copy(gestureBarMode = parsed.gestureBarMode),

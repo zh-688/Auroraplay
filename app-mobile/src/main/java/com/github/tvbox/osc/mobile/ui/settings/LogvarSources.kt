@@ -34,7 +34,7 @@ internal object LogvarSources {
                 val url = normalizeUrl(item.optString("url")) ?: return@mapNotNull null
                 val id = item.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 LogvarSource(id, item.optString("name").ifBlank { "LogVar 接口" }, url)
-            }.distinctBy { it.url }
+            }.distinctBy { it.url }.distinctBy { it.id }
         }.getOrDefault(emptyList())
     }
 

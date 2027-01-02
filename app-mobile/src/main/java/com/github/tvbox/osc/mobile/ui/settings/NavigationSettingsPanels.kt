@@ -101,7 +101,7 @@ internal fun NavigationIconsPanel(c: NavigationConfig) {
     NavSection(
         "图标与文字",
         onReset = { changeNav { it.copy(labels = d.labels, iconStyle = d.iconStyle, iconSizeDp = d.iconSizeDp,
-            labelSizeSp = d.labelSizeSp, labelGapDp = d.labelGapDp, horizontalLabels = false, expandSelected = false, boldSelected = true) } },
+            labelSizeSp = d.labelSizeSp, labelGapDp = d.labelGapDp, horizontalLabels = d.horizontalLabels, expandSelected = d.expandSelected, boldSelected = d.boldSelected) } },
     ) {
         NavChoices("文字显示", NavLabels.entries.map { it to it.label }, c.labels, { v -> changeNav { it.copy(labels = v) } }, divider = true)
         NavChoices("图标风格", NavIconStyle.entries.map { it to it.label }, c.iconStyle, { v -> changeNav { it.copy(iconStyle = v) } }, divider = true)
@@ -148,7 +148,7 @@ internal fun NavigationInteractionPanel(c: NavigationConfig) {
     }
     NavSection(
         "操作习惯",
-        onReset = { changeNav { it.copy(swipeToSwitch = false, hideOnScroll = false, reselectScrollTop = false) } },
+        onReset = { changeNav { it.copy(swipeToSwitch = d.swipeToSwitch, hideOnScroll = d.hideOnScroll, reselectScrollTop = d.reselectScrollTop) } },
     ) {
         SettingsSwitchRow("沿底栏滑动切换", c.swipeToSwitch, { v -> changeNav { it.copy(swipeToSwitch = v) } },
             subtitle = "在导航区域横向滑动到相邻页面")
@@ -176,7 +176,12 @@ internal fun NavigationColorsPanel(c: NavigationConfig, dark: Boolean, currentDa
     NavSection(
         "浅色与深色分开调",
         subtitle = "没有单独指定的颜色继续使用自动配色。改了任意一项就会切到自定义。",
-        onReset = { update { NavColors() } },
+        // 只清这一套颜色，不顺手把配色方式切成自定义
+        onReset = {
+            changeNav {
+                if (dark) it.copy(darkColors = NavColors()) else it.copy(lightColors = NavColors())
+            }
+        },
     ) {
         SettingsBlock(title = if (dark) "深色这套" else "浅色这套", divider = true) {
             NavPaletteStrip(colors, dark)
@@ -239,7 +244,7 @@ private fun NavPaletteStrip(colors: NavColors, dark: Boolean) {
                             Modifier.fillMaxWidth().height(26.dp)
                                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(AppRadius.Sm))
                                 .background(color)
-                                .border(AppStroke, scheme.outlineVariant.copy(alpha = .5f), androidx.compose.foundation.shape.RoundedCornerShape(AppRadius.Sm)),
+                                .border(AppStroke, scheme.outlineVariant.copy(alpha = AppAlpha.Border), androidx.compose.foundation.shape.RoundedCornerShape(AppRadius.Sm)),
                         )
                         Text(label, fontSize = AppType.Caption, color = scheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp), maxLines = 1)
@@ -278,18 +283,18 @@ internal fun NavigationGlassPanel(c: NavigationConfig, dark: Boolean, currentDar
     }
     NavSection("玻璃方案", subtitle = "通透度控制背景透出多少，磨砂程度控制背景细节有多清楚；图标和文字不会跟着变透明。") {
         NavChoices("正在编辑", listOf(false to if (currentDark) "浅色玻璃" else "浅色玻璃 · 当前界面", true to if (currentDark) "深色玻璃 · 当前界面" else "深色玻璃"), dark, onDarkChange, divider = true)
+        // 当前参数与某套预设完全一致时高亮那一套，手动调过就都不亮
+        val glassPresets = listOf(
+            NavGlass(transmission = .9f, frost = .05f, tintStrength = .08f, highlight = .3f),
+            NavGlass(transmission = .78f, frost = .25f, tintStrength = .14f),
+            NavGlass(transmission = .62f, frost = .72f, refraction = .3f, highlight = .22f),
+            NavGlass(transmission = .52f, frost = .38f, refraction = .8f, thickness = .85f, edgeWidth = .72f, edgeLight = .7f),
+            NavGlass(transmission = .35f, frost = .6f, tintStrength = .52f, highlight = .15f, edgeLight = .2f),
+        )
         NavChoices("快速调配", listOf(
             0 to "清透", 1 to "轻磨砂", 2 to "柔和磨砂", 3 to "厚玻璃", 4 to "深染磨砂",
-        ), -1, { index ->
-            updateGlass(true) {
-                when (index) {
-                    0 -> NavGlass(transmission = .9f, frost = .05f, tintStrength = .08f, highlight = .3f)
-                    1 -> NavGlass(transmission = .78f, frost = .25f, tintStrength = .14f)
-                    2 -> NavGlass(transmission = .62f, frost = .72f, refraction = .3f, highlight = .22f)
-                    3 -> NavGlass(transmission = .52f, frost = .38f, refraction = .8f, thickness = .85f, edgeWidth = .72f, edgeLight = .7f)
-                    else -> NavGlass(transmission = .35f, frost = .6f, tintStrength = .52f, highlight = .15f, edgeLight = .2f)
-                }
-            }
+        ), glassPresets.indexOf(g), { index ->
+            updateGlass(true) { glassPresets[index] }
         }, divider = true)
         if (dark) {
             SettingsSwitchRow("深色沿用浅色参数", c.darkGlass == null,

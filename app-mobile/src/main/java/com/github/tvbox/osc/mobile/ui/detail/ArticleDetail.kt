@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Subject
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,6 +63,14 @@ import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 
 /** 图文视频块定位键：源 + 播放地址 */
 fun articleVideoKey(block: DetailArticleBlock): String = "${block.source}|${block.mediaUrl}"
+
+/** 块是否真能画出来：空图/空视频/空文本不占位，未知类型带文字时按正文兜底 */
+private fun DetailArticleBlock.isRenderable(): Boolean = when (type) {
+    "image" -> url.isNotBlank()
+    "video" -> mediaUrl.isNotBlank()
+    "heading", "title", "text" -> text.isNotBlank()
+    else -> text.isNotBlank() || title.isNotBlank()
+}
 
 /**
  * 图文详情页：源返回 vod_content_json 时整页换成
@@ -97,7 +106,8 @@ fun ArticleDetailPage(
                 )
             }
             Text(
-                text = title,
+                // 详情名为空时用图文自带标题，顶栏不留空白
+                text = title.ifBlank { article.title },
                 modifier = Modifier.weight(1f),
                 fontSize = AppType.Headline,
                 fontWeight = FontWeight.SemiBold,
@@ -126,7 +136,17 @@ fun ArticleDetailPage(
                 )
                 Spacer(Modifier.height(16.dp))
             }
-            article.blocks.forEach { block ->
+            val renderable = article.blocks.filter { it.isRenderable() }
+            if (renderable.isEmpty()) {
+                // 块全是空内容/不支持的类型时给空状态，不留一整页空白
+                com.github.tvbox.osc.mobile.ui.EmptyState(
+                    icon = Icons.Rounded.Subject,
+                    title = "暂无图文内容",
+                    message = "源返回的图文内容为空，或暂不支持显示",
+                    compact = true,
+                )
+            }
+            renderable.forEach { block ->
                 ArticleBlockView(
                     block = block,
                     active = block.type == "video" && activeVideoKey == articleVideoKey(block),
@@ -180,6 +200,8 @@ private fun ArticleBlockView(
         }
 
         "video" -> {
+            // 无播放地址不摆点了没反应的黑块
+            if (block.mediaUrl.isBlank()) return
             val label = block.title.ifBlank { "正文视频" }
             Box(
                 Modifier
@@ -236,8 +258,13 @@ private fun ArticleBlockView(
             Text(
                 text = block.text,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-                fontSize = if (block.level == 3) 15.sp else 16.sp,
-                lineHeight = 22.sp,
+                // 层级越深字越小（原 level>=4 又回到 16sp，比三级标题还大）
+                fontSize = when {
+                    (block.level ?: 2) <= 1 -> AppType.Headline
+                    block.level == 2 -> 16.sp
+                    else -> 15.sp
+                },
+                lineHeight = if ((block.level ?: 2) <= 1) 24.sp else 22.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,
             )
@@ -247,6 +274,20 @@ private fun ArticleBlockView(
             if (block.text.isBlank()) return
             VodLinkText(
                 text = block.text,
+                modifier = Modifier.padding(bottom = 12.dp),
+                fontSize = AppType.Body,
+                lineHeight = 24.sp,
+                color = scheme.onSurface,
+                onOpenLink = onOpenLink,
+            )
+        }
+
+        // 未知类型（段落/引用等源自有叫法）带文字就按正文显示，不整块吞掉
+        else -> {
+            val body = block.text.ifBlank { block.title }
+            if (body.isBlank()) return
+            VodLinkText(
+                text = body,
                 modifier = Modifier.padding(bottom = 12.dp),
                 fontSize = AppType.Body,
                 lineHeight = 24.sp,

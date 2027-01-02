@@ -34,6 +34,7 @@ internal fun LogvarSourceManager(onChanged: () -> Unit = {}) {
     var sources by remember { mutableStateOf(LogvarSources.load()) }
     var editing by remember { mutableStateOf<LogvarSource?>(null) }
     var editorOpen by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<LogvarSource?>(null) }
 
     fun save(updated: List<LogvarSource>) {
         LogvarSources.save(updated)
@@ -57,7 +58,7 @@ internal fun LogvarSourceManager(onChanged: () -> Unit = {}) {
                 divider = index != sources.lastIndex,
                 onClick = { editing = source; editorOpen = true },
                 trailing = {
-                    IconButton(onClick = { save(sources.filterNot { it.id == source.id }) }) {
+                    IconButton(onClick = { deleting = source }) {
                         Icon(Icons.Rounded.Delete, contentDescription = "删除 ${source.name}")
                     }
                 },
@@ -76,7 +77,7 @@ internal fun LogvarSourceManager(onChanged: () -> Unit = {}) {
         onDismissRequest = { editorOpen = false },
         title = { Text(if (original == null) "添加 LogVar 地址" else "编辑 LogVar 地址") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column { // 外层 AppAlertDialog 正文已滚动，内层再滚会无限高闪退
                 SettingsTextField(name, { name = it }, placeholder = "名称（选填）")
                 Spacer(Modifier.height(12.dp))
                 SettingsTextField(
@@ -84,7 +85,7 @@ internal fun LogvarSourceManager(onChanged: () -> Unit = {}) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
                 Text("填写服务根地址，保留密钥等路径，不要填写搜索或弹幕请求的完整链接。", modifier = Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                error?.let { Text(it, modifier = Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error) }
             }
         },
         dismissButton = { TextButton(onClick = { editorOpen = false }) { Text("取消") } },
@@ -104,6 +105,23 @@ internal fun LogvarSourceManager(onChanged: () -> Unit = {}) {
             }) { Text("保存") }
         },
     )
+    }
+    deleting?.let { source ->
+        DialogGlassOverlay {
+            AppAlertDialog(
+                visible = true,
+                onDismissRequest = { deleting = null },
+                title = { Text("删除 LogVar 地址") },
+                text = { Text("确定删除「${source.name}」吗？删除后弹幕搜索的「自定义」里不再有这个源。") },
+                dismissButton = { TextButton(onClick = { deleting = null }) { Text("取消") } },
+                confirmButton = {
+                    TextButton(onClick = {
+                        deleting = null
+                        save(sources.filterNot { it.id == source.id })
+                    }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                },
+            )
+        }
     }
 }
 

@@ -84,6 +84,10 @@ fun WallpaperLibraryScreen(
     var loadMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var categoriesLoaded by remember { mutableStateOf(false) }
+    // 请求代次：快速切分类时慢的旧请求不覆盖新分类列表
+    var loadGeneration by remember { mutableIntStateOf(0) }
+    var endReached by remember { mutableStateOf(false) }
+    val gridState = rememberLazyGridState()
 
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
@@ -100,13 +104,14 @@ fun WallpaperLibraryScreen(
     val aspectRatio = if (isLandscape) 0.82f else 0.72f
     val cardRadius = if (isLandscape) 10.dp else 14.dp
 
-    suspend fun fetchPage(pageIndex: Int) {
+    suspend fun fetchPage(pageIndex: Int, generation: Int) {
         val cat = categories.getOrNull(selectedCategoryIndex)
         val result = if (cat != null) {
             WallpaperLibraryApi.getFeedByCategory(cat, pageIndex, 30)
         } else {
             WallpaperLibraryApi.getHomeFeed(pageIndex, 30)
         }
+        if (generation != loadGeneration) return
         if (result.success && result.data != null) {
             var raw: JsonElement = result.data
             if (raw.isJsonPrimitive) {
@@ -114,12 +119,18 @@ fun WallpaperLibraryScreen(
             }
             val list = if (raw.isJsonArray) raw.asJsonArray.toList() else emptyList()
             val usable = list.filter { WallpaperLibraryApi.getDisplayUrlCandidates(it).isNotEmpty() }
+            // 不满一页就是到底了，别在底部反复发空翻页请求
+            endReached = list.size < 30
             if (pageIndex == 0) {
                 items.clear()
                 items.addAll(usable)
                 page = 0
             } else {
-                items.addAll(usable)
+                // 跨页重复图按大图地址去重
+                val seen = items.mapNotNull { WallpaperLibraryApi.extractImageUrl(it) }.toHashSet()
+                items.addAll(usable.filter { item ->
+                    WallpaperLibraryApi.extractImageUrl(item)?.let { seen.add(it) } ?: true
+                })
                 page = pageIndex
             }
             error = null
@@ -133,22 +144,27 @@ fun WallpaperLibraryScreen(
     }
 
     fun loadFirstPage() {
+        val generation = ++loadGeneration
         scope.launch {
             page = 0
             items.clear()
             error = null
+            endReached = false
             loading = true
-            fetchPage(0)
-            loading = false
+            loadMore = false
+            runCatching { gridState.scrollToItem(0) }
+            fetchPage(0, generation)
+            if (generation == loadGeneration) loading = false
         }
     }
 
     fun loadMorePage() {
-        if (loading || loadMore) return
+        if (loading || loadMore || endReached) return
+        val generation = loadGeneration
         scope.launch {
             loadMore = true
-            fetchPage(page + 1)
-            loadMore = false
+            fetchPage(page + 1, generation)
+            if (generation == loadGeneration) loadMore = false
         }
     }
 
@@ -166,8 +182,7 @@ fun WallpaperLibraryScreen(
         loadFirstPage()
     }
 
-    // 滚动距离底部 200px 时提前翻页
-    val gridState = rememberLazyGridState()
+    // 滚动接近底部时提前翻页
     val nearEnd by remember {
         derivedStateOf {
             val info = gridState.layoutInfo
@@ -176,7 +191,7 @@ fun WallpaperLibraryScreen(
         }
     }
     LaunchedEffect(nearEnd) {
-        if (nearEnd && !loading) loadMorePage()
+        if (nearEnd && !loading && !endReached) loadMorePage()
     }
 
     Column(
@@ -229,7 +244,7 @@ fun WallpaperLibraryScreen(
                 com.github.tvbox.osc.mobile.ui.EmptyState(
                     icon = Icons.Outlined.PhotoLibrary,
                     title = "暂无壁纸",
-                    message = "换个分类或关键词试试",
+                    message = "换个分类试试",
                 )
             }
             else -> LazyVerticalGrid(
@@ -254,11 +269,12 @@ fun WallpaperLibraryScreen(
                                 AppToast.show(context, "无法获取图片地址")
                             } else {
                                 val title = WallpaperLibraryApi.itemTitle(item).ifEmpty { "壁纸" }
+                                // 先切类型/启用并出声，下载缓存放后台：不等下载完才生效
+                                WallpaperStore.setType(WallpaperType.NETWORK)
+                                if (!WallpaperStore.state.value.enabled) WallpaperStore.setEnabled(true)
+                                AppToast.show(context, "已设为壁纸")
                                 scope.launch {
                                     WallpaperStore.setNetworkUrl(context, url, title)
-                                    WallpaperStore.setType(WallpaperType.NETWORK)
-                                    if (!WallpaperStore.state.value.enabled) WallpaperStore.setEnabled(true)
-                                    AppToast.show(context, "已设为壁纸")
                                 }
                             }
                         },

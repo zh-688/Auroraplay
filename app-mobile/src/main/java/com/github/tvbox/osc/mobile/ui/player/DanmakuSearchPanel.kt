@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Clear
@@ -359,6 +359,8 @@ internal object DanmakuSearchMemory {
             shellResults = emptyList()
             shellSelected = null
             shellEpisodes = null
+            selectedEpisodeKey = null
+            shellEpisodeKey = null
         }
         if (keyword.isBlank() && defaultKeyword.isNotBlank()) keyword = defaultKeyword
     }
@@ -465,6 +467,8 @@ internal fun DanmakuSearchSheet(
         shellResults = DanmakuSearchMemory.shellResults
         shellSelected = DanmakuSearchMemory.shellSelected
         shellEpisodes = DanmakuSearchMemory.shellEpisodes
+        selectedEpisodeKey = DanmakuSearchMemory.selectedEpisodeKey
+        shellEpisodeKey = DanmakuSearchMemory.shellEpisodeKey
         episodePage = locateEpisodePage(DanmakuSearchMemory.selectedEpisodeKey, DanmakuSearchMemory.episodes)
         shellEpisodePage = locateShellEpisodePage(DanmakuSearchMemory.shellEpisodeKey, DanmakuSearchMemory.shellEpisodes)
     }
@@ -493,7 +497,7 @@ internal fun DanmakuSearchSheet(
 
     LaunchedEffect(apiSources) {
         selectedApiIds.removeAll { id -> apiSources.none { it.id == id } }
-        if (selectedApiIds.isEmpty()) selectedApiIds += apiSources.firstOrNull()?.id.orEmpty()
+        if (selectedApiIds.isEmpty()) apiSources.firstOrNull()?.let { selectedApiIds += it.id }
     }
 
     fun performSearch() {
@@ -537,24 +541,30 @@ internal fun DanmakuSearchSheet(
         searchJob?.cancel()
         searchJob = scope.launch {
             try {
-                val results = coroutineScope {
+                val outcomes = coroutineScope {
                     apis.map { api ->
                         async {
                             try {
-                                DanmakuSearchApi.search(api, word)
+                                DanmakuSearchApi.search(api, word) to null
                             } catch (e: CancellationException) {
                                 throw e
-                            } catch (_: Exception) {
-                                emptyList()
+                            } catch (e: Exception) {
+                                emptyList<DanmakuSearchItem>() to (e.message ?: "搜索失败")
                             }
                         }
-                    }.awaitAll().flatten()
+                    }.awaitAll()
                 }
                 if (generation != searchGeneration) return@launch
+                val results = outcomes.flatMap { it.first }
                 allResults = results
                 availableSources = results.map { it.source }.distinct().sorted()
-                selectedSource = availableSources.firstOrNull().orEmpty()
-                if (results.isEmpty()) customError = "未找到相关结果"
+                // 默认「全部」：多接口结果都摆出来，来源条只作过滤，不先藏一半
+                selectedSource = ""
+                if (results.isEmpty()) {
+                    // 全部接口都报错是失败不是没结果，别报「未找到」误导换词
+                    val failures = outcomes.mapNotNull { it.second }
+                    customError = if (failures.size == apis.size) failures.first() else "未找到相关结果"
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -684,7 +694,7 @@ internal fun DanmakuSearchSheet(
         // Once a show is selected, give its episode list the panel height. The detail's
         // existing Search back button restores these controls without losing their state.
         if (!selectingEpisode) {
-        // 搜索输入行：密集样式（32dp 高、圆角 6、字号 14）
+        // 搜索输入行：输入框与按钮同高 36dp
         Row(
             Modifier
                 .fillMaxWidth()
@@ -694,7 +704,7 @@ internal fun DanmakuSearchSheet(
             Row(
                 Modifier
                     .weight(1f)
-                    .height(34.dp)
+                    .height(36.dp)
                     .clip(RoundedCornerShape(AppRadius.Sm))
                     .background(scheme.surfaceContainerHighest.copy(alpha = 0.55f))
                     .border(1.dp, scheme.outlineVariant.copy(alpha = AppAlpha.BorderStrong), RoundedCornerShape(AppRadius.Sm))
@@ -708,36 +718,51 @@ internal fun DanmakuSearchSheet(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(6.dp))
-                androidx.compose.foundation.text.BasicTextField(
-                    value = keyword,
-                    onValueChange = { keyword = it },
-                    singleLine = true,
-                    textStyle = androidx.compose.ui.text.TextStyle(
-                        fontSize = 14.sp,
-                        color = scheme.onSurface,
-                    ),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.primary),
-                    modifier = Modifier.weight(1f),
-                )
-                if (keyword.isNotEmpty()) {
-                    Icon(
-                        Icons.Rounded.Clear,
-                        contentDescription = "清空",
-                        tint = scheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clickable { keyword = "" },
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (keyword.isEmpty()) {
+                        Text("输入剧名搜索弹幕", fontSize = 14.sp, color = scheme.onSurfaceVariant)
+                    }
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = keyword,
+                        onValueChange = { keyword = it },
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            fontSize = 14.sp,
+                            color = scheme.onSurface,
+                        ),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.primary),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            imeAction = androidx.compose.ui.text.input.ImeAction.Search,
+                        ),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                            onSearch = { performSearch() },
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
                     )
+                }
+                if (keyword.isNotEmpty()) {
+                    Box(
+                        Modifier.size(32.dp).clickable { keyword = "" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Clear,
+                            contentDescription = "清空",
+                            tint = scheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
             Spacer(Modifier.width(6.dp))
+            val searchBusy = if (shellTab) shellSearching else searching
             androidx.compose.material3.Button(
                 onClick = { performSearch() },
-                enabled = keyword.isNotBlank() && !searching,
+                enabled = keyword.isNotBlank() && !searchBusy,
                 contentPadding = PaddingValues(horizontal = 12.dp),
-                modifier = Modifier.height(32.dp),
+                modifier = Modifier.height(36.dp),
             ) {
-                if (searching) {
+                if (searchBusy) {
                     CircularProgressIndicator(
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(14.dp),
@@ -775,25 +800,17 @@ internal fun DanmakuSearchSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ShellDanmakuApi.sources.forEach { source ->
-                    val selected = source == shellSource
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(AppRadius.Md))
-                            .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else scheme.surfaceContainerHighest)
-                            .border(if (selected) 1.5.dp else 1.dp, if (selected) scheme.primary else Color.White.copy(alpha = AppAlpha.BorderSubtle), RoundedCornerShape(AppRadius.Md))
-                            .clickable {
+                    com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+                        label = source,
+                        selected = source == shellSource,
+                        onClick = {
+                            if (source != shellSource) {
                                 shellSource = source
                                 if (keyword.isNotBlank()) performSearch()
                             }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = source,
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                            color = if (selected) scheme.primary else scheme.onSurface,
-                        )
-                    }
+                        },
+                        tonal = true,
+                    )
                 }
             }
         }
@@ -821,77 +838,51 @@ internal fun DanmakuSearchSheet(
             Spacer(Modifier.height(8.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 apiSources.forEach { api ->
                     val selected = api.id in selectedApiIds
-                    Row(
-                        Modifier
-                            .clip(RoundedCornerShape(AppRadius.Md))
-                            .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else scheme.surfaceContainerHighest)
-                            .border(
-                                if (selected) 1.5.dp else 1.dp,
-                                if (selected) scheme.primary else Color.White.copy(alpha = AppAlpha.BorderSubtle),
-                                RoundedCornerShape(AppRadius.Md),
-                            )
-                            .clickable {
-                                if (api.id in selectedApiIds) {
-                                    // 至少保留一个
-                                    if (selectedApiIds.size > 1) selectedApiIds.remove(api.id)
-                                } else {
-                                    selectedApiIds += api.id
-                                }
+                    com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+                        label = api.name,
+                        selected = selected,
+                        showCheck = true,
+                        tonal = true,
+                        onClick = {
+                            if (api.id in selectedApiIds) {
+                                // 至少保留一个
+                                if (selectedApiIds.size > 1) selectedApiIds.remove(api.id)
+                            } else {
+                                selectedApiIds += api.id
                             }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (selected) {
-                            Icon(
-                                Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = scheme.primary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                        }
-                        Text(
-                            text = api.name,
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) scheme.primary else scheme.onSurface,
-                        )
-                    }
+                        },
+                    )
                 }
             }
         }
 
-        // source 过滤条（自定义结果有多个来源时）
-        if (!shellTab && selectedItem == null && availableSources.isNotEmpty()) {
+        // source 过滤条（多个来源才摆；「全部」是默认，不先藏其他来源的结果）
+        if (!shellTab && selectedItem == null && availableSources.size > 1) {
             Row(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp)
                     .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                availableSources.forEachIndexed { index, source ->
-                    if (index > 0) Spacer(Modifier.width(8.dp))
-                    val selected = source == selectedSource
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(AppRadius.Md))
-                            .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else scheme.surfaceContainerHighest)
-                            .border(if (selected) 1.5.dp else 1.dp, if (selected) scheme.primary else Color.White.copy(alpha = AppAlpha.BorderSubtle), RoundedCornerShape(AppRadius.Md))
-                            .clickable { selectedSource = source }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = source,
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                            color = if (selected) scheme.primary else scheme.onSurface,
-                        )
-                    }
+                com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+                    label = "全部",
+                    selected = selectedSource.isBlank(),
+                    onClick = { selectedSource = "" },
+                    tonal = true,
+                )
+                availableSources.forEach { source ->
+                    com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+                        label = source,
+                        selected = source == selectedSource,
+                        onClick = { selectedSource = source },
+                        tonal = true,
+                    )
                 }
             }
         }
@@ -917,6 +908,7 @@ internal fun DanmakuSearchSheet(
                         loading = shellDetailLoading,
                         page = shellEpisodePage,
                         useSimpleTitle = false,
+                        showTitleToggle = false,
                         onPageChange = { shellEpisodePage = it },
                         onToggleTitleFormat = {},
                         onBack = {
@@ -1189,6 +1181,7 @@ private fun DanmakuSearchDetail(
     loading: Boolean,
     page: Int,
     useSimpleTitle: Boolean,
+    showTitleToggle: Boolean = true,
     onPageChange: (Int) -> Unit,
     onToggleTitleFormat: () -> Unit,
     onBack: () -> Unit,
@@ -1226,6 +1219,7 @@ private fun DanmakuSearchDetail(
                     Row(
                         Modifier
                             .fillMaxWidth()
+                            .height(40.dp)
                             .background(if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
                             .clickable { onPickResult(result) },
                         verticalAlignment = Alignment.CenterVertically,
@@ -1260,7 +1254,7 @@ private fun DanmakuSearchDetail(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onToggleTitleFormat, modifier = Modifier.size(40.dp)) {
+                if (showTitleToggle) IconButton(onClick = onToggleTitleFormat, modifier = Modifier.size(40.dp)) {
                     Icon(
                         imageVector = if (useSimpleTitle) Icons.Rounded.TextFields else Icons.Rounded.Numbers,
                         contentDescription = if (useSimpleTitle) "切换完整标题" else "切换简洁标题",
@@ -1364,6 +1358,7 @@ private fun EpisodeButtonFlow(
                 Box(
                     Modifier
                         .then(if (isLongTitle) Modifier.fillMaxWidth() else Modifier.width(buttonWidth))
+                        .heightIn(min = 40.dp)
                         .clip(RoundedCornerShape(AppRadius.Sm))
                         .background(
                             if (isSelected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha)

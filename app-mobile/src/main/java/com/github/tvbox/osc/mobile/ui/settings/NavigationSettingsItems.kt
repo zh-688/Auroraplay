@@ -75,7 +75,8 @@ internal fun NavigationItemsPanel(c: NavigationConfig, items: List<NavigationIte
     val ordered = items.sortedBy { order.indexOf(it.key) }
     val currentOrder by rememberUpdatedState(order)
     val currentItems by rememberUpdatedState(ordered)
-    val dragStep = with(LocalDensity.current) { 64.dp.toPx() }
+    // 行高约 46–57dp，步距取 56dp 与行高同量级，拖一格换一位不 overshoot
+    val dragStep = with(LocalDensity.current) { 56.dp.toPx() }
     fun move(key: String, direction: Int) {
         val displayed = currentItems.map { it.key }
         val from = displayed.indexOf(key)
@@ -182,7 +183,7 @@ private fun NavItemRow(
             Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(dragModifier.size(34.dp), contentAlignment = Alignment.Center) {
+            Box(dragModifier.size(40.dp), contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.Rounded.DragHandle,
                     contentDescription = "长按拖动" + label,
@@ -395,7 +396,8 @@ private fun EditNavigationItem(
                         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             SettingsTextField(
                                 value = link,
-                                onValueChange = { link = it.take(6000) },
+                                // SVG 上限 256KB、图标代码可整段粘贴，不在这里先截断成坏数据
+                                onValueChange = { link = it.take(262_144) },
                                 placeholder = "图片地址，或直接粘贴 SVG 代码",
                                 singleLine = false,
                                 modifier = Modifier.weight(1f).heightIn(max = 132.dp).testTag("navIconLinkInput"),
@@ -525,6 +527,14 @@ private fun RecentIconTile(ref: String, selected: Boolean, onClick: () -> Unit, 
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize().padding(8.dp),
             )
+        } else {
+            // 记录还在但文件没了：摆个占位图标，别留一个空白可点格
+            Icon(
+                androidx.compose.material.icons.Icons.Rounded.ImageNotSupported,
+                contentDescription = "图标文件已不存在",
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(AppIcon.Sm),
+            )
         }
     }
 }
@@ -583,6 +593,7 @@ private fun IconGrid(pool: List<NavigationItem>, selected: String, onSelect: (St
 internal fun StartupPagePanel(c: NavigationConfig) {
     NavSection("启动页面", subtitle = "打开应用时先进入哪个主页面。") {
         val choices = listOf("last" to "上次主页面", "home" to "首页", "settings" to "设置")
-        NavChoices("打开应用时进入", choices, c.startupKey, { v -> changeNav { it.copy(startupKey = v) } })
+        // 启动页面不是导航外观：不能走 changeNav，否则改启动页会顺手打开独立自定义导航
+        NavChoices("打开应用时进入", choices, c.startupKey, { v -> ThemeState.updateNavigation { it.copy(startupKey = v) } })
     }
 }

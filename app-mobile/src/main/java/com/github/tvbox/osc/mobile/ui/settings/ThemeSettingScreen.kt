@@ -125,6 +125,9 @@ import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 
 /** 设置页入口副标题：强调色名 · 外观模式 */
 fun themeSubtitle(config: ThemeConfig): String {
@@ -203,7 +206,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
                     icon = Icons.Rounded.Palette,
                     iconColor = SettingsTint.Purple,
                     subtitle = accentLabel + " · 染色" +
-                        (if (config.tint <= 0f) "关闭" else "${(config.tint * 100).toInt()}%") +
+                        (if (config.tint <= 0f) "关闭" else "${(config.tint * 100).roundToInt()}%") +
                         (if (config.brandColors) " · 保留品牌色" else " · 统一图标色"),
                     onClick = { section = ThemeSection.Color },
                 )
@@ -211,7 +214,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
                     title = "界面透明度",
                     icon = Icons.Rounded.BrightnessHigh,
                     iconColor = SettingsTint.Indigo,
-                    subtitle = "弹窗 ${(dialogAlpha * 100).toInt()}% · 卡片 ${(cardScale * 100).toInt()}% · 底栏 ${(navScale * 100).toInt()}% · 按钮 ${(buttonScale * 100).toInt()}%",
+                    subtitle = "弹窗 ${(dialogAlpha * 100).roundToInt()}% · 卡片 ${(cardScale * 100).roundToInt()}% · 底栏 ${(navScale * 100).roundToInt()}% · 按钮 ${(buttonScale * 100).roundToInt()}%",
                     onClick = { section = ThemeSection.Dialog },
                     divider = false,
                 )
@@ -348,7 +351,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
             SettingsBlock(divider = false) {
                 SettingsSlider(
                     title = "染色强度",
-                    valueLabel = if (config.tint <= 0f) "关闭" else "${(config.tint * 100).toInt()}%",
+                    valueLabel = if (config.tint <= 0f) "关闭" else "${(config.tint * 100).roundToInt()}%",
                     value = config.tint,
                     onValueChange = { v -> ThemeState.update { it.copy(tint = v) } },
                 )
@@ -649,7 +652,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
             SettingsStepper(
                 title = "背景明暗度",
                 hint = "0–100% · 默认 82%",
-                value = (dialogAlpha * 100).toInt(),
+                value = (dialogAlpha * 100).roundToInt(),
                 unit = "%",
                 range = 0..100,
                 onValueChange = { DialogGlassPrefs.set(it / 100f) },
@@ -669,7 +672,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
             SettingsStepper(
                 title = "玻璃卡片透明度",
                 hint = "0–200% · 默认 100%",
-                value = (cardScale * 100).toInt(),
+                value = (cardScale * 100).roundToInt(),
                 unit = "%",
                 range = 0..200,
                 onValueChange = { UiAlphaPrefs.setCardScale(it / 100f) },
@@ -679,7 +682,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
             SettingsStepper(
                 title = "底部导航透明度",
                 hint = "0–200% · 默认 100%",
-                value = (navScale * 100).toInt(),
+                value = (navScale * 100).roundToInt(),
                 unit = "%",
                 range = 0..200,
                 onValueChange = { UiAlphaPrefs.setNavScale(it / 100f) },
@@ -689,7 +692,7 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
             SettingsStepper(
                 title = "历史/收藏按钮透明度",
                 hint = "0–200% · 默认 100% · 单独一条",
-                value = (buttonScale * 100).toInt(),
+                value = (buttonScale * 100).roundToInt(),
                 unit = "%",
                 range = 0..200,
                 onValueChange = { UiAlphaPrefs.setButtonScale(it / 100f) },
@@ -882,6 +885,7 @@ private fun Swatch(
             color = if (selected) scheme.primary else scheme.onSurfaceVariant,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
     }
 }
@@ -1017,7 +1021,7 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("弹窗样机", fontSize = AppType.Title, fontWeight = FontWeight.SemiBold, color = fg)
                 Text(
-                    "明暗度 ${(dialogAlpha * 100).toInt()}% · 背后页面不压暗",
+                    "明暗度 ${(dialogAlpha * 100).roundToInt()}% · 背后页面不压暗",
                     fontSize = AppType.BodySmall,
                     color = fgSub,
                 )
@@ -1036,9 +1040,9 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("玻璃卡片 ${(cardScale * 100).toInt()}%", fontSize = AppType.BodySmall, color = fg)
+                Text("玻璃卡片 ${(cardScale * 100).roundToInt()}%", fontSize = AppType.BodySmall, color = fg)
             }
-            Text("底栏 ${(navScale * 100).toInt()}%", fontSize = AppType.BodySmall, color = fg)
+            Text("底栏 ${(navScale * 100).roundToInt()}%", fontSize = AppType.BodySmall, color = fg)
         }
         // 底栏样机就是真实导航栏：自定义导航开时 SharedNavigationBar（含项目/材质/高度/圆角，
         // 透明度倍率在它内部与真实界面同源乘），关时经典底栏同公式胶囊
@@ -1085,7 +1089,7 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
             LibraryPill("管理", {}, LibraryPillStyle.Glass)
             LibraryPill("完成", {}, LibraryPillStyle.Filled)
             LibraryPill("删除", {}, LibraryPillStyle.Danger)
-            Text("按钮 ${(buttonScale * 100).toInt()}%", fontSize = AppType.BodySmall, color = fg)
+            Text("按钮 ${(buttonScale * 100).roundToInt()}%", fontSize = AppType.BodySmall, color = fg)
         }
     }
 }
@@ -1249,12 +1253,16 @@ private fun CategorySpacingPreview(config: ThemeConfig) {
     ) {
         // 真组件预览：两行行高直接相接，行间可见空隙就是行间距设置值
         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(config.homeCategorySpacingDp.dp)) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(config.homeCategorySpacingDp.dp),
+            ) {
                 listOf("最新发布", "电影", "综艺").forEachIndexed { index, chip ->
                     CategoryChip(name = chip, selected = index == 0, onClick = {})
                 }
             }
             Row(
+                Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(config.filterItemSpacingDp.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

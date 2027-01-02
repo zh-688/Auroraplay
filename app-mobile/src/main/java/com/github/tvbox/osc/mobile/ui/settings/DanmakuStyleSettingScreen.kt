@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 /** 弹幕的二级页：枢纽页只放分组入口，细项都在各自页面里（同播放设置） */
 private enum class DanmakuSection { Hub, Style, Effects, Display, Service }
@@ -151,7 +152,7 @@ fun DanmakuStyleSettingScreen(onBack: () -> Unit, onOpenEpisodeRules: () -> Unit
                     title = "弹幕显示",
                     icon = Icons.Rounded.Tune,
                     iconColor = SettingsTint.Teal,
-                    subtitle = "${DanmuHelper.getMaxLine()} 行 · 字号 ${(DanmuHelper.getSizeScale() * 100).toInt()}% · 速度 ${(DanmuHelper.getSpeed() * 100).toInt()}%",
+                    subtitle = "${DanmuHelper.getMaxLine()} 行 · 字号 ${(DanmuHelper.getSizeScale() * 100).roundToInt()}% · 时长 ${(DanmuHelper.getSpeed() * 100).roundToInt()}%",
                     onClick = { section = DanmakuSection.Display },
                     divider = false,
                 )
@@ -223,6 +224,7 @@ private fun DanmakuShellGroup() {
             return false
         }
         DanmakuServiceConfig.danmakuShellBase = text
+        if (value != text) value = text
         return true
     }
     DisposableEffect(Unit) { onDispose { save() } }

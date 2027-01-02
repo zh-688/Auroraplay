@@ -236,6 +236,8 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
         title = "播放历史",
         subtitle = when {
             editing -> if (selected.isEmpty()) "点选要删除的记录" else "已选 ${selected.size} 条记录"
+            // 首进加载中别先说空话术，数据到了再决定空不空（与 isEmpty 同口径）
+            all.isEmpty() && state.historyLoading -> "正在加载播放记录…"
             all.isEmpty() -> "看过的影片会按时间排在这里"
             else -> "${all.size} 条记录 · ${watching.size} 部在看"
         },
@@ -344,7 +346,9 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
             }
             if (visible.isEmpty()) {
                 item(key = "none", span = FullSpan) {
-                    NoResults(if (searching) "没有找到「${query.trim()}」" else "这个筛选下没有记录")
+                    // 首进加载中不闪「没有记录」：与空状态同一占位高度，到了再换
+                    if (all.isEmpty() && state.historyLoading) LibraryLoading()
+                    else NoResults(if (searching) "没有找到「${query.trim()}」" else "这个筛选下没有记录")
                 }
             }
             sections.forEach { section ->
@@ -359,6 +363,8 @@ internal fun CinemaHistoryScreen(vm: LibraryViewModel, onOpenHistory: (HistoryIt
                         title = clean(item.vodInfo.name),
                         meta = listOfNotNull(item.watchedText?.let { clean(it) }, formatRelativeTime(item.updateTime)).joinToString(" · "),
                         subMeta = state.watchedByVod[item.watchedKey]?.takeIf { it > 0 }?.let { "看了 ${formatWatched(it)}" } ?: "",
+                        // 同排卡片统一预留「看了多久」一行，有无账本不再一高一矮
+                        reserveSubMeta = true,
                         posterRatio = m.posterRatio,
                         editing = editing,
                         selected = item.key in selected,
@@ -495,6 +501,7 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
         title = "我的收藏",
         subtitle = when {
             editing -> if (selected.isEmpty()) "点选要移除的影片" else "已选 ${selected.size} 部"
+            all.isEmpty() && state.favoritesLoading -> "正在加载收藏…"
             all.isEmpty() -> "在详情页点按爱心，喜欢的影片会出现在这里"
             else -> "${all.size} 部影片 · 来自 ${sources.size} 个站源"
         },
@@ -601,7 +608,8 @@ internal fun CinemaFavoriteScreen(vm: LibraryViewModel, onOpenItem: (VodItem) ->
             }
             if (visible.isEmpty()) {
                 item(key = "none", span = FullSpan) {
-                    NoResults(if (searching) "没有找到「${query.trim()}」" else "这个站源下没有收藏")
+                    if (all.isEmpty() && state.favoritesLoading) LibraryLoading()
+                    else NoResults(if (searching) "没有找到「${query.trim()}」" else "这个站源下没有收藏")
                 }
             }
             sections.forEach { section ->
@@ -1259,7 +1267,7 @@ private fun <T> PortraitHero(
                 }
             }
             if (n > 1) {
-                Spacer(Modifier.height(4.dp))
+                // 圆点触摸区已含上下留白，不再叠 spacer 把主视觉撑高
                 HeroDots(n, index, progress, onIndex)
             }
         }
@@ -1584,11 +1592,14 @@ private fun HeroDots(count: Int, index: Int, progress: Animatable<Float, Animati
         repeat(count) { i ->
             val active = i == index
             val w by animateDpAsState(if (active) 30.dp else 7.dp, AppMotion.spec(), label = "dotW")
+            // 触摸区高 40dp（原 padding 后仅 23dp），圆点视觉尺寸不变、居中
             Box(
                 Modifier
+                    .height(40.dp)
                     .clip(CircleShape)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) }
-                    .padding(horizontal = 3.dp, vertical = 8.dp),
+                    .padding(horizontal = 3.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Box(
                     Modifier
@@ -1927,6 +1938,8 @@ private fun PosterCard(
     title: String,
     meta: String,
     subMeta: String = "",
+    /** 预留 subMeta 行高（历史墙用）：同排有无该行都等高 */
+    reserveSubMeta: Boolean = false,
     posterRatio: LibraryPosterRatio,
     editing: Boolean,
     selected: Boolean,
@@ -1972,8 +1985,9 @@ private fun PosterCard(
         }
         com.github.tvbox.osc.mobile.ui.component.PosterTitle(title)
         com.github.tvbox.osc.mobile.ui.component.PosterMetaText(meta)
-        if (subMeta.isNotBlank()) {
-            com.github.tvbox.osc.mobile.ui.component.PosterMetaText(subMeta, accent = true)
+        if (subMeta.isNotBlank() || reserveSubMeta) {
+            // 空占位用空格撑行高，纯空串会被量成 0 高
+            com.github.tvbox.osc.mobile.ui.component.PosterMetaText(subMeta.ifBlank { " " }, accent = true)
         }
     }
 }
@@ -2185,10 +2199,15 @@ private fun Eyebrow(text: String, trailing: String?, color: Color, pulse: Boolea
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MetaChips(parts: List<String>) {
     val on = MaterialTheme.colorScheme.onBackground
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // 窄主视觉里 4 个胶囊单行会溢出裁掉最后一个，改自动换行
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         parts.filter { it.isNotBlank() }.take(4).forEach { part ->
             Text(
                 part, fontSize = AppType.BodySmall, fontWeight = FontWeight.Medium, color = on.copy(alpha = 0.86f), maxLines = 1,
@@ -2553,7 +2572,7 @@ private fun SearchPill(
                 },
             )
             Box(
-                Modifier.size(36.dp).clip(CircleShape).clickable {
+                Modifier.size(40.dp).clip(CircleShape).clickable {
                     onQuery("")
                     onOpen(false)
                     keyboard?.hide()
@@ -2605,7 +2624,8 @@ private fun <T> SegmentRow(options: List<Pair<T, String>>, selected: T, onSelect
             .clip(CircleShape)
             .background(containerBg)
             .border(AppStroke, containerBorder, CircleShape)
-            .padding(4.dp),
+            // 内圈 2dp + 选项触摸高 40dp = 容器 44dp，与同排胶囊/工具条等高
+            .padding(2.dp),
     ) {
         options.forEach { (value, label) ->
             val on = value == selected
@@ -2626,28 +2646,34 @@ private fun <T> SegmentRow(options: List<Pair<T, String>>, selected: T, onSelect
             }
             val bg by animateColorAsState(bgTarget, AppMotion.microSpec(), label = "seg")
             val fg by animateColorAsState(fgTarget, AppMotion.microSpec(), label = "segFg")
-            Text(
-                label,
-                fontSize = AppType.Body,
-                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                color = fg,
-                // 壁纸白字加轻阴影，与分类胶囊一致，浅色区域也清晰
-                style = TextStyle(
-                    shadow = if (hasWallpaper && lightText && !on) {
-                        androidx.compose.ui.graphics.Shadow(
-                            color = Color.Black.copy(alpha = 0.26f),
-                            blurRadius = 1.5f,
-                            offset = Offset(0f, 0.5f),
-                        )
-                    } else null,
-                ),
-                maxLines = 1,
-                modifier = Modifier
+            // 选项触摸高 40dp（原文字+上下 8dp 仅约 33dp），文字居中、视觉胶囊随之等高
+            Box(
+                Modifier
+                    .height(40.dp)
                     .clip(CircleShape)
                     .background(bg)
                     .clickable { onSelect(value) }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    fontSize = AppType.Body,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                    color = fg,
+                    // 壁纸白字加轻阴影，与分类胶囊一致，浅色区域也清晰
+                    style = TextStyle(
+                        shadow = if (hasWallpaper && lightText && !on) {
+                            androidx.compose.ui.graphics.Shadow(
+                                color = Color.Black.copy(alpha = 0.26f),
+                                blurRadius = 1.5f,
+                                offset = Offset(0f, 0.5f),
+                            )
+                        } else null,
+                    ),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -2658,7 +2684,8 @@ private fun ClosableChip(text: String, onClose: () -> Unit) {
     val buttonScale = libraryButtonScale()
     Row(
         Modifier
-            .height(36.dp)
+            // 与同排 SegmentRow 容器等高 44dp（原 36dp 一高一矮、触摸区也偏小）
+            .height(44.dp)
             .clip(CircleShape)
             .background(accent.copy(alpha = (0.14f * buttonScale).coerceIn(0f, 1f)))
             .border(AppStroke, accent.copy(alpha = (0.45f * buttonScale).coerceIn(0f, 1f)), CircleShape)
@@ -2675,10 +2702,28 @@ private fun ClosableChip(text: String, onClose: () -> Unit) {
 @Composable
 private fun NoResults(text: String) {
     val scheme = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(vertical = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 64.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Icon(Icons.Rounded.SearchOff, null, tint = scheme.onSurfaceVariant.copy(alpha = 0.7f), modifier = Modifier.size(40.dp))
         Spacer(Modifier.height(12.dp))
-        Text(text, fontSize = AppType.Title, color = scheme.onSurfaceVariant)
+        // 长搜索词居中截断，不贴边多行铺满
+        Text(
+            text, fontSize = AppType.Title, color = scheme.onSurfaceVariant,
+            textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** 首进加载占位：与 NoResults 同占位区，不先闪空文案 */
+@Composable
+private fun LibraryLoading() {
+    Box(
+        Modifier.fillMaxWidth().padding(vertical = 64.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        com.github.tvbox.osc.mobile.ui.AppLoading()
     }
 }
 

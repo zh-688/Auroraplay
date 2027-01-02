@@ -130,7 +130,7 @@ fun ApiEditPage(
                     maxLines = 3,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                     trailing = if (url.isEmpty()) null else ({
-                        IconButton(onClick = { url = "" }, modifier = Modifier.size(36.dp)) {
+                        IconButton(onClick = { url = "" }, modifier = Modifier.size(40.dp)) {
                             Icon(Icons.Rounded.Cancel, "清空", tint = scheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.size(AppIcon.Sm))
                         }
                     }),

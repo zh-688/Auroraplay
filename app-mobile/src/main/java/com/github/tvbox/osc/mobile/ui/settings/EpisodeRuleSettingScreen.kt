@@ -134,7 +134,7 @@ fun EpisodeRuleSettingScreen(onBack: () -> Unit) {
         onDismissRequest = { editorOpen = false },
         title = { Text(if (original == null) "添加集号规则" else "编辑集号规则") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column { // 外层 AppAlertDialog 正文已滚动，内层再滚会无限高闪退
                 SettingsTextField(name, { name = it }, placeholder = "名称（选填，例如 网盘大小前缀）")
                 Spacer(Modifier.height(8.dp))
                 SettingsTextField(

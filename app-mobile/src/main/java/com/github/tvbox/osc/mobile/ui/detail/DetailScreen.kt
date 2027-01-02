@@ -92,6 +92,7 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Subject
 import androidx.compose.material.icons.rounded.ManageSearch
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Source
 import androidx.compose.material.icons.rounded.Favorite
@@ -936,7 +937,6 @@ private fun IntroTab(
     onShowPoster: () -> Unit,
     onOpenLink: (VodLinkSpan) -> Unit = {},
 ) {
-    val scheme = MaterialTheme.colorScheme
     val wallpaper by com.github.tvbox.osc.mobile.ui.wallpaper.WallpaperStore.state
         .collectAsStateWithLifecycle()
     val wallpaperActive = wallpaper.isActive
@@ -1099,11 +1099,12 @@ private fun IntroTab(
                                 Modifier.fillMaxSize().padding(16.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    text = if (state.sources.isEmpty()) "暂无播放源" else "当前线路暂无剧集",
-                                    fontSize = AppType.BodySmall,
-                                    color = scheme.onSurfaceVariant,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                // 空线路走统一空状态（原只有一行小字，空视口里像没加载完）
+                                com.github.tvbox.osc.mobile.ui.EmptyState(
+                                    icon = Icons.Rounded.PlayCircle,
+                                    title = if (state.sources.isEmpty()) "暂无播放源" else "当前线路暂无剧集",
+                                    message = if (state.sources.isEmpty()) null else "换一条线路试试",
+                                    compact = true,
                                 )
                             }
                         }
@@ -1147,7 +1148,8 @@ private fun DetailTabRow(
     Row(
         modifier
             .fillMaxWidth()
-            .height(44.dp)
+            // 48dp：页签文字行与右侧按钮触摸区都给足 40dp（原 44/36，按钮偏小）
+            .height(48.dp)
             .background(
                 if (immersive) Brush.verticalGradient(
                     listOf(Color(0xE60E1116), Color(0x990E1116), Color(0x330E1116)),
@@ -1170,8 +1172,8 @@ private fun DetailTabRow(
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // 文字在 36dp 行内居中，指示条贴 bar 底部（距底 4dp）
-                    Box(Modifier.height(36.dp), contentAlignment = Alignment.Center) {
+                    // 文字在 40dp 行内居中，指示条贴 bar 底部（距底 4dp）
+                    Box(Modifier.height(40.dp), contentAlignment = Alignment.Center) {
                         // 两状态同字重：这台设备粗体 CJK 字形的垂直度量与常规体不同，
                         // 行高裁剪也压不平，唯有同字重才能保证基线一致；选中靠颜色+指示条区分
                         Text(
@@ -1197,8 +1199,8 @@ private fun DetailTabRow(
         }
         // 详情页 bar 右侧页面按钮：刷新详情/刷新播放地址/弹幕搜索/弹幕开关/收藏，
         // 显隐与顺序在设置 → 播放设置 → 详情页按钮里调。
-        // 图标中心对齐页签文字中心（36dp 行），而不是整个 44dp bar
-        Box(Modifier.height(36.dp)) {
+        // 图标中心对齐页签文字中心（40dp 行），而不是整个 48dp bar
+        Box(Modifier.height(40.dp)) {
             Row(
                 Modifier.fillMaxHeight(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1210,7 +1212,7 @@ private fun DetailTabRow(
                             IconButton(
                                 onClick = onRefreshDetail,
                                 enabled = !detailLoading,
-                                modifier = Modifier.size(36.dp),
+                                modifier = Modifier.size(40.dp),
                             ) {
                                 if (detailLoading) {
                                     CircularProgressIndicator(
@@ -1231,7 +1233,7 @@ private fun DetailTabRow(
                             IconButton(
                                 onClick = onRefreshPlay,
                                 enabled = !resolving,
-                                modifier = Modifier.size(36.dp),
+                                modifier = Modifier.size(40.dp),
                             ) {
                                 if (resolving) {
                                     CircularProgressIndicator(
@@ -1249,7 +1251,7 @@ private fun DetailTabRow(
                                 }
                             }
                         com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.DetailPageButton.DANMAKU_SEARCH ->
-                            IconButton(onClick = onDanmakuSearch, modifier = Modifier.size(36.dp)) {
+                            IconButton(onClick = onDanmakuSearch, modifier = Modifier.size(40.dp)) {
                                 Icon(
                                     Icons.Rounded.ManageSearch,
                                     contentDescription = "弹幕搜索",
@@ -1258,7 +1260,7 @@ private fun DetailTabRow(
                                 )
                             }
                         com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.DetailPageButton.DANMAKU_TOGGLE ->
-                            IconButton(onClick = onToggleDanmaku, modifier = Modifier.size(36.dp)) {
+                            IconButton(onClick = onToggleDanmaku, modifier = Modifier.size(40.dp)) {
                                 if (danmakuOn) {
                                     DmOnIcon(iconSize = 22.dp, tint = if (immersive) Color.White else scheme.primary, label = "关闭弹幕")
                                 } else {
@@ -1266,7 +1268,7 @@ private fun DetailTabRow(
                                 }
                             }
                         com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.DetailPageButton.FAVORITE ->
-                            IconButton(onClick = onToggleFavorite, modifier = Modifier.size(36.dp)) {
+                            IconButton(onClick = onToggleFavorite, modifier = Modifier.size(40.dp)) {
                                 Icon(
                                     if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                     contentDescription = if (isFavorite) "取消收藏" else "收藏",
@@ -1316,7 +1318,8 @@ private fun IntroCard(
                     .size(width = posterW, height = posterH)
                     .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(Color.Black.copy(alpha = 0.18f))
-                    .clickable(onClick = onShowPoster),
+                    // 无封面时不给死入口（点开是全黑查看器）
+                    .clickable(enabled = posterUrlW != null, onClick = onShowPoster),
             ) {
                 if (posterUrlW != null) {
                     AsyncImage(
@@ -1333,7 +1336,8 @@ private fun IntroCard(
                     .weight(1f)
                     .heightIn(min = 140.dp)
                     .testTag("detailIntroInfo")
-                    .clickable(onClick = onToggle),
+                    // 加载期 onToggle 是空操作，不给点了没反应的波纹
+                    .clickable(enabled = !loading, onClick = onToggle),
             ) {
                 Text(
                     text = info.name,
@@ -1442,7 +1446,7 @@ private fun IntroCard(
                     .size(width = posterW, height = posterH)
                     .clip(RoundedCornerShape(AppRadius.Lg))
                     .background(scheme.surfaceVariant)
-                    .clickable(onClick = onShowPoster),
+                    .clickable(enabled = posterUrl != null, onClick = onShowPoster),
             ) {
                 if (posterUrl != null) {
                     AsyncImage(
@@ -1459,7 +1463,8 @@ private fun IntroCard(
                     .weight(1f)
                     .heightIn(min = 140.dp)
                     .testTag("detailIntroInfo")
-                    .clickable(onClick = onToggle),
+                    // 加载期 onToggle 是空操作，不给点了没反应的波纹
+                    .clickable(enabled = !loading, onClick = onToggle),
             ) {
                 run {
                     Text(
@@ -1774,6 +1779,8 @@ private fun ColumnScope.IntroDetailSheetContent(
                         capsules.forEach { label ->
                             Box(
                                 Modifier
+                                    // 长类型串截断，不把胶囊撑出屏外
+                                    .widthIn(max = 260.dp)
                                     .clip(RoundedCornerShape(50))
                                     .background(scheme.onSurface.copy(alpha = 0.08f))
                                     .border(AppStroke, scheme.outlineVariant, RoundedCornerShape(50))
@@ -1784,6 +1791,7 @@ private fun ColumnScope.IntroDetailSheetContent(
                                     fontSize = AppType.BodySmall,
                                     color = scheme.onSurfaceVariant,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -1932,8 +1940,8 @@ private fun QualitySelector(
     }
 }
 
-/** 选集格高度 */
-private val EpisodeCellHeight = 38.dp
+/** 选集格高度（触摸区不低于 40dp） */
+private val EpisodeCellHeight = 40.dp
 
 /** 选集格间距 */
 private val EpisodeSpacing = 8.dp
@@ -2119,7 +2127,7 @@ private fun EpisodeRangeBar(
             }
             Box(
                 Modifier
-                    .height(36.dp)
+                    .height(40.dp)
                     .clip(RoundedCornerShape(AppRadius.Md))
                     .background(bg)
                     .selectable(selected = selected, onClick = { onSelectPage(index) })
@@ -2192,6 +2200,8 @@ private fun EpisodeCell(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
+            // 长集名截断不贴格子边
+            modifier = Modifier.padding(horizontal = 8.dp),
             style = androidx.compose.ui.text.TextStyle(
                 fontFeatureSettings = com.github.tvbox.osc.mobile.ui.theme.tabularFontFeature()),
         )

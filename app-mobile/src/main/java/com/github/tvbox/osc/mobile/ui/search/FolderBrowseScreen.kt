@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -99,12 +100,14 @@ fun FolderBrowseScreen(
             }
 
             state.message.isNotEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                // VM 同一 message 字段带空分类与真失败，按文案区分（与 VodLinkCategoryScreen 一致）
+                val emptyCategory = state.message.contains("还没有内容")
                 com.github.tvbox.osc.mobile.ui.EmptyState(
-                    icon = Icons.Rounded.ErrorOutline,
-                    title = "加载失败",
-                    message = state.message,
-                    error = true,
-                    primaryActionLabel = "重试",
+                    icon = if (emptyCategory) Icons.Rounded.FolderOpen else Icons.Rounded.ErrorOutline,
+                    title = if (emptyCategory) "这个分类还没有内容" else "加载失败",
+                    message = if (emptyCategory) null else state.message,
+                    error = !emptyCategory,
+                    primaryActionLabel = if (emptyCategory) "重新加载" else "重试",
                     onPrimaryAction = onRetry,
                 )
             }

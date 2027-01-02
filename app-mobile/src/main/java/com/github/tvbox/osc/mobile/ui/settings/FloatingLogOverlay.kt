@@ -43,11 +43,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -132,6 +133,7 @@ fun FloatingLogOverlayHost(onOpenFullLog: () -> Unit) {
     }
 
     val verbose by DiagnosticLogSettings.verbose.collectAsStateWithLifecycle()
+    val categoryMask by DiagnosticLogSettings.categoryMask.collectAsStateWithLifecycle()
     val lines by DiagnosticLogSettings.liveLines.collectAsStateWithLifecycle()
     val entries = remember(lines) { lines.map(::parseRuntimeEntry) }
 
@@ -155,7 +157,7 @@ fun FloatingLogOverlayHost(onOpenFullLog: () -> Unit) {
             }
         }
     }
-    LaunchedEffect(expanded) {
+    LaunchedEffect(expanded, entries.lastOrNull()?.raw) {
         if (expanded) lastSeenRaw = entries.lastOrNull()?.raw ?: lastSeenRaw
     }
 
@@ -200,7 +202,7 @@ fun FloatingLogOverlayHost(onOpenFullLog: () -> Unit) {
             modifier = Modifier.offset { IntOffset(ballX.roundToInt(), ballY.roundToInt()) },
             size = ballSize,
             alpha = ballAlpha,
-            live = verbose,
+            live = verbose && categoryMask != 0,
             unseenCount = if (expanded) 0 else unseenCount,
             onDragStart = {
                 if (maxX > 0f) xFraction = ballX / maxX
@@ -237,8 +239,8 @@ fun FloatingLogOverlayHost(onOpenFullLog: () -> Unit) {
             // 两侧留白永远相等。
             val marginDp = 16.dp
             val marginPx = with(density) { marginDp.toPx() }
-            val panelWidth = minOf(320.dp, maxWidth - marginDp * 2)
-            val panelHeight = minOf(480.dp, maxHeight - 32.dp)
+            val panelWidth = minOf(320.dp, (maxWidth - marginDp * 2).coerceAtLeast(0.dp))
+            val panelHeight = minOf(480.dp, (maxHeight - 32.dp).coerceAtLeast(0.dp))
             val panelWidthPx = with(density) { panelWidth.toPx() }
             val panelHeightPx = with(density) { panelHeight.toPx() }
             val gapPx = with(density) { 10.dp.toPx() }
@@ -254,6 +256,7 @@ fun FloatingLogOverlayHost(onOpenFullLog: () -> Unit) {
                     .height(panelHeight),
                 entries = entries,
                 verbose = verbose,
+                categoryMask = categoryMask,
                 onEnableVerbose = { DiagnosticLogSettings.setVerbose(true) },
                 onClose = { expanded = false },
                 onOpenFullLog = { expanded = false; onOpenFullLog() },
@@ -356,14 +359,17 @@ private fun FloatingLogPanel(
     modifier: Modifier,
     entries: List<RuntimeEntry>,
     verbose: Boolean,
+    categoryMask: Int,
     onEnableVerbose: () -> Unit,
     onClose: () -> Unit,
     onOpenFullLog: () -> Unit,
 ) {
     val tags = remember(entries) { entries.mapNotNull { it.tag }.distinct() }
     var activeTag by remember { mutableStateOf<String?>(null) }
-    val visible = remember(entries, activeTag) {
-        val tag = activeTag
+    // 选中的分类被环形缓冲挤掉后自动回全部，别停在空列表上找不到原因
+    val effectiveTag = activeTag?.takeIf { it in tags }
+    val visible = remember(entries, effectiveTag) {
+        val tag = effectiveTag
         if (tag == null) entries else entries.filter { it.tag == tag }
     }
     var paused by remember { mutableStateOf(false) }
@@ -371,7 +377,7 @@ private fun FloatingLogPanel(
     var pinnedToBottom by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(visible.size, paused, pinnedToBottom) {
+    LaunchedEffect(visible.size, visible.lastOrNull()?.raw, paused, pinnedToBottom) {
         if (!paused && pinnedToBottom && visible.isNotEmpty()) {
             // 速度关：贴底直接跳，不滚动动画
             if (com.github.tvbox.osc.mobile.ui.anim.AppMotion.speedOff) {
@@ -383,10 +389,18 @@ private fun FloatingLogPanel(
     }
     // 用户往上翻看旧记录时取消自动贴底；手动滑回底部附近再恢复，和聊天 App 的日志流一个手感
     LaunchedEffect(listState, visible) {
+        // 按滚动方向判断：往上翻（lastVisible 变小）取消贴底，滑回底部附近恢复。
+        // 只看「不在底部」会在刚打开面板、还没滚到底时就误取消贴底。
+        var previousLastVisible: Int? = null
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
             .collect { lastVisible ->
-                if (lastVisible != null && visible.isNotEmpty() && lastVisible >= visible.lastIndex - 1) {
-                    pinnedToBottom = true
+                if (lastVisible != null && visible.isNotEmpty()) {
+                    val previous = previousLastVisible
+                    when {
+                        lastVisible >= visible.lastIndex - 1 -> pinnedToBottom = true
+                        previous != null && lastVisible < previous -> pinnedToBottom = false
+                    }
+                    previousLastVisible = lastVisible
                 }
             }
     }
@@ -404,7 +418,7 @@ private fun FloatingLogPanel(
         FloatingLogPanelHeader(
             verbose = verbose,
             tags = tags,
-            activeTag = activeTag,
+            activeTag = effectiveTag,
             onTagChange = { activeTag = it },
             paused = paused,
             onTogglePause = { paused = !paused },
@@ -425,6 +439,13 @@ private fun FloatingLogPanel(
                     actionText = "开启运行日志",
                     onAction = onEnableVerbose,
                 )
+                // 分类默认全关：只开总开关只记错误，分类日志一条都不会来，别让人干等
+                categoryMask == 0 && visible.isEmpty() -> FloatingPanelEmptyState(
+                    title = "还没开日志分类",
+                    detail = "总开关已开，但播放、网络、站源等分类都关着，只会记录错误。到日志页打开需要的分类后，日志会实时出现在这里",
+                    actionText = "打开日志页",
+                    onAction = onOpenFullLog,
+                )
                 visible.isEmpty() -> FloatingPanelEmptyState(
                     title = "暂无日志",
                     detail = "操作软件后，相关日志会实时追加到这里",
@@ -435,7 +456,7 @@ private fun FloatingLogPanel(
                     contentPadding = PaddingValues(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    items(visible, key = { it.raw.hashCode().toString() + it.hashCode() }) { entry ->
+                    itemsIndexed(visible, key = { index, _ -> index }) { _, entry ->
                         ConsoleEntryRow(entry)
                     }
                 }
@@ -464,6 +485,7 @@ private fun FloatingLogPanel(
                                 }
                             }
                         }
+                        .heightIn(min = 40.dp)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -547,7 +569,7 @@ private fun FloatingLogPanelHeader(
 private fun PanelIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(30.dp)
+            .size(40.dp)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -565,6 +587,7 @@ private fun TagChip(label: String, selected: Boolean, dotColor: Color? = null, o
             .background(if (selected) ConsoleAccent.copy(alpha = 0.18f) else ConsoleCardBg)
             .border(AppStroke, if (selected) ConsoleAccent.copy(alpha = 0.6f) else ConsoleBorder, shape)
             .clickable(onClick = onClick)
+            .heightIn(min = 40.dp)
             .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -607,7 +630,9 @@ private fun FloatingPanelEmptyState(
                     .clip(RoundedCornerShape(AppRadius.Pill))
                     .background(ConsoleAccent)
                     .clickable(onClick = onAction)
+                    .heightIn(min = 40.dp)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(actionText, fontSize = AppType.BodySmall, fontWeight = FontWeight.SemiBold, color = Color(0xFF07140D))
             }
