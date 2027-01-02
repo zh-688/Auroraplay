@@ -197,14 +197,14 @@ fun SettingsFormDialog(
                             shape = RoundedCornerShape(AppRadius.Md),
                             border = BorderStroke(1.dp, scheme.outlineVariant),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.onSurface),
-                            modifier = Modifier.weight(1f).height(48.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         ) { Text(dismissText, fontSize = AppType.Title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         if (confirmText != null) Button(
                             onClick = onConfirm,
                             enabled = confirmEnabled && !loading,
                             shape = RoundedCornerShape(AppRadius.Md),
                             contentPadding = PaddingValues(horizontal = 16.dp),
-                            modifier = Modifier.weight(1.4f).height(48.dp),
+                            modifier = Modifier.weight(1.4f).heightIn(min = 48.dp),
                         ) {
                             if (loading) {
                                 com.github.tvbox.osc.mobile.ui.AppLoading(inline = true, color = scheme.onPrimary)

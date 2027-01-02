@@ -882,7 +882,6 @@ fun MobileRoot() {
                                     AppToast.show(context, "正在刷新接口...")
                                     activity?.let { homeVm.load(it, force = true) }
                                 },
-                                onOpenFolder = { homeVm.openFolder(it) },
                                 onOpenDetail = { tapped ->
                                     if (configurationReady) {
                                         openVodItem(tapped) { item -> homeVm.openFolder(item) }
@@ -954,10 +953,6 @@ fun MobileRoot() {
 
                             Tab.Settings -> SettingsScreen(
                                 onLocalBackup = { navForward = true; page = Page.LocalBackup },
-                                onCacheCleared = {
-                                    // 爬虫包清掉后按新接口重新拉一遍，不然首页还是旧数据
-                                    activity?.let { homeVm.load(it, force = true) }
-                                },
                                 onEditApi = {
                                     apiVm.refresh()
                                     navForward = true

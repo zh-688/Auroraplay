@@ -22,6 +22,8 @@ fun StateHint(
     title: String,
     modifier: Modifier = Modifier,
     detail: String? = null,
+    primaryActionLabel: String? = null,
+    onPrimaryAction: (() -> Unit)? = null,
     action: @Composable (() -> Unit)? = null,
 ) {
     com.github.tvbox.osc.mobile.ui.EmptyState(
@@ -29,6 +31,8 @@ fun StateHint(
         title = title,
         modifier = modifier,
         message = detail,
+        primaryActionLabel = primaryActionLabel,
+        onPrimaryAction = onPrimaryAction,
         actions = action,
     )
 }

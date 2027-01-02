@@ -364,7 +364,7 @@ fun AppDialog(
 /**
  * M3 AlertDialog 的统一动画版，紧凑版式：宽统一 appDialogWidth（左右 24dp、上限 360dp）、圆角 20dp、内边距左右 16dp/上 16dp/下 8dp、图标居中（有图标时标题居中）、
  * 图标→标题 12dp、标题→正文 8dp、正文→按钮 4dp、按钮靠右间距 8dp；标题左缩进 12dp 与选项文字对齐；
- * 上下留空按字形算对称：标题字形距顶约 19dp，按钮最小触控高收 40dp 后按钮字形距底约 18dp
+ * 上下留空按字形算对称：标题字形距顶约 19dp，按钮最小触控高收 44dp 后按钮字形距底约 18dp
  * （原上 20/下 12 加按钮 48dp 触控高，底部字形距底约 33dp，截图实测上下明显不一样）；
  * 标题 18sp 半粗、正文 bodyMedium。容器玻璃底（见 appDialogGlass）：实底统一
  * scheme.surface（与底部弹层同底，调用方不再传 containerColor）作玻璃的
@@ -415,7 +415,7 @@ fun AppAlertDialog(
                             shape = dialogShape(),
                             borderFallback = scheme.outlineVariant,
                         )
-                        // 紧凑内边距：左右 16dp、上 16dp、下 8dp（配合按钮 40dp 触控高，上下字形留空对称）
+                        // 紧凑内边距：左右 16dp、上 16dp、下 8dp（配合按钮 44dp 触控高，上下字形留空对称）
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
                 ) {
                     if (icon != null) {
@@ -462,8 +462,8 @@ fun AppAlertDialog(
                         }
                     }
                     if (icon != null || title != null || text != null) Spacer(Modifier.height(4.dp))
-                    // 取消/确认仍右下排布；按钮最小触控高收 40dp（默认 48dp 把底部撑空，
-                    // 与顶部留空明显不对称），40dp 仍是常用触控下限
+                    // 取消/确认仍右下排布；按钮最小触控高收 44dp（默认 48dp 把底部撑空，
+                    // 与顶部留空明显不对称），44dp 仍是常用触控下限
                     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 44.dp) {
                         Row(
                             Modifier.fillMaxWidth(),
@@ -489,8 +489,7 @@ fun AppAlertDialog(
  * 说明 12.5sp；每项一圈描边围住，照海报网格弹层样式——线条粗亮：选中 1.5dp 主色圈+
  * primaryContainer 高亮底+标题/说明变主色+同色对勾，未选 1dp outlineVariant 全亮圈+surface 底。
  * 不画行间横线：横线与选项圈上下贴在一起重合显杂乱
- *（二级页动画弹窗实测），行间靠 6dp 间距分层。[divider] 参数保留兼容旧调用，
- * 不再绘制。颜色全走当前主题（弹窗内即 DialogGlassOverlay
+ *（二级页动画弹窗实测），行间靠 6dp 间距分层。颜色全走当前主题（弹窗内即 DialogGlassOverlay
  * 壁纸玻璃配色），明暗自适应。供各选择弹窗/弹层接入，替代各自手写的行。
  */
 @Composable
@@ -500,7 +499,6 @@ fun AppDialogOptionRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
-    divider: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth().padding(vertical = 3.dp)) {

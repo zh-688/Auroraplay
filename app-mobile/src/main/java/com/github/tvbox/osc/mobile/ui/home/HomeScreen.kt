@@ -33,13 +33,10 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import com.github.tvbox.osc.mobile.ui.wallpaper.wallpaperSurface
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -75,7 +72,6 @@ fun HomeScreen(
     onGoSettings: () -> Unit,
     onOpenApi: () -> Unit,
     onRefreshApi: () -> Unit,
-    onOpenFolder: (VodItem) -> Unit,
     onFolderBack: () -> Unit,
     onOpenDetail: (VodItem) -> Unit,
     onItemLongPress: (VodItem) -> Unit = {},
@@ -100,6 +96,10 @@ fun HomeScreen(
     val haptic = LocalHapticFeedback.current
     var showSites by remember { mutableStateOf(false) }
     var showCategories by remember { mutableStateOf(false) }
+    // 钻进文件夹是首页子页：通知根层收起底部导航（原回调从未被调用，导航一直压在子页上）；
+    // 离开首页时复位，免得切回来还停在隐藏态
+    LaunchedEffect(state.canGoBack) { onSubPageChanged(state.canGoBack) }
+    DisposableEffect(Unit) { onDispose { onSubPageChanged(false) } }
     val statusTop = stableStatusTop()
     // 顶栏高度固定（状态栏 + 56dp），上滑不再收缩：Aurora 不喜欢顶部动来动去。
     val topAreaHeight = statusTop + TopBarHeight
@@ -143,9 +143,8 @@ fun HomeScreen(
                 StateHint(
                     title = "还没有配置接口",
                     detail = "去设置里填入一个 TVBox 接口地址就能开始",
-                    action = {
-                        FilledTonalButton(onClick = onGoSettings) { Text("去设置") }
-                    },
+                    primaryActionLabel = "去设置",
+                    onPrimaryAction = onGoSettings,
                 )
             }
 
@@ -167,7 +166,6 @@ fun HomeScreen(
                 onLoadMore = onLoadMore,
                 onRefresh = onRefresh,
                 onOpenCategories = { showCategories = true },
-                onOpenFolder = onOpenFolder,
                 onFolderBack = onFolderBack,
                 onOpenDetail = onOpenDetail,
                 onItemLongPress = { item ->
@@ -228,13 +226,10 @@ private fun HomeBody(
     onLoadMore: () -> Unit,
     onRefresh: () -> Unit,
     onOpenCategories: () -> Unit,
-    onOpenFolder: (VodItem) -> Unit,
     onFolderBack: () -> Unit,
     onOpenDetail: (VodItem) -> Unit,
     onItemLongPress: (VodItem) -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-
     if (state.classes.isEmpty()) {
         // 无分类：显示真因，不摆分类栏/筛选/样式这些点了也没用的工具按钮
         Box(modifier, contentAlignment = Alignment.Center) {
@@ -305,9 +300,9 @@ private fun HomeBody(
                             icon = Icons.Rounded.Movie,
                             title = "暂无数据",
                             message = "这个分类下暂时没有内容，换个分类或刷新试试",
-                        ) {
-                            TextButton(onClick = onRefresh) { Text("刷新", color = scheme.primary) }
-                        }
+                            primaryActionLabel = "刷新",
+                            onPrimaryAction = onRefresh,
+                        )
                     }
 
                     else -> {

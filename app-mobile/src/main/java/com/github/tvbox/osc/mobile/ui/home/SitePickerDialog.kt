@@ -541,7 +541,7 @@ private fun SiteList(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .clip(AppDialogOptionShape)
                     // 照海报网格弹层：每项一圈粗亮描边，选中高亮底+主色字
                     .background(if (selected) scheme.primaryContainer else scheme.surface)
@@ -732,7 +732,7 @@ private fun ManageableSiteList(
                             shadowElevation = 10f
                         }
                     }
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .clip(AppDialogOptionShape)
                     .background(
                         when {

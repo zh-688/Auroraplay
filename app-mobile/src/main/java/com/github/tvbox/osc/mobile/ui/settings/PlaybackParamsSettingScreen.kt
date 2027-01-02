@@ -349,11 +349,10 @@ fun PlaybackParamsSettingScreen(onBack: () -> Unit) {
                 Column {
                     // 同主题页：BaseThemeOverlay 内 settingsAccent() 即 primary，
                     // 共享行 primary 选中底/对勾与原逻辑同色，不额外撞壁纸
-                    PlaybackPrefs.ParamsOsdPosition.entries.forEachIndexed { index, position ->
+                    PlaybackPrefs.ParamsOsdPosition.entries.forEach { position ->
                         AppDialogOptionRow(
                             title = position.label,
                             selected = PlaybackPrefs.paramsOsdPosition(surface) == position,
-                            divider = index != PlaybackPrefs.ParamsOsdPosition.entries.lastIndex,
                             onClick = {
                                 PlaybackPrefs.setParamsOsdPosition(surface, position)
                                 tick++

@@ -2701,19 +2701,13 @@ private fun ClosableChip(text: String, onClose: () -> Unit) {
 
 @Composable
 private fun NoResults(text: String) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 64.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(Icons.Rounded.SearchOff, null, tint = scheme.onSurfaceVariant.copy(alpha = 0.7f), modifier = Modifier.size(40.dp))
-        Spacer(Modifier.height(12.dp))
-        // 长搜索词居中截断，不贴边多行铺满
-        Text(
-            text, fontSize = AppType.Title, color = scheme.onSurfaceVariant,
-            textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
-        )
-    }
+    // 统一空状态模板（原自写 40dp 裸图标+灰字与全站不一致，且不跟随「空状态模板」开关；
+    // 长搜索词由模板标题 maxLines 居中截断）
+    com.github.tvbox.osc.mobile.ui.EmptyState(
+        icon = Icons.Rounded.SearchOff,
+        title = text,
+        modifier = Modifier.padding(vertical = 48.dp),
+    )
 }
 
 /** 首进加载占位：与 NoResults 同占位区，不先闪空文案 */

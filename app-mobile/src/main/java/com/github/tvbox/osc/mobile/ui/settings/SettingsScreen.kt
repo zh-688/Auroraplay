@@ -89,7 +89,6 @@ fun SettingsScreen(
     onDanmakuStyleSetting: () -> Unit = {},
     onSubtitleSetting: () -> Unit = {},
     onPlaybackSetting: () -> Unit = {},
-    onCacheCleared: () -> Unit = {},
     onCacheManage: () -> Unit = {},
     onLogSettings: () -> Unit = {},
     onLocalBackup: () -> Unit = {},

@@ -902,7 +902,7 @@ private fun HeroActions(report: CacheReport?, busy: String?, onSmart: () -> Unit
             enabled = smartEnabled,
             shape = RoundedCornerShape(AppRadius.Md),
             contentPadding = PaddingValues(horizontal = 12.dp),
-            modifier = Modifier.weight(1.3f).height(48.dp),
+            modifier = Modifier.weight(1.3f).heightIn(min = 48.dp),
         ) {
             if (busy == "smart") {
                 com.github.tvbox.osc.mobile.ui.AppLoading(inline = true, color = scheme.onPrimary)
@@ -919,7 +919,7 @@ private fun HeroActions(report: CacheReport?, busy: String?, onSmart: () -> Unit
             contentPadding = PaddingValues(horizontal = 12.dp),
             border = BorderStroke(1.dp, scheme.outlineVariant),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
-            modifier = Modifier.weight(1f).height(48.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         ) {
             if (busy == "custom") {
                 com.github.tvbox.osc.mobile.ui.AppLoading(inline = true, color = accent)

@@ -727,12 +727,11 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
                         }
                         // 弹窗在 BaseThemeOverlay 内，settingsAccent() 本就退化为 primary，
                         // 共享行用 primary 选中底/对勾与原逻辑同色，不额外撞壁纸
-                        SceneMotion.entries.forEachIndexed { index, style ->
+                        SceneMotion.entries.forEach { style ->
                             AppDialogOptionRow(
                                 title = style.label,
                                 description = style.hint,
                                 selected = scene?.let { config.sceneMotion[it] } == style,
-                                divider = index != SceneMotion.entries.lastIndex,
                                 onClick = {
                                     ThemeState.update {
                                         scene?.let { sc -> it.copy(sceneMotion = it.sceneMotion.with(sc, style)) } ?: it
@@ -767,12 +766,11 @@ fun ThemeSettingScreen(onBack: () -> Unit, startAtHomeTop: Boolean = false, star
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
-                com.github.tvbox.osc.mobile.ui.theme.DialogMotion.entries.forEachIndexed { index, style ->
+                com.github.tvbox.osc.mobile.ui.theme.DialogMotion.entries.forEach { style ->
                     AppDialogOptionRow(
                         title = style.label,
                         description = style.hint,
                         selected = config.dialogMotion == style,
-                        divider = index != com.github.tvbox.osc.mobile.ui.theme.DialogMotion.entries.lastIndex,
                         onClick = {
                             ThemeState.update { it.copy(dialogMotion = style) }
                             showDialogMotionPicker = false
@@ -995,7 +993,7 @@ private fun ImportThemeDialog(visible: Boolean, initial: String, onDismiss: () -
 
 
 /**
- * 界面透明度实时预览样机：弹窗卡 / 玻璃卡片胶囊 / 底栏胶囊三件，
+ * 界面透明度实时预览样机：弹窗卡 / 玻璃卡片 / 按钮胶囊 / 底栏胶囊四件，
  * 数值与真实界面同源，滑轨拖动即时反映。
  */
 @Composable
@@ -1041,6 +1039,19 @@ private fun UiAlphaPreview(dialogAlpha: Float, cardScale: Float, navScale: Float
                 contentAlignment = Alignment.Center,
             ) {
                 Text("玻璃卡片 ${(cardScale * 100).roundToInt()}%", fontSize = AppType.BodySmall, color = fg)
+            }
+            // 按钮样机与历史/收藏页胶囊钮同公式（surfaceContainer 0.66 底 × 按钮倍率）；
+            // 原预览没画它，拖按钮滑杆时样机纹丝不动，像没生效
+            Box(
+                Modifier
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(AppRadius.Pill))
+                    .background(wallpaperGlassBrush(scheme.surfaceContainer.copy(alpha = 0.66f), buttonScale))
+                    .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant, buttonScale), RoundedCornerShape(AppRadius.Pill))
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("按钮 ${(buttonScale * 100).roundToInt()}%", fontSize = AppType.BodySmall, color = fg)
             }
             Text("底栏 ${(navScale * 100).roundToInt()}%", fontSize = AppType.BodySmall, color = fg)
         }

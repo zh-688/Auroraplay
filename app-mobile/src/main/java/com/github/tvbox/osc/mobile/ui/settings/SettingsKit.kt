@@ -1164,7 +1164,7 @@ fun SettingsPrimaryButton(
         onClick = onClick,
         enabled = enabled && !loading,
         shape = RoundedCornerShape(AppRadius.Pill),
-        modifier = modifier.fillMaxWidth().height(48.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
         if (loading) {
             com.github.tvbox.osc.mobile.ui.AppLoading(inline = true, color = MaterialTheme.colorScheme.onPrimary)
@@ -1197,7 +1197,7 @@ fun SettingsSecondaryButton(
         border = BorderStroke(1.dp, if (danger) scheme.error.copy(alpha = 0.6f) else scheme.outlineVariant),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
         contentPadding = PaddingValues(horizontal = 12.dp),
-        modifier = modifier.height(48.dp),
+        modifier = modifier.heightIn(min = 48.dp),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(AppIcon.Sm))
@@ -1259,14 +1259,7 @@ fun SettingsEmpty(
         title = title,
         modifier = modifier.padding(vertical = 48.dp),
         message = detail,
-        actions = if (action != null) {
-            {
-                Button(onClick = onAction, shape = RoundedCornerShape(AppRadius.Pill)) {
-                    Text(action, fontSize = AppType.Body, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        } else {
-            null
-        },
+        primaryActionLabel = action,
+        onPrimaryAction = if (action != null) onAction else null,
     )
 }
