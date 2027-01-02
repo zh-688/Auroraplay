@@ -421,7 +421,7 @@ internal fun PanelRow(
             .fillMaxWidth()
             // 每项一圈粗亮描边围住（照海报网格弹层），行间 6dp 间距圈不贴
             .padding(vertical = 3.dp)
-            .heightIn(min = if (compact) 42.dp else 48.dp)
+            .heightIn(min = if (compact) 38.dp else 48.dp)
             .clip(RoundedCornerShape(AppRadius.Md))
             .background(
                 if (selected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha)
@@ -433,7 +433,7 @@ internal fun PanelRow(
                 shape = RoundedCornerShape(AppRadius.Md),
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = if (compact) 7.dp else 10.dp),
+            .padding(horizontal = 12.dp, vertical = if (compact) 5.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {

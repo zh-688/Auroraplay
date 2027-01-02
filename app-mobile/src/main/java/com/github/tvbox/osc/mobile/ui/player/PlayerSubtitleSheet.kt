@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -121,7 +122,7 @@ internal fun SubtitleSheetContent(
                     LocalSubtitleButton(session, onlineScope, asSecondary = false, onDismiss = onDismiss)
                 },
                 hintTrailing = {
-                    PanelChip("关闭", selected = !session.subtitleOn) {
+                    CloseSubtitleButton(selected = !session.subtitleOn) {
                         session.showSubtitle(false)
                         onDismiss()
                     }
@@ -146,7 +147,6 @@ internal fun SubtitleSheetContent(
                     }
                 }
             }
-            if (index != external.lastIndex || tracks.isNotEmpty()) PanelDivider()
         }
         if (tracks.isEmpty() && external.isEmpty()) {
             Text(
@@ -162,7 +162,6 @@ internal fun SubtitleSheetContent(
                     session.selectTrack(TrackKind.Subtitle, track)
                     onDismiss()
                 }
-                if (index != tracks.lastIndex) PanelDivider()
             }
         }
         }
@@ -170,13 +169,13 @@ internal fun SubtitleSheetContent(
         // 主为内挂时 externalSubtitleUrl 为空，外挂全可作副
         1 -> {
         Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             LocalSubtitleButton(session, onlineScope, asSecondary = true, onDismiss = onDismiss)
             Spacer(Modifier.width(6.dp))
-            PanelChip("关闭", selected = session.secondarySubtitleUrl.isBlank()) {
+            CloseSubtitleButton(selected = session.secondarySubtitleUrl.isBlank()) {
                 session.selectSecondarySubtitle("")
             }
         }
@@ -208,7 +207,6 @@ internal fun SubtitleSheetContent(
                         Text("内容", fontSize = 12.sp)
                     }
                 }
-                if (index != secondaryCandidates.lastIndex) PanelDivider()
             }
         }
         }
@@ -440,6 +438,25 @@ internal fun subtitleSearchKeyword(title: String): String {
  * 不需要存储权限（走系统选择器授权），在线搜索路径不受影响。
  */
 @Composable
+/** 「关闭」与搜索/本地同高同形（42dp 胶囊），选中时主色描边+浅底 */
+@Composable
+private fun CloseSubtitleButton(selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    OutlinedButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (selected) scheme.primary.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent,
+            contentColor = if (selected) scheme.primary else scheme.onSurface,
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            if (selected) 1.5.dp else 1.dp,
+            if (selected) scheme.primary else scheme.outlineVariant,
+        ),
+        modifier = Modifier.height(42.dp),
+    ) { Text("关闭", fontSize = 14.sp) }
+}
+
 private fun LocalSubtitleButton(
     session: PlayerSession,
     scope: CoroutineScope,
@@ -509,7 +526,7 @@ private fun OnlineSubtitleSection(
     hintTrailing: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 3.dp)) {
         // 点搜索框键盘弹起后，把整行（输入框+搜索按钮）自动滚到键盘上方，
         // 不用再手动滑动找搜索栏；面板 imePadding 已让出键盘高度。
         val searchRowRequester = remember { BringIntoViewRequester() }
