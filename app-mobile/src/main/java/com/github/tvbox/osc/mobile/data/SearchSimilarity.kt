@@ -31,7 +31,10 @@ object SearchSimilarity {
 
     fun matches(keyword: String, title: String, similarityPercent: Int): Boolean {
         if (similarityPercent <= 0) return true
-        return score(normalize(keyword), normalize(title)) >= similarityPercent.coerceIn(0, 100)
+        val query = normalize(keyword)
+        // 纯符号关键词归一后为空：没有可比的依据，不拿它把结果全筛掉
+        if (query.compact.isEmpty()) return true
+        return score(query, normalize(title)) >= similarityPercent.coerceIn(0, 100)
     }
 
     /** 过滤一页结果；阈值 0 时原样返回（同一引用，调用方判空/去重不受影响） */
@@ -39,6 +42,7 @@ object SearchSimilarity {
         val threshold = similarityPercent.coerceIn(0, 100)
         if (threshold == 0 || items.isEmpty()) return items
         val query = normalize(keyword)
+        if (query.compact.isEmpty()) return items
         return items.filter { score(query, normalize(it.name)) >= threshold }
     }
 
@@ -47,7 +51,9 @@ object SearchSimilarity {
     private fun score(query: Normalized, candidate: Normalized): Int {
         if (query.compact.isEmpty() || candidate.compact.isEmpty()) return 0
         if (candidate.compact == query.compact) return 100
-        if (query.compact.length >= 2 && contains(candidate, query)) {
+        // 单字关键词也走包含覆盖率（汉字子串/英文整词，见 contains），
+        // 不然搜一个字时除完全一致外全是 0 分、阈值一开结果全没
+        if (contains(candidate, query)) {
             val coverage = (query.compact.length * 100f / candidate.compact.length).roundToInt()
             return min(99, coverage)
         }

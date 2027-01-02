@@ -40,6 +40,8 @@ data class SourceSearchEntry(
     /** 源报的总页数；0 = 没报/回显被摘掉，靠探下一页判断有没有 */
     val pageCount: Int = 0,
     val loadingMore: Boolean = false,
+    /** 首轮请求失败/超时（区别于真无结果：界面文案与重试入口据此分开） */
+    val failed: Boolean = false,
 ) {
     val hasResults: Boolean get() = items.isNotEmpty()
     /** 还能翻：原始结果非空（筛空了也要能继续翻找），且总页数未知（探页）或还没到最后一页 */
@@ -65,6 +67,8 @@ data class SearchUiState(
     val onlyDefaultSource: Boolean = false,
     /** 相似度二次筛选阈值 %，0=不限，100=精确 */
     val similarity: Int = Settings.SEARCH_SIMILARITY.get(),
+    /** 本轮没有可搜的源（全被屏蔽/只搜默认源但默认源不可搜/无可搜索源） */
+    val noUsableSources: Boolean = false,
 ) {
     val hasKeyword: Boolean get() = keyword.isNotEmpty()
 
@@ -140,6 +144,7 @@ class SearchViewModel : ViewModel() {
             it.copy(
                 input = "", keyword = "", searching = false,
                 tabs = emptyList(), selectedTab = 0, results = emptyMap(), aggregated = emptyList(),
+                noUsableSources = false,
             )
         }
     }
@@ -162,6 +167,7 @@ class SearchViewModel : ViewModel() {
         val current = _state.value
         if (!searchPaused && current.searching && current.keyword == word && restrictSourceKey == null) return
         HistoryHelper.setSearchHistory(word)
+        loadMoreAllCursor = 0
         resultOrder.clear()
         orderCounter.set(0)
         _state.update {
@@ -169,7 +175,7 @@ class SearchViewModel : ViewModel() {
                 input = word, keyword = word, searching = true,
                 tabs = listOf(ALL_SOURCE to "全部"), selectedTab = 0,
                 results = emptyMap(), aggregated = emptyList(),
-                history = searchHistory(),
+                history = searchHistory(), noUsableSources = false,
             )
         }
         beginSearch(word, restrictSourceKey)
@@ -203,7 +209,7 @@ class SearchViewModel : ViewModel() {
             enabled.sortedByDescending { bean -> bean.key == homeKey }
         }
         if (toSearch.isEmpty()) {
-            _state.update { it.copy(searching = false) }
+            _state.update { it.copy(searching = false, noUsableSources = true) }
             return
         }
         _state.update {
@@ -355,7 +361,7 @@ class SearchViewModel : ViewModel() {
         if (!markFinished(task.sourceKey, task.token)) return
         runningJobs.remove(task.sourceKey)
         startedTasks.remove(task)
-        publishResult(task, items.items, items.pageCount)
+        publishResult(task, items.items, items.pageCount, items.failed)
         startNextTask(task.token)
         finishIfDone(task.token)
     }
@@ -383,7 +389,7 @@ class SearchViewModel : ViewModel() {
         SearchPage(emptyList(), 0, failed = true)
     }
 
-    private fun publishResult(task: SearchTask, items: List<VodItem>, pageCount: Int) {
+    private fun publishResult(task: SearchTask, items: List<VodItem>, pageCount: Int, failed: Boolean = false) {
         synchronized(resultOrder) {
             resultOrder[task.sourceKey] = orderCounter.getAndIncrement()
         }
@@ -392,7 +398,7 @@ class SearchViewModel : ViewModel() {
             val visible = SearchSimilarity.filter(items, task.word, st.similarity)
             results[task.sourceKey] = SourceSearchEntry(
                 task.sourceKey, task.sourceName, loading = false, items = visible,
-                rawItems = items, page = 1, pageCount = pageCount,
+                rawItems = items, page = 1, pageCount = pageCount, failed = failed,
             )
             val tabs = st.tabs.toMutableList()
             // 先返回且筛选后有结果的站源先追加，「全部」始终第一位
@@ -416,14 +422,22 @@ class SearchViewModel : ViewModel() {
     /** 正在等主 jar 装好的源：15 秒单源超时到点时顺延，不把等 jar 算进搜索时间。 */
     private val jarWaitingKeys = Collections.synchronizedSet(HashSet<String>())
 
+    /** 「全部」翻页轮转游标：源多于并发上限时轮着翻，不总翻排在前面的几个。 */
+    private var loadMoreAllCursor = 0
+
     /** 「全部」页签滚到底：给每个还能翻的站源各翻一页（默认就停在全部，不翻等于没这功能）。 */
     fun loadMoreAll() {
-        // 同时最多翻 6 个源，其余等下一次滚到底再翻，别几十个任务一起占线程。
-        val slots = (6 - loadingMoreKeys.size).coerceAtLeast(0)
-        _state.value.results.values
+        // 同时最多翻 6 个源（上限不变），其余等下一次滚到底再翻，别几十个任务一起占线程；
+        // 每轮从游标处接着取，排在后面的源也能轮到。
+        val slots = (SEARCH_LOAD_MORE_CONCURRENCY - loadingMoreKeys.size).coerceAtLeast(0)
+        if (slots == 0) return
+        val eligible = _state.value.results.values
             .filter { !it.loading && !it.loadingMore && it.hasMore }
-            .take(slots)
-            .forEach { loadMore(it.key) }
+        if (eligible.isEmpty()) return
+        val start = loadMoreAllCursor % eligible.size
+        val picked = (eligible.drop(start) + eligible.take(start)).take(slots)
+        loadMoreAllCursor = start + picked.size
+        picked.forEach { loadMore(it.key) }
     }
 
     fun loadMore(sourceKey: String) {
@@ -451,7 +465,8 @@ class SearchViewModel : ViewModel() {
                     val updated = e.copy(
                         items = SearchSimilarity.filter(mergedRaw, word, s.similarity),
                         rawItems = mergedRaw,
-                        page = if (exhausted) e.page else nextPage,
+                        // 失败保持原页码：下次滚到底重试同一页，不跳过这一页
+                        page = if (exhausted || page.failed) e.page else nextPage,
                         pageCount = when {
                             exhausted -> e.page
                             page.pageCount > 0 -> page.pageCount
@@ -516,7 +531,7 @@ class SearchViewModel : ViewModel() {
                             cancelSourceNetwork(task.sourceKey)
                             runningJobs.remove(task.sourceKey)?.cancel()
                             startedTasks.remove(task)
-                            publishResult(task, emptyList(), 0)
+                            publishResult(task, emptyList(), 0, failed = true)
                             startNextTask(task.token)
                             finishIfDone(task.token)
                         }
@@ -702,6 +717,8 @@ class SearchViewModel : ViewModel() {
         }
         // 并发搜索调度阈值
         private const val SEARCH_BATCH_SIZE = 6
+        /** 「全部」翻页并发上限（与首轮起步窗口同档，不随轮转改动） */
+        private const val SEARCH_LOAD_MORE_CONCURRENCY = 6
         private const val SEARCH_ADVANCE_MILLIS = 3_000L
         private const val SEARCH_SITE_TIMEOUT_MILLIS = 15_000L
         // minSdk 35 起固定 24 线程

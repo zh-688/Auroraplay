@@ -53,8 +53,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -128,13 +131,17 @@ import com.github.tvbox.osc.mobile.data.visibleSources
 import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 import com.github.tvbox.osc.mobile.ui.theme.themedShape
 import com.github.tvbox.osc.mobile.ui.theme.AppAlpha
+import com.github.tvbox.osc.mobile.ui.home.POSTER_RATIO
+import com.github.tvbox.osc.mobile.ui.home.PosterGridEdgePadding
+import com.github.tvbox.osc.mobile.ui.home.PosterGridSpacing
+import com.github.tvbox.osc.mobile.ui.home.PosterGridTopPadding
 import com.github.tvbox.osc.util.Settings
 
-/** 搜索页尺寸与首页海报网格同一档：边距 16 / 间距 12；列表卡圆角基准 12（随圆角风格缩放） */
-private val SafeSpace = 16.dp
-private val CardSpace = 12.dp
-// 历史词单个 chip 最大宽，超长片名省略
-private val HistoryChipMaxWidth = 220.dp
+/** 搜索页网格几何与首页/文件夹共用 PosterGrid*（边距 16 / 间距 12 / 顶距 8） */
+private val SafeSpace = PosterGridEdgePadding
+private val CardSpace = PosterGridSpacing
+/** 顶栏图标按钮与相似度胶囊统一触摸高；按钮由 40 压到 36，省下的宽度给输入框 */
+private val TopBarTouchHeight = 36.dp
 
 /**
  * 搜索页：无关键词时展示搜索历史；
@@ -365,7 +372,7 @@ private fun SearchTopBar(
                 decorationBox = { inner ->
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                         Box(
-                            Modifier.fillMaxWidth().padding(end = 40.dp),
+                            Modifier.fillMaxWidth().padding(end = TopBarTouchHeight),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             if (state.input.isEmpty()) {
@@ -407,6 +414,7 @@ private fun SearchTopBar(
             val similarityActive = state.similarity > 0
             Box(
                 Modifier
+                    .height(TopBarTouchHeight)
                     .clip(RoundedCornerShape(AppRadius.Lg))
                     .border(
                         if (similarityActive) 1.5.dp else AppStroke,
@@ -415,7 +423,8 @@ private fun SearchTopBar(
                         RoundedCornerShape(AppRadius.Lg),
                     )
                     .clickable(onClick = onOpenSimilarity)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     when (state.similarity) {
@@ -453,12 +462,12 @@ private fun SearchTopBar(
     }
 }
 
-/** 40dp 的方形工具栏图标按钮 */
+/** 36dp 的方形工具栏图标按钮（与相似度胶囊同高，顶栏宽度优先给输入框） */
 @Composable
 private fun ToolbarIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         Modifier
-            .size(40.dp)
+            .size(TopBarTouchHeight)
             .clip(RoundedCornerShape(AppRadius.Lg))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -498,8 +507,10 @@ private fun HistoryView(state: SearchUiState, vm: SearchViewModel, confirmClear:
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
+                            .heightIn(min = TopBarTouchHeight)
                             .clip(RoundedCornerShape(AppRadius.Lg))
-                            .clickable(onClick = confirmClear),
+                            .clickable(onClick = confirmClear)
+                            .padding(horizontal = 8.dp),
                     ) {
                         Icon(
                             Icons.Rounded.ClearAll,
@@ -692,8 +703,12 @@ private fun ResultsContent(
             val filteredOut = state.similarity > 0 && !state.searching &&
                 if (isAll) state.results.values.any { it.rawItems.isNotEmpty() }
                 else state.entryOf(key)?.rawItems?.isNotEmpty() == true
-            if (filteredOut) {
-                EmptyState(
+            // 无可用源 / 全源失败 / 单源失败 / 真无结果四种文案分开，不都报「未找到」
+            val allFailed = !state.searching && state.results.isNotEmpty() &&
+                state.results.values.all { it.failed }
+            val thisFailed = !isAll && state.entryOf(key)?.failed == true
+            when {
+                filteredOut -> EmptyState(
                     icon = Icons.Rounded.SearchOff,
                     title = if (state.similarity == 100) {
                         "暂无精确匹配结果，可降低相似度查看更多"
@@ -703,18 +718,39 @@ private fun ResultsContent(
                     primaryActionLabel = "降低相似度",
                     onPrimaryAction = onOpenSimilarity,
                 )
-            } else {
-                EmptyState(
+                state.noUsableSources -> EmptyState(
+                    icon = Icons.Rounded.Source,
+                    title = "没有可用的搜索源",
+                    message = "检查「指定搜索源」设置，或换个接口再试",
+                    error = true,
+                )
+                allFailed -> EmptyState(
                     icon = Icons.Rounded.SearchOff,
-                    title = "未找到相关视频",
+                    title = "搜索失败",
+                    message = "所有站源都没有返回，检查网络后重试",
+                    error = true,
                     primaryActionLabel = "重试",
                     onPrimaryAction = { vm.search() },
+                )
+                thisFailed -> EmptyState(
+                    icon = Icons.Rounded.SearchOff,
+                    title = "这个站源搜索失败",
+                    message = "换个站源看看，或重试一次",
+                    error = true,
+                    primaryActionLabel = "重试",
+                    onPrimaryAction = { vm.search() },
+                )
+                else -> EmptyState(
+                    icon = Icons.Rounded.SearchOff,
+                    title = "未找到相关视频",
+                    message = "换个关键词试试",
                 )
             }
         }
         state.resultViewMode == 1 -> {
-            val resultListState = androidx.compose.foundation.lazy.rememberLazyListState()
-            LaunchedEffect(resultListState) {
+            // 滚动按页签 key 重置：切页签不带着上一个页签的滚动位置
+            val resultListState = remember(key) { LazyListState() }
+            LaunchedEffect(resultListState, key) {
                 snapshotFlow { resultListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
                     .distinctUntilChanged()
                     .collect { last ->
@@ -726,8 +762,11 @@ private fun ResultsContent(
             }
             LazyColumn(
             state = resultListState,
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(
+                start = PosterGridEdgePadding, end = PosterGridEdgePadding,
+                top = PosterGridTopPadding, bottom = 96.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(PosterGridSpacing),
             modifier = Modifier.fillMaxSize()
                 .verticalEdgeFade(resultListState.canScrollBackward, resultListState.canScrollForward),
         ) {
@@ -747,11 +786,11 @@ private fun ResultsContent(
         else -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             // 搜索结果专用列数：比首页档少一列（竖屏结果区被站源栏挤压，2列海报才够大；
             // 横屏结果区约580dp→3列，平板竖屏约680dp→4列，宽屏依次+1）
-            val contentWidth = (maxWidth - 24.dp).value.toInt()
+            val contentWidth = (maxWidth - PosterGridEdgePadding * 2).value.toInt()
             val columns = (com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns(contentWidth) - 1)
                 .coerceAtLeast(2)
-            val resultGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-            LaunchedEffect(resultGridState) {
+            val resultGridState = remember(key) { LazyGridState() }
+            LaunchedEffect(resultGridState, key) {
                 snapshotFlow { resultGridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
                     .distinctUntilChanged()
                     .collect { last ->
@@ -764,9 +803,12 @@ private fun ResultsContent(
             LazyVerticalGrid(
                 state = resultGridState,
                 columns = GridCells.Fixed(columns),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(
+                    start = PosterGridEdgePadding, end = PosterGridEdgePadding,
+                    top = PosterGridTopPadding, bottom = 96.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(PosterGridSpacing),
+                verticalArrangement = Arrangement.spacedBy(PosterGridSpacing),
                 modifier = Modifier.fillMaxSize()
                     .verticalEdgeFade(resultGridState.canScrollBackward, resultGridState.canScrollForward),
             ) {
@@ -799,7 +841,12 @@ private fun ResultGridCard(
             .fillMaxWidth()
             .pressClickable(onClick = onOpen),
     ) {
-        com.github.tvbox.osc.mobile.ui.component.PosterFrame(ratio = 0.75f) {
+        // 封面比例跟源声明的 style（横图/椭圆不再硬裁成竖版 0.75）
+        val oval = item.style?.type.equals("oval", true)
+        com.github.tvbox.osc.mobile.ui.component.PosterFrame(
+            ratio = if (oval) 1f else item.style?.ratio?.takeIf { it > 0f } ?: POSTER_RATIO,
+            shape = if (oval) CircleShape else com.github.tvbox.osc.mobile.ui.theme.themedShape(AppRadius.Sm),
+        ) {
             if (item.pic.isNotEmpty()) {
                 AsyncImage(
                     model = rememberPicModel(item.pic),
@@ -825,9 +872,10 @@ private fun ResultGridCard(
                 PosterNoteOverlay(stripHtml(item.note))
             }
             if (item.isFolder) {
+                // 文件夹角标放左上：右下是备注渐变，两者不再压盖
                 Box(
                     Modifier
-                        .align(Alignment.BottomEnd)
+                        .align(Alignment.TopStart)
                         .padding(4.dp)
                         .clip(RoundedCornerShape(AppRadius.Sm))
                         .background(scheme.primary.copy(alpha = 0.9f))
@@ -870,10 +918,13 @@ private fun ResultListCard(
             .border(AppStroke, wallpaperGlassBorder(scheme.outlineVariant.copy(alpha = AppAlpha.BorderSubtle)), RoundedCornerShape(AppRadius.Md))
             .clickable(onClick = onOpen),
     ) {
+        // 封面宽固定 76，高按源 style 比例（竖版 102 与原来一致，横图变矮不硬裁）
+        val coverRatio = item.style?.ratio?.takeIf { it > 0f } ?: POSTER_RATIO
+        val coverHeight = (76f / coverRatio).coerceIn(48f, 102f).dp
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.Top) {
             Box(
                 Modifier
-                    .size(width = 76.dp, height = 102.dp)
+                    .size(width = 76.dp, height = coverHeight)
                     .clip(RoundedCornerShape(AppRadius.Sm))
                     .background(LocalWallpaperBaseScheme.current?.surfaceVariant ?: scheme.surfaceVariant),
             ) {
@@ -911,7 +962,7 @@ private fun ResultListCard(
                 }
             }
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f).height(102.dp)) {
+            Column(Modifier.weight(1f).height(coverHeight.coerceAtLeast(84.dp))) {
                 Text(
                     stripHtml(item.name),
                     fontSize = AppType.Title,
@@ -932,6 +983,8 @@ private fun ResultListCard(
                         meta.forEach { text ->
                             com.github.tvbox.osc.mobile.ui.component.AppBadge(
                                 text = text,
+                                // 长徽标限宽截断，不撑出卡片
+                                modifier = Modifier.widthIn(max = 140.dp),
                                 background = fg.copy(alpha = 0.10f),
                                 foreground = fg.copy(alpha = 0.78f),
                             )
@@ -939,6 +992,7 @@ private fun ResultListCard(
                         if (note.isNotEmpty()) {
                             com.github.tvbox.osc.mobile.ui.component.AppBadge(
                                 text = note,
+                                modifier = Modifier.widthIn(max = 180.dp),
                                 background = scheme.primary.copy(
                                     alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha,
                                 ),
@@ -1028,7 +1082,8 @@ private fun SourceTopBar(state: SearchUiState, vm: SearchViewModel, modifier: Mo
             Spacer(Modifier.width(8.dp))
             Text("站源", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(8.dp))
-            Text("${state.tabs.size}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            // tabs 第一位是「全部」，站源数要减掉它
+            Text("${(state.tabs.size - 1).coerceAtLeast(0)} 个", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
         LazyRow(
             Modifier.weight(1f),
@@ -1153,7 +1208,7 @@ private fun SourceFilterSheet(
                                 Box(Modifier.fillMaxWidth().padding(end = if (query.isNotEmpty()) 32.dp else 0.dp)) { inner() }
                                 if (query.isEmpty()) {
                                     Text(
-                                        "请输入内容搜索",
+                                        "输入站源名称筛选",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = muted.copy(alpha = 0.55f),
                                     )
@@ -1189,10 +1244,11 @@ private fun SourceFilterSheet(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.height(
-                        // 行高 42（开关 22 + 上下内边距 20），行距 10，底部内边距 12
-                        minOf(((filtered.size + 1) / 2) * 52 + 2, 420).dp,
-                    ),
+                    // 可收缩：横屏弹层矮时网格让位，底部开关不被裁出屏外；
+                    // 上限仍按行数算（行高 42 + 行距 8，底部内边距 12），源少不留大空白
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .heightIn(max = minOf(((filtered.size + 1) / 2) * 50 + 12, 420).dp),
                 ) {
                     items(filtered.size) { index ->
                         val (key, name, searchable) = filtered[index]
@@ -1317,5 +1373,8 @@ private fun CompactSwitch(
         )
     }
 }
-/** 去除 HTML 标签 */
-private fun stripHtml(text: String): String = text.replace(Regex("<[^>]*>"), "")
+/** 去除 HTML：与详情同一套口径（标签/实体都处理），单行展示再把换行压成空格 */
+private fun stripHtml(text: String): String =
+    com.github.tvbox.osc.mobile.ui.detail.stripHtml(text)
+        .replace(Regex("\\s+"), " ")
+        .trim()

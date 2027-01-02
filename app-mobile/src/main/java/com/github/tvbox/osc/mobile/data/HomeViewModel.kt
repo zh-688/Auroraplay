@@ -251,7 +251,7 @@ class HomeViewModel : ViewModel() {
         levelStack.clear()
         folderId = null
         folderSourceKey = ""
-        sortDataList.firstOrNull { it.id == typeId }?.filterSelect = HashMap()
+        // 筛选按分类各自记在 sortData.filterSelect 里，切走再切回保留上次选择，不清
         // 指哪打哪：没加载过的分类点下立刻切过去（清旧内容进加载态），
         // 不等数据回来才换页；有缓存/快照/精选的 loadList 同帧就能铺上，
         // 旧内容留到那一帧直接替换，不闪加载圈
@@ -900,7 +900,9 @@ class HomeViewModel : ViewModel() {
         if (videos.isNotEmpty() && sorts.none { it.name == "推荐" || it.name == "精选" }) {
             classes.add(CategoryItem(RECOMMEND_TYPE_ID, "精选"))
         }
-        sorts.forEach { classes.add(CategoryItem(it.id, it.name)) }
+        // 源可能返回重复分类 id：同 id 只留第一个，选中态/切分类按 id 找才不串
+        val seen = classes.mapTo(HashSet()) { it.id }
+        sorts.forEach { if (seen.add(it.id)) classes.add(CategoryItem(it.id, it.name)) }
         return classes
     }
 
@@ -1257,12 +1259,15 @@ class HomeViewModel : ViewModel() {
             } else if (refresh) {
                 _state.update { it.copy(listPhase = LoadPhase.Error, listMessage = "分类内容加载失败") }
             } else {
-                // 补页失败按到底处理，已经出来的条目留着
+                // 补页失败不判到底：pageCount 原样保留，滑到底部还能重试同一页；
+                // 已经出来的条目留着，只给一句轻提示说明为什么没续上
                 _state.update {
                     it.copy(
                         listPhase = if (it.items.isEmpty()) LoadPhase.Empty else LoadPhase.Ready,
-                        pageCount = it.page,
                     )
+                }
+                if (_state.value.items.isNotEmpty()) {
+                    _actionMessage.value = "下一页加载失败，滑到底部重试"
                 }
             }
             return

@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -58,8 +61,17 @@ fun EmptyState(
 ) {
     val scheme = MaterialTheme.colorScheme
     val template = LocalThemeConfig.current.emptyStateTemplate
+    val scrollState = rememberScrollState()
     Column(
-        modifier.fillMaxWidth().padding(horizontal = if (preview) 12.dp else if (compact) 20.dp else 36.dp),
+        modifier
+            .fillMaxWidth()
+            // 横屏高度矮、文案长时整块可滚，按钮不会被裁到屏外够不着；
+            // 预览小档不滚（设置页里嵌套滚动会抢手势）
+            .then(if (preview) Modifier else Modifier.verticalScroll(scrollState))
+            .padding(
+                horizontal = if (preview) 12.dp else if (compact) 20.dp else 36.dp,
+                vertical = if (preview) 0.dp else 16.dp,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -92,6 +104,8 @@ fun EmptyState(
             lineHeight = AppType.titleLineHeight(if (preview) AppType.Body else if (compact) AppType.Title else AppType.Headline),
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
         )
         if (!message.isNullOrBlank()) {
             Spacer(Modifier.height(if (preview) 4.dp else 8.dp))
@@ -101,6 +115,8 @@ fun EmptyState(
                 fontSize = if (preview) AppType.Caption else AppType.BodySmall,
                 lineHeight = AppType.bodyLineHeight(if (preview) AppType.Caption else AppType.BodySmall),
                 textAlign = TextAlign.Center,
+                maxLines = 8,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 420.dp),
             )
         }

@@ -87,12 +87,37 @@ internal fun HomeItemList(
     LaunchedEffect(state.selectedTypeId, state.listSwitching) {
         if (!state.listSwitching) shownTypeId = state.selectedTypeId
     }
+    // 每层（分类/文件夹）各自记滚动位置：进文件夹再返回、切分类再切回，
+    // 都回到刚才看的地方，不再一律回顶部
+    val scrollPositions = remember { HashMap<String, Pair<Int, Int>>() }
     key(effectiveStyle, posterRatio, oval) {
         // 所有样式都走网格（列表样式在宽屏上并排多列），滚动位置统一读网格
         val gridState = rememberLazyGridState()
         com.github.tvbox.osc.mobile.ui.adaptive.NavigationScrollToTop(gridState)
-        LaunchedEffect(shownTypeId) {
-            if (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0) {
+        var previousTypeId by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(shownTypeId, state.items.isEmpty()) {
+            val previous = previousTypeId
+            if (previous != null && previous != shownTypeId) {
+                // 切层这一刻网格还停在上一层的位置，先记下再恢复本层
+                val position = gridState.firstVisibleItemIndex to
+                    gridState.firstVisibleItemScrollOffset
+                if (position.first > 0 || position.second > 0) {
+                    scrollPositions[previous] = position
+                } else {
+                    scrollPositions.remove(previous)
+                }
+                previousTypeId = shownTypeId
+            } else if (previous == null) {
+                previousTypeId = shownTypeId
+            }
+            if (state.items.isEmpty()) return@LaunchedEffect
+            val saved = scrollPositions[shownTypeId]
+            if (saved != null) {
+                gridState.scrollToItem(
+                    saved.first.coerceAtMost(state.items.lastIndex),
+                    saved.second,
+                )
+            } else if (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0) {
                 gridState.scrollToItem(0)
             }
         }
@@ -195,9 +220,9 @@ private fun PosterGrid(
         state = gridState,
         columns = GridCells.Fixed(columns),
         modifier = Modifier.fillMaxSize().verticalEdgeFade(gridState.canScrollBackward, gridState.canScrollForward),
-        contentPadding = PaddingValues(top = 8.dp, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = PosterGridTopPadding, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
+        horizontalArrangement = Arrangement.spacedBy(PosterGridSpacing),
+        verticalArrangement = Arrangement.spacedBy(PosterGridSpacing),
     ) {
         gridItemsIndexed(state.items, key = { index, _ -> itemKeys[index] }) { index, item ->
             val itemOval = item.style?.type.equals("oval", true) ||
@@ -240,7 +265,7 @@ private fun BannerGrid(
         state = gridState,
         columns = GridCells.Fixed(columns),
         modifier = Modifier.fillMaxSize().verticalEdgeFade(gridState.canScrollBackward, gridState.canScrollForward),
-        contentPadding = PaddingValues(top = 8.dp, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
+        contentPadding = PaddingValues(top = PosterGridTopPadding, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -278,8 +303,8 @@ private fun CardList(
             state = gridState,
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize().verticalEdgeFade(gridState.canScrollBackward, gridState.canScrollForward),
-            contentPadding = PaddingValues(top = 8.dp, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(top = PosterGridTopPadding, bottom = bottomNavClearance(ListBottomPadding, ignoreVisibility = true)),
+            horizontalArrangement = Arrangement.spacedBy(PosterGridSpacing),
         ) {
             gridItemsIndexed(state.items, key = { index, _ -> itemKeys[index] }) { index, item ->
                 RefreshEntrance(index, columns, gridState, Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) { itemContent(item) }

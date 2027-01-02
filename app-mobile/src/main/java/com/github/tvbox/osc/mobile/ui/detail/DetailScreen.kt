@@ -2,7 +2,6 @@ package com.github.tvbox.osc.mobile.ui.detail
 
 import com.github.tvbox.osc.mobile.ui.anim.pressCombinedClickable
 
-import com.github.tvbox.osc.mobile.ui.anim.pressClickable
 
 import com.github.tvbox.osc.mobile.ui.theme.AppType
 
@@ -590,7 +589,7 @@ fun DetailScreen(
                 Column(Modifier.width(playerWidth).fillMaxHeight()) {
                     Spacer(Modifier.fillMaxWidth().height(statusTop))
                     Spacer(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                    LandscapeNowPlaying(state = state, immersive = immersive, modifier = Modifier.weight(1f))
+                    LandscapeNowPlaying(state = state, immersive = immersive, playing = { session.playing }, modifier = Modifier.weight(1f))
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -1015,6 +1014,14 @@ private fun IntroTab(
                     EpisodeHeader(
                         immersive = immersive,
                         current = state.currentEpisode,
+                        // 切到别的线路看时旧视频还在原线路播：合集头明说，不假装没在播
+                        playingElsewhere = if (state.playingSourceIndex >= 0 &&
+                            state.sourceIndex != state.playingSourceIndex
+                        ) {
+                            state.sources.getOrNull(state.playingSourceIndex)
+                                ?.episodes?.getOrNull(state.playingEpisodeIndex)?.name
+                        } else null,
+                        playing = playing,
                         reversed = state.reversed,
                         mode = mode,
                         nextMode = mode.next(),
@@ -1093,7 +1100,7 @@ private fun IntroTab(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = if (state.sources.isEmpty()) "" else "当前线路暂无剧集",
+                                    text = if (state.sources.isEmpty()) "暂无播放源" else "当前线路暂无剧集",
                                     fontSize = AppType.BodySmall,
                                     color = scheme.onSurfaceVariant,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -1155,7 +1162,12 @@ private fun DetailTabRow(
                 Column(
                     Modifier
                         .testTag("detailTab$index")
-                        .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(index) }),
+                        // 只有一个页签时只是标题，不做点了没反应的死入口
+                        .then(
+                            if (tabs.size > 1) {
+                                Modifier.selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(index) })
+                            } else Modifier,
+                        ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // 文字在 36dp 行内居中，指示条贴 bar 底部（距底 4dp）
@@ -1254,7 +1266,7 @@ private fun DetailTabRow(
                                 }
                             }
                         com.github.tvbox.osc.mobile.ui.player.PlaybackPrefs.DetailPageButton.FAVORITE ->
-                            IconButton(onClick = onToggleFavorite, modifier = Modifier.size(44.dp)) {
+                            IconButton(onClick = onToggleFavorite, modifier = Modifier.size(36.dp)) {
                                 Icon(
                                     if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                     contentDescription = if (isFavorite) "取消收藏" else "收藏",
@@ -1852,47 +1864,36 @@ private fun SourceSelector(
             ) else androidx.compose.ui.text.TextStyle.Default,
         )
         Spacer(Modifier.height(8.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 与全站选择芯片同一套 AppChoiceChip（几何/选中态/长名截断），打开滚到选中
+        LazyRow(
+            state = rememberSelectionRowState(selected),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             items(sources.size) { index ->
                 val source = sources[index]
-                val isSelected = index == selected
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(AppRadius.Md))
-                        .background(if (isSelected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
-                        .border(
-                            width = AppStroke,
-                            color = if (isSelected) scheme.primary
-                            else scheme.outlineVariant.copy(alpha = AppAlpha.BorderStrong),
-                            shape = RoundedCornerShape(AppRadius.Md),
-                        )
-                        .pressClickable { onSelect(index) }
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = source.flag.ifBlank { "线路${index + 1}" },
-                        fontSize = AppType.BodySmall,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
-                    )
-                    if (source.episodes.isEmpty()) {
-                        Spacer(Modifier.width(4.dp))
-                        Icon(
-                            Icons.Rounded.WarningAmber,
-                            contentDescription = null,
-                            tint = scheme.error.copy(alpha = 0.7f),
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
-                }
+                com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+                    label = source.flag.ifBlank { "线路${index + 1}" },
+                    selected = index == selected,
+                    onClick = { onSelect(index) },
+                    tonal = true,
+                    trailing = if (source.episodes.isEmpty()) {
+                        {
+                            Icon(
+                                Icons.Rounded.WarningAmber,
+                                contentDescription = "暂无剧集",
+                                tint = scheme.error.copy(alpha = 0.7f),
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    } else null,
+                )
             }
         }
     }
 }
 
 /**
- * 画质行：播放源下面一行，「画质」标题 + 32dp 横排 chips，选中高亮；
+ * 画质行：播放源下面一行，「画质」标题 + 横排 AppChoiceChip，选中高亮；
  * 点击直接换地址重播，不重新请求 spider。
  */
 @Composable
@@ -1915,31 +1916,17 @@ private fun QualitySelector(
             ) else androidx.compose.ui.text.TextStyle.Default,
         )
         Spacer(Modifier.height(8.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(
+            state = rememberSelectionRowState(selected),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             items(qualities.size) { index ->
-                val quality = qualities[index]
-                val isSelected = index == selected
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(AppRadius.Md))
-                        .background(if (isSelected) scheme.primary.copy(alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha) else Color.Transparent)
-                        .border(
-                            width = com.github.tvbox.osc.mobile.ui.theme.AppStroke,
-                            color = if (isSelected) scheme.primary
-                            else scheme.outlineVariant.copy(alpha = AppAlpha.BorderStrong),
-                            shape = RoundedCornerShape(AppRadius.Md),
-                        )
-                        .pressClickable { onSelect(index) }
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = quality.name,
-                        fontSize = AppType.BodySmall,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isSelected) scheme.primary else scheme.onSurfaceVariant,
-                    )
-                }
+                com.github.tvbox.osc.mobile.ui.component.AppChoiceChip(
+                    label = qualities[index].name,
+                    selected = index == selected,
+                    onClick = { onSelect(index) },
+                    tonal = true,
+                )
             }
         }
     }
@@ -2023,6 +2010,8 @@ internal fun EpisodeDisplayMode.icon() = when (this) {
 @Composable
 private fun EpisodeHeader(
     current: Episode?,
+    playingElsewhere: String? = null,
+    playing: () -> Boolean = { false },
     reversed: Boolean,
     mode: EpisodeDisplayMode,
     nextMode: EpisodeDisplayMode,
@@ -2041,7 +2030,13 @@ private fun EpisodeHeader(
         Text("合集", fontSize = AppType.Body, color = if (immersive) Color.White else scheme.onSurface, style = if (immersive) immersiveShadow else androidx.compose.ui.text.TextStyle.Default)
         Spacer(Modifier.width(8.dp))
         Text(
-            text = if (current != null) "正在播放：${current.name}" else "请选择集数",
+            text = when {
+                playingElsewhere != null ->
+                    "${if (playing()) "正在播放" else "已暂停"}（原线路）：$playingElsewhere · 请选择本线路集数"
+                current != null ->
+                    "${if (playing()) "正在播放" else "已选"}：${current.name}"
+                else -> "请选择集数"
+            },
             fontSize = AppType.BodySmall,
             color = if (immersive) Color.White.copy(alpha = 0.85f) else scheme.onSurfaceVariant,
             style = if (immersive) immersiveShadow else androidx.compose.ui.text.TextStyle.Default,
@@ -2057,7 +2052,7 @@ private fun EpisodeHeader(
             )
             Spacer(Modifier.width(4.dp))
         }
-        IconButton(onClick = onToggleLayout) {
+        IconButton(onClick = onToggleLayout, modifier = Modifier.size(40.dp)) {
             Icon(
                 imageVector = mode.icon(),
                 contentDescription = "切换为${nextMode.label}",
@@ -2065,7 +2060,7 @@ private fun EpisodeHeader(
                 modifier = Modifier.size(AppIcon.Sm),
             )
         }
-        IconButton(onClick = onLocate) {
+        IconButton(onClick = onLocate, modifier = Modifier.size(40.dp)) {
             Icon(
                 Icons.Rounded.MyLocation,
                 contentDescription = "定位当前集",
@@ -2073,7 +2068,7 @@ private fun EpisodeHeader(
                 modifier = Modifier.size(AppIcon.Sm),
             )
         }
-        IconButton(onClick = onToggleReversed) {
+        IconButton(onClick = onToggleReversed, modifier = Modifier.size(40.dp)) {
             Icon(
                 imageVector = if (reversed) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
                 contentDescription = if (reversed) "切换为正序" else "切换为倒序",
@@ -2124,7 +2119,7 @@ private fun EpisodeRangeBar(
             }
             Box(
                 Modifier
-                    .height(30.dp)
+                    .height(36.dp)
                     .clip(RoundedCornerShape(AppRadius.Md))
                     .background(bg)
                     .selectable(selected = selected, onClick = { onSelectPage(index) })
@@ -2222,16 +2217,28 @@ internal fun summaryLines(info: DetailInfo): List<String> {
 /** 接口里的简介常带 HTML，简单压成纯文本 */
 internal fun stripHtml(raw: String): String {
     if (raw.isBlank()) return ""
-    var text = raw
-    repeat(2) { text = text.replace("&amp;", "&") }
-    return text
+    // 全站同一口径：搜索标题/备注也走这一份。实体在去标签之后解，
+    // &amp; 最后解，避免 &amp;lt; 被二次解成 <
+    val noTags = raw
         .replace(Regex("(?i)<br\\s*/?>"), "\n")
         .replace(Regex("(?i)</p>"), "\n")
         .replace(Regex("<[^>]+>"), "")
-        .replace(Regex("&#[0-9]+;"), "")
+    val decoded = Regex("&#(x[0-9a-fA-F]+|[0-9]+);").replace(noTags) { match ->
+        val body = match.groupValues[1]
+        val code = if (body.startsWith("x", ignoreCase = true)) {
+            body.drop(1).toIntOrNull(16)
+        } else {
+            body.toIntOrNull()
+        }
+        code?.takeIf { it in 1..0x10FFFF }?.let { String(Character.toChars(it)) } ?: ""
+    }
+    return decoded
         .replace("&nbsp;", " ")
         .replace("&lt;", "<")
         .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
         .replace(Regex("[ \\t]{2,}"), " ")
         .replace(Regex("\\n{3,}"), "\n\n")
         .trim()
@@ -2240,7 +2247,12 @@ internal fun stripHtml(raw: String): String {
 /** 播放器底部影片卡第二行：备注 / 导演 / 演员 */
 /** 横屏左栏播放器下面的正在播：片名、当前集、线路与演职员，内容多时自己滚动 */
 @Composable
-private fun LandscapeNowPlaying(state: DetailUiState, immersive: Boolean, modifier: Modifier = Modifier) {
+private fun LandscapeNowPlaying(
+    state: DetailUiState,
+    immersive: Boolean,
+    playing: () -> Boolean = { false },
+    modifier: Modifier = Modifier,
+) {
     val scheme = MaterialTheme.colorScheme
     val info = state.effectiveInfo ?: state.info ?: return
     val primary = if (immersive) Color.White else scheme.onSurface
@@ -2261,10 +2273,25 @@ private fun LandscapeNowPlaying(state: DetailUiState, immersive: Boolean, modifi
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        val episode = state.currentEpisode?.name.orEmpty()
+        // 切线路后当前集为空但旧视频还在播：按实际在播的线路/集写，暂停不写正在播放
+        val playingElsewhere = state.playingSourceIndex >= 0 &&
+            state.sourceIndex != state.playingSourceIndex
+        val episode = if (playingElsewhere) {
+            state.sources.getOrNull(state.playingSourceIndex)
+                ?.episodes?.getOrNull(state.playingEpisodeIndex)?.name.orEmpty()
+        } else {
+            state.currentEpisode?.name.orEmpty()
+        }
+        val sourceFlag = if (playingElsewhere) {
+            state.sources.getOrNull(state.playingSourceIndex)?.flag
+        } else {
+            state.currentSource?.flag
+        }
         val line = listOfNotNull(
-            episode.takeIf { it.isNotBlank() }?.let { "正在播放 $it" },
-            state.currentSource?.flag?.takeIf { it.isNotBlank() },
+            episode.takeIf { it.isNotBlank() }?.let {
+                "${if (playing()) "正在播放" else "已暂停"} $it"
+            },
+            sourceFlag?.takeIf { it.isNotBlank() },
             info.year.takeIf { it > 0 }?.toString(),
             info.area.takeIf { it.isNotBlank() },
         ).joinToString(" · ")

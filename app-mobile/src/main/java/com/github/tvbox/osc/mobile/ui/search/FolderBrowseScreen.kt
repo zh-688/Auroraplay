@@ -33,7 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +45,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.tvbox.osc.mobile.data.FolderBrowseState
 import com.github.tvbox.osc.mobile.data.VodItem
+import com.github.tvbox.osc.mobile.ui.home.POSTER_RATIO
 import com.github.tvbox.osc.mobile.ui.home.PosterCard
+import com.github.tvbox.osc.mobile.ui.home.PosterGridEdgePadding
+import com.github.tvbox.osc.mobile.ui.home.PosterGridSpacing
+import com.github.tvbox.osc.mobile.ui.home.PosterGridTopPadding
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -116,6 +123,30 @@ private fun FolderGrid(
 ) {
     val scheme = MaterialTheme.colorScheme
     val gridState = rememberLazyGridState()
+    // 每层记滚动位置：钻进去再返回回到刚才看的地方，不回顶部
+    val scrollPositions = remember { HashMap<String, Pair<Int, Int>>() }
+    var previousTitle by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(state.title, state.items.isEmpty()) {
+        val previous = previousTitle
+        if (previous != null && previous != state.title) {
+            val position = gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+            if (position.first > 0 || position.second > 0) {
+                scrollPositions[previous] = position
+            } else {
+                scrollPositions.remove(previous)
+            }
+            previousTitle = state.title
+        } else if (previous == null) {
+            previousTitle = state.title
+        }
+        if (state.items.isEmpty()) return@LaunchedEffect
+        val saved = scrollPositions[state.title]
+        if (saved != null) {
+            gridState.scrollToItem(saved.first.coerceAtMost(state.items.lastIndex), saved.second)
+        } else if (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0) {
+            gridState.scrollToItem(0)
+        }
+    }
     val currentOnLoadMore by rememberUpdatedState(onLoadMore)
     val itemCount by rememberUpdatedState(state.items.size)
     LaunchedEffect(gridState) {
@@ -123,19 +154,25 @@ private fun FolderGrid(
             .distinctUntilChanged()
             .collect { last -> if (last >= 0 && last >= itemCount - 6) currentOnLoadMore() }
     }
-    // 与首页同一列数规则、边距 16、间距 12
+    // 与首页/搜索同一列数规则与网格几何（边距 16、间距 12、顶距 8）
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
     LazyVerticalGrid(
         state = gridState,
-        columns = GridCells.Fixed(com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns((maxWidth - 32.dp).value.toInt())),
+        columns = GridCells.Fixed(com.github.tvbox.osc.mobile.ui.adaptive.standardPosterColumns((maxWidth - PosterGridEdgePadding * 2).value.toInt())),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(
+            start = PosterGridEdgePadding, end = PosterGridEdgePadding,
+            top = PosterGridTopPadding, bottom = 40.dp,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(PosterGridSpacing),
+        verticalArrangement = Arrangement.spacedBy(PosterGridSpacing),
     ) {
         itemsIndexed(state.items, key = { index, item -> "${item.sourceKey}#${item.id}#$index" }) { _, item ->
+            val oval = item.style?.type.equals("oval", true)
             PosterCard(
                 item = item,
+                ratio = if (oval) 1f else item.style?.ratio?.takeIf { it > 0f } ?: POSTER_RATIO,
+                oval = oval,
                 onClick = { onOpenItem(item) },
                 onLongClick = { onItemLongPress(item) },
             )

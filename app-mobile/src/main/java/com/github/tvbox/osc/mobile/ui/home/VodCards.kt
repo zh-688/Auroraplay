@@ -59,6 +59,11 @@ import com.github.tvbox.osc.mobile.ui.image.rememberPicModel
 /** 海报比例，与 T4Style 的默认 ratio 一致 */
 const val POSTER_RATIO = 0.75f
 
+/** 海报网格统一几何：首页/搜索/文件夹共用这一处，不再各写 12/16、8/12 两套 */
+internal val PosterGridEdgePadding = 16.dp
+internal val PosterGridSpacing = 12.dp
+internal val PosterGridTopPadding = 8.dp
+
 /** 列表卡片里海报的固定宽高 */
 private val LIST_IMAGE_WIDTH = 88.dp
 private val LIST_IMAGE_HEIGHT = 110.dp
@@ -228,7 +233,7 @@ fun ListCard(
                 VodImage(item, Modifier.fillMaxSize())
             }
             Spacer(Modifier.width(12.dp))
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     text = item.name,
                     style = MaterialTheme.typography.titleMedium,
@@ -249,6 +254,7 @@ fun ListCard(
                     Spacer(Modifier.height(8.dp))
                     com.github.tvbox.osc.mobile.ui.component.AppBadge(
                         text = item.note,
+                        modifier = Modifier.widthIn(max = 180.dp),
                         background = scheme.primary.copy(
                             alpha = com.github.tvbox.osc.mobile.ui.theme.AppSelectedAlpha),
                         foreground = scheme.primary,
@@ -417,7 +423,7 @@ fun LargeCard(
             if (item.note.isNotBlank()) {
                 com.github.tvbox.osc.mobile.ui.component.AppBadge(
                     text = item.note,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).widthIn(max = 180.dp),
                     background = Color.Black.copy(alpha = 0.54f),
                     foreground = Color.White,
                 )

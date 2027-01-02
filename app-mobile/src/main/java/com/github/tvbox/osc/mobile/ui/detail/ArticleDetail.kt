@@ -115,14 +115,17 @@ fun ArticleDetailPage(
                 .readableWidth()
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 40.dp),
         ) {
-            Text(
-                text = article.title.ifBlank { title },
-                fontSize = AppType.Display,
-                lineHeight = 31.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.onSurface,
-            )
-            Spacer(Modifier.height(16.dp))
+            // 正文标题与顶栏标题相同就不重复摆一遍
+            if (article.title.isNotBlank() && article.title != title) {
+                Text(
+                    text = article.title,
+                    fontSize = AppType.Display,
+                    lineHeight = 31.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                )
+                Spacer(Modifier.height(16.dp))
+            }
             article.blocks.forEach { block ->
                 ArticleBlockView(
                     block = block,

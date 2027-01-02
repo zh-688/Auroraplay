@@ -66,8 +66,7 @@ import com.github.tvbox.osc.mobile.ui.adaptive.tabContentPadding
 import com.github.tvbox.osc.mobile.ui.component.StateHint
 import kotlin.math.abs
 
-/** 内容区左右边距 */
-private val ContentPadding = 16.dp
+// 内容区左右边距与搜索/文件夹网格共用 PosterGridEdgePadding（16dp）
 
 @Composable
 fun HomeScreen(
@@ -236,7 +235,20 @@ private fun HomeBody(
 ) {
     val scheme = MaterialTheme.colorScheme
 
-    Column(modifier.padding(horizontal = ContentPadding)) {
+    if (state.classes.isEmpty()) {
+        // 无分类：显示真因，不摆分类栏/筛选/样式这些点了也没用的工具按钮
+        Box(modifier, contentAlignment = Alignment.Center) {
+            EmptyState(
+                icon = Icons.Rounded.Movie,
+                title = state.message.ifBlank { "这个源没有返回分类" },
+                message = "换个站源，或刷新再试",
+                primaryActionLabel = "刷新",
+                onPrimaryAction = onRefresh,
+            )
+        }
+        return
+    }
+    Column(modifier.padding(horizontal = PosterGridEdgePadding)) {
         CategoryBar(
             classes = state.classes,
             selectedTypeId = state.selectedTypeId,

@@ -18,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import com.github.tvbox.osc.util.Settings
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -35,6 +36,21 @@ class DetailViewModel : ViewModel() {
     private var detailJob: Job? = null
     private var playJob: Job? = null
     private var linkedDetailJob: Job? = null
+    private var messageClearJob: Job? = null
+
+    /**
+     * 一次性提示（界面 toast 后不回写）：发完短暂清掉，
+     * 否则同文案再发时状态没变、界面 effect 不重跑，第二次点了没反应。
+     * 错误态的 message 要留在空状态里展示，不走这里。
+     */
+    private fun postMessage(message: String) {
+        messageClearJob?.cancel()
+        _state.update { it.copy(message = message) }
+        messageClearJob = viewModelScope.launch {
+            delay(600)
+            _state.update { if (it.message == message) it.copy(message = "") else it }
+        }
+    }
     private var detailRequestId = 0
     private var playRequestId = 0
     private var resolvingTarget: Triple<String, String, String>? = null
@@ -161,7 +177,13 @@ class DetailViewModel : ViewModel() {
             else -> -1
         }
         if (episodeIndex < 0 || current.currentSource?.episodes?.getOrNull(episodeIndex) == null) {
-            _state.update { it.copy(message = "先选一集再刷新播放地址") }
+            // 旧视频还在原线路播、当前看的是别的线路时，别说「先选一集」像没在播
+            val playingElsewhere = current.playingEpisodeIndex >= 0 &&
+                current.playingSourceIndex >= 0 && current.sourceIndex != current.playingSourceIndex
+            postMessage(
+                if (playingElsewhere) "正在播的是原线路，切回该线路或先选本线路一集再刷新播放地址"
+                else "先选一集再刷新播放地址",
+            )
             return
         }
         play(episodeIndex, current.inlinePlay?.autoplay ?: true)
@@ -330,7 +352,7 @@ class DetailViewModel : ViewModel() {
                     _state.update { it.copy(phase = LoadPhase.Ready) }
                 }
                 if (detailNotice != null) {
-                    _state.update { it.copy(message = detailNotice) }
+                    postMessage(detailNotice)
                 }
                 val sourceEpisodeVisual = parseEpisodeVisualMetadata(video.episodeMetaJson)
                 val playSources = video.urlBean?.infoList.orEmpty()
@@ -786,7 +808,7 @@ class DetailViewModel : ViewModel() {
                 )) {
                     is ResolveOutcome.Failure -> {
                         if (requestId != playRequestId) return@launch
-                        _state.update { it.copy(message = outcome.message) }
+                        postMessage(outcome.message)
                     }
                     is ResolveOutcome.PushRedirect -> {
                         if (requestId != playRequestId) return@launch
@@ -795,7 +817,7 @@ class DetailViewModel : ViewModel() {
                         if (redirectTarget.isEmpty() || redirectTarget == sourceInfo.id ||
                             pushRedirects.size >= 8 || !pushRedirects.add(pushUrl)
                         ) {
-                            _state.update { it.copy(message = "推送地址为空或出现循环跳转") }
+                            postMessage("推送地址为空或出现循环跳转")
                             return@launch
                         }
                         val pushSource = gateway.pushSourceFor(sourceInfo.sourceKey)
@@ -824,8 +846,8 @@ class DetailViewModel : ViewModel() {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                if (requestId == playRequestId) _state.update {
-                    it.copy(message = error.message?.takeIf(String::isNotBlank) ?: "解析播放地址失败")
+                if (requestId == playRequestId) {
+                    postMessage(error.message?.takeIf(String::isNotBlank) ?: "解析播放地址失败")
                 }
             } finally {
                 if (requestId == playRequestId) {
