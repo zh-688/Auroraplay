@@ -881,7 +881,7 @@ private fun ClassicZoneButton(
             val introSec = (session.position / 1000L).toInt()
             when {
                 session.skipIntro > 0 -> session.setSkip(0, session.skipOutro)
-                introSec <= 0 -> session.message = "已在开头，无需设片头"
+                introSec <= 0 -> session.showMessage("已在开头，无需设片头")
                 else -> session.setSkip(introSec, session.skipOutro)
             }
         }
@@ -895,7 +895,7 @@ private fun ClassicZoneButton(
             val outroSec = ((session.duration - session.position) / 1000L).toInt()
             when {
                 session.skipOutro > 0 -> session.setSkip(session.skipIntro, 0)
-                session.duration <= 0L || outroSec <= 0 -> session.message = "已到结尾，无需设片尾"
+                session.duration <= 0L || outroSec <= 0 -> session.showMessage("已到结尾，无需设片尾")
                 else -> session.setSkip(session.skipIntro, outroSec)
             }
         }

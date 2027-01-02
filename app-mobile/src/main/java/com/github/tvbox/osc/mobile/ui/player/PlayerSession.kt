@@ -1436,6 +1436,11 @@ class PlayerSession(context: Context) {
         message = ""
     }
 
+    /** 播放器内提示（画面上的胶囊），供控件层调用 */
+    fun showMessage(text: String) {
+        message = text
+    }
+
     /**
      * 换剧时立刻停掉上一部的播放和弹幕。
      * 不停的话旧剧会一直播到新剧解析完成起播，用户会看到旧剧画面残留。
