@@ -114,25 +114,18 @@ internal fun SubtitleSheetContent(
         // 字幕：在线搜索在顶部（常用），下面是主字幕选择（关闭/外挂/内挂+内容）
         0 -> {
             // 在线字幕四源已原生实现，三版都能搜（曙光不再缺这一块）
-            OnlineSubtitleSection(session, onlineState, onlineScope) {
-                LocalSubtitleButton(session, onlineScope, asSecondary = false, onDismiss = onDismiss)
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "主字幕",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                PanelChip("关闭字幕", selected = !session.subtitleOn) {
-                    session.showSubtitle(false)
-                    onDismiss()
-                }
-            }
+            OnlineSubtitleSection(
+                session, onlineState, onlineScope,
+                localButton = {
+                    LocalSubtitleButton(session, onlineScope, asSecondary = false, onDismiss = onDismiss)
+                },
+                hintTrailing = {
+                    PanelChip("关闭字幕", selected = !session.subtitleOn) {
+                        session.showSubtitle(false)
+                        onDismiss()
+                    }
+                },
+            )
         external.forEachIndexed { index, track ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
@@ -159,7 +152,7 @@ internal fun SubtitleSheetContent(
                 text = "这个视频没有内挂字幕",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
             )
         } else {
             tracks.forEachIndexed { index, track ->
@@ -182,16 +175,10 @@ internal fun SubtitleSheetContent(
         // 主为内挂时 externalSubtitleUrl 为空，外挂全可作副
         1 -> {
         Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 4.dp),
+            Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End,
         ) {
-            Text(
-                "副字幕",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
             LocalSubtitleButton(session, onlineScope, asSecondary = true, onDismiss = onDismiss)
             Spacer(Modifier.width(6.dp))
             PanelChip("关闭副字幕", selected = session.secondarySubtitleUrl.isBlank()) {
@@ -524,6 +511,7 @@ private fun OnlineSubtitleSection(
     state: OnlineSubtitleState,
     scope: CoroutineScope,
     localButton: @Composable () -> Unit,
+    hintTrailing: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
@@ -647,12 +635,18 @@ private fun OnlineSubtitleSection(
             Spacer(Modifier.width(6.dp))
             localButton()
         }
-        Text(
-            "本地字幕支持 SRT/ASS/SSA/VTT/STL，可多选",
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 2.dp, top = 4.dp),
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "本地字幕支持 SRT/ASS/SSA/VTT/STL，可多选",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f).padding(start = 2.dp),
+            )
+            hintTrailing()
+        }
         if (state.searching) {
             Row(
                 Modifier.padding(vertical = 10.dp),
