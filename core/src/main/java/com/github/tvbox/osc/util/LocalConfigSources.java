@@ -122,13 +122,6 @@ public final class LocalConfigSources {
         catch (IOException error) { return true; } // Invalid metadata must not silently enable a stale cache.
     }
 
-    public static boolean isLinked(Context context, String api) {
-        try {
-            Source source = find(context, api);
-            return source != null && source.readThrough;
-        } catch (IOException error) { return true; }
-    }
-
     /** Null means an ordinary file/copy. A linked source that is inaccessible throws instead of using old bytes. */
     public static InputStream open(Context context, File requested) throws IOException {
         Source source = findFile(context, requested);

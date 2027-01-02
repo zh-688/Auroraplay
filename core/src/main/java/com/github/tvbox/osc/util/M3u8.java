@@ -14,7 +14,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-
 /**
  * @author asdfgh, FongMi
  * Based on FongMi/TV.
@@ -50,184 +49,6 @@ public class M3u8 {
 
     public static boolean isAd(String regex) {
         return regex.contains(TAG_DISCONTINUITY) || regex.contains(TAG_MEDIA_DURATION) || regex.contains(TAG_ENDLIST) || regex.contains(TAG_KEY) || regex.contains(TAG_CUE_OUT) || regex.contains(TAG_CUE_IN) || regex.contains(TAG_DATERANGE) || M3u8.isDouble(regex);
-    }
-
-    public static String purify(String tsUrlPre, String m3u8content) {
-//        LOG.i("echo-fixAdM3u8 m3u8content: " +m3u8content);
-        long start = System.currentTimeMillis();
-        currentAdCount = 0;
-        if (null == m3u8content || m3u8content.length() == 0) return null;
-        if (m3u8content.startsWith("\ufeff")) m3u8content = m3u8content.substring(1);
-        if (!m3u8content.startsWith("#EXTM3U")) return null;
-
-        // Count total segments for final safety check
-        int totalSegments = 0;
-        String[] lines = m3u8content.split(m3u8content.contains("\r\n") ? "\r\n" : "\n");
-        for (String line : lines) {
-            if (line.length() > 0 && line.charAt(0) != '#') {
-                totalSegments++;
-            }
-        }
-
-        String result = removeMinorityUrl(tsUrlPre, m3u8content);
-        if (result != null && currentAdCount > 0) result = get(tsUrlPre, result);
-        else result = get(tsUrlPre, m3u8content);
-        result = keepVodEndList(m3u8content, result);
-
-        // Final safety check: if too many segments removed, return original content
-        if (totalSegments > 0 && currentAdCount > totalSegments * 0.5) {
-            LOG.e("echo-fixAdM3u8 ERROR: removed too many segments " + currentAdCount + "/" + totalSegments + ", using original content");
-            currentAdCount = 0;
-            result = m3u8content;
-        }
-        if (currentAdCount > 0 && !isPlayableMediaPlaylist(result)) {
-            LOG.e("echo-fixAdM3u8 ERROR: invalid playlist after ad removal, using original content");
-            currentAdCount = 0;
-            result = m3u8content;
-        }
-
-        long cost = System.currentTimeMillis() - start;
-        LOG.i("echo-fixAdM3u8 cost: " + cost + "ms, removed: " + currentAdCount + " segments");
-//        LOG.i("echo-fixAdM3u8 result: " + result );
-        return result;
-    }
-
-    private static double maxPercent(HashMap<String, Integer> preUrlMap) {
-        int maxTimes = 0, totalTimes = 0;
-        for (Map.Entry<String, Integer> entry : preUrlMap.entrySet()) {
-            if (entry.getValue() > maxTimes) {
-                maxTimes = entry.getValue();
-            }
-            totalTimes += entry.getValue();
-        }
-        return  maxTimes*1.0 / (totalTimes*1.0);
-    }
-
-    private static int timesNoAd = 15;
-    private static String removeMinorityUrl(String tsUrlPre, String m3u8content) {
-        String linesplit = "\n";
-        if (m3u8content.contains("\r\n"))
-            linesplit = "\r\n";
-        String[] lines = m3u8content.split(linesplit);
-
-        // Count total segments for safety check
-        int totalSegments = 0;
-        for (String line : lines) {
-            if (line.length() > 0 && line.charAt(0) != '#') {
-                totalSegments++;
-            }
-        }
-
-        // First pass: count normalized media path prefixes.
-        HashMap<String, Integer> preUrlMap = new HashMap<>();
-        for (String line : lines) {
-            if (line.length() == 0 || line.charAt(0) == '#') {
-                continue;
-            }
-            String absoluteUrl = toAbsoluteUrl(tsUrlPre, line);
-            int ilast = absoluteUrl.lastIndexOf('.');
-            if (ilast <= 4) {
-                continue;
-            }
-            String preUrl = absoluteUrl.substring(0, ilast - 4);
-            Integer cnt = preUrlMap.get(preUrl);
-            if (cnt != null) {
-                preUrlMap.put(preUrl, cnt + 1);
-            } else {
-                preUrlMap.put(preUrl, 1);
-            }
-        }
-        if (preUrlMap.size() <= 1) return null;
-        boolean domainFiltering = false;
-        if (maxPercent(preUrlMap) < 0.8) {
-            // Fallback to dominant host filtering.
-            preUrlMap.clear();
-            for (String line : lines) {
-                if (line.length() == 0 || line.charAt(0) == '#') {
-                    continue;
-                }
-                String absoluteUrl = toAbsoluteUrl(tsUrlPre, line);
-                if (!absoluteUrl.startsWith("http://") && !absoluteUrl.startsWith("https://")) {
-                    return null;
-                }
-                int ifirst = absoluteUrl.indexOf('/', 9);
-                if (ifirst <= 0) {
-                    continue;
-                }
-                String preUrl = absoluteUrl.substring(0, ifirst);
-                Integer cnt = preUrlMap.get(preUrl);
-                if (cnt != null) {
-                    preUrlMap.put(preUrl, cnt + 1);
-                } else {
-                    preUrlMap.put(preUrl, 1);
-                }
-            }
-            if (preUrlMap.size() <= 1) return null;
-            if (maxPercent(preUrlMap) < 0.8) {
-                return null;
-            }
-            boolean allDomainsExceedThreshold = true;
-            for (Integer count : preUrlMap.values()) {
-                if (count <= 15) {
-                    allDomainsExceedThreshold = false;
-                    break;
-                }
-            }
-            if (allDomainsExceedThreshold) return null;
-            domainFiltering = true;
-        }
-
-        // Keep the most common media prefix or host.
-        int maxTimes = 0;
-        String maxTimesPreUrl = "";
-        for (Map.Entry<String, Integer> entry : preUrlMap.entrySet()) {
-            if (entry.getValue() > maxTimes) {
-                maxTimesPreUrl = entry.getKey();
-                maxTimes = entry.getValue();
-            }
-        }
-        if (maxTimes == 0) return null;
-
-        // Diagnostic logging
-        LOG.i("echo-fixAdM3u8 URL pattern count: " + preUrlMap.size() + ", maxTimes: " + maxTimes + ", total: " + totalSegments);
-
-        StringBuilder filtered = new StringBuilder();
-        List<String> pendingSegmentTags = new ArrayList<>();
-        for (int i = 0; i < lines.length; ++i) {
-            String item = lines[i].trim();
-            if (item.length() == 0) {
-                if (pendingSegmentTags.isEmpty()) appendLine(filtered, lines[i], linesplit);
-                else pendingSegmentTags.add(lines[i]);
-                continue;
-            }
-            if (item.charAt(0) == '#') {
-                String output = hasUriAttribute(item) ? resolveUriLine(tsUrlPre, lines[i]) : lines[i];
-                if (isSegmentTag(item)) pendingSegmentTags.add(output);
-                else {
-                    flush(filtered, pendingSegmentTags, linesplit);
-                    appendLine(filtered, output, linesplit);
-                }
-                continue;
-            }
-
-            String absoluteUrl = toAbsoluteUrl(tsUrlPre, lines[i]);
-            if (shouldKeepMediaUrl(absoluteUrl, domainFiltering, maxTimesPreUrl, preUrlMap)) {
-                flush(filtered, pendingSegmentTags, linesplit);
-                appendLine(filtered, absoluteUrl, linesplit);
-            } else {
-                pendingSegmentTags.clear();
-                currentAdCount += 1;
-            }
-        }
-
-        // Safety check: if removal ratio is too high, likely a false positive
-        if (totalSegments > 0 && currentAdCount > totalSegments * 0.3) {
-            LOG.i("echo-fixAdM3u8 suspicious ad count: " + currentAdCount + "/" + totalSegments + ", skipping URL filtering");
-            currentAdCount = 0;  // Reset to avoid affecting subsequent filters
-            return null;  // Skip this filtering method
-        }
-
-        return normalizeMediaPlaylist(filtered.toString());
     }
 
     private static String get(String tsUrlPre, String m3u8Content) {
@@ -737,21 +558,6 @@ public class M3u8 {
         return slash > 0 ? clean.substring(0, slash + 1) : "";
     }
 
-    private static String toAbsoluteUrl(String base, String url) {
-        if (url == null) return "";
-        String line = url.trim();
-        if (line.length() == 0 || line.startsWith("http://") || line.startsWith("https://")) return line;
-        return MediaUriResolver.resolve(base, line);
-    }
-
-    private static boolean shouldKeepMediaUrl(String absoluteUrl, boolean domainFiltering, String maxTimesPreUrl, HashMap<String, Integer> preUrlMap) {
-        if (!domainFiltering) return absoluteUrl.startsWith(maxTimesPreUrl);
-        int ifirst = absoluteUrl.indexOf('/', 9);
-        String domain = (ifirst > 0) ? absoluteUrl.substring(0, ifirst) : absoluteUrl;
-        Integer cnt = preUrlMap.get(domain);
-        return domain.equals(maxTimesPreUrl) || (cnt != null && cnt > timesNoAd);
-    }
-
     private static boolean hasUriAttribute(String line) {
         return line.startsWith(TAG_KEY) || line.startsWith(TAG_MAP);
     }
@@ -786,32 +592,6 @@ public class M3u8 {
             if (isMediaUriLine(item)) seenMedia = true;
         }
         return sb.toString();
-    }
-
-    private static boolean isPlayableMediaPlaylist(String content) {
-        if (content == null || !content.startsWith("#EXTM3U")) return false;
-        int mediaCount = 0;
-        boolean pendingExtInf = false;
-        for (String raw : content.replaceAll("\r\n", "\n").split("\n")) {
-            String line = raw.trim();
-            if (line.length() == 0) continue;
-            if (line.startsWith(TAG_MEDIA_DURATION)) {
-                if (pendingExtInf) return false;
-                pendingExtInf = true;
-            } else if (isMediaUriLine(line)) {
-                mediaCount += 1;
-                pendingExtInf = false;
-            } else if (line.startsWith(TAG_ENDLIST) && pendingExtInf) {
-                return false;
-            }
-        }
-        return mediaCount > 0 && !pendingExtInf;
-    }
-
-    private static String keepVodEndList(String original, String result) {
-        if (result == null) return null;
-        if (!hasEndList(original) || hasEndList(result)) return result;
-        return result + (result.endsWith("\n") ? "" : "\n") + TAG_ENDLIST + "\n";
     }
 
     private static boolean hasEndList(String content) {

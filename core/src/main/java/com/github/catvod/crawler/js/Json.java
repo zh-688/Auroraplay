@@ -8,9 +8,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 public class Json {
@@ -55,22 +53,6 @@ public class Json {
         } catch (Exception e) {
             return "";
         }
-    }
-
-    public static List<String> safeListString(JsonObject obj, String key) {
-        List<String> result = new ArrayList<>();
-        if (!obj.has(key)) return result;
-        if (obj.get(key).isJsonObject()) result.add(safeString(obj, key));
-        else for (JsonElement opt : obj.getAsJsonArray(key)) result.add(opt.getAsString());
-        return result;
-    }
-
-    public static List<JsonElement> safeListElement(JsonObject obj, String key) {
-        List<JsonElement> result = new ArrayList<>();
-        if (!obj.has(key)) return result;
-        if (obj.get(key).isJsonObject()) result.add(obj.get(key).getAsJsonObject());
-        for (JsonElement opt : obj.getAsJsonArray(key)) result.add(opt.getAsJsonObject());
-        return result;
     }
 
     public static JsonObject safeObject(JsonElement element) {

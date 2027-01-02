@@ -16,7 +16,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
-
 /**
  * 弹幕控制入口（逐帧引擎）：加载、解析在后台一次做完（整集，不再分批），交给
  * {@link FrameDanmakuView}；时钟由弹幕层自己跟着播放器走，这里不需要等起播再 prepare。
@@ -328,20 +327,6 @@ public class FrameDanmuController {
     }
 
     // ------------------------------------------------------------------ 设置
-
-    public void applySettings(boolean reload) {
-        if (!DanmuHelper.isOpen()) {
-            close();
-            if (listener != null) listener.setHasDanmu(!TextUtils.isEmpty(danmuText));
-            return;
-        }
-        view.setConfig(FrameConfig.fromSettings());
-        if (reload && !liveMode && !TextUtils.isEmpty(danmuText)) {
-            loadedComments = null;
-            loadedText = "";
-            load(danmuText);
-        }
-    }
 
     public void applyStyleSettings() {
         view.setConfig(FrameConfig.fromSettings());

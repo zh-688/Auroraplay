@@ -34,16 +34,6 @@ public class AppManager {
     }
 
     /**
-     * 是否有activity
-     */
-    public boolean isActivity() {
-        if (activityStack != null) {
-            return !activityStack.isEmpty();
-        }
-        return false;
-    }
-
-    /**
      * 获取当前Activity（堆栈中最后一个压入的）
      */
     public Activity currentActivity() {
@@ -65,7 +55,6 @@ public class AppManager {
         if (activityStack != null) activityStack.remove(activity);
     }
 
-
     /**
      * 结束指定类名的Activity
      */
@@ -78,36 +67,6 @@ public class AppManager {
                 }
                 break;
             }
-        }
-    }
-
-    public void backActivity(Class<?> cls) {
-        if (activityStack == null) return;
-        while (!activityStack.empty()) {
-            Activity activity = activityStack.pop();
-            if (activity.getClass().equals(cls)) {
-                activityStack.push(activity);
-                break;
-            } else {
-                activity.finish();
-            }
-        }
-    }
-
-    /**
-     * 结束所有Activity
-     */
-    public void finishAllActivity() {
-        if (activityStack != null && activityStack.size() > 0) {
-            for (int i = 0, size = activityStack.size(); i < size; i++) {
-                Activity activity = activityStack.get(i);
-                if (null != activityStack.get(i)) {
-                    if (!activity.isFinishing()) {
-                        activity.finish();
-                    }
-                }
-            }
-            activityStack.clear();
         }
     }
 
@@ -125,14 +84,4 @@ public class AppManager {
         return null;
     }
 
-    public void appExit(int code) {
-        try {
-            finishAllActivity();
-            android.os.Process.killProcess(android.os.Process.myPid());
-            System.exit(code);
-        } catch (Exception e) {
-            if (activityStack != null) activityStack.clear();
-            LOG.e("AppManager", e);
-        }
-    }
 }

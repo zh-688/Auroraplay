@@ -33,7 +33,6 @@ class DnsRecordCodec {
   private static final byte NXDOMAIN = 3;
   public static final int TYPE_A = 0x0001;
   public static final int TYPE_AAAA = 0x001c;
-  private static final int TYPE_PTR = 0x000c;
   private static final Charset ASCII = Charset.forName("ASCII");
 
   private DnsRecordCodec() {

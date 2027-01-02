@@ -32,7 +32,6 @@ public class Proxy {
                 return removeBOMFromM3U8(params);
             }
             else if (what.equals("ad")) {
-                //TODO
                 return null;
             }
             else if (what.equals("SuperParse")) {
@@ -317,21 +316,6 @@ public class Proxy {
                 return response.header("Location"); // 获取重定向后的地址
             }
             return url; // 如果没有重定向，返回原 URL
-        }
-    }
-
-    public static String getM3U8Content(String url) throws IOException {
-        Request request = new Request.Builder()
-                .url(url)
-                .build();
-
-        OkHttpClient client = OkGoHelper.getItvClient();
-        try (Response response = client.newCall(request).execute()) {
-            if (response.isSuccessful()) {
-                return com.github.catvod.net.OkHttp.readStringCapped(response.body()); // 获取 m3u8 文件内容
-            } else {
-                throw new IOException("请求失败，HTTP 状态码: " + response.code());
-            }
         }
     }
 

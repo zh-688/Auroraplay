@@ -17,9 +17,6 @@ public class JsLoader {
     public synchronized void clear() {
     }
 
-    public static void stopAll() {
-    }
-
     public static void stopSearch() {
     }
 

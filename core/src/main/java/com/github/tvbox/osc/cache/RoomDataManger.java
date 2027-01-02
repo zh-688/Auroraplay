@@ -12,11 +12,6 @@ import com.github.tvbox.osc.util.Prefs;
 import com.github.tvbox.osc.util.PrefsConfig;
 import com.github.tvbox.osc.util.Settings;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
 /**
  * 历史/收藏的存储入口（schema v3：历史列化、收藏带 apiUrl）。
  *
@@ -180,35 +175,6 @@ public class RoomDataManger {
                 .delete(currentHistoryApi(), nz(sourceKey), nz(vodInfo.id));
     }
 
-    @WorkerThread
-    public static List<VodInfo> getAllVodRecord(int limit) {
-        VodRecordDao dao = AppDataManager.get().getVodRecordDao();
-        String apiUrl = currentHistoryApi();
-        int limitCap = HistoryHelper.normalizeHistoryLimit(Settings.HISTORY_LIMIT.get());
-        int hisNum = limitCap > 0 ? limitCap : Integer.MAX_VALUE;
-        boolean historyMerge = Settings.HISTORY_MERGE.get();
-        // 合并开时同名去重可能吃掉名额，需要全量再截；关时 SQL 直接限量。
-        int fetch = historyMerge ? Integer.MAX_VALUE : Math.min(limit, hisNum);
-        List<VodRecord> recordList = dao.getAll(apiUrl, fetch);
-        List<VodInfo> vodInfoList = new ArrayList<>();
-        Set<String> historyNames = historyMerge ? new HashSet<>() : null;
-        if (recordList != null) {
-            for (VodRecord record : recordList) {
-                if (TextUtils.isEmpty(record.name)) continue;
-                if (historyMerge && !historyNames.add(record.name)) continue;
-                vodInfoList.add(toVodInfo(record));
-            }
-        }
-        trimHistory(dao, apiUrl);
-        int size = Math.min(vodInfoList.size(), Math.min(limit, hisNum));
-        return new ArrayList<>(vodInfoList.subList(0, size));
-    }
-
-    @WorkerThread
-    public static void deleteVodRecordAll() {
-        AppDataManager.get().getVodRecordDao().deleteAll(currentHistoryApi());
-    }
-
     // ---- 收藏（当前接口作用域，与历史同规则） ----
 
     @WorkerThread
@@ -307,14 +273,4 @@ public class RoomDataManger {
         AppDataManager.get().getVodCollectDao().deleteAll(nz(apiUrl));
     }
 
-    @WorkerThread
-    public static boolean isVodCollect(String sourceKey, String vodId) {
-        return AppDataManager.get().getVodCollectDao()
-                .getVodCollect(currentHistoryApi(), nz(sourceKey), nz(vodId)) != null;
-    }
-
-    @WorkerThread
-    public static List<VodCollect> getAllVodCollect() {
-        return AppDataManager.get().getVodCollectDao().getAll(currentHistoryApi());
-    }
 }

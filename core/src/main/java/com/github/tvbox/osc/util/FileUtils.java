@@ -315,31 +315,6 @@ public class FileUtils {
         }
     }
 
-    public static String getFileName(String filePath){
-        if(TextUtils.isEmpty(filePath)) return "";
-        String fileName = filePath;
-        int p = fileName.lastIndexOf(File.separatorChar);
-        if(p != -1){
-            fileName = fileName.substring(p + 1);
-        }
-        return fileName;
-    }
-
-    public static String getFileNameWithoutExt(String filePath){
-        if(TextUtils.isEmpty(filePath)) return "";
-        String fileName = filePath;
-        int p = fileName.lastIndexOf(File.separatorChar);
-        if(p != -1){
-            fileName = fileName.substring(p + 1);
-        }
-        p = fileName.indexOf('.');
-        if(p != -1){
-            fileName = fileName.substring(0, p);
-        }
-        return fileName;
-    }
-
-
     public static boolean hasExtension(String path) {
         int lastDotIndex = path.lastIndexOf(".");
         int lastSlashIndex = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
@@ -362,10 +337,6 @@ public class FileUtils {
             LOG.e("FileUtils", th);
         }
     }
-
-
-
-
 
     //JS  工具方法
     private static final Pattern URL_JOIN = Pattern.compile("^http.*\\.(js|txt|json)", Pattern.MULTILINE | Pattern.CASE_INSENSITIVE);
@@ -447,7 +418,6 @@ public class FileUtils {
             throw new IllegalStateException("本地配置资源读取失败，请检查原文件和授权", error);
         }
     }
-
 
     private static final Map<String, Set<String>> cachedDirFiles = new HashMap<>();
     public static boolean isAsFile(String name,String dir) {

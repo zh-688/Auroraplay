@@ -12,22 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * @description:
  */
 public class RefreshEvent {
-    public static final int TYPE_REFRESH = 0;
-    public static final int TYPE_HISTORY_REFRESH = 1;
-    public static final int TYPE_QUICK_SEARCH = 2;
-    public static final int TYPE_QUICK_SEARCH_SELECT = 3;
-    public static final int TYPE_QUICK_SEARCH_WORD = 4;
-    public static final int TYPE_QUICK_SEARCH_WORD_CHANGE = 5;
-    public static final int TYPE_SEARCH_RESULT = 6;
-    public static final int TYPE_QUICK_SEARCH_RESULT = 7;
-    public static final int TYPE_API_URL_CHANGE = 8;
-    public static final int TYPE_SETTING_SEARCH_TV = 11;
-    public static final int TYPE_SUBTITLE_SIZE_CHANGE = 12;
-    public static final int TYPE_FILTER_CHANGE = 13;
-    public static final int TYPE_HOME_SOURCE_CHANGE = 15;
-    public static final int TYPE_SET_DANMU_SETTINGS = 18;
     public static final int TYPE_DANMU_REFRESH = 19;
-    public static final int TYPE_PLAY_QUALITY = 20;
     public int type;
     public Object obj;
 

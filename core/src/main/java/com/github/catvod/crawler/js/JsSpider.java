@@ -38,7 +38,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-
 public class JsSpider extends Spider {
 
     private static final byte BYTECODE_VERSION = 67;
@@ -93,10 +92,6 @@ public class JsSpider extends Spider {
 
     private JSObject createObject() {
         return ctx.createNewJSObject();
-    }
-
-    private JSArray createArray() {
-        return ctx.createNewJSArray();
     }
 
     private void set(JSObject object, String name, Object value) {
@@ -203,11 +198,6 @@ public class JsSpider extends Spider {
         return false;
     }
 
-    /** 源脚本是否加载成功 */
-    public boolean isLoaded() {
-        return loaded && jsObject != null;
-    }
-
     private JSObject cfg(String ext) {
         JSObject cfg = createObject();
         set(cfg, "stype", 3);
@@ -283,7 +273,6 @@ public class JsSpider extends Spider {
             return null;
         }
     }
-
 
     @Override
     public String playerContent(String flag, String id, List<String> vipFlags) {

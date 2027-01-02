@@ -35,7 +35,6 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-
 import java.io.IOException;
 
 import java.io.UnsupportedEncodingException;
@@ -647,7 +646,6 @@ public class SourceViewModel {
         return lower.contains("douban") || value.contains("\u8c46\u74e3");
     }
 
-
     // homeContent
     public CompletableFuture<AbsSortXml> getSort(final String sourceKey) {
         RequestFuture<AbsSortXml> request = new RequestFuture<>();
@@ -958,7 +956,6 @@ public class SourceViewModel {
                     .params("f", (sortData.filterSelect == null || sortData.filterSelect.size() <= 0) ? "" : new JSONObject(sortData.filterSelect).toString())
                     .execute(new OkGoHelper.StringCallback() {
 
-
                         @Override
                         public void onSuccess(String body) {
                             if (type == 0) {
@@ -1194,7 +1191,6 @@ public class SourceViewModel {
                     .params("ids", TextUtils.join(",", ids))
                     .execute(new OkGoHelper.StringCallback() {
 
-
                         @Override
                         public void onSuccess(String body) {
                             AbsXml absXml;
@@ -1324,7 +1320,6 @@ public class SourceViewModel {
                 httpRequest.params("extend", extend);
             }
             httpRequest.execute(new OkGoHelper.StringCallback() {
-
 
                         @Override
                         public void onSuccess(String body) {
@@ -2151,15 +2146,6 @@ public class SourceViewModel {
                             str = new String[]{urlInfo.urls};
                         }
                         List<Movie.Video.UrlBean.UrlInfo.InfoBean> infoBeanList = new ArrayList<>();
-//                        for (String s : str) {
-//                            if (s.contains("$")) {
-//                                String[] ss = s.split("\\$");
-//                                if (ss.length >= 2) {
-//                                    infoBeanList.add(new Movie.Video.UrlBean.UrlInfo.InfoBean(ss[0], ss[1]));
-//                                }
-//                                //infoBeanList.add(new Movie.Video.UrlBean.UrlInfo.InfoBean(s.substring(0, s.indexOf("$")), s.substring(s.indexOf("$") + 1)));
-//                            }
-//                        }
                         for (String s : str) {
                             String[] ss = s.split("\\$", 2);
                             if (ss.length > 0) {

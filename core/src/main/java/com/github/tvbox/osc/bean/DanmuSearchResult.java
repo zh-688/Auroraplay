@@ -21,7 +21,4 @@ public class DanmuSearchResult {
         return url == null ? "" : url;
     }
 
-    public boolean isBuiltIn() {
-        return builtIn;
-    }
 }

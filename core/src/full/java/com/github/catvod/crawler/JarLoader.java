@@ -59,12 +59,6 @@ public class JarLoader {
         return success;
     }
 
-    public void setRecentJarKey(String key) {
-        if (TextUtils.isEmpty(key)) return;
-        recent = realKey(key);
-        injectProxyPort(loaders.get(recent));
-    }
-
     public void clear() {
         for (Spider spider : spiders.values()) {
             try {
@@ -321,13 +315,6 @@ public class JarLoader {
         }
     }
 
-    private DexClassLoader requireRecentLoader() {
-        DexClassLoader loader = loaders.get(recent);
-        if (loader == null) loader = loaders.get(MAIN_KEY);
-        if (loader == null) throw new IllegalStateException("No jar loaded for recent key: " + recent);
-        return loader;
-    }
-
     private Class<?> loadParserClass(String name) throws ClassNotFoundException {
         DexClassLoader loader = loaders.get(recent);
         if (loader != null) {
@@ -405,11 +392,6 @@ public class JarLoader {
     private String jarKey(String jar) {
         String key = MD5.string2MD5(jar == null ? "" : jar);
         return TextUtils.isEmpty(key) ? MAIN_KEY : key;
-    }
-
-    private String realKey(String key) {
-        String alias = aliases.get(key);
-        return TextUtils.isEmpty(alias) ? key : alias;
     }
 
     private String className(String api) {

@@ -11,7 +11,6 @@ import java.io.UnsupportedEncodingException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
-
 /**
  * <b>类名称：</b> MD5 <br/>
  * <b>类描述：</b> MD5值计算<br/>
@@ -158,8 +157,4 @@ public class MD5 {
         return null;
     }
 
-    public static String encrypt4login(final String strSource, String appSecert) {
-        String str = encrypt(strSource) + appSecert;
-        return string2MD5(str);
-    }
 }

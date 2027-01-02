@@ -5,8 +5,6 @@ import static com.github.tvbox.osc.util.RegexUtils.getPattern;
 import android.net.Uri;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.regex.Pattern;
 
 public class VideoParseRuler {
@@ -30,13 +28,6 @@ public class VideoParseRuler {
         }
         rules.add(rule);
         HOSTS_RULE.put(host, rules);
-    }
-
-    public static ArrayList<ArrayList<String>> getHostRules(String host) {
-        if (HOSTS_RULE.containsKey(host)) {
-            return HOSTS_RULE.get(host);
-        }
-        return null;
     }
 
     public static void addHostFilter(String host, ArrayList<String> rule) {
@@ -65,55 +56,6 @@ public class VideoParseRuler {
 
     public static HashMap<String, ArrayList<String>> getHostsRegex() {
         return HOSTS_REGEX;
-    }
-
-    public static boolean checkIsVideoForParse(String webUrl, String url) {
-        try {
-            boolean isVideo = DefaultConfig.isVideoFormat(url);
-            if (!HOSTS_RULE.isEmpty() && !isVideo && webUrl != null) {
-                Uri uri = Uri.parse(webUrl);
-                if(getHostRules(uri.getHost()) != null){
-                    isVideo = checkVideoForOneHostRules(uri.getHost(), url);
-                }else {
-                    isVideo = checkVideoForOneHostRules("*", url);
-                }
-            }
-            return isVideo;
-        } catch (Exception e) {
-            LOG.e("VideoParseRuler", e);
-        }
-        return false;
-    }
-
-    private static boolean checkVideoForOneHostRules(String host, String url) {
-        boolean isVideo = false;
-        ArrayList<ArrayList<String>> hostRules = getHostRules(host);
-        if (hostRules != null && hostRules.size() > 0) {
-            boolean isVideoRuleCheck = false;
-            for(int i=0; i<hostRules.size(); i++) {
-                boolean checkIsVideo = true;
-                if (hostRules.get(i) != null && hostRules.get(i).size() > 0) {
-                    for(int j=0; j<hostRules.get(i).size(); j++) {
-                        Pattern onePattern = getPattern("" + hostRules.get(i).get(j));
-                        if (!onePattern.matcher(url).find()) {
-                            checkIsVideo = false;
-                            break;
-                        }
-                        LOG.i("echo-VIDEO RULE:" + hostRules.get(i).get(j));
-                    }
-                } else {
-                    checkIsVideo = false;
-                }
-                if (checkIsVideo) {
-                    isVideoRuleCheck = true;
-                    break;
-                }
-            }
-            if (isVideoRuleCheck) {
-                isVideo = true;
-            }
-        }
-        return isVideo;
     }
 
     public static boolean isFilter(String webUrl, String url) {
@@ -172,16 +114,4 @@ public class VideoParseRuler {
         HOSTS_SCRIPT.put(host, temp);
     }
 
-    public static String getHostScript(String url) {
-        for (Map.Entry<String, ArrayList<String>> entry : HOSTS_SCRIPT.entrySet()) {
-            String host = entry.getKey();
-            if (url.contains(host)) {
-                List<String> list = entry.getValue();
-                if (list != null && !list.isEmpty()) {
-                    return list.get(0);
-                }
-            }
-        }
-        return "";
-    }
 }

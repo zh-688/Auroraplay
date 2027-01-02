@@ -7,7 +7,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -316,6 +315,4 @@ public final class PythonNet {
         }
     }
 
-    // Referenced to keep StandardCharsets import honest on older lint.
-    static final java.nio.charset.Charset UTF8 = StandardCharsets.UTF_8;
 }

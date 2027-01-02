@@ -61,10 +61,6 @@ public class DanmuHelper {
         return Settings.DANMU_MARGIN.get();
     }
 
-    public static void setMargin(int margin) {
-        Settings.DANMU_MARGIN.put(margin);
-    }
-
     public static boolean useRandomColor() {
         return Settings.DANMU_RANDOM_COLOR.get();
     }

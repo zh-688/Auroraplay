@@ -8,9 +8,6 @@ import java.util.Map;
  * @description:
  */
 public interface RequestProcess {
-    public static final int KEY_ACTION_PRESSED = 0;
-    public static final int KEY_ACTION_DOWN = 1;
-    public static final int KEY_ACTION_UP = 2;
 
     /**
      * isRequest

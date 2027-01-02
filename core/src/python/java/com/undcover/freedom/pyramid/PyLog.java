@@ -390,7 +390,5 @@ public class PyLog {
         public static String TAG_NW = "-----NetWork-----";
         public static String TAG_FW = "-----FrameWork-----";
         public static String TAG_DEF = "";
-        public static String TAG_REQ = "Request\n";
-        public static String TAG_RSP = "Response\n";
     }
 }

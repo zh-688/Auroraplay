@@ -128,20 +128,6 @@ public class SuperParse {
         return new JSONObject();
     }
 
-    public static JSONObject doJsonJx(LinkedHashMap<String, String>json_jxs,String url){
-        LOG.i("echo-jsonJx1"+json_jxs.toString());
-        return JsonParallel.parse(json_jxs, url);
-    }
-
-    public static JSONObject doJsonJx(String url){
-        LOG.i("echo-jsonJx2"+jsonJx.toString());
-        return JsonParallel.parse(jsonJx, url);
-    }
-
-    public static void stopJsonJx(){
-        JsonParallel.cancelTasks();
-    }
-
     private static String mixUrl(String url, String ext) {
         if (ext.trim().length() > 0) {
             int idx = url.indexOf("?");

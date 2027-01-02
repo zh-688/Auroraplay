@@ -177,12 +177,6 @@ public abstract class MiniHttpServer {
         return running && serverSocket != null && !serverSocket.isClosed();
     }
 
-    /** 实际监听端口（构造传 0 时由系统分配，测试用）。 */
-    public int getListeningPort() {
-        ServerSocket socket = serverSocket;
-        return socket == null ? -1 : socket.getLocalPort();
-    }
-
     /** accept 失败退避：50ms 起翻倍封顶 1s，成功清零。纯函数供单测。 */
     static long nextAcceptBackoffMillis(long current) {
         if (current <= 0) return ACCEPT_BACKOFF_MIN_MILLIS;
@@ -1073,20 +1067,12 @@ public abstract class MiniHttpServer {
             return uri;
         }
 
-        public String getQueryParameterString() {
-            return queryString;
-        }
-
         public Map<String, String> getParms() {
             return parms;
         }
 
         public Map<String, String> getHeaders() {
             return headers;
-        }
-
-        public String getRemoteIpAddress() {
-            return remoteAddress == null ? "" : remoteAddress.getHostAddress();
         }
 
         boolean wantsKeepAlive() {

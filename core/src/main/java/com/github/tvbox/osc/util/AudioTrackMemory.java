@@ -2,7 +2,6 @@ package com.github.tvbox.osc.util;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.util.Pair;
 
 /**
  * 音轨记忆
@@ -27,16 +26,5 @@ public class AudioTrackMemory {
         LOG.i("echo-AudioTrackMemory save playKey:"+playKey);
         playKey=playKey + "_exo";
         prefs.edit().putInt(playKey + KEY_GROUP_SUFFIX, groupIndex).putInt(playKey + KEY_TRACK_SUFFIX, trackIndex).apply();
-    }
-    public Pair<Integer,Integer> exoLoad(String playKey) {
-        playKey=playKey + "_exo";
-        Pair<Integer,Integer> p;
-        int group = prefs.getInt(playKey + KEY_GROUP_SUFFIX, -1);
-        int track = prefs.getInt(playKey + KEY_TRACK_SUFFIX, -1);
-        if (group >= 0 && track >= 0) {
-            p = Pair.create(group, track);
-            return p;
-        }
-        return null;
     }
 }

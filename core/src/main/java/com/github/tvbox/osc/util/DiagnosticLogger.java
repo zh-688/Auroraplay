@@ -11,7 +11,6 @@ import android.os.Process;
 
 import androidx.core.content.FileProvider;
 
-
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -253,10 +252,6 @@ public final class DiagnosticLogger {
         listener.onUpdate(snapshot);
     }
 
-    public static void removeLiveListener(LiveLogListener listener) {
-        liveListeners.remove(listener);
-    }
-
     private static void pushLive(String line) {
         if (liveListeners.isEmpty()) return;
         List<String> snapshot;
@@ -378,12 +373,6 @@ public final class DiagnosticLogger {
         }
         Collections.sort(result, (a, b) -> Long.compare(b.getLastModified(), a.getLastModified()));
         return result;
-    }
-
-    public static long totalSizeBytes() {
-        long total = 0;
-        for (LogFile f : listLogFiles()) total += f.getSize();
-        return total;
     }
 
     /** 读内容用于页内预览；文件太大时只取末尾一段（最新内容通常更有用） */

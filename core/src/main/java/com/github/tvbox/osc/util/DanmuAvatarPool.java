@@ -45,12 +45,6 @@ public final class DanmuAvatarPool {
         BITMAPS.put(url, bitmap);
     }
 
-    public static boolean hasBitmap(String url) {
-        if (TextUtils.isEmpty(url)) return false;
-        Bitmap bitmap = BITMAPS.get(url);
-        return bitmap != null && !bitmap.isRecycled();
-    }
-
     /** 按弹幕序号稳定地挑演员：同一集里同一条弹幕的头像不会跳变 */
     public static Actor actorFor(int danmakuIndex) {
         List<Actor> cast = sCast;
@@ -65,17 +59,6 @@ public final class DanmuAvatarPool {
         Bitmap bitmap = BITMAPS.get(actor.url);
         return bitmap == null || bitmap.isRecycled() ? null : bitmap;
     }
-
-    /**
-     * 弹幕缓存的身份：徽章里印着演员名字，换演员就得换一张缓存位图。
-     * 返回 Actor 本体，同一集里同一个演员始终是同一个实例。
-     */
-    public static Object identityFor(int danmakuIndex) {
-        Actor actor = actorFor(danmakuIndex);
-        return actor == null ? NO_ACTOR : actor;
-    }
-
-    private static final Object NO_ACTOR = new Object();
 
     /** 头像没到位时画在徽章里的字 */
     public static String initialFor(int danmakuIndex) {

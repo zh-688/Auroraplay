@@ -12,10 +12,7 @@ import com.github.tvbox.osc.player.thirdparty.VlcPlayer;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.text.DecimalFormat;
-import java.util.ArrayList;
 import java.util.HashMap;
-
 
 public class PlayerHelper {
     public static void updateCfg(MyVideoView videoView, JSONObject playerCfg) {
@@ -40,17 +37,6 @@ public class PlayerHelper {
 
     public static void updateCfg(MyVideoView videoView) {
         videoView.setRenderType(Settings.PLAY_RENDER.get());
-    }
-
-
-
-    public static String getPlayerName(int playType) {
-        HashMap<Integer, String> playersInfo = getPlayersInfo();
-        if (playersInfo.containsKey(playType)) {
-            return playersInfo.get(playType);
-        } else {
-            return "EXO播放器";
-        }
     }
 
     private static HashMap<Integer, String> mPlayersInfo = null;
@@ -81,26 +67,6 @@ public class PlayerHelper {
             mPlayersExistInfo = playersExist;
         }
         return mPlayersExistInfo;
-    }
-
-    public static Boolean getPlayerExist(int playType) {
-        HashMap<Integer, Boolean> playersExistInfo = getPlayersExistInfo();
-        if (playersExistInfo.containsKey(playType)) {
-            return playersExistInfo.get(playType);
-        } else {
-            return false;
-        }
-    }
-
-    public static ArrayList<Integer> getExistPlayerTypes() {
-        HashMap<Integer, Boolean> playersExistInfo = getPlayersExistInfo();
-        ArrayList<Integer> existPlayers = new ArrayList<>();
-        for(Integer playerType : playersExistInfo.keySet()) {
-            if (playersExistInfo.get(playerType)) {
-                existPlayers.add(playerType);
-            }
-        }
-        return existPlayers;
     }
 
     public static Boolean runExternalPlayer(int playerType, Activity activity, String url, String title, String subtitle, HashMap<String, String> headers) {
@@ -167,24 +133,4 @@ public class PlayerHelper {
         return scaleText;
     }
 
-    public static String getDisplaySpeed(long speed,boolean show) {
-        if(speed > 1048576)
-            return new DecimalFormat("#.00").format(speed / 1048576d) + "Mb/s";
-        else if(speed > 1024)
-            return (speed / 1024) + "Kb/s";
-        else
-            return speed > 0?speed + "B/s":(show?"0B/s":"");
-    }
-    public static String getDisplaySpeedBps(long speed, boolean show) {
-        long bitSpeed = speed * 8; // 字节转比特
-        if (bitSpeed >= 1_000_000_000) {
-            return new DecimalFormat("0.00").format(bitSpeed / 1_000_000_000d) + "Gbps";
-        } else if (bitSpeed >= 1_000_000) {
-            return new DecimalFormat("0.0").format(bitSpeed / 1_000_000d) + "Mbps";
-        } else if (bitSpeed >= 1_000) {
-            return new DecimalFormat("0.0").format(bitSpeed / 1_000d) + "Kbps";
-        } else {
-            return bitSpeed > 0 ? bitSpeed + "bps" : (show ? "0bps" : "");
-        }
-    }
 }

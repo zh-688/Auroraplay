@@ -1,6 +1,5 @@
 package com.github.catvod.crawler;
 
-
 import android.util.Log;
 
 import com.github.tvbox.osc.base.App;
@@ -42,12 +41,6 @@ public class JsLoader {
         spiders.clear();
         classes.clear();
         recentKey = "";
-    }
-
-    public static void stopAll() {
-        for (Spider spider : spiders.values()){
-            spider.cancelByTag();
-        }
     }
 
     /** 停搜索，不碰详情/播放正在跑的请求 */

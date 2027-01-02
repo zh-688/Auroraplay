@@ -38,9 +38,6 @@ public class HtmlParser {
         } catch (MalformedURLException e) {
             LOG.e("HtmlParser", e);
         }
-        //        if (q.contains("#")) {
-        //            q = q.replaceAll("^(.+?)#.*?$", "$1");
-        //        }
         return q;
     }
 
@@ -56,8 +53,6 @@ public class HtmlParser {
          :param nparse:
          :return:*/
         Painfo painfo = new Painfo();
-        //List<String> excludes = new ArrayList<>();  //定义排除列表默认值为空
-        //int nparse_index;  //定义位置索引默认值为0
         painfo.nparse_rule = nparse; //定义规则默认值为本身
         if (nparse.contains(":eq")) {
             painfo.nparse_rule = nparse.split(":")[0];
@@ -91,33 +86,6 @@ public class HtmlParser {
         return painfo;
     }
 
-    public static boolean isIndex(String str) {
-        if (StringUtils.isEmpty(str)) {
-            return false;
-        }
-        for (String str2 : new String[]{":eq", ":lt", ":gt", ":first", ":last", "body", "#"}) {
-            if (str.contains(str2)) {
-                if (str2.equals("body") || str2.equals("#")) {
-                    return str.startsWith(str2);
-                }
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public static boolean isUrl(String str) {
-        if (StringUtils.isEmpty(str)) {
-            return false;
-        }
-        for (String str2 : new String[]{"url", "src", "href", "-original", "-play"}) {
-            if (str.contains(str2)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private static String parseHikerToJq(String parse, boolean first) {
         /*
          海阔解析表达式转原生表达式,自动补eq,如果传了first就最后一个也取eq(0)
@@ -133,7 +101,6 @@ public class HtmlParser {
                 String[] pss = parses[i].split(" ");
                 String ps = pss[pss.length - 1]; //如果分割&&后带空格就取最后一个元素
                 Matcher m = NOADD_INDEX.matcher(ps);
-                //if (!isIndex(ps)) {
                 if (!m.find()) {
                     if (!first && i >= parses.length - 1) { //不传first且遇到最后一个,不用补eq(0)
                         new_parses.add(parses[i]);
@@ -149,7 +116,6 @@ public class HtmlParser {
             String[] pss = parse.split(" ");
             String ps = pss[pss.length - 1]; //如果分割&&后带空格就取最后一个元素
             Matcher m = NOADD_INDEX.matcher(ps);
-            //if (!isIndex(ps) && first) {
             if (!m.find() && first) {
                 parse = parse + ":eq(0)";
             }
@@ -207,7 +173,6 @@ public class HtmlParser {
                     // 需要自动urljoin的属性
                     Matcher m = URLJOIN_ATTR.matcher(option);
                     Matcher n = SPECIAL_URL.matcher(result);
-                    //if (isUrl(option)) {
                     if (m.find() && !n.find()) {
                         if (result.contains("http")) {
                             result = result.substring(result.indexOf("http"));

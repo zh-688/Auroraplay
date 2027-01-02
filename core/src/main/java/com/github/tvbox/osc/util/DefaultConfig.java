@@ -1,8 +1,5 @@
 package com.github.tvbox.osc.util;
 
-import android.content.Context;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.text.TextUtils;
 
@@ -66,58 +63,6 @@ public class DefaultConfig {
         return data;
     }
 
-    public static int getAppVersionCode(Context mContext) {
-        //包管理操作管理类
-        PackageManager pm = mContext.getPackageManager();
-        try {
-            PackageInfo packageInfo = pm.getPackageInfo(mContext.getPackageName(), android.content.pm.PackageManager.PackageInfoFlags.of(0));
-            return packageInfo.versionCode;
-        } catch (PackageManager.NameNotFoundException e) {
-            LOG.e("DefaultConfig", e);
-        }
-        return -1;
-    }
-
-    public static String getAppVersionName(Context mContext) {
-        //包管理操作管理类
-        PackageManager pm = mContext.getPackageManager();
-        try {
-            PackageInfo packageInfo = pm.getPackageInfo(mContext.getPackageName(), android.content.pm.PackageManager.PackageInfoFlags.of(0));
-            return packageInfo.versionName;
-        } catch (PackageManager.NameNotFoundException e) {
-            LOG.e("DefaultConfig", e);
-        }
-        return "";
-    }
-
-    /**
-     * 后缀
-     *
-     * @param name
-     * @return
-     */
-    public static String getFileSuffix(String name) {
-        if (TextUtils.isEmpty(name)) {
-            return "";
-        }
-        int endP = name.lastIndexOf(".");
-        return endP > -1 ? name.substring(endP) : "";
-    }
-
-    /**
-     * 获取文件的前缀
-     *
-     * @param fileName
-     * @return
-     */
-    public static String getFilePrefixName(String fileName) {
-        if (TextUtils.isEmpty(fileName)) {
-            return "";
-        }
-        int start = fileName.lastIndexOf(".");
-        return start > -1 ? fileName.substring(0, start) : fileName;
-    }
-
     private static final Pattern snifferMatch = Pattern.compile(
             "http((?!http).){12,}?\\.(m3u8|mp4|flv|avi|mkv|rm|wmv|mpg|m4a|mp3|aac|mpd)\\?.*|" +
             "http((?!http).){12,}\\.(m3u8|mp4|flv|avi|mkv|rm|wmv|mpg|m4a|mp3|aac|mpd)|" +
@@ -143,7 +88,6 @@ public class DefaultConfig {
         if (snifferMatch.matcher(url).find()) return true;
         return false;
     }
-
 
     public static String safeJsonString(JsonObject obj, String key, String defaultVal) {
         try {
@@ -195,13 +139,4 @@ public class DefaultConfig {
             "tx", "youku", "qq","qiyi", "letv", "leshi","sohu", "mgtv", "bilibili", "imgo","优酷", "芒果", "腾讯", "奇艺"
     );
 
-    public static boolean noAd(String flag) {
-        if (flag == null || flag.isEmpty()) return false;
-        for (String keyword : NO_AD_KEYWORDS) {
-            if (flag.equals(keyword) || flag.contains(keyword)) {
-                return true;
-            }
-        }
-        return false;
-    }
 }

@@ -1,6 +1,5 @@
 package com.github.tvbox.osc.util;
 
-
 import androidx.annotation.NonNull;
 
 import com.github.tvbox.osc.api.ApiConfig;
@@ -46,7 +45,6 @@ import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.dnsoverhttps.DnsOverHttps;
 import com.github.tvbox.osc.player.exo.ExoMediaSourceHelper;
-
 
 public class OkGoHelper {
     public static final long DEFAULT_MILLISECONDS = 20000;      //默认的超时时间
@@ -147,7 +145,6 @@ public class OkGoHelper {
 
     public static ArrayList<String> dnsHttpsList = new ArrayList<>();
 
-    public static boolean is_doh = false;
     public static Map<String, String> myHosts = null;
 
     public static String getDohUrl(int type) {
@@ -322,7 +319,6 @@ public class OkGoHelper {
 
         //builder.retryOnConnectionFailure(false);
 
-
         builder.readTimeout(DEFAULT_MILLISECONDS, TimeUnit.MILLISECONDS);
         builder.writeTimeout(DEFAULT_MILLISECONDS, TimeUnit.MILLISECONDS);
         builder.connectTimeout(DEFAULT_MILLISECONDS, TimeUnit.MILLISECONDS);
@@ -332,7 +328,6 @@ public class OkGoHelper {
         builder.proxySelector(proxySelector());
         builder.proxyAuthenticator(proxyAuthenticator());
         // 证书严格校验(配置/源站/DoH 流量);媒体宽松只在 initExoOkHttpClient
-
 
         OkHttpClient okHttpClient = builder.build();
 

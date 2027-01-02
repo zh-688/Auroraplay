@@ -2,7 +2,6 @@
 
 package com.github.tvbox.osc.mobile.ui
 
-
 import com.github.tvbox.osc.mobile.ui.adaptive.*
 import com.github.tvbox.osc.mobile.ui.navigation.NavigationItem
 import com.github.tvbox.osc.mobile.ui.theme.NAV_FIXED_BOTTOM_GAP_DP
@@ -211,8 +210,6 @@ internal fun ClassicBottomNavBar(
         }
     }
 }
-
-private fun Color.isLightTone(): Boolean = (red + green + blue) / 3f >= 0.5f
 
 /** 横屏侧边导航宽度（不含左侧安全区） */
 internal val NavRailWidth = 76.dp

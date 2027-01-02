@@ -1,8 +1,5 @@
 package com.github.tvbox.osc.util;
 
-import android.webkit.WebResourceResponse;
-
-import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,10 +30,6 @@ public class AdBlocker {
             }
         }
         return false;
-    }
-
-    public static WebResourceResponse createEmptyResource() {
-        return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream("".getBytes()));
     }
 
 }

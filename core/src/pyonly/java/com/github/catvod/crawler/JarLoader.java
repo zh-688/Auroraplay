@@ -21,9 +21,6 @@ public class JarLoader {
         return false;
     }
 
-    public void setRecentJarKey(String key) {
-    }
-
     public void clear() {
     }
 

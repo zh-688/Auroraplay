@@ -10,10 +10,6 @@ import java.util.Random;
 
 public class UA {
 
-    public static String randomOne() {
-        return random();
-    }
-
     public static String random() {
         try {
             InputStream fis = App.getInstance().getAssets().open("ua.db");

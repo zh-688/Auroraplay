@@ -55,26 +55,8 @@ public class DanmakuApi {
         void onError(String message);
     }
 
-    public interface SearchResultCallback {
-        void onSuccess(String danmu);
-
-        void onError(String message);
-    }
-
     public static boolean canSearch() {
         return DanmuHelper.isOpen() && !TextUtils.isEmpty(getApiUrl());
-    }
-
-    public static boolean hasCustomApi() {
-        String custom = Settings.DANMU_API.get();
-        return !TextUtils.isEmpty(custom) && !TextUtils.isEmpty(custom.trim());
-    }
-
-    public static String getDisplayApiUrl() {
-        String custom = Settings.DANMU_API.get();
-        if (!TextUtils.isEmpty(custom)) return custom.trim();
-        String config = ApiConfig.get().getDanmaku().trim();
-        return TextUtils.isEmpty(config) ? "" : config;
     }
 
     public static void setCustomApi(String api) {
@@ -169,41 +151,6 @@ public class DanmakuApi {
         }
     }
 
-    public static void loadSearchResult(DanmuSearchResult result, SearchResultCallback callback) {
-        if (callback == null) return;
-        OkHttp.cancel(TAG);
-        int seq = searchSeq.incrementAndGet();
-        if (result == null || TextUtils.isEmpty(result.getUrl())) {
-            notifySearchResultError(callback, seq, "弹幕地址为空");
-            return;
-        }
-        if (!result.isBuiltIn()) {
-            notifySearchResultSuccess(callback, seq, result.getUrl());
-            return;
-        }
-        OkHttp.newCall(OkHttp.client(BUILTIN_TIMEOUT), result.getUrl(), TAG).enqueue(new Callback() {
-            @Override
-            public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                notifySearchResultError(callback, seq, getErrorMessage(e));
-            }
-
-            @Override
-            public void onResponse(@NonNull Call call, @NonNull Response response) {
-                try {
-                    if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
-                    String body = com.github.catvod.net.OkHttp.readStringCapped(response.body());
-                    String danmu = commentJsonToXml(body);
-                    if (TextUtils.isEmpty(danmu)) throw new IOException("未获取到弹幕内容");
-                    notifySearchResultSuccess(callback, seq, danmu);
-                } catch (Throwable th) {
-                    notifySearchResultError(callback, seq, getErrorMessage(th));
-                } finally {
-                    response.close();
-                }
-            }
-        });
-    }
-
     public static void cancel() {
         searchSeq.incrementAndGet();
         OkHttp.cancel(TAG);
@@ -220,18 +167,6 @@ public class DanmakuApi {
     /** 建一个可取消的同步 GET Call：调用方协程取消时 cancel 它，立即释放连接 */
     public static Call newHttpGetCall(String url) {
         return OkHttp.newCall(OkHttp.client(BUILTIN_TIMEOUT), url, TAG);
-    }
-
-    /** 同步 GET，返回响应体；失败抛 IOException，由调用方在 IO 线程处理 */
-    public static String httpGetString(String url) throws IOException {
-        Call call = newHttpGetCall(url);
-        Response response = call.execute();
-        try {
-            if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
-            return com.github.catvod.net.OkHttp.readStringCapped(response.body());
-        } finally {
-            response.close();
-        }
     }
 
     private static void searchBuiltinList(String apiUrl, String name, SearchListCallback callback, int seq) {
@@ -558,11 +493,6 @@ public class DanmakuApi {
         return movieFallback;
     }
 
-    private static JSONArray findEpisodes(JSONObject object) {
-        EpisodeList episodeList = findEpisodeList(object);
-        return episodeList == null ? null : episodeList.episodes;
-    }
-
     private static EpisodeList findEpisodeList(JSONObject object) {
         JSONArray array = object.optJSONArray("episodes");
         if (array != null) return new EpisodeList(array, isMovieType(object));
@@ -849,24 +779,6 @@ public class DanmakuApi {
     }
 
     private static void notifySearchListError(SearchListCallback callback, int seq, String message) {
-        handler.post(new Runnable() {
-            @Override
-            public void run() {
-                if (isCurrentSearch(seq)) callback.onError(message);
-            }
-        });
-    }
-
-    private static void notifySearchResultSuccess(SearchResultCallback callback, int seq, String danmu) {
-        handler.post(new Runnable() {
-            @Override
-            public void run() {
-                if (isCurrentSearch(seq)) callback.onSuccess(danmu);
-            }
-        });
-    }
-
-    private static void notifySearchResultError(SearchResultCallback callback, int seq, String message) {
         handler.post(new Runnable() {
             @Override
             public void run() {

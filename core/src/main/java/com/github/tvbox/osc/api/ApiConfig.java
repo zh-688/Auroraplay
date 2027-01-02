@@ -1292,7 +1292,6 @@ public class ApiConfig {
         }
     }
 
-
     public void searchDanmuUi(String name, String episode, boolean longClick) {
         danmuSearchExecutor.execute(() -> {
             try {
@@ -1431,10 +1430,6 @@ public class ApiConfig {
         return sourceBean == null ? ApiConfig.get().getHomeSourceBean() : sourceBean;
     }
 
-    public void setCurrentPlaySourceKey(String sourceKey) {
-        currentPlaySourceKey = sourceKey == null ? "" : sourceKey;
-    }
-
     private String getCurrentPyKey() {
         SourceBean sourceBean = getCurrentProxySource(new HashMap<String, String>());
         if (sourceBean.getApi().contains(".py")) {
@@ -1463,12 +1458,6 @@ public class ApiConfig {
 
         void error(String msg);
         void notice(String msg);
-    }
-
-    public interface FastParseCallback {
-        void success(boolean parse, String url, Map<String, String> header);
-
-        void fail(int code, String msg);
     }
 
     public SourceBean getSource(String key) {
@@ -1519,10 +1508,6 @@ public class ApiConfig {
         parseBean.setDefault(true);
     }
 
-    public ParseBean getDefaultParse() {
-        return mDefaultParse;
-    }
-
     public List<SourceBean> getSourceBeanList() {
         return copySources();
     }
@@ -1560,10 +1545,6 @@ public class ApiConfig {
             searchSourceBeanList = searchable;
         }
         return new ArrayList<>(searchSourceBeanList);
-    }
-
-    public List<ParseBean> getParseBeanList() {
-        return parseBeanList;
     }
 
     public List<String> getVipParseFlags() {
