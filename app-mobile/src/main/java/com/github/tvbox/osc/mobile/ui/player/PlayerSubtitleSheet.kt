@@ -432,12 +432,6 @@ internal fun subtitleSearchKeyword(title: String): String {
     return core.ifBlank { raw }
 }
 
-/**
- * 本地字幕：系统文件选择器多选，复制到应用私有目录后入外挂列表。
- * 主字幕页签选完直接设为主字幕并关面板；副字幕页签选完设为副字幕、留在面板确认。
- * 不需要存储权限（走系统选择器授权），在线搜索路径不受影响。
- */
-@Composable
 /** 「关闭」与搜索/本地同高同形（42dp 胶囊），选中时主色描边+浅底 */
 @Composable
 private fun CloseSubtitleButton(selected: Boolean, onClick: () -> Unit) {
@@ -457,6 +451,13 @@ private fun CloseSubtitleButton(selected: Boolean, onClick: () -> Unit) {
     ) { Text("关闭", fontSize = 14.sp) }
 }
 
+
+/**
+ * 本地字幕：系统文件选择器多选，复制到应用私有目录后入外挂列表。
+ * 主字幕页签选完直接设为主字幕并关面板；副字幕页签选完设为副字幕、留在面板确认。
+ * 不需要存储权限（走系统选择器授权），在线搜索路径不受影响。
+ */
+@Composable
 private fun LocalSubtitleButton(
     session: PlayerSession,
     scope: CoroutineScope,
