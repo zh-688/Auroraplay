@@ -97,7 +97,7 @@ internal fun PlayerSettingsPanel(
                 Triple(PlaybackPrefs.OsdItem.TITLE, session.osdTitle) { session.setOsd(title = !session.osdTitle) },
             )
             androidx.compose.foundation.layout.FlowRow(
-                Modifier.padding(horizontal = 8.dp),
+                Modifier.padding(horizontal = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -115,7 +115,7 @@ internal fun PlayerSettingsPanel(
                 }
             }
             // 屏显字号滑轨（8-24，步进 1），与播放参数字号相互独立
-            Column(Modifier.padding(horizontal = 8.dp)) {
+            Column(Modifier.padding(horizontal = 2.dp)) {
                 ProSettingSlider(
                     label = "屏显字号",
                     value = session.osdFontSize.toFloat(),
@@ -139,7 +139,7 @@ internal fun PlayerSettingsPanel(
             PanelSection("快捷")
             // chips 换行排满，不横滚藏起来（横滚时后面的开关看不见）
             androidx.compose.foundation.layout.FlowRow(
-                Modifier.padding(horizontal = 8.dp),
+                Modifier.padding(horizontal = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -274,7 +274,7 @@ internal fun PlayerSettingsPanel(
             session.playerInfo().forEach { (key, value) -> PanelInfo(key, value) }
             PanelSection("诊断")
             Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val context = LocalContext.current
@@ -326,7 +326,7 @@ private fun SkipPage(
     ) {
         PanelSection("片头")
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf(0, 15, 30, 60, 90).forEach { value ->
@@ -336,7 +336,7 @@ private fun SkipPage(
         }
         PanelSection("片尾")
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf(0, 15, 30, 60, 90).forEach { value ->

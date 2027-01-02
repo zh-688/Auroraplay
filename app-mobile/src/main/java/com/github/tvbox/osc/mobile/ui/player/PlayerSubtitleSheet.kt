@@ -99,7 +99,7 @@ internal fun SubtitleSheetContent(
     // 顶部四页签：功能越加越多，长条滚动找起来费劲；在线搜索常用，放「字幕」页签顶部显眼处
     val tabs = listOf("字幕", "副字幕", "样式", "延时")
     SingleChoiceSegmentedButtonRow(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp),
     ) {
         tabs.forEachIndexed { index, label ->
             SegmentedButton(
@@ -121,7 +121,7 @@ internal fun SubtitleSheetContent(
                     LocalSubtitleButton(session, onlineScope, asSecondary = false, onDismiss = onDismiss)
                 },
                 hintTrailing = {
-                    PanelChip("关闭字幕", selected = !session.subtitleOn) {
+                    PanelChip("关闭", selected = !session.subtitleOn) {
                         session.showSubtitle(false)
                         onDismiss()
                     }
@@ -153,7 +153,7 @@ internal fun SubtitleSheetContent(
                 text = "这个视频没有内挂字幕",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp),
             )
         } else {
             tracks.forEachIndexed { index, track ->
@@ -164,25 +164,19 @@ internal fun SubtitleSheetContent(
                 }
                 if (index != tracks.lastIndex) PanelDivider()
             }
-            Text(
-                text = "内挂字幕是流内轨道，不能查看全文；外挂/在线字幕点「内容」看整表",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-            )
         }
         }
         // 副字幕：副选择+内容。主正在用的外挂/在线条目不列（同一条不能既是主又是副）；
         // 主为内挂时 externalSubtitleUrl 为空，外挂全可作副
         1 -> {
         Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 6.dp),
+            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             LocalSubtitleButton(session, onlineScope, asSecondary = true, onDismiss = onDismiss)
             Spacer(Modifier.width(6.dp))
-            PanelChip("关闭副字幕", selected = session.secondarySubtitleUrl.isBlank()) {
+            PanelChip("关闭", selected = session.secondarySubtitleUrl.isBlank()) {
                 session.selectSecondarySubtitle("")
             }
         }
@@ -196,7 +190,7 @@ internal fun SubtitleSheetContent(
                 },
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp),
             )
         } else {
             secondaryCandidates.forEachIndexed { index, track ->
@@ -220,7 +214,7 @@ internal fun SubtitleSheetContent(
         }
         // 样式：字号/上移滑轨+颜色/描边
         2 -> {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
             ProSettingSlider(
                 compact = true,
                 label = "字幕字号",
@@ -244,7 +238,7 @@ internal fun SubtitleSheetContent(
         }
         PanelSection("样式", compact = true)
         FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -258,7 +252,7 @@ internal fun SubtitleSheetContent(
         // 沿用现有 shift 路径（session 状态 + 渲染层延时），重置即归零
         else -> {
         PanelSection("时间轴", compact = true)
-        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
             ProSettingSlider(
                 compact = true,
                 resetLabel = "归零",
@@ -287,7 +281,7 @@ internal fun SubtitleSheetContent(
                 text = "先在「副字幕」页签选一条副字幕，副延时才作用到画面（与主字幕分别控制）",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp),
             )
         }
         }
@@ -498,7 +492,7 @@ private fun LocalSubtitleButton(
         modifier = Modifier.height(42.dp),
     ) {
         Text(
-            if (importing) "添加中…" else if (asSecondary) "选择本地字幕" else "本地字幕",
+            if (importing) "添加中…" else "本地",
             fontSize = 14.sp,
         )
     }
@@ -515,7 +509,7 @@ private fun OnlineSubtitleSection(
     hintTrailing: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         // 点搜索框键盘弹起后，把整行（输入框+搜索按钮）自动滚到键盘上方，
         // 不用再手动滑动找搜索栏；面板 imePadding 已让出键盘高度。
         val searchRowRequester = remember { BringIntoViewRequester() }
@@ -635,17 +629,7 @@ private fun OnlineSubtitleSection(
             ) { Text(if (state.searching) "搜索中" else "搜索", fontSize = 14.sp) }
             Spacer(Modifier.width(6.dp))
             localButton()
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "本地字幕支持 SRT/ASS/SSA/VTT/STL，可多选",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f).padding(start = 2.dp),
-            )
+            Spacer(Modifier.width(6.dp))
             hintTrailing()
         }
         if (state.searching) {

@@ -131,7 +131,7 @@ internal fun PlayerPanel(
                     headerActionsExpanded = headerActionsExpanded,
                 )
             } else if (title != null) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(4.dp))
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Column(
@@ -141,7 +141,7 @@ internal fun PlayerPanel(
                             if (scrollable) {
                                 Modifier
                                     .verticalScroll(rememberScrollState())
-                                    .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (overlay != null) 76.dp else 18.dp)
+                                    .padding(start = 10.dp, end = 10.dp, top = 0.dp, bottom = if (overlay != null) 76.dp else 10.dp)
                             } else {
                                 Modifier
                             },
@@ -296,7 +296,7 @@ internal fun PlayerPanel(
                     headerActionsExpanded = headerActionsExpanded,
                 )
             } else if (title != null && !useBottom) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(4.dp))
             }
             Box(Modifier.then(if (adaptiveBottom) Modifier else Modifier.weight(1f)).fillMaxWidth()) {
             Column(
@@ -318,7 +318,7 @@ internal fun PlayerPanel(
                                     },
                                 )
                                 .verticalScroll(rememberScrollState())
-                                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (overlay != null) 76.dp else 16.dp)
+                                .padding(start = 10.dp, end = 10.dp, top = 0.dp, bottom = if (overlay != null) 76.dp else 10.dp)
                         } else {
                             Modifier
                         },
@@ -492,8 +492,8 @@ internal fun PanelSection(title: String, compact: Boolean = false) {
         fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(
-            start = 12.dp,
-            top = if (compact) 10.dp else 16.dp,
+            start = 2.dp,
+            top = if (compact) 8.dp else 12.dp,
             bottom = if (compact) 4.dp else 6.dp,
         ),
     )
