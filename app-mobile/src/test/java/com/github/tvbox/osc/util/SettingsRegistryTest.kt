@@ -123,6 +123,33 @@ class SettingsRegistryTest {
     }
 
     @Test
+    fun clampHandlesNaNAndInfinity() {
+        // NaN 与任何数比较都是假，Math.max/min 夹不住：坏值回注册表默认值，
+        // 不一路传到滑杆/播放参数；无范围的小数设置同理
+        val ranged = Setting.floatNum("k", 1.5f, 0f, 2f, Setting.Group.PLAYBACK)
+        assertEquals(1.5f, ranged.clamp(Float.NaN), 0f)
+        assertEquals(2f, ranged.clamp(Float.POSITIVE_INFINITY), 0f)
+        assertEquals(0f, ranged.clamp(Float.NEGATIVE_INFINITY), 0f)
+        val unranged = Setting.floatNum("k", 0.25f, Setting.Group.PLAYBACK)
+        assertEquals(0.25f, unranged.clamp(Float.NaN), 0f)
+        assertEquals(0.5f, unranged.clamp(0.5f), 0f)
+    }
+
+    @Test
+    fun subtitleDelaysClampToPlusMinusTenSeconds() {
+        // 主/副字幕延时各自独立、绝对值语义，注册范围 ±10s：
+        // 滑条/备份写进越界值也夹回范围内，默认 0
+        for (setting in listOf(Settings.SUB_DELAY, Settings.SUB_SECONDARY_DELAY)) {
+            assertEquals(0L, setting.defaultValue)
+            assertEquals(Setting.Group.SUBTITLE_DELAY, setting.group)
+            assertEquals(10_000L, setting.clamp(20_000L))
+            assertEquals(-10_000L, setting.clamp(-20_000L))
+            assertEquals(500L, setting.clamp(500L))
+        }
+        assertTrue(Settings.SUB_DELAY.key != Settings.SUB_SECONDARY_DELAY.key)
+    }
+
+    @Test
     fun productionCodeUsesTypedSettingEntryNotPrefsFacade() {
         // 守卫：注册表设置一律 Settings.X.get()/put(v)/delete()/isSet()，
         // 不许再写 Prefs.get(Settings.X) 旧门面形式（裸键数据读写不受影响）。

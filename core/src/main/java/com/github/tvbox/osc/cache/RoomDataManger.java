@@ -145,7 +145,13 @@ public class RoomDataManger {
     /** 改小上限后立即逐接口裁剪（设置页调用，工作线程）。 */
     @WorkerThread
     public static void trimAllHistoryToLimit() {
-        int limit = HistoryHelper.normalizeHistoryLimit(Settings.HISTORY_LIMIT.get());
+        trimAllHistoryToLimit(Settings.HISTORY_LIMIT.get());
+    }
+
+    /** 按指定上限裁剪：调用方连点改值时按本次选择裁，不被后一次选择串扰。 */
+    @WorkerThread
+    public static void trimAllHistoryToLimit(int limitValue) {
+        int limit = HistoryHelper.normalizeHistoryLimit(limitValue);
         if (limit <= 0) return;
         VodRecordDao dao = AppDataManager.get().getVodRecordDao();
         for (String apiUrl : dao.getApiUrls()) {

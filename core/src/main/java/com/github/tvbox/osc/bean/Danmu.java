@@ -160,11 +160,13 @@ public class Danmu {
 
     private static String decodeXmlString(String text) {
         if (TextUtils.isEmpty(text)) return "";
-        return text.replace("&amp;", "&")
-                .replace("&quot;", "\"")
+        // &amp; 必须最后解：先解会把原文 &amp;lt;（字面 &lt;）二次解成 <，
+        // 与 XmlPull 路径只解一次的口径不一致。
+        return text.replace("&quot;", "\"")
                 .replace("&apos;", "'")
                 .replace("&gt;", ">")
-                .replace("&lt;", "<");
+                .replace("&lt;", "<")
+                .replace("&amp;", "&");
     }
 
     public List<Data> getData() {

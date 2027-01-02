@@ -196,8 +196,11 @@ internal fun ProSlider(
                         .pointerInput(total) {
                             detectDragGestures(
                                 onDragStart = { offset ->
-                                    localFraction = (offset.x / size.width).coerceIn(0f, 1f)
-                                    onDrag(total * localFraction)
+                                    // 与点按同口径：时长未知（直播/准备中）拖动不 seek 到 0
+                                    if (duration > 0L) {
+                                        localFraction = (offset.x / size.width).coerceIn(0f, 1f)
+                                        onDrag(total * localFraction)
+                                    }
                                 },
                                 onDragEnd = {
                                     if (localFraction >= 0f) onCommit((total * localFraction).toLong())
@@ -205,6 +208,7 @@ internal fun ProSlider(
                                 },
                                 onDragCancel = { localFraction = -1f; onDrag(-1f) },
                                 onDrag = { change, _ ->
+                                    if (duration <= 0L) return@detectDragGestures
                                     val f = (change.position.x / size.width).coerceIn(0f, 1f)
                                     localFraction = f
                                     onDrag(total * f)
@@ -266,8 +270,10 @@ internal fun ProSlider(
                     .pointerInput(total) {
                         detectDragGestures(
                             onDragStart = { offset ->
-                                localFraction = (offset.x / size.width).coerceIn(0f, 1f)
-                                onDrag(total * localFraction)
+                                if (duration > 0L) {
+                                    localFraction = (offset.x / size.width).coerceIn(0f, 1f)
+                                    onDrag(total * localFraction)
+                                }
                             },
                             onDragEnd = {
                                 if (localFraction >= 0f) onCommit((total * localFraction).toLong())
@@ -275,6 +281,7 @@ internal fun ProSlider(
                             },
                             onDragCancel = { localFraction = -1f; onDrag(-1f) },
                             onDrag = { change, _ ->
+                                if (duration <= 0L) return@detectDragGestures
                                 val f = (change.position.x / size.width).coerceIn(0f, 1f)
                                 localFraction = f
                                 onDrag(total * f)

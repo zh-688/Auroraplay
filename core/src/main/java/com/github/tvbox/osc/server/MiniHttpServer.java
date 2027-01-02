@@ -454,10 +454,12 @@ public abstract class MiniHttpServer {
                 headers.put("Accept-Ranges", "bytes");
             }
             // HEAD 不回体：chunked 响应也不能发 Transfer-Encoding +
-            // 终止块，长连接上下一个响应会被误读。未知长度按 0 报头。
+            // 终止块，长连接上下一个响应会被误读。未知长度不报
+            // Content-Length（报 0 会让客户端以为资源是空的）：
+            // HEAD 本身无体，长连接定界不靠长度头。
             boolean headChunked = chunked && session.method == Method.HEAD;
             writeHead(out, statusCode, reason, response.mimeType, headers,
-                    headChunked ? 0 : chunked ? -1 : length, chunked && !headChunked, keepAlive);
+                    chunked ? -1 : length, chunked && !headChunked, keepAlive);
             // 头先真发出去再读上游：out 是 32KB 缓冲，不 flush 的话
             // 上游首字节慢/卡住时客户端连状态行都收不到，看门狗关
             // 连接还会把缓冲里的头一起丢掉。
@@ -537,9 +539,10 @@ public abstract class MiniHttpServer {
         }
         if (chunked) {
             sb.append("Transfer-Encoding: chunked\r\n");
-        } else {
-            sb.append("Content-Length: ").append(Math.max(0, length)).append("\r\n");
+        } else if (length >= 0) {
+            sb.append("Content-Length: ").append(length).append("\r\n");
         }
+        // length<0 且非 chunked 只出现在 HEAD 未知长度：不发长度头
         sb.append("Date: ").append(httpDate()).append("\r\n");
         sb.append("Connection: ").append(keepAlive ? "keep-alive" : "close").append("\r\n");
         sb.append("\r\n");

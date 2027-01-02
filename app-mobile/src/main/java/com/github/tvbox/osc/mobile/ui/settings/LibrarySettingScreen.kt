@@ -13,6 +13,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -169,23 +170,27 @@ private fun HistoryLimitGroup(tick: Int, onChanged: () -> Unit) {
     }
     fun apply(value: Int) {
         Settings.HISTORY_LIMIT.put(value)
-        if (value > 0) {
-            scope.launch(Dispatchers.IO) {
-                com.github.tvbox.osc.cache.RoomDataManger.trimAllHistoryToLimit()
-            }
-        }
-        com.github.tvbox.osc.mobile.ui.AppToast.show(
-            context,
-            if (value > 0) "历史上限 $value 条/接口，超出部分已删除" else "历史上限已设为不限",
-        )
         onChanged()
+        if (value <= 0) {
+            com.github.tvbox.osc.mobile.ui.AppToast.show(context, "历史上限已设为不限")
+            return
+        }
+        // 裁剪完再提示已删除；按本次选的值裁，不读可能已被下一次选择改掉的设置
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                com.github.tvbox.osc.cache.RoomDataManger.trimAllHistoryToLimit(value)
+            }
+            com.github.tvbox.osc.mobile.ui.AppToast.show(
+                context, "历史上限 $value 条/接口，超出部分已删除",
+            )
+        }
     }
     SettingsGroup(
         "历史记录",
         footer = "上限按接口分别算，超出的最旧记录会被删除；改小上限会立即删除超出部分。收藏不受影响。",
     ) {
         SettingsBlock(
-            title = "历史上限（当前：" + if (limit > 0) "$limit 条/接口" else "不限" + "）",
+            title = "历史上限（当前：" + (if (limit > 0) "$limit 条/接口" else "不限") + "）",
             hint = "默认不限，不删现有历史；设了上限后写入新历史时自动淘汰最旧的",
             divider = false,
         ) {

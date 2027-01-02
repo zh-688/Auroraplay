@@ -62,11 +62,13 @@ internal object StableImageKeys : Interceptor {
         // scheme 大小写不敏感（站源偶有 HTTP://）：不认的话这类封面永远不走稳定键
         if (!url.startsWith("http://", ignoreCase = true) &&
             !url.startsWith("https://", ignoreCase = true)) return null
-        val q = url.indexOf('?')
+        val hashIndex = url.indexOf('#')
+        // fragment 里的 ? 不是 query 起点（a.jpg#x?t=1）：按 query 处理
+        // 会把 fragment 一截留进键里，同一张图仍占两份缓存
+        val q = url.indexOf('?').takeIf { it >= 0 && (hashIndex < 0 || it < hashIndex) } ?: -1
         if (q < 0) {
             // 只有 fragment 时去掉它：fragment 不发给服务器，同一张图不该占两份缓存
-            val hash = url.indexOf('#')
-            return if (hash > 0) url.substring(0, hash) else null
+            return if (hashIndex > 0) url.substring(0, hashIndex) else null
         }
         if (legacy) return url.substring(0, q)
         val hash = url.indexOf('#', q).let { if (it < 0) url.length else it }

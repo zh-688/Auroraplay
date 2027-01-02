@@ -93,6 +93,23 @@ public class FrameDanmuController {
      */
     private FrameComments loadedComments;
     private String loadedText = "";
+    /** 解析时生效的显示类型开关掩码：FrameComments.build 已按开关过滤，
+     *  开关变了复用旧结果会让新开关不生效（关掉再打开也不行），必须重载。 */
+    private int loadedShowMask = -1;
+    private int pendingShowMask = -1;
+
+    private static int showMask() {
+        return (DanmuHelper.isShowScroll() ? 1 : 0)
+                | (DanmuHelper.isShowBottom() ? 2 : 0)
+                | (DanmuHelper.isShowTop() ? 4 : 0)
+                | (DanmuHelper.isShowReverse() ? 8 : 0);
+    }
+
+    private boolean canReuseLoaded() {
+        return loadedComments != null && danmuText.equals(loadedText)
+                && loadedShowMask == showMask();
+    }
+
     private LoadCallback loadCallback;
     public volatile int lastDanmakuCount;
     public volatile int liveDanmakuCount;
@@ -180,7 +197,7 @@ public class FrameDanmuController {
             view.setVisibility(View.VISIBLE);
             return;
         }
-        if (loadedComments != null && danmuText.equals(loadedText)) {
+        if (canReuseLoaded()) {
             view.setConfig(FrameConfig.fromSettings());
             view.setComments(loadedComments);
             view.setVisibility(View.VISIBLE);
@@ -195,6 +212,7 @@ public class FrameDanmuController {
     private void load(String danmu) {
         if (TextUtils.isEmpty(danmu)) return;
         pendingLoad = false;
+        pendingShowMask = showMask();
         cancelLoad();
         final int seq = loadSeq.incrementAndGet();
         if (executor == null || executor.isShutdown()) executor = Executors.newSingleThreadExecutor();
@@ -252,6 +270,7 @@ public class FrameDanmuController {
         // 回调照常通知（上层据此知道这条弹幕是好的）
         loadedComments = data;
         loadedText = danmuText;
+        loadedShowMask = pendingShowMask;
         if (!DanmuHelper.isOpen()) {
             pendingLoad = true;
             if (callback != null) callback.onLoaded(data.size);
@@ -265,7 +284,7 @@ public class FrameDanmuController {
 
     public void startIfReady() {
         if (pendingLoad && !liveMode && !TextUtils.isEmpty(danmuText) && DanmuHelper.isOpen()) {
-            if (loadedComments != null && danmuText.equals(loadedText)) {
+            if (canReuseLoaded()) {
                 pendingLoad = false;
                 view.setConfig(FrameConfig.fromSettings());
                 view.setComments(loadedComments);
@@ -343,7 +362,7 @@ public class FrameDanmuController {
             if (liveMode) {
                 view.setLiveMode();
                 view.setVisibility(View.VISIBLE);
-            } else if (loadedComments != null && danmuText.equals(loadedText)) {
+            } else if (canReuseLoaded()) {
                 // 关掉再打开：复用已解析内容，不重复请求弹幕接口
                 pendingLoad = false;
                 view.setComments(loadedComments);

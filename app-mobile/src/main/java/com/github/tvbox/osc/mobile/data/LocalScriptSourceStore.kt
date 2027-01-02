@@ -632,11 +632,19 @@ object LocalScriptSourceStore {
             val catalog = File(directory, LocalConfigSources.SCRIPT_CATALOG_NAME)
             if (catalog.exists() && !catalog.delete()) return false
             Prefs.put(STORAGE_KEY, "[]")
-            deleteManagedScriptFile(target, merged, directory)
+            if (!deleteManagedScriptFile(target, merged, directory)) {
+                // 文件没删掉就报成功的话，下次同步会把残留文件重新登记，
+                // 像没删一样（与 deleteAll 同口径）：回滚记录让用户重试
+                persist(current, directory)
+                return false
+            }
             return true
         }
         if (!persist(merged, directory)) return false
-        deleteManagedScriptFile(target, merged, directory)
+        if (!deleteManagedScriptFile(target, merged, directory)) {
+            persist(current, directory)
+            return false
+        }
         return true
     }
 
@@ -809,13 +817,16 @@ object LocalScriptSourceStore {
         return if (storageReadable) emptyList() else null
     }
 
-    private fun deleteManagedScriptFile(target: Record, remaining: List<Record>, directory: File) {
-        if (target.path.isBlank()) return
+    /** true = 文件已不在托管目录（本就不用删/已删掉）；false = 还在，删除没成功。 */
+    private fun deleteManagedScriptFile(target: Record, remaining: List<Record>, directory: File): Boolean {
+        if (target.path.isBlank()) return true
         val file = File(target.path)
         val canonical = canonicalPathOf(file)
-        if (!isInside(canonical, canonicalPathOf(directory))) return
-        if (remaining.any { it.path.isNotBlank() && canonicalPathOf(File(it.path)) == canonical }) return
+        if (!isInside(canonical, canonicalPathOf(directory))) return true
+        if (remaining.any { it.path.isNotBlank() && canonicalPathOf(File(it.path)) == canonical }) return true
+        if (!file.exists()) return true
         runCatching { file.delete() }
+        return !file.exists()
     }
 
     private fun canonicalPathOf(file: File): String = runCatching { file.canonicalPath }.getOrElse { file.absolutePath }

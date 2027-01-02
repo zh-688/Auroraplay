@@ -142,8 +142,9 @@ public final class Setting<T> {
         if (value == null || !(value instanceof Number)) return value;
         double v = ((Number) value).doubleValue();
         // NaN 与任何数比较都是假，Math.max/min 夹不住它，会一路传到滑杆/播放参数；
-        // 坏值按注册表默认值（无默认取下限）读回，与类型损坏回默认同一规则。
-        if (Double.isNaN(v)) {
+        // 无范围的浮点设置 Infinity 同理透传。坏值按注册表默认值
+        // （无默认取下限）读回，与类型损坏回默认同一规则。
+        if (Double.isNaN(v) || Double.isInfinite(v)) {
             v = defaultValue instanceof Number ? ((Number) defaultValue).doubleValue()
                     : (min != null ? min : 0.0);
         }
